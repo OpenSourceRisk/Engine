@@ -41,6 +41,7 @@ public:
 
     QuantLib::Matrix sigma_x(const QuantLib::Time t) const override;
     QuantLib::Array kappa(const QuantLib::Time t) const override;
+    QuantLib::Array h(const QuantLib::Time t) const override;
     QuantLib::Matrix y(const QuantLib::Time t) const override;
     QuantLib::Array g(const QuantLib::Time t, const QuantLib::Time T) const override;
 
@@ -177,6 +178,17 @@ template <class TS> QuantLib::Matrix HwPiecewiseParametrization<TS>::sigma_x(con
 
 template <class TS> QuantLib::Array HwPiecewiseParametrization<TS>::kappa(const QuantLib::Time t) const {
     return kappa_ind(timeIndex(t));
+}
+
+template <class TS> QuantLib::Array HwPiecewiseParametrization<TS>::h(const QuantLib::Time t) const {
+    Array res(this->n_, 1.0);
+    Size k0 = timeIndex(t);
+    for (Size k = 0; k <= k0; ++k) {
+        for (Size i = 0; i < this->n_; ++i) {
+            res[i] *= std::exp(-kappaComp(i, k) * ((k == k0 ? t : times_[k + 1]) - (k == 0 ? 0.0 : times_[k])));
+        }
+    }
+    return res;
 }
 
 template <class TS>
