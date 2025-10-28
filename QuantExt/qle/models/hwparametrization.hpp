@@ -53,6 +53,9 @@ public:
     /*! g(t,T), 1.21, this is an n vector */
     virtual QuantLib::Array g(const QuantLib::Time t, const QuantLib::Time T) const = 0;
 
+    /*! g(t) from 1.12, i.e. g(t) = sigma_x(t) H^{-1}(t), this is an m x n matrix */
+    virtual QuantLib::Matrix g(const QuantLib::Time t) const;
+
     /*! the underlying term structure */
     const QuantLib::Handle<TS> termStructure() const { return termStructure_; }
 
@@ -80,6 +83,18 @@ HwParametrization<TS>::HwParametrization(const QuantLib::Size n, const QuantLib:
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
 
 template <class TS> void HwParametrization<TS>::update() const { Parametrization::update(); }
+
+template <class TS> QuantLib::Matrix HwParametrization<TS>::g(const QuantLib::Time t) const {
+    Matrix res(m(), n(), 0.0);
+    Matrix sigma0 = sigma_x(t);
+    Array h0 = h(t);
+    for (QuantLib::Size i = 0; i < m(); ++i) {
+        for (QuantLib::Size j = 0; j < n(); ++j) {
+            res(i,j) = sigma0(i, j) / h0[j];
+        }
+    }
+    return res;
+}
 
 // typedef
 
