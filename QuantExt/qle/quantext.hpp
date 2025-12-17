@@ -291,9 +291,9 @@
 #include <qle/models/cmscaphelper.hpp>
 #include <qle/models/commodelcalibrationinfo.hpp>
 #include <qle/models/commoditymodel.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
-#include <qle/models/commodityschwartznfandersenparametrization.hpp>
 #include <qle/models/commodityschwartznfconstantparametrization.hpp>
 #include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
 #include <qle/models/commodityschwartznfmodel.hpp>

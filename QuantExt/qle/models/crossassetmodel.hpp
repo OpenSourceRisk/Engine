@@ -30,7 +30,7 @@
 #include <qle/models/commodityschwartzparametrization.hpp>
 #include <qle/models/commodityschwartznfmodel.hpp>
 #include <qle/models/commodityschwartznfparametrization.hpp>
-#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/crcirpp.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/crstateparametrization.hpp>

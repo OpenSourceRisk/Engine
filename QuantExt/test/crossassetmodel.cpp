@@ -32,7 +32,7 @@
 #include <qle/models/commodityschwartznfconstantparametrization.hpp>
 #include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
 #include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
-#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
@@ -4867,8 +4867,8 @@ struct IrHwFxBsComNfModelTestData {
         bool df = driftFreeStateCom;
         seasonalityTimes = {1.0, 2.0, 3.0};
         Array seasonality = {0.1, 0.1, 0.1};
-        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartzNfAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
-        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartzNfAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
+        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
+        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
         comAndersenModelA = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationA);
         comAndersenModelB = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationB);
         singleModels.push_back(comAndersenParametrizationA);
@@ -5006,7 +5006,7 @@ struct IrHwFxBsComNfModelTestData {
     // Commodities 2F Andersen
     Handle<QuantExt::PriceTermStructure> comTSEur, comTSUsd;
     Array seasonalityTimes;
-    QuantLib::ext::shared_ptr<CommoditySchwartzNfAndersenParametrization> comAndersenParametrizationA, comAndersenParametrizationB;
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> comAndersenParametrizationA, comAndersenParametrizationB;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comAndersenModelA, comAndersenModelB;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfStateProcess> comAndersenProcessA, comAndersenProcessB;
 

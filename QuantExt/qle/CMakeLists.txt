@@ -741,7 +741,7 @@ models/commodelcalibrationinfo.hpp
 models/commoditymodel.hpp
 models/commodityschwartzconstantparametrization.hpp
 models/commodityschwartzmodel.hpp
-models/commodityschwartznfandersenparametrization.hpp
+models/commodityschwartz2fandersenparametrization.hpp
 models/commodityschwartznfconstantparametrization.hpp
 models/commodityschwartznfconstantparametrizationwithseasonality.hpp
 models/commodityschwartznfmodel.hpp

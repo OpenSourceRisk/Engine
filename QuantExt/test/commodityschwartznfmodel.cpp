@@ -46,7 +46,7 @@
 #include <qle/models/commodityschwartznfconstantparametrization.hpp>
 #include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
 #include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
-#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/processes/commodityschwartznfstateprocess.hpp>
@@ -113,7 +113,7 @@ struct CommoditySchwartzNfModelTestData : public qle::test::TopLevelFixture {
         cParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfConstantParametrization>(USDCurrency(), "WTI", ts, fx, sigma, kappa, driftFreeState);
         csParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfConstantParametrizationWithSeasonality>(USDCurrency(), "WTI", ts, fx, sigma, kappa, times,
                                                                                                                                     seasonality, driftFreeState);
-        aParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigma[0][0], sigma[1][1], 0.5, kappa[0], times,
+        aParametrization = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigma[0][0], sigma[1][1], 0.5, kappa[0], times,
                                                                                                                                     seasonality1F, driftFreeState);
                                                                                                                                
         pwParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfPiecewiseParametrization>(USDCurrency(), "WTI", ts, fx, times,
@@ -122,7 +122,7 @@ struct CommoditySchwartzNfModelTestData : public qle::test::TopLevelFixture {
         
         QL_REQUIRE(cParametrization != NULL, "CommoditySchwartzNfConstantParametrization has null pointer");
         QL_REQUIRE(cParametrization != NULL, "CommoditySchwartzNfConstantParametrizationWithSeasonality has null pointer");
-        QL_REQUIRE(aParametrization != NULL, "CommoditySchwartzNfAndersenParametrization has null pointer");
+        QL_REQUIRE(aParametrization != NULL, "CommoditySchwartz2fAndersenParametrization has null pointer");
         QL_REQUIRE(pwParametrization != NULL, "CommoditySchwartzNfPiecewiseParametrization has null pointer");
 
         cModel =
@@ -147,7 +147,7 @@ struct CommoditySchwartzNfModelTestData : public qle::test::TopLevelFixture {
     QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> cModel;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfConstantParametrizationWithSeasonality> csParametrization;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> csModel;
-    QuantLib::ext::shared_ptr<CommoditySchwartzNfAndersenParametrization> aParametrization;
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> aParametrization;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> aModel;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfPiecewiseParametrization> pwParametrization;
     QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> pwModel;
@@ -372,7 +372,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngine1fNfTest2) {
     double correlation = 0.5;
     Array times = {1.0, 2.0, 3.0};
     Array seasonality1F = {0.0, 0.0, 0.0};
-    auto andersenParams = ext::make_shared<CommoditySchwartzNfAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, kappa, 
+    auto andersenParams = ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, kappa, 
                                                                                           times, seasonality1F, false);                                             
     auto andersenModel = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(andersenParams, CommoditySchwartzNfModel::Discretization::Euler);
     
@@ -525,7 +525,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfAndersenConstructor) {
                             prices, ActualActual(ActualActual::ISDA), USDCurrency()));
     Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
        
-    auto andersenParams = ext::make_shared<CommoditySchwartzNfAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, meanReversion, times, seasonality, false);
+    auto andersenParams = ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, meanReversion, times, seasonality, false);
    
 
     Array kappaArray = andersenParams->kappa(0.0);

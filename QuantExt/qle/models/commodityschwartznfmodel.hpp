@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/commodityschwartznfconstantparametrization.hpp>
 #include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
 #include <qle/models/commodityschwartznfparametrization.hpp>

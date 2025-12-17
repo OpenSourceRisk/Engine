@@ -353,7 +353,7 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
-    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfAndersenParametrization>(p_[i]))
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
         return p->m();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
@@ -381,7 +381,7 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 0;
-    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfAndersenParametrization>(p_[i]))
+    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 0;
@@ -411,7 +411,7 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
-    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfAndersenParametrization>(p_[i]))
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
         return p->n();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
