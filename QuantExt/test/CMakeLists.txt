@@ -24,6 +24,7 @@ capfloortermvolcurve.cpp
 cashflow.cpp
 commodityforward.cpp
 commodityschwartzmodel.cpp
+commodityschwartznfmodel.cpp
 commodityspreadoption.cpp
 computeenvironment.cpp
 correlationtermstructure.cpp

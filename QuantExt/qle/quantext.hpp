@@ -289,9 +289,16 @@
 #include <qle/models/cirppimplieddefaulttermstructure.hpp>
 #include <qle/models/cirppparametrization.hpp>
 #include <qle/models/cmscaphelper.hpp>
+#include <qle/models/commodelcalibrationinfo.hpp>
 #include <qle/models/commoditymodel.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
+#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartznfconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
+#include <qle/models/commodityschwartznfmodel.hpp>
+#include <qle/models/commodityschwartznfparametrization.hpp>
+#include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
 #include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/constantlosslatentmodel.hpp>
@@ -406,6 +413,7 @@
 #include <qle/pricingengines/cbomcengine.hpp>
 #include <qle/pricingengines/commodityapoengine.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
+#include <qle/pricingengines/commodityschwartznffutureoptionengine.hpp>
 #include <qle/pricingengines/commodityspreadoptionengine.hpp>
 #include <qle/pricingengines/commodityswaptionengine.hpp>
 #include <qle/pricingengines/cpibacheliercapfloorengine.hpp>
@@ -463,6 +471,7 @@
 #include <qle/pricingengines/tflattice.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
+#include <qle/processes/commodityschwartznfstateprocess.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
 #include <qle/processes/crcirppstateprocess.hpp>
 #include <qle/processes/crossassetstateprocess.hpp>

@@ -484,11 +484,44 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
         Matrix driftAdj = dt * model->fxbs(i - 1)->sigma(t0) * (transpose(model->irhw(i)->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c; // see Hull-White paper 1.30
         }
 
     } else {
         QL_FAIL("applyFxDriftAdjustment(): can only handle ir model type HW and fx model type BS currently.");
+    }
+}
+
+void applyComFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0,
+                            Time dt) {
+    // commodity currency
+    Size j = model->ccyIndex(model->comschwartznf(i)->parametrization()->currency());
+    if ( j != 0){                          
+        if (model->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::SCHWARTZNF &&
+                model->modelType(CrossAssetModel::AssetType::FX, j - 1) == CrossAssetModel::ModelType::BS) {
+
+            QL_REQUIRE(model->discretization() == CrossAssetModel::Discretization::Euler,
+                    "applyFxDrifAdjustment(): can only handle discretization Euler at the moment.");
+            Matrix corrTmp(model->comModel(i)->m(), 1);
+            for (Size k = 0; k < model->comModel(i)->m(); ++k) {
+                corrTmp(k, 0) =
+                    model->correlation(CrossAssetModel::AssetType::COM, i, CrossAssetModel::AssetType::FX, j - 1, k, 0);
+            }
+            
+            bool driftFreeState = model->comschwartznf(i)->parametrization()->driftFreeState();
+            // see section 2.6.2 equations (2.54) and (2.55) in the Schwartz model paper
+            Matrix diffusionCoefficient = driftFreeState ? 
+                model->comschwartznf(i)->parametrization()->g(t0) : 
+                model->comschwartznf(i)->parametrization()->sigma_x(t0);
+            Matrix driftAdj = dt * model->fxbs(j - 1)->sigma(t0) * (transpose(diffusionCoefficient) * corrTmp);
+            auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::COM, i , 0));
+            for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
+                *s -= *c;
+            }
+        } 
+        else {
+            QL_FAIL("applyComFxDriftAdjustment(): can only handle commodity model type SCHWARTZNF and fx model type BS currently.");
+        }
     }
 }
 } // namespace
@@ -550,6 +583,12 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
                 dt,
                 getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->m()));
             std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+        }
+
+        // apply drift adjustment to com processes in non-domestic currency
+
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+            applyComFxDriftAdjustment(res, model_, i, t0, dt);
         }
 
         // TODO other components ...

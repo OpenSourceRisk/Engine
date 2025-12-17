@@ -194,8 +194,10 @@ models/carrmadanarbitragecheck.cpp
 models/cdsoptionhelper.cpp
 models/cirppimplieddefaulttermstructure.cpp
 models/cmscaphelper.cpp
+models/commodelcalibrationinfo.cpp
 models/commodityschwartzconstantparametrization.cpp
 models/commodityschwartzmodel.cpp
+models/commodityschwartznfmodel.cpp
 models/commodityschwartzparametrization.cpp
 models/commodityschwartzpiecewiseconstantparametrization.cpp
 models/cpicapfloorhelper.cpp
@@ -279,6 +281,7 @@ pricingengines/cboengine.cpp
 pricingengines/cbomcengine.cpp
 pricingengines/commodityapoengine.cpp
 pricingengines/commodityschwartzfutureoptionengine.cpp
+pricingengines/commodityschwartznffutureoptionengine.cpp
 pricingengines/commodityspreadoptionengine.cpp
 pricingengines/commodityswaptionengine.cpp
 pricingengines/cpibacheliercapfloorengine.cpp
@@ -335,6 +338,7 @@ pricingengines/pairwisevarianceswapengine.cpp
 pricingengines/paymentdiscountingengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
 pricingengines/volatilityfromvarianceswapengine.cpp
+processes/commodityschwartznfstateprocess.cpp
 processes/commodityschwartzstateprocess.cpp
 processes/crcirppstateprocess.cpp
 processes/crossassetstateprocess.cpp
@@ -733,9 +737,16 @@ models/cirppconstantparametrization.hpp
 models/cirppimplieddefaulttermstructure.hpp
 models/cirppparametrization.hpp
 models/cmscaphelper.hpp
+models/commodelcalibrationinfo.hpp
 models/commoditymodel.hpp
 models/commodityschwartzconstantparametrization.hpp
 models/commodityschwartzmodel.hpp
+models/commodityschwartznfandersenparametrization.hpp
+models/commodityschwartznfconstantparametrization.hpp
+models/commodityschwartznfconstantparametrizationwithseasonality.hpp
+models/commodityschwartznfmodel.hpp
+models/commodityschwartznfparametrization.hpp
+models/commodityschwartznfpiecewiseparametrization.hpp
 models/commodityschwartzparametrization.hpp
 models/commodityschwartzpiecewiseconstantparametrization.hpp
 models/constantlosslatentmodel.hpp
@@ -850,6 +861,7 @@ pricingengines/cboengine.hpp
 pricingengines/cbomcengine.hpp
 pricingengines/commodityapoengine.hpp
 pricingengines/commodityschwartzfutureoptionengine.hpp
+pricingengines/commodityschwartznffutureoptionengine.hpp
 pricingengines/commodityspreadoptionengine.hpp
 pricingengines/commodityswaptionengine.hpp
 pricingengines/cpibacheliercapfloorengine.hpp
@@ -907,6 +919,7 @@ pricingengines/paymentdiscountingengine.hpp
 pricingengines/tflattice.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
 pricingengines/volatilityfromvarianceswapengine.hpp
+processes/commodityschwartznfstateprocess.hpp
 processes/commodityschwartzstateprocess.hpp
 processes/crcirppstateprocess.hpp
 processes/crossassetstateprocess.hpp

@@ -28,6 +28,13 @@
 #include <qle/models/cirppconstantfellerparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfmodel.hpp>
+#include <qle/models/commodityschwartznfconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
+#include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
+#include <qle/models/commodityschwartznfandersenparametrization.hpp>
+#include <qle/models/commodityschwartzmodel.hpp>
+#include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/crossassetanalytics.hpp>
@@ -40,12 +47,17 @@
 #include <qle/models/eqbsconstantparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/eqbspiecewiseconstantparametrization.hpp>
+#include <qle/models/futureoptionhelper.hpp>
 #include <qle/models/fxbsconstantparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
 #include <qle/models/gaussian1dcrossassetadaptor.hpp>
+#include <qle/models/hwmodel.hpp>
+#include <qle/models/hwconstantparametrization.hpp>
+#include <qle/models/hwpiecewiseparametrization.hpp>
 #include <qle/models/infdkparametrization.hpp>
+#include <qle/processes/irhwstateprocess.hpp>
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/irlgm1fparametrization.hpp>
 #include <qle/models/irlgm1fpiecewiseconstanthullwhiteadaptor.hpp>
@@ -65,6 +77,7 @@
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/blackcdsoptionengine.hpp>
+#include <qle/pricingengines/commodityschwartznffutureoptionengine.hpp>
 #include <qle/pricingengines/crossccyswapengine.hpp>
 #include <qle/pricingengines/depositengine.hpp>
 #include <qle/pricingengines/discountingcommodityforwardengine.hpp>
@@ -76,6 +89,7 @@
 #include <qle/pricingengines/oiccbasisswapengine.hpp>
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
+#include <qle/processes/commodityschwartznfstateprocess.hpp>
 #include <qle/processes/crossassetstateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/termstructures/pricecurve.hpp>
@@ -119,6 +133,11 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/variates/covariate.hpp>
 #include <boost/make_shared.hpp>
+
+#include <iomanip> // Required for std::setw
+#include <cxxabi.h>
+#include <string>
+#include <iostream>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -4810,6 +4829,412 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
                                                             << mcPrice - lastModelValue << ", tolerance is " << tol);
     }
 } // testCrCalibration
+
+namespace {
+
+std::vector<Period> comTerms1 = { 1*Days, 1*Years, 2*Years, 3*Years, 5*Years, 10*Years, 15*Years, 20*Years, 30*Years };
+std::vector<Real> comPrices1 { 100, 101, 102, 103, 105, 110, 115, 120, 130 };
+struct IrHwFxBsComNfModelTestData {
+    
+    IrHwFxBsComNfModelTestData(bool flatIrHwVols = false, bool driftFreeStateCom = false)
+        : referenceDate(30, July, 2015),
+          dc(Actual365Fixed()),
+          eurYts(QuantLib::ext::make_shared<FlatForward>(referenceDate, 0.02, dc)),
+          usdYts(QuantLib::ext::make_shared<FlatForward>(referenceDate, 0.05, dc)),
+          fxEurUsd(QuantLib::ext::make_shared<SimpleQuote>(0.90)),
+          comTSEur(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(comTerms1, comPrices1, dc, EURCurrency())), 
+          comTSUsd(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(comTerms1, comPrices1, dc, USDCurrency())) {
+        
+        Settings::instance().evaluationDate() = referenceDate;
+        
+        // Store the individual models that will be fed to the CAM.
+        vector<QuantLib::ext::shared_ptr<Parametrization> > singleModels;
+
+        Array kappaEur = {0.18575, 0.0189524};
+        Matrix sigmaEur{{0.0122469, 0.0105959}, {0.0117401, 0.0122529}};
+
+        Array kappaUsd = {0.28375, 0.0278513};
+        Matrix sigmaUsd{{0.0122469, 0.0105959}, {0.0117401, 0.0122529}};
+       
+        // IR parameterisations
+        addSingleIrHwModel(flatIrHwVols, EURCurrency(), eurYts, kappaEur, sigmaEur, singleModels);
+        addSingleIrHwModel(flatIrHwVols, USDCurrency(), usdYts, kappaUsd, sigmaUsd, singleModels);
+
+        // FX parameterisations
+        addSingleFxModel(flatIrHwVols, USDCurrency(), fxEurUsd, 0.15, 0.20, singleModels);
+
+        // Add commodity parameterisations
+        bool df = driftFreeStateCom;
+        seasonalityTimes = {1.0, 2.0, 3.0};
+        Array seasonality = {0.1, 0.1, 0.1};
+        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartzNfAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
+        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartzNfAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
+        comAndersenModelA = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationA);
+        comAndersenModelB = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationB);
+        singleModels.push_back(comAndersenParametrizationA);
+        singleModels.push_back(comAndersenParametrizationB);
+        
+        
+        // Create the correlation matrix.
+        Matrix c = createCorrelation();
+        BOOST_TEST_MESSAGE("correlation matrix is\n" << c);
+        // Create the Cross Asset Model.
+        BOOST_TEST_MESSAGE("creating CAM with Euler discretization");
+
+
+        modelEuler = QuantLib::ext::make_shared<CrossAssetModel>(singleModels, c, SalvagingAlgorithm::Spectral,
+                                                         IrModel::Measure::BA, CrossAssetModel::Discretization::Euler);
+        BOOST_TEST_MESSAGE("test data done");
+    }
+
+    // Add an IR model with flat or time depending volatilities.
+    void addSingleIrHwModel(bool flatVols, const Currency& ccy, Handle<YieldTermStructure> yts, Array kappa,
+        Matrix sigma, vector<QuantLib::ext::shared_ptr<Parametrization> >& singleModels) {
+
+        // If use flat vols, add the parameterisation and return.
+        if (flatVols) {
+            singleModels.push_back(QuantLib::ext::make_shared<IrHwConstantParametrization>(ccy, yts, sigma, kappa));
+            return;
+        }
+
+        // Use non-flat volatilities
+        static vector<Date> vDates{
+            Date(15, July, 2016),
+            Date(15, July, 2017),
+            Date(15, July, 2018),
+            Date(15, July, 2019),
+            Date(15, July, 2020)
+        };
+
+        Array vTimes(vDates.size());
+        for (Size i = 0; i < vTimes.size(); ++i) {
+            vTimes[i] = yts->timeFromReference(vDates[i]);
+        }
+
+        singleModels.push_back(QuantLib::ext::make_shared<IrHwPiecewiseParametrization>(
+            ccy, yts, vTimes, std::vector<Matrix>(vTimes.size() + 1, sigma),
+                              std::vector<Array>(vTimes.size() + 1, kappa)));
+    }
+
+    // Add an FX model with flat or time depending volatilities.
+    void addSingleFxModel(bool flatVols, const Currency& ccy, Handle<Quote> spot,
+        Volatility lowerBound, Volatility upperBound,
+        vector<QuantLib::ext::shared_ptr<Parametrization> >& singleModels) {
+
+        // If use flat vols, add the parameterisation and return.
+        if (flatVols) {
+            singleModels.push_back(QuantLib::ext::make_shared<FxBsConstantParametrization>(ccy, spot, lowerBound));
+            return;
+        }
+
+        // Use non-flat volatilities
+        static vector<Date> vDates{
+            Date(15, July, 2016),
+            Date(15, October, 2016),
+            Date(15, May, 2017),
+            Date(13, September, 2017),
+            Date(15, July, 2018)
+        };
+
+        Array vTimes(vDates.size());
+        for (Size i = 0; i < vTimes.size(); ++i) {
+            vTimes[i] = dc.yearFraction(referenceDate, vDates[i]);
+        }
+
+        Array vols(vDates.size() + 1);
+        for (Size i = 0; i < vols.size(); ++i) {
+            vols[i] = lowerBound + (upperBound - lowerBound) * std::exp(-0.3 * i);
+        }
+
+        singleModels.push_back(QuantLib::ext::make_shared<FxBsPiecewiseConstantParametrization>(
+            ccy, spot, vTimes, vols));
+    }
+
+    // Create the correlation matrix.
+    Matrix createCorrelation() {
+
+        // Four different correlation matrices depending on type of two inflation components.
+        vector<vector<Real>> tmp;
+        tmp = {
+            //EUR1 EUR2 USD1 USD2 FX COM_USD1 COM_USD2 COM_EUR1 COM_EUR2
+            { 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR1
+            { 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR2
+            { 0.3, 0.1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD1
+            { 0.2, 0.2, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD2
+            { 0.3, 0.1, 0.1, 0.3, 1.0, 0.0, 0.0, 0.0, 0.0}, // FX
+            { 0.8, 0.2, 0.1, 0.4, 0.2, 1.0, 0.0, 0.0, 0.0}, // COM_USD1
+            { 0.6, 0.1, 0.2, 0.2, 0.5, 0.0, 1.0, 0.0, 0.0}, // COM_USD2
+            { 0.3, 0.2, 0.1, 0.1, 0.3, 0.2, 0.1, 1.0, 0.0}, // COM_EUR1
+            { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3, 1.0}, // COM_EUR2
+        };
+
+        /*tmp = {
+            //EUR1 EUR2 USD1 USD2 FX COM_USD1 COM_USD2 COM_EUR1 COM_EUR2
+            { 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR1
+            { 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR2
+            { 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD1
+            { 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD2
+            { 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0}, // FX
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0}, // COM_USD1
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0}, // COM_USD2
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0}, // COM_EUR1
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, // COM_EUR2
+        };*/
+        
+
+        Matrix c(tmp.size(), tmp.size());
+        for (Size i = 0; i < tmp.size(); ++i) {
+            for (Size j = 0; j <= i; ++j) {
+                c[i][j] = c[j][i] = tmp[i][j];
+            }
+        }
+
+        return c;
+    }
+
+    SavedSettings backup;
+    Date referenceDate;
+    DayCounter dc;
+    
+    // IR
+    Handle<YieldTermStructure> eurYts;
+    Handle<YieldTermStructure> usdYts;
+
+    // FX
+    Handle<Quote> fxEurUsd;
+
+    // Commodities 2F Andersen
+    Handle<QuantExt::PriceTermStructure> comTSEur, comTSUsd;
+    Array seasonalityTimes;
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfAndersenParametrization> comAndersenParametrizationA, comAndersenParametrizationB;
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comAndersenModelA, comAndersenModelB;
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfStateProcess> comAndersenProcessA, comAndersenProcessB;
+
+    // Model
+    QuantLib::ext::shared_ptr<CrossAssetModel> modelEuler;
+
+}; // IrHwFxBSComNFModelTestData
+
+} // anonymous namespace
+
+// Test case options
+vector<bool> irHwFlatVolsFlag{ true, false };
+vector<bool> comDriftFreeState{ false, true };
+
+BOOST_DATA_TEST_CASE(testIrHwFxBsComNfMartingaleProperty,
+    bdata::make(irHwFlatVolsFlag) * bdata::make(comDriftFreeState), irHwFlatVolsFlag, comDriftFreeState) {
+
+    BOOST_TEST_MESSAGE("Testing martingale property in irHw-fxBs-comNf model for Eulerdiscretizations...");
+    BOOST_TEST_MESSAGE("Using " << (true ? "" : "non-") << "flat volatilities.");
+
+    IrHwFxBsComNfModelTestData d(irHwFlatVolsFlag, comDriftFreeState);
+    BOOST_TEST_MESSAGE("get Euler state process");
+    QuantLib::ext::shared_ptr<StochasticProcess> process = d.modelEuler->stateProcess();
+
+    Size n = 5000;                          // number of paths
+    Size seed = 18;                         // rng seed
+    Time T = 2.0;                           // maturity of payoff
+    Time T2 = 20.0;                         // zerobond maturity
+    Size steps = static_cast<Size>(T * 40); // number of steps taken (euler)
+
+    BOOST_TEST_MESSAGE("build sequence generators");
+    LowDiscrepancy::rsg_type sg = LowDiscrepancy::make_sequence_generator(process->factors() * steps, seed);
+
+    BOOST_TEST_MESSAGE("build multi path generator");
+    TimeGrid grid(T, steps);
+    
+    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
+        tmp->resetCache(grid.size() - 1);
+    }
+    MultiPathGenerator<LowDiscrepancy::rsg_type> pg(process, grid, sg, false);
+
+    accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean> > > eurzb, usdzb, commodityA, commodityB;
+
+    BOOST_TEST_MESSAGE("Model dimension is: " << d.modelEuler->dimension());
+
+    for (Size j = 0; j < n; ++j) {
+        Sample<MultiPath> path = pg.next();
+        Size l = path.value[0].length() - 1;
+        Real zeur1 = path.value[0][l];
+        Real zeur2 = path.value[1][l];
+        Real numeur1 = path.value[0][l];
+        Real numeur2 = path.value[1][l];
+        Real zusd1 = path.value[4][l];
+        Real zusd2 = path.value[5][l];
+        Real fxusd = std::exp(path.value[6][l]);
+        Real coma1 = path.value[7][l];
+        Real coma2 = path.value[8][l];
+        Real comb1 = path.value[9][l];
+        Real comb2 = path.value[10][l];
+        
+        // EUR zerobond
+        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, {zeur1, zeur2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
+        // USD zerobond
+        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, {zusd1, zusd2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
+       // commodity forward prices
+        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
+        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
+    }
+
+    BOOST_TEST_MESSAGE("\nEULER:");
+    BOOST_TEST_MESSAGE("EUR zb = " << mean(eurzb) << " +- " << error_of<tag::mean>(eurzb) << " vs analytical "
+                                   << d.eurYts->discount(T2));
+    BOOST_TEST_MESSAGE("USD zb = " << mean(usdzb) << " +- " << error_of<tag::mean>(usdzb) << " vs analytical "
+                                   << d.usdYts->discount(T2) * d.fxEurUsd->value());
+   
+    BOOST_TEST_MESSAGE("commodityA = " << mean(commodityA) << " +- " << error_of<tag::mean>(commodityA) << " vs analytical "
+                                      << d.comAndersenParametrizationA->priceCurve()->price(T2) * d.eurYts->discount(T));
+    
+    BOOST_TEST_MESSAGE("commodityB = " << mean(commodityB) << " +- " << error_of<tag::mean>(commodityB) << " vs analytical "
+                                      << d.comAndersenParametrizationB->priceCurve()->price(T2) * d.fxEurUsd->value() * d.usdYts->discount(T) );
+    
+    // a bit higher than for plain zero bond , since we look at indexed zero
+    // bonds, too
+    Real ev = d.eurYts->discount(T2);
+    Real tol = error_of<tag::mean>(eurzb);
+    if (std::abs(mean(eurzb) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for eurzb (Euler discr.),"
+                   "expected "
+                   << ev << ", got " << mean(eurzb) << ", tolerance " << tol);
+    ev = d.usdYts->discount(T2) * d.fxEurUsd->value();
+    tol = error_of<tag::mean>(usdzb);
+    if (std::abs(mean(usdzb) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for usdzb (Euler discr.),"
+                   "expected "
+                   << ev << ", got " << mean(usdzb) << ", tolerance " << tol);
+    // commodity A forward prices
+    ev = d.comAndersenParametrizationA->priceCurve()->price(T2) * d.eurYts->discount(T);
+    //TODO: review tolerance
+    tol = 2 * error_of<tag::mean>(commodityA);
+    if (std::abs(mean(commodityA) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for commodity A (Euler discr.),"
+                         "expected " << ev << ", got " << mean(commodityA) << " +- " << tol);
+
+    // commodity B forward prices
+    ev = d.comAndersenParametrizationB->priceCurve()->price(T2) * d.fxEurUsd->value() * d.usdYts->discount(T);
+    //TODO: review tolerance
+    tol = 2 * error_of<tag::mean>(commodityB);
+    if (std::abs(mean(commodityB) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for commodity B (Euler discr.),"
+                         "expected " << ev << ", got " << mean(commodityB) << " +- " << tol);
+    
+} // testIrHwFxBsComNfMartingaleProperty
+
+BOOST_AUTO_TEST_CASE(testComNfAndersenCalibration) {
+
+    BOOST_TEST_MESSAGE("Testing the calibration of commodity Schwartz nf with Andersen param ...");
+
+    IrHwFxBsComNfModelTestData d;
+
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comModel = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(d.modelEuler->comModel(0));
+    QL_REQUIRE(comModel, "commodity model is null pointer");
+
+    QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzNfFutureOptionEngine> engine =
+            QuantLib::ext::make_shared<QuantExt::CommoditySchwartzNfFutureOptionEngine>(comModel);
+    QL_REQUIRE(comModel, "commodity future option engine is null pointer");
+
+    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper> > helpersFutOpt;
+    for (Size i = 0; i < d.seasonalityTimes.size(); ++i) {
+        QuantLib::ext::shared_ptr<BlackCalibrationHelper> tmpFutOpt = QuantLib::ext::make_shared<FutureOptionHelper>(
+            d.referenceDate + Period(int(d.seasonalityTimes[i]), Years), 100, d.comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.20)));
+        tmpFutOpt->setPricingEngine(engine);
+        helpersFutOpt.push_back(tmpFutOpt);
+    }
+    LevenbergMarquardt lm(1E-8, 1E-8, 1E-8);
+    EndCriteria ec(1000, 500, 1E-8, 1E-8, 1E-8);
+
+    std::map<Size, bool> toCalibrate;
+    toCalibrate[0] = true; //sigmaShort
+    toCalibrate[1] = true; //sigmaLong
+    toCalibrate[2] = false; //rho
+    toCalibrate[3] = false; //kappa
+    toCalibrate[4] = false; //seasonality
+
+    BOOST_TEST_MESSAGE("Global calibration");
+    d.modelEuler->calibrateAndersenGlobal(CrossAssetModel::AssetType::COM, 0, helpersFutOpt, lm, ec, toCalibrate);
+
+    Real tol = 1E-6;
+    CommoditySchwartzNfAndersenCalibrationInfo andersenCalibInfo;
+
+    for (Size i = 0; i < helpersFutOpt.size(); ++i) {
+        Real marketValue = helpersFutOpt[i]->marketValue();
+        Real modelValue = helpersFutOpt[i]->modelValue();
+        Volatility modelVol = 0, marketVol = 0;//, volDiff = 0;
+        Real t = d.seasonalityTimes[i];
+        marketVol = helpersFutOpt[i]->volatility()->value();
+        modelVol = 0.0; //impliedVolatility(helpersFutOpt[i]);
+        Real calibratedSigmaShort = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(0)[0];
+        Real calibratedSigmaLong = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(1)[0];
+        Real calibratedRho = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(2)[0];
+        Real calibratedKappa = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(3)[0];
+        Array calibratedSeason = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(4);
+
+        andersenCalibInfo.andersenCalibrationData.push_back(CommoditySchwartzNfAndersenCalibrationData{t, modelVol, marketVol, modelValue, marketValue, 
+            calibratedSigmaShort, calibratedSigmaLong, calibratedRho, calibratedSeason, calibratedKappa});
+        andersenCalibInfo.valid = true;
+    }
+
+    std::map<std::string, QuantLib::ext::any> calibrationMaps = getAdditionalResultsMap(andersenCalibInfo);
+
+    try{
+        auto sigmaShort = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSigmaShort"]);
+        auto sigmaLong = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSigmaLong"]);
+        auto rho = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelCorrelation"]);
+        auto kappa = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelKappa"]);
+        auto seasonality = std::any_cast<std::vector<QuantLib::Array>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSeasonality"]);
+        BOOST_TEST_MESSAGE("Calibrated parameters:");
+        BOOST_TEST_MESSAGE("SigmaShort " << std::setw(20) << std::hex << "SigmaLong " << std::setw(20) << std::hex << "Correlation " << std::setw(20) << std::hex << "Kappa " << std::setw(20) << std::hex << "Sesonality 1Y " << std::setw(20) << std::hex << "Sesonality 2Y " << std::setw(20) << std::hex << "Sesonality 3Y ");
+        for (Size i = 0; i < helpersFutOpt.size(); ++i)
+            BOOST_TEST_MESSAGE(std::fixed << std::setprecision(4) << sigmaShort[i] << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
+    }
+    catch (const std::bad_any_cast& e) {
+        std::cerr << "Bad any_cast: " << e.what() << std::endl;
+    }
+    
+    BOOST_TEST_MESSAGE("Bootstrapping of seasonality");
+    // calibrate seasonality
+    CommoditySchwartzNfAndersenCalibrationInfo andersenCalibInfo2;
+    d.modelEuler->calibrateAndersenSeasonalityIterative(CrossAssetModel::AssetType::COM, 0, helpersFutOpt, lm, ec);
+
+    for (Size i = 0; i < helpersFutOpt.size(); ++i) {
+        Real marketValue = helpersFutOpt[i]->marketValue();
+        Real modelValue = helpersFutOpt[i]->modelValue();
+        if (std::fabs(marketValue - modelValue) > tol) {
+            BOOST_ERROR("calibration for com option helper #" << i << " failed, market premium is " << marketValue
+                                                             << " while model premium is " << modelValue);
+        }
+        Volatility modelVol = 0, marketVol = 0;//, volDiff = 0;
+        Real t = d.seasonalityTimes[i];
+        marketVol = helpersFutOpt[i]->volatility()->value();
+        modelVol = 0.0; //impliedVolatility(helpersFutOpt[i]);
+        Real calibratedSigmaShort = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(0)[0];
+        Real calibratedSigmaLong = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(1)[0];
+        Real calibratedRho = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(2)[0];
+        Real calibratedKappa = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(3)[0];
+        Array calibratedSeason = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(4);
+
+        andersenCalibInfo2.andersenCalibrationData.push_back(CommoditySchwartzNfAndersenCalibrationData{t, modelVol, marketVol, modelValue, marketValue, 
+            calibratedSigmaShort, calibratedSigmaLong, calibratedRho, calibratedSeason, calibratedKappa});
+        andersenCalibInfo2.valid = true;
+    }
+
+    std::map<std::string, QuantLib::ext::any> calibrationMaps2 = getAdditionalResultsMap(andersenCalibInfo2);
+
+    try{
+        auto sigmaShort = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSigmaShort"]);
+        auto sigmaLong = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSigmaLong"]);
+        auto rho = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelCorrelation"]);
+        auto kappa = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelKappa"]);
+        auto seasonality = std::any_cast<std::vector<QuantLib::Array>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSeasonality"]);
+        BOOST_TEST_MESSAGE("Calibrated parameters:");
+        BOOST_TEST_MESSAGE("SigmaShort " << std::setw(15) << std::hex << "SigmaLong " << std::setw(15) << std::hex << "Correlation " << std::setw(15) << std::hex << "Kappa " << std::setw(15) << std::hex << "Sesonality 1Y " << std::setw(15) << std::hex << "Sesonality 2Y " << std::setw(15) << std::hex << "Sesonality 3Y ");
+        for (Size i = 0; i < helpersFutOpt.size(); ++i)
+            BOOST_TEST_MESSAGE(sigmaShort[i] << std::setprecision(4) << std::fixed << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
+    }
+    catch (const std::bad_any_cast& e) {
+        std::cerr << "Bad any_cast: " << e.what() << std::endl;
+    }
+} // testComNfAndersenCalibration
 
 BOOST_AUTO_TEST_SUITE_END()
 
