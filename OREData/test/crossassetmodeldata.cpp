@@ -282,7 +282,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrCirData>>> crCirCon
 QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>>> comConfigsData() {
 
     // Create two instances
-    QuantLib::ext::shared_ptr<CommoditySchwartzData> comData(new data::CommoditySchwartzData());
+    QuantLib::ext::shared_ptr<CommoditySchwartz1fData> comData(new data::CommoditySchwartz1fData());
 
     vector<std::string> expiries = {"1Y", "2Y", "36M"};
     vector<std::string> strikes = {"ATMF", "ATMF", "ATMF"}; 

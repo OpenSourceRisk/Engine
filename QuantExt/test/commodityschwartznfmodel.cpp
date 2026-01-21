@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2022 Quaternion Risk Management Ltd
+ Copyright (C) 2025 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -491,18 +491,18 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfConstantWithSeasonalityConstructor) 
 
     BOOST_TEST((s0[0] - exp(0.1)) < err);
     BOOST_TEST((s05[0] - exp(0.1)) < err);
-    BOOST_TEST((s1[0] - exp(0.1)) < err);
+    BOOST_TEST((s1[0] - exp(0.2)) < err);
     BOOST_TEST((s15[0] - exp(0.2)) < err);
-    BOOST_TEST((s2[0] - exp(0.2)) < err);
+    BOOST_TEST((s2[0] - exp(0.3)) < err);
     BOOST_TEST((s25[0] - exp(0.3)) < err);
     BOOST_TEST((s3[0] - exp(0.3)) < err);
     BOOST_TEST((s4[0] - exp(0.3)) < err);
 
     BOOST_TEST((s0[1] - exp(0.1)) < err);
     BOOST_TEST((s05[1] - exp(0.1)) < err);
-    BOOST_TEST((s1[1] - exp(0.1)) < err);
+    BOOST_TEST((s1[1] - exp(0.2)) < err);
     BOOST_TEST((s15[1] - exp(0.2)) < err);
-    BOOST_TEST((s2[1] - exp(0.2)) < err);
+    BOOST_TEST((s2[1] - exp(0.3)) < err);
     BOOST_TEST((s25[1] - exp(0.3)) < err);
     BOOST_TEST((s3[1] - exp(0.3)) < err);
     BOOST_TEST((s4[1] - exp(0.3)) < err);

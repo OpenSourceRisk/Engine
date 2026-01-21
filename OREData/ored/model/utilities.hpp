@@ -92,6 +92,11 @@ std::string getCalibrationDetails(
     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>& parametrization = QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>());
 
+std::string getCalibrationDetails(//CommoditySchwartzNfAndersenCalibrationInfo& info,
+                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization =
+                                      QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>());
+
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& realRateBasket,
                                   const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& indexBasket,
                                   const QuantLib::ext::shared_ptr<InfJyParameterization>& parameterization,

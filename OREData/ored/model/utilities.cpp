@@ -333,6 +333,53 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
 }
 
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization) {
+    
+    std::ostringstream log;
+    Real t = 0.0;
+
+    // Model parameters 2-factor Andersen model
+    Real modelSigmaShort;
+    Real modelSigmaLong;
+    Real modelCorrelation;
+    Real modelSeasonality;
+    Array modelSeasonalityA;
+    Real modelKappa;
+      
+    log << std::right << std::setw(3) << "#" << std::setw(14) << "time" << std::setw(14) << "modelVol" << std::setw(14)
+        << "marketVol" << std::setw(14) << "(diff)" << std::setw(14) << "modelValue" << std::setw(14) << "marketValue"
+        << std::setw(14) << "(diff)" << std::setw(14) << "SigmaShort" << setw(14) << "SigmaLong" << setw(14) << "Rho" << setw(14) << "Kappa" << setw(14) << "Seasonality" << setw(14) << "a\n";
+   
+
+    for (Size j = 0; j < basket.size(); j++) {
+        Real modelValue = basket[j]->modelValue();
+        Real marketValue = basket[j]->marketValue();
+        Real valueDiff = modelValue - marketValue;
+        Volatility modelVol = 0, marketVol = 0, volDiff = 0;
+        QuantLib::ext::shared_ptr<FutureOptionHelper> option = QuantLib::ext::dynamic_pointer_cast<FutureOptionHelper>(basket[j]);
+        if (option != nullptr && parametrization != nullptr) {
+            t = option->priceCurve()->timeFromReference(option->option()->exercise()->date(0));
+            modelSigmaShort = parametrization->sigmaShort();
+            modelSigmaLong = parametrization->sigmaLong();
+            modelCorrelation = parametrization->correlation();
+            modelKappa = parametrization->meanReversion();
+            modelSeasonality = parametrization->seasonality2fAndersen(t);
+            modelSeasonalityA = parametrization->seasonality2fAndersen();
+        }
+        marketVol = basket[j]->volatility()->value();
+        modelVol = impliedVolatility(basket[j]);
+        volDiff = modelVol - marketVol;
+
+        log << std::setw(3) << j << std::setprecision(6) << std::setw(14) << t << std::setw(14) << modelVol
+            << std::setw(14) << marketVol << std::setw(14) << volDiff << std::setw(14) << modelValue << std::setw(14)
+            << marketValue << std::setw(14) << valueDiff << std::setw(14) << modelSigmaShort << std::setw(14)
+            << modelSigmaLong << std::setw(14) << modelCorrelation << std::setw(14) << modelKappa << std::setw(14)
+            << std::exp(modelSeasonality) << std::setw(14) << modelSeasonality << "\n";
+    }
+    return log.str();
+}
+
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<InfDkParametrization>& parametrization,
                                   bool indexIsInterpolated) {
     std::ostringstream log;

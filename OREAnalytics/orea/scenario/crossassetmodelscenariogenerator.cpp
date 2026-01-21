@@ -656,15 +656,29 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
 
         // Commodity curves
-        Array comState(1, 0.0); // FIXME: single-factor for now
+        Array comState(2, 0.0); // FIXME: supports single-factor or two-factor. Visit this later.
         for (Size j = 0; j < n_com_; j++) {
-            comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
-            comCurves_[j]->move(t, comState);
-            for (Size k = 0; k < ten_com_[j].size(); k++) {
-                Date d = dates_[i] + ten_com_[j][k];
-                Time T = dc.yearFraction(dates_[i], d);
-                Real price = std::max(comCurves_[j]->price(T), 0.00001);
-                scenarios[i]->add(commodityCurveKeys_[j * ten_com_[j].size() + k], price);
+            ext::shared_ptr<Parametrization> para = model_->com(j);
+            if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, {comState[0]});
+                for (Size k = 0; k < ten_com_[j].size(); k++) {
+                    Date d = dates_[i] + ten_com_[j][k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(commodityCurveKeys_[j * ten_com_[j].size() + k], price);
+                }
+            }
+            if (ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comState[1] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, comState);
+                for (Size k = 0; k < ten_com_[j].size(); k++) {
+                    Date d = dates_[i] + ten_com_[j][k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(commodityCurveKeys_[j * ten_com_[j].size() + k], price);
+                }
             }
         }
 

@@ -495,7 +495,8 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
 void applyComFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0,
                             Time dt) {
     // commodity currency
-    Size j = model->ccyIndex(model->comschwartznf(i)->parametrization()->currency());
+    ext::shared_ptr<Parametrization> para = model->com(i);
+    Size j = model->ccyIndex(para->currency()); // j is the index of the currency for this commodity
     if ( j != 0){                          
         if (model->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::SCHWARTZNF &&
                 model->modelType(CrossAssetModel::AssetType::FX, j - 1) == CrossAssetModel::ModelType::BS) {
@@ -507,22 +508,27 @@ void applyComFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<con
                 corrTmp(k, 0) =
                     model->correlation(CrossAssetModel::AssetType::COM, i, CrossAssetModel::AssetType::FX, j - 1, k, 0);
             }
-            
-            bool driftFreeState = model->comschwartznf(i)->parametrization()->driftFreeState();
-            // see section 2.6.2 equations (2.54) and (2.55) in the Schwartz model paper
-            Matrix diffusionCoefficient = driftFreeState ? 
-                model->comschwartznf(i)->parametrization()->g(t0) : 
-                model->comschwartznf(i)->parametrization()->sigma_x(t0);
-            Matrix driftAdj = dt * model->fxbs(j - 1)->sigma(t0) * (transpose(diffusionCoefficient) * corrTmp);
-            auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::COM, i , 0));
-            for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-                *s -= *c;
+            Matrix driftAdj;
+            if (auto para2f = ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                bool driftFreeState = para2f->driftFreeState();
+                // see section 2.6.2 equations (2.54) and (2.55) in the Schwartz model paper
+                Matrix diffusionCoefficient = driftFreeState ? 
+                    para2f->g(t0) : 
+                    para2f->sigma_x(t0);
+                driftAdj = dt * model->fxbs(j - 1)->sigma(t0) * (transpose(diffusionCoefficient) * corrTmp);
             }
-        } 
-        else {
-            QL_FAIL("applyComFxDriftAdjustment(): can only handle commodity model type SCHWARTZNF and fx model type BS currently.");
+            else if (auto para1f = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                // see section 2.6.1 equation (2.53) in the Schwartz model paper
+                driftAdj = dt * model->fxbs(j - 1)->sigma(t0) * para1f->sigma(t0) * corrTmp;
+            } else {
+                QL_FAIL("applyComFxDriftAdjustment(): unsupported commodity parametrization type.");
+            }
+            auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::COM, i , 0));    
+            for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s)
+                *s -= *c;        
         }
     }
+
 }
 } // namespace
 
@@ -576,13 +582,26 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // evolve com processes
 
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
-            auto p = model_->comModel(i)->stateProcess();
-            auto r = p->evolve(
-                t0,
-                getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->n()),
-                dt,
-                getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->m()));
-            std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+
+            if (model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS) {
+                auto p = model_->comModel(i)->stateProcess();
+                auto r = p->evolve(
+                    t0,
+                    getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->n()),
+                    dt,
+                    getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->m()));
+                std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+            } else if (model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::SCHWARTZNF) {
+                auto p = model_->comschwartznf(i)->stateProcess();
+                auto r = p->evolve(
+                    t0,
+                    getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comschwartznf(i)->n()),
+                    dt,
+                    getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comschwartznf(i)->m()));
+                std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+            } else {
+                QL_FAIL("CrossAssetStateProcess::evolve(): unsupported commodity model type.");
+            }
         }
 
         // apply drift adjustment to com processes in non-domestic currency
@@ -604,10 +623,15 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
     // handle LGM1F based model
 
     if (model_->discretization() == CrossAssetModel::Discretization::Euler) {
+
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+            QL_REQUIRE(model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS,
+                   "CrossAssetStateProcess::evolve(): LGM1F based model only supports BS commodity model type for name " << model_->comschwartznf(i)->parametrization()->name());
+        }
+
         const Array dz = sqrtCorrelation_ * dw;
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
         res = apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
-
         // CR CIRPP components
         if (cirppCount_ > 0) {
             for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::CR); ++i) {

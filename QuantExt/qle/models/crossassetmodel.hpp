@@ -237,7 +237,9 @@ public:
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> combs(const Size ccy) const;
 
     /*! COMSCHWARTZNF components */
-    const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comschwartznf(const Size ccy) const;
+    const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comschwartznf(const Size name) const;
+
+    const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> comschwartz2fandersen(const Size name) const;
 
     /*! CreditState components */
     const QuantLib::ext::shared_ptr<CrStateParametrization> crstateParam(const Size index) const;
@@ -671,10 +673,15 @@ inline const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> CrossAs
 }
 
 inline const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> CrossAssetModel::comschwartznf(const Size name) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(comModels_[idx(CrossAssetModel::AssetType::COM, name) - components_[(Size)CrossAssetModel::AssetType::IR] - components_[(Size)CrossAssetModel::AssetType::FX]]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(comModels_[name]);
     QL_REQUIRE(tmp, "model at " << name << " is not COM-SCHWARTZNF");
     return tmp;
+}
 
+inline const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> CrossAssetModel::comschwartz2fandersen(const Size name) const { 
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(comschwartznf(name)->parametrization());
+    QL_REQUIRE(tmp, "parametrisation at " << name << " is not CommoditySchwartz2fAndersenParametrization");
+    return tmp;
 }
 
 inline const QuantLib::ext::shared_ptr<CrStateParametrization> CrossAssetModel::crstateParam(const Size i) const {

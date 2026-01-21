@@ -87,7 +87,7 @@ CommoditySchwartzNfModel::Discretization getComSchwartzNfDiscretization(CrossAss
     if (discretization == CrossAssetModel::Discretization::Euler)
         return CommoditySchwartzNfModel::Discretization::Euler;
     else
-        QL_FAIL("N factor commodity schwarz model supports only Euler disc");
+        QL_FAIL("N-factor commodity schwarz model supports only Euler disc");
 }
 } // namespace
 
@@ -650,12 +650,17 @@ void CrossAssetModel::initializeParametrizations() {
     // check the equity currencies to ensure they are covered by CrossAssetModel
     for (Size i = 0; i < components(CrossAssetModel::AssetType::COM); ++i) {
         Currency comCcy = com(i)->currency();
+        std::string comName;
         try {
+            if (getComponentType(i).second == ModelType::BS)
+                comName = combs(i)->name();
+            else if (getComponentType(i).second == ModelType::SCHWARTZNF)
+                comName = comschwartznf(i)->parametrization()->name();
             Size comCcyIdx = ccyIndex(comCcy);
-            QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
-                       "Invalid currency for commodity " << combs(i)->name());
+                QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
+                       "Invalid currency for commodity " << comName);
         } catch (...) {
-            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << combs(i)->name());
+            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << comName);
         }
     }
 

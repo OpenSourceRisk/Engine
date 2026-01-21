@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2022 Quaternion Risk Management Ltd
+ Copyright (C) 2026 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -16,14 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/model/commodityschwartzmodeldata.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
 
-bool CommoditySchwartzData::operator==(const CommoditySchwartzData& rhs) {
+bool CommoditySchwartz1fData::operator==(const CommoditySchwartz1fData& rhs) {
 
     if (name_ != rhs.name_ || ccy_ != rhs.ccy_ || calibrationType_ != rhs.calibrationType_ ||
         calibrateSigma_ != rhs.calibrateSigma_ || sigmaType_ != rhs.sigmaType_ || sigmaValue_ != rhs.sigmaValue_ ||
@@ -36,9 +36,9 @@ bool CommoditySchwartzData::operator==(const CommoditySchwartzData& rhs) {
     return true;
 }
 
-bool CommoditySchwartzData::operator!=(const CommoditySchwartzData& rhs) { return !(*this == rhs); }
+bool CommoditySchwartz1fData::operator!=(const CommoditySchwartz1fData& rhs) { return !(*this == rhs); }
 
-void CommoditySchwartzData::fromXML(XMLNode* node) {
+void CommoditySchwartz1fData::fromXML(XMLNode* node) {
     name_ = XMLUtils::getAttribute(node, "name");
     LOG("Cross-Asset Commodity Name = " << name_);
 
@@ -94,7 +94,7 @@ void CommoditySchwartzData::fromXML(XMLNode* node) {
     driftFreeState_ = XMLUtils::getChildValueAsBool(node, "DriftFreeState", false);
 }
 
-XMLNode* CommoditySchwartzData::toXML(XMLDocument& doc) {
+XMLNode* CommoditySchwartz1fData::toXML(XMLDocument& doc) const {
 
     XMLNode* node = doc.allocNode("CommoditySchwartz");
     XMLUtils::addAttribute(doc, node, "name", name_);

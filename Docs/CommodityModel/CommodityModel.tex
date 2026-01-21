@@ -70,27 +70,27 @@ with
 $$d_{\pm} (T',T) = \frac{\ln(F_i(0,T) / K ) \pm 0.5 V_i(T',T)^2}{V_i(T',T)}$$
  
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Time Dependent Multiplier}
+\subsection{Seasonality}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Seasonality is observed in the market for both commodity future price curves and option volatilities. To incorporate the seasonality in the modelling a time dependent multiplier is introduced in the literature. Andersen \cite{Andersen} suggests\footnote{See section 7.2 in Andersen \cite{Andersen} for the discussion on dependence of seasonality adjustment to calendar days and expiry of future contracts.} that the time dependent variable depends on the maturity of the futures contract. By following this approach, we define it in the one factor case\footnote{Andersen worked on a two factor set up, where the first factor affects the short-end of the futures curve and has the form the $e^{b(T)}$, and the second factor has an additional term containing $e^{a(T)}h_{\infty}$ for long futures maturities.} as follows
 %
 $$
-m_i(T) = e^{b_i(T)} 
+s_i(T) = e^{a_i(T)} 
 $$
 Then, equation $(\ref{eq:FitT} )$ is given by 
 %
 \begin{equation}
-dF_i(t,T) = F_i(t,T) e^{b_i (T)}   \sigma_i^c e^{-\kappa^c_i (T-t) }dW^c_i(t) \label{eq:FitT_multiplier}
+dF_i(t,T) = F_i(t,T) e^{s_i (T)}   \sigma_i^c e^{-\kappa^c_i (T-t) }dW^c_i(t) \label{eq:FitT_multiplier}
 \end{equation}
 %
 Future price curve can be calculated as 
 \begin{align}
-F_i(t,T) &= F_i(0,T) \exp\left\{  e^{b_i(T)-\kappa_i^c(T-t)} X_i(t) - 0.5 (\widetilde V_i(0,T) - \widetilde V_i(t,T))\right\}  \label{eq:FitT2_multiplier}
+F_i(t,T) &= F_i(0,T) \exp\left\{  e^{s_i(T)-\kappa_i^c(T-t)} X_i(t) - 0.5 (\widetilde V_i(0,T) - \widetilde V_i(t,T))\right\}  \label{eq:FitT2_multiplier}
  \end{align}
 where
 \begin{align}
 dX_i(t) &= -\kappa_i^cX_i(t) dt + \sigma_i^c dW_i^c(t), \quad \text{ with }  X_i(0) = 0 \nonumber\\
-\widetilde V_i(t,T) &= \exp\left\{\left(\sigma_i^c\right)^2 e^{2b_i(T) } \frac{1-e^{-2\kappa^c_i (T- t)  } }{2\kappa^c_i }\right\} \nonumber
+\widetilde V_i(t,T) &= \exp\left\{\left(\sigma_i^c\right)^2 e^{2s_i(T) } \frac{1-e^{-2\kappa^c_i (T- t)  } }{2\kappa^c_i }\right\} \nonumber
  \end{align}
 %\subsubsection{Calibration of Time Dependent Multiplier}
 
@@ -561,15 +561,22 @@ F(t,t) & = F(0,t) \exp \left\{  - \frac12   \mathbf{\underline1}^T S(t) y(t)  \m
 \subsection{Deterministic volatility}
 \label{sec:DV}
 %
-The simplest case of a model covered  involves settingthe function $g$ to be independent of the state variables $z(t)$ ( or $x(t)$ ). In this case, it is easily seen that $y(t)$ (or $y(t)$) become deterministic, whereby $g$ depend only on calendar time $t$. 
+The simplest case of a model covered  involves setting
+the function $g$ to be independent of the state variables $z(t)$ ( or $x(t)$ ). In this case, it is easily seen that $y(t)$ (or $y(t)$) become deterministic, whereby $g$ depend only on calendar time $t$. 
 %
-It follows that then all futures volatilities $\sigma(t,T)$ are themselves deterministic, and futures prices thereforelog-normal in measure Q. This, in turn, allows for significant analytical tractability inthe futures curve dynamics. \\
+It follows that then all futures volatilities $\sigma(t,T)$ are themselves deterministic, and futures prices therefore
+log-normal in measure Q. This, in turn, allows for significant analytical tractability in
+the futures curve dynamics. \\
 
-For instance, we highlight the following (trivially proven)Black-Scholes result, useful for calibration of the model to option prices.\\
+For instance, we highlight the following (trivially proven)
+Black-Scholes result, useful for calibration of the model to option prices.\\
 
-Consider a $K$-strike European call option on a $T$-maturityfuture, paying 
+Consider a $K$-strike European call option on a $T$-maturity
+future, paying 
 
-$\left(F(T^{\prime},T)-K\right)^+$ at the option maturity $T^{\prime}$, where $T^{\prime}\leq T$ and $K > 0$. Letthe risk-free interest rate be independent of $W(t)$, and let the time $0$ discount factor totime $T^{\prime}$ be $P(0,T^{\prime})$. Then the time $0$ arbitrage-free value of the call option is
+$\left(F(T^{\prime},T)-K\right)^+$ at the option maturity $T^{\prime}$, where $T^{\prime}\leq T$ and $K > 0$. Let
+the risk-free interest rate be independent of $W(t)$, and let the time $0$ discount factor to
+time $T^{\prime}$ be $P(0,T^{\prime})$. Then the time $0$ arbitrage-free value of the call option is
 
 \begin{equation}
 C(0,T^{\prime},T,K) = P(0,T^{\prime}) \left\{ F(0,T) \Phi \left( d_{+}(T^{\prime}, T)  \right) - K  \Phi \left( d_{-}(T^{\prime}, T)  \right) \right\}
@@ -594,7 +601,9 @@ v(T^{\prime},T)
 \subsubsection{Model Parameteres}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\textbf{Mean-Reversion:} Andersen\cite{Andersen} states hat in applications where there is considerableseasonality in futures volatility, $H(t)$ may have oscillating components which, in turn, maycause the mean reversion matrix $\kappa(t)$ to be irregular. Therefore in practical applications, the most reasonable approach often involves estimating an
+\textbf{Mean-Reversion:} Andersen\cite{Andersen} states that in applications where there is considerable
+seasonality in futures volatility, $H(t)$ may have oscillating components which, in turn, may
+cause the mean reversion matrix $\kappa(t)$ to be irregular. Therefore in practical applications, the most reasonable approach often involves estimating an
 “average” time-independent mean-reversion matrix $\kappa$, which serves as a proxy for $\kappa(t)$.
 %
 \begin{align}
@@ -744,12 +753,15 @@ dF(t,T) &= F(t,T) \Big\{
   \label{eq:dFtT2dim}
 \end{align}
 %
-where $\sigma_2(t,T)$ primarilyaffects the short-end of the futures curve as is decays away at a rate of $\kappa$ as $T-t$ isincreased, $\sigma_1(t,T)$  has a similar decaying term -i.e. affects the short-end as well-, but also contains a term $(e^{a_2(T)} h_{\infty})$ that persistsfor long futures maturities.
+where $\sigma_2(t,T)$ primarily
+affects the short-end of the futures curve as is decays away at a rate of $\kappa$ as $T-t$ is
+increased, $\sigma_1(t,T)$  has a similar decaying term -i.e. affects the short-end as well-, but also contains a term $(e^{a_2(T)} h_{\infty})$ that persists
+for long futures maturities.
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsubsection{Two dimensional model: Reparametrization}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-Recall the dynamics of the state variables given by equations $(\ref{eq:dx_1t})$ ans  $(\ref{eq:dx_2t})$ :
+Recall the dynamics of the state variables given by equations $(\ref{eq:dx_1t})$ and  $(\ref{eq:dx_2t})$ :
 
 \begin{align}
  dx_1(t) &= -\kappa x_1(t) \, dt + h_1 \, dW_1(t) + h_2 \, dW_2(t), \\
@@ -824,7 +836,7 @@ A possible calibration procedure:
     \item Pick a value for $\rho_\infty$, based on empirical data (e.g., $\rho_\infty \approx 0.5$).
     \item Temporarily set $a_1(T)$ and $a_2(T)$ to zero (remove seasonality).  Calibrate $\sigma_0$, $\sigma_\infty$, and $\kappa$ that best fit the model option prices (see section \ref{sec:DV}) to  ATM market option prices.
     \item Set $a(T) = a_1(T)=a_2(T)$ (which implies time stationary correlation structure)
-    \item Bootstrapp $a(T)$ by matching the model (see section \ref{sec:DV}) to market ATM volatilities.
+    \item Bootstrap $a(T)$ by matching the model (see section \ref{sec:DV}) to market ATM volatilities.
 \end{enumerate}
 
 %\textbf{Numerical Example}

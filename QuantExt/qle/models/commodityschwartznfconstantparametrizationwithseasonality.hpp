@@ -45,7 +45,7 @@ public:
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
     QuantLib::Array M(const QuantLib::Time t, const QuantLib::Time T) const override;
     QuantLib::Array seasonality(const QuantLib::Time t) const;
-    //! 2 parameters sigma, kappa, seasonality
+    //! 3 parameters sigma, kappa, seasonality
     Size numberOfParameters() const override { return 3;}
 protected:
     CommoditySchwartzNfConstantParametrizationWithSeasonality(const QuantLib::Size n, const QuantLib::Size m,
@@ -111,7 +111,7 @@ inline QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality:
 }
 
 inline QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::timeIndex(const QuantLib::Time t) const {
-    return std::distance(times_.begin(), std::lower_bound(times_.begin(), times_.end(), t)); //rcll
+    return std::distance(times_.begin(), std::upper_bound(times_.begin(), times_.end(), t)); //lcll
 }
 
 inline QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality_ind(const QuantLib::Size k) const {

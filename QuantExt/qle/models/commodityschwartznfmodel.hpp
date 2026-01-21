@@ -45,18 +45,12 @@ public:
             const Discretization discretization = Discretization::Euler);
 
     // CommodityModel interface
-
     const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
-
     Handle<PriceTermStructure> termStructure() const override { return parametrization_->priceCurve(); }
-
     const Currency& currency() const override { return parametrization_->currency(); }
-
     Size n() const override { return parametrization_->n(); }
     Size m() const override { return parametrization_->m(); }
-
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override { return stateProcess_; }
-
     QuantLib::Real forwardPrice(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
                                 const QuantLib::Handle<QuantExt::PriceTermStructure>& priceCurve
                                 = QuantLib::Handle<QuantExt::PriceTermStructure>()) const override;

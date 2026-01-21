@@ -527,15 +527,62 @@ be a maturity period e.g.\ \lstinline!5Y!. The \lstinline!Strike! should be an a
 
 % commodity models
 
-For commodity simulation we currently provide one model, as described in the methodology appendix. 
-Commodity model components are specified by commodity name, by a block as follows
+For commodity simulation we currently provide two models, as described in the Commodity Model  paper:
+\begin{itemize}
+\item Schwartz model (1-factor model), 
+\item  Schwartz  model with Andersen parametrisation (2-factor model), as outlined in Listing \ref{lst:simulation_model_com_configuration}
+\end{itemize}
+ 
+ %
+CommodityModels sections may contain both model components; CommoditySchwartz and CommoditySchwartz2fAndersen  -as outlined in Listing \ref{lst:simulation_model_com_configuration}-, 
+Model sections are defined by commodity name, but we also support a default configuration as above for the IR and FX model parameterisations. 
+
+The following elements are common for model components:
+
+\begin{itemize}
+\item {\tt Currency: } Currency of denomination
+\item {\tt CalibrationType:} Choose between {\em BestFit},  {\em Bootstrap},  {\em FirstBestFitThanBootstrap}  and {\em None}.  The choice {\em None} will deactivate calibration as usual. {\em BestFit} will attempt to set the model parameter(s) such that the error in matching calibration instrument prices is minimised.  The option {\em Bootstrap} will iteratively attempt to calibrate the time dependent seasonality factor to the calibration instrument prices. The option {\em FirstBestFitThanBootstrap} will first attempt to fit the model parameters (kappa and sigma) as in {\em BestFit} option. Then, time dependent seasonality parameter is bootstrapped as in {\em Bootstrap} option.
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike, strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values). 
+\item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.        
+\end{itemize}
+%
+
+Further CommoditySchwartz model  is parameterised in terms of two constant (non-time dependent) $\sigma$ and $\kappa$ and a seasonality parameter which can be constant or piecewise constant (see appendix). Within each CommoditySchwartz section, the interpretation of elements is as follows:
+%
+\begin{itemize}
+\item {\tt Sigma/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Sigma/InitialValue:} Initial value of the constant parameter
+\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
+\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Seasonality/ParamType:} Parameter type can be either Constant or Piecewise. It can be left empty if ParamType is Constant
+\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
+\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry	
+\end{itemize}
+%
+
+On the other hand, CommoditySchwartz2fAndersen model is parametrised with four constant parameters  $\sigma_{short}$, $\sigma_{long}$, $\rho$  and $\kappa$ and a piecewise constant seasonality parameter. Within each CommoditySchwartz2fAndersen section, the interpretation of elements is as follows:%
+\begin{itemize}
+\item {\tt SigmaShort/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt SigmaShort/InitialValue:} Initial value of the constant parameter
+\item {\tt SigmaLong/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt SigmaLong/InitialValue:} Initial value of the constant parameter
+\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
+\item {\tt Rho/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Rho/InitialValue:} Initial value of the constant parameter
+\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Seasonality/ParamType:} Only parameter type Piecewise is supported. If it is left empty, defaults to Piecewise
+\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter
+\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  
+\end{itemize}
 
 \begin{listing}[H]
 \begin{minted}[fontsize=\footnotesize]{xml}
 <CrossAssetModel>	
   <!-- ... -->
   <CommodityModels>
-    <CommoditySchwartz name="default">
+    <CommoditySchwartz name="WTI">
       <Currency>EUR</Currency>
       <CalibrationType>None</CalibrationType>
       <Sigma>
@@ -546,18 +593,47 @@ Commodity model components are specified by commodity name, by a block as follow
         <Calibrate>Y</Calibrate>
         <InitialValue>0.1</InitialValue>
       </Kappa>
+      <Seasonality>
+          <Calibrate>true</Calibrate>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid>
+          <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
+        </Seasonality>
       <CalibrationOptions>
            ...
       </CalibrationOptions>
       <DriftFreeState>false</DriftFreeState>
     </CommoditySchwartz>
-    <CommoditySchwartz name="WTI">
-      <!-- ... -->
-    </CommoditySchwartz>
-    <CommoditySchwartz name="NG">
-      <!-- ... -->
-    </CommoditySchwartz>
-      <!-- ... -->
+    <CommoditySchwartz2fAndersen name="NG">
+      <Currency>EUR</Currency>
+      <CalibrationType>None</CalibrationType>
+      <SigmaShort>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </SigmaShort>
+      <SigmaLong>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </SigmaLong>
+      <Rho>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </Rho>
+      <Kappa>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </Kappa>
+      <Seasonality>
+          <Calibrate>true</Calibrate>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid>
+          <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
+        </Seasonality>
+      <CalibrationOptions>
+           ...
+      </CalibrationOptions>
+      <DriftFreeState>false</DriftFreeState>
+    </CommoditySchwartz2fAndersen>
   </CommodityModels>
   <!-- ... -->
 <CrossAssetModel>	
@@ -565,25 +641,6 @@ Commodity model components are specified by commodity name, by a block as follow
 \caption{Simulation model commodity configuration}
 \label{lst:simulation_model_com_configuration}
 \end{listing}
-
-CommoditySchwartz sections are defined by commodity name, but we also support a default configuration as above for the IR and 
-FX model parameterisations.  Each component is parameterised in terms of two constant, non time-dependent parameters $\sigma$ and $\kappa$ so far (see appendix).
-Within each CommoditySchwartz section, the interpretation of elements is as follows:
-
-\begin{itemize}
-\item {\tt Currency: } Currency of denomination
-\item {\tt CalibrationType:} Choose between {\em BestFit},  {\em Bootstrap},  {\em FirstBestFitThanBootstrap}  and {\em None}.  The choice {\em None} will deactivate calibration as usual. {\em BestFit} will attempt to set the model parameter(s) such that the error in matching calibration instrument prices is minimised.  The option {\em Bootstrap} will iteratively attempt to calibrate the time dependent seasonality factor to the calibration instrument prices. The option {\em FirstBestFitThanBootstrap} will first attempt to fit the model parameters (kappa and sigma) as in {\em BestFit} option. Then, time dependent seasonality parameter is bootstrapped as in {\em Bootstrap} option.
-\item {\tt Sigma/Calibrate:} Flag to enable/disable calibration of this particular parameter
-\item {\tt Sigma/InitialValue:} Initial value of the constant parameter
-\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
-\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
-\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
-\item {\tt Seasonality/ParamType:} Initial time grid for this parameter, can be left empty if ParamType is Constant
-\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
-\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry	
-\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike, strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values). 
-\item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.        
-\end{itemize}
 
 \medskip
 Finally, the instantaneous correlation structure is specified as follows.

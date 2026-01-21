@@ -240,6 +240,16 @@ void CrossAssetModelData::validate() {
                            "shift horizon for the domestic LGM must be 0 for BA measure simulations");
             }
     }
+
+    bool useCom2fAndersenModel = false;
+    for (Size i = 0; i < comConfigs_.size(); ++i){
+        if (auto com2fAndersenData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfigs_[i])) {
+            useCom2fAndersenModel = true;
+            break;
+        }
+    }
+    if (useCom2fAndersenModel)
+        QL_REQUIRE (measure_ == "BA", "Commodit model with 2-factor Andersen params is supported only under BA measure" );
 }
 
 void CrossAssetModelData::fromXML(XMLNode* root) {
@@ -526,7 +536,7 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
         for (XMLNode* child = XMLUtils::getChildNode(comNode, "CommoditySchwartz"); child;
              child = XMLUtils::getNextSibling(child, "CommoditySchwartz")) {
 
-            QuantLib::ext::shared_ptr<CommoditySchwartzData> config(new CommoditySchwartzData());
+            QuantLib::ext::shared_ptr<CommoditySchwartz1fData> config(new CommoditySchwartz1fData());
             config->fromXML(child);
 
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
@@ -538,14 +548,27 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
 
             LOG("CrossAssetModelData: Commodity config built with key " << config->name());
         }
+        
+        for (XMLNode* child = XMLUtils::getChildNode(comNode, "CommoditySchwartz2fAndersen"); child;
+            child = XMLUtils::getNextSibling(child, "CommoditySchwartz2fAndersen")) {
+            
+            QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenData> config(new CommoditySchwartz2fAndersenData());
+            config->fromXML(child);
+            
+            for (Size i = 0; i < config->optionExpiries().size(); i++) {
+                LOG("Cross-Asset Commodity calibration option " << config->optionExpiries()[i] << " "
+                    << config->optionStrikes()[i]);
+            }
+
+            comDataMap[config->name()] = config;
+            
+            LOG("CrossAssetModelData: Commodity 2-factor Andersen config built with key " << config->name());
+        }
     } else {
         LOG("No Commodity Models section found");
     }
 
     buildComConfigs(comDataMap);
-
-    for (Size i = 0; i < comConfigs_.size(); i++)
-        LOG("CrossAssetModelData: COM config name " << i << " = " << comConfigs_[i]->name());
 
     // Configure credit states
 
@@ -751,23 +774,44 @@ void CrossAssetModelData::buildComConfigs(std::map<std::string, QuantLib::ext::s
     // If there is a COM configuration for any of the names missing,
     // then we will look up the configuration with key "default" and use this instead.
     // If this is not provided either we will throw an exception.
+    comConfigs_.resize(commodities_.size());
     for (Size i = 0; i < commodities_.size(); i++) {
+
         string name = commodities_[i];
-        if (comDataMap.find(name) != comDataMap.end())
-            comConfigs_.push_back(comDataMap[name]);
+        std::string nameKey;
+        for (auto const& d : comDataMap) {
+            if (d.second->name() == name) {
+                QL_REQUIRE(nameKey.empty(), "CrossAssetModelData: duplicate com config for name " << name);
+                nameKey = d.first;
+            }
+        }
+
+        if (!nameKey.empty())
+            comConfigs_[i] = comDataMap.at(nameKey);
         else { // copy from default
             LOG("Commodity configuration missing for name " << name << ", using default");
             if (comDataMap.find("default") == comDataMap.end()) {
                 ALOG("Both default COM and " << name << " COM configuration missing");
                 QL_FAIL("Both default COM and " << name << " COM configuration missing");
             }
-            QuantLib::ext::shared_ptr<CommoditySchwartzData> def = comDataMap["default"];
-            QuantLib::ext::shared_ptr<CommoditySchwartzData> comData = QuantLib::ext::make_shared<CommoditySchwartzData>(
-                name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
+
+            if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comDataMap["default"])) {
+                comConfigs_[i] = QuantLib::ext::make_shared<CommoditySchwartz1fData>(
+                    name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
+                    def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(), def->seasonalityTimes(),
+                    def->seasonalityValues(),
+                    def->optionExpiries(), def->optionStrikes());
+
+            } else if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comDataMap["default"])) {
+                comConfigs_[i] = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenData>(
+                name, def->currency(), def->calibrationType(), def->calibrateSigmaShort(), def->sigmaShortValue(),
+                def->calibrateSigmaLong(), def->sigmaLongValue(), def->calibrateRho(), def->rhoValue(),
                 def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(), def->seasonalityTimes(),
                 def->seasonalityValues(),
                 def->optionExpiries(), def->optionStrikes());
-            comConfigs_.push_back(comData);
+            } else {
+                QL_FAIL("Unexpected model data type,expect either HwModelData or IrLgmData");
+            } 
         }
         LOG("CrossAssetModelData: COM config added for name " << name);
     }

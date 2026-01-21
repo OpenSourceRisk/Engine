@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2022 Quaternion Risk Management Ltd
+ Copyright (C) 2026 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -28,7 +28,7 @@
 #include <vector>
 
 #include <ored/marketdata/market.hpp>
-#include <ored/model/commodityschwartzmodeldata.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
 #include <qle/models/marketobserver.hpp>
 #include <qle/models/modelbuilder.hpp>
 
@@ -52,7 +52,7 @@ public:
     CommoditySchwartzModelBuilder( //! Market object
         const QuantLib::ext::shared_ptr<ore::data::Market>& market,
         //! EQ model parameters/description
-        const QuantLib::ext::shared_ptr<CommoditySchwartzData>& data,
+        const QuantLib::ext::shared_ptr<CommoditySchwartz1fData>& data,
         //! base currency for calibration
         const QuantLib::Currency& baseCcy,
         //! Market configuration to use
@@ -90,7 +90,7 @@ private:
     // input data
     const QuantLib::ext::shared_ptr<ore::data::Market> market_;
     const std::string configuration_;
-    const QuantLib::ext::shared_ptr<CommoditySchwartzData> data_;
+    const QuantLib::ext::shared_ptr<CommoditySchwartz1fData> data_;
     const std::string referenceCalibrationGrid_;
     const QuantLib::Currency baseCcy_;
 
