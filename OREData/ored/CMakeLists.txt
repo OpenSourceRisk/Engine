@@ -187,6 +187,7 @@ portfolio/builders/fxdigitalbarrieroption.cpp
 portfolio/builders/fxdigitaloption.cpp
 portfolio/builders/fxdoublebarrieroption.cpp
 portfolio/builders/fxdoubletouchoption.cpp
+portfolio/builders/fxeuropeanbarrieroption.cpp
 portfolio/builders/fxforward.cpp
 portfolio/builders/fxoption.cpp
 portfolio/builders/fxtouchoption.cpp
@@ -205,6 +206,7 @@ portfolio/callablebond.cpp
 portfolio/callablebondreferencedata.cpp
 portfolio/callableswap.cpp
 portfolio/capfloor.cpp
+portfolio/cashflowutils.cpp
 portfolio/cashposition.cpp
 portfolio/cbo.cpp
 portfolio/cdo.cpp
@@ -607,6 +609,7 @@ portfolio/builders/fxdigitalbarrieroption.hpp
 portfolio/builders/fxdigitaloption.hpp
 portfolio/builders/fxdoublebarrieroption.hpp
 portfolio/builders/fxdoubletouchoption.hpp
+portfolio/builders/fxeuropeanbarrieroption.hpp
 portfolio/builders/fxforward.hpp
 portfolio/builders/fxoption.hpp
 portfolio/builders/fxtouchoption.hpp
@@ -627,6 +630,7 @@ portfolio/callablebond.hpp
 portfolio/callablebondreferencedata.hpp
 portfolio/callableswap.hpp
 portfolio/capfloor.hpp
+portfolio/cashflowutils.hpp
 portfolio/cashposition.hpp
 portfolio/cbo.hpp
 portfolio/cdo.hpp

@@ -106,7 +106,7 @@ void PricingAnalyticImpl::runAnalytic(
                 CONSOLEW("Pricing: Curves Report");
                 LOG("Write curves report");
                 QuantLib::ext::shared_ptr<InMemoryReport> curvesReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-                DateGrid grid(inputs_->curvesGrid());
+                DateGrid grid(inputs_->curvesGrid(), parseCalendar(inputs_->curvesCalendar()));
                 std::string config = inputs_->curvesMarketConfig();
                 ReportWriter(inputs_->reportNaString())
                     .writeCurves(*curvesReport, config, grid, *analytic()->configurations().todaysMarketParams,
@@ -148,7 +148,8 @@ void PricingAnalyticImpl::runAnalytic(
                     analytic()->configurations().simMarketParams, analytic()->configurations().sensiScenarioData,
                     inputs_->sensiRecalibrateModels(), inputs_->sensiLaxFxConversion(),
                     analytic()->configurations().curveConfig, analytic()->configurations().todaysMarketParams, ccyConv,
-                    inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, inputs_->dryRun());
+                    inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, inputs_->dryRun(),
+                    inputs_->useAtParCouponsTrades());
                 LOG("Single-threaded sensi analysis created");
             }
             else {
@@ -159,7 +160,8 @@ void PricingAnalyticImpl::runAnalytic(
                     analytic()->configurations().sensiScenarioData, inputs_->sensiRecalibrateModels(),
                     inputs_->sensiLaxFxConversion(), analytic()->configurations().curveConfig,
                     analytic()->configurations().todaysMarketParams, ccyConv, inputs_->refDataManager(),
-                    inputs_->iborFallbackConfig(), true, inputs_->dryRun());
+                    inputs_->iborFallbackConfig(), true, inputs_->dryRun(), "sensi analysis",
+                    inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades());
                 LOG("Multi-threaded sensi analysis created");
             }
 

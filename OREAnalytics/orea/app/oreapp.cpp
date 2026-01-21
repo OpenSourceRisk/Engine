@@ -241,7 +241,9 @@ void OREApp::analytics() {
 
         Settings::instance().evaluationDate() = inputs_->asof();
 
-        GlobalPseudoCurrencyMarketParameters::instance().set(inputs_->pricingEngine()->globalParameters());
+        if (inputs_->pricingEngine()) {
+            GlobalPseudoCurrencyMarketParameters::instance().set(inputs_->pricingEngine()->globalParameters());
+        }
 
         // Initialize the global conventions
         InstrumentConventions::instance().setConventions(inputs_->conventions());
@@ -262,12 +264,12 @@ void OREApp::analytics() {
         CONSOLE(to_string(inputs_->analytics()));
         LOG("Requested analytics: " << to_string(inputs_->analytics()));
 
-        QuantLib::ext::shared_ptr<MarketCalibrationReportBase> mcr;
+        std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>> mcr;
         if (inputs_->outputTodaysMarketCalibration()) {
-            auto marketCalibrationReport =
-                QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize());
-            mcr = QuantLib::ext::make_shared<MarketCalibrationReport>(string(), marketCalibrationReport,
-                                                                       inputs_->todaysMarketCalibrationPrecision());
+            mcr.push_back(QuantLib::ext::make_shared<MarketCalibrationReport>(
+                string(), QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize()),
+                QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize()),
+                inputs_->todaysMarketCalibrationPrecision()));
         }
 
         // Run the requested analytics
@@ -411,6 +413,8 @@ void OREApp::initFromInputs() {
     // Initialise Singletons
     Settings::instance().evaluationDate() = inputs_->asof();
     InstrumentConventions::instance().setConventions(inputs_->conventions());
+    if (inputs_->mporConventions() && inputs_->mporDate() != Date())
+        InstrumentConventions::instance().setConventions(inputs_->mporConventions(), inputs_->mporDate());
 
     if (inputs_->currencyConfigs() != nullptr)
         inputs_->currencyConfigs()->addCurrencies();
@@ -524,8 +528,10 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         Settings::instance().evaluationDate() = inputs_->asof();
 
         // FIXME
-        QL_REQUIRE(inputs_->pricingEngine(), "pricingEngine not set");
+        // QL_REQUIRE(inputs_->pricingEngine(), "pricingEngine not set");
+        if (inputs_->pricingEngine()) {
         GlobalPseudoCurrencyMarketParameters::instance().set(inputs_->pricingEngine()->globalParameters());
+        }
 
         // Initialize the global conventions
         QL_REQUIRE(inputs_->conventions(), "conventions not set");
@@ -539,12 +545,12 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         CONSOLE(to_string(inputs_->analytics()));
         LOG("Requested analytics: " << to_string(inputs_->analytics()));
 
-        QuantLib::ext::shared_ptr<MarketCalibrationReportBase> mcr;
+        std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>> mcr;
         if (inputs_->outputTodaysMarketCalibration()) {
-            auto marketCalibrationReport =
-                QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize());
-            mcr = QuantLib::ext::make_shared<MarketCalibrationReport>(string(), marketCalibrationReport,
-                                                                       inputs_->todaysMarketCalibrationPrecision());
+            mcr.push_back(QuantLib::ext::make_shared<MarketCalibrationReport>(
+                string(), QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize()),
+                QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize()),
+                inputs_->todaysMarketCalibrationPrecision()));
         }
 
         // Run the requested analytics
@@ -636,6 +642,8 @@ std::string OREAppInputParameters::loadParameterString(const std::string& analyt
 std::string OREAppInputParameters::loadParameterXMLString(const std::string& analytic, const std::string& param,
     bool mandatory) {
     string filename = loadParameterString(analytic, param, mandatory);
+    if (filename.empty())
+        return filename;
     filesystem::path filepath = inputPath_ / filename;
     XMLDocument doc(filepath.generic_string());
     return doc.toString();
@@ -747,6 +755,18 @@ void OREAppInputParameters::loadParameters() {
     tmp = params_->get("setup", "implyTodaysFixings", false);
     if (tmp != "")
         setImplyTodaysFixings(ore::data::parseBool(tmp));
+
+    tmp = params_->get("setup", "fixingCutOffDate", false);
+    if (tmp != "")
+        setFixingCutOffDate(ore::data::parseDate(tmp));
+
+    tmp = params_->get("setup", "useAtParCouponsCurves", false);
+    if (tmp != "")
+        setUseAtParCouponsCurves(ore::data::parseBool(tmp));
+
+    tmp = params_->get("setup", "useAtParCouponsTrades", false);
+    if (tmp != "")
+        setUseAtParCouponsTrades(ore::data::parseBool(tmp));
 
     tmp = params_->get("setup", "enrichIndexFixings", false);
     if (tmp != "")
@@ -928,6 +948,10 @@ void OREAppInputParameters::loadParameters() {
     tmp = params_->get("curves", "grid", false);
     if (tmp != "")
         setCurvesGrid(tmp);
+
+    tmp = params_->get("curves", "calendar", false);
+    if (tmp != "")
+        setCurvesCalendar(tmp);
 
     tmp = params_->get("curves", "configuration", false);
     if (tmp != "")
@@ -1295,11 +1319,48 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "")
             setMcVarSeed(parseInteger(tmp));
 
+        tmp = params_->get("parametricVar", "mporDays", false);
+        if (tmp != "")
+            setMporDays(static_cast<Size>(parseInteger(tmp)));
+
+        tmp = params_->get("parametricVar", "mporCalendar", false);
+        if (tmp != "")
+            setMporCalendar(tmp);
+
+        tmp = params_->get("parametricVar", "mporOverlappingPeriods", false);
+        if (tmp != "")
+            setMporOverlappingPeriods(parseBool(tmp));
+
         tmp = params_->get("parametricVar", "covarianceInputFile", false);
-        QL_REQUIRE(tmp != "", "covarianceInputFile not provided");
-        std::string covFile = (inputPath_ / tmp).generic_string();
-        LOG("Load Covariance Data from file " << covFile);
-        setCovarianceDataFromFile(covFile);
+        if (tmp != ""){
+            std::string covFile = (inputPath_ / tmp).generic_string();
+            LOG("Load Covariance Data from file " << covFile);
+            setCovarianceDataFromFile(covFile);
+        }
+
+        tmp = params_->get("parametricVar", "historicalPeriod", false);
+        if (tmp != "")
+            setBenchmarkVarPeriod(tmp);
+
+        tmp = params_->get("parametricVar", "sensitivityConfigFile", false);
+        if (tmp != "") {
+            string file = (inputPath_ / tmp).generic_string();
+            LOG("Load sensitivity scenario data from file" << file);
+            setSensiScenarioDataFromFile(file);
+        }
+
+        tmp = params_->get("parametricVar", "simulationConfigFile", false);
+        if (tmp != "") {
+            string file = (inputPath_ / tmp).generic_string();
+            LOG("Loading sensitivity scenario sim market parameters from file" << file);
+            setSensiSimMarketParamsFromFile(file);
+        }
+
+        tmp = params_->get("parametricVar", "scenarioFile", false);
+        if (tmp != "") {
+            std::string scenarioFile = (inputPath_ / tmp).generic_string();
+            setScenarioReader(scenarioFile);
+        }
 
         tmp = params_->get("parametricVar", "sensitivityInputFile", false);
         QL_REQUIRE(tmp != "", "sensitivityInputFile not provided");
@@ -1359,8 +1420,8 @@ void OREAppInputParameters::loadParameters() {
             setVarBreakDown(parseBool(tmp));
 
         tmp = params_->get("historicalSimulationVar", "tradePnl", false);
-            if (tmp != "")
-                setTradePnl(parseBool(tmp));
+        if (tmp != "")
+            setTradePnl(parseBool(tmp));
 
         tmp = params_->get("historicalSimulationVar", "portfolioFilter", false);
         if (tmp != "")
@@ -1369,6 +1430,11 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->get("historicalSimulationVar", "outputHistoricalScenarios", false);
         if (tmp != "")
             setOutputHistoricalScenarios(parseBool(tmp));
+        
+        tmp = params_->get("historicalSimulationVar", "riskFactorBreakdown", false);
+        if (tmp != "")
+            setRiskFactorBreakdown(parseBool(tmp));
+        
     }
 
     /*************
@@ -3266,6 +3332,8 @@ void OREAppInputParameters::loadParameters() {
     LOG("analytics: " << analytics().size());
     for (auto a : analytics())
         LOG("analytic: " << a);
+
+    InputParameters::loadParameters();
 
     LOG("buildInputParameters done");
 }

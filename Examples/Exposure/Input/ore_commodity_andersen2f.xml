@@ -59,7 +59,7 @@
       <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter>
     </Analytic>
     <Analytic type="calibration">
-      <Parameter name="active">Y</Parameter>
+      <Parameter name="active">N</Parameter>
       <Parameter name="configFile">simulation_commodity_andersen2f.xml</Parameter>
       <Parameter name="outputFile">calibration.csv</Parameter>
     </Analytic>
