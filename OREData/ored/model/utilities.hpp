@@ -26,6 +26,7 @@
 #include <ored/marketdata/strike.hpp>
 
 #include <qle/models/commodityschwartzparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/infdkparametrization.hpp>
@@ -92,8 +93,7 @@ std::string getCalibrationDetails(
     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>& parametrization = QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>());
 
-std::string getCalibrationDetails(//CommoditySchwartzNfAndersenCalibrationInfo& info,
-                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>());
 
