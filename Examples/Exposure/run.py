@@ -14,6 +14,7 @@ cases = [ "run_swapflat.py",  # 1, 11
           "run_ccs.py",       # 8, 9
           "run_equity.py",    # 16
           "run_commodity.py", # 24
+          "run_commodity_andersen2f.py",
           "run_inflation.py", # 17, 32 
           "run_credit.py",    # 33
           "run_cmsspread.py", # 25
