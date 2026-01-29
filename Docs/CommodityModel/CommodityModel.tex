@@ -1,13 +1,16 @@
 \documentclass[]{article}
 
 \usepackage{amsmath}
+\usepackage{amsthm}
 \usepackage{xcolor}
 %\usepackage{newtxtext}
 %\usepackage[euler-digits]{eulervm}
 \usepackage[bb=stixtwo]{mathalpha}
 
 
-
+% Number observations within sections:
+\theoremstyle{definition}
+\newtheorem{observation}{Observation}[section]
 \numberwithin{equation}{section}
 % Title Page
 \title{Commodity Model}
@@ -668,8 +671,8 @@ Andersen\cite{Andersen} notes that two factors explain ~95\% of curve movements 
    0 & 0  \\
 \end{bmatrix},\quad 
 \boldsymbol \sigma_x =\begin{bmatrix}
-   h_1 & h_{\infty}  \\
-    h_2& 0  \\
+   \sigma_1 & \sigma_{\infty}  \\
+    \sigma_2& 0  \\
 \end{bmatrix},\quad 
  S(T) =\begin{bmatrix}
    e^{a_1(T)}  &0  \\
@@ -694,16 +697,16 @@ dx(t) &= - \kappa(t) x(t)  dt  + \sigma_x(t)^T  dW(t) \\
 %
 +
 \begin{bmatrix}
-   h_1 & h_2   \\
-    h_{\infty}& 0  \\
+   \sigma_1 & \sigma_2   \\
+    \sigma_{\infty}& 0  \\
 \end{bmatrix} \begin{bmatrix}
   d W_1(t)  \\
    dW_2(t)   \\
 \end{bmatrix} \nonumber \\
 %
 \intertext{Hence, we have the following SDE's for state varaible $dx = [ dx_1(t) \,\, dx_2(t)]^T $ }
-dx_1(t) &= - \kappa(t) x_i(t)  dt  + h_1 dW_1(t) + h_2 dW_2(t) \label{eq:dx_1t} \\
-dx_2(t) &=  h_{\infty}dW_1(t) \label{eq:dx_2t}
+dx_1(t) &= - \kappa(t) x_i(t)  dt  + \sigma_1 dW_1(t) +  \sigma_2 dW_2(t) \label{eq:dx_1t} \\
+dx_2(t) &=   \sigma_{\infty}dW_1(t) \label{eq:dx_2t}
 \end{align}
 %
 Then, SDE of $F(t;T)$ given by equation $(\ref{eq:FtT_season})$
@@ -719,8 +722,8 @@ dF(t,T) &= F(t,T) \mathbf{\underline1}^T S(T) H(T) g(t)^T dW(t) \nonumber\\
    e^{-\kappa T} & 0  \\
      0 & 1 \\
 \end{bmatrix} \begin{bmatrix}
-   h_1 & h_2   \\
-   h_{\infty} & 0  \\
+    \sigma_1 &  \sigma_2   \\
+    \sigma_{\infty} & 0  \\
 \end{bmatrix}\begin{bmatrix}
    e^{\kappa t} & 0  \\
      0 & 1 \\
@@ -733,15 +736,15 @@ dF(t,T) &= F(t,T) \mathbf{\underline1}^T S(T) H(T) g(t)^T dW(t) \nonumber\\
    e^{a_1(T)} e^{-\kappa (T-t)} & 0  \\
      0 & e^{a_2(T)} \\
 \end{bmatrix} \begin{bmatrix}
-   h_1   & h_2   \\
-   h_{\infty} & 0  \\
+    \sigma_1   &  \sigma_2   \\
+    \sigma_{\infty} & 0  \\
 \end{bmatrix}\begin{bmatrix}
   d W_1(t)  \\
    dW_2(t)   \\
 \end{bmatrix}  \nonumber\\
 %
  &= F(t,T)  \begin{bmatrix}
-   \left( e^{a_1(T)} e^{-\kappa (T-t)}h_1  +  e^{a_2(T)} h_{\infty}\right)  & e^{a_1(T)} e^{-\kappa (T-t)}h_2 
+   \left( e^{a_1(T)} e^{-\kappa (T-t)} \sigma_1  +  e^{a_2(T)}  \sigma_{\infty}\right)  & e^{a_1(T)} e^{-\kappa (T-t)} \sigma_2 
 \end{bmatrix}\begin{bmatrix}
   d W_1(t)  \\
    dW_2(t)   \\
@@ -749,26 +752,80 @@ dF(t,T) &= F(t,T) \mathbf{\underline1}^T S(T) H(T) g(t)^T dW(t) \nonumber\\
 %
  \intertext{Hence,} 
 dF(t,T) &= F(t,T) \Big\{
-   \underbrace{ \left( e^{a_1(T)} e^{-\kappa (T-t)}h_1  +  e^{a_2(T)} h_{\infty}  \right)}_{\sigma_1(t,T)} d W_1(t) +  \underbrace{e^{a_1(T)} e^{-\kappa (T-t)}h_2}_{\sigma_2(t,T)}    dW_2(t)  \Big\}
-  \label{eq:dFtT2dim}
+   \underbrace{ \left( e^{a_1(T)} e^{-\kappa (T-t)} \sigma_1  +  e^{a_2(T)}  \sigma_{\infty}  \right)}_{\sigma_1(t,T)} d W_1(t) +  \underbrace{e^{a_1(T)} e^{-\kappa (T-t)} \sigma_2}_{\sigma_2(t,T)}    dW_2(t)  \Big\} \nonumber \\
+  &= F(t,T)   e^{a_2(T)}  \Big\{
+    \left( e^{d(T)} e^{-\kappa (T-t)} \sigma_1  + \sigma_{\infty}  \right) d W_1(t) + e^{d(T)} e^{-\kappa (T-t)} \sigma_2  dW_2(t)  \Big\}  
+ \label{eq:dFtT2dim}
 \end{align}
 %
-where $\sigma_2(t,T)$ primarily
-affects the short-end of the futures curve as is decays away at a rate of $\kappa$ as $T-t$ is
-increased, $\sigma_1(t,T)$  has a similar decaying term -i.e. affects the short-end as well-, but also contains a term $(e^{a_2(T)} h_{\infty})$ that persists
-for long futures maturities.
+where $d(T) = a_1(T) - a_2(T)$. \\
+
+\noindent  Then, one can calculate the term volatility and correlation structure of the model as in the following lines.\\
+
 %
+\noindent \emph{Instantaneous volatility}:
+%
+\begin{align}
+\sigma_F^2(t,T) &= \sqrt{ \sigma_1(t,T)^2 + \sigma_2(t,T)^2 } \nonumber \\
+&= e^{2a_2(T)}\Big( (\sigma_{1}^2{+}\sigma_2^2) e^{2d(T)} e^{-2\kappa (T-t)} + 2 \sigma_1 \sigma_{\infty} e^{d(T)} e^{-\kappa (T-t)} + \sigma_{\infty}^2\Big).
+\label{eq:instvol}
+\end{align}
+%
+\emph{Term volatility} for delivery $T$ accumulated over $[T_1,T_2]\subseteq(-\infty,T]$:
+\begin{align}
+\sigma_{\mathrm{term}}^2(T_1,T_2;T) :=& \frac{1}{T_2-T_1}\int_{T_1}^{T_2} \sigma_F^2(t,T)\,dt \nonumber \\
+=& e^{2a_2(T)}\Bigg[ (\sigma_1^2 + \sigma_2^2) e^{2d(T)} \frac{e^{-2\kappa (T-T_2)}-e^{-2\kappa (T-T_1)}}{2\kappa (T_2-T_1)} \nonumber \\
+&+ 2 \sigma_1 \sigma_\infty e^{d(T)} \frac{e^{-\kappa (T-T_2)}-e^{-\kappa (T-T_1)}}{\kappa (T_2-T_1)}  + \sigma_\infty^2\Bigg]
+\label{eq:termvoldef}
+\end{align}
+%
+
+\noindent \emph{Correlation} between $F(t,T_1)$ and $F(t,T_2)$, where $T_i=t+\Delta_i$ :
+\begin{align}
+\rho(t,\Delta_1,\Delta_2) &:= \mathrm{corr}\big( \ln dF(t,T_1),\,  \ln dF(t,T_2)\big) \nonumber \\
+&= \frac{ e^{d(T_1)} e^{d(T_2)} e^{-\kappa(\Delta_1+\Delta_2)} + q\big(e^{d(T_1)} e^{-\kappa\Delta_1} + e^{d(T_2)} e^{-\kappa\Delta_2}\big) + w }
+{ \sqrt{ e^{2d(T_1)} e^{-2\kappa\Delta_1} + 2 q e^{d(T_1)} e^{-\kappa\Delta_1} + w }\; 
+\sqrt{ e^{2d(T_2)} e^{-2\kappa\Delta_2} + 2 q e^{d(T_2)} e^{-\kappa\Delta_2} + w } }, \nonumber \\
+&\qquad\qquad q:=\frac{\sigma_1 \sigma_{\infty}}{\sigma_1^2 + \sigma_2^2}, \qquad h := q \frac{\sigma_{\infty}}{\sigma_1}
+\label{eq:lemma_rho}
+\end{align}
+
+\noindent \emph{Asymptotic Correlation} (correlation between spot and very long maturity):
+\begin{align}
+ f_{\infty}(t) &:= \lim_{\Delta \rightarrow \infty } \rho(t,0,\Delta) \nonumber \\
+&= \frac{ q e^{d(t)} + w }{ \sqrt{ w }\,\sqrt{ e^{2d(t)} + 2 q e^{d(t)} + w } } 
+\label{eq:lemma_finf}
+\end{align}
+
+
+\begin{observation}
+Equations $(\ref{eq:dFtT2dim})$, $(\ref{eq:termvoldef})$, $(\ref{eq:lemma_rho})$ and $(\ref{eq:lemma_finf})$ implies the following interpretations of model constituents:
+\begin{itemize}
+
+\item $\sigma_2(t,T)$ primarily affects the short-end of the futures curve as is decays away at a rate of $\kappa$ as $T-t$ is
+increased
+
+\item $\sigma_1(t,T)$  has a similar decaying term -i.e. affects the short-end as well-, but also contains a term $(e^{a_2(T)} h_{\infty})$ that persists
+for long futures maturities.
+
+\item $a_2(T)$ controls term volatility seasonality -the level of volatility by calendar time- see equation  $(\ref{eq:termvoldef})$ ,
+
+\item $d(T) (= a_1(T) - a_2(T))$ controls correlation seasonality -how strongly different maturities co‑move across the year-  see equation $(\ref{eq:lemma_rho})$ . If $d(T)$ were zero, correlation would be time stationary.
+
+\end{itemize}
+\end{observation}
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsubsection{Two dimensional model: Reparametrization}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 Recall the dynamics of the state variables given by equations $(\ref{eq:dx_1t})$ and  $(\ref{eq:dx_2t})$ :
 
 \begin{align}
- dx_1(t) &= -\kappa x_1(t) \, dt + h_1 \, dW_1(t) + h_2 \, dW_2(t), \\
- dx_2(t) &= h_\infty \, dW_1(t).
+ dx_1(t) &= -\kappa x_1(t) \, dt +  \sigma_1 \, dW_1(t) +  \sigma_2 \, dW_2(t), \\
+ dx_2(t) &=  \sigma_\infty \, dW_1(t).
 \end{align}
 
-Here, $x_1(t)$ and $x_2(t)$ are the two Markov state variables, and $W_1, W_2$ are independent Brownian motions. The constants $h_1, h_2, h_\infty$ determine the volatility structure. Andersen\cite{Andersen} defines a new parametrisation which can be derived by following the below steps:
+Here, $x_1(t)$ and $x_2(t)$ are the two Markov state variables, and $W_1, W_2$ are independent Brownian motions. The constants $ \sigma_1,  \sigma_2,  \sigma_\infty$ determine the volatility structure. Andersen\cite{Andersen} defines a new parametrisation which can be derived by following the below steps:
 %
 \begin{itemize}
 \item Identify volatility contributions. From equation $(\ref {eq:dFtT2dim} )$  the instantaneous volatility contributions to the futures curve are:
@@ -777,14 +834,14 @@ Here, $x_1(t)$ and $x_2(t)$ are the two Markov state variables, and $W_1, W_2$ a
 %    \item From $W_2$: $h_2$ (short-term factor only).
 %\end{itemize}
 \begin{itemize}
-\item Short-end volatility, $\sigma_0$: As short-end receives contributions from both $W_1$ and $W_2$, from equations $(\ref{eq:dx_1t})$ and $(\ref{eq:dx_2t})$, $\sigma_0$ can be calculated as follows:
+\item Short-end volatility, $\sigma_{\textrm{short}}$: As short-end receives contributions from both $W_1$ and $W_2$, from equations $(\ref{eq:dx_1t})$ and $(\ref{eq:dx_2t})$, $\sigma_0$ can be calculated as follows:
 \begin{equation}
- \sigma_0 = \sqrt{(h_1 + h_\infty)^2 + h_2^2}.
+ \sigma_{\textrm{short}} = \sqrt{( \sigma_1 +  \sigma_\infty)^2 + \sigma_2^2}.
 \end{equation}
 %
-\item Long-end volatility, $\sigma_\infty$: As long-end  receives contribution only from $W_1$ (with coefficient $h_\infty$).
+\item Long-end volatility, $\sigma_{\textrm{long}}$: As long-end  receives contribution only from $W_1$ (with coefficient $\sigma_\infty$).
 \begin{equation}
- \sigma_\infty = h_\infty.
+ \sigma_{\textrm{long}} = \sigma_\infty.
 \end{equation}
 \end{itemize}
 
@@ -792,51 +849,51 @@ Here, $x_1(t)$ and $x_2(t)$ are the two Markov state variables, and $W_1, W_2$ a
 \item Compute correlation $\rho_\infty$ between the short end and the long end of the futures curve:
 %
 \begin{equation}
-\rho_\infty = \frac{ Cov(dX_{short}, dX_{long}) }{  \sqrt{Var(dX_{short}) } \sqrt{ Var(dX_{long}) } }  
+\rho_\infty = \frac{ Cov(dX_{\textrm{short}}, dX_{\textrm{long}}) }{  \sqrt{Var(dX_{\textrm{short}}) } \sqrt{ Var(dX_{\textrm{long}}) } }  
 \end{equation}
 %
 Since $W_1$ and $W_2$ are independent, the covariance is: 
 %
 \begin{align*}
-Cov(dX_{short}, dX_{long}) &= (h_1 + h_\infty) \cdot h_\infty \\
-Var(dX_{short}) &=   \sigma_0 = \sqrt{(h_1 + h_\infty)^2 + h_2^2} \\
-Var(dX_{long}) &=  h_\infty
+Cov(dX_{\textrm{short}}, dX_{\textrm{long}}) &= (\sigma_1 + \sigma_\infty) \cdot \sigma_\infty \\
+Var(dX_{\textrm{short}}) &=   \sigma_{\textrm{short}} = \sqrt{(\sigma_1 + \sigma_\infty)^2 + \sigma_2^2} \\
+Var(dX_{\textrm{long}})&=   \sigma_{\textrm{long}} =  \sigma_\infty
 \end{align*}
 \end{itemize}
 
 
 Then, the correlation is given by:
 \begin{equation}
-\rho_\infty = \frac{\text{Cov}(dX_{\text{short}}, dX_{\text{long}})}{\sigma_0 \cdot \sigma_\infty} = \frac{(h_1 + h_\infty) h_\infty}{\sigma_0 h_\infty} = \frac{h_1 + h_\infty}{\sigma_0}.
+\rho_\infty = \frac{\text{Cov}(dX_{\text{\textrm{short}}}, dX_{\text{long}})}{\sigma_{\textrm{short}} \cdot \sigma_{\textrm{long}}} = \frac{(\sigma_1 + \sigma_\infty) \sigma_\infty}{\sigma_{\textrm{short}} \sigma_\infty} = \frac{\sigma_1 + \sigma_\infty}{\sigma_{\textrm{short}}}.
 \end{equation}
 
 
 
 \textbf{Parametrization Formulas}:
 \begin{align}
- \sigma_0 &= \sqrt{(h_1 + h_\infty)^2 + h_2^2}, \\
- \sigma_\infty &= h_\infty, \\
- \rho_\infty &= \frac{h_1 + h_\infty}{\sigma_0}.
+ \sigma_{\textrm{short}} &= \sqrt{(\sigma_1 + \sigma_\infty)^2 +  \sigma_2^2}, \\
+ \sigma_{\textrm{long}} &=  \sigma_\infty, \\
+ \rho_\infty &= \frac{ \sigma_1 +  \sigma_\infty}{\sigma_{\textrm{short}}}.
 \end{align}
 
 
 \textbf{Inversion Formulas}:
 \begin{align}
- h_\infty &= \sigma_\infty, \\
- h_1 &= -\sigma_\infty + \rho_\infty \sigma_0, \\
- h_2 &= \sigma_0 \sqrt{1 - \rho_\infty^2}.
+  \sigma_\infty &= \sigma_{\textrm{long}}, \\
+  \sigma_1 &= -\sigma_{\textrm{long}} + \rho_\infty \sigma_{\textrm{short}}, \\
+  \sigma_2 &= \sigma_{\textrm{short}} \sqrt{1 - \rho_\infty^2}.
 \end{align}
 
 \subsubsection{Model Calibration}
 
-Model takes the initial term structure of futures prices as exogenously given quantities. To complete the calibration of the model, it remains to select the parameters $\sigma_0$, $\sigma_\infty$, $\rho_\infty$, $\kappa$, as well as the two functions $a(T)$ and $d(T)$, in such a way that the model has reasonable dynamics and is perfectly calibrated to market-observed implied volatilities for at-the-money options.
+Model takes the initial term structure of futures prices as exogenously given quantities. To complete the calibration of the model, it remains to select the parameters $\sigma_{\textrm{short}}$, $\sigma_{\textrm{long}}$, $\rho_\infty$, $\kappa$, as well as the two functions $a_1(T)$ and $a_2(T)$, in such a way that the model has reasonable dynamics and is perfectly calibrated to market-observed implied volatilities for at-the-money options.
 
 A possible calibration procedure:
 \begin{enumerate}
     \item Pick a value for $\rho_\infty$, based on empirical data (e.g., $\rho_\infty \approx 0.5$).
-    \item Temporarily set $a_1(T)$ and $a_2(T)$ to zero (remove seasonality).  Calibrate $\sigma_0$, $\sigma_\infty$, and $\kappa$ that best fit the model option prices (see section \ref{sec:DV}) to  ATM market option prices.
-    \item Set $a(T) = a_1(T)=a_2(T)$ (which implies time stationary correlation structure)
-    \item Bootstrap $a(T)$ by matching the model (see section \ref{sec:DV}) to market ATM volatilities.
+    \item Temporarily set $a_1(T)$ and $a_2(T)$ to zero (remove seasonality).  Calibrate $\sigma_{\textrm{short}}$, $\sigma_{\textrm{long}}$, and $\kappa$ that best fit the model option prices (see section \ref{sec:DV}) to  ATM market option prices.
+    \item Set $d(T) = 0$, i.e.  $a_1(T)=a_2(T)$ (which implies time stationary correlation structure, i.e. non-seasonal correlation )\footnote{Emprical data shows that correlation has seasonality as well. One could either specify $d(T)$ directly, or determine it by using  $(\ref{eq:lemma_finf})$, which can be specified from empirical data, see Andersen\cite{Andersen}, section 6.2.1}
+    \item Bootstrap $a_2(T)$ by matching the model (see section \ref{sec:DV}) to market ATM volatilities.
 \end{enumerate}
 
 %\textbf{Numerical Example}
@@ -950,6 +1007,77 @@ dz^c_i(t)  =&- \textcolor{red}{ \rho^{xc}_{\phi(i) i} \sigma^x_{\phi(i)} g_i^c(t
 %
 dx^c_i(t)  =& -\kappa^c_i(t) x(t) dt  - \textcolor{red}{\rho^{xc}_{\phi(i) i} \sigma^x_{\phi(i)}  \sigma_x(t)^T dt }  +\sigma_{x^c_i}(t)^TdW_i^c(t) 
 \end{align}
+
+\section*{Section 6.2.1: Empirical Correlation Structure}
+
+Section 6.2.1 analyzes the empirical behavior of correlations between futures returns in energy markets, specifically gas futures. Let
+\[
+X(t,T) = \ln F(t,T),
+\]
+where $F(t,T)$ is the futures price observed at time $t$ for maturity $T$. The study examines the correlation
+\[
+\rho(t,\Delta_1,\Delta_2) = 
+\mathrm{corr}\left(dX(t,t+\Delta_1),\, dX(t,t+\Delta_2)\right),
+\]
+which measures the instantaneous correlation between price changes of contracts with different maturities.
+
+Empirical observations in this section include:
+\begin{itemize}
+    \item \textbf{Seasonality in correlations}: Correlations tend to be \emph{lower in winter} and \emph{higher in summer}.
+    \item \textbf{Decay with maturity difference}: The larger the gap $|\Delta_1 - \Delta_2|$, the lower the correlation.
+    \item \textbf{Higher long-end correlation}: Long-dated futures tend to move more uniformly.
+    \item \textbf{Seasonal asymptotic correlation}: The quantity
+    \[
+    f_\infty(t) = \lim_{\Delta \to \infty} \rho(t, 0, \Delta)
+    \]
+    displays a strong seasonal pattern (high in summer, low in winter).
+\end{itemize}
+
+The key message of Section 6.2.1 is that any realistic model for gas futures must reproduce the observed seasonal patterns in the correlation structure, in particular the seasonality of $f_\infty(t)$.
+
+\section*{Section 7.5: Model Calibration and the Role of Correlations}
+
+Section 7.5 presents a calibration procedure for a two-factor Markovian diffusion model of futures prices:
+\[
+\frac{dF(t,T)}{F(t,T)} 
+= \sigma_1(t,T)\, dW_1(t) + \sigma_2(t,T)\, dW_2(t),
+\]
+where the volatility functions contain seasonal components $a(T)$ and $d(T)$.
+
+A crucial analytical result (derived earlier in Section~7) expresses the asymptotic correlation $f_\infty(t)$ as a function of model parameters and the seasonality function $d(t)$. Specifically, for constants $h_1$, $h_2$, and $h_\infty$, the model implies the functional relationship:
+\[
+f_\infty(t) 
+= \frac{e^{d(t)} + q}{\sqrt{e^{2d(t)} + 2q e^{d(t)} + w}},
+\]
+where
+\[
+q = \frac{h_1 h_\infty}{h_1^2 + h_2^2}, 
+\qquad
+w = \frac{h_\infty^2}{h_1^2 + h_2^2}.
+\]
+Section~7.5 then instructs the practitioner to \emph{invert} this expression using empirical estimates of $f_\infty(t)$ from Section~6.2.1. This leads to an explicit formula for $e^{d(t)}$ and hence $d(t)$ (Equation~55 in the text).
+
+Thus, the empirical seasonal correlation patterns are directly used to determine the seasonal function $d(t)$ that controls the mixture of the two volatility factors in the model.
+
+\section*{Connection Between Sections 6.2.1 and 7.5}
+
+The link between the two sections is central to the model design:
+\begin{itemize}
+    \item Section 6.2.1 documents strong empirical seasonality in the correlation structure of gas futures.
+    \item The model developed in Section 7 produces correlations that depend on the function $d(T)$.
+    \item Section 7.5 uses the empirically measured $f_\infty(t)$ from Section 6.2.1 to \emph{calibrate} this function $d(t)$.
+\end{itemize}
+
+In effect:
+\begin{quote}
+\emph{Section 6.2.1 provides the empirical input (the seasonal pattern of correlations), and Section 7.5 provides the mechanism to translate this input into model parameters (
+the seasonality function $d(t)$).}
+\end{quote}
+
+This ensures that the calibrated model faithfully reproduces the observed seasonal dynamics, particularly the winter/summer variation in the correlation structure.
+
+
+
 \appendix
 \section{Derivations}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
