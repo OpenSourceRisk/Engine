@@ -51,17 +51,21 @@ namespace analytics {
 
 void PricingAnalyticImpl::overwriteResultCurrency(const std::string& ccy) { overwriteResultCurrency_ = ccy; }
 
+<<<<<<< HEAD
 void PricingAnalyticImpl::releaseMemory() {
     sensiAnalysis_.reset();
     parAnalysis_.reset();
 }
 
 void PricingAnalyticImpl::setUpConfigurations() {    
+=======
+void PricingAnalyticImpl::setUpConfigurations() {
+>>>>>>> Add Base Currency column to scenario reports
     if (find(begin(analytic()->analyticTypes()), end(analytic()->analyticTypes()), "SENSITIVITY") !=
         end(analytic()->analyticTypes())) {
         analytic()->configurations().simulationConfigRequired = true;
         analytic()->configurations().sensitivityConfigRequired = true;
-    } 
+    }
 
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();
     analytic()->configurations().simMarketParams = inputs_->sensiSimMarketParams();
@@ -70,8 +74,8 @@ void PricingAnalyticImpl::setUpConfigurations() {
     setGenerateAdditionalResults(true);
 }
 
-void PricingAnalyticImpl::runAnalytic( 
-    const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader, 
+void PricingAnalyticImpl::runAnalytic(
+    const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
     const std::set<std::string>& runTypes) {
 
     Settings::instance().evaluationDate() = inputs_->asof();
@@ -286,7 +290,7 @@ void PricingAnalyticImpl::runAnalytic(
             LOG("Sensi analysis - write sensitivity scenario report in memory");
             QuantLib::ext::shared_ptr<InMemoryReport> scenarioReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
             ReportWriter(inputs_->reportNaString())
-                .writeScenarioReport(*scenarioReport, sensiAnalysis_->sensiCubes(),
+                .writeScenarioReport(*scenarioReport, sensiAnalysis_->sensiCubes(), baseCurrency,
                                      inputs_->sensiThreshold());
             analytic()->addReport(type, "sensitivity_scenario", scenarioReport);
 
@@ -344,7 +348,7 @@ void PricingAnalyticImpl::runAnalytic(
                     QuantLib::ext::shared_ptr<InMemoryReport> jacobiReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                     writeParConversionMatrix(parAnalysis_->parSensitivities(), *jacobiReport);
                     analytic()->addReport(type, "jacobi", jacobiReport);
-                    
+
                     QuantLib::ext::shared_ptr<InMemoryReport> jacobiInverseReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                     parConverter->writeConversionMatrix(*jacobiInverseReport);
                     analytic()->addReport(type, "jacobi_inverse", jacobiInverseReport);
@@ -353,7 +357,7 @@ void PricingAnalyticImpl::runAnalytic(
             else {
                 LOG("Sensi Analysis - skip par conversion");
             }
-        
+
             LOG("Sensi Analysis - Completed");
             CONSOLE("OK");
         } else {
