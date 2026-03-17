@@ -222,7 +222,7 @@ class my_build_ext(build_ext):
             extra_compile_args = [ arg for arg in ql_compile_args
                                    if not arg.startswith('-D')
                                    if not arg.startswith('-I') ] \
-                                   + [ '-Wno-unused' ]
+                                   + [ '-Wno-unused' ] + ['-std=c++20']
             if 'CXXFLAGS' in os.environ:
                 extra_compile_args += os.environ['CXXFLAGS'].split()
 
@@ -278,7 +278,7 @@ classifiers = [
 ]
 
 setup(name             = "open-source-risk-engine",
-      version          = "1.8.14.0",
+      version          = "1.8.15.0",
       description      = "Python bindings for the OREAnalytics library",
       long_description = """
 OREAnalytics (http://opensourcerisk.org/) is a C++ library for financial quantitative
