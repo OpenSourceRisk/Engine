@@ -14,7 +14,7 @@
       <Sequence>SobolBrownianBridge</Sequence>
       <Scenario>Simple</Scenario>
       <Seed>42</Seed>
-      <Samples>1000</Samples>
+      <Samples>100</Samples>
       <Ordering>Steps</Ordering>
       <DirectionIntegers>JoeKuoD7</DirectionIntegers>
     </Parameters>
@@ -213,13 +213,13 @@
     <CommodityModels>
       <CommoditySchwartz name="COMDTY_WTI_USD">
         <Currency>USD</Currency>
-        <CalibrationType>Bootstrap</CalibrationType>
+        <CalibrationType>FirstBestFitThanBootstrap</CalibrationType>
         <Sigma>
-          <Calibrate>false</Calibrate>
+          <Calibrate>true</Calibrate>
           <InitialValue>0.1</InitialValue>
         </Sigma>
         <Kappa>
-          <Calibrate>false</Calibrate>
+          <Calibrate>true</Calibrate>
           <InitialValue>0.0</InitialValue>
         </Kappa>
         <Seasonality>

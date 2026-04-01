@@ -77,8 +77,8 @@ model/calibrationinstruments/yoyswap.cpp
 model/calibrationpointcache.cpp
 model/commodityschwartz1fmodeldata.cpp
 model/commodityschwartz2fandersenmodeldata.cpp
+model/camcorrelationsfromindexcorrelations.cpp
 model/commodityschwartzmodelbuilder.cpp
-#model/commodityschwartzmodeldata.cpp
 model/commodityschwartz2fandersenmodelbuilder.cpp
 model/crcirbuilder.cpp
 model/crcirdata.cpp
@@ -499,10 +499,10 @@ model/calibrationinstruments/yoyswap.hpp
 model/calibrationpointcache.hpp
 model/commodityschwartz1fmodeldata.hpp
 model/commodityschwartz2fandersenmodeldata.hpp
+model/camcorrelationsfromindexcorrelations.hpp
 model/commodityschwartzmodelbuilder.hpp
 model/commodityschwartzmodeldata.hpp
 model/commodityschwartz2fandersenmodelbuilder.hpp
-#model/commodityschwartznfmodeldata.hpp
 model/crcirbuilder.hpp
 model/crcirdata.hpp
 model/crlgmbuilder.hpp

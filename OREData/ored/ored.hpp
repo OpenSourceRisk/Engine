@@ -87,6 +87,7 @@
 #include <ored/model/calibrationinstruments/yoycapfloor.hpp>
 #include <ored/model/calibrationinstruments/yoyswap.hpp>
 #include <ored/model/calibrationpointcache.hpp>
+#include <ored/model/camcorrelationsfromindexcorrelations.hpp>
 #include <ored/model/commodityschwartz1fmodeldata.hpp>
 #include <ored/model/commodityschwartz2fandersenmodelbuilder.hpp>
 #include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
