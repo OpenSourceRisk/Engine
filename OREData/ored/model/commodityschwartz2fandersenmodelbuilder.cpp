@@ -88,7 +88,7 @@ CommoditySchwartz2fAndersenModelBuilder::CommoditySchwartz2fAndersenModelBuilder
             QL_REQUIRE(optionExpiries_.size() > 0, "optionExpiries is empty");
             // the last expiry is taken, as a(T) is calibrated not \int_{0}^T \sigma_{T-1}(u)du
             seasonalityTimes_a = Array(optionExpiries_.begin(), optionExpiries_.end()); 
-            seasonalityValues_a = Array(seasonalityTimes_a.size(), data_->seasonalityValues()[0]);
+            seasonalityValues_a = Array(data_->seasonalityValues().begin(), data_->seasonalityValues().end());
         } else {
             // use input time grid and input alpha array otherwise
             seasonalityTimes_a = Array(data_->seasonalityTimes().begin(), data_->seasonalityTimes().end());

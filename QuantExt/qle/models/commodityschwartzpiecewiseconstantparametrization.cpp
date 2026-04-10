@@ -19,7 +19,7 @@
 #include <ql/math/comparison.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
 #include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
-
+#include <iostream>
 namespace QuantExt {
 
 CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
@@ -30,7 +30,7 @@ CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseCon
                                                                    const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint,
                                                                    bool driftFreeState)
     : CommoditySchwartzParametrization(currency, name, priceCurve, fxSpotToday, driftFreeState),
-      PiecewiseConstantHelper1(aTimes, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), false),
+      PiecewiseConstantHelper1withoutParametrisation(aTimes, aConstraint, false),
       sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
       kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)) {
     sigma_->setParam(0, inverse(0, sigma));

@@ -18,7 +18,7 @@
 
 #include <ql/math/comparison.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
-
+#include <iostream>
 namespace QuantExt {
 
 CommoditySchwartzConstantParametrization::CommoditySchwartzConstantParametrization(const Currency& currency, const std::string& name,

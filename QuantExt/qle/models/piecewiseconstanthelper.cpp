@@ -65,6 +65,17 @@ PiecewiseConstantHelper1::PiecewiseConstantHelper1(const std::vector<Date>& date
      checkTimes(t_);
 }
 
+PiecewiseConstantHelper1withoutParametrisation::PiecewiseConstantHelper1withoutParametrisation(const Array& t,
+    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
+    : PiecewiseConstantHelper1(t, constraint, rcll) {
+}
+
+PiecewiseConstantHelper1withoutParametrisation::PiecewiseConstantHelper1withoutParametrisation(const std::vector<Date>& dates,
+    const Handle<YieldTermStructure>& yts,
+    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
+    :  PiecewiseConstantHelper1(dates, yts, constraint, rcll) { 
+}
+
 PiecewiseConstantHelper11::PiecewiseConstantHelper11(const Array& t1, const Array& t2,
     const QuantLib::ext::shared_ptr<Constraint>& constraint1,
     const QuantLib::ext::shared_ptr<Constraint>& constraint2)

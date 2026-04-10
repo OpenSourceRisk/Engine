@@ -60,6 +60,8 @@
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
 #include <qle/pricingengines/commodityschwartznffutureoptionengine.hpp>
 
+#include <qle/models/commodityschwartzconstantparametrization.hpp>
+
 #include <qle/termstructures/simplemclocalvolstochasticratescorrection.hpp>
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
