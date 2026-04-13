@@ -45,8 +45,9 @@ Array datesToTimes(const std::vector<Date>& dates, const Handle<YieldTermStructu
 } // anonymous namespace
 
 PiecewiseConstantHelper1::PiecewiseConstantHelper1(const Array& t,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
-    : t_(t), rcll_(rcll) {
+    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll, 
+    const bool withoutTransformation)
+    : t_(t), rcll_(rcll), withoutTransformation_(withoutTransformation) {
     Size ySize = t_.size() + 1;
     if (!rcll_)
         ySize = t_.size() ;
@@ -56,24 +57,14 @@ PiecewiseConstantHelper1::PiecewiseConstantHelper1(const Array& t,
 
 PiecewiseConstantHelper1::PiecewiseConstantHelper1(const std::vector<Date>& dates,
     const Handle<YieldTermStructure>& yts,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
-    : t_(datesToTimes(dates, yts)), rcll_(rcll) {
+    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll,
+    const bool withoutTransformation)
+    : t_(datesToTimes(dates, yts)), rcll_(rcll), withoutTransformation_(withoutTransformation) {
     Size ySize = t_.size() + 1;
     if (!rcll_)
         ySize = t_.size() ;
      y_ = QuantLib::ext::make_shared<PseudoParameter>(ySize, *constraint);
      checkTimes(t_);
-}
-
-PiecewiseConstantHelper1withoutParametrisation::PiecewiseConstantHelper1withoutParametrisation(const Array& t,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
-    : PiecewiseConstantHelper1(t, constraint, rcll) {
-}
-
-PiecewiseConstantHelper1withoutParametrisation::PiecewiseConstantHelper1withoutParametrisation(const std::vector<Date>& dates,
-    const Handle<YieldTermStructure>& yts,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint, const bool rcll)
-    :  PiecewiseConstantHelper1(dates, yts, constraint, rcll) { 
 }
 
 PiecewiseConstantHelper11::PiecewiseConstantHelper11(const Array& t1, const Array& t2,
