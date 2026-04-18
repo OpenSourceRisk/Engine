@@ -31,13 +31,13 @@ In ORE's current cross asset model setup, commodity asset class is modelled by u
 The details of the one factor commodity model used in ORE's cross asset model can be  found in \cite{RDR}.
 
 Let $F_i(t,T)$ be the commodity future price with expiry $T$ seen from $t$ for the $i^{th}$ future index -which is assumed to be quoted in the domestic currency $0$-. Moreover, the dynamics of $F_i(t,T)$ is given as 
-%
+
 \begin{equation}
 dF_i(t,T) = F_i(t,T) \sigma_i^c e^{-\kappa^c_i (T-t) }dW^c_i(t) \label{eq:FitT}
 \end{equation}
-%
+
 where $W^c_i(t) $ is a Brownian motion under the money markt account. The correlation between  $W^z_0$  and  $W^c_i(t) $  is denoted by $\rho^{zc}_{0i }$. Then,  commodity future price $F_i(t,T)$ can be calculated as follows
-%
+
 \begin{align}
 F_i(t,T) &= F_i(0,T) \exp\left\{-0.5\int_0^t \left(\sigma_i^c\right)^2 e^{-2\kappa_i^c(T-u) } du + \int_0^t\sigma_i^c e^{-\kappa_i^c(T-u)} dW^c_i(u)\right\} \nonumber\\
  &= F_i(0,T) \exp\left\{-0.5\left(\sigma_i^c\right)^2 e^{-2\kappa_i^c T}\int_0^t e^{2\kappa_i^c u }du + e^{-\kappa_i^c(T-t)} \int_0^t\sigma_i^c e^{-\kappa^c_i(t-u)} dW^c_i(u)\right\} \nonumber\\
@@ -340,7 +340,7 @@ where
 \begin{itemize}
 \item  $W(t)$ is a $n$-dimensional $Q$-Brownian motion
 \item $\sigma(t,T)$ is vector values $n$-dimensional $F_t$-adapted process.
-\end{itemize}
+\end{itemize}	
 %
 Define
 %
@@ -383,7 +383,7 @@ where $z(t)$ is given by the following SDE
  dz(t) &= g(t)^T  dW(t)   \label{eq:dzt}
 \end{align}
 %
-with $x(0) = y(0)= 0$. Then,  the future prices can be reconstituted as
+with $z(0)= 0$. Then,  the future prices can be reconstituted as
 %
 \begin{align}
 F(t,T) &= F(0,T) \exp \left\{ - \frac12   h(T)^T \left( \int_0^t g(u)^T g(u) du \right)  h(T)  +     h(T)^T  z(t)\right\} \label{eq:FtT_gen}.
@@ -565,7 +565,7 @@ F(t,t) & = F(0,t) \exp \left\{  - \frac12   \mathbf{\underline1}^T S(t) y(t)  \m
 \label{sec:DV}
 %
 The simplest case of a model covered  involves setting
-the function $g$ to be independent of the state variables $z(t)$ ( or $x(t)$ ). In this case, it is easily seen that $y(t)$ (or $y(t)$) become deterministic, whereby $g$ depend only on calendar time $t$. 
+the function $g$ to be independent of the state variables $z(t)$ ( or $x(t)$ ). In this case, it is easily seen that $y(t)$ become deterministic, whereby $g$ depend only on calendar time $t$. 
 %
 It follows that then all futures volatilities $\sigma(t,T)$ are themselves deterministic, and futures prices therefore
 log-normal in measure Q. This, in turn, allows for significant analytical tractability in
@@ -592,7 +592,7 @@ d_{\pm}\left(T^{\prime}, T)  \right) &:= \frac{\ln(F(0,T) / K \pm 0.5\, v(T^{\pr
 v(T^{\prime},T) 
 %&:= h(T)^T\left(\int_0^{T^{\prime}}g(u)^Tg(u) du \right) \,h(T) \\
 %&=\mathbf{\underline1} ^T H(T) H(T^{\prime})^{-1} H(T^{\prime})  \left(\int_0^{T^{\prime}}g(u)^Tg(u) du \right) \,H(T^{\prime}) H(T^{\prime})^{-1} H(T) \mathbf{\underline1} \\
-&= m( T^{\prime}, T ) ^T y(T^{\prime})\,m( T^{\prime}, T ) \label{eq:totalVariance}
+&= s( T^{\prime}, T ) ^T y(T^{\prime})\,s( T^{\prime}, T ) \label{eq:totalVariance}
 \end{align}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -802,7 +802,7 @@ where $d(T) = a_1(T) - a_2(T)$. \\
 Equations $(\ref{eq:dFtT2dim})$, $(\ref{eq:termvoldef})$, $(\ref{eq:lemma_rho})$ and $(\ref{eq:lemma_finf})$ implies the following interpretations of model constituents:
 \begin{itemize}
 
-\item $\sigma_2(t,T)$ primarily affects the short-end of the futures curve as is decays away at a rate of $\kappa$ as $T-t$ is
+\item $\sigma_2(t,T)$ primarily affects the short-end of the futures curve as it decays away at a rate of $\kappa$ as $T-t$ is
 increased
 
 \item $\sigma_1(t,T)$  has a similar decaying term -i.e. affects the short-end as well-, but also contains a term $(e^{a_2(T)} h_{\infty})$ that persists

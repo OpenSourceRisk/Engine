@@ -1,0 +1,35 @@
+<PricingEngines>
+  <Product type="CommoditySwap">
+    <Model>DiscountedCashflows</Model>
+    <ModelParameters/>
+    <Engine>CommoditySwapEngine</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="CommoditySwaption">
+    <Model>Black</Model>
+    <ModelParameters/>
+    <Engine>MonteCarlo</Engine>
+    <EngineParameters>
+      <Parameter name="beta">0</Parameter> 
+      <Parameter name="samples">10000</Parameter>
+      <Parameter name="seed">42</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="CommodityOptionEuropeanCS">
+    <Model>BlackScholes</Model>
+    <ModelParameters/>
+    <Engine>AnalyticCashSettledEuropeanEngine</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="CommodityOptionForward">
+    <Model>BlackScholes</Model>
+    <ModelParameters/>
+    <Engine>AnalyticEuropeanForwardEngine</Engine>
+    <EngineParameters>
+      <Parameter name="SensitivityTemplate">COMM_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <GlobalParameters>
+    <Parameter name="ContinueOnCalibrationError">true</Parameter>
+  </GlobalParameters>
+</PricingEngines>
