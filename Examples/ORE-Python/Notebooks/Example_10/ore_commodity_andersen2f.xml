@@ -1,17 +1,17 @@
 <?xml version="1.0"?>
 <ORE>
   <Setup>
-    <Parameter name="asofDate">2019-09-16</Parameter>
+    <Parameter name="asofDate">2025-05-22</Parameter>
     <Parameter name="inputPath">Input</Parameter>
-    <Parameter name="outputPath">Output2f</Parameter>
-    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="outputPath">Output</Parameter>
+    <Parameter name="logFile">log2f.txt</Parameter>
     <Parameter name="logMask">255</Parameter>
-    <Parameter name="marketDataFile">market.txt</Parameter>
+    <Parameter name="marketDataFile">market_ice.txt</Parameter>
     <Parameter name="fixingDataFile">fixings.txt</Parameter>
     <Parameter name="implyTodaysFixings">N</Parameter>
-    <Parameter name="curveConfigFile">curveconfig.xml</Parameter>
+    <Parameter name="curveConfigFile">curveconfig_ice.xml</Parameter>
     <Parameter name="conventionsFile">conventions.xml</Parameter>
-    <Parameter name="marketConfigFile">todaysmarket.xml</Parameter>
+    <Parameter name="marketConfigFile">todaysmarket_ice.xml</Parameter>
     <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
     <Parameter name="portfolioFile">portfolio.xml</Parameter>
     <Parameter name="observationModel">None</Parameter>
@@ -55,7 +55,7 @@
       <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
       <Parameter name="baseCurrency">USD</Parameter>
       <!-- Parameter name="scenariodump">scenariodump.csv</Parameter> -->
-      <Parameter name="cubeFile">cube.csv.gz</Parameter>
+      <Parameter name="cubeFile">cube2f.csv.gz</Parameter>
       <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter>
     </Analytic>
     <Analytic type="calibration">
@@ -64,10 +64,10 @@
       <Parameter name="outputFile">calibration.csv</Parameter>
     </Analytic>
     <Analytic type="xva">
-      <Parameter name="active">N</Parameter>
+      <Parameter name="active">Y</Parameter>
       <Parameter name="useXvaRunner">N</Parameter>
       <Parameter name="csaFile">netting.xml</Parameter>
-      <Parameter name="cubeFile">cube.csv.gz</Parameter>
+      <Parameter name="cubeFile">cube2f.csv.gz</Parameter>
       <Parameter name="scenarioFile">scenariodata.csv.gz</Parameter>
       <Parameter name="baseCurrency">USD</Parameter>
       <Parameter name="exposureProfiles">Y</Parameter>
@@ -85,8 +85,8 @@
       <Parameter name="fvaLendingCurve">BANK_USD_LEND</Parameter>
       <Parameter name="colva">N</Parameter>
       <Parameter name="collateralFloor">N</Parameter>
-      <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
-      <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+      <Parameter name="rawCubeOutputFile">rawcube2f.csv</Parameter>
+      <Parameter name="netCubeOutputFile">netcube2f.csv</Parameter>
     </Analytic>
   </Analytics>
 </ORE>

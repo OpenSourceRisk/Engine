@@ -76,8 +76,8 @@
           <InitialValue>0.5</InitialValue>
         </Rho>
         <Kappa>
-          <Calibrate>true</Calibrate>
-          <InitialValue>0.1</InitialValue>
+          <Calibrate>false</Calibrate>
+          <InitialValue>0.130852</InitialValue>
         </Kappa>
         <Seasonality>
           <Calibrate>true</Calibrate>
@@ -133,16 +133,16 @@
       </Configuration>
     </YieldCurves>
     <Indices>
-      <Index>USD-FedFunds</Index>
+      <Index>USD-SOFR</Index>
     </Indices>
     <SwapIndices>
       <SwapIndex>
         <Name>USD-CMS-1Y</Name>
-        <DiscountingIndex>USD-FedFunds</DiscountingIndex>
+        <DiscountingIndex>USD-SOFR</DiscountingIndex>
       </SwapIndex>
       <SwapIndex>
         <Name>USD-CMS-30Y</Name>
-        <DiscountingIndex>USD-FedFunds</DiscountingIndex>
+        <DiscountingIndex>USD-SOFR</DiscountingIndex>
       </SwapIndex>
     </SwapIndices>
     <Commodities>
@@ -192,6 +192,7 @@
       <Currency>USD</Currency>
     </AggregationScenarioDataCurrencies>
     <AggregationScenarioDataIndices>
+      <Index>USD-SOFR</Index>
     </AggregationScenarioDataIndices>
   </Market>
 </Simulation>

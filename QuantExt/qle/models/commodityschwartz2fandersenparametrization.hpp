@@ -44,9 +44,7 @@ public:
                                                const Real& meanReversion,
                                                const Array& times, 
                                                const Array& seasonality,
-                                               bool driftFreeState = false,
-                                               const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaShortConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-                                               const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaLongConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+                                               bool driftFreeState = false);
 
     //! Inspector for current value of the model parameter vector (inverse values)                                           
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
@@ -55,10 +53,10 @@ public:
     Size numberOfParameters() const override { return 5;}
     //
     void update() const override;
-    double sigmaShort() const { return sigmaShort_->params()[0]; }
-    double sigmaLong() const { return sigmaLong_->params()[0]; }
-    double correlation() const { return correlation_->params()[0]; }
-    double meanReversion() const { return meanReversion_->params()[0]; }
+    double sigmaShort() const { return direct(0, sigmaShort_->params()[0]); }
+    double sigmaLong() const { return direct(1, sigmaLong_->params()[0]); }
+    double correlation() const { return direct(2, correlation_->params()[0]); }
+    double meanReversion() const { return direct(3, meanReversion_->params()[0]); }
     Array seasonality2fAndersen() const { return season_->params(); }
     double seasonality2fAndersen(const QuantLib::Time t) const { return season_->params()[seasonalityIndex(0, timeIndex(t))]; }
     //! Inspector for parameter time grid
@@ -100,19 +98,17 @@ inline CommoditySchwartz2fAndersenParametrization::CommoditySchwartz2fAndersenPa
                                                                                        const Real& meanReversion,
                                                                                        const Array& times, 
                                                                                        const Array& seasonality,
-                                                                                       bool driftFreeState,
-                                                                                       const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaShortConstraint,
-                                                                                       const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaLongConstraint)                                                                                
+                                                                                       bool driftFreeState)                                                                                
     :CommoditySchwartzNfConstantParametrizationWithSeasonality(2, 2, currency, name, priceCurve, fxSpotToday, driftFreeState),
-    sigmaShort_(QuantLib::ext::make_shared<PseudoParameter>(1, *sigmaShortConstraint )), 
-    sigmaLong_(QuantLib::ext::make_shared<PseudoParameter>(1, *sigmaLongConstraint)), 
+    sigmaShort_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
+    sigmaLong_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
     correlation_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
     meanReversion_(QuantLib::ext::make_shared<PseudoParameter>(1)) {
     
     sigmaShort_->setParam(0, inverse(0, sigmaShort));
-    sigmaLong_->setParam(0, inverse(0, sigmaLong));
-    correlation_->setParam(0, inverse(0, correlation));
-    meanReversion_->setParam(0, inverse(0, meanReversion));
+    sigmaLong_->setParam(0, inverse(1, sigmaLong));
+    correlation_->setParam(0, inverse(2, correlation));
+    meanReversion_->setParam(0, inverse(3, meanReversion));
     
     QL_REQUIRE(times.size() == seasonality.size(), "CommoditySchwartz2fAndersenParametrization: times size (" << times.size() << ") not consistent with seasonality size (" << seasonality.size() << ")");
     // one seasonality parameter for both factors per each time point
@@ -132,11 +128,11 @@ inline double CommoditySchwartz2fAndersenParametrization::seasonalityComp(const 
 
 inline double CommoditySchwartz2fAndersenParametrization::sigmaComp(const QuantLib::Size i, const QuantLib::Size j) const {
     if (i == 0 && j == 0)
-        return direct(0, sigmaShort_->params()[0]) * direct(0, correlation_->params()[0]) - direct(0, sigmaLong_->params()[0]); //h1 eq. 4.19
+        return direct(0, sigmaShort_->params()[0]) * direct(2, correlation_->params()[0]) - direct(1, sigmaLong_->params()[0]); //h1 eq. 4.19
     else if (i == 0 && j == 1)
-        return direct(0, sigmaLong_->params()[0]); //h_infty  eq. 4.18
+        return direct(1, sigmaLong_->params()[0]); //h_infty  eq. 4.18
     else if (i == 1 && j == 0)
-        return direct(0, sigmaShort_->params()[0]) * std::sqrt(1 - direct(0, correlation_->params()[0]) * direct(0, correlation_->params()[0])); //h2 eq. 4.20
+        return direct(0, sigmaShort_->params()[0]) * std::sqrt(1 - direct(2, correlation_->params()[0]) * direct(2, correlation_->params()[0])); //h2 eq. 4.20
     else if (i == 1 && j == 1)
         return 0.0;
     else
@@ -145,7 +141,7 @@ inline double CommoditySchwartz2fAndersenParametrization::sigmaComp(const QuantL
 
 inline double CommoditySchwartz2fAndersenParametrization::kappaComp(const QuantLib::Size i) const {
     if (i == 0)
-        return direct(0, meanReversion_->params()[0]); // kappa for short term factor
+        return direct(3, meanReversion_->params()[0]); // kappa for short term factor
     else
         return  0.0;  // kappa for long term factor
 }

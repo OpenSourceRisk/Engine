@@ -412,12 +412,11 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                         << " ccy=" << comData->currency() << " name=" << comData->name());
                     QL_REQUIRE(comPara->numberOfParameters() == 5, "5 model parameters for COM 2-factor Andersen");
                     // overwrite initial values with calibration results
-                    comData->sigmaShortValue() = comPara->parameterValues(0).front();
-                    comData->sigmaLongValue() = comPara->parameterValues(1).front();
-                    comData->rhoValue() = comPara->parameterValues(2).front();
-                    comData->kappaValue() = comPara->parameterValues(3).front();
+                    comData->sigmaShortValue() = comPara->sigmaShort();
+                    comData->sigmaLongValue() = comPara->sigmaLong();
+                    comData->rhoValue() = comPara->correlation();
+                    comData->kappaValue() = comPara->meanReversion();
                     times = comPara->parameterTimes(4);
-                    //values = comPara->parameterValues(4);
                     values = comPara->seasonality2fAndersen();
                     comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
                     comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());

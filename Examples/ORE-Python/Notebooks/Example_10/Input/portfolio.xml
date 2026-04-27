@@ -3,7 +3,7 @@
   <TradeType>CommoditySwap</TradeType>
   <Envelope>
     <CounterParty>CPTY_A</CounterParty>
-    <NettingSetId>CRIF_20191230</NettingSetId>
+    <NettingSetId>CPTY_A</NettingSetId>
     <AdditionalFields/>
   </Envelope>
   <SwapData>
@@ -22,8 +22,8 @@
       </CommodityFixedLegData>
       <ScheduleData>
         <Rules>
-          <StartDate>2019-11-01</StartDate>
-          <EndDate>2020-10-31</EndDate>
+          <StartDate>2025-06-01</StartDate>
+          <EndDate>2026-06-30</EndDate>
             <Tenor>30D</Tenor>
           <Calendar>NullCalendar</Calendar>
           <Convention>Unadjusted</Convention>
@@ -52,8 +52,8 @@
       </CommodityFloatingLegData>
       <ScheduleData>
         <Rules>
-          <StartDate>2019-11-01</StartDate>
-          <EndDate>2020-10-31</EndDate>
+          <StartDate>2025-06-01</StartDate>
+          <EndDate>2026-06-30</EndDate>
           <Tenor>30D</Tenor>
           <Calendar>NullCalendar</Calendar>
           <Convention>Unadjusted</Convention>
@@ -69,7 +69,7 @@
   <TradeType>CommodityOption</TradeType>
   <Envelope>
     <CounterParty>CPTY_A</CounterParty>
-    <NettingSetId>CRIF_20191230</NettingSetId>
+    <NettingSetId>CPTY_A</NettingSetId>
     <AdditionalFields/>
   </Envelope>
   <CommodityOptionData>
@@ -79,12 +79,12 @@
       <Style>European</Style>
       <Settlement>Cash</Settlement>
       <ExerciseDates>
-        <ExerciseDate>2019-09-26</ExerciseDate>
+        <ExerciseDate>2025-11-22</ExerciseDate>
       </ExerciseDates>
       <AutomaticExercise>true</AutomaticExercise>
       <PaymentData>
         <Dates>
-          <Date>2019-09-26</Date>
+          <Date>2025-11-25</Date>
         </Dates>
       </PaymentData>
     </OptionData>

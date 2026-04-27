@@ -141,9 +141,7 @@ inline QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality
 inline const QuantLib::ext::shared_ptr<Parameter> CommoditySchwartzNfConstantParametrizationWithSeasonality::parameter(const Size i) const {
     QL_REQUIRE(i < 3, "parameter " << i << " does not exist, only have 0, 1 and 2");
 
-    if (i == 0)
-        return CommoditySchwartzNfConstantParametrization::parameter(i);
-    else if (i == 1)
+    if (i==0 || i==1)
         return CommoditySchwartzNfConstantParametrization::parameter(i);
     else if (i == 2)
         return seasonality_;

@@ -46,17 +46,19 @@
     </FxVolatilities>
     <!-- swaption volatility definition -->
   <SwaptionVolatilities id="default">
-    <SwaptionVolatility currency="USD">SwaptionVolatility/USD/USD_SW_N</SwaptionVolatility>
+        <SwaptionVolatility currency="USD">SwaptionVolatility/USD/USD_SW_N</SwaptionVolatility>
   </SwaptionVolatilities>
-    <CapFloorVolatilities id="default">
-    </CapFloorVolatilities>
-    <DefaultCurves id="default" />
-    <EquityCurves id="default" />
-    <CommodityCurves id="default">
-    <CommodityCurve name="NYMEX:NG">Commodity/USD/NYMEX:NG</CommodityCurve></CommodityCurves>
-	<CommodityVolatilities id="default">
-		<CommodityVolatility name="NYMEX:NG">CommodityVolatility/USD/NYMEX:NG</CommodityVolatility>
-	</CommodityVolatilities>
-    <DefaultCurves id="default">
-    </DefaultCurves>
+  <CapFloorVolatilities id="default">
+  </CapFloorVolatilities>
+  <EquityCurves id="default" />
+  <CommodityCurves id="default">
+      <CommodityCurve name="NYMEX:NG">Commodity/USD/NYMEX:NG</CommodityCurve>
+  </CommodityCurves>
+  <CommodityVolatilities id="default">
+      <CommodityVolatility name="NYMEX:NG">CommodityVolatility/USD/NYMEX:NG</CommodityVolatility>
+  </CommodityVolatilities>
+  <DefaultCurves id="default">
+      <DefaultCurve name="BANK">Default/USD/BANK_SR_USD</DefaultCurve>
+      <DefaultCurve name="CPTY_A">Default/USD/CPTY_A_SR_USD</DefaultCurve>
+  </DefaultCurves>
 </TodaysMarket>

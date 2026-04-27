@@ -155,5 +155,55 @@
 				<SwapIndexBase>USD-CMS-30Y</SwapIndexBase>
 		</SwaptionVolatility>
 	</SwaptionVolatilities>
+    <DefaultCurves>
+    	<DefaultCurve>
+          <CurveId>BANK_SR_USD</CurveId>
+          <CurveDescription>BANK SR CDS USD</CurveDescription>
+          <Currency>USD</Currency>
+          <!-- SpreadCDS, HazardRate -->
+          <Type>SpreadCDS</Type>
+          <!-- discount curve (only needed for CDS bootstrapping) -->
+          <DiscountCurve>Yield/USD/USD-FedFunds</DiscountCurve>
+          <DayCounter>A365</DayCounter>
+          <!-- although only needed for CDS curve, we require
+               this for HR curves too, because it's needed
+               for the XVA calculations, so we put it here -->
+          <RecoveryRate>RECOVERY_RATE/RATE/BANK/SR/USD</RecoveryRate>
+          <Quotes>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/1Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/2Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/3Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/4Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/5Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/7Y</Quote>
+            <Quote>CDS/CREDIT_SPREAD/BANK/SR/USD/10Y</Quote>
+          </Quotes>
+          <Conventions>CDS-STANDARD-CONVENTIONS</Conventions>
+          <!-- interpolation is hard coded backward flat in hazard rate -->
+        </DefaultCurve>
+        <DefaultCurve>
+          <CurveId>CPTY_A_SR_USD</CurveId>
+          <CurveDescription>CPTY_A SR HR USD</CurveDescription>
+          <Currency>USD</Currency>
+          <Type>HazardRate</Type>
+          <DiscountCurve/>
+          <DayCounter>A365</DayCounter>
+          <RecoveryRate>RECOVERY_RATE/RATE/CPTY_A/SR/USD</RecoveryRate>
+          <Quotes>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/0Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/1Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/2Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/3Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/4Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/5Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/7Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/10Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/15Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/20Y</Quote>
+            <Quote>HAZARD_RATE/RATE/CPTY_A/SR/USD/30Y</Quote>
+          </Quotes>
+          <Conventions>CDS-STANDARD-CONVENTIONS</Conventions>
+        </DefaultCurve>
+    </DefaultCurves>
 </CurveConfiguration>
 

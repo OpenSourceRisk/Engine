@@ -109,23 +109,24 @@
       </Configuration>
     </YieldCurves>
     <Indices>
-      <Index>USD-FedFunds</Index>
+      <Index>USD-SOFR</Index>
     </Indices>
     <SwapIndices>
       <SwapIndex>
         <Name>USD-CMS-1Y</Name>
-        <DiscountingIndex>USD-FedFunds</DiscountingIndex>
+        <DiscountingIndex>USD-SOFR</DiscountingIndex>
       </SwapIndex>
       <SwapIndex>
         <Name>USD-CMS-30Y</Name>
-        <DiscountingIndex>USD-FedFunds</DiscountingIndex>
+        <DiscountingIndex>USD-SOFR</DiscountingIndex>
       </SwapIndex>
     </SwapIndices>
     <Commodities>
-      <Simulate>false</Simulate>
+      <Simulate>true</Simulate>
       <Names>
         <Name>NYMEX:NG</Name>
       </Names>
+      <!--Tenors>1M,2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 1Y</Tenors-->
       <Tenors>6M,1Y,2Y,5Y,10Y</Tenors>
       <DayCounters>
         <DayCounter name="">A365</DayCounter>
@@ -158,6 +159,8 @@
       <ReactionToTimeDecay>ConstantVariance</ReactionToTimeDecay>
       <Names>
         <Name id="NYMEX:NG">
+          <!--Expiries>1M, 2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 1Y</Expiries>
+          <Moneyness>0.9,1.0,1.167,1.333,1.5,1.667,1.833,2.0</Moneyness-->
           <Expiries>1Y,5Y,10Y</Expiries>
           <Moneyness>0.9,1.0,1.167,1.333,1.5,1.667,1.833,2.0</Moneyness>
         </Name>
@@ -168,6 +171,7 @@
       <Currency>USD</Currency>
     </AggregationScenarioDataCurrencies>
     <AggregationScenarioDataIndices>
+      <Index>USD-SOFR</Index>
     </AggregationScenarioDataIndices>
   </Market>
 </Simulation>
