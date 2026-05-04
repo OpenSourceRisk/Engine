@@ -16,14 +16,14 @@
       <PaymentCalendar>US-NYSE</PaymentCalendar>
       <CommodityFixedLegData>
         <Prices>
-          <Price>3.01</Price>
+          <Price>4.1</Price>
         </Prices>
         <CommodityPayRelativeTo>CalculationPeriodStartDate</CommodityPayRelativeTo>
       </CommodityFixedLegData>
       <ScheduleData>
         <Rules>
-          <StartDate>2025-06-01</StartDate>
-          <EndDate>2026-06-30</EndDate>
+          <StartDate>2025-03-01</StartDate>
+          <EndDate>2026-03-30</EndDate>
             <Tenor>30D</Tenor>
           <Calendar>NullCalendar</Calendar>
           <Convention>Unadjusted</Convention>
@@ -52,8 +52,8 @@
       </CommodityFloatingLegData>
       <ScheduleData>
         <Rules>
-          <StartDate>2025-06-01</StartDate>
-          <EndDate>2026-06-30</EndDate>
+          <StartDate>2025-03-01</StartDate>
+          <EndDate>2026-03-30</EndDate>
           <Tenor>30D</Tenor>
           <Calendar>NullCalendar</Calendar>
           <Convention>Unadjusted</Convention>
@@ -64,6 +64,93 @@
       </ScheduleData>
     </LegData>
   </SwapData>
+</Trade>
+<!--Trade id="Commodity_Swap_flt_flt">
+  <TradeType>CommoditySwap</TradeType>
+  <Envelope>
+    <CounterParty>CPTY_A</CounterParty>
+    <NettingSetId>CPTY_A</NettingSetId>
+    <AdditionalFields/>
+  </Envelope>
+  <SwapData>
+    <LegData>
+      <LegType>CommodityFloating</LegType>
+      <Payer>true</Payer>
+      <Currency>USD</Currency>
+      <PaymentLag>0</PaymentLag>
+      <PaymentConvention>Following</PaymentConvention>
+      <PaymentCalendar>US-NYSE</PaymentCalendar>
+      <CommodityFloatingLegData>
+        <Name>NYMEX:NG</Name>
+        <PriceType>FutureSettlement</PriceType>
+        <Quantities>
+          <Quantity>1000</Quantity>
+        </Quantities>
+        <FutureMonthOffset>1</FutureMonthOffset>
+      </CommodityFloatingLegData>
+      <ScheduleData>
+        <Rules>
+          <StartDate>2025-03-01</StartDate>
+          <EndDate>2026-03-30</EndDate>
+          <Tenor>1M</Tenor>
+          <Calendar>NullCalendar</Calendar>
+          <Convention>Unadjusted</Convention>
+          <TermConvention>Unadjusted</TermConvention>
+          <Rule>Backward</Rule>
+          <EndOfMonth>true</EndOfMonth>
+        </Rules>
+      </ScheduleData>
+    </LegData>
+    <LegData>
+      <LegType>CommodityFloating</LegType>
+      <Payer>false</Payer>
+      <Currency>USD</Currency>
+      <PaymentLag>0</PaymentLag>
+      <PaymentConvention>Following</PaymentConvention>
+      <PaymentCalendar>US-NYSE</PaymentCalendar>
+      <CommodityFloatingLegData>
+        <Name>NYMEX:NG</Name>
+        <PriceType>FutureSettlement</PriceType>
+        <Quantities>
+          <Quantity>1000</Quantity>
+        </Quantities>
+        <FutureMonthOffset>6</FutureMonthOffset>
+      </CommodityFloatingLegData>
+      <ScheduleData>
+        <Rules>
+          <StartDate>2025-03-01</StartDate>
+          <EndDate>2026-03-30</EndDate>
+          <Tenor>1M</Tenor>
+          <Calendar>NullCalendar</Calendar>
+          <Convention>Unadjusted</Convention>
+          <TermConvention>Unadjusted</TermConvention>
+          <Rule>Backward</Rule>
+          <EndOfMonth>true</EndOfMonth>
+        </Rules>
+      </ScheduleData>
+    </LegData>
+  </SwapData>
+</Trade-->
+<Trade id="Commodity_Forward">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <Id>P3547752</Id>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2025-07-30</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.5</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2025-08-27</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+    </CommodityForwardData>
 </Trade>
 <Trade id="Commodity_Option">
   <TradeType>CommodityOption</TradeType>
@@ -79,19 +166,157 @@
       <Style>European</Style>
       <Settlement>Cash</Settlement>
       <ExerciseDates>
-        <ExerciseDate>2025-11-22</ExerciseDate>
+        <ExerciseDate>2025-07-30</ExerciseDate>
       </ExerciseDates>
       <AutomaticExercise>true</AutomaticExercise>
       <PaymentData>
         <Dates>
-          <Date>2025-11-25</Date>
+          <Date>2025-07-30</Date>
         </Dates>
       </PaymentData>
     </OptionData>
     <Name>NYMEX:NG</Name>
+    <IsFuturePrice>true</IsFuturePrice>
+    <FutureExpiryDate>2025-08-27</FutureExpiryDate>
     <Currency>USD</Currency>
-    <Strike>3.02</Strike>
-    <Quantity>1</Quantity>
+    <Strike>4.5</Strike>
+    <Quantity>100000</Quantity>
   </CommodityOptionData>
 </Trade>
+<Trade id="Commodity_Spread_Option">
+    <TradeType>CommoditySpreadOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommoditySpreadOptionData>
+      <LegData>
+        <LegType>CommodityFloating</LegType>
+        <Payer>true</Payer>
+        <Currency>USD</Currency>
+        <PaymentConvention>Following</PaymentConvention>
+        <PaymentCalendar>US</PaymentCalendar>
+        <CommodityFloatingLegData>
+          <Name>NYMEX:NG</Name>
+          <PriceType>FutureSettlement</PriceType>
+          <Quantities>
+            <Quantity>100000</Quantity>
+          </Quantities>
+          <FutureMonthOffset>1</FutureMonthOffset>
+        </CommodityFloatingLegData>
+        <ScheduleData>
+          <Rules>
+            <StartDate>2025-07-01</StartDate>
+            <EndDate>2025-07-30</EndDate>
+            <Tenor>1M</Tenor>
+            <Calendar>NullCalendar</Calendar>
+            <Convention>Unadjusted</Convention>
+            <TermConvention>Unadjusted</TermConvention>
+            <Rule>Backward</Rule>
+          </Rules>
+        </ScheduleData>
+      </LegData>
+      <LegData>
+        <LegType>CommodityFloating</LegType>
+        <Payer>false</Payer>
+        <Currency>USD</Currency>
+        <PaymentConvention>Following</PaymentConvention>
+        <PaymentCalendar>US</PaymentCalendar>
+        <CommodityFloatingLegData>
+          <Name>NYMEX:NG</Name>
+          <PriceType>FutureSettlement</PriceType>
+          <Quantities>
+            <Quantity>100000</Quantity>
+          </Quantities>
+          <FutureMonthOffset>6</FutureMonthOffset>
+        </CommodityFloatingLegData>
+        <ScheduleData>
+          <Rules>
+            <StartDate>2025-07-01</StartDate>
+            <EndDate>2025-07-30</EndDate>
+            <Tenor>1M</Tenor>
+            <Calendar>NullCalendar</Calendar>
+            <Convention>Unadjusted</Convention>
+            <TermConvention>Unadjusted</TermConvention>
+            <Rule>Backward</Rule>
+          </Rules>
+        </ScheduleData>
+      </LegData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+      </OptionData>
+      <SpreadStrike>-1.3</SpreadStrike>
+    </CommoditySpreadOptionData>
+  </Trade>
+<!--Trade id="Commodity_Spread_Option">
+    <TradeType>CommoditySpreadOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommoditySpreadOptionData>
+      <LegData>
+        <LegType>CommodityFloating</LegType>
+        <Payer>true</Payer>
+        <Currency>USD</Currency>
+        <PaymentConvention>Following</PaymentConvention>
+        <PaymentCalendar>US</PaymentCalendar>
+        <CommodityFloatingLegData>
+          <Name>NYMEX:NG</Name>
+          <PriceType>FutureSettlement</PriceType>
+          <Quantities>
+            <Quantity>100000</Quantity>
+          </Quantities>
+          <FutureMonthOffset>18</FutureMonthOffset>
+        </CommodityFloatingLegData>
+        <ScheduleData>
+          <Rules>
+            <StartDate>2025-07-01</StartDate>
+            <EndDate>2025-07-30</EndDate>
+            <Tenor>1M</Tenor>
+            <Calendar>NullCalendar</Calendar>
+            <Convention>Unadjusted</Convention>
+            <TermConvention>Unadjusted</TermConvention>
+            <Rule>Backward</Rule>
+          </Rules>
+        </ScheduleData>
+      </LegData>
+      <LegData>
+        <LegType>CommodityFloating</LegType>
+        <Payer>false</Payer>
+        <Currency>USD</Currency>
+        <PaymentConvention>Following</PaymentConvention>
+        <PaymentCalendar>US</PaymentCalendar>
+        <CommodityFloatingLegData>
+          <Name>NYMEX:NG</Name>
+          <PriceType>FutureSettlement</PriceType>
+          <Quantities>
+            <Quantity>100000</Quantity>
+          </Quantities>
+          <FutureMonthOffset>24</FutureMonthOffset>
+        </CommodityFloatingLegData>
+        <ScheduleData>
+          <Rules>
+            <StartDate>2025-07-01</StartDate>
+            <EndDate>2025-07-30</EndDate>
+            <Tenor>1M</Tenor>
+            <Calendar>NullCalendar</Calendar>
+            <Convention>Unadjusted</Convention>
+            <TermConvention>Unadjusted</TermConvention>
+            <Rule>Backward</Rule>
+          </Rules>
+        </ScheduleData>
+      </LegData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+      </OptionData>
+      <SpreadStrike>-1.3</SpreadStrike>
+    </CommoditySpreadOptionData>
+  </Trade-->
 </Portfolio>

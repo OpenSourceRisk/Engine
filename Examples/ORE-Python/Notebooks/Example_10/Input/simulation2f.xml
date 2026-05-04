@@ -1,198 +1,182 @@
-<?xml version="1.0"?>
 <Simulation>
-  <Parameters>
-    <Grid>52,1W</Grid>
-    <Discretization>Euler</Discretization>
-    <Calendar>EUR,USD</Calendar>
-    <Sequence>SobolBrownianBridge</Sequence>
-    <Scenario>Simple</Scenario>
-    <Seed>42</Seed>
-    <Samples>1000</Samples>
-  </Parameters>
-  <CrossAssetModel>
-    <DomesticCcy>USD</DomesticCcy> 
-    <Currencies>
-      <Currency>USD</Currency>
-    </Currencies>
-    <Discretization>Euler</Discretization>
-    <Measure>BA</Measure>
-    <Currencies>
-      <Currency>USD</Currency>
-    </Currencies>
-    <Commodities>
-      <Commodity>NYMEX:NG</Commodity>
-    </Commodities>
-    <BootstrapTolerance>0.0001</BootstrapTolerance>
-    <InterestRateModels>
-      <HWModel ccy="default">
-        <CalibrationType>None</CalibrationType>
-        <Volatility>
-          <Calibrate>N</Calibrate>
-          <ParamType>Constant</ParamType>
-          <TimeGrid/>
-          <InitialValue>
+    <Parameters>
+        <Grid>60,1W</Grid>
+        <Discretization>Euler</Discretization>
+        <Calendar>EUR,USD</Calendar>
+        <Sequence>SobolBrownianBridge</Sequence>
+        <Scenario>Simple</Scenario>
+        <Seed>42</Seed>
+        <Samples>1000</Samples>
+    </Parameters>
+    <CrossAssetModel>
+        <DomesticCcy>USD</DomesticCcy> 
+        <Currencies>
+          <Currency>USD</Currency>
+        </Currencies>
+        <Discretization>Euler</Discretization>
+        <Measure>BA</Measure>
+        <Currencies>
+          <Currency>USD</Currency>
+        </Currencies>
+        <Commodities>
+          <Commodity>NYMEX:NG</Commodity>
+        </Commodities>
+        <BootstrapTolerance>0.0001</BootstrapTolerance>
+        <InterestRateModels>
+          <HWModel ccy="default">
+            <CalibrationType>None</CalibrationType>
+            <Volatility>
+              <Calibrate>N</Calibrate>
+              <ParamType>Constant</ParamType>
+              <TimeGrid/>
+              <InitialValue>
+                <Sigma>
+                  <Row>0.002474873734151,0,0,0</Row>
+                  <Row>0,0,0.000706612189017,-0.00298902380928</Row>
+                </Sigma>
+              </InitialValue>
+            </Volatility>
+            <Reversion>
+              <Calibrate>N</Calibrate>
+              <ParamType>Constant</ParamType>
+              <TimeGrid/>
+              <InitialValue>
+                <Kappa>-0.000000048673,-0.24532070948,-0.056427887126,0.510590372873</Kappa>
+              </InitialValue>
+            </Reversion>
+          </HWModel>
+        </InterestRateModels>
+        <ForeignExchangeModels>
+          <CrossCcyLGM foreignCcy="default">
+            <DomesticCcy>USD</DomesticCcy>
+            <CalibrationType>None</CalibrationType>
             <Sigma>
-              <Row>0.002474873734151,0,0,0</Row>
-              <Row>0,0,0.000706612189017,-0.00298902380928</Row>
+              <Calibrate>N</Calibrate>
+              <ParamType>Constant</ParamType>
+              <TimeGrid/>
+              <InitialValue>0.1</InitialValue>
             </Sigma>
-          </InitialValue>
-        </Volatility>
-        <Reversion>
-          <Calibrate>N</Calibrate>
-          <ParamType>Constant</ParamType>
-          <TimeGrid/>
-          <InitialValue>
-            <Kappa>-0.000000048673,-0.24532070948,-0.056427887126,0.510590372873</Kappa>
-          </InitialValue>
-        </Reversion>
-      </HWModel>
-    </InterestRateModels>
-    <ForeignExchangeModels>
-      <CrossCcyLGM foreignCcy="default">
-        <DomesticCcy>USD</DomesticCcy>
-        <CalibrationType>None</CalibrationType>
-        <Sigma>
-          <Calibrate>N</Calibrate>
-          <ParamType>Constant</ParamType>
-          <TimeGrid/>
-          <InitialValue>0.1</InitialValue>
-        </Sigma>
-     </CrossCcyLGM>
-    </ForeignExchangeModels>
-     <CommodityModels>
-      <CommoditySchwartz2fAndersen name="default">
-        <Currency>USD</Currency>
-        <CalibrationType>FirstBestFitThenBootstrap</CalibrationType>
-        <SigmaShort>
-          <Calibrate>true</Calibrate>
-          <InitialValue>0.2</InitialValue>
-        </SigmaShort>
-        <SigmaLong>
-          <Calibrate>true</Calibrate>
-          <InitialValue>0.2</InitialValue>
-        </SigmaLong>
-        <Rho>
-          <Calibrate>false</Calibrate>
-          <InitialValue>0.5</InitialValue>
-        </Rho>
-        <Kappa>
-          <Calibrate>false</Calibrate>
-          <InitialValue>0.130852</InitialValue>
-        </Kappa>
-        <Seasonality>
-          <Calibrate>true</Calibrate>
-          <ParamType>Piecewise</ParamType>
-          <!--TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid-->
-          <TimeGrid>0.0833, 0.166, 0.25, 0.333, 0.4166, 0.5, 0.5833, 0.6666, 0.75, 0.8333, 0.9166, 1</TimeGrid>
-          <!--InitialValue>-0.01, 0.01, -0.02, -0.02, -0.02, -0.02, 0.01, -0.01, -0.01, -0.01, -0.01, 0.01  </InitialValue-->
-          <InitialValue>0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  </InitialValue>
-        </Seasonality>
-        <CalibrationOptions>
-          <!--Expiries>1Y, 2Y, 3Y, 4Y, 5Y, 10Y</Expiries-->
-          <Expiries>1M, 2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 12M</Expiries>
-          <Strikes/>
-        </CalibrationOptions>
-        <DriftFreeState>false</DriftFreeState>
-        <!--CalibrationConfiguration>
-          <RmseTolerance>0.1</RmseTolerance>
-          <MaxIterations>4000</MaxIterations>
-          <Constraints>
-            <BoundaryConstraint parameter="SigmaShort">
-              <LowerBound>0.00001</LowerBound>
-              <UpperBound>1.0</UpperBound>
-            </BoundaryConstraint>
-            <BoundaryConstraint parameter="SigmaLong">
-              <LowerBound>0.00001</LowerBound>
-              <UpperBound>1.0</UpperBound>
-            </BoundaryConstraint>
-          </Constraints>
-        </CalibrationConfiguration-->
-      </CommoditySchwartz2fAndersen>
-    </CommodityModels>
-    <InstantaneousCorrelations>
-      <Correlation factor1="IR:EUR" factor2="IR:USD" index1="0" index2="0">0.3</Correlation>
-      <Correlation factor1="IR:EUR" factor2="IR:USD" index1="0" index2="1">0.5</Correlation>
-      <Correlation factor1="IR:EUR" factor2="IR:USD" index1="1" index2="0">0.2</Correlation>
-      <Correlation factor1="IR:EUR" factor2="IR:USD" index1="1" index2="1">0.4</Correlation>
-      <Correlation factor1="IR:EUR" factor2="FX:USDEUR" index1="0" index2="0">0.15</Correlation>
-      <Correlation factor1="IR:EUR" factor2="FX:USDEUR" index1="1" index2="0">0.25</Correlation>
-      <Correlation factor1="IR:USD" factor2="FX:USDEUR" index1="0" index2="0">0.17</Correlation>
-      <Correlation factor1="IR:USD" factor2="FX:USDEUR" index1="1" index2="0">0.23</Correlation>
-    </InstantaneousCorrelations>
-  </CrossAssetModel>
-  <Market>
-    <BaseCurrency>USD</BaseCurrency>
-    <Currencies>
-      <Currency>USD</Currency>
-    </Currencies>
-    <YieldCurves>
-      <Configuration>
-        <Tenors>3M,6M,1Y,2Y,3Y,4Y,5Y,7Y,10Y,12Y,15Y,20Y</Tenors>
-        <Interpolation>LogLinear</Interpolation>
-        <Extrapolation>Y</Extrapolation>
-      </Configuration>
-    </YieldCurves>
-    <Indices>
-      <Index>USD-SOFR</Index>
-    </Indices>
-    <SwapIndices>
-      <SwapIndex>
-        <Name>USD-CMS-1Y</Name>
-        <DiscountingIndex>USD-SOFR</DiscountingIndex>
-      </SwapIndex>
-      <SwapIndex>
-        <Name>USD-CMS-30Y</Name>
-        <DiscountingIndex>USD-SOFR</DiscountingIndex>
-      </SwapIndex>
-    </SwapIndices>
-    <Commodities>
-      <Simulate>true</Simulate>
-      <Names>
-        <Name>NYMEX:NG</Name>
-      </Names>
-      <Tenors>6M,1Y,2Y,5Y,10Y</Tenors>
-      <DayCounters>
-        <DayCounter name="">A365</DayCounter>
-      </DayCounters>
-    </Commodities>
-    <DefaultCurves>
-      <Names/>
-      <Tenors>6M,1Y,2Y</Tenors>
-    </DefaultCurves>
-    <SwaptionVolatilities>
-      <!--Simulate>false</Simulate>
-      <ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
-      <Currencies>
-        <Currency>USD</Currency>
-      </Currencies>
-      <Expiries>6M,1Y,2Y,3Y,5Y,10Y,12Y,15Y,20Y</Expiries>
-      <Terms>1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,30Y</Terms-->
-    </SwaptionVolatilities>
-    <FxVolatilities>
-      <!--Simulate>false</Simulate>
-      <ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
-      <CurrencyPairs>
-        <CurrencyPair>USDEUR</CurrencyPair>
-      </CurrencyPairs>
-      <Expiries>6M,1Y,2Y,3Y,4Y,5Y,7Y,10Y</Expiries-->
-    </FxVolatilities>
-     <CommodityVolatilities>
-      <Simulate>false</Simulate>
-      <!--<ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>-->
-      <ReactionToTimeDecay>ConstantVariance</ReactionToTimeDecay>
-      <Names>
-        <Name id="NYMEX:NG">
-          <Expiries>1Y,5Y,10Y</Expiries>
-          <Moneyness>0.9,1.0,1.167,1.333,1.5,1.667,1.833,2.0</Moneyness>
-        </Name>
-      </Names>
-      <DayCounter>A365</DayCounter>
-    </CommodityVolatilities>
-    <AggregationScenarioDataCurrencies>
-      <Currency>USD</Currency>
-    </AggregationScenarioDataCurrencies>
-    <AggregationScenarioDataIndices>
-      <Index>USD-SOFR</Index>
-    </AggregationScenarioDataIndices>
-  </Market>
+         </CrossCcyLGM>
+        </ForeignExchangeModels>
+        <CommodityModels>
+          <CommoditySchwartz2fAndersen name="default">
+            <Currency>USD</Currency>
+            <CalibrationType>FirstBestFitThenBootstrap</CalibrationType>
+            <SigmaShort>
+              <Calibrate>true</Calibrate>
+              <InitialValue>0.2</InitialValue>
+            </SigmaShort>
+            <SigmaLong>
+              <Calibrate>true</Calibrate>
+              <InitialValue>0.02</InitialValue>
+            </SigmaLong>
+            <Rho>
+              <Calibrate>false</Calibrate>
+              <InitialValue>0.5</InitialValue>
+            </Rho>
+            <Kappa>
+              <Calibrate>true</Calibrate>
+              <InitialValue>0.130852</InitialValue>
+            </Kappa>
+            <Seasonality>
+              <Calibrate>true</Calibrate>
+              <ParamType>Piecewise</ParamType>
+              <!--TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid-->
+              <TimeGrid>0.0833, 0.166, 0.25, 0.333, 0.4166, 0.5, 0.5833, 0.6666, 0.75, 0.8333, 0.9166, 1</TimeGrid>
+              <InitialValue>0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  </InitialValue>
+            </Seasonality>
+            <CalibrationOptions>
+              <!--Expiries>1Y, 2Y, 3Y, 4Y, 5Y, 10Y</Expiries-->
+              <Expiries>1M, 2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 12M</Expiries>
+              <Strikes/>
+            </CalibrationOptions>
+            <DriftFreeState>false</DriftFreeState>
+          </CommoditySchwartz2fAndersen>
+        </CommodityModels>
+        <InstantaneousCorrelations>
+        </InstantaneousCorrelations>
+    </CrossAssetModel>
+	<Market>
+		<BaseCurrency>USD</BaseCurrency>
+		<Currencies>
+			<Currency>USD</Currency>
+		</Currencies>
+		<YieldCurves>
+			<Configuration curve="">
+				<Tenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Tenors>
+				<Interpolation>LogLinear</Interpolation>
+				<Extrapolation>FlatZero</Extrapolation>
+			</Configuration>
+		</YieldCurves>
+		<Indices>
+			<Index>USD-SOFR</Index>
+		</Indices>
+		<SwapIndices>
+			<SwapIndex>
+				<Name>USD-CMS-1Y</Name>
+				<DiscountingIndex>USD-SOFR</DiscountingIndex>
+			</SwapIndex>
+			<SwapIndex>
+				<Name>USD-CMS-30Y</Name>
+				<DiscountingIndex>USD-SOFR</DiscountingIndex>
+			</SwapIndex>
+		</SwapIndices>
+		<DefaultCurves>
+			<Names>
+				<Name>BNP PARIBAS - PARIS</Name>
+			</Names>
+			<Tenors>1Y, 2Y, 3Y, 5Y, 10Y</Tenors>
+			<SimulateSurvivalProbabilities>false</SimulateSurvivalProbabilities>
+			<SimulateRecoveryRates>false</SimulateRecoveryRates>
+			<Calendars>
+				<Calendar name="">TARGET</Calendar>
+			</Calendars>
+			<Extrapolation>FlatZero</Extrapolation>
+		</DefaultCurves>
+		<SwaptionVolatilities>
+			<Simulate>false</Simulate>
+			<ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
+			<Keys>
+				<Key>USD</Key>
+			</Keys>
+			<Expiries key="USD">2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Expiries>
+			<Terms key="USD">1Y, 2Y, 3Y, 4Y, 5Y, 7Y, 10Y, 15Y, 20Y, 30Y</Terms>
+			<SimulateATMOnly>true</SimulateATMOnly>
+			<SmileDynamics key="">StickyStrike</SmileDynamics>
+			<SmileDynamics key="USD">StickyStrike</SmileDynamics>
+		</SwaptionVolatilities>
+		<BenchmarkCurves/>
+		<Commodities>
+			<Simulate>true</Simulate>
+			<Names>
+				<Name>NYMEX:NG</Name>
+			</Names>
+			<Tenors name="">1M, 2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 1Y</Tenors>
+		</Commodities>
+		<CommodityVolatilities>
+			<Simulate>false</Simulate>
+			<ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
+			<Names>
+				<Name id="NYMEX:NG">
+					<Expiries>1M, 2M, 3M, 4M, 5M, 6M, 7M, 8M, 9M, 10M, 11M, 1Y</Expiries>
+					<Moneyness>1</Moneyness>
+				</Name>
+			</Names>
+			<SmileDynamics key="">StickyStrike</SmileDynamics>
+			<SmileDynamics key="NYMEX:NG">StickyStrike</SmileDynamics>
+		</CommodityVolatilities>
+		<AggregationScenarioDataCurrencies>
+			<Currency>USD</Currency>
+		</AggregationScenarioDataCurrencies>
+		<AggregationScenarioDataIndices>
+			<Index>USD-SOFR</Index>
+		</AggregationScenarioDataIndices>
+		<CreditStates>
+			<NumberOfFactors>0</NumberOfFactors>
+		</CreditStates>
+		<AggregationScenarioDataCreditStates>
+			<NumberOfFactors>0</NumberOfFactors>
+		</AggregationScenarioDataCreditStates>
+	</Market>
 </Simulation>
+
