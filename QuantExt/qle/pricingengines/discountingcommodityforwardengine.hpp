@@ -47,9 +47,10 @@ public:
         \param includeSettlementDateFlows If true (false), cashflows on the forward maturity
                                           are (are not) included in the NPV.
         \param npvDate                    Discount to this date. If not given, is set to the evaluation date
+        \param npvFxConversion            FX rate for NPV conversion.
     */
     DiscountingCommodityForwardEngine(const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
-                                      boost::optional<bool> includeSettlementDateFlows = boost::none,
+                                      QuantLib::ext::optional<bool> includeSettlementDateFlows = QuantLib::ext::nullopt,
                                       const QuantLib::Date& npvDate = QuantLib::Date(),
                                       const Handle<Quote>& npvFxConversion = {});
     //@}
@@ -66,7 +67,7 @@ public:
 
 private:
     QuantLib::Handle<QuantLib::YieldTermStructure> discountCurve_;
-    boost::optional<bool> includeSettlementDateFlows_;
+    QuantLib::ext::optional<bool> includeSettlementDateFlows_;
     QuantLib::Date npvDate_;
     Handle<Quote> npvFxConversion_;
 };

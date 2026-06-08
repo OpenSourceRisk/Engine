@@ -23,16 +23,23 @@
 #pragma once
 
 #include <orea/app/analytic.hpp>
+#include <orea/app/inputvariables.hpp>
 #include <orea/app/analytics/xvaanalytic.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
 namespace ore {
 namespace analytics {
 
+class InputParameters;
+
+struct XvaStressVariables : public InputVariables {
+    void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+};
+
 class XvaStressAnalyticImpl : public Analytic::Impl {
 public:
     static constexpr const char* LABEL = "XVA_STRESS";
-    explicit XvaStressAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const boost::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios = {});
+    explicit XvaStressAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const QuantLib::ext::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios = {});
     void runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                      const std::set<std::string>& runTypes = {}) override;
     void setUpConfigurations() override;
@@ -46,13 +53,14 @@ private:
     void concatReports(const std::map<std::string, std::vector<QuantLib::ext::shared_ptr<ore::data::InMemoryReport>>>& xvaReports);
 
     QuantLib::ext::shared_ptr<StressTestScenarioData> stressScenarios_;
+    QuantLib::ext::shared_ptr<XvaVariables> xvaVariables_;
 };
 
 class XvaStressAnalytic : public Analytic {
 public:
     explicit XvaStressAnalytic(const QuantLib::ext::shared_ptr<InputParameters>& inputs,
                                const QuantLib::ext::weak_ptr<ore::analytics::AnalyticsManager>& analyticsManager,
-        const boost::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios = {})
+        const QuantLib::ext::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios = {})
         : Analytic(std::make_unique<XvaStressAnalyticImpl>(inputs, scenarios), {"XVA_STRESS"}, inputs, analyticsManager,
                    true, false, false, false) {}
 };

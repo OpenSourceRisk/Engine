@@ -10,9 +10,9 @@
 
 #include <ored/portfolio/cbo.hpp>
 #include <ored/portfolio/builders/cbo.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
-#include <oret/datapaths.hpp>
+#include <oret/util/datapaths.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
 #include <ored/marketdata/csvloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
@@ -24,7 +24,7 @@
 
 using namespace ore::data;
 
-BOOST_FIXTURE_TEST_SUITE(OREPlusCreditTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREPlusCreditTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CBOTest)
 
@@ -43,7 +43,8 @@ BOOST_AUTO_TEST_CASE(testSimpleCBO) {
     todaysMarketParams->fromFile(TEST_INPUT_FILE("todaysmarket.xml"));
     auto curveConfigs = QuantLib::ext::make_shared<CurveConfigurations>();
     curveConfigs->fromFile(TEST_INPUT_FILE("curveconfig.xml"));
-    auto loader = QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market.txt"), TEST_INPUT_FILE("fixings.txt"), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE("market.txt"), TEST_INPUT_FILE("fixings.txt"));
     auto market = QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, false);
 
     // Portfolio to test market

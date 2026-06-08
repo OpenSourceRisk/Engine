@@ -22,6 +22,7 @@
 #pragma once
 
 #include <orea/app/analytic.hpp>
+#include <orea/app/inputvariables.hpp>
 #include <orea/simm/crif.hpp>
 #include <orea/app/analytics/crifanalytic.hpp>
 #include <orea/app/analytics/analyticfactory.hpp>
@@ -29,16 +30,23 @@
 namespace ore {
 namespace analytics {
 
+class InputParameters;
+
+struct SimmVariables : public InputVariables {
+    void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+};
+
 class SimmAnalyticImpl : public Analytic::Impl {
 public:
     static constexpr const char* LABEL = "SIMM";
 
-    SimmAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs) {
+    SimmAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs, QuantLib::ext::make_shared<SimmVariables>()) {
         setLabel(LABEL);
     }
     void runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                      const std::set<std::string>& runTypes = {}) override;
     void setUpConfigurations() override;
+
 };
 
 class SimmAnalytic : public Analytic {
@@ -48,21 +56,7 @@ public:
     SimmAnalytic(const QuantLib::ext::shared_ptr<InputParameters>& inputs,
                  const QuantLib::ext::weak_ptr<AnalyticsManager>& analyticsManager,
                  const QuantLib::ext::shared_ptr<Crif>& crif = nullptr, const bool hasNettingSetDetails = false,
-                 const bool determineWinningRegulations = true)
-        : Analytic(std::make_unique<SimmAnalyticImpl>(inputs), {"SIMM"}, inputs, analyticsManager, false, false, false,
-                   false),
-          crif_(crif), hasNettingSetDetails_(hasNettingSetDetails),
-          determineWinningRegulations_(determineWinningRegulations) {
-        setWriteIntermediateReports(inputs->writeSimmIntermediateReports());
-	// Build a Crif analytic if we need it, i.e. no CRIF has been passed
-        if ((!crif || !crif_->hasCrifRecords()) && !inputs->crif()) {
-            auto crifAnalytic = AnalyticFactory::instance().build(crifLookupKey, inputs_, analyticsManager, true).second;
-	    crifAnalytic->configurations().todaysMarketParams = inputs->todaysMarketParams();
-	    crifAnalytic->configurations().simMarketParams = inputs->sensiSimMarketParams();
-	    crifAnalytic->configurations().sensiScenarioData = inputs->sensiScenarioData();
-	    impl()->addDependentAnalytic(crifLookupKey, crifAnalytic);
-        }
-    }
+                 const bool determineWinningRegulations = true);
 
     const QuantLib::ext::shared_ptr<Crif>& crif() const { return crif_; }
     bool hasNettingSetDetails() { return hasNettingSetDetails_; }
@@ -71,10 +65,18 @@ public:
     //! Load CRIF from external source, override to generate CRIF
     virtual void loadCrifRecords(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader);
 
+    void reset() override {
+        Analytic::reset();
+        offsetScenario_ = nullptr;
+        offsetSimMarketParams_ = nullptr;
+        crif_ = nullptr;
+    }
+
 private:
     QuantLib::ext::shared_ptr<Crif> crif_;
     bool hasNettingSetDetails_;
     bool determineWinningRegulations_;
+    QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> offsetSimMarketParams_;
 };
 
 } // namespace analytics

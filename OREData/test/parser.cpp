@@ -22,7 +22,7 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 #include <ql/currencies/america.hpp>
 #include <ql/math/comparison.hpp>
 #include <ql/time/calendars/austria.hpp>
@@ -32,7 +32,6 @@
 #include <ql/time/calendars/thailand.hpp>
 #include <ql/time/daycounters/all.hpp>
 #include <qle/calendars/colombia.hpp>
-#include <qle/calendars/israel.hpp>
 #include <qle/calendars/malaysia.hpp>
 #include <qle/calendars/netherlands.hpp>
 #include <qle/calendars/peru.hpp>
@@ -145,7 +144,7 @@ void checkCalendars(const std::set<Date>& expectedHolidays, const std::vector<Da
 
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(ParserTests)
 
@@ -1095,11 +1094,11 @@ BOOST_AUTO_TEST_CASE(testJointCalendar) {
 
 BOOST_AUTO_TEST_CASE(testParseBoostAny) {
 
-    BOOST_TEST_MESSAGE("Testing parsing of Boost::Any...");
+    BOOST_TEST_MESSAGE("Testing parsing of QuantLib::ext::any...");
 
     // For QuantLib::Array
     Array arr(5, 3);
-    boost::any any_array = boost::any_cast<Array>(arr);
+    QuantLib::ext::any any_array = QuantLib::ext::any_cast<Array>(arr);
     std::pair<std::string, std::string> result;
     BOOST_REQUIRE_NO_THROW(result = ore::data::parseBoostAny(any_array, 0));
     BOOST_CHECK_EQUAL(result.first, "array");
@@ -1108,7 +1107,7 @@ BOOST_AUTO_TEST_CASE(testParseBoostAny) {
 
 BOOST_AUTO_TEST_CASE(testParseBoostAnyWithCurrency) {
 
-    BOOST_TEST_MESSAGE("Testing parsing of Boost::Any...");
+    BOOST_TEST_MESSAGE("Testing parsing of QuantLib::ext::any...");
 
     Currency usd = USDCurrency();
     std::pair<std::string, std::string> result;

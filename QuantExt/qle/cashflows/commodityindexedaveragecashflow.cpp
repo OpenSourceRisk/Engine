@@ -44,16 +44,16 @@ CommodityIndexedAverageCashFlow::CommodityIndexedAverageCashFlow(
     QuantLib::Real gearing, bool useFuturePrice, Natural deliveryDateRoll, Integer futureMonthOffset,
     const ext::shared_ptr<FutureExpiryCalculator>& calc, bool includeEndDate, bool excludeStartDate,
     bool useBusinessDays, CommodityQuantityFrequency quantityFrequency, Natural hoursPerDay, Natural dailyExpiryOffset,
-    bool unrealisedQuantity, const boost::optional<pair<Calendar, Real>>& offPeakPowerData,
+    bool unrealisedQuantity, const QuantLib::ext::optional<pair<Calendar, Real>>& offPeakPowerData,
     const ext::shared_ptr<FxIndex>& fxIndex, QuantLib::Natural avgPricePrecision)
-    : CommodityCashFlow(quantity, spread, gearing, useFuturePrice, index, fxIndex), startDate_(startDate),
+    : CommodityCashFlow(quantity, spread, gearing, useFuturePrice, index, fxIndex, calc), startDate_(startDate),
       endDate_(endDate),
       paymentDate_(paymentDate), pricingCalendar_(pricingCalendar), deliveryDateRoll_(deliveryDateRoll),
       futureMonthOffset_(futureMonthOffset), includeEndDate_(includeEndDate), excludeStartDate_(excludeStartDate),
       useBusinessDays_(useBusinessDays), quantityFrequency_(quantityFrequency), hoursPerDay_(hoursPerDay),
       dailyExpiryOffset_(dailyExpiryOffset), unrealisedQuantity_(unrealisedQuantity),
       offPeakPowerData_(offPeakPowerData), avgPricePrecision_(avgPricePrecision) {
-    init(calc);
+    init(calc_);
 }
 
 CommodityIndexedAverageCashFlow::CommodityIndexedAverageCashFlow(
@@ -64,9 +64,9 @@ CommodityIndexedAverageCashFlow::CommodityIndexedAverageCashFlow(
     const ext::shared_ptr<FutureExpiryCalculator>& calc, bool includeEndDate, bool excludeStartDate,
     const QuantLib::Date& paymentDateOverride, bool useBusinessDays, CommodityQuantityFrequency quantityFrequency,
     Natural hoursPerDay, Natural dailyExpiryOffset, bool unrealisedQuantity,
-    const boost::optional<pair<Calendar, Real>>& offPeakPowerData, const ext::shared_ptr<FxIndex>& fxIndex,
+    const QuantLib::ext::optional<pair<Calendar, Real>>& offPeakPowerData, const ext::shared_ptr<FxIndex>& fxIndex,
     QuantLib::Natural avgPricePrecision)
-    : CommodityCashFlow(quantity, spread, gearing, useFuturePrice, index, fxIndex), startDate_(startDate), endDate_(endDate),
+    : CommodityCashFlow(quantity, spread, gearing, useFuturePrice, index, fxIndex, calc), startDate_(startDate), endDate_(endDate),
       paymentDate_(paymentDateOverride), pricingCalendar_(pricingCalendar),
       deliveryDateRoll_(deliveryDateRoll), futureMonthOffset_(futureMonthOffset), includeEndDate_(includeEndDate),
       excludeStartDate_(excludeStartDate), useBusinessDays_(useBusinessDays), quantityFrequency_(quantityFrequency),
@@ -79,7 +79,7 @@ CommodityIndexedAverageCashFlow::CommodityIndexedAverageCashFlow(
         paymentDate_ = paymentCalendar.advance(endDate, paymentLag, Days, paymentConvention);
     }
 
-    init(calc);
+    init(calc_);
 }
 
 void CommodityIndexedAverageCashFlow::performCalculations() const {
@@ -448,7 +448,7 @@ CommodityIndexedAverageLeg& CommodityIndexedAverageLeg::withFxIndex(const ext::s
     return *this;
 }
 
-CommodityIndexedAverageLeg& CommodityIndexedAverageLeg::withOffPeakPowerData(const boost::optional<pair<Calendar, Real> >& offPeakPowerData) {
+CommodityIndexedAverageLeg& CommodityIndexedAverageLeg::withOffPeakPowerData(const QuantLib::ext::optional<pair<Calendar, Real> >& offPeakPowerData) {
     offPeakPowerData_ = offPeakPowerData;
     return *this;
 }

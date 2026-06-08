@@ -22,15 +22,23 @@
 #pragma once
 
 #include <orea/app/analytic.hpp>
+#include <orea/app/inputvariables.hpp>
 #include <orea/app/zerosensitivityloader.hpp>
 
 namespace ore {
 namespace analytics {
+
+class InputParameters;
+
+struct ParConversionVariables : public InputVariables {
+    void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+};
+
 class ParConversionAnalyticImpl : public Analytic::Impl {
 public:
     static constexpr const char* LABEL = "PARCONVERSION";
 
-    ParConversionAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs) {
+    ParConversionAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs, QuantLib::ext::make_shared<ParConversionVariables>()) {
         setLabel(LABEL);
     }
     void runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
@@ -46,12 +54,7 @@ public:
                    false, false, false,
                    false) {}
 
-    std::map<std::string, std::vector<ZeroSensitivityLoader::ZeroSensitivity>> loadZeroSensitivities() const { 
-        ZeroSensitivityLoader loader(inputs_->parConversionInputFile());
-        return loader.sensitivities();
-    }
-
-private:
+    std::map<std::string, std::vector<ZeroSensitivityLoader::ZeroSensitivity>> loadZeroSensitivities() const;
 
 };
 

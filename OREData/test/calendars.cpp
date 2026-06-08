@@ -21,7 +21,7 @@
 #include <boost/test/data/test_case.hpp>
 // clang-format on
 #include <ored/utilities/parsers.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 #include <ql/time/calendars/all.hpp>
 // #include <qle/calendars/austria.hpp>
 #include <qle/calendars/amendedcalendar.hpp>
@@ -100,7 +100,7 @@ TestDatum calendarData[] = {{"TGT", TARGET()},
                             // Emerging currencies that default to WeekendsOnly
                             {"CLP", Chile()},
                             {"COP", Colombia()},
-                            {"ILS", Israel()},
+                            {"ILS", Israel(Israel::TASE_National)},
                             {"MYR", Malaysia()},
                             {"PEN", Peru()},
                             {"PHP", Philippines()},
@@ -142,7 +142,7 @@ TestDatum calendarData[] = {{"TGT", TARGET()},
 
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CalendarTests)
 

@@ -32,8 +32,8 @@
 #include <ored/portfolio/portfolio.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/make_shared.hpp>
@@ -69,7 +69,9 @@ struct TodaysMarketArguments {
 
         filename = "market.txt";
         string fixingsFilename = "fixings.txt";
-        loader = QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE(filename), TEST_INPUT_FILE(fixingsFilename), false);
+        auto csvLoader = QuantLib::ext::make_shared<CSVLoader>();
+        csvLoader->fromFiles(TEST_INPUT_FILE(filename), TEST_INPUT_FILE(fixingsFilename));
+        loader = csvLoader;
     }
 
     Date asof;
@@ -81,7 +83,7 @@ struct TodaysMarketArguments {
 
 }
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(FxVolCurveTests)
 

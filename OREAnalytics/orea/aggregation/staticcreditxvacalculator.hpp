@@ -53,6 +53,12 @@ public:
         const string& fvaBorrowingCurve,
         //! FVA lending curve
         const string& fvaLendingCurve,
+	//! Whether DVA computation is enabled
+	const bool dvaAnalytic,
+	//! Whether FVA (FCA/FBA) computation is enabled
+	const bool fvaAnalytic,
+	//! Whether MVA computation is enabled
+	const bool mvaAnalytic,
 	//! Deactivate initial margin calculation even if active at netting set level
         const bool applyDynamicInitialMargin,
 	//! Dynamic Initial Margin calculator

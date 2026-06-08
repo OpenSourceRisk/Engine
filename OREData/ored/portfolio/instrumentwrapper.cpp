@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/instrumentwrapper.hpp>
+#include <ored/utilities/osutils.hpp>
 
 namespace ore {
 namespace data {
@@ -80,9 +81,9 @@ Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<QuantLib::In
         return 0.0;
     if (instr->isCalculated() || instr->isExpired())
         return instr->NPV();
-    boost::timer::cpu_timer timer_;
+    auto t0 = os::nanosecondsClock();
     Real tmp = instr->NPV();
-    cumulativePricingTime_ += timer_.elapsed().wall;
+    cumulativePricingTime_ += os::nanosecondsClock() - t0;
     ++numberOfPricings_;
     return tmp;
 }
@@ -96,8 +97,8 @@ QuantLib::Real VanillaInstrument::NPV() const {
     return getTimedNPV(instrument_) * multiplier_ + additionalInstrumentsNPV();
 }
 
-const std::map<std::string, boost::any>& VanillaInstrument::additionalResults() const {
-    static std::map<std::string, boost::any> empty;
+const std::map<std::string, QuantLib::ext::any>& VanillaInstrument::additionalResults() const {
+    static std::map<std::string, QuantLib::ext::any> empty;
     if (instrument_ == nullptr)
         return empty;
     getTimedNPV(instrument_);

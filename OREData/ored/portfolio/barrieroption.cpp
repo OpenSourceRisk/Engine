@@ -17,6 +17,7 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
+#include <ored/portfolio/builders/equitybarrieroption.hpp>
 #include <ored/portfolio/barrieroption.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 
@@ -56,7 +57,7 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // get the expiry date
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Date payDate = expiryDate;
-    const boost::optional<OptionPaymentData>& opd = option_.paymentData();
+    const QuantLib::ext::optional<OptionPaymentData>& opd = option_.paymentData();
     if (opd) {
         if (opd->rulesBased()) {
             Calendar payCalendar = opd->calendar();
@@ -74,7 +75,20 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     Real rebate = barrier_.rebate() / tradeMultiplier();
     QL_REQUIRE(rebate >= 0, "rebate must be non-negative");
 
-    
+    auto delegatingBldr = getDelegatingBuilder(engineFactory);
+    if (delegatingBldr) {
+        delegatingTrade_  = delegatingBldr->build(this, engineFactory);
+        instrument_ = delegatingTrade_->instrument();
+        maturity_ = delegatingTrade_->maturity();
+        npvCurrency_ = delegatingTrade_->npvCurrency();
+        additionalData_ = delegatingTrade_->additionalData();
+        requiredFixings_ = delegatingTrade_->requiredFixings();
+        setSensitivityTemplate(delegatingTrade_->sensitivityTemplate());
+        addProductModelEngine(delegatingTrade_->productModelEngine());
+        // notional and notional currency are defined in overriden methods!
+        return;
+    }
+
     // set the maturity
     maturity_ = std::max(option_.premiumData().latestPremiumDate(), payDate);
     maturityType_ = maturity_ == payDate ? "Pay Date" : "Option's Latest Premium Date";
@@ -102,7 +116,7 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
     if (payDate > expiryDate) {
         // Has the option been marked as exercised
-        const boost::optional<OptionExerciseData>& oed = option_.exerciseData();
+        const QuantLib::ext::optional<OptionExerciseData>& oed = option_.exerciseData();
         if (oed) {
             QL_REQUIRE(oed->date() == expiryDate, "The supplied exercise date ("
                                                       << io::iso_date(oed->date())
@@ -186,6 +200,13 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
                 tradeCurrency(), discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing));
 }
 
+QuantLib::Real BarrierOption::notional(NotionalType type) const {
+    return delegatingTrade_ != nullptr ? delegatingTrade_->notional() : Trade::notional();
+}
+
+string BarrierOption::notionalCurrency() const {
+    return delegatingTrade_ != nullptr ? delegatingTrade_->notionalCurrency() : Trade::notionalCurrency();
+}
 
 void BarrierOption::fromXML(XMLNode* node) {
     Trade::fromXML(node);
@@ -221,6 +242,19 @@ std::string FxOptionWithBarrier::indexFixingName() {
         return boughtCurrency_ + soldCurrency_;
     else
         return fxIndexStr_;
+}
+
+QuantLib::ext::shared_ptr<DelegatingEngineBuilder>
+FxOptionWithBarrier::getDelegatingBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& ef) {
+    QuantLib::ext::shared_ptr<FxBarrierOptionScriptedEngineBuilder> fxEuropeanBarrierOptionBuilder;
+    try {
+        fxEuropeanBarrierOptionBuilder =
+            QuantLib::ext::dynamic_pointer_cast<FxBarrierOptionScriptedEngineBuilder>(ef->builder(tradeType()));
+        DLOG("FxEuropeanBarrierOptionScriptedEngineBuilder found for trade " << tradeType_);
+    } catch (...) {
+        // no delegating builder found
+    }
+    return fxEuropeanBarrierOptionBuilder;
 }
 
 void FxOptionWithBarrier::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& ef) { 
@@ -340,6 +374,19 @@ void EquityOptionWithBarrier::additionalToXml(XMLDocument& doc, XMLNode* node) c
     XMLUtils::appendNode(node, tradeStrike_.toXML(doc));
     XMLUtils::addChild(doc, node, "Currency", currencyStr_);
     XMLUtils::addChild(doc, node, "Quantity", quantity_);
+}
+
+QuantLib::ext::shared_ptr<DelegatingEngineBuilder>
+EquityOptionWithBarrier::getDelegatingBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& ef) {
+    QuantLib::ext::shared_ptr<EquityBarrierOptionScriptedEngineBuilder> equityBarrierOptionBuilder;
+    try {
+        equityBarrierOptionBuilder =
+            QuantLib::ext::dynamic_pointer_cast<EquityBarrierOptionScriptedEngineBuilder>(ef->builder(tradeType()));
+        DLOG("EquityBarrierOptionScriptedEngineBuilder found for trade " << tradeType_);
+    } catch (...) {
+        // no delegating builder found
+    }
+    return equityBarrierOptionBuilder;
 }
 
 } // namespace data

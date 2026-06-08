@@ -21,8 +21,8 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <ql/math/comparison.hpp>
 #include <ql/math/interpolations/linearinterpolation.hpp>
@@ -91,7 +91,8 @@ QuantLib::ext::shared_ptr<CommodityCurve> createCurve(const string& inputDir,
     filename = inputDir + "/" + curveConfigFile;
     curveConfigs.fromFile(TEST_INPUT_FILE(filename));
     filename = inputDir + "/market.txt";
-    CSVLoader loader(TEST_INPUT_FILE(filename), TEST_INPUT_FILE("fixings.txt"), false);
+    CSVLoader loader;
+    loader.fromFiles(TEST_INPUT_FILE(filename), TEST_INPUT_FILE("fixings.txt"));
 
     // Commodity curve spec
     CommodityCurveSpec curveSpec("USD", "PM:XAUUSD");
@@ -116,8 +117,9 @@ QuantLib::ext::shared_ptr<TodaysMarket> createTodaysMarket(const Date& asof, con
     todaysMarketParameters->fromFile(TEST_INPUT_FILE(string(inputDir + "/todaysmarket.xml")));
 
     string fixingsFile = inputDir + "/fixings_" + to_string(io::iso_date(asof)) + ".txt";
-    auto loader = QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE(string(inputDir + "/market.txt")),
-                                                TEST_INPUT_FILE(fixingsFile), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE(string(inputDir + "/market.txt")),
+                      TEST_INPUT_FILE(fixingsFile));
 
     return QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParameters, loader, curveConfigs);
 }
@@ -132,7 +134,7 @@ void checkCurve(const QuantLib::ext::shared_ptr<PriceTermStructure>& priceCurve,
 
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CommodityCurveTests)
 

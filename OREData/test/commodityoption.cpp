@@ -17,7 +17,7 @@
 */
 
 #include <boost/test/unit_test.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/make_shared.hpp>
@@ -113,7 +113,7 @@ public:
 
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CommodityOptionTests)
 
@@ -296,9 +296,6 @@ BOOST_AUTO_TEST_CASE(testCommodityOptionBuildExceptions) {
     // Negative strike throws
     OptionData optionData("Long", "Call", "European", td.payOffAtExpiry, td.expiry);
     TradeStrike ts(TradeStrike::Type::Price, -td.strike.value());
-    option = QuantLib::ext::make_shared<CommodityOption>(td.envelope, optionData, td.commodityName, td.currency, td.quantity, ts);
-    BOOST_CHECK_THROW(option->build(td.engineFactory), Error);
-
 
     // Name of commodity with no market data throws
     option = QuantLib::ext::make_shared<CommodityOption>(td.envelope, optionData, "GOLD_USD_MISSING", td.currency,

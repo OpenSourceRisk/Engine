@@ -267,6 +267,10 @@ void CreditIndexReferenceDatum::fromXML(XMLNode* node) {
 
     indexFamily_ = XMLUtils::getChildValue(cird, "IndexFamily", false);
     indexSubFamily_ = XMLUtils::getChildValue(cird, "IndexSubFamily", false);
+    if (auto n = XMLUtils::getChildNode(cird, "IndexVersion"))
+        indexVersion_ = parseInteger(XMLUtils::getNodeValue(n));
+    if (auto n = XMLUtils::getChildNode(cird, "IndexFactor"))
+        indexFactor_ = parseReal(XMLUtils::getNodeValue(n));
 
     constituents_.clear();
 
@@ -285,6 +289,10 @@ XMLNode* CreditIndexReferenceDatum::toXML(ore::data::XMLDocument& doc) const {
 
     XMLUtils::addChild(doc, cird, "IndexFamily", indexFamily_);
     XMLUtils::addChild(doc, cird, "IndexSubFamily", indexSubFamily_);
+    if (indexVersion_)
+        XMLUtils::addChild(doc, cird, "IndexVersion", static_cast<int>(*indexVersion_));
+    if (indexFactor_)
+        XMLUtils::addChild(doc, cird, "IndexFactor", *indexFactor_);
 
     for (auto c : constituents_) {
         auto cNode = c.toXML(doc);
@@ -517,11 +525,11 @@ void PortfolioBasketReferenceDatum::fromXML(XMLNode* node) {
         QL_REQUIRE(componentsNode, "No Components node");
 
         auto portfolio = QuantLib::ext::make_shared<Portfolio>();
-        auto c = XMLUtils::getChildrenNodes(componentsNode, "Trade");
+        auto c = XMLUtils::getAnyChildrenNodes(componentsNode, {"Trade", "SubTrade"});
         int k = 0;
         for (auto const n : c) {
 
-            string tradeType = XMLUtils::getChildValue(n, "TradeType", true);
+            string tradeType = XMLUtils::getAnyChildValue(n, {"TradeType", "SubTradeType"}, true);
             string id = XMLUtils::getAttribute(n, "id");
             if (id == "") {
                 id = std::to_string(k);
@@ -533,6 +541,7 @@ void PortfolioBasketReferenceDatum::fromXML(XMLNode* node) {
             try {
                 trade = TradeFactory::instance().build(tradeType);
                 trade->id() = id;
+                trade->isSubTrade() = false;
                 Envelope componentEnvelope;
                 if (XMLNode* envNode = XMLUtils::getChildNode(n, "Envelope")) {
                    componentEnvelope.fromXML(envNode);
@@ -565,8 +574,10 @@ vector<QuantLib::ext::shared_ptr<Trade>> PortfolioBasketReferenceDatum::getTrade
     auto portfolio = QuantLib::ext::make_shared<Portfolio>();
     portfolio->fromXMLString(tradecomponents_);
     vector<QuantLib::ext::shared_ptr<Trade>> result;
-    for (auto const& t : portfolio->trades())
+    for (auto const& t : portfolio->trades()) {
+        t.second->isSubTrade() = true;
         result.push_back(t.second);
+    }
     return result;
 }
 
@@ -599,6 +610,7 @@ void CreditReferenceDatum::fromXML(XMLNode* node) {
                               XMLUtils::getChildValue(innerNode, "EntityType", false) == "Corp")
                                  ? "Corporate"
                                  : XMLUtils::getChildValue(innerNode, "EntityType", false);
+    creditData_.primaryPriceType = XMLUtils::getChildValue(innerNode, "PrimaryPriceType", false);
 }
 
 XMLNode* CreditReferenceDatum::toXML(XMLDocument& doc) const {
@@ -616,6 +628,8 @@ XMLNode* CreditReferenceDatum::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, creditNode, "PredecessorImplementationDate",
                            to_string(creditData_.predecessorImplementationDate));
     XMLUtils::addChild(doc, creditNode, "EntityType", creditData_.entityType);
+    if(creditData_.primaryPriceType != string())
+        XMLUtils::addChild(doc, creditNode, "PrimaryPriceType", creditData_.primaryPriceType);
     return node;
 }
 
@@ -790,30 +804,31 @@ void BasicReferenceDataManager::check(const string& type, const string& id, cons
                                                                      << validFrom << "': " << error);
         }
     }
-        
 }
 
-bool BasicReferenceDataManager::hasData(const string& type, const string& id, const QuantLib::Date& asof) {
-    Date asofDate = asof;
-    if (asofDate == QuantLib::Null<QuantLib::Date>()) {
-        asofDate = Settings::instance().evaluationDate();
-    }
-    auto [validFrom, refData] = latestValidFrom(type, id, asofDate);
-    check(type, id, validFrom);
-    return refData != nullptr;
+bool BasicReferenceDataManager::hasData(const string& type, const string& id, const Date& asof) {
+    return tryGetData(type, id, asof).first;
 }
 
-QuantLib::ext::shared_ptr<ReferenceDatum> BasicReferenceDataManager::getData(const string& type, const string& id,
-                                                                     const QuantLib::Date& asof) {
-    Date asofDate = asof;
-    if (asofDate == QuantLib::Null<QuantLib::Date>()) {
-        asofDate = Settings::instance().evaluationDate();
-    }
-    auto [validFrom, refData] = latestValidFrom(type, id, asofDate);
-    check(type, id, validFrom);
-    QL_REQUIRE(refData != nullptr, "BasicReferenceDataManager::getData(): No Reference data for type='"
-                                       << type << "', id='" << id << "', asof='" << asof << "'");
+ext::shared_ptr<ReferenceDatum> BasicReferenceDataManager::getData(const string& type,
+    const string& id, const Date& asof)
+{
+    auto [hasData, refData] = tryGetData(type, id, asof);
+    QL_REQUIRE(hasData, "BasicReferenceDataManager::getData(): No Reference data for type='" <<
+        type << "', id='" << id << "', asof='" << asof << "'");
     return refData;
+}
+
+pair<bool, ext::shared_ptr<ReferenceDatum>> BasicReferenceDataManager::tryGetData(const string& type,
+    const string& id, const Date& asof)
+{
+    if (rdmOverride_ && rdmOverride_->hasData(type, id, asof))
+        return { true, rdmOverride_->getData(type, id, asof) };
+
+    Date asofDate = asof == Date() ? Settings::instance().evaluationDate() : asof;
+    auto [validFrom, refData] = latestValidFrom(type, id, asofDate);
+    check(type, id, validFrom);
+    return { refData != nullptr, refData };
 }
 
 } // namespace data

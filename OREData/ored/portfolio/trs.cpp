@@ -21,6 +21,7 @@
 #include <ored/portfolio/trswrapper.hpp>
 #include <qle/cashflows/averageonindexedcoupon.hpp>
 #include <qle/cashflows/overnightindexedcoupon.hpp>
+#include <qle/cashflows/zerofixedcoupon.hpp>
 #include <qle/indexes/compositeindex.hpp>
 #include <qle/indexes/genericindex.hpp>
 
@@ -31,17 +32,17 @@
 
 #include <ql/cashflows/cashflows.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
+#include <ql/optional.hpp>
 
 #include <boost/assign/list_of.hpp>
 #include <boost/bimap.hpp>
-#include <boost/optional.hpp>
 #include <boost/range/adaptor/map.hpp>
 
 namespace ore {
 namespace data {
 
-void addTRSRequiredFixings(RequiredFixings& fixings, const std::vector<Leg>& returnLegs, 
-    const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& ind = nullptr) {
+void addTRSRequiredFixings(RequiredFixings& fixings, const std::vector<Leg>& returnLegs,
+                           const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& ind = nullptr) {
     QL_REQUIRE(returnLegs.size() > 0, "TrsUnderlyingBuilder: No returnLeg built");
     auto fdg = QuantLib::ext::make_shared<FixingDateGetter>(fixings);
     fdg->setAdditionalFxIndex(ind);
@@ -62,12 +63,14 @@ void TRS::ReturnData::fromXML(XMLNode* node) {
     paymentCalendar_ = XMLUtils::getChildValue(node, "PaymentCalendar", false);
     paymentDates_ = XMLUtils::getChildrenValues(node, "PaymentDates", "PaymentDate", false);
     initialPrice_ = Null<Real>();
-    fxConversionAtPeriodEnd_ = XMLUtils::getChildValue(node, "FXConversion", false, "Start") == "End";
+    if (XMLNode* fxcNode = XMLUtils::getChildNode(node, "FXConversion")) {
+        fxConversion_ = parseFXConversion(XMLUtils::getNodeValue(fxcNode));
+    }
     if (auto n = XMLUtils::getChildNode(node, "InitialPrice")) {
         initialPrice_ = parseReal(XMLUtils::getNodeValue(n));
     }
     initialPriceCurrency_ = XMLUtils::getChildValue(node, "InitialPriceCurrency");
-    payUnderlyingCashFlowsImmediately_ = boost::none;
+    payUnderlyingCashFlowsImmediately_ = QuantLib::ext::nullopt;
     if (auto n = XMLUtils::getChildNode(node, "PayUnderlyingCashFlowsImmediately")) {
         payUnderlyingCashFlowsImmediately_ = parseBool(XMLUtils::getNodeValue(n));
     }
@@ -101,8 +104,18 @@ XMLNode* TRS::ReturnData::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, n, "PayUnderlyingCashFlowsImmediately", *payUnderlyingCashFlowsImmediately_);
     if (!fxTerms_.empty())
         XMLUtils::addChildren(doc, n, "FXTerms", "FXIndex", fxTerms_);
+    if (fxConversion_.has_value()) {
+        XMLUtils::addChild(doc, n, "FXConversion", ore::data::to_string(fxConversion_.value()));
+    }
     return n;
 }
+
+TRS::FXConversion TRS::ReturnData::parseFXConversion(string fxConv_) {
+    return fxConv_ == "End" ? FXConversion::End : FXConversion::Start;
+}
+
+
+
 
 void TRS::FundingData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "FundingData");
@@ -188,6 +201,7 @@ void TRS::fromXML(XMLNode* node) {
     XMLNode* underlyingDataNode = XMLUtils::getChildNode(dataNode, "UnderlyingData");
     QL_REQUIRE(underlyingDataNode, "UnderlyingData node required");
     std::vector<XMLNode*> underlyingTradeNodes = XMLUtils::getChildrenNodes(underlyingDataNode, "Trade");
+    std::vector<XMLNode*> underlyingSubTradeNodes = XMLUtils::getChildrenNodes(underlyingDataNode, "SubTrade");
     std::vector<XMLNode*> underlyingTradeNodes2 = XMLUtils::getChildrenNodes(underlyingDataNode, "Derivative");
     if (auto underlyingTradeNodes3 = XMLUtils::getChildNode(underlyingDataNode, "PortfolioIndexTradeData")) {
         QL_REQUIRE((XMLUtils::getChildrenNodes(underlyingDataNode, "PortfolioIndexTradeData")).size() == 1, "Expecting one PortfolioIndex Node");
@@ -195,8 +209,11 @@ void TRS::fromXML(XMLNode* node) {
         QL_REQUIRE(portfolioId_ != "", "BasketName must not be empty.");
         portfolioDeriv_ = true;
         indexQuantity_ = XMLUtils::getChildValueAsDouble(underlyingTradeNodes3, "IndexQuantity", false, 1);
+        if (auto n = XMLUtils::getChildNode(underlyingTradeNodes3, "PriceIsPerUnit"))
+            pricePerIndexUnit_ = parseBool(XMLUtils::getNodeValue(n));
     }
-    QL_REQUIRE(!underlyingTradeNodes.empty() || !underlyingTradeNodes2.empty() || !portfolioId_.empty(),
+    QL_REQUIRE(!underlyingTradeNodes.empty() || !underlyingSubTradeNodes.empty() || !underlyingTradeNodes2.empty() ||
+                   !portfolioId_.empty(),
                "at least one 'Trade' or 'Derivative' or 'PortfolioIndexTradeData' node required");
     Size underlyingCounter = 0;
     underlying_.clear();
@@ -213,28 +230,55 @@ void TRS::fromXML(XMLNode* node) {
                   (underlyingTradeNodes.size() > 1 ? "_" + std::to_string(underlyingCounter++) : "");
         u->fromXML(n);
         underlyingDerivativeId_.push_back(std::string());
+        u->isSubTrade() = true;
+        underlying_.push_back(u);
+    }
+    for (auto const n : underlyingSubTradeNodes) {
+        std::string tradeType = XMLUtils::getChildValue(n, "SubTradeType", true);
+        QuantLib::ext::shared_ptr<Trade> u;
+        try {
+            u = TradeFactory::instance().build(tradeType);
+        } catch (const std::exception& e) {
+            QL_FAIL("Failed for build TRS underlying trade # " << underlyingCounter + 1 << ": " << e.what());
+        }
+        u->id() = this->id() + "_underlying" +
+                  (underlyingSubTradeNodes.size() > 1 ? "_" + std::to_string(underlyingCounter++) : "");
+        u->fromXML(n);
+        underlyingDerivativeId_.push_back(std::string());
+        u->isSubTrade() = true;
         underlying_.push_back(u);
     }
     for (auto const n : underlyingTradeNodes2) {
         underlyingDerivativeId_.push_back(XMLUtils::getChildValue(n, "Id", true));
-        auto t = XMLUtils::getChildNode(n, "Trade");
-        if (auto underlyingTradeNodes3 = XMLUtils::getChildNode(t, "CompositeTradeData")) {
-            if (XMLUtils::getChildNode(underlyingTradeNodes3, "BasketName")) {
-                QL_REQUIRE(underlyingTradeNodes2.size() == 1 && portfolioId_ == "", "Expecting one derivative.");
-                portfolioId_ = XMLUtils::getChildValue(underlyingTradeNodes3, "BasketName", true);
-                QL_REQUIRE(portfolioId_ != "", "BasketName must not be empty.");
-                indexQuantity_ = XMLUtils::getChildValueAsDouble(underlyingTradeNodes3, "IndexQuantity", false, 1);
-                portfolioDeriv_ = false;
+        string tradeType;
+        XMLNode* trade = XMLUtils::getChildNode(n, "Trade");
+        if (trade) {
+            tradeType = XMLUtils::getChildValue(trade, "TradeType", true);
+        } else {
+
+            trade = XMLUtils::getChildNode(n, "SubTrade");
+            if (trade) {
+                tradeType = XMLUtils::getChildValue(trade, "SubTradeType", true);
             }
         }
-        QL_REQUIRE(t != nullptr, "expected 'Trade' node under 'Derivative' node");
-        std::string tradeType = XMLUtils::getChildValue(t, "TradeType", true);
+        if(trade){
+            if (auto underlyingTradeNodes3 = XMLUtils::getChildNode(trade, "CompositeTradeData")) {
+                if (XMLUtils::getChildNode(underlyingTradeNodes3, "BasketName")) {
+                    QL_REQUIRE(underlyingTradeNodes2.size() == 1 && portfolioId_ == "", "Expecting one derivative.");
+                    portfolioId_ = XMLUtils::getChildValue(underlyingTradeNodes3, "BasketName", true);
+                    QL_REQUIRE(portfolioId_ != "", "BasketName must not be empty.");
+                    indexQuantity_ = XMLUtils::getChildValueAsDouble(underlyingTradeNodes3, "IndexQuantity", false, 1);
+                    portfolioDeriv_ = false;
+                }
+            }
+        }
+        QL_REQUIRE(trade != nullptr, "expected 'Trade' or 'SubTrade' node under 'Derivative' node");
         auto u = TradeFactory::instance().build(tradeType);
         QL_REQUIRE(u, "No trade builder found for TRS derivative trade type '"
                           << tradeType << "' when processing underlying trade #" << (underlyingCounter + 1));
-        u->id() = this->id() + "_underlying" +
-                  (underlyingTradeNodes.size() > 1 ? "_" + std::to_string(underlyingCounter++) : "");
-        u->fromXML(t);
+        u->id() = this->id() + "_underlying" + ((underlyingTradeNodes.size() + underlyingSubTradeNodes.size() > 1) ? "_" + std::to_string(underlyingCounter++) : "");
+        u->fromXML(trade);
+        u->isSubTrade() = true;
         underlying_.push_back(u);
     } 
     // read return data
@@ -264,13 +308,22 @@ XMLNode* TRS::toXML(XMLDocument& doc) const {
     XMLNode* underlyingDataNode = doc.allocNode("UnderlyingData");
     XMLUtils::appendNode(dataNode, underlyingDataNode);
 
-    for (Size i = 0; i < underlying_.size(); ++i) {
-        if (underlyingDerivativeId_[i].empty()) {
-            XMLUtils::appendNode(underlyingDataNode, underlying_[i]->toXML(doc));
-        } else {
-            auto d = XMLUtils::addChild(doc, underlyingDataNode, "Derivative");
-            XMLUtils::addChild(doc, d, "Id", underlyingDerivativeId_[i]);
-            XMLUtils::appendNode(d, underlying_[i]->toXML(doc));
+    if (!portfolioId_.empty() && portfolioDeriv_) {
+        XMLNode* pitdNode = doc.allocNode("PortfolioIndexTradeData");
+        XMLUtils::addChild(doc, pitdNode, "BasketName", portfolioId_);
+        XMLUtils::addChild(doc, pitdNode, "IndexQuantity", indexQuantity_);
+        if (pricePerIndexUnit_)
+            XMLUtils::addChild(doc, pitdNode, "PriceIsPerUnit", *pricePerIndexUnit_);
+        XMLUtils::appendNode(underlyingDataNode, pitdNode);
+    } else {
+        for (Size i = 0; i < underlying_.size(); ++i) {
+            if (underlyingDerivativeId_[i].empty()) {
+                XMLUtils::appendNode(underlyingDataNode, underlying_[i]->toXML(doc));
+            } else {
+                auto d = XMLUtils::addChild(doc, underlyingDataNode, "Derivative");
+                XMLUtils::addChild(doc, d, "Id", underlyingDerivativeId_[i]);
+                XMLUtils::appendNode(d, underlying_[i]->toXML(doc));
+            }
         }
     }
 
@@ -314,20 +367,18 @@ TRS::getFxIndex(const QuantLib::ext::shared_ptr<Market> market, const std::strin
     return fx;
 }
 
+void TRS::reset() {
+    creditRiskCurrency_.clear();
+    creditQualifierMapping_.clear();
+    Trade::reset();
+}
+
 void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     DLOG("TRS::build() called for id = " << id());
-
-    // clear trade members
-
-    reset();
-
-    creditRiskCurrency_.clear();
-    creditQualifierMapping_.clear();
     notionalCurrency_ = returnData_.currency();
 
     // checks
-
     std::set<bool> fundingLegPayers;
     std::set<std::string> fundingCurrencies;
 
@@ -345,6 +396,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     QL_REQUIRE(fundingCurrencies.size() <= 1, "funding leg currencies must match");
     QuantLib::Real portfolioInitialPrice = Null<Real>();
 
+    Real quantityForWrapper = 1;
     if (!portfolioId_.empty() && portfolioDeriv_) {
         populateFromReferenceData(engineFactory->referenceData());
         std::string indexName = "GENERIC-" + portfolioId_;
@@ -358,12 +410,15 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         // The try-catch is used to avoid a failure as we load the data (i.e fixings) at the second run after portfolio construction.
         try {
             portfolioInitialPrice = underlyingIndex->fixing(date);
-        } catch (...) { }                
+        } catch (...) { }
+        if (pricePerIndexUnit_.value_or(false))
+            quantityForWrapper = indexQuantity_;
     }
 
     // a builder might update the underlying (e.g. promote it from bond to convertible bond)
 
     for (Size i = 0; i < underlying_.size(); ++i) {
+        underlying_[i]->isSubTrade() = true;
         if (underlyingDerivativeId_[i].empty()) {
             for (auto const& b : TrsUnderlyingBuilderFactory::instance().getBuilders()) {
                 b.second->updateUnderlying(engineFactory->referenceData(), underlying_[i], id());
@@ -538,7 +593,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     for (auto u : underlying_) {
         auto it = u->additionalData().find("isdaAssetClass");
         if (it != u->additionalData().end()) {
-            std::string ac = boost::any_cast<std::string>(it->second);
+            std::string ac = QuantLib::ext::any_cast<std::string>(it->second);
             if (assetClass == "")
                 assetClass = ac;
             else if (ac != assetClass)
@@ -599,8 +654,8 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     if (initialPrice != Null<Real>()) {
         DLOG("initial price is given as " << initialPrice << " " << initialPriceCurrency);
-	initialPrice = convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
-	DLOG("initial price after conversion to major ccy " << initialPrice);
+        initialPrice = convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
+        DLOG("initial price after conversion to major ccy " << initialPrice);
     } else {
         DLOG("no initial price is given");
     }
@@ -625,8 +680,9 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
         auto& ld = fundingData_.legData()[i];
         QL_REQUIRE(ld.legType() == LegType::Fixed || ld.legType() == LegType::Floating ||
-                       ld.legType() == LegType::CMS || ld.legType() == LegType::CMB,
-                   "TRS::build(): funding leg type: only fixed, floating, CMS, CMB are supported");
+                       ld.legType() == LegType::CMS || ld.legType() == LegType::CMB ||
+                       ld.legType() == LegType::ZeroCouponFixed,
+                   "TRS::build(): funding leg type: only fixed, floating, CMS, CMB, ZeroCouponFixed are supported");
         TRS::FundingData::NotionalType notionalType =
             fundingData_.notionalType().empty() ? (ld.notionals().empty() ? TRS::FundingData::NotionalType::PeriodReset
                                                                           : TRS::FundingData::NotionalType::Fixed)
@@ -684,8 +740,9 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
                     QL_REQUIRE(QuantLib::ext::dynamic_pointer_cast<QuantLib::FixedRateCoupon>(c) ||
                                    QuantLib::ext::dynamic_pointer_cast<QuantLib::IborCoupon>(c) ||
                                    QuantLib::ext::dynamic_pointer_cast<QuantExt::OvernightIndexedCoupon>(c) ||
-                                   QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageONIndexedCoupon>(c),
-                               "daily reset funding legs support fixed rate, ibor and overnight indexed coupons only");
+                                   QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageONIndexedCoupon>(c) ||
+                                   QuantLib::ext::dynamic_pointer_cast<QuantExt::ZeroFixedCoupon>(c),
+                               "daily reset funding legs support fixed rate, ibor, overnight indexed and zero coupon fixed coupons only");
                     for (QuantLib::Date d = cpn->accrualStartDate(); d < cpn->accrualEndDate(); ++d) {
                         for (Size j = 0; j < underlying_.size(); ++j) {
                             Date fixingDate = underlyingIndex[j]->fixingCalendar().adjust(d, Preceding);
@@ -711,8 +768,11 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
                         if (currentIdx > 0)
                             --currentIdx;
                         Date fixingDate = valuationDates[currentIdx];
-                        for (auto const& [n, _] : indexNamesAndQty)
-                            requiredFixings_.addFixingDate(fixingDate, n, cpn->date(), false, false);
+                        for (auto const& [n, _] : indexNamesAndQty) {
+                            requiredFixings_.addFixingDate(
+                                underlyingIndex[j]->fixingCalendar().adjust(fixingDate, Preceding), n, cpn->date(),
+                                false, false);
+                        }
                         for (auto const& n : fxIndices) {
                             requiredFixings_.addFixingDate(n.second->fixingCalendar().adjust(fixingDate, Preceding),
                                                            n.first, cpn->date(), false, false);
@@ -780,7 +840,8 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         parseCurrency(returnData_.currency()), valuationDates, paymentDates, fundingLegs, fundingNotionalTypes,
         parseCurrency(fundingCurrency), fundingData_.fundingResetGracePeriod(), returnData_.payer(), fundingLegPayer,
         additionalCashflowLeg, additionalCashflowLegPayer, parseCurrency(additionalCashflowLegCurrency), fxIndexAsset,
-        fxIndexReturn, fxIndexAdditionalCashflows, fxIndices, returnData_.fxConversionAtPeriodEnd());
+        fxIndexReturn, fxIndexAdditionalCashflows, fxIndices, returnData_.fxConversionAtPeriodEnd(),
+        quantityForWrapper, pricePerIndexUnit_.value_or(false));
 
     Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve;
     if (!additionalCashflowLeg.empty()) {
@@ -827,7 +888,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     }
 }
 
-QuantLib::Real TRS::notional() const {
+QuantLib::Real TRS::notional(NotionalType type) const {
     // try to get the notional from the additional results of the instrument
     try {
         return instrument_->qlInstrument()->result<Real>("currentNotional");
@@ -861,6 +922,17 @@ std::ostream& operator<<(std::ostream& os, const TRS::FundingData::NotionalType 
     return os;
 }
 
+std::ostream& operator<<(std::ostream& out, const TRS::FXConversion type) {
+    switch (type) {
+    case TRS::FXConversion::Start:
+        return out << "Start";
+    case TRS::FXConversion::End:
+        return out << "End";
+    default:
+        QL_FAIL("Unrecognized FXConversion type");
+    }
+}
+
 void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData) const{
 
     if (!portfolioId_.empty() && referenceData != nullptr &&
@@ -879,10 +951,12 @@ void TRS::getTradesFromReferenceData(const QuantLib::ext::shared_ptr<PortfolioBa
     DLOG("populating portfolio basket data from reference data");
     QL_REQUIRE(ptfReferenceDatum, "populateFromReferenceData(): empty portfolio reference datum given");
 
-    auto refData = ptfReferenceDatum->getTrades();
     underlying_.clear();
+    underlyingDerivativeId_.clear();
+    auto refData = ptfReferenceDatum->getTrades();
     for (Size i = 0; i < refData.size(); i++) {
         underlyingDerivativeId_.push_back((portfolioId_));
+        refData[i]->isSubTrade() = true;
         QL_REQUIRE(refData[i] != nullptr, "expected 'Trade' node under 'Derivative' node");
         underlying_.push_back(refData[i]);
     }

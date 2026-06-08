@@ -38,14 +38,14 @@ namespace QuantExt {
 using namespace QuantLib;
 
 SabrParametricVolatility::SabrParametricVolatility(
-    const ModelVariant modelVariant, const std::vector<MarketSmile> marketSmiles, const MarketModelType marketModelType,
+    const ModelVariant modelVariant, const std::vector<MarketSmile>& marketSmiles, const MarketModelType marketModelType,
     const MarketQuoteType inputMarketQuoteType, const Handle<YieldTermStructure> discountCurve,
-    const std::map<std::pair<QuantLib::Real, QuantLib::Real>, std::vector<std::pair<Real, ParameterCalibration>>>
+    const std::map<std::pair<QuantLib::Real, QuantLib::Real>, std::vector<std::pair<Real, ParameterCalibration>>>&
         modelParameters,
     const std::map<QuantLib::Real, QuantLib::Real>& modelShifts, const Size maxCalibrationAttempts,
     const Real exitEarlyErrorThreshold, const Real maxAcceptableError)
     : ParametricVolatility(marketSmiles, marketModelType, inputMarketQuoteType, discountCurve),
-      modelVariant_(modelVariant), modelParameters_(std::move(modelParameters)), modelShifts_(modelShifts),
+      modelVariant_(modelVariant), modelParameters_(modelParameters), modelShifts_(modelShifts),
       maxCalibrationAttempts_(maxCalibrationAttempts), exitEarlyErrorThreshold_(exitEarlyErrorThreshold),
       maxAcceptableError_(maxAcceptableError) {
     calculate();
@@ -454,7 +454,7 @@ std::tuple<std::vector<Real>, Real, Real, Size> SabrParametricVolatility::calibr
         Problem problem(t, noConstraint, guess);
         try {
             lm.minimize(problem, endCriteria);
-        } catch (const std::exception& e) {
+        } catch (const std::exception&) {
             continue;
         }
 
@@ -562,6 +562,16 @@ void SabrParametricVolatility::calculate() {
         }
     }
 
+    // Replace any Null<Real>() initial value with the model's hard-coded default for that parameter index.
+    // Null<Real>() means "<InitialValue> was omitted" in XML.
+    auto const sabrDefaults = defaultModelParameters();
+    for (auto& [key, params] : modelParameters_) {
+        for (Size i = 0; i < params.size() && i < sabrDefaults.size(); ++i) {
+            if (params[i].first == Null<Real>())
+                params[i].first = sabrDefaults[i].first;
+        }
+    }
+
     // check validity of model parameters
 
     for (auto const& [k, v] : modelParameters_) {
@@ -599,7 +609,7 @@ void SabrParametricVolatility::calculate() {
             calibrationErrors_[key] = error;
             lognormalShifts_[key] = shift;
             noOfAttempts_[key] = noOfAttempts;
-        } catch (const std::exception& e) {
+        } catch (const std::exception&) {
             // all calibration failed -> do not populate params, but interpolate them below
         }
     }
@@ -757,6 +767,36 @@ Real SabrParametricVolatility::evaluate(const Real timeToExpiry, const Real unde
     return convert(result, preferredOutputQuoteType(), lognormalShift, QuantLib::ext::nullopt, timeToExpiry, strike, forward,
                    outputMarketQuoteType, outputLognormalShift == Null<Real>() ? lognormalShift : outputLognormalShift,
                    outputOptionType);
+}
+
+QuantLib::ext::shared_ptr<SabrParametricVolatility> SabrParametricVolatility::clone(
+    const std::vector<ParametricVolatility::MarketSmile>& marketSmiles,
+    const std::vector<ParameterCalibration>& calibrationTypes) const {
+
+    auto modelParameters = modelParameters_;
+
+    if (calibrationTypes.size() > 0) {
+        // If calibration types are provided, we need to adjust the model parameters accordingly
+        for (Size i = 0; i < timeToExpiries_.size(); ++i) {
+            const auto& tte = timeToExpiries_[i];
+            for (Size j = 0; j < underlyingLengths_.size(); ++j) {
+                const auto& ul = underlyingLengths_[j];
+                auto key = std::make_pair(tte, ul);
+                QL_REQUIRE(calibrationTypes.size() == modelParameters[key].size(),
+                           "SabrParametricVolatility::clone(): number of calibration types ("
+                               << calibrationTypes.size() << ") does not match number of model parameters ("
+                               << modelParameters[key].size() << ") for ("
+                               << tte << ", " << ul << ").");
+                for (Size k = 0; k < modelParameters[key].size(); ++k) {
+                    modelParameters[key][k].second = calibrationTypes[k];
+                }
+            }
+        }
+    }
+
+    return QuantLib::ext::make_shared<SabrParametricVolatility>(
+        modelVariant_, marketSmiles, marketModelType_, inputMarketQuoteType_, discountCurve_, modelParameters,
+        modelShifts_, maxCalibrationAttempts_, exitEarlyErrorThreshold_, maxAcceptableError_);
 }
 
 } // namespace QuantExt

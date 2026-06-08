@@ -27,9 +27,13 @@
 #include <orea/scenario/scenarioutilities.hpp>
 #include <orea/scenario/simplescenario.hpp>
 
+#include <ored/configuration/conventions.hpp>
+#include <ored/configuration/inflationcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
+#include <ored/portfolio/bondutils.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
+#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
@@ -61,6 +65,7 @@
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 #include <qle/termstructures/proxyoptionletvolatility.hpp>
 #include <qle/termstructures/proxyswaptionvolatility.hpp>
+#include <qle/termstructures/sabrstrippedoptionletadapter.hpp>
 #include <qle/termstructures/spreadedblackvolatilitycurve.hpp>
 #include <qle/termstructures/spreadedblackvolatilitysurfacemoneyness.hpp>
 #include <qle/termstructures/spreadedcorrelationcurve.hpp>
@@ -72,9 +77,11 @@
 #include <qle/termstructures/spreadedsurvivalprobabilitytermstructure.hpp>
 #include <qle/termstructures/spreadedswaptionvolatility.hpp>
 #include <qle/termstructures/spreadedyoyvolsurface.hpp>
+#include <qle/termstructures/strippedoptionlet.hpp>
 #include <qle/termstructures/strippedoptionletadapter.hpp>
 #include <qle/termstructures/strippedyoyinflationoptionletvol.hpp>
 #include <qle/termstructures/survivalprobabilitycurve.hpp>
+#include <qle/termstructures/swaptionsabrcube.hpp>
 #include <qle/termstructures/swaptionvolatilityconverter.hpp>
 #include <qle/termstructures/swaptionvolconstantspread.hpp>
 #include <qle/termstructures/swaptionvolcube2.hpp>
@@ -139,6 +146,60 @@ void processException(const std::exception& e, const std::string& curveId = "",
         StructuredCurveErrorMessage(curve, message, exceptionMessage).log();
     }
 }
+
+template <typename TimeInterpolator>
+bool createSabrAdapter(RelinkableHandle<OptionletVolatilityStructure> hCapletVol, 
+                       QuantLib::ext::shared_ptr<QuantLib::StrippedOptionlet> optionlet,
+                       const std::vector<std::vector<Real>>& strikes,
+                       const std::vector<std::vector<Handle<Quote>>>& volSpreadsSabr,
+                       QuantLib::ext::shared_ptr<OptionletVolatilityStructure> t0Optionlet) {
+    QL_REQUIRE(t0Optionlet, "t0Optionlet is null in createSabrAdapter");
+    if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<TimeInterpolator>>(t0Optionlet)) {
+        auto baseVol = sabr->optionletBase();
+        QL_REQUIRE(baseVol, "baseVol is null in createSabrAdapter");
+        auto baseOptionletFixingTimes = baseVol->optionletFixingTimes();
+        auto targetOptionletFixingTimes = optionlet->optionletFixingTimes();
+        std::vector<std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>
+            modelParameters;
+        auto initialModelParameters = sabr->initialModelParameters();
+
+        // If fixing times in sim market are not in the initialModelParameters,
+        // we need to map them to the last available data in initialModelParameters
+        if (initialModelParameters.size() > 1) {
+            for (auto fixingTime : targetOptionletFixingTimes) {
+                auto it = std::upper_bound(baseOptionletFixingTimes.begin(),
+                                        baseOptionletFixingTimes.end(), fixingTime);
+                if (it != baseOptionletFixingTimes.begin())
+                    --it;
+                Size i0 = std::distance(baseOptionletFixingTimes.begin(), it);
+                QL_REQUIRE(i0 < initialModelParameters.size(),
+                           "index " << i0 << " out of bounds in createSabrAdapter");
+                modelParameters.push_back(initialModelParameters[i0]);
+            }
+        } else if (initialModelParameters.size() == 1) {
+            modelParameters.push_back(initialModelParameters[0]);
+        } // else initialModelParameters is empty, so we leave modelParameters empty too
+
+        hCapletVol.linkTo(
+            QuantLib::ext::make_shared<SabrStrippedOptionletAdapter<TimeInterpolator>>(
+                optionlet, sabr->modelVariant(), TimeInterpolator(), sabr->volatilityType(),
+                sabr->displacement(), sabr->modelDisplacement(), modelParameters,
+                sabr->maxCalibrationAttempts(), sabr->exitEarlyErrorThreshold(), sabr->maxAcceptableError(),
+                strikes, volSpreadsSabr, true));
+        return true;
+    }
+    return false;
+}
+
+// Helper function to sort and check uniqueness. Can be used below with strikes or expiries for example.
+template <class T, class Equal = std::equal_to<T>>
+void sortCheckUnique(vector<T>& values, const std::string& msgPrefix, const std::string& name, Equal eq = Equal()) {
+    QL_REQUIRE(!values.empty(), msgPrefix << " for " << name << " should have at least one element.");
+    std::sort(values.begin(), values.end());
+    auto it = std::unique(values.begin(), values.end(), eq);
+    QL_REQUIRE(it == values.end(), msgPrefix << " for " << name << " should be unique.");
+}
+
 } // namespace
 
 namespace ore {
@@ -330,6 +391,15 @@ ScenarioSimMarket::ScenarioSimMarket(
     asof_ = initMarket->asofDate();
     DLOG("AsOf " << QuantLib::io::iso_date(asof_));
 
+    // Create the build context in case we want to move logic out of the case statements e.g. createBondFutureVol.
+    BuildContext bc {
+        initMarket,
+        configuration,
+        curveConfigs,
+        todaysMarketParams,
+        continueOnError
+    };
+
     // check ssm parameters
     QL_REQUIRE(parameters_->interpolation() == "LogLinear" || parameters_->interpolation() == "LinearZero",
                "ScenarioSimMarket: Interpolation (" << parameters_->interpolation()
@@ -490,8 +560,15 @@ ScenarioSimMarket::ScenarioSimMarket(
                         if (wrapperIndex->allowsExtrapolation())
                             ich->enableExtrapolation();
 
+                        // unpack original index, if i is a fallback index itself
+                        if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackOvernightIndex>(*index))
+                            index = Handle<IborIndex>(f->originalIndex());
+                        else if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(*index))
+                            index = Handle<IborIndex>(f->originalIndex());
+
                         QuantLib::ext::shared_ptr<IborIndex> i = index->clone(ich);
-                        if (iborFallbackConfig_->isIndexReplaced(name, asof_)) {
+
+                        if (iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_)) {
                             // handle ibor fallback indices
                             auto fallbackData = iborFallbackConfig_->fallbackData(name);
                             auto f = iborIndices_.find(make_pair(Market::defaultConfiguration, fallbackData.rfrIndex));
@@ -506,11 +583,11 @@ ScenarioSimMarket::ScenarioSimMarket(
                                            << fallbackData.rfrIndex
                                            << "' to overnight index when building the ibor fallback index '" << name
                                            << "'");
-                            if (auto original = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(i))
+                            if (auto on = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(i))
                                 i = QuantLib::ext::make_shared<QuantExt::FallbackOvernightIndex>(
-                                original, rfrInd, fallbackData.spread, fallbackData.switchDate,
+                                    on, rfrInd, fallbackData.spread, fallbackData.switchDate,
                                     iborFallbackConfig_->useRfrCurveInSimulationMarket());
-                                        else
+                            else
                                 i = QuantLib::ext::make_shared<QuantExt::FallbackIborIndex>(
                                                 i, rfrInd, fallbackData.spread, fallbackData.switchDate,
                                                 iborFallbackConfig_->useRfrCurveInSimulationMarket());
@@ -691,6 +768,23 @@ ScenarioSimMarket::ScenarioSimMarket(
                             conversionFactors_.insert(
                                 make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
                         }
+
+                        // Add the future price also here.
+                        StructuredSecurityId ssid{ name };
+                        string futureContract = ssid.futureContract();
+                        auto futurePriceKey = std::pair{ Market::defaultConfiguration, futureContract };
+                        if (!securityPrices_.contains(futurePriceKey)) {
+                            Real futurePx = initMarket->securityPrice(futureContract, configuration)->value();
+                            auto futureQt = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : futurePx);
+                            if (useSpreadedTermStructures_) {
+                                auto m = [futurePx](Real x) { return x * futurePx; };
+                                auto derQt = ext::make_shared<DerivedQuote<decltype(m)>>(Handle<Quote>(futureQt), m);
+                                securityPrices_[futurePriceKey] = Handle<Quote>(derQt);
+                            } else {
+                                securityPrices_[futurePriceKey] = Handle<Quote>(futureQt);
+                            }
+                        }
+
                     } catch (const std::exception& e) {
                         DLOG("skipping this object: " << e.what());
                     }
@@ -725,7 +819,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                         RelinkableHandle<SwaptionVolatilityStructure> wrapper;
                         vector<Period> optionTenors, underlyingTenors;
                         vector<Real> strikeSpreads;
-                        string shortSwapIndexBase = "", swapIndexBase = "";
+                        string shortSwapIndexBase = "", swapIndexBase = "", smileDynamics = "";
                         bool isCube, isAtm, simulateAtmOnly;
                         if (param.first == RiskFactorKey::KeyType::SwaptionVolatility) {
                             DLOG("building " << name << " swaption volatility curve...");
@@ -737,6 +831,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                             underlyingTenors = parameters->swapVolTerms(name);
                             strikeSpreads = parameters->swapVolStrikeSpreads(name);
                             simulateAtmOnly = parameters->simulateSwapVolATMOnly();
+                            smileDynamics = parameters->swapVolSmileDynamics(name);
                         } else {
                             DLOG("building " << name << " yield volatility curve...");
                             wrapper.linkTo(*initMarket->yieldVol(name, configuration));
@@ -745,8 +840,17 @@ ScenarioSimMarket::ScenarioSimMarket(
                             underlyingTenors = parameters->yieldVolTerms();
                             strikeSpreads = {0.0};
                             simulateAtmOnly = true;
+                            smileDynamics = parameters->yieldVolSmileDynamics(name);
                         }
                         DLOG("Initial market " << name << " yield volatility type = " << wrapper->volatilityType());
+
+                        bool stickySabr = smileDynamics == "StickySABR";
+                        auto proxy = stickySabr || !useSpreadedTermStructures_ ?
+                            QuantLib::ext::dynamic_pointer_cast<ProxySwaptionVolatility>(*wrapper) : nullptr;
+                        if (proxy) {
+                            DLOG("Detected ProxySwaptionVolatility for " << name);
+                            wrapper.linkTo(*proxy->baseVol());
+                        }
 
                         // Check if underlying market surface is atm or smile
                         isAtm = QuantLib::ext::dynamic_pointer_cast<SwaptionVolatilityMatrix>(*wrapper) != nullptr ||
@@ -759,16 +863,31 @@ ScenarioSimMarket::ScenarioSimMarket(
                         if (param.second.first) {
                             DLOG("Simulating yield vols for ccy " << name);
                             DLOG("YieldVol simulate atm only     : " << (simulateAtmOnly ? "True" : "False"));
+                            bool stickyStrike = smileDynamics == "StickyStrike";
+                            
                             if (simulateAtmOnly) {
                                 QL_REQUIRE(strikeSpreads.size() == 1 && close_enough(strikeSpreads[0], 0),
                                            "for atmOnly strikeSpreads must be {0.0}");
                             }
                             QuantLib::ext::shared_ptr<QuantLib::SwaptionVolatilityCube> cube;
-                            if (isCube && !isAtm) {
+                            if ((isCube && !isAtm) || stickySabr) {
                                 QuantLib::ext::shared_ptr<SwaptionVolCubeWithATM> tmp =
                                     QuantLib::ext::dynamic_pointer_cast<SwaptionVolCubeWithATM>(*wrapper);
                                 QL_REQUIRE(tmp, "swaption cube missing");
                                 cube = tmp->cube();
+                            }
+                            // For stickySabr only - we don't simulate vol at these strikeSpreads,
+                            // but we will need the T0 volSpreads when constructing SABR cube
+                            vector<Real> strikeSpreadsSabr;
+                            vector<vector<Handle<Quote>>> volSpreadsSabr;
+                            auto sabrCube = QuantLib::ext::dynamic_pointer_cast<SwaptionSabrCube>(cube);
+                            if (stickySabr) {
+                                QL_REQUIRE(sabrCube, "StickySABR simulation requires a SABR cube in the initial market");
+                                QL_REQUIRE(simulateAtmOnly, "StickySABR simulation requires simulateAtmOnly=true");
+
+                                strikeSpreadsSabr = sabrCube->strikeSpreads();
+                                volSpreadsSabr.resize(optionTenors.size() * underlyingTenors.size(),
+                                                      vector<Handle<Quote>>(strikeSpreadsSabr.size(), Handle<Quote>()));
                             }
                             vector<vector<Handle<Quote>>> quotes, atmQuotes;
                             quotes.resize(optionTenors.size() * underlyingTenors.size(),
@@ -858,6 +977,36 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     }
                                 }
                             }
+                            for (Size k = 0; k < strikeSpreadsSabr.size(); ++k) {
+                                for (Size i = 0, idx = 0; i < optionTenors.size(); ++i) {
+                                    for (Size j = 0; j < underlyingTenors.size(); ++j, ++idx) {
+                                        Real strike = cube->atmStrike(optionTenors[i], underlyingTenors[j]) +
+                                                      strikeSpreadsSabr[k];
+                                        Real vol;
+                                        if (convertToNormal) {
+                                            vol = QuantExt::convertSwaptionVolatility(
+                                                asof_, optionTenors[i], underlyingTenors[j], swapIndex, shortSwapIndex,
+                                                wrapper->dayCounter(), strikeSpreadsSabr[k],
+                                                wrapper->volatility(optionTenors[i], underlyingTenors[j], strike, true),
+                                                wrapper->volatilityType(),
+                                                wrapper->shift(optionTenors[i], underlyingTenors[j]),
+                                                QuantLib::VolatilityType::Normal, 0.0);
+                                        } else {
+                                            vol =
+                                                wrapper->volatility(optionTenors[i], underlyingTenors[j], strike, true);
+                                        }
+                                        Real atmVol = useSpreadedTermStructures_ ?
+                                            absoluteSimDataTmp.at(RiskFactorKey(param.first, name, idx)) :
+                                            atmQuotes.at(i).at(j)->value();
+                                        Real volSpread = vol - atmVol;
+                                        auto q = QuantLib::ext::make_shared<SimpleQuote>(volSpread);
+                                        volSpreadsSabr[idx][k] = Handle<Quote>(q);
+                                        DLOG("VolSpread at " << optionTenors.at(i) << "/" << underlyingTenors.at(j)
+                                                             << "/" << strikeSpreadsSabr.at(k) << " is " << volSpread
+                                                             << ", name = " << name << ")");
+                                    }
+                                }
+                            }
 
                             std::vector<std::vector<Real>> coordinates(3);
                             for (Size i = 0; i < optionTenors.size(); ++i) {
@@ -878,7 +1027,6 @@ ScenarioSimMarket::ScenarioSimMarket(
                             DayCounter dc = wrapper->dayCounter();
                 
                             if (useSpreadedTermStructures_) {
-                                bool stickyStrike = parameters_->swapVolSmileDynamics(name) == "StickyStrike";
                                 QuantLib::ext::shared_ptr<SwapIndex> swapIndex, shortSwapIndex;
                                 QuantLib::ext::shared_ptr<SwapIndex> simSwapIndex, simShortSwapIndex;
                                 if (!swapIndexBase.empty()) {
@@ -903,6 +1051,10 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     swapIndex = *initMarket->swapIndex(swapIndexBase, configuration);
                                 if(!shortSwapIndexBase.empty())
                                     shortSwapIndex = *initMarket->swapIndex(shortSwapIndexBase, configuration);
+                                if (stickySabr) {
+                                    DLOG("Linking to SABR cube atm vol surface for sim market");
+                                    wrapper.linkTo(*sabrCube->atmVol());
+                                }
                                 svp =
                                     Handle<SwaptionVolatilityStructure>(QuantLib::ext::make_shared<SpreadedSwaptionVolatility>(
                                         wrapper, optionTenors, underlyingTenors, strikeSpreads, quotes, swapIndex,
@@ -928,18 +1080,83 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     }
                                 } else {
                                     if (isCube) {
-                                        QuantLib::ext::shared_ptr<SwaptionVolatilityCube> tmp(new QuantExt::SwaptionVolCube2(
+                                        QuantLib::ext::shared_ptr<SwaptionVolatilityCube> tmp;
+                                        tmp = QuantLib::ext::make_shared<SwaptionVolCube2>(
                                             atm, optionTenors, underlyingTenors, strikeSpreads, quotes,
                                             *initMarket->swapIndex(swapIndexBase, configuration),
                                             *initMarket->swapIndex(shortSwapIndexBase, configuration), false,
-                                            flatExtrapolation, false));
+                                            flatExtrapolation, false);
                                         tmp->setAdjustReferenceDate(false);
                                         svp = Handle<SwaptionVolatilityStructure>(
-                                            QuantLib::ext::make_shared<SwaptionVolCubeWithATM>(tmp));
+                                            QuantLib::ext::make_shared<SwaptionVolCubeWithATM>(tmp, !stickySabr));
                                     } else {
                                         svp = atm;
                                     }
                                 }
+                            }
+                            if (stickySabr) {
+                                DLOG("Rebuilding SABR cube for sim market with simulated ATM vols for " << name);
+
+                                std::map<std::pair<Period, Period>, 
+                                            std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>
+                                    modelParameters;
+                                auto initialModelParameters = sabrCube->initialModelParameters();
+
+                                // If optionTenors/underlyingTenors in sim market are not in the initialModelParameters,
+                                // we need to map them to the last available tenor in initialModelParameters
+                                if (!initialModelParameters.empty()) {
+                                    std::set<Period> modelOptionTenorsSet;
+                                    std::set<Period> modelSwapTenorsSet;
+                                    for (const auto& [key, value] : initialModelParameters) {
+                                        modelOptionTenorsSet.insert(key.first);
+                                        modelSwapTenorsSet.insert(key.second);
+                                    }
+                                    for (auto optionTenor : optionTenors) {
+                                        auto i0 = modelOptionTenorsSet.upper_bound(optionTenor);
+                                        if (i0 != modelOptionTenorsSet.begin())
+                                            --i0;
+                                        for (auto underlyingTenor : underlyingTenors) {
+                                            if (auto m = initialModelParameters.find(std::make_pair(optionTenor, underlyingTenor));
+                                                m != initialModelParameters.end()) {
+                                                modelParameters[std::make_pair(optionTenor, underlyingTenor)] = m->second;
+                                            } else {
+                                                auto j0 = modelSwapTenorsSet.upper_bound(underlyingTenor);
+                                                if (j0 != modelSwapTenorsSet.begin())
+                                                    --j0;
+                                                modelParameters[std::make_pair(optionTenor, underlyingTenor)] =
+                                                    initialModelParameters.at(std::make_pair(*i0, *j0));
+                                            }
+                                        }
+                                    }
+                                }
+                                QuantLib::ext::shared_ptr<SwaptionVolatilityCube> tmp;
+                                tmp = QuantLib::ext::make_shared<SwaptionSabrCube>(
+                                    svp, optionTenors, underlyingTenors,
+                                    optionTenors, underlyingTenors,
+                                    strikeSpreadsSabr,
+                                    volSpreadsSabr,
+                                    *initMarket->swapIndex(swapIndexBase, configuration),
+                                    *initMarket->swapIndex(shortSwapIndexBase, configuration),
+                                    sabrCube->modelVariant(), sabrCube->volatilityType(),
+                                    modelParameters,
+                                    sabrCube->modelShift(), sabrCube->outputShift(),
+                                    sabrCube->maxCalibrationAttempts(),
+                                    sabrCube->exitEarlyErrorThreshold(),
+                                    sabrCube->maxAcceptableError(), stickySabr);
+                                tmp->setAdjustReferenceDate(false);
+                                svp = Handle<SwaptionVolatilityStructure>(
+                                    QuantLib::ext::make_shared<SwaptionVolCubeWithATM>(tmp, true));
+                            }
+                            if (proxy) {
+                                DLOG("Wrapping simulated vol structure with ProxySwaptionVolatility for " << name);
+                                svp->setAdjustReferenceDate(false);
+                                svp->enableExtrapolation(); // FIXME
+                                svp = Handle<SwaptionVolatilityStructure>(
+                                    QuantLib::ext::make_shared<ProxySwaptionVolatility>(svp,
+                                                                                        proxy->baseSwapIndexBase(),
+                                                                                        proxy->baseShortSwapIndexBase(),
+                                                                                        *initMarket->swapIndex(swapIndexBase, configuration),
+                                                                                        *initMarket->swapIndex(shortSwapIndexBase, configuration)));
                             }
                         } else {
                             string decayModeString = parameters->swapVolDecayMode();
@@ -992,7 +1209,21 @@ ScenarioSimMarket::ScenarioSimMarket(
                     bool simDataWritten = false;
                     try {
                         LOG("building " << name << " cap/floor volatility curve...");
-                        Handle<OptionletVolatilityStructure> wrapper = initMarket->capFloorVol(name, configuration);
+                        RelinkableHandle<OptionletVolatilityStructure> wrapper;
+
+                        bool stickySabr = parameters->capFloorVolSmileDynamics(name) == "StickySABR";
+                        QuantLib::ext::shared_ptr<ProxyOptionletVolatility> proxy;
+                        proxy = stickySabr || !useSpreadedTermStructures_ ?
+                            QuantLib::ext::dynamic_pointer_cast<ProxyOptionletVolatility>(
+                                *initMarket->capFloorVol(name, configuration))
+                            : nullptr;
+                        if (proxy) {
+                            DLOG("Detected ProxyOptionletVolatility for " << name);
+                            wrapper.linkTo(*proxy->baseVol());
+                        } else {
+                            wrapper.linkTo(*initMarket->capFloorVol(name, configuration));
+                        }
+
                         auto [iborIndexName, rateComputationPeriod] =
                             initMarket->capFloorVolIndexBase(name, configuration);
                         QuantLib::ext::shared_ptr<IborIndex> iborIndex =
@@ -1038,8 +1269,32 @@ ScenarioSimMarket::ScenarioSimMarket(
                             vector<Period> optionTenors = parameters->capFloorVolExpiries(name);
                             vector<Date> optionDates(optionTenors.size());
 
+                            vector<vector<Real>> strikesSabr;
+                            vector<vector<Handle<Quote>>> volSpreadsSabr;
+
                             vector<Real> strikes = parameters->capFloorVolStrikes(name);
                             bool isAtm = false;
+                            if (stickySabr) {
+                                if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Linear>>(*wrapper)) {
+                                    strikesSabr = vector<vector<Real>>(optionTenors.size(), sabr->optionletBase()->optionletStrikes(0));
+                                } else if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<LinearFlat>>(*wrapper)) {
+                                    strikesSabr = vector<vector<Real>>(optionTenors.size(), sabr->optionletBase()->optionletStrikes(0));
+                                } else if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Cubic>>(*wrapper)) {
+                                    strikesSabr = vector<vector<Real>>(optionTenors.size(), sabr->optionletBase()->optionletStrikes(0));
+                                } else if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<CubicFlat>>(*wrapper)) {
+                                    strikesSabr = vector<vector<Real>>(optionTenors.size(), sabr->optionletBase()->optionletStrikes(0));
+                                } else if (auto sabr = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<BackwardFlat>>(*wrapper)) {
+                                    strikesSabr = vector<vector<Real>>(optionTenors.size(), sabr->optionletBase()->optionletStrikes(0));
+                                } else {
+                                     QL_FAIL("SSM: expected SabrStrippedOptionletAdapter for stickySabr optionlet vol for key "
+                                                << name
+                                                << ". T0 cap/floor vol surface should be of a SABR variant"
+                                                << ". Supported time interpolators are: Linear, LinearFlat, Cubic, CubicFlat, BackwardFlat.");
+                                }
+                                volSpreadsSabr.resize(optionTenors.size(), vector<Handle<Quote>>(strikesSabr[0].size(), Handle<Quote>()));
+                                strikes = {0.0};
+                                isAtm = true;
+                            }
                             // Strikes may be empty here which means that an ATM curve has been configured
                             if (strikes.empty()) {
                                 QL_REQUIRE(
@@ -1051,14 +1306,17 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 isAtm = true;
                             }
 
+                            vector<vector<Real>> strikesProxyAdjusted(optionTenors.size(), strikes);
                             vector<vector<Handle<Quote>>> quotes(
                                 optionTenors.size(), vector<Handle<Quote>>(strikes.size(), Handle<Quote>()));
 
                             DLOG("cap floor use adjusted option pillars = " << std::boolalpha << parameters_->capFloorVolAdjustOptionletPillars());
                             DLOG("have ibor index = " << std::boolalpha << (iborIndex != nullptr));
 
-                            Rate atmStrike = Null<Rate>();
-                            for (Size i = 0; i < optionTenors.size(); ++i) {
+                            vector<Rate> atmStrikes(optionTenors.size(), Null<Rate>());
+                            auto atmStrikesProxyAdjusted = atmStrikes;
+                            vector<Rate> atmVols(optionTenors.size(), Null<Rate>());
+                            for (Size i = 0, index = 0; i < optionTenors.size(); ++i) {
 
                                 if (parameters_->capFloorVolAdjustOptionletPillars() && iborIndex) {
                                     // If we ask for cap pillars at tenors t_i for i = 1,...,N, we should attempt to
@@ -1082,8 +1340,10 @@ ScenarioSimMarket::ScenarioSimMarket(
                                                                    "when building optionlet vol for '"
                                                                        << name << "' (index=" << iborIndex->name()
                                                                        << ")");
-                                            optionDates[i] =
-                                                std::max(asof_ + 1, lastCoupon->underlying()->fixingDates().front());
+                                            optionDates[i] = std::max(
+                                                asof_ + 1, wrapper->useEffectiveVolatility()
+                                                               ? lastCoupon->underlying()->fixingDateNoCutoff()
+                                                               : lastCoupon->underlying()->fixingDates().front());
                                         }
                                     } else {
                                         QuantLib::ext::shared_ptr<CapFloor> capFloor =
@@ -1124,7 +1384,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                                                << t0_iborIndex->name() << ")");
                                         QuantLib::ext::shared_ptr<CapFloor> cap =
                                             MakeCapFloor(CapFloor::Cap, optionTenors[i], t0_iborIndex, 0.0, 0 * Days);
-                                        atmStrike = cap->atmRate(**initMarket->discountCurve(name, configuration));
+                                        atmStrikes[i] = cap->atmRate(**initMarket->discountCurve(name, configuration));
                                     } else {
                                         if (isOis) {
                                             Leg capFloor =
@@ -1134,7 +1394,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                                     .withTelescopicValueDates(true)
                                                     .withSettlementDays(onSettlementDays);
                                             if (capFloor.empty()) {
-                                                atmStrike = t0_iborIndex->fixing(optionDates[i]);
+                                                atmStrikes[i] = t0_iborIndex->fixing(optionDates[i]);
                                             } else {
                                                 auto lastCoupon =
                                                     QuantLib::ext::dynamic_pointer_cast<CappedFlooredOvernightIndexedCoupon>(
@@ -1143,24 +1403,50 @@ ScenarioSimMarket::ScenarioSimMarket(
                                                                        "CappedFlooredOvernightIndexedCoupon "
                                                                        "when building optionlet vol for '"
                                                                            << name << "', index=" << t0_iborIndex->name());
-                                                atmStrike = lastCoupon->underlying()->rate();
+                                                atmStrikes[i] = lastCoupon->underlying()->rate();
                                             }
                                         } else {
-                                            atmStrike = t0_iborIndex->fixing(optionDates[i]);
+                                            atmStrikes[i] = t0_iborIndex->fixing(optionDates[i]);
                                         }
                                     }
                                 }
+                                
+                                Real proxyAdjustment = 0.0;
+                                if (proxy) {
+                                    Real baseAtmLevel = proxy->getAtmLevel(optionDates[i], proxy->baseIndex(),
+                                                                           proxy->baseRateComputationPeriod());
+                                    DLOG("Base ATM level from proxy for option tenor " << optionTenors[i]
+                                                                                       << " is " << baseAtmLevel);
+                                    Real targetAtmLevel = proxy->getAtmLevel(optionDates[i], proxy->targetIndex(),
+                                                                             proxy->targetRateComputationPeriod());
+                                    DLOG("Target ATM level from proxy for option tenor " << optionTenors[i]
+                                                                                         << " is " << targetAtmLevel);
+                                    proxyAdjustment = -(targetAtmLevel - baseAtmLevel);
+                                    DLOG("Adjusted strikes for option tenor " << optionTenors[i]
+                                                                              << " by proxy adjustment of "
+                                                                              << proxyAdjustment);
+                                }
+                                for (Size j = 0; j < strikesProxyAdjusted[i].size(); ++j) {
+                                    strikesProxyAdjusted[i][j] = strikes[j] + proxyAdjustment;
+                                    if (!close_enough(proxyAdjustment, 0.0))
+                                        DLOG("  adjusted strike from " << strikes[j] << " to " << strikesProxyAdjusted[i][j]);
+                                }
+                                atmStrikesProxyAdjusted[i] = atmStrikes[i] + proxyAdjustment;
+                                if (!close_enough(proxyAdjustment, 0.0))
+                                    DLOG("  adjusted ATM strike from " << atmStrikes[i] << " to " << atmStrikesProxyAdjusted[i]);
 
-                                for (Size j = 0; j < strikes.size(); ++j) {
-                                    Real strike = isAtm ? atmStrike : strikes[j];
+                                for (Size j = 0; j < strikesProxyAdjusted[i].size(); ++j, ++index) {
+                                    Real strike = isAtm ? atmStrikesProxyAdjusted[i] : strikesProxyAdjusted[i][j];
                                     Real vol =
                                         wrapper->volatility(optionDates[i], strike, true);
+                                    if (isAtm)
+                                        atmVols[i] = vol;
                                     DLOG("Vol at [date, strike] pair [" << optionDates[i] << ", " << std::fixed
                                                                         << std::setprecision(4) << strike << "] is "
                                                                         << std::setprecision(12) << vol);
                                     QuantLib::ext::shared_ptr<SimpleQuote> q =
                                         QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : vol);
-                                    Size index = i * strikes.size() + j;
+                                    
                                     simDataTmp.emplace(std::piecewise_construct,
                                                        std::forward_as_tuple(param.first, name, index),
                                                        std::forward_as_tuple(q));
@@ -1171,6 +1457,24 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     }
                                     quotes[i][j] = Handle<Quote>(q);
                                 }
+                                if (!strikesSabr.empty()) {
+                                    for (Size j = 0; j < strikesSabr[i].size(); ++j) {
+                                        QL_REQUIRE(quotes[i].size() == 1, 
+                                                "SSM internal error: expected quotes size 1 for stickySabr");
+                                        Real strike = strikesSabr[i][j];
+                                        Real vol =
+                                            wrapper->volatility(optionDates[i], strike, true);
+                                        DLOG("Vol at [date, strike] pair [" << optionDates[i] << ", " << std::fixed
+                                                                            << std::setprecision(4) << strike << "] is "
+                                                                            << std::setprecision(12) << vol);
+                                        Real volSpread = vol - atmVols[i];
+                                        DLOG("VolSpread at [date, strike] pair [" << optionDates[i] << ", " << std::fixed
+                                                                                  << std::setprecision(4) << strike << "] is "
+                                                                                  << std::setprecision(12) << volSpread);
+                                        volSpreadsSabr[i][j] = Handle<Quote>(
+                                            QuantLib::ext::make_shared<SimpleQuote>(volSpread));
+                                    }
+                                }
                             }
 
                             std::vector<std::vector<Real>> coordinates(2);
@@ -1179,7 +1483,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     wrapper->timeFromReference(wrapper->optionDateFromTenor(optionTenors[i])));
                             }
                             for(Size j=0;j<strikes.size();++j) {
-                                coordinates[1].push_back(isAtm ? atmStrike : strikes[j]);
+                                coordinates[1].push_back(isAtm ? atmStrikes.back() : strikes[j]);
                             }
 
                             writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, coordinates);
@@ -1187,32 +1491,97 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                             DayCounter dc = wrapper->dayCounter();
 
+                            QuantLib::ext::shared_ptr<QuantLib::StrippedOptionlet> optionlet;
+
                             if (useSpreadedTermStructures_) {
-                                hCapletVol = Handle<OptionletVolatilityStructure>(
-                                    QuantLib::ext::make_shared<QuantExt::SpreadedOptionletVolatility2>(wrapper, optionDates,
-                                                                                               strikes, quotes));
+                                
+                                if (proxy) {
+                                    // Use AtmAdjustedSpreadedOptionletVolatility2 which adjusts strike level in the volSpread matrix
+                                    // according to difference in ATM levels when a smileSection is queried
+                                    hCapletVol = Handle<OptionletVolatilityStructure>(
+                                        QuantLib::ext::make_shared<AtmAdjustedSpreadedOptionletVolatility2>(wrapper,
+                                                                                                            optionDates,
+                                                                                                            strikes,
+                                                                                                            quotes,
+                                                                                                            proxy->baseIndex(),
+                                                                                                            proxy->targetIndex(),
+                                                                                                            proxy->baseRateComputationPeriod(),
+                                                                                                            proxy->targetRateComputationPeriod(),
+                                                                                                            proxy->scalingFactor()));                                                   
+                                } else {
+                                    hCapletVol = Handle<OptionletVolatilityStructure>(
+                                        QuantLib::ext::make_shared<QuantExt::SpreadedOptionletVolatility2>(wrapper, optionDates,
+                                                                                                           strikes, quotes));
+                                }
+                                                                                                       
+                                if (stickySabr) {
+                                    auto strikeVec = vector<vector<Real>>(optionDates.size());
+                                    auto optionletQuotes = vector<vector<Handle<Quote>>>(optionDates.size());
+                                    for (Size i = 0; i < optionDates.size(); ++i) {
+                                        strikeVec[i].push_back(atmStrikesProxyAdjusted[i]);
+                                        optionletQuotes[i] = vector<Handle<Quote>>(1);
+                                        optionletQuotes[i][0] = Handle<Quote>(ext::make_shared<SimpleQuote>(0.0));
+                                    }
+                                    iborIndex = *initMarket->iborIndex(
+                                        IndexNameTranslator::instance().oreName(iborIndex->name()), configuration);
+
+                                    optionlet = QuantLib::ext::make_shared<QuantExt::StrippedOptionlet>(
+                                        settleDays, wrapper->calendar(), wrapper->businessDayConvention(), iborIndex,
+                                        optionDates, strikeVec, hCapletVol, optionletQuotes,
+                                        dc, wrapper->volatilityType(),
+                                        wrapper->displacement());
+                                }
                             } else {
                                 // FIXME: Works as of today only, i.e. for sensitivity/scenario analysis.
                                 // TODO: Build floating reference date StrippedOptionlet class for MC path generators
-                                QuantLib::ext::shared_ptr<StrippedOptionlet> optionlet = QuantLib::ext::make_shared<StrippedOptionlet>(
-                                    settleDays, wrapper->calendar(), wrapper->businessDayConvention(), iborIndex,
-                                    optionDates, strikes, quotes, dc, wrapper->volatilityType(),
-                                    wrapper->displacement());
 
+                                // If StickySABR, we need initial market's discount curve in ibor index to calculate ATM rate
+                                // in SabrStrippedOptionletAdapter via optionletBase()->atmOptionletRates()
+                                if (stickySabr) {
+                                    iborIndex = *initMarket->iborIndex(
+                                        IndexNameTranslator::instance().oreName(iborIndex->name()), configuration);
+                                }
+                                optionlet = QuantLib::ext::make_shared<QuantLib::StrippedOptionlet>(
+                                    settleDays, wrapper->calendar(), wrapper->businessDayConvention(), iborIndex,
+                                    optionDates, strikesProxyAdjusted, quotes, dc, wrapper->volatilityType(),
+                                    wrapper->displacement());
+                                if (!stickySabr) {
+                                    hCapletVol = Handle<OptionletVolatilityStructure>(
+                                        QuantLib::ext::make_shared<QuantExt::StrippedOptionletAdapter<LinearFlat, LinearFlat>>(
+                                            optionlet));
+                                }
+                            }
+                            if (stickySabr) {
+                                RelinkableHandle<OptionletVolatilityStructure> tmpHandle;
+                                if (!createSabrAdapter<Linear>(tmpHandle, optionlet, strikesSabr, volSpreadsSabr, *wrapper) &&
+                                    !createSabrAdapter<LinearFlat>(tmpHandle, optionlet, strikesSabr, volSpreadsSabr, *wrapper) &&
+                                    !createSabrAdapter<Cubic>(tmpHandle, optionlet, strikesSabr, volSpreadsSabr, *wrapper) &&
+                                    !createSabrAdapter<CubicFlat>(tmpHandle, optionlet, strikesSabr, volSpreadsSabr, *wrapper) &&
+                                    !createSabrAdapter<BackwardFlat>(tmpHandle, optionlet, strikesSabr, volSpreadsSabr, *wrapper)) {
+                                    QL_FAIL("SSM: expected SabrStrippedOptionletAdapter for stickySabr optionlet vol for key "
+                                                << name
+                                                << ". T0 cap/floor vol surface should be of a SABR variant"
+                                                << ". Supported time interpolators are: Linear, LinearFlat, Cubic, CubicFlat, BackwardFlat.");
+                                }
+                                hCapletVol = Handle<OptionletVolatilityStructure>(*tmpHandle);
+                            }
+                            if (proxy) {
+                                DLOG("Wrapping simulated vol structure with ProxyOptionletVolatility for " << name);
                                 hCapletVol = Handle<OptionletVolatilityStructure>(
-                                    QuantLib::ext::make_shared<QuantExt::StrippedOptionletAdapter<LinearFlat, LinearFlat>>(
-                                        optionlet));
+                                    QuantLib::ext::make_shared<ProxyOptionletVolatility>(hCapletVol,
+                                                                                         proxy->baseIndex(),
+                                                                                         proxy->targetIndex(),
+                                                                                         proxy->baseRateComputationPeriod(),
+                                                                                         proxy->targetRateComputationPeriod(),
+                                                                                         proxy->scalingFactor()));
                             }
                         } else {
                             string decayModeString = parameters->capFloorVolDecayMode();
                             ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
 
-                            QL_REQUIRE(!QuantLib::ext::dynamic_pointer_cast<ProxyOptionletVolatility>(*wrapper), 
-                                "DynamicOptionletVolatilityStructure does not support ProxyOptionletVolatility surface.");
+                            QuantLib::ext::shared_ptr<OptionletVolatilityStructure> capletVol = 
+                                    QuantLib::ext::make_shared<DynamicOptionletVolatilityStructure>(*wrapper, 0, NullCalendar(), decayMode);
 
-                            QuantLib::ext::shared_ptr<OptionletVolatilityStructure> capletVol =
-                                QuantLib::ext::make_shared<DynamicOptionletVolatilityStructure>(*wrapper, 0, NullCalendar(),
-                                                                                        decayMode);
                             hCapletVol = Handle<OptionletVolatilityStructure>(capletVol);
                         }
                         hCapletVol->setAdjustReferenceDate(false);
@@ -1352,12 +1721,12 @@ ScenarioSimMarket::ScenarioSimMarket(
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building " << name << "  cds vols..");
+                        DLOG("building " << name << "  cds vols..");
                         Handle<QuantExt::CreditVolCurve> wrapper = initMarket->cdsVol(name, configuration);
                         Handle<QuantExt::CreditVolCurve> cvh;
                         bool stickyStrike = parameters_->cdsVolSmileDynamics(name) == "StickyStrike";
                         if (param.second.first) {
-                            LOG("Simulating CDS Vols for " << name);
+                            DLOG("Simulating CDS Vols for " << name);
                             vector<Handle<Quote>> quotes;
                             vector<Volatility> vols;
                             vector<Time> times;
@@ -1426,7 +1795,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                             }
                         } else {
                             string decayModeString = parameters->cdsVolDecayMode();
-                            LOG("Deterministic CDS Vols with decay mode " << decayModeString << " for " << name);
+                            DLOG("Deterministic CDS Vols with decay mode " << decayModeString << " for " << name);
                             ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
 
                             // TODO support strike and term dependence, hardcoded term 5y
@@ -1477,7 +1846,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                         bool stickyStrike = parameters_->fxVolSmileDynamics(name) == "StickyStrike";
 
                         if (param.second.first) {
-                            LOG("Simulating FX Vols for " << name);
+                            DLOG("Simulating FX Vols for " << name);
                             auto& expiries = parameters->fxVolExpiries(name);
                             Size m = expiries.size();
                             Calendar cal = wrapper->calendar();
@@ -1637,6 +2006,20 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     Handle<FxIndex> fxInd = fxIndex(name);
 
                                     if (parameters->fxUseMoneyness(name)) { // moneyness
+                                        if (useSpreadedTermStructures_) {
+                                            fxVolCurve = QuantLib::ext::make_shared<
+                                                SpreadedBlackVolatilitySurfaceMoneynessForward>(
+                                                Handle<BlackVolTermStructure>(wrapper), spot, times,
+                                                parameters->fxVolMoneyness(name), quotes,
+                                                Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(spot->value())),
+                                                initForTS, initDomTS, forTS, domTS, stickyStrike);
+                                        } else {
+                                            fxVolCurve =
+                                                QuantLib::ext::make_shared<BlackVarianceSurfaceMoneynessForward>(
+                                                    cal, spot, times, parameters->fxVolStdDevs(name), quotes, dc,
+                                                    fxInd->sourceCurve(), fxInd->targetCurve(), stickyStrike,
+                                                    flatExtrapolation);
+                                        }
                                     } else {                                // standard deviations
                                         if (useSpreadedTermStructures_) {
                                             fxVolCurve = QuantLib::ext::make_shared<SpreadedBlackVolatilitySurfaceStdDevs>(
@@ -1683,14 +2066,14 @@ ScenarioSimMarket::ScenarioSimMarket(
                                         Handle<BlackVolTermStructure>(wrapper), times, quotes[0],
                                         !parameters->simulateFxVolATMOnly());
                                 } else {
-                                    LOG("ATM FX Vols (BlackVarianceCurve3) for " << name);
+                                    DLOG("ATM FX Vols (BlackVarianceCurve3) for " << name);
                                     QuantLib::ext::shared_ptr<BlackVolTermStructure> atmCurve;
                                     atmCurve = QuantLib::ext::make_shared<BlackVarianceCurve3>(
                                         0, NullCalendar(), wrapper->businessDayConvention(), dc, times, quotes[0], false);
                                     // if we have a surface but are only simulating atm vols we wrap the atm curve and
                                     // the full t0 surface
                                     if (parameters->simulateFxVolATMOnly()) {
-                                        LOG("Simulating FX Vols (FXVolatilityConstantSpread) for " << name);
+                                        DLOG("Simulating FX Vols (FXVolatilityConstantSpread) for " << name);
                                         fxVolCurve = QuantLib::ext::make_shared<BlackVolatilityConstantSpread>(
                                             Handle<BlackVolTermStructure>(atmCurve), wrapper);
                                     } else {
@@ -1702,7 +2085,7 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                         } else {
                             string decayModeString = parameters->fxVolDecayMode();
-                            LOG("Deterministic FX Vols with decay mode " << decayModeString << " for " << name);
+                            DLOG("Deterministic FX Vols with decay mode " << decayModeString << " for " << name);
                             ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
 
                             // currently only curves (i.e. strike independent) FX volatility structures are
@@ -1803,7 +2186,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     }
                                     writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {strikes, times});
                                     simDataWritten = true;
-                                    LOG("Simulating EQ Vols (BlackVarianceSurfaceMoneyness) for " << name);
+                                    DLOG("Simulating EQ Vols (BlackVarianceSurfaceMoneyness) for " << name);
                                     
                                     if (useSpreadedTermStructures_) {
                                         eqVolCurve = QuantLib::ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(
@@ -1815,10 +2198,10 @@ ScenarioSimMarket::ScenarioSimMarket(
                                             eqCurve->equityDividendCurve(), eqCurve->equityForecastCurve(),
                                             stickyStrike);
                                     } else {
-                                        // FIXME should that be Forward, since we read the vols at fwd moneyness above?
-                                        eqVolCurve = QuantLib::ext::make_shared<BlackVarianceSurfaceMoneynessSpot>(
+                                        eqVolCurve = QuantLib::ext::make_shared<BlackVarianceSurfaceMoneynessForward>(
                                             cal, spot, times, parameters->equityVolMoneyness(name), quotes, dc,
-                                            stickyStrike);
+                                            eqCurve->equityDividendCurve(), eqCurve->equityForecastCurve(),
+                                            stickyStrike, true);
                                     }
                                     eqVolCurve->enableExtrapolation();
 
@@ -1921,7 +2304,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                         Handle<BlackVolTermStructure>(wrapper), times, quotes[0],
                                         !parameters->simulateEquityVolATMOnly());
                                 } else {
-                                    LOG("ATM EQ Vols (BlackVarianceCurve3) for " << name);
+                                    DLOG("ATM EQ Vols (BlackVarianceCurve3) for " << name);
                                     QuantLib::ext::shared_ptr<BlackVolTermStructure> atmCurve;
                                     atmCurve = QuantLib::ext::make_shared<BlackVarianceCurve3>(0, NullCalendar(),
                                                                                        wrapper->businessDayConvention(),
@@ -1929,7 +2312,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     // if we have a surface but are only simulating atm vols we wrap the atm curve and
                                     // the full t0 surface
                                     if (parameters->simulateEquityVolATMOnly()) {
-                                        LOG("Simulating EQ Vols (EquityVolatilityConstantSpread) for " << name);
+                                        DLOG("Simulating EQ Vols (EquityVolatilityConstantSpread) for " << name);
                                         eqVolCurve = QuantLib::ext::make_shared<BlackVolatilityConstantSpread>(
                                             Handle<BlackVolTermStructure>(atmCurve), wrapper);
                                     } else {
@@ -2058,29 +2441,28 @@ ScenarioSimMarket::ScenarioSimMarket(
                     bool simDataWritten = false;
                     try {
                         DLOG("adding " << name << " base CPI price");
+
                         Handle<ZeroInflationIndex> zeroInflationIndex =
                             initMarket->zeroInflationIndex(name, configuration);
-                        Period obsLag = zeroInflationIndex->zeroInflationTermStructure()->observationLag();
-                        Date fixingDate = zeroInflationIndex->zeroInflationTermStructure()->baseDate();
+                        auto zits = zeroInflationIndex->zeroInflationTermStructure();
+                        int simLag = simulationLag(zits);
+                        Date fixingDate = zits->baseDate();
                         Real baseCPI = zeroInflationIndex->fixing(fixingDate);
-
-                        QuantLib::ext::shared_ptr<InflationIndex> inflationIndex =
-                            QuantLib::ext::dynamic_pointer_cast<InflationIndex>(*zeroInflationIndex);
 
                         auto q = QuantLib::ext::make_shared<SimpleQuote>(baseCPI);
                         if(useSpreadedTermStructures_) {
                             auto m = [baseCPI](Real x) { return x * baseCPI; };
                             Handle<InflationIndexObserver> inflObserver(
                                 QuantLib::ext::make_shared<InflationIndexObserver>(
-                                    inflationIndex,
+                                    zeroInflationIndex,
                                     Handle<Quote>(
                                         QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(Handle<Quote>(q), m)),
-                                    obsLag));
+                                    simLag));
                             baseCpis_.insert(make_pair(make_pair(Market::defaultConfiguration, name), inflObserver));
                         } else {
                             Handle<InflationIndexObserver> inflObserver(
-                                QuantLib::ext::make_shared<InflationIndexObserver>(inflationIndex, Handle<Quote>(q),
-                                                                                   obsLag));
+                                QuantLib::ext::make_shared<InflationIndexObserver>(zeroInflationIndex, Handle<Quote>(q),
+                                                                                   simLag));
                             baseCpis_.insert(make_pair(make_pair(Market::defaultConfiguration, name), inflObserver));
                         }
                         simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(param.first, name),
@@ -2103,7 +2485,8 @@ ScenarioSimMarket::ScenarioSimMarket(
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building " << name << " zero inflation curve");
+                        DLOG("building " << name << " zero inflation curve");
+
 
                         Handle<ZeroInflationIndex> inflationIndex = initMarket->zeroInflationIndex(name, configuration);
                         Handle<ZeroInflationTermStructure> inflationTs = inflationIndex->zeroInflationTermStructure();
@@ -2127,10 +2510,10 @@ ScenarioSimMarket::ScenarioSimMarket(
                         }
 
                         for (Size i = 1; i < zeroCurveTimes.size(); i++) {
-                            Real rate = inflationTs->zeroRate(quoteDates[i - 1], inflationTs->observationLag());
+                            Date obsDate = inflationPeriod(quoteDates[i - 1] - inflationTs->observationLag(), inflationTs->frequency()).first;
+                            Real rate = inflationTs->zeroRate(obsDate);
                             if (inflationTs->hasSeasonality()) {
-                                Date fixingDate = quoteDates[i - 1] - inflationTs->observationLag();
-                                rate = inflationTs->seasonality()->deseasonalisedZeroRate(fixingDate,                                 
+                                rate = inflationTs->seasonality()->deseasonalisedZeroRate(obsDate,                                 
                                     rate, *inflationTs.currentLink());
                             }
                             auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : rate);
@@ -2161,9 +2544,13 @@ ScenarioSimMarket::ScenarioSimMarket(
                             zeroCurve =
                                 QuantLib::ext::make_shared<SpreadedZeroInflationCurve>(inflationTs, zeroCurveTimes, quotes);
                         } else {
+                            int simLag = simulationLag(inflationTs);
+                            // Quotes are build with first time to be (baseDate), need to 0 Days tenors here
+                            vector<Period> tenors(1, 0 * Days); 
+                            tenors.insert(tenors.end(), parameters->zeroInflationTenors(name).begin(), parameters->zeroInflationTenors(name).end());
                             zeroCurve = QuantLib::ext::make_shared<ZeroInflationCurveObserverMoving<Linear>>(
-                                0, inflationIndex->fixingCalendar(), dc, inflationTs->observationLag(),
-                                inflationTs->frequency(), false, zeroCurveTimes, quotes,
+                                0, inflationIndex->fixingCalendar(), dc, simLag, inflationTs->observationLag(),
+                                inflationTs->frequency(), false, tenors, quotes,
                                 inflationTs->seasonality());
                         }
 
@@ -2175,7 +2562,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                         Handle<ZeroInflationIndex> zh(i);
                         zeroInflationIndices_.insert(make_pair(make_pair(Market::defaultConfiguration, name), zh));
 
-                        LOG("building " << name << " zero inflation curve done");
+                        DLOG("building " << name << " zero inflation curve done");
                     } catch (const std::exception& e) {
                         processException(e, name, param.first, simDataWritten);
                         gotException = true;
@@ -2187,7 +2574,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building " << name << " zero inflation cap/floor volatility curve...");
+                        DLOG("building " << name << " zero inflation cap/floor volatility curve...");
                         Handle<QuantLib::CPIVolatilitySurface> wrapper =
                             initMarket->cpiInflationCapFloorVolatilitySurface(name, configuration);
                         Handle<ZeroInflationIndex> zeroInflationIndex =
@@ -2199,7 +2586,7 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                         // Check if the risk factor is simulated before adding it
                         if (param.second.first) {
-                            LOG("Simulating zero inflation cap/floor vols for index name " << name);
+                            DLOG("Simulating zero inflation cap/floor vols for index name " << name);
 
                             DayCounter dc = wrapper->dayCounter();
                             vector<Period> optionTenors = parameters->zeroInflationCapFloorVolExpiries(name);
@@ -2315,7 +2702,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                         }
 
                         for (Size i = 1; i < yoyCurveTimes.size(); i++) {
-                            Real rate = yoyInflationTs->yoyRate(quoteDates[i - 1], yoyInflationTs->observationLag());
+                            Real rate = yoyInflationTs->yoyRate(quoteDates[i - 1] - yoyInflationTs->observationLag());
                             auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : rate);
                             if (i == 1) {
                                 // add the zero rate at first tenor to the T0 time, to ensure flat interpolation of T1
@@ -2366,16 +2753,16 @@ ScenarioSimMarket::ScenarioSimMarket(
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building " << name << " yoy inflation cap/floor volatility curve...");
+                        DLOG("building " << name << " yoy inflation cap/floor volatility curve...");
                         Handle<QuantExt::YoYOptionletVolatilitySurface> wrapper =
                             initMarket->yoyCapFloorVol(name, configuration);
-                        LOG("Initial market "
+                        DLOG("Initial market "
                             << name << " yoy inflation cap/floor volatility type = " << wrapper->volatilityType());
                         Handle<QuantExt::YoYOptionletVolatilitySurface> hYoYCapletVol;
 
                         // Check if the risk factor is simulated before adding it
                         if (param.second.first) {
-                            LOG("Simulating yoy inflation optionlet vols for index name " << name);
+                            DLOG("Simulating yoy inflation optionlet vols for index name " << name);
                             vector<Period> optionTenors = parameters->yoyInflationCapFloorVolExpiries(name);
                             vector<Date> optionDates(optionTenors.size());
                             vector<Real> strikes = parameters->yoyInflationCapFloorVolStrikes(name);
@@ -2442,7 +2829,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                         yoyCapFloorVolSurfaces_.emplace(std::piecewise_construct,
                                                         std::forward_as_tuple(Market::defaultConfiguration, name),
                                                         std::forward_as_tuple(hYoYCapletVol));
-                        LOG("Simulation market yoy inflation cap/floor volatility type = "
+                        DLOG("Simulation market yoy inflation cap/floor volatility type = "
                             << hYoYCapletVol->volatilityType());
                     } catch (const std::exception& e) {
                         processException(e, name, param.first, simDataWritten);
@@ -2477,7 +2864,7 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                     bool simDataWritten = false;
                     try {
-                        LOG("building commodity curve for " << name);
+                        DLOG("building commodity curve for " << name);
 
                         // Time zero initial market commodity curve
                         Handle<PriceTermStructure> initialCommodityCurve =
@@ -2590,7 +2977,11 @@ ScenarioSimMarket::ScenarioSimMarket(
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building commodity volatility for " << name);
+                        DLOG("building commodity volatility for " << name);
+                        
+                        QuantLib::ext::shared_ptr<CommodityVolatilityConfig> volConfig;
+                        if (curveConfigs.hasCommodityVolatilityConfig(name))
+                            volConfig = curveConfigs.commodityVolatilityConfig(name);
 
                         // Get initial base volatility structure
                         Handle<BlackVolTermStructure> baseVol = initMarket->commodityVolatility(name, configuration);
@@ -2598,7 +2989,9 @@ ScenarioSimMarket::ScenarioSimMarket(
                         Handle<BlackVolTermStructure> newVol;
                         bool stickyStrike = parameters_->commodityVolSmileDynamics(name) == "StickyStrike";
                         if (param.second.first) {
-
+                            DLOG("Simulating commodity volatilities for index name " << name
+                                                                                 << " with smile dynamics "
+                                                                                 << parameters_->commodityVolSmileDynamics(name));
                             // Check and reorg moneyness and/or expiries to simplify subsequent code.
                             vector<Real> moneyness = parameters->commodityVolMoneyness(name);
                             QL_REQUIRE(!moneyness.empty(), "Commodity volatility moneyness for "
@@ -2619,8 +3012,18 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                             // Get this scenario simulation market's commodity price curve. An exception is expected
                             // if there is no commodity curve but there is a commodity volatility.
-                            const auto& priceCurve = *commodityPriceCurve(name, configuration);
-
+                            // Check if we have a calendar spread vol surface (naming convention:
+                            // <name>_CALENDAR_SPREAD_<Offset>)
+                            QuantLib::ext::shared_ptr<PriceTermStructure> priceCurve;
+                            bool isCalendarSpreadVolSurface = volConfig && volConfig->instrumentType() ==
+                                                         MarketDatum::InstrumentType::COMMODITY_CALENDAR_SPREAD_OPTION;
+                            if (isCalendarSpreadVolSurface) {
+                                DLOG("Commodity volatility surface " << name << " is configured as calendar spread vol surface");
+                                priceCurve = getCalendarSpreadPriceCurve(this, name, configuration,
+                                    volConfig->calendarSpreadOffset(), volConfig->futureConventionsId());
+                            } else {
+                                priceCurve = *commodityPriceCurve(name, configuration);
+                            }
                             // More than one moneyness implies a surface. If we have a surface, we will build a
                             // forward surface below which requires two yield term structures, one for the commodity
                             // price currency and another that recovers the commodity forward prices. We don't want
@@ -2706,7 +3109,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 } else {
                                     newVol = Handle<BlackVolTermStructure>(QuantLib::ext::make_shared<BlackVarianceCurve3>(
                                         0, NullCalendar(), baseVol->businessDayConvention(), dayCounter, expiryTimes,
-                                        quotes[0], false));
+                                        quotes[0], false, baseVol->volType(), baseVol->shift()));
                                 }
                             } else {
                                 DLOG("Ssm comm vol for " << name << " uses BlackVarianceSurfaceMoneynessSpot.");
@@ -2717,10 +3120,16 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     // get init market curves to populate sticky ts in vol surface ctor
                                     Handle<YieldTermStructure> initMarketYts =
                                         initMarket->discountCurve(priceCurve->currency().code(), configuration);
-                                    Handle<QuantExt::PriceTermStructure> priceCurve =
-                                        initMarket->commodityPriceCurve(name, configuration);
+                                    QuantLib::ext::shared_ptr<PriceTermStructure> initMarketPriceCurve;
+                                    if (isCalendarSpreadVolSurface) {
+                                        initMarketPriceCurve =
+                                            getCalendarSpreadPriceCurve(initMarket.get(), name, configuration,
+                                                volConfig->calendarSpreadOffset(), volConfig->futureConventionsId());
+                                    } else {
+                                        initMarketPriceCurve = *initMarket->commodityPriceCurve(name, configuration);
+                                    }
                                     Handle<YieldTermStructure> initMarketPriceYts(
-                                        QuantLib::ext::make_shared<PriceTermStructureAdapter>(*priceCurve, *initMarketYts));
+                                        QuantLib::ext::make_shared<PriceTermStructureAdapter>(initMarketPriceCurve, *initMarketYts));
                                     // create vol surface
                                     newVol = Handle<BlackVolTermStructure>(
                                         QuantLib::ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(
@@ -2731,7 +3140,9 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     newVol = Handle<BlackVolTermStructure>(
                                         QuantLib::ext::make_shared<BlackVarianceSurfaceMoneynessForward>(
                                             baseVol->calendar(), spot, expiryTimes, moneyness, quotes, dayCounter,
-                                            priceYts, yts, stickyStrike, flatExtrapMoneyness));
+                                            priceYts, yts, stickyStrike, flatExtrapMoneyness, BlackVolTimeExtrapolation::FlatVolatility,
+                                            baseVol->volType(),
+                                            baseVol->shift()));
                                 }
                             }
 
@@ -2762,11 +3173,23 @@ ScenarioSimMarket::ScenarioSimMarket(
                 }
                 break;
 
+            case RiskFactorKey::KeyType::BondFutureVolatility:
+                for (const auto& name : param.second.second) {
+                    bool simDataWritten = false;
+                    try {
+                        createBondFutureVol(param.first, name, param.second.first, simDataWritten, bc);
+                    } catch (const std::exception& e) {
+                        processException(e, name, param.first, simDataWritten);
+                        gotException = true;
+                    }
+                }
+                break;
+
             case RiskFactorKey::KeyType::Correlation:
                 for (const auto& name : param.second.second) {
                     bool simDataWritten = false;
                     try {
-                        LOG("Adding correlations for " << name << " from configuration " << configuration);
+                        DLOG("Adding correlations for " << name << " from configuration " << configuration);
 
                         vector<string> tokens = getCorrelationTokens(name);
                         QL_REQUIRE(tokens.size() == 2, "not a valid correlation pair: " << name);
@@ -2893,13 +3316,17 @@ ScenarioSimMarket::ScenarioSimMarket(
                 // nothing to do, these are written to asd
                 break;
 
+            case RiskFactorKey::KeyType::Theta:
+                // nothing to do, used only for sensi analysis
+                break;
+
             case RiskFactorKey::KeyType::None:
                 WLOG("RiskFactorKey None not yet implemented");
                 break;
             }
 
             if (!param.second.second.empty()) {
-                LOG("built " << std::left << std::setw(25) << param.first << std::right << std::setw(10)
+                DLOG("built " << std::left << std::setw(25) << param.first << std::right << std::setw(10)
                              << param.second.second.size() << std::setprecision(3) << std::setw(15)
                              << static_cast<double>(timer.elapsed().wall) / 1E6 << " ms");
             }
@@ -3056,6 +3483,11 @@ void ScenarioSimMarket::reset() {
     fixingManager_->reset();
     // restore the filter
     filter_ = filterBackup;
+    // reset asd cache
+    cachingAsd_ = true;
+    firstAsdDate_ = {};
+    asdCacheCounter_ = 0;
+    asdCache_ = {};
 }
 
 void ScenarioSimMarket::applyScenario(const QuantLib::ext::shared_ptr<QuantExt::Scenario>& s) {
@@ -3222,9 +3654,8 @@ void ScenarioSimMarket::updateScenario(const Date& d) {
     applyScenario(scenario);
 }
 
-void ScenarioSimMarket::postUpdate(const Date& d, bool withFixings) {
+void ScenarioSimMarket::postUpdate(const Date& d) {
     ObservationMode::Mode om = ObservationMode::instance().mode();
-
     // Observation Mode - key to update these before fixings are set
     if (om == ObservationMode::Mode::Disable) {
         refresh();
@@ -3232,54 +3663,148 @@ void ScenarioSimMarket::postUpdate(const Date& d, bool withFixings) {
     } else if (om == ObservationMode::Mode::Defer) {
         ObservableSettings::instance().enableUpdates();
     }
+}
 
-    // Apply fixings as historical fixings. Must do this before we populate ASD
-    if (withFixings)
-        fixingManager_->update(d);
+void ScenarioSimMarket::setAsd(Size cacheCounter) {
+    for (Size i = 0; i < asdCache_.indices.size(); ++i) {
+        asd_->set(asdCache_.indexRawData[cacheCounter][i],
+                  asdCache_.indices[i]->fixing(asdCache_.indexFixingDates[cacheCounter][i]));
+    }
+
+    for (Size i = 0; i < asdCache_.fxSpots.size(); ++i) {
+        asd_->set(asdCache_.fxSpotRawData[cacheCounter][i], asdCache_.fxSpots[i]->value());
+    }
+
+    for (Size i = 0; i < asdCache_.creditStateKeys.size(); ++i) {
+        asd_->set(asdCache_.creditStateRawData[cacheCounter][i], currentScenario_->get(asdCache_.creditStateKeys[i]));
+    }
+
+    for (Size i = 0; i < asdCache_.survWeightKeys.size(); ++i) {
+        asd_->set(asdCache_.survWeightRawData[cacheCounter][i], currentScenario_->get(asdCache_.survWeightKeys[i]));
+        asd_->set(asdCache_.rrRawData[cacheCounter][i], currentScenario_->get(asdCache_.rrKeys[i]));
+    }
+
+    asd_->set(numeraire_, AggregationScenarioDataType::Numeraire);
 }
 
 void ScenarioSimMarket::updateAsd(const Date& d) {
+
     if (asd_) {
-        // add additional scenario data to the given container, if required
-        for (auto i : parameters_->additionalScenarioDataIndices()) {
-            QuantLib::ext::shared_ptr<QuantLib::Index> index;
-            try {
-                index = *iborIndex(i);
-            } catch (...) {
+
+        if (cachingAsd_) {
+
+            if (d == firstAsdDate_) {
+
+                cachingAsd_ = false;
+
+            } else {
+
+                // caching on first path
+
+                if (firstAsdDate_ == Date())
+                    firstAsdDate_ = d;
+
+                // indices
+
+                if (asdCache_.indices.empty()) {
+                    for (auto i : parameters_->additionalScenarioDataIndices()) {
+                        QuantLib::ext::shared_ptr<QuantLib::Index> index;
+                        try {
+                            index = *iborIndex(i);
+                        } catch (...) {
+                        }
+                        try {
+                            index = *swapIndex(i);
+                        } catch (...) {
+                        }
+                        QL_REQUIRE(index != nullptr,
+                                   "ScenarioSimMarket::update() index " << i << " not found in sim market");
+                        if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(index)) {
+                            // proxy fallback ibor index by its rfr index's fixing
+                            index = fb->rfrIndex();
+                        }
+                        asdCache_.indices.push_back(index);
+                    }
+                }
+
+                asdCache_.indexRawData.push_back({});
+                asdCache_.indexFixingDates.push_back({});
+                for (Size i = 0; i<  parameters_->additionalScenarioDataIndices().size();++i) {
+                    asdCache_.indexRawData.back().push_back(asd_->rawData(
+                        AggregationScenarioDataType::IndexFixing, parameters_->additionalScenarioDataIndices()[i]));
+                    asdCache_.indexFixingDates.back().push_back(asdCache_.indices[i]->fixingCalendar().adjust(d));
+                }
+
+                // fx spots
+
+                if (asdCache_.fxSpots.empty()) {
+                    for (auto c : parameters_->additionalScenarioDataCcys()) {
+                        if (c != parameters_->baseCcy()) {
+                            asdCache_.fxSpots.push_back(fxSpot(c + parameters_->baseCcy()));
+                        }
+                    }
+                }
+
+                asdCache_.fxSpotRawData.push_back({});
+                for (auto c : parameters_->additionalScenarioDataCcys()) {
+                    if (c != parameters_->baseCcy()) {
+                        asdCache_.fxSpotRawData.back().push_back(asd_->rawData(AggregationScenarioDataType::FXSpot, c));
+                    }
+                }
+
+                // credit states
+
+                if (asdCache_.creditStateKeys.empty()) {
+                    for (Size i = 0; i < parameters_->additionalScenarioDataNumberOfCreditStates(); ++i) {
+                        RiskFactorKey key(RiskFactorKey::KeyType::CreditState, std::to_string(i));
+                        QL_REQUIRE(currentScenario_->has(key), "scenario does not have key " << key);
+                        asdCache_.creditStateKeys.push_back(key);
+                    }
+                }
+
+                asdCache_.creditStateRawData.push_back({});
+                for (Size i = 0; i < parameters_->additionalScenarioDataNumberOfCreditStates(); ++i) {
+                    asdCache_.creditStateRawData.back().push_back(
+                        asd_->rawData(AggregationScenarioDataType::CreditState, std::to_string(i)));
+                }
+
+                // surv weights and rrs
+
+                if (asdCache_.survWeightKeys.empty()) {
+                    for (const auto& n : parameters_->additionalScenarioDataSurvivalWeights()) {
+                        RiskFactorKey key(RiskFactorKey::KeyType::SurvivalWeight, n);
+                        RiskFactorKey rrKey(RiskFactorKey::KeyType::RecoveryRate, n);
+                        QL_REQUIRE(currentScenario_->has(key), "scenario does not have key " << key);
+                        QL_REQUIRE(currentScenario_->has(rrKey), "scenario does not have key " << key);
+                        asdCache_.survWeightKeys.push_back(key);
+                        asdCache_.rrKeys.push_back(rrKey);
+                    }
+                }
+
+                asdCache_.survWeightRawData.push_back({});
+                asdCache_.rrRawData.push_back({});
+                for (const auto& n : parameters_->additionalScenarioDataSurvivalWeights()) {
+                    asdCache_.survWeightRawData.back().push_back(
+                        asd_->rawData(AggregationScenarioDataType::SurvivalWeight, n));
+                    asdCache_.rrRawData.back().push_back(asd_->rawData(AggregationScenarioDataType::RecoveryRate, n));
+                }
+
+                setAsd(asdCache_.indexRawData.size() - 1);
             }
-            try {
-                index = *swapIndex(i);
-            } catch (...) {
+        }
+
+        if (!cachingAsd_) {
+
+            // cachingAsd_ is false
+
+            if (d == firstAsdDate_) {
+                asdCacheCounter_ = 0;
+            } else {
+                ++asdCacheCounter_;
             }
-            QL_REQUIRE(index != nullptr, "ScenarioSimMarket::update() index " << i << " not found in sim market");
-            if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(index)) {
-                // proxy fallback ibor index by its rfr index's fixing
-                index = fb->rfrIndex();
-            }
-            asd_->set(index->fixing(index->fixingCalendar().adjust(d)), AggregationScenarioDataType::IndexFixing, i);
-        }
 
-        for (auto c : parameters_->additionalScenarioDataCcys()) {
-            if (c != parameters_->baseCcy())
-                asd_->set(fxSpot(c + parameters_->baseCcy())->value(), AggregationScenarioDataType::FXSpot, c);
+            setAsd(asdCacheCounter_);
         }
-
-        for (Size i = 0; i < parameters_->additionalScenarioDataNumberOfCreditStates(); ++i) {
-            RiskFactorKey key(RiskFactorKey::KeyType::CreditState, std::to_string(i));
-            QL_REQUIRE(currentScenario_->has(key), "scenario does not have key " << key);
-            asd_->set(currentScenario_->get(key), AggregationScenarioDataType::CreditState, std::to_string(i));
-        }
-
-        for (const auto& n : parameters_->additionalScenarioDataSurvivalWeights()) {
-            RiskFactorKey key(RiskFactorKey::KeyType::SurvivalWeight, n);
-            QL_REQUIRE(currentScenario_->has(key), "scenario does not have key " << key);
-            asd_->set(currentScenario_->get(key), AggregationScenarioDataType::SurvivalWeight, n);
-            RiskFactorKey rrKey(RiskFactorKey::KeyType::RecoveryRate, n);
-            QL_REQUIRE(currentScenario_->has(rrKey), "scenario does not have key " << key);
-            asd_->set(currentScenario_->get(rrKey), AggregationScenarioDataType::RecoveryRate, n);
-        }
-
-        asd_->set(numeraire_, AggregationScenarioDataType::Numeraire);
 
         asd_->next();
     }
@@ -3364,27 +3889,38 @@ Handle<YieldTermStructure> ScenarioSimMarket::getYieldCurve(const std::string& k
 void ScenarioSimMarket::applyCurveAlgebra() {
     LOG("Applying " << parameters_->curveAlgebraData().data().size() << " curve algebra rules...");
     for (auto const& a : parameters_->curveAlgebraData().data()) {
-        DLOG("Applying operation type " << a.operationType());
-        if (a.operationType() == "Spreaded") {
-            std::vector<Handle<YieldTermStructure>> bases;
-            std::vector<double> multiplier;
-            for (auto const& arg : a.arguments()) {
-                auto v = parseListOfValues(arg);
-                bases.push_back(getYieldCurve(v[0]));
-                multiplier.push_back(v.size() <= 1 ? 1.0 : parseReal(v[1]));
-                DLOG("curve " << a.key() << " is set as spreaded over " << v[0] << ", multiplier "
-                              << multiplier.back());
-            }
-            applyCurveAlgebraSpreadedYieldCurve(getYieldCurve(a.key()), bases, multiplier);
-        } else {
-            QL_FAIL("curve algebra rule type '" << a.operationType() << "' not recognized. Expected: 'Spreaded'.");
+        DLOG("Processing curve algebra rule for key " << a.key());
+        QL_REQUIRE(a.operationType() == "Spreaded",
+                   "ScenarioSimMarket::applyCurveAlgebra(): operation type must be 'Spreaded'.");
+        auto rfKeyTarget = parseRiskFactorKey(a.key() + "/0");
+        switch (rfKeyTarget.keytype) {
+        case RiskFactorKey::KeyType::DiscountCurve:
+        case RiskFactorKey::KeyType::YieldCurve:
+        case RiskFactorKey::KeyType::IndexCurve:
+            applyCurveAlgebraSpreadedYieldCurve(a);
+            break;
+        case RiskFactorKey::KeyType::CommodityCurve:
+            applyCurveAlgebraCommodityPriceCurve(a);
+            break;
+        default:
+            QL_FAIL("ScenarioSimMarket::applyCurveAlgebra(): target key type "
+                    << rfKeyTarget.keytype
+                    << " not supported for curve algebra. Expected: DiscountCurve, YieldCurve, IndexCurve or CommodityCurve. ");
         }
     }
 }
 
-void ScenarioSimMarket::applyCurveAlgebraSpreadedYieldCurve(const Handle<YieldTermStructure>& target,
-                                                            const std::vector<Handle<YieldTermStructure>>& bases,
-                                                            const std::vector<double>& multiplier) {
+void ScenarioSimMarket::applyCurveAlgebraSpreadedYieldCurve(
+    const ScenarioSimMarketParameters::CurveAlgebraData::Curve& a) {
+    std::vector<Handle<YieldTermStructure>> bases;
+    std::vector<double> multiplier;
+    for (auto const& arg : a.arguments()) {
+        auto v = parseListOfValues(arg);
+        bases.push_back(getYieldCurve(v[0]));
+        multiplier.push_back(v.size() <= 1 ? 1.0 : parseReal(v[1]));
+        DLOG("curve " << a.key() << " is set as spreaded over " << v[0] << ", multiplier " << multiplier.back());
+    }
+    auto target = getYieldCurve(a.key());
     if (auto c = QuantLib::ext::dynamic_pointer_cast<InterpolatedDiscountCurve2>(*target)) {
         c->makeThisCurveSpreaded(bases, multiplier);
     } else if (auto c = QuantLib::ext::dynamic_pointer_cast<SpreadedDiscountCurve>(*target)) {
@@ -3393,6 +3929,134 @@ void ScenarioSimMarket::applyCurveAlgebraSpreadedYieldCurve(const Handle<YieldTe
         QL_FAIL("ScenarioSimMarket::applyCurveAlgebraSpreadedRateCurve(): target curve could not be cast to one of the "
                 "supported curve types. Internal error, contact dev.");
     }
+}
+
+
+void ScenarioSimMarket::applyCurveAlgebraCommodityPriceCurve(
+    const ScenarioSimMarketParameters::CurveAlgebraData::Curve& a) {
+    std::vector<Handle<PriceTermStructure>> bases;
+    std::vector<double> multiplier;
+    for (auto const& arg : a.arguments()) {
+        auto v = parseListOfValues(arg);
+        auto rf = parseRiskFactorKey(v[0] + "/0");
+        bases.push_back(commodityIndex(rf.name)->priceCurve());
+        multiplier.push_back(v.size() <= 1 ? 1.0 : parseReal(v[1]));
+        DLOG("curve " << a.key() << " is set as spreaded over " << v[0] << ", multiplier " << multiplier.back());
+    }
+    auto rf = parseRiskFactorKey(a.key() + "/0");
+    auto target = commodityIndex(rf.name)->priceCurve();
+    if (auto c = QuantLib::ext::dynamic_pointer_cast<InterpolatedPriceCurve<Linear>>(*target)) {
+        c->makeThisCurveSpreaded(bases, multiplier);
+    } else if (auto c = QuantLib::ext::dynamic_pointer_cast<SpreadedPriceTermStructure>(*target)) {
+        c->makeThisCurveSpreaded(bases, multiplier);
+    } else if (auto c = QuantLib::ext::dynamic_pointer_cast<CommodityBasisPriceCurveWrapper>(*target)) {
+        c->makeThisCurveSpreaded(bases, multiplier);
+    } else {
+        QL_FAIL("ScenarioSimMarket::applyCurveAlgebraSpreadedRateCurve(): target curve could not be cast to one of the "
+                "supported curve types. Internal error, contact dev.");
+    }
+}
+
+void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: building bond future volatility for " << name);
+
+    // Containers used below.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // We only support an expiry x absolute strike surface here as the implementation was done for CRIF.
+
+    // The new volatility strucuture to be populated.
+    Handle<BlackVolTermStructure> newVol;
+
+    // Get initial base volatility structure
+    Handle<BlackVolTermStructure> baseVol = bc.initMarket->bondFutureVol(name, bc.configuration);
+    bool stickyStrike = parameters_->commodityVolSmileDynamics(name) == "StickyStrike";
+
+    if (simulate) {
+        DLOG("ScenarioSimMarket: simulating bond future volatilities for " << name << " with smile dynamics " <<
+            parameters_->commodityVolSmileDynamics(name));
+        vector<Real> moneyness = parameters_->bondFutureVolMoneyness(name);
+        sortCheckUnique(moneyness, "Bond future volatility moneyness ", name,
+            [](Real x, Real y) { return close(x, y); });
+        vector<Period> expiries = parameters_->bondFutureVolExpiries(name);
+        sortCheckUnique(expiries, "Bond future volatility expiries ", name);
+
+        // Populate expiry times for the new volatility surface below.
+        vector<Time> expiryTimes(expiries.size());
+        vector<Date> expiryDates(expiries.size());
+        DayCounter dayCounter = baseVol->dayCounter();
+        for (Size j = 0; j < expiries.size(); ++j) {
+            Date d = asof_ + expiries[j];
+            expiryDates[j] = d;
+            expiryTimes[j] = dayCounter.yearFraction(asof_, d);
+        }
+
+        // We set up spot moneyness below.
+        // Note name may have a suffix like _CALL or _PUT which we need to strip to get the future contract name.
+        string futureName{ futureContractName(name) };
+        Handle<Quote> futureQuote = bc.initMarket->securityPrice(futureName, bc.configuration);
+        Real futurePrice = futureQuote->value();
+
+        // Populate the quotes for the new surface.
+        using QuoteRow = vector<Handle<Quote>>;
+        using QuoteMatrix = vector<QuoteRow>;
+        QuoteMatrix quotes(moneyness.size(), QuoteRow(expiries.size()));
+        Size index = 0;
+        for (Size i = 0; i < moneyness.size(); ++i) {
+            for (Size j = 0; j < expiries.size(); ++j) {
+                Real strike = moneyness[i] * futurePrice;
+                auto vol = baseVol->blackVol(expiryDates[j], strike);
+                Real quoteValue = useSpreadedTermStructures_ ? 0.0 : vol;
+                auto quote = ext::make_shared<SimpleQuote>(quoteValue);
+                simDataTmp.emplace(RiskFactorKey{rfKeyType, name, index}, quote);
+                if (useSpreadedTermStructures_) {
+                    absoluteSimDataTmp.emplace(RiskFactorKey{rfKeyType, name, index}, vol);
+                }
+                quotes[i][j] = Handle<Quote>(quote);
+                ++index;
+            }
+        }
+
+        // Write the simulation data and update the flag.
+        writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { moneyness, expiryTimes });
+        simDataWritten = true;
+
+        // Create the new volatility surface.
+        bool flatExtrapMoneyness = true;
+        if (useSpreadedTermStructures_) {
+            Handle<YieldTermStructure> emptyYts;
+            auto volPtr = QuantLib::ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessSpot>(
+                Handle<BlackVolTermStructure>(baseVol), futureQuote, expiryTimes, moneyness, quotes, futureQuote,
+                emptyYts, emptyYts, emptyYts, emptyYts, stickyStrike);
+            newVol = Handle<BlackVolTermStructure>(volPtr);
+        } else {
+            auto volPtr = QuantLib::ext::make_shared<BlackVarianceSurfaceMoneynessSpot>(
+                baseVol->calendar(), futureQuote, expiryTimes, moneyness, quotes, dayCounter, stickyStrike,
+                flatExtrapMoneyness, BlackVolTimeExtrapolation::FlatVolatility, baseVol->volType(), baseVol->shift());
+            newVol = Handle<BlackVolTermStructure>(volPtr);
+        }
+
+    } else {
+        // This is a straight copy from other volatility structures. It will likely never be used for bond future 
+        // volatilities but if it is needed, it will need to be reviewed.
+        string decayModeString = parameters_->commodityVolDecayMode();
+        DLOG("ScenarioSimMarket: deterministic bond future volatilities with decay mode " <<
+            decayModeString << " for " << name);
+        ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
+        auto stickyness = stickyStrike ? StickyStrike : StickyLogMoneyness;
+        auto volPtr = QuantLib::ext::make_shared<QuantExt::DynamicBlackVolTermStructure<tag::curve>>(
+            baseVol, 0, NullCalendar(), decayMode, stickyness);
+        newVol = Handle<BlackVolTermStructure>(volPtr);
+    }
+
+    newVol->setAdjustReferenceDate(false);
+    newVol->enableExtrapolation(baseVol->allowsExtrapolation());
+    bondFutureVols_.emplace(std::pair{Market::defaultConfiguration, name}, newVol);
+
+    DLOG("ScenarioSimMarket: bond future volatility built for " << name);
 }
 
 } // namespace analytics

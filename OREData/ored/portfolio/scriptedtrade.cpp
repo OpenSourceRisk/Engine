@@ -26,6 +26,7 @@
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/model/assetmodelbuilderbase.hpp>
 
 #include <boost/algorithm/string/replace.hpp>
 
@@ -104,6 +105,8 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // set sensitivity template
     setSensitivityTemplate(builder->sensitivityTemplate());
     addProductModelEngine(*builder);
+
+    DLOG("ScriptedTrade::build() done for trade " << id());
 }
 
 void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
@@ -144,7 +147,7 @@ void ScriptedTrade::setIsdaTaxonomyFields() {
     }
 }
 
-QuantLib::Real ScriptedTrade::notional() const {
+QuantLib::Real ScriptedTrade::notional(NotionalType type) const {
     if (isPfAnalyserRun_ || instrument_->qlInstrument()->isExpired())
         return 0.0;
     // try to get the notional from the additional results of the instrument

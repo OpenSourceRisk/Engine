@@ -130,7 +130,7 @@
 \begin{document}
 
 \title{ORE Design}
-\date{24 June 2025}
+\date{30 April 2026}
 \maketitle
 
 \newpage
@@ -146,6 +146,7 @@ Date & Author & Comment \\
 14 November 2019 & Roland Lichters & initial release\\
 4 December 2021 & Roland Kapl  & updates for release 6 \\
 26 April 2024 & Roland Lichters & updates for release 12\\
+30 April 2026 & LSEG & updates for release 16\\
 \hline
 \end{supertabular}
 \end{center}
@@ -287,13 +288,13 @@ int main(int argc, char** argv) {
 		return -1;
 	}
 	string inputFile(argv[1]);
-	boost::shared_ptr<Parameters> params = boost::make_shared<Parameters>();
+	ext::shared_ptr<Parameters> params = ext::make_shared<Parameters>();
 	try {
 		params->fromFile(inputFile);
 		OREApp ore(params);
 		return ore.run();
 	} catch (const exception& e) {
-		cout << endl << "an error occured: " << e.what() << endl;
+		cout << endl << "an error occurred: " << e.what() << endl;
 		return -1;
 	}
 }
@@ -504,24 +505,24 @@ The {\tt TodaysMarket} class is sufficient for portfolio pricing. Further derive
 class Portfolio {
 public:
 //! Get a Trade with the given trade id from the portfolio
-boost::shared_ptr<Trade> get(const std::string& id) const;
+ext::shared_ptr<Trade> get(const std::string& id) const;
 //! Load using a default or user supplied TradeFactory
 void load(const std::string& fileName,
-const boost::shared_ptr<TradeFactory>& tf = boost::make_shared<TradeFactory>());
+const ext::shared_ptr<TradeFactory>& tf = ext::make_shared<TradeFactory>());
 //! Load from an XML string using a default or user supplied TradeFactory
 void loadFromXMLString(const std::string& xmlString,
-const boost::shared_ptr<TradeFactory>& tf
-= boost::make_shared<TradeFactory>());
+const ext::shared_ptr<TradeFactory>& tf
+= ext::make_shared<TradeFactory>());
 //! Load from XML Node
 void fromXML(XMLNode* node,
-const boost::shared_ptr<TradeFactory>& tf
-= boost::make_shared<TradeFactory>());
+const ext::shared_ptr<TradeFactory>& tf
+= ext::make_shared<TradeFactory>());
 //! Save portfolio to an XML file
 void save(const std::string& fileName) const;
 //! Call build on all trades in the portfolio
-void build(const boost::shared_ptr<EngineFactory>&);
+void build(const ext::shared_ptr<EngineFactory>&);
 //! Return trade list
-const std::vector<boost::shared_ptr<Trade>>& trades() const { return trades_; }
+const std::vector<ext::shared_ptr<Trade>>& trades() const { return trades_; }
 // ...
 };
 \end{minted}
@@ -547,7 +548,7 @@ public:
 // Constructor
 // ....
 //! Build QuantLib/QuantExt instrument, link pricing engine
-virtual void build(const boost::shared_ptr<EngineFactory>&) = 0;
+virtual void build(const ext::shared_ptr<EngineFactory>&) = 0;
 //! Return fixings that are relevant for pricing
 virtual std::map<std::string, std::set<QuantLib::Date>>
 fixings(const QuantLib::Date& settlementDate = QuantLib::Date()) const = 0;
@@ -563,7 +564,7 @@ const string& tradeType() const { return tradeType_; }
 const Envelope& envelope() const { return envelope_; }
 const set<string>& portfolioIds() const { return envelope().portfolioIds(); }
 const TradeActions& tradeActions() const { return tradeActions_; }
-const boost::shared_ptr<InstrumentWrapper>& instrument() { return instrument_; }
+const ext::shared_ptr<InstrumentWrapper>& instrument() { return instrument_; }
 const std::vector<QuantLib::Leg>& legs() { return legs_; }
 const std::vector<string>& legCurrencies() { return legCurrencies_; }
 const std::vector<bool>& legPayers() { return legPayers_; }
@@ -602,13 +603,14 @@ The product coverage has then grown significantly to about 100 types over five q
       \item EquityPosition
       \item EquityOptionPosition
       \item BondPosition
-      \item MultiLegOption
       \item IndexCreditDefaultSwap
       \item IndexCreditDefaultSwapOption
       \item SyntheticCDO
       \item BondOption
       \item BondTRS
       \item BondRepo
+      \item BondFuture
+      \item BondFutureOption
       \item CreditLinkedSwap
       \item CrossCurrencySwap
       \item InflationSwap
@@ -758,7 +760,7 @@ Real numeraire() { return numeraire_; }
 //! Reset sim market to initial state
 virtual void reset() = 0;
 //! Get the fixing manager
-virtual const boost::shared_ptr<FixingManager>& fixingManager() const = 0;
+virtual const ext::shared_ptr<FixingManager>& fixingManager() const = 0;
 protected:
 Real numeraire_;
 };
@@ -778,17 +780,17 @@ public:
 //! Constructors
 // ...
 //! Set scenario generator
-boost::shared_ptr<ScenarioGenerator>& scenarioGenerator() { return scenarioGenerator_; }
+ext::shared_ptr<ScenarioGenerator>& scenarioGenerator() { return scenarioGenerator_; }
 //! Set aggregation data
-boost::shared_ptr<AggregationScenarioData>& aggregationScenarioData() { return asd_; }
+ext::shared_ptr<AggregationScenarioData>& aggregationScenarioData() { return asd_; }
 //! Set scenarioFilter
-boost::shared_ptr<ScenarioFilter>& filter() { return filter_; }
+ext::shared_ptr<ScenarioFilter>& filter() { return filter_; }
 //! Update market snapshot and relevant fixing history
 void update(const Date& d) override;
 //! Reset sim market to initial state
 virtual void reset() override;
 //! Return the fixing manager
-const boost::shared_ptr<FixingManager>& fixingManager() const override { return fixingManager_; }
+const ext::shared_ptr<FixingManager>& fixingManager() const override { return fixingManager_; }
 // ...
 };
 \end{minted}
@@ -830,7 +832,7 @@ virtual void add(const RiskFactorKey& key, Real value) = 0;
 //! Get an element from the scenario
 virtual Real get(const RiskFactorKey& key) const = 0;
 //! clones a scenario and returns a pointer to the new object
-virtual boost::shared_ptr<Scenario> clone() const = 0;
+virtual ext::shared_ptr<Scenario> clone() const = 0;
 // ...
 };
 \end{minted}
@@ -839,7 +841,7 @@ virtual boost::shared_ptr<Scenario> clone() const = 0;
 \end{listing}
 
 The scenario object refers to a unique reference date and contains an arbitrarily large number of data points that are identified by a RiskFactorKey. The key identifies the risk factor class (25 types so far in ORE, see the definition in
-{\tt OREAnalytics/orea/scenario/scenario.hpp}, e.g. {\tt DiscoutCurve}, {\tt IndexCurve}, {\tt SwaptionVolatility}, etc.), a name (e.g. a currency or index name), and an integer indicating the position of the data item in a vector, matrix or cube. A market
+{\tt OREAnalytics/orea/scenario/scenario.hpp}, e.g. {\tt DiscountCurve}, {\tt IndexCurve}, {\tt SwaptionVolatility}, etc.), a name (e.g. a currency or index name), and an integer indicating the position of the data item in a vector, matrix or cube. A market
 evolution or path is hence represented by a vector of scenarios. So far there is only one derived class from the base Scenario in ORE, {\tt SimpleScenario}, which stores the scenario data in simple vectors and maps, also serializable.
 
 \subsubsection{Engine}
@@ -848,19 +850,19 @@ The {\tt OREAnalytics/orea/engine} folder comprises a number of calculators (wra
 \item {\bf ValuationEngine} - performs a market simulation, prices a portfolio under scenarios, possibly through time, and fills a resulting NPV cube, with the help of the ValuationCalculator class; the ValuationEngine is used for Monte Carlo simulations of the market evolution but also the hypothetical scenario analytics below
 \item {\bf SensitivityAnalysis}, also performed with the help of ValuationEngine and ValuationCalculator: This class wraps functionality to perform a sensitivity analysis for a given portfolio.
 \begin{itemize}
-\item builds the "simulation" market to which sensitivity scenarios are applied, 
+\item builds the ``simulation'' market to which sensitivity scenarios are applied, 
 \item builds the portfolio linked to this simulation market
 \item generates sensitivity scenarios
-\item runs the scenario "engine" to apply these and compute the NPV impacts of all required shifts
+\item runs the scenario ``engine'' to apply these and compute the NPV impacts of all required shifts
 \item compiles first and second order sensitivities for all factors and all trades
 \item fills result structures that can be queried
 \end{itemize}
 \item {\bf StressTest}, also performed with the help of ValuationEngine and ValuationCalculator: This class wraps functionality to perform a stress testing analysis for a given portfolio and
 \begin{itemize}
-\item builds the "simulation" market to which stress scenarios are applied, 
+\item builds the ``simulation'' market to which stress scenarios are applied, 
 \item builds the portfolio linked to this simulation market
 \item generates stress scenarios
-\item runs the scenario "engine" to apply these and compute the NPV impacts of all required shifts
+\item runs the scenario ``engine'' to apply these and compute the NPV impacts of all required shifts
 \item fills result structures that can be queried
 \item writes stress test report to a file
 \end{itemize}
@@ -969,7 +971,7 @@ The {\tt PostProcess} class does these tasks with the help of other classes (see
 \end{itemize}
 \item {\tt ExposureAllocator}/ {\tt RelativeFairValueNetExposureAllocator}/ {\tt RelativeFairValueGrossExposureAllocator}/ {\tt RelativeXvaExposureAllocator}/ {\tt NoneExposureAllocator}: calculates EPE/ENE based on selected AllocationMethod
 \item {\tt CollateralExposureHelper}: This class contains helper functions to aid in the calculation of collateralised exposures. It can be used to calculate margin requirements in the presence of e.g. thresholds and minimum transfer amounts, update collateral account details with e.g. new margin call info, and return collateralised exposures to the user/invoker.
-\item {\tt CollateralAccount}: This class holds information corresponding to collateral cash accounts. It stores a balance as well as an asof date for the balance. The class also includes "margin" information relating to the most recent margin call (e.g. call amount, status, expected pay date. The idea is that this class can be updated on-the-run with new margin requirements and collateral balances, and the timestamps updated accordingly.
+\item {\tt CollateralAccount}: This class holds information corresponding to collateral cash accounts. It stores a balance as well as an asof date for the balance. The class also includes ``margin'' information relating to the most recent margin call (e.g. call amount, status, expected pay date. The idea is that this class can be updated on-the-run with new margin requirements and collateral balances, and the timestamps updated accordingly.
 \item {\tt CVASpreadSensitivityCalculator}: Compute hazard rate and CDS spread sensitivities for a given exposure profile on an externally provided sensitivity grid.
 \end{itemize}
 
@@ -1033,7 +1035,7 @@ ORE is used in Python.
 %\begin{listing}[H]
 %%\hrule\medskip
 %\begin{minted}[fontsize=\footnotesize]{cpp}
-%	boost::shared_ptr<XvaRunner> xva = getXvaRunner();
+%	ext::shared_ptr<XvaRunner> xva = getXvaRunner();
 %	xva->runXva(market_, true);
 %	postProcess_ = xva->postProcess();
 %	writeXVAReports();
@@ -1218,7 +1220,7 @@ all analytics.
 
 \begin{minted}[fontsize=\scriptsize]{c++}
 void PricingAnalyticImpl::runAnalytic( 
-    const boost::shared_ptr<ore::data::InMemoryLoader>& loader, 
+    const ext::shared_ptr<ore::data::InMemoryLoader>& loader, 
     const std::set<std::string>& runTypes) {
 
     Settings::instance().evaluationDate() = inputs_->asof();
@@ -1496,7 +1498,7 @@ snippet of ore/scripting/engines/scriptedinstrumentpricingengine.cpp.
     ...
     // set up script engine and run it
     ScriptEngine engine(ast_, workingContext, model_);
-    auto paylog = boost::make_shared<PayLog>();
+    auto paylog = ext::make_shared<PayLog>();
     engine.run(script_, interactive_, paylog);
     ...
 \end{minted}
@@ -1706,7 +1708,7 @@ we have extended the OREApp API and added the InputParameters API to the SWIG wr
 for data management outside (before and after) calling {\tt ORE.run()} and to facilitate
 ORE-based application development in Python.
 
-We curently extend the SWIG wrapper scope mainly upon client request, rather than embarking
+We currently extend the SWIG wrapper scope mainly upon client request, rather than embarking
 on a systematic internal extension project. 
 
 \subsection*{Python Wheels}
@@ -1929,7 +1931,7 @@ released to ORE yet, but essential for the service automation:
   to maintain such data manually
 \end{itemize}
 
-\subsubsection*{RESTORE Implemenation}
+\subsubsection*{RESTORE Implementation}
 
 Source code components and their purpose
 \begin{itemize}
@@ -2043,6 +2045,7 @@ SecuritySpec & ored\_curvespec.i \\
 SwaptionVolatilityCurveSpec & ored\_curvespec.i \\
 YieldCurveSpec & ored\_curvespec.i \\
 YieldVolatilityCurveSpec & ored\_curvespec.i \\
+BondFutureVolatilityCurveSpec & ored\_curvespec.i \\
 CSVLoader & ored\_loader.i \\
 InMemoryLoader & ored\_loader.i \\
 Loader & ored\_loader.i \\
@@ -2058,6 +2061,7 @@ BasisSwapQuote & ored\_marketdatum.i \\
 BondOptionQuote & ored\_marketdatum.i \\
 BondOptionShiftQuote & ored\_marketdatum.i \\
 BondPriceQuote & ored\_marketdatum.i \\
+BondFutureOptionQuote & ored\_marketdatum.i \\
 CPRQuote & ored\_marketdatum.i \\
 CapFloorQuote & ored\_marketdatum.i \\
 CapFloorShiftQuote & ored\_marketdatum.i \\

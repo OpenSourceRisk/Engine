@@ -26,7 +26,6 @@
 #include <map>
 #include <ored/scripting/value.hpp>
 
-#include <qle/models/modelbuilder.hpp>
 #include <qle/methods/multipathgeneratorbase.hpp>
 
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
@@ -35,7 +34,7 @@
 #include <ql/settings.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
 
-#include <boost/any.hpp>
+#include <ql/any.hpp>
 #include <boost/enable_shared_from_this.hpp>
 
 namespace ore {
@@ -75,6 +74,8 @@ public:
         Real mesherConcentration = 0.1;
         Size mesherMaxConcentratingPoints = 9999;
         bool staticMesher = false;
+        Size stateGridPoints = 24;
+        Size varianceStateGridPoints = 50;
     };
 
     explicit Model(const Size n) : n_(n) {}
@@ -119,7 +120,7 @@ public:
 
     // refdate <= obsdate required
     virtual RandomVariable npv(const RandomVariable& amount, const Date& obsdate, const Filter& filter,
-                               const boost::optional<long>& memSlot, const RandomVariable& addRegressor1,
+                               const QuantLib::ext::optional<long>& memSlot, const RandomVariable& addRegressor1,
                                const RandomVariable& addRegressor2) const = 0;
 
     /* eval index at (past or future) obsdate:
@@ -162,14 +163,30 @@ public:
     virtual void resetNPVMem() {}
 
     // additional results provided by the model
-    const std::map<std::string, boost::any>& additionalResults() const { return additionalResults_; }
+    const std::map<std::string, QuantLib::ext::any>& additionalResults() const {
+        if (additionalResults_.empty())
+            populateAdditionalResults();
+        return additionalResults_;
+    }
+
+    // path level additional results provided by the model
+    const std::map<std::string, QuantLib::ext::any>& additionalResultsPathLevel() const {
+        if (additionalResultsPathLevel_.empty())
+            populateAdditionalResultsPathLevel();
+        return additionalResultsPathLevel_;
+    }
 
 protected:
     // default implementation lazy object interface
     void performCalculations() const override {}
 
+    // populate additional results on demand
+    virtual void populateAdditionalResults() const {}
+    virtual void populateAdditionalResultsPathLevel() const {}
+
     // map with additional results provided by this model instance
-    mutable std::map<std::string, boost::any> additionalResults_;
+    mutable std::map<std::string, QuantLib::ext::any> additionalResults_;
+    mutable std::map<std::string, QuantLib::ext::any> additionalResultsPathLevel_;
 
 private:
     // size of random variables within model

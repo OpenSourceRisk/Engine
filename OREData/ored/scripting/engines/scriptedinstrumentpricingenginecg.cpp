@@ -19,17 +19,16 @@
 #include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingenginecg.hpp>
 #include <ored/scripting/utilities.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/ad/backwardderivatives.hpp>
 #include <qle/ad/forwardevaluation.hpp>
 #include <qle/ad/ssaform.hpp>
-#include <qle/methods/multipathvariategenerator.hpp>
-
-#include <ored/utilities/log.hpp>
-
 #include <qle/instruments/cashflowresults.hpp>
+#include <qle/instruments/pathlevelresult.hpp>
 #include <qle/math/computeenvironment.hpp>
 #include <qle/math/randomvariable.hpp>
+#include <qle/methods/multipathvariategenerator.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/mean.hpp>
@@ -41,18 +40,20 @@ namespace data {
 
 namespace {
 
-// helper that converts a context value to a ql additional result (i.e. boost::any)
+// helper that converts a context value to a ql additional result (i.e. QuantLib::ext::any)
 
-struct anyGetterCg : public boost::static_visitor<boost::any> {
-    boost::any operator()(const RandomVariable& x) const { QL_FAIL("unexpected call to anyGetter (RandomVariable)"); }
-    boost::any operator()(const EventVec& x) const { return x.value; }
-    boost::any operator()(const IndexVec& x) const { return x.value; }
-    boost::any operator()(const CurrencyVec& x) const { return x.value; }
-    boost::any operator()(const DaycounterVec& x) const { return x.value; }
-    boost::any operator()(const Filter& x) const { QL_FAIL("unexpected call to anyGetter (Filter)"); }
+struct anyGetterCg : public boost::static_visitor<QuantLib::ext::any> {
+    QuantLib::ext::any operator()(const RandomVariable& x) const {
+        QL_FAIL("unexpected call to anyGetter (RandomVariable)");
+    }
+    QuantLib::ext::any operator()(const EventVec& x) const { return x.value; }
+    QuantLib::ext::any operator()(const IndexVec& x) const { return x.value; }
+    QuantLib::ext::any operator()(const CurrencyVec& x) const { return x.value; }
+    QuantLib::ext::any operator()(const DaycounterVec& x) const { return x.value; }
+    QuantLib::ext::any operator()(const Filter& x) const { QL_FAIL("unexpected call to anyGetter (Filter)"); }
 };
 
-boost::any valueToAnyCg(const ValueType& v) { return boost::apply_visitor(anyGetterCg(), v); }
+QuantLib::ext::any valueToAnyCg(const ValueType& v) { return boost::apply_visitor(anyGetterCg(), v); }
 
 double externalAverage(const std::vector<double>& v) {
     boost::accumulators::accumulator_set<double, boost::accumulators::stats<boost::accumulators::tag::mean>> acc;
@@ -63,6 +64,18 @@ double externalAverage(const std::vector<double>& v) {
 }
 
 } // namespace
+
+Real ScriptedInstrumentPricingEngineCG::addMcErrorEstimate(const std::string& label, const ValueType& v) const {
+    if (model_->type() != ModelCG::Type::MC)
+        return Null<Real>();
+    if (v.which() != ValueTypeWhich::Number)
+        return Null<Real>();
+    Real var = variance(boost::get<RandomVariable>(v)).at(0);
+    Real errEst = std::sqrt(var / static_cast<double>(model_->size()));
+    if (!label.empty())
+        instrumentAdditionalResults_[label] = errEst;
+    return errEst;
+}
 
 ScriptedInstrumentPricingEngineCG::~ScriptedInstrumentPricingEngineCG() {
     if (externalCalculationId_)
@@ -75,16 +88,20 @@ ScriptedInstrumentPricingEngineCG::ScriptedInstrumentPricingEngineCG(
     const std::vector<std::string>& amcCgComponents, const std::string& amcCgTargetValue,
     const std::string& amcCgTargetDerivative, const ASTNodePtr ast, const QuantLib::ext::shared_ptr<Context>& context,
     const Model::Params& params, const double indicatorSmoothingForValues,
-    const double indicatorSmoothingForDerivatives, const std::string& script, const bool interactive,
-    const bool generateAdditionalResults, const bool includePastCashflows, const bool useCachedSensis,
+    const double indicatorSmoothingForDerivatives, const double sqrtSmoothingForDerivatives, const std::string& script,
+    const bool interactive, const bool amcEnabled, const bool generateAdditionalResults,
+    const bool generateAdditionalResultsPathLevel, const bool includePastCashflows, const bool useCachedSensis,
     const bool useExternalComputeFramework, const bool useDoublePrecisionForExternalCalculation)
     : npv_(npv), additionalResults_(additionalResults), model_(model), minimalModelCcys_(minimalModelCcys),
       amcCgComponents_(amcCgComponents), amcCgTargetValue_(amcCgTargetValue),
       amcCgTargetDerivative_(amcCgTargetDerivative), ast_(ast), context_(context), params_(params),
       indicatorSmoothingForValues_(indicatorSmoothingForValues),
-      indicatorSmoothingForDerivatives_(indicatorSmoothingForDerivatives), script_(script), interactive_(interactive),
-      generateAdditionalResults_(generateAdditionalResults), includePastCashflows_(includePastCashflows),
-      useCachedSensis_(useCachedSensis), useExternalComputeFramework_(useExternalComputeFramework),
+      indicatorSmoothingForDerivatives_(indicatorSmoothingForDerivatives),
+      sqrtSmoothingForDerivatives_(sqrtSmoothingForDerivatives), script_(script), interactive_(interactive),
+      amcEnabled_(amcEnabled), generateAdditionalResults_(generateAdditionalResults),
+      generateAdditionalResultsPathLevel_(generateAdditionalResultsPathLevel),
+      includePastCashflows_(includePastCashflows), useCachedSensis_(useCachedSensis),
+      useExternalComputeFramework_(useExternalComputeFramework),
       useDoublePrecisionForExternalCalculation_(useDoublePrecisionForExternalCalculation) {
 
     // register with model
@@ -101,7 +118,8 @@ ScriptedInstrumentPricingEngineCG::ScriptedInstrumentPricingEngineCG(
         ops_ = getRandomVariableOps(model_->size(), params_.regressionOrder, params_.polynomType,
                                     indicatorSmoothingForValues_, params_.regressionVarianceCutoff);
         grads_ = getRandomVariableGradients(model_->size(), params_.regressionOrder, params_.polynomType,
-                                            indicatorSmoothingForDerivatives_, params_.regressionVarianceCutoff);
+                                            indicatorSmoothingForDerivatives_, sqrtSmoothingForDerivatives_,
+                                            params_.regressionVarianceCutoff);
     }
 }
 
@@ -111,168 +129,165 @@ void ScriptedInstrumentPricingEngineCG::buildComputationGraph(const bool stickyC
 
     // TODO add sticky close-out states
 
-    if (cgVersion_ != model_->cgVersion() || (stickyCloseOutDateRun && !cgForStickyCloseOutDateRunIsBuilt_)) {
+    if (!amcEnabled_ && cgVersion_ == model_->cgVersion())
+        return;
 
-        cgForStickyCloseOutDateRunIsBuilt_ = stickyCloseOutDateRun;
+    cgVersion_ = model_->cgVersion();
 
-        auto g = model_->computationGraph();
+    auto g = model_->computationGraph();
 
-        // clear NPVMem() regression coefficients
+    // clear NPVMem() regression coefficients
 
-        model_->resetNPVMem();
+    model_->resetNPVMem();
 
-        // set up copy of initial context to run the cg builder against
+    // set up copy of initial context to run the cg builder against
 
-        workingContext_ = QuantLib::ext::make_shared<Context>(*context_);
+    workingContext_ = QuantLib::ext::make_shared<Context>(*context_);
 
-        // set TODAY in the context
+    // set TODAY in the context
 
-        checkDuplicateName(workingContext_, "TODAY");
-        Date referenceDate = model_->referenceDate();
-        workingContext_->scalars["TODAY"] = EventVec{model_->size(), referenceDate};
-        workingContext_->constants.insert("TODAY");
+    checkDuplicateName(workingContext_, "TODAY");
+    Date referenceDate = model_->referenceDate();
+    workingContext_->scalars["TODAY"] = EventVec{model_->size(), referenceDate};
+    workingContext_->constants.insert("TODAY");
 
-        // set variables from initial context
+    // set variables from initial context
 
-        for (auto const& v : workingContext_->scalars) {
-            if (v.second.which() == ValueTypeWhich::Number) {
-                auto r = boost::get<RandomVariable>(v.second);
+    for (auto const& v : workingContext_->scalars) {
+        if (v.second.which() == ValueTypeWhich::Number) {
+            auto r = boost::get<RandomVariable>(v.second);
+            QL_REQUIRE(r.deterministic(), "ScriptedInstrumentPricingEngineCG::calculate(): expected variable '"
+                                              << v.first << "' from initial context to be deterministic, got " << r);
+            g->setVariable(v.first + "_0", cg_const(*g, r.at(0)));
+        }
+    }
+
+    for (auto const& a : workingContext_->arrays) {
+        for (Size i = 0; i < a.second.size(); ++i) {
+            if (a.second[i].which() == ValueTypeWhich::Number) {
+                auto r = boost::get<RandomVariable>(a.second[i]);
                 QL_REQUIRE(r.deterministic(), "ScriptedInstrumentPricingEngineCG::calculate(): expected variable '"
-                                                  << v.first << "' from initial context to be deterministic, got "
-                                                  << r);
-                g->setVariable(v.first + "_0", cg_const(*g, r.at(0)));
+                                                  << a.first << "[" << i
+                                                  << "]' from initial context to be deterministic, got " << r);
+                g->setVariable(a.first + "_" + std::to_string(i), cg_const(*g, r.at(0)));
             }
         }
+    }
 
-        for (auto const& a : workingContext_->arrays) {
-            for (Size i = 0; i < a.second.size(); ++i) {
-                if (a.second[i].which() == ValueTypeWhich::Number) {
-                    auto r = boost::get<RandomVariable>(a.second[i]);
-                    QL_REQUIRE(r.deterministic(), "ScriptedInstrumentPricingEngineCG::calculate(): expected variable '"
-                                                      << a.first << "[" << i
-                                                      << "]' from initial context to be deterministic, got " << r);
-                    g->setVariable(a.first + "_" + std::to_string(i), cg_const(*g, r.at(0)));
-                }
+    // build graph
+
+    ComputationGraphBuilder cgBuilder(*g, getRandomVariableOpLabels(), ast_, workingContext_, model_,
+                                      minimalModelCcys_);
+    cgBuilder.run(generateAdditionalResults_, includePastCashflows_, script_, interactive_);
+    DLOG("Built computation graph version " << cgVersion_ << " size is " << g->size());
+    TLOGGERSTREAM(ssaForm(*g, getRandomVariableOpLabels()));
+    keepNodes_ = cgBuilder.keepNodes();
+    payLogEntries_ = cgBuilder.payLogEntries();
+
+    // clear stored base model params
+
+    haveBaseValues_ = false;
+
+    // populate exposure results
+
+    if (tradeExposure != nullptr) {
+
+        auto s = workingContext_->arrays.find("_AMC_SimDates");
+        QL_REQUIRE(s != workingContext_->arrays.end(),
+                   "ScriptedInstrumentPricingEngineCG::calculate(): did not find amc exposure result _AMC_NPV");
+
+        tradeExposure->clear();
+        tradeExposure->resize(s->second.size() + 1);
+
+        if (amcCgComponents_.empty()) {
+
+            for (Size i = 0; i < tradeExposure->size(); ++i) {
+
+                Date valDate = i == 0 ? model_->referenceDate() : boost::get<EventVec>(s->second[i - 1]).value;
+                std::string name = i == 0 ? npv_ : "_AMC_NPV_" + std::to_string(i - 1);
+
+                std::size_t n = g->variable(name, ComputationGraph::VarDoesntExist::Nan);
+                QL_REQUIRE(n != ComputationGraph::nan,
+                           "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): variable "
+                               << name << " (arrays are written with suffix _{index}) not found.");
+
+                (*tradeExposure)[i].componentPathValues.resize(1);
+                (*tradeExposure)[i].componentPathValues[0] = n;
+
+                (*tradeExposure)[i].regressors = model_->npvRegressors(valDate, minimalModelCcys_);
             }
-        }
 
-        // build graph
+        } else {
 
-        ComputationGraphBuilder cgBuilder(*g, getRandomVariableOpLabels(), ast_, workingContext_, model_,
-                                          minimalModelCcys_);
-        cgBuilder.run(generateAdditionalResults_, includePastCashflows_, script_, interactive_);
-        cgVersion_ = model_->cgVersion();
-        DLOG("Built computation graph version " << cgVersion_ << " size is " << g->size());
-        TLOGGERSTREAM(ssaForm(*g, getRandomVariableOpLabels()));
-        keepNodes_ = cgBuilder.keepNodes();
-        payLogEntries_ = cgBuilder.payLogEntries();
+            QL_REQUIRE(!amcCgTargetValue_.empty(),
+                       "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): non-empty components vector "
+                       "found, but no targetValue specification.");
 
-        // clear stored base model params
+            std::string effectiveAmcCgTargetDerivative =
+                amcCgTargetDerivative_.empty() ? amcCgTargetValue_ : amcCgTargetDerivative_;
 
-        haveBaseValues_ = false;
+            for (Size i = 0; i < tradeExposure->size(); ++i) {
 
-        // populate exposure results
-
-        if (tradeExposure != nullptr) {
-
-            auto s = workingContext_->arrays.find("_AMC_SimDates");
-            QL_REQUIRE(s != workingContext_->arrays.end(),
-                       "ScriptedInstrumentPricingEngineCG::calculate(): did not find amc exposure result _AMC_NPV");
-
-            tradeExposure->clear();
-            tradeExposure->resize(s->second.size() + 1);
-
-            if (amcCgComponents_.empty()) {
-
-                for (Size i = 0; i < tradeExposure->size(); ++i) {
-
-                    Date valDate = i == 0 ? model_->referenceDate() : boost::get<EventVec>(s->second[i - 1]).value;
-                    std::string name = i == 0 ? npv_ : "_AMC_NPV_" + std::to_string(i - 1);
-
-                    std::size_t n = g->variable(name, ComputationGraph::VarDoesntExist::Nan);
+                if (i == 0) {
+                    (*tradeExposure)[i].componentPathValues.resize(1);
+                    std::size_t n = g->variable(npv_, ComputationGraph::VarDoesntExist::Nan);
                     QL_REQUIRE(n != ComputationGraph::nan,
                                "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): variable "
-                                   << name << " (arrays are written with suffix _{index}) not found.");
+                                   << npv_ << " not found.");
 
                     (*tradeExposure)[i].componentPathValues.resize(1);
                     (*tradeExposure)[i].componentPathValues[0] = n;
 
-                    (*tradeExposure)[i].regressors = model_->npvRegressors(valDate, minimalModelCcys_);
+                    (*tradeExposure)[i].regressors = model_->npvRegressors(model_->referenceDate(), minimalModelCcys_);
+                    continue;
                 }
 
-            } else {
+                (*tradeExposure)[i].componentPathValues.resize(amcCgComponents_.size());
 
-                QL_REQUIRE(!amcCgTargetValue_.empty(),
-                           "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): non-empty components vector "
-                           "found, but no targetValue specification.");
-
-                std::string effectiveAmcCgTargetDerivative =
-                    amcCgTargetDerivative_.empty() ? amcCgTargetValue_ : amcCgTargetDerivative_;
-
-                for (Size i = 0; i < tradeExposure->size(); ++i) {
-
-                    if (i == 0) {
-                        (*tradeExposure)[i].componentPathValues.resize(1);
-                        std::size_t n = g->variable(npv_, ComputationGraph::VarDoesntExist::Nan);
-                        QL_REQUIRE(n != ComputationGraph::nan,
-                                   "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): variable "
-                                       << npv_ << " not found.");
-
-                        (*tradeExposure)[i].componentPathValues.resize(1);
-                        (*tradeExposure)[i].componentPathValues[0] = n;
-
-                        (*tradeExposure)[i].regressors =
-                            model_->npvRegressors(model_->referenceDate(), minimalModelCcys_);
-                        continue;
-                    }
-
-                    (*tradeExposure)[i].componentPathValues.resize(amcCgComponents_.size());
-
-                    for (Size c = 0; c < amcCgComponents_.size(); ++c) {
-                        std::size_t n = g->variable(amcCgComponents_[c] + "_" + std::to_string(i - 1),
-                                                    ComputationGraph::VarDoesntExist::Nan);
-                        QL_REQUIRE(n != ComputationGraph::nan,
-                                   "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): array "
-                                       << amcCgComponents_[c] << " at index " << i << " not found.");
-                        (*tradeExposure)[i].componentPathValues[c] = n;
-                    }
-
-                    std::size_t n = g->variable(amcCgTargetValue_ + "_" + std::to_string(i - 1),
+                for (Size c = 0; c < amcCgComponents_.size(); ++c) {
+                    std::size_t n = g->variable(amcCgComponents_[c] + "_" + std::to_string(i - 1),
                                                 ComputationGraph::VarDoesntExist::Nan);
                     QL_REQUIRE(n != ComputationGraph::nan,
                                "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): array "
-                                   << amcCgTargetValue_ << " at index " << (i + 1) << " not found.");
-                    (*tradeExposure)[i].targetConditionalExpectation = n;
-
-                    n = g->variable(effectiveAmcCgTargetDerivative + "_" + std::to_string(i - 1),
-                                    ComputationGraph::VarDoesntExist::Nan);
-                    QL_REQUIRE(n != ComputationGraph::nan,
-                               "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): array "
-                                   << effectiveAmcCgTargetDerivative << " at index " << i << " not found.");
-                    (*tradeExposure)[i + 1].targetConditionalExpectationDerivative = n;
+                                   << amcCgComponents_[c] << " at index " << i << " not found.");
+                    (*tradeExposure)[i].componentPathValues[c] = n;
                 }
+
+                std::size_t n =
+                    g->variable(amcCgTargetValue_ + "_" + std::to_string(i - 1), ComputationGraph::VarDoesntExist::Nan);
+                QL_REQUIRE(n != ComputationGraph::nan,
+                           "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): array "
+                               << amcCgTargetValue_ << " at index " << (i + 1) << " not found.");
+                (*tradeExposure)[i].targetConditionalExpectation = n;
+
+                n = g->variable(effectiveAmcCgTargetDerivative + "_" + std::to_string(i - 1),
+                                ComputationGraph::VarDoesntExist::Nan);
+                QL_REQUIRE(n != ComputationGraph::nan,
+                           "ScriptedInstrumentPricingEngineCG::buildComputationGraph(): array "
+                               << effectiveAmcCgTargetDerivative << " at index " << i << " not found.");
+                (*tradeExposure)[i + 1].targetConditionalExpectationDerivative = n;
             }
         }
+    }
 
-        if (tradeExposureMetaInfo != nullptr) {
+    if (tradeExposureMetaInfo != nullptr) {
 
-            tradeExposureMetaInfo->hasVega = true;
-            tradeExposureMetaInfo->relevantCurrencies = minimalModelCcys_;
+        tradeExposureMetaInfo->hasVega = true;
+        tradeExposureMetaInfo->relevantCurrencies = minimalModelCcys_;
 
-            for (auto const& ccy : minimalModelCcys_) {
+        for (auto const& ccy : minimalModelCcys_) {
+            tradeExposureMetaInfo->relevantModelParameters.insert(
+                ModelCG::ModelParameter(ModelCG::ModelParameter::Type::dsc, ccy));
+            if (ccy != model_->baseCcy()) {
                 tradeExposureMetaInfo->relevantModelParameters.insert(
-                    ModelCG::ModelParameter(ModelCG::ModelParameter::Type::dsc, ccy));
+                    ModelCG::ModelParameter(ModelCG::ModelParameter::Type::logFxSpot, ccy));
+            }
+            if (tradeExposureMetaInfo->hasVega) {
+                tradeExposureMetaInfo->relevantModelParameters.insert(
+                    ModelCG::ModelParameter(ModelCG::ModelParameter::Type::lgm_zeta, ccy));
                 if (ccy != model_->baseCcy()) {
                     tradeExposureMetaInfo->relevantModelParameters.insert(
-                        ModelCG::ModelParameter(ModelCG::ModelParameter::Type::logFxSpot, ccy));
-                }
-                if (tradeExposureMetaInfo->hasVega) {
-                    tradeExposureMetaInfo->relevantModelParameters.insert(
-                        ModelCG::ModelParameter(ModelCG::ModelParameter::Type::lgm_zeta, ccy));
-                    if (ccy != model_->baseCcy()) {
-                        tradeExposureMetaInfo->relevantModelParameters.insert(
-                            ModelCG::ModelParameter(ModelCG::ModelParameter::Type::fxbs_sigma, ccy));
-                    }
+                        ModelCG::ModelParameter(ModelCG::ModelParameter::Type::fxbs_sigma, ccy));
                 }
             }
         }
@@ -280,6 +295,9 @@ void ScriptedInstrumentPricingEngineCG::buildComputationGraph(const bool stickyC
 }
 
 void ScriptedInstrumentPricingEngineCG::calculate() const {
+
+    if (amcEnabled_)
+        return;
 
     // TODOs
     QL_REQUIRE(!useExternalComputeFramework_ || !generateAdditionalResults_,
@@ -456,27 +474,45 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
 
         DLOG("got NPV = " << results_.value << " " << model_->baseCcy());
 
-        // extract additional results
+        // extract additional results (TODO support external compute framework)
 
-        if (generateAdditionalResults_) {
+        instrumentAdditionalResults_.clear();
 
-            instrumentAdditionalResults_.clear();
+        if (generateAdditionalResults_ && !useExternalComputeFramework_) {
+
+            // set npv mc error estimate
+
+            results_.errorEstimate = addMcErrorEstimate("NPV_MCErrEst", values[baseNpvNode]);
 
             for (auto const& r : additionalResults_) {
+
+                // scalar additional results
 
                 auto s = workingContext_->scalars.find(r.second);
                 bool resultSet = false;
                 if (s != workingContext_->scalars.end()) {
                     if (s->second.which() == ValueTypeWhich::Number) {
-                        instrumentAdditionalResults_[r.first] =
-                            model_->extractT0Result(values[cg_var(*g, r.second + "_0")]);
+                        std::size_t node = cg_var(*g, r.second + "_0");
+                        instrumentAdditionalResults_[r.first] = model_->extractT0Result(values[node]);
+                        addMcErrorEstimate(r.first + "_MCErrEst", values[node]);
+                        if (generateAdditionalResultsPathLevel_) {
+                            std::vector<QuantExt::PathLevelResult> pathLevelResult(1);
+                            pathLevelResult.back().resultId = r.first;
+                            pathLevelResult.back().values =
+                                static_cast<std::vector<double>>(boost::get<RandomVariable>(values[node]));
+                            pathLevelResult.back().time = boost::get<RandomVariable>(values[node]).time();
+                            instrumentAdditionalResults_[r.first + "_pathlevel"] = pathLevelResult;
+                        }
                     } else {
-                        boost::any t = valueToAnyCg(s->second);
+                        QuantLib::ext::any t = valueToAnyCg(s->second);
                         instrumentAdditionalResults_[r.first] = t;
                     }
                     DLOG("got additional result '" << r.first << "' referencing script variable '" << r.second << "'");
                     resultSet = true;
                 }
+
+                // vector additional results
+
                 auto v = workingContext_->arrays.find(r.second);
                 if (v != workingContext_->arrays.end()) {
                     QL_REQUIRE(!resultSet, "result variable '"
@@ -484,18 +520,31 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                                                << "' appears both as a scalar and an array, this is unexpected");
                     QL_REQUIRE(!v->second.empty(), "result variable '" << v->first << "' is an empty array.");
                     std::vector<double> tmpdouble;
+                    std::vector<double> tmpdoubleErrEst;
                     std::vector<std::string> tmpstring;
                     std::vector<QuantLib::Date> tmpdate;
+                    std::vector<QuantExt::PathLevelResult> pathLevelResult;
+                    Size counter = 0;
                     for (Size i = 0; i < v->second.size(); ++i) {
                         if (v->second[i].which() == ValueTypeWhich::Number) {
-                            tmpdouble.push_back(
-                                model_->extractT0Result(values[cg_var(*g, r.second + "_" + std::to_string(i))]));
+                            std::size_t node = cg_var(*g, r.second + "_" + std::to_string(i));
+                            tmpdouble.push_back(model_->extractT0Result(values[node]));
+                            tmpdoubleErrEst.push_back(addMcErrorEstimate(std::string(), values[node]));
+                            if (generateAdditionalResultsPathLevel_) {
+                                pathLevelResult.push_back({});
+                                pathLevelResult.back().resultId = r.first;
+                                pathLevelResult.back().index = counter;
+                                pathLevelResult.back().values =
+                                    static_cast<std::vector<double>>(boost::get<RandomVariable>(values[node]));
+                                pathLevelResult.back().time = boost::get<RandomVariable>(values[node]).time();
+                            }
+                            ++counter;
                         } else {
-                            boost::any t = valueToAnyCg(v->second[i]);
+                            QuantLib::ext::any t = valueToAnyCg(v->second[i]);
                             if (t.type() == typeid(std::string))
-                                tmpstring.push_back(boost::any_cast<std::string>(t));
+                                tmpstring.push_back(QuantLib::ext::any_cast<std::string>(t));
                             else if (t.type() == typeid(QuantLib::Date))
-                                tmpdate.push_back(boost::any_cast<QuantLib::Date>(t));
+                                tmpdate.push_back(QuantLib::ext::any_cast<QuantLib::Date>(t));
                             else {
                                 QL_FAIL("unexpected result type '" << t.type().name() << "' for result variable '"
                                                                    << r.first << "' referencing script variable '"
@@ -508,9 +557,14 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                     DLOG("got additional result '" << r.first << "' referencing script variable '" << r.second
                                                    << "' vector of size "
                                                    << tmpdouble.size() + tmpstring.size() + tmpdate.size());
-                    if (!tmpdouble.empty())
+                    if (!tmpdouble.empty()) {
                         instrumentAdditionalResults_[r.first] = tmpdouble;
-                    else if (!tmpstring.empty())
+                        if (tmpdoubleErrEst.front() != Null<Real>())
+                            instrumentAdditionalResults_[r.first + "_MCErrEst"] = tmpdoubleErrEst;
+                        if (generateAdditionalResultsPathLevel_) {
+                            instrumentAdditionalResults_[r.first + "_pathlevel"] = pathLevelResult;
+                        }
+                    } else if (!tmpstring.empty())
                         instrumentAdditionalResults_[r.first] = tmpstring;
                     else if (!tmpdate.empty())
                         instrumentAdditionalResults_[r.first] = tmpdate;
@@ -535,6 +589,11 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
 
             paylog->consolidateAndSort();
             std::vector<CashFlowResults> cashFlowResults(paylog->size());
+            std::vector<double> cashFlowDiscount(paylog->size());
+            std::vector<double> cashFlowFxRate(paylog->size());
+            std::vector<double> cashFlowMcErr(paylog->size());
+            std::map<Size, Size> cashflowNumber;
+            std::vector<QuantExt::PathLevelResult> pathLevelResult(paylog->size());
             for (Size i = 0; i < paylog->size(); ++i) {
                 // cashflow is written as expectation of deflated base ccy amount at T0, converted to flow ccy
                 // with the T0 FX Spot and compounded back to the pay date on T0 curves
@@ -546,21 +605,49 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                     discount = model_->getDirectDiscountT0(paylog->dates().at(i), paylog->currencies().at(i));
                     cashFlowResults[i].amount /= fx * discount;
                 }
+                cashFlowDiscount[i] = discount;
+                cashFlowFxRate[i] = fx;
                 cashFlowResults[i].fixingDate = paylog->obsDates().at(i);
                 cashFlowResults[i].payDate = paylog->dates().at(i);
                 cashFlowResults[i].currency = paylog->currencies().at(i);
                 cashFlowResults[i].legNumber = paylog->legNos().at(i);
                 cashFlowResults[i].type = paylog->cashflowTypes().at(i);
+                cashFlowResults[i].discountFactor = discount;
+                std::string cashflowLabel = "cashflow_" + std::to_string(paylog->legNos().at(i)) + "_" +
+                                            std::to_string(++cashflowNumber[paylog->legNos().at(i)]);
+                if (generateAdditionalResultsPathLevel_ && paylog->dates().at(i) > model_->referenceDate()) {
+                    pathLevelResult[i].resultId = cashflowLabel;
+                    pathLevelResult[i].index = i;
+                    pathLevelResult[i].date = cashFlowResults[i].payDate;
+                    pathLevelResult[i].values =
+                        static_cast<std::vector<double>>(paylog->amounts().at(i) / (fx * discount));
+                    pathLevelResult[i].time = paylog->amounts().at(i).time();
+                }
                 DLOG("got cashflow " << QuantLib::io::iso_date(cashFlowResults[i].payDate) << " "
                                      << cashFlowResults[i].currency << cashFlowResults[i].amount << " "
                                      << cashFlowResults[i].currency << "-" << model_->baseCcy() << " " << fx
                                      << "discount(" << cashFlowResults[i].currency << ") " << discount);
+                if (paylog->dates().at(i) > model_->referenceDate()) {
+                    cashFlowMcErr[i] = addMcErrorEstimate(
+                        std::string(),
+                        paylog->amounts().at(i) / RandomVariable(paylog->amounts().at(i).size(), (fx * discount)));
+                }
             }
-            instrumentAdditionalResults_["cashFlowResults"] = cashFlowResults;
+            if (paylog->size() > 0) {
+                instrumentAdditionalResults_["cashFlowResults"] = cashFlowResults;
+                instrumentAdditionalResults_["cashFlowResults_MCErrEst"] = cashFlowMcErr;
+                instrumentAdditionalResults_["cashFlowDiscount"] = cashFlowDiscount;
+                instrumentAdditionalResults_["cashFlowFxRate"] = cashFlowFxRate;
+                if (generateAdditionalResultsPathLevel_)
+                    instrumentAdditionalResults_["cashflowResults_pathlevel"] = pathLevelResult;
+            }
 
             // set additional results from the model
 
             instrumentAdditionalResults_.insert(model_->additionalResults().begin(), model_->additionalResults().end());
+            if (generateAdditionalResultsPathLevel_)
+                instrumentAdditionalResultsPathLevel_.insert(model_->additionalResultsPathLevel().begin(),
+                                                             model_->additionalResultsPathLevel().end());
 
         } // if generate additional results
 

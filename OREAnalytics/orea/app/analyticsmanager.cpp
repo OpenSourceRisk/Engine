@@ -18,6 +18,7 @@
 
 #include <orea/app/analytics/analyticfactory.hpp>
 #include <orea/app/analyticsmanager.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 
@@ -27,15 +28,18 @@
 #include <ql/errors.hpp>
 
 using namespace std;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 using ore::data::InMemoryReport;
 
 namespace ore {
 namespace analytics {
     
-void AnalyticsManager::initialise() {
-    for (const auto& a : inputs_->analytics()) 
-        auto ap = AnalyticFactory::instance().build(a, inputs_, shared_from_this(), true);
+void AnalyticsManager::initialise() {  
+
+    // create all the analytics
+    for (const auto& a : inputs_->analytics())
+        AnalyticFactory::instance().build(a, inputs_, shared_from_this(), true);
+
     initialised_ = true;
 }
 
@@ -93,12 +97,18 @@ std::vector<QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>> Analyt
 
 void AnalyticsManager::runAnalytics(
     const QuantLib::ext::shared_ptr<MarketCalibrationReportBase>& marketCalibrationReport) {
+    runAnalytics(marketCalibrationReport == nullptr
+                     ? std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>()
+                     : std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>{marketCalibrationReport});
+}
+
+void AnalyticsManager::runAnalytics(
+    const std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>& marketCalibrationReport) {
     QL_REQUIRE(initialised_, "AnalyticsManager has not been initialised");
     if (analytics_.size() == 0)
         return;
 
     std::vector<QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>> tmps = todaysMarketParams();
-
     // load the market data if at least one analytic requires that and we have non-empty tmps
     if (std::any_of(analytics_.begin(), analytics_.end(),
                     [](const std::pair<std::string, QuantLib::ext::shared_ptr<Analytic>>& a) {
@@ -151,8 +161,9 @@ void AnalyticsManager::runAnalytics(
         a.second->stopTimer("Run " + a.second->label() + "Analytic");
         LOG("run analytic with label '" << a.first << "' finished.");
         // then populate the market calibration report if required
-        if (marketCalibrationReport)
-            a.second->marketCalibration(marketCalibrationReport);
+        a.second->marketCalibration(marketCalibrationReport);
+        // release heavy internal state (scenarios, sim market, etc.) to free memory before next analytic
+        a.second->releaseMemory();
     }
 
     if (inputs_->portfolio()) {
@@ -174,11 +185,15 @@ void AnalyticsManager::runAnalytics(
         reports_["STATS"]["runtimes"] = runTimesReport;
     }
 
-    if (marketCalibrationReport) {
-        auto report = marketCalibrationReport->outputCalibrationReport();
-        if (report) {
-            if (auto rpt = QuantLib::ext::dynamic_pointer_cast<InMemoryReport>(report))
-                reports_["MARKET"]["todaysmarketcalibration"] = rpt;
+    Size noa = 0, nob = 0;
+    for (auto r : marketCalibrationReport) {
+        if (auto rpt = QuantLib::ext::dynamic_pointer_cast<InMemoryReport>(r->outputCalibrationReport())) {
+            std::string suffix = noa++ == 0 ? std::string() : "_" + std::to_string(noa);
+            reports_["MARKET"]["todaysmarketcalibration" + suffix] = rpt;
+        }
+        if (auto rpt = QuantLib::ext::dynamic_pointer_cast<InMemoryReport>(r->outputCashflowReport())) {
+            std::string suffix = nob++ == 0 ? std::string() : "_" + std::to_string(nob);
+            reports_["MARKET"]["todaysmarketcalibration_cashflows" + suffix] = rpt;
         }
     }
 
@@ -266,17 +281,27 @@ void AnalyticsManager::toFile(const ore::analytics::Analytic::analytic_reports& 
             }
             else {
                 ALOG("Report " << reportName << " occurs " << it->second << " times, fix report naming");
-                fileName = analytic + "_" + reportName + "_" + to_string(hits[fileName]);
+                fileName = analytic + "_" + reportName + "_" + to_string(hits[reportName]);
             }
 
             // attach a suffix only if it does not have one already
             string suffix = "";
-            if (!endsWith(fileName,".csv") && !endsWith(fileName, ".txt"))
-                suffix = ".csv";
             std::string fullFileName = outputPath + "/" + fileName + suffix;
-
-            report->toFile(fullFileName, sep, commentCharacter, quoteChar, nullString,
-                           lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end());
+            if (!endsWith(fileName,".csv") && !endsWith(fileName, ".txt") && !endsWith(fileName, ".gz")){
+                suffix = ".csv";
+                fullFileName = outputPath + "/" + fileName + suffix;
+                report->toFile(fullFileName, sep, commentCharacter, quoteChar, nullString,
+                            lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end());
+            }else if(endsWith(fileName,".gz")){
+                fullFileName = outputPath + "/" + fileName;
+                report->toZip(fullFileName, sep, commentCharacter, quoteChar, nullString,
+                            lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end());  
+            }else{
+                fullFileName = outputPath + "/" + fileName + suffix;
+                report->toFile(fullFileName, sep, commentCharacter, quoteChar, nullString,
+                            lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end());
+            }
+          
             LOG("report " << reportName << " written to " << fullFileName); 
         }
     }

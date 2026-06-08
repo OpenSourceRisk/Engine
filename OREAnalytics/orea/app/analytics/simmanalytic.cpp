@@ -17,15 +17,21 @@
 */
 
 #include <orea/app/analytics/simmanalytic.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
+#include <orea/simm/crif.hpp>
 #include <orea/simm/simmcalculator.hpp>
+#include <orea/simm/simmcalibration.hpp>
 #include <orea/simm/utilities.hpp>
+#include <ored/report/inmemoryreport.hpp>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 
 namespace ore {
 namespace analytics {
+
+void SimmVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
 
 void SimmAnalyticImpl::setUpConfigurations() {
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();
@@ -35,6 +41,8 @@ void SimmAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
                                    const std::set<std::string>& runTypes) {
     CONSOLEW("SIMM: Build Market");
     analytic()->buildMarket(loader, false);
+    // Could be stressed or offset, so apply scenario if one is set
+    analytic()->applyOffsetScenario();
     CONSOLE("OK");
 
     auto simmAnalytic = static_cast<SimmAnalytic*>(analytic());
@@ -107,6 +115,25 @@ void SimmAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     CONSOLE("OK");    
     LOG("SIMM report generated");
     MEM_LOG;
+}
+
+SimmAnalytic::SimmAnalytic(const QuantLib::ext::shared_ptr<InputParameters>& inputs,
+             const QuantLib::ext::weak_ptr<AnalyticsManager>& analyticsManager,
+             const QuantLib::ext::shared_ptr<Crif>& crif, const bool hasNettingSetDetails,
+             const bool determineWinningRegulations)
+    : Analytic(std::make_unique<SimmAnalyticImpl>(inputs), {"SIMM"}, inputs, analyticsManager, false, false, false,
+               false),
+      crif_(crif), hasNettingSetDetails_(hasNettingSetDetails),
+      determineWinningRegulations_(determineWinningRegulations) {
+    setWriteIntermediateReports(inputs->writeSimmIntermediateReports());
+    // Build a Crif analytic if we need it, i.e. no CRIF has been passed
+    if ((!crif || !crif_->hasCrifRecords()) && !inputs->crif()) {
+        auto crifAnalytic = AnalyticFactory::instance().build(crifLookupKey, inputs_, analyticsManager, true).second;
+        crifAnalytic->configurations().todaysMarketParams = inputs->todaysMarketParams();
+        crifAnalytic->configurations().simMarketParams = inputs->sensiSimMarketParams();
+        crifAnalytic->configurations().sensiScenarioData = inputs->sensiScenarioData();
+        impl()->addDependentAnalytic(crifLookupKey, crifAnalytic);
+    }
 }
 
 void SimmAnalytic::loadCrifRecords(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) {

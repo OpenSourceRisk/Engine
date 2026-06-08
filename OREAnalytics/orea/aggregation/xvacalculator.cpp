@@ -39,8 +39,11 @@ ValueAdjustmentCalculator::ValueAdjustmentCalculator(
     const string& configuration,
     const string& baseCurrency,
     const string& dvaName,
-    const string& fvaBorrowingCurve,
-    const string& fvaLendingCurve,
+    const string& borrowingCurve,
+    const string& lendingCurve,
+    const bool dvaAnalytic,
+    const bool fvaAnalytic,
+    const bool mvaAnalytic,
     const bool applyDynamicInitialMargin,
     const QuantLib::ext::shared_ptr<DynamicInitialMarginCalculator> dimCalculator,
     const QuantLib::ext::shared_ptr<NPVCube> tradeExposureCube,
@@ -50,7 +53,8 @@ ValueAdjustmentCalculator::ValueAdjustmentCalculator(
     const bool flipViewXVA, const string& flipViewBorrowingCurvePostfix, const string& flipViewLendingCurvePostfix)
     : portfolio_(portfolio), market_(market), configuration_(configuration),
       baseCurrency_(baseCurrency), dvaName_(dvaName),
-      fvaBorrowingCurve_(fvaBorrowingCurve), fvaLendingCurve_(fvaLendingCurve),
+      borrowingCurve_(borrowingCurve), lendingCurve_(lendingCurve),
+      dvaAnalytic_(dvaAnalytic), fvaAnalytic_(fvaAnalytic), mvaAnalytic_(mvaAnalytic),
       applyDynamicInitialMargin_(applyDynamicInitialMargin),
       dimCalculator_(dimCalculator),
       tradeExposureCube_(tradeExposureCube),
@@ -308,6 +312,8 @@ void ValueAdjustmentCalculator::build() {
         oisCurve = market_->discountCurve(baseCurrency_, configuration_);
 
     string origDvaName = dvaName_;
+    bool fundingAnalytic = fvaAnalytic_ || mvaAnalytic_;
+
     // Trade XVA
     for (const auto& [tid, trade] : portfolio_->trades()) {
         try {
@@ -318,15 +324,17 @@ void ValueAdjustmentCalculator::build() {
             if (flipViewXVA_) {
                 cid = origDvaName;
                 dvaName_ = trade->envelope().counterparty();
-                fvaBorrowingCurve_ = dvaName_ + flipViewBorrowingCurvePostfix_;
-                fvaLendingCurve_ = dvaName_ + flipViewLendingCurvePostfix_;
+                if (fvaAnalytic_) {
+                    borrowingCurve_ = dvaName_ + flipViewBorrowingCurvePostfix_;
+                    lendingCurve_ = dvaName_ + flipViewLendingCurvePostfix_;
+                }
             } else {
                 cid = trade->envelope().counterparty();
             }
-            if (fvaBorrowingCurve_ != "")
-                borrowingCurve = market_->yieldCurve(fvaBorrowingCurve_, configuration_);
-            if (fvaLendingCurve_ != "")
-                lendingCurve = market_->yieldCurve(fvaLendingCurve_, configuration_);
+            if (fundingAnalytic && !borrowingCurve_.empty())
+                borrowingCurve = market_->yieldCurve(borrowingCurve_, configuration_);
+            if (fundingAnalytic && lendingCurve_ != "")
+                lendingCurve = market_->yieldCurve(lendingCurve_, configuration_);
 
             if (!borrowingCurve.empty() || !lendingCurve.empty()) {
                 QL_REQUIRE(baseCurrency_ != "", "baseCurrency required for FVA calculation");
@@ -352,7 +360,7 @@ void ValueAdjustmentCalculator::build() {
                 Date d0 = j == 0 ? today : dates()[j - 1];
                 Date d1 = dates()[j];
                 Real cvaIncrement = calculateCvaIncrement(tid, cid, d0, d1, cvaRR);
-                Real dvaIncrement = dvaName_ != "" ? calculateDvaIncrement(tid, d0, d1, dvaRR) : 0;
+                Real dvaIncrement = (dvaAnalytic_ && dvaName_ != "") ? calculateDvaIncrement(tid, d0, d1, dvaRR) : 0;
                 tradeCva_[tid] += cvaIncrement;
                 tradeDva_[tid] += dvaIncrement;
 
@@ -406,8 +414,10 @@ void ValueAdjustmentCalculator::build() {
             if (flipViewXVA_) {
                 cid = origDvaName;
                 dvaName_ = pair.second;
-                fvaBorrowingCurve_ = dvaName_ + flipViewBorrowingCurvePostfix_;
-                fvaLendingCurve_ = dvaName_ + flipViewLendingCurvePostfix_;
+                if (fundingAnalytic) {
+                    borrowingCurve_ = dvaName_ + flipViewBorrowingCurvePostfix_;
+                    lendingCurve_ = dvaName_ + flipViewLendingCurvePostfix_;
+                }
             } else {
                 cid = pair.second;
             }
@@ -416,10 +426,10 @@ void ValueAdjustmentCalculator::build() {
             if (dvaName_ != "") {
                 dvaRR = market_->recoveryRate(dvaName_, configuration_)->value();
             }
-            if (fvaBorrowingCurve_ != "")
-                borrowingCurve = market_->yieldCurve(fvaBorrowingCurve_, configuration_);
-            if (fvaLendingCurve_ != "")
-                lendingCurve = market_->yieldCurve(fvaLendingCurve_, configuration_);
+            if (fundingAnalytic && borrowingCurve_ != "")
+                borrowingCurve = market_->yieldCurve(borrowingCurve_, configuration_);
+            if (fundingAnalytic && lendingCurve_ != "")
+                lendingCurve = market_->yieldCurve(lendingCurve_, configuration_);
 
             if (!borrowingCurve.empty() || !lendingCurve.empty()) {
                 QL_REQUIRE(baseCurrency_ != "", "baseCurrency required for FVA calculation");
@@ -439,23 +449,25 @@ void ValueAdjustmentCalculator::build() {
                 Date d0 = j == 0 ? today : dates()[j - 1];
                 Date d1 = dates()[j];
                 Real cvaIncrement = calculateNettingSetCvaIncrement(nid, cid, d0, d1, cvaRR);
-                Real dvaIncrement = dvaName_ != "" ? calculateNettingSetDvaIncrement(nid, d0, d1, dvaRR) : 0;
+                Real dvaIncrement = (dvaAnalytic_ && dvaName_ != "") ? calculateNettingSetDvaIncrement(nid, d0, d1, dvaRR) : 0;
                 nettingSetCva_[nid] += cvaIncrement;
                 nettingSetDva_[nid] += dvaIncrement;
 
-                // FCA
                 if (!borrowingCurve.empty()) {
                     Real dcf = borrowingCurve->discount(d0) / borrowingCurve->discount(d1) -
                                oisCurve->discount(d0) / oisCurve->discount(d1);
-                    Real fcaIncrement = calculateNettingSetFcaIncrement(nid, cid, dvaName_, d0, d1, dcf);
-                    Real fcaIncrement_exOwnSP = calculateNettingSetFcaIncrement(nid, cid, "", d0, d1, dcf);
-                    Real fcaIncrement_exAllSP = calculateNettingSetFcaIncrement(nid, "", "", d0, d1, dcf);
-                    nettingSetFca_[nid] += fcaIncrement;
-                    nettingSetFca_exOwnSp_[nid] += fcaIncrement_exOwnSP;
-                    nettingSetFca_exAllSp_[nid] += fcaIncrement_exAllSP;
+                    // FCA
+                    if (fvaAnalytic_) {                    
+                        Real fcaIncrement = calculateNettingSetFcaIncrement(nid, cid, dvaName_, d0, d1, dcf);
+                        Real fcaIncrement_exOwnSP = calculateNettingSetFcaIncrement(nid, cid, "", d0, d1, dcf);
+                        Real fcaIncrement_exAllSP = calculateNettingSetFcaIncrement(nid, "", "", d0, d1, dcf);
+                        nettingSetFca_[nid] += fcaIncrement;
+                        nettingSetFca_exOwnSp_[nid] += fcaIncrement_exOwnSP;
+                        nettingSetFca_exAllSp_[nid] += fcaIncrement_exAllSP;
+                    }
 
                     // MVA
-                    if (dimCalculator_) {
+                    if (mvaAnalytic_ && dimCalculator_) {
                         Real mvaIncrement = calculateNettingSetMvaIncrement(nid, cid, d0, d1, dcf);
                         nettingSetMva_[nid] += mvaIncrement;
                     }

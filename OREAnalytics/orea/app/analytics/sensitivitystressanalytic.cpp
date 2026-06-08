@@ -20,6 +20,7 @@
 
 #include <orea/app/analytics/pricinganalytic.hpp>
 #include <orea/app/analytics/analyticfactory.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/cube/cube_io.hpp>
@@ -27,13 +28,17 @@
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
+#include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
+
 namespace ore {
 namespace analytics {
 
+void SensitivityStressVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
+
 SensitivityStressAnalyticImpl::SensitivityStressAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs,
-                                             const boost::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios)
-    : Analytic::Impl(inputs), stressScenarios_(scenarios.get_value_or(inputs->sensitivityStressScenarioData())) {
+                                             const QuantLib::ext::optional<QuantLib::ext::shared_ptr<StressTestScenarioData>>& scenarios)
+    : Analytic::Impl(inputs, QuantLib::ext::make_shared<SensitivityStressVariables>()), stressScenarios_(scenarios.value_or(inputs->sensitivityStressScenarioData())) {
     setLabel(LABEL);
 }
 
@@ -123,9 +128,7 @@ void SensitivityStressAnalyticImpl::runStressTest(const QuantLib::ext::shared_pt
                 newAnalytic->configurations().simMarketParams = analytic()->configurations().simMarketParams;
                 newAnalytic->configurations().sensiScenarioData = analytic()->configurations().sensiScenarioData;
                 newAnalytic->setPortfolio(analytic()->portfolio());
-                auto sensitivityImpl = static_cast<PricingAnalyticImpl*>(newAnalytic->impl().get());
-                sensitivityImpl->setOffsetScenario(scenario);
-                sensitivityImpl->setOffsetSimMarketParams(analytic()->configurations().simMarketParams);
+                newAnalytic->setOffsetScenario(scenario, analytic()->configurations().simMarketParams);
 
                 CONSOLE("SENSITIVITY_STRESS: Calculate Sensitivity")
                 newAnalytic->runAnalytic(loader, {"SENSITIVITY"});

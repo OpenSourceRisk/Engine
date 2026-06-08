@@ -120,7 +120,7 @@ public:
     virtual void preUpdate() override;
     virtual void updateScenario(const Date&) override;
     virtual void updateDate(const Date&) override;
-    virtual void postUpdate(const Date& d, bool withFixings) override;
+    virtual void postUpdate(const Date& d) override;
     virtual void updateAsd(const Date&) override;
 
     //! Reset sim market to initial state
@@ -165,9 +165,8 @@ protected:
     QuantLib::Handle<QuantLib::YieldTermStructure> getYieldCurve(const std::string& key) const;
 
     void applyCurveAlgebra();
-    void applyCurveAlgebraSpreadedYieldCurve(const Handle<YieldTermStructure>& target,
-                                             const std::vector<Handle<YieldTermStructure>>& bases,
-                                             const std::vector<double>& multiplier);
+    void applyCurveAlgebraSpreadedYieldCurve(const ScenarioSimMarketParameters::CurveAlgebraData::Curve& a);
+    void applyCurveAlgebraCommodityPriceCurve(const ScenarioSimMarketParameters::CurveAlgebraData::Curve& a);
 
     /*! Given a yield curve spec ID, \p yieldSpecId, return the corresponding yield term structure
     from the \p market. If \p market is `nullptr`, then the yield term structure is taken from
@@ -179,6 +178,9 @@ protected:
 
     /*! add a single swap index to the market */
     void addSwapIndexToSsm(const std::string& indexName);
+
+    /*! helper method used in updateAsd() */
+    void setAsd(Size cacheCounter);
 
     const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> parameters_;
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator_;
@@ -214,6 +216,40 @@ protected:
     mutable QuantLib::ext::shared_ptr<Scenario> currentScenario_;
     QuantLib::ext::shared_ptr<Scenario> offsetScenario_;
     QuantLib::ext::shared_ptr<QuantExt::ScenarioInformationSetter> scenarioInformationSetter_;
+
+    // cache for asd writing
+    bool cachingAsd_ = true;
+    Date firstAsdDate_;
+    Size asdCacheCounter_ = 0;
+    struct AsdCacheData {
+        using RawData = std::vector<vector<vector<double>>*>;
+        std::vector<ext::shared_ptr<Index>> indices;
+        std::vector<std::vector<Date>> indexFixingDates;
+        std::vector<Handle<Quote>> fxSpots;
+        std::vector<RiskFactorKey> creditStateKeys;
+        std::vector<RiskFactorKey> survWeightKeys;
+        std::vector<RiskFactorKey> rrKeys;
+        std::vector<RawData> indexRawData;
+        std::vector<RawData> fxSpotRawData;
+        std::vector<RawData> creditStateRawData;
+        std::vector<RawData> survWeightRawData;
+        std::vector<RawData> rrRawData;
+    };
+    AsdCacheData asdCache_;
+
+private:
+
+    // A private struct to pass parameters from the ctor to helper methods.
+    struct BuildContext {
+        const QuantLib::ext::shared_ptr<ore::data::Market>& initMarket;
+        const std::string& configuration;
+        const ore::data::CurveConfigurations& curveConfigs;
+        const ore::data::TodaysMarketParameters& todaysMarketParams;
+        bool continueOnError;
+    };
+
+    void createBondFutureVol(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
 };
 } // namespace analytics
 } // namespace ore

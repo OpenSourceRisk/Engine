@@ -33,14 +33,17 @@ void CorrelationReport::calculate(const ext::shared_ptr<Report>& report) {
     hisScenGen_ = QuantLib::ext::make_shared<HistoricalScenarioGeneratorWithFilteredDates>(timePeriods(), hisScenGen_);
     
     ext::shared_ptr<Scenario> sc = hisScenGen_->next(hisScenGen_->baseScenario()->asof());
-    std::vector<RiskFactorKey> deltaKeys = sc->keys();
+    std::vector<RiskFactorKey> deltaKeys = hisScenGen_->baseScenario()->keys();
+
+    // Discrepancy between scenario risk factors and shift risk factors
+    bool supressError = true;
 
     ext::shared_ptr<NPVCube>cube;
     ext::shared_ptr<CovarianceCalculator> covCalculator;
     covCalculator = ext::make_shared<CovarianceCalculator>(covariancePeriod());
 
     sensiPnlCalculator_ = ext::make_shared<HistoricalSensiPnlCalculator>(hisScenGen_, nullptr);
-    sensiPnlCalculator_->populateSensiShifts(cube, deltaKeys, shiftCalc_);
+    sensiPnlCalculator_->populateSensiShifts(cube, deltaKeys, shiftCalc_, supressError);
     sensiPnlCalculator_->calculateSensiPnl({}, deltaKeys, cube, pnlCalculators_, covCalculator, {},
                                            false, false, false);
 
@@ -51,15 +54,13 @@ void CorrelationReport::calculate(const ext::shared_ptr<Report>& report) {
         correlationMatrix_ = covCalculator->correlation();
         DLOG("CorrelationMatric of size "<<correlationMatrix_.columns()<<"x"<<correlationMatrix_.rows());
     } else if (correlationMethod_ == "KendallRank") {
-        std::set<std::string> ids = cube->ids();
         std::vector<QuantLib::Date> d = cube->dates();
-        Size i = 0;
         int nbScenario = sensiPnlCalculator_->getScenarioNumber();
         QuantLib::Matrix mSensi(nbScenario, deltaKeys.size());
-        for (auto it = ids.begin(); it != ids.end(); it++, i++) {
+        for (Size i = 0; i < deltaKeys.size(); i++) {
+            std::string keyStr = ore::data::to_string(deltaKeys[i]);
             for (int j = 0; j < nbScenario; j++) {
-                QuantLib::Real cubeValue = cube->get(*it, d[0], j);
-                mSensi[j][i] = cubeValue;
+                mSensi[j][i] = cube->get(keyStr, d[0], j);
             }
         }
         correlationMatrix_ = corrMatrix.kendallCorrelation(mSensi);

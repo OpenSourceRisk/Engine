@@ -97,7 +97,7 @@ namespace data {
       "        Active = max(Active, KnockedIn) * (1 - KnockedOut);\n"
       "\n"
       "	       IF BarrierRebate != 0 THEN\n"
-      "	         rebate = (1 - Active) * PAY( LongShort * BarrierRebate, SettlementDate, SettlementDate, BarrierRebateCurrency );\n"
+      "	         rebate = (1 - Active) * LOGPAY( LongShort * BarrierRebate, SettlementDate, SettlementDate, BarrierRebateCurrency, 0, ExpectedFlow );\n"
       "	       END;\n"
       "\n"
       "	       TransatlanticActive = 1;\n"
@@ -133,13 +133,13 @@ namespace data {
       "          END;\n"
       "        END;\n"
       "\n"
-      "	       rebate = rebate + Active * (1 - TransatlanticActive) * PAY( TransatlanticBarrierRebate, SettlementDate, SettlementDate, TransatlanticBarrierRebateCurrency );\n"
+      "       rebate = rebate + Active * (1 - TransatlanticActive) * LOGPAY( TransatlanticBarrierRebate, SettlementDate, SettlementDate, TransatlanticBarrierRebateCurrency, 0, ExpectedFlow );\n"
       "\n"
       "        IF PayoffType == 0 AND SIZE(Underlyings) == 1 THEN\n"
-      "	         value = Active * TransatlanticActive * PAY( LongShort * Quantity * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency ) +\n"
+      "           value = Active * TransatlanticActive * LOGPAY( LongShort * Quantity * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
       "                  rebate;\n"
-      "	       ELSE\n"
-      "	         value = Active * TransatlanticActive * PAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency ) +\n"
+      "       ELSE"
+      "           value = Active * TransatlanticActive * LOGPAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
       "                  rebate;\n"
       "	       END;\n"
       "\n"
@@ -167,9 +167,9 @@ namespace data {
       "        NUMBER U, i, k, d, currentNotional, TransatlanticActive, IsKnockedIn, IsKnockedOut, levelIndex;\n"
       "\n"
       "        IF PayoffType == 0 AND SIZE(Underlyings) == 1 THEN\n"
-      "          V = PAY( LongShort * Quantity * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency );\n"
+      "          V = LOGPAY( LongShort * Quantity * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow );\n"
       "        ELSE\n"
-      "          V = PAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency );\n"
+      "          V = LOGPAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow );\n"
       "        END;\n"
       "\n"
       "        TransatlanticActive = 1;\n"
@@ -188,7 +188,7 @@ namespace data {
       "        END;\n"
       "\n"
       "        IF TransatlanticActive == 0 THEN\n"
-      "          V = PAY( LongShort * TransatlanticBarrierRebate, ExpiryDate, SettlementDate, TransatlanticBarrierRebateCurrency );\n"
+      "          V = LOGPAY( LongShort * TransatlanticBarrierRebate, ExpiryDate, SettlementDate, TransatlanticBarrierRebateCurrency, 0, ExpectedFlow );\n"
       "        END;\n"
       "\n"
       "        V_V = V;\n"
@@ -198,7 +198,7 @@ namespace data {
       "        V_KIKO = V * 0;\n"
       "        V_KOKI = V * 0;\n"
       "\n"
-      "        R = PAY( LongShort * BarrierRebate, ExpiryDate, SettlementDate, BarrierRebateCurrency);\n"
+      "        R = LOGPAY( LongShort * BarrierRebate, ExpiryDate, SettlementDate, BarrierRebateCurrency, 0, ExpectedFlow);\n"
       "        R_V = R;\n"
       "        R_NA = R;\n"
       "        R_KI = R * 0;\n"
@@ -313,6 +313,177 @@ namespace data {
       "          currentNotional = Amount;\n"
       "        END;";
 
+    static const std::string amcscript =
+      "        REQUIRE PayoffType == 0 OR PayoffType == 1;\n"
+      "        REQUIRE SIZE(Underlyings) == SIZE(TransatlanticBarrierType);\n"
+      "        REQUIRE SIZE(BarrierTypes) == SIZE(BarrierLevels) / SIZE(Underlyings);\n"
+      "        REQUIRE SIZE(BarrierTypes) == SIZE(BarrierRebates);\n"
+      "        REQUIRE SIZE(BarrierTypes) == SIZE(BarrierRebateCurrencies);\n"
+      "        REQUIRE SIZE(BarrierTypes) == SIZE(BarrierRebatePayTimes);\n"
+      "        REQUIRE SIZE(BarrierTypes) == SIZE(BarrierStrictComparison);\n"
+      "        REQUIRE ExpiryDate >= BarrierMonitoringDates[SIZE(BarrierMonitoringDates)];\n"
+      "\n"
+      "        NUMBER _AMC_NPV[SIZE(_AMC_SimDates)], rebatesAMC[SIZE(_AMC_SimDates)];\n"
+      "        NUMBER KnockedIn, KnockedOut, Active, rebate, TransatlanticActive;\n"
+      "        NUMBER KnockedInAtObsTime[SIZE(_AMC_SimDates)], KnockedOutAtObsTime[SIZE(_AMC_SimDates)];\n"
+      "        NUMBER Exercised, Triggered, TransatlanticTriggered;\n"
+      "        NUMBER rebateAfterKI, valueAfterKI;\n"
+
+      "        NUMBER U, i, k, d, s, j, simDateIdx, currentNotional, levelIndex;\n"
+      "\n"
+      "        simDateIdx = 1;\n"
+      "        FOR s IN (1, SIZE(MonitorAndSimDates), 1) DO\n"
+      "\n"
+      "          d = DATEINDEX(MonitorAndSimDates[s], BarrierMonitoringDates, EQ);\n"
+      "          IF d > 0 THEN\n"
+      "\n"
+      "            FOR i IN (1, SIZE(BarrierTypes), 1) DO\n"
+      "\n"
+      "              FOR k IN (1, SIZE(Underlyings), 1) DO\n"
+      "                U = Underlyings[k](BarrierMonitoringDates[d]);\n"
+      "\n"
+      "                levelIndex = ((k - 1) * SIZE(BarrierTypes)) + i;\n"           
+      "                  IF {BarrierStrictComparison[i] == 0 AND BarrierTypes[i] == 1 AND U <= BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 0 AND BarrierTypes[i] == 2 AND U >= BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 1 AND BarrierTypes[i] == 1 AND U < BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 1 AND BarrierTypes[i] == 2 AND U > BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 2 AND BarrierTypes[i] == 1 AND U <= BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 2 AND BarrierTypes[i] == 2 AND U >= BarrierLevels[levelIndex]} THEN\n"
+      "    	               IF KnockedOut == 0 THEN\n"
+      "                      KnockedIn = 1;\n"
+      "                      Triggered = 1;\n"
+      "  	               END;\n"
+      "                  END;\n"
+      "\n"  
+      "                  IF {BarrierStrictComparison[i] == 0 AND BarrierTypes[i] == 3 AND U < BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 0 AND BarrierTypes[i] == 4 AND U > BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 1 AND BarrierTypes[i] == 3 AND U < BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 1 AND BarrierTypes[i] == 4 AND U > BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 2 AND BarrierTypes[i] == 3 AND U <= BarrierLevels[levelIndex]} OR\n"
+      "                     {BarrierStrictComparison[i] == 2 AND BarrierTypes[i] == 4 AND U >= BarrierLevels[levelIndex]} THEN\n"
+      "                     IF KikoType == 1 OR { KikoType == 2 AND KnockedIn == 0 } OR { KikoType == 3 AND KnockedIn == 1 } THEN\n"
+      "                       IF KnockedOut == 0 THEN\n"
+      "                         IF BarrierRebatePayTimes[i] == 0 THEN\n"
+      "                           rebate = PAY( LongShort * BarrierRebates[i], BarrierMonitoringDates[d], BarrierMonitoringDates[d], BarrierRebateCurrencies[i] );\n"
+      "                         ELSE\n"
+      "                           rebate = PAY( LongShort * BarrierRebates[i], BarrierMonitoringDates[d], SettlementDate, BarrierRebateCurrencies[i] );\n"
+      "                         END;\n"
+      "\n"
+      "                         FOR j IN (1, SIZE(_AMC_SimDates), 1) DO\n"
+      "                           IF {BarrierRebatePayTimes[i] == 0 AND _AMC_SimDates[j] == BarrierMonitoringDates[d]} OR \n"
+      "                              {BarrierRebatePayTimes[i] == 1 AND _AMC_SimDates[j] >= BarrierMonitoringDates[d] AND _AMC_SimDates[j] <= SettlementDate} THEN\n"
+      "                             rebatesAMC[j] = rebate;\n"
+      "                           END;\n"
+      "                         END;\n"
+      "                       END;\n"
+      "                       KnockedOut = 1;\n"
+      "                       Triggered = 1;\n"
+      "                     END;\n"
+      "                  END;\n"
+      "\n"
+      "              END;\n"
+      "\n"
+      "            END;\n"
+      "\n"
+      "          END;\n"
+      "\n"          
+      "          IF {d == 0 OR _AMC_SimDates[simDateIdx] == BarrierMonitoringDates[d]} AND {MonitorAndSimDates[s] <= SettlementDate} THEN\n"
+      "            KnockedInAtObsTime[simDateIdx] = KnockedIn;\n"
+      "            KnockedOutAtObsTime[simDateIdx] = KnockedOut;\n"
+      "            simDateIdx = simDateIdx + 1;\n"
+      "          END;\n"
+      "\n"
+      "        END;\n"
+      "\n"
+      "        Active = 1;\n"
+      "        FOR i IN (1, SIZE(BarrierTypes),1) DO\n"
+      "          IF BarrierTypes[i] == 1 OR BarrierTypes[i] == 2 THEN\n"
+      "            Active = 0;\n"
+      "          END;\n"
+      "        END;\n"
+      "\n"
+      "        Active = max(Active, KnockedIn) * (1 - KnockedOut);\n"
+      "\n"
+      "	       IF BarrierRebate != 0 THEN\n"
+      "	         rebate = (1 - Active) * LOGPAY( LongShort * BarrierRebate, SettlementDate, SettlementDate, BarrierRebateCurrency, 0, ExpectedFlow );\n"
+      "          rebateAfterKI = KnockedOut * LOGPAY( LongShort * BarrierRebate, SettlementDate, SettlementDate, BarrierRebateCurrency, 0, ExpectedFlow );\n"
+      "	       END;\n"
+      "\n"
+      "	       TransatlanticActive = 1;\n"
+      "	       TransatlanticTriggered = 0;\n"
+      "        FOR k IN (1, SIZE(Underlyings), 1) DO\n"
+      "          REQUIRE TransatlanticBarrierType[k] >= 0  AND TransatlanticBarrierType[k] <= 4;\n"
+      "          IF {TransatlanticBarrierStrictComparison[k] == 0} THEN\n"
+      "            IF { TransatlanticBarrierType[k] == 1 AND Underlyings[k](ExpiryDate) >= TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 2 AND Underlyings[k](ExpiryDate) <= TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 3 AND Underlyings[k](ExpiryDate) < TransatlanticBarrierLevel[k] } OR\n"
+      "               { TransatlanticBarrierType[k] == 4 AND Underlyings[k](ExpiryDate) > TransatlanticBarrierLevel[k] } THEN\n"
+      "               TransatlanticActive = 0;\n"
+      "	             TransatlanticTriggered = 1;\n"
+      "            END;\n"
+      "          END;\n"
+      "          IF {TransatlanticBarrierStrictComparison[k] == 1} THEN\n"
+      "            IF { TransatlanticBarrierType[k] == 1 AND Underlyings[k](ExpiryDate) > TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 2 AND Underlyings[k](ExpiryDate) < TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 3 AND Underlyings[k](ExpiryDate) < TransatlanticBarrierLevel[k] } OR\n"
+      "               { TransatlanticBarrierType[k] == 4 AND Underlyings[k](ExpiryDate) > TransatlanticBarrierLevel[k] } THEN\n"
+      "               TransatlanticActive = 0;\n"
+      "	             TransatlanticTriggered = 1;\n"
+      "            END;\n"
+      "          END;\n"
+      "          IF {TransatlanticBarrierStrictComparison[k] == 2} THEN\n"
+      "            IF { TransatlanticBarrierType[k] == 1 AND Underlyings[k](ExpiryDate) >= TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 2 AND Underlyings[k](ExpiryDate) <= TransatlanticBarrierLevel[k]  } OR\n"
+      "               { TransatlanticBarrierType[k] == 3 AND Underlyings[k](ExpiryDate) <= TransatlanticBarrierLevel[k] } OR\n"
+      "               { TransatlanticBarrierType[k] == 4 AND Underlyings[k](ExpiryDate) >= TransatlanticBarrierLevel[k] } THEN\n"
+      "               TransatlanticActive = 0;\n"
+      "	             TransatlanticTriggered = 1;\n"
+      "            END;\n"
+      "          END;\n"
+      "        END;\n"
+      "\n"
+      "	       rebate = rebate + Active * (1 - TransatlanticActive) * LOGPAY( TransatlanticBarrierRebate, SettlementDate, SettlementDate, TransatlanticBarrierRebateCurrency, 0, ExpectedFlow );\n"
+      "        rebateAfterKI = rebateAfterKI + (1 - KnockedOut) * (1 - TransatlanticActive) * LOGPAY( TransatlanticBarrierRebate, SettlementDate, SettlementDate, TransatlanticBarrierRebateCurrency, 0, ExpectedFlow );\n"
+      "\n"
+      "        IF PayoffType == 0 AND SIZE(Underlyings) == 1 THEN\n"
+      "	         value = Active * TransatlanticActive * LOGPAY( LongShort * Quantity * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
+      "                  rebate;\n"
+      "          valueAfterKI = (1 - KnockedOut) * TransatlanticActive * Quantity *LOGPAY( LongShort  * max(0, PutCall * (Underlyings[1](ExpiryDate) - Strike)), ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
+      "                  rebateAfterKI;\n"
+      "	       ELSE\n"
+      "	         value = Active * TransatlanticActive * LOGPAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
+      "                  rebate;\n"
+      "          valueAfterKI = (1 - KnockedOut) * TransatlanticActive *  LOGPAY( LongShort * Amount, ExpiryDate, SettlementDate, PayCurrency, 0, ExpectedFlow ) +\n"
+      "                  rebateAfterKI;\n"
+      "	       END;\n"
+      "\n"
+      "        IF value > 0 THEN\n"
+      "          Exercised = 1;\n"
+      "        END;\n"
+      "\n"
+      "        IF PayoffType == 0 THEN\n"
+      "          currentNotional = Quantity * Strike;\n"
+      "        ELSE\n"
+      "          currentNotional = Amount;\n"
+      "        END;"
+      "\n"
+      "        FOR i IN (1, SIZE(_AMC_SimDates), 1) DO\n"
+      "          IF _AMC_SimDates[i] < SettlementDate THEN\n"
+      "            IF KnockedOutAtObsTime[i] == 1 THEN\n"
+      "              IF BarrierRebate != 0 THEN\n"
+      "                _AMC_NPV[i] = LOGPAY(LongShort * BarrierRebate, SettlementDate, SettlementDate, BarrierRebateCurrency, 0, ExpectedFlow);\n"
+      "              ELSE\n"
+      "                _AMC_NPV[i] = rebatesAMC[i];\n"
+      "              END;\n"
+      "            ELSE\n"
+      "              IF KnockedInAtObsTime[i] == 1 THEN\n"
+      "                _AMC_NPV[i]  = max(NPVMEM(valueAfterKI, _AMC_SimDates[i], SIZE(_AMC_SimDates) + i,  KnockedInAtObsTime[i] == 1 AND KnockedOutAtObsTime[i] == 0 ), 0);\n"
+      "              ELSE\n"
+      "                _AMC_NPV[i]  = max(NPVMEM(value, _AMC_SimDates[i], 2 * SIZE(_AMC_SimDates) + i,  KnockedInAtObsTime[i] == 0 AND KnockedOutAtObsTime[i] == 0 ), 0);\n"
+      "              END;\n"
+      "            END;\n"
+      "          END;\n"
+      "        END;\n";
 // clang-format on
 
 void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory) {
@@ -327,7 +498,7 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
                    "Only CashOrNothing payoff allowed for mulitple underlyings");
 
     std::string payoffType;
-    if (optionData_.payoffType() == "Vanilla" || optionData_.payoffType() == "AssetOrNothing")
+    if (optionData_.payoffType().empty() || optionData_.payoffType() == "Vanilla" || optionData_.payoffType() == "AssetOrNothing")
         payoffType = "0";
     else if (optionData_.payoffType() == "CashOrNothing")
         payoffType = "1";
@@ -440,7 +611,7 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
 
     QL_REQUIRE(optionData_.exerciseDates().size() == 1,
                "OptionData must contain exactly one ExerciseDate, got " << optionData_.exerciseDates().size());
-    events_.emplace_back("ExpiryDate", optionData_.exerciseDates().front());
+    std::string expiryDateStr = optionData_.exerciseDates().front();
 
     if (!settlementDate_.empty()) {
         QL_REQUIRE(
@@ -470,6 +641,23 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
                              ScheduleData(ScheduleRules(barrierMonitoringStartDate_, barrierMonitoringEndDate_, "1D",
                                                         getUnderlyingCalendar(factory).name(), "F", "F", "Forward")));
     }
+
+    // For European options, if the barrier monitoring schedule end date matches the exercise date
+    // and falls on a holiday, the schedule adjusts it via the term convention. We must adjust
+    // the ExpiryDate in the same way so that ExpiryDate >= last monitoring date holds.
+    if (!barrierMonitoringDates_.rules().empty()) {
+        const auto& rules = barrierMonitoringDates_.rules().front();
+        if (rules.endDate() == expiryDateStr) {
+            Calendar cal = parseCalendar(rules.calendar());
+            std::string termConvStr = rules.termConvention().empty() ? rules.convention() : rules.termConvention();
+            BusinessDayConvention termConv = parseBusinessDayConvention(termConvStr);
+            Date adjustedExpiry = cal.adjust(parseDate(expiryDateStr), termConv);
+            if (adjustedExpiry != parseDate(expiryDateStr)) {
+                expiryDateStr = ore::data::to_string(adjustedExpiry);
+            }
+        }
+    }
+    events_.emplace_back("ExpiryDate", expiryDateStr);
 
     std::vector<std::string> barrierTypes, barrierLevels, barrierRebates, barrierRebateCurrencies,
         barrierRebatePayTimes, barrierStrictComparison;
@@ -585,6 +773,11 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});
     script_["FD"] = ScriptedTradeScriptData(
         fdscript, "value", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {}, {},
+        {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});
+    script_["AMC"] = ScriptedTradeScriptData(
+        amcscript, "value", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {},
+        {ScriptedTradeScriptData::NewScheduleData("MonitorAndSimDates", "Join",
+                                                  {"_AMC_SimDates", "BarrierMonitoringDates"})},
         {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});
 
     // build trade

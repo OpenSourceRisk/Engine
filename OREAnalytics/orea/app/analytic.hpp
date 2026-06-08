@@ -25,28 +25,36 @@
 #include <ored/marketdata/todaysmarketparameters.hpp>
 #include <ored/marketdata/inmemoryloader.hpp>
 #include <ored/portfolio/nettingsetmanager.hpp>
-#include <ored/report/inmemoryreport.hpp>
 #include <ored/utilities/timer.hpp>
 
 #include <orea/aggregation/collateralaccount.hpp>
 #include <orea/aggregation/collatexposurehelper.hpp>
 #include <orea/aggregation/postprocess.hpp>
 #include <orea/cube/cubeinterpretation.hpp>
+#include <orea/cube/cube_io.hpp>
 #include <orea/engine/sensitivitycubestream.hpp>
 #include <orea/engine/parsensitivitycubestream.hpp>
 #include <orea/scenario/scenariosimmarketparameters.hpp>
 
-#include <orea/app/inputparameters.hpp>
 #include <orea/app/marketcalibrationreport.hpp>
+#include <orea/app/inputvariables.hpp>
 
-#include <boost/any.hpp>
+#include <ql/any.hpp>
 #include <iostream>
+
+namespace ore {
+namespace data {
+class CrossAssetModelData;
+class InMemoryReport;
+}; // namespace ore
+}; // namespace data
 
 namespace ore {
 namespace analytics {
 
+class InputParameters;
 class AnalyticsManager;
-
+class StressTestScenarioData;
 class Analytic {
 public:
     class Impl;
@@ -54,7 +62,7 @@ public:
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<ore::data::InMemoryReport>>>
         analytic_reports;
 
-    typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<NPVCube>>>
+    typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<NPVCubeWithMetaData>>>
         analytic_npvcubes;
 
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<AggregationScenarioData>>>
@@ -70,10 +78,10 @@ public:
         bool scenarioGeneratorConfigRequired = false;
         bool crossAssetModelConfigRequired = false;
         QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters> todaysMarketParams;
-        QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> simMarketParams;
-        QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensiScenarioData;
-        QuantLib::ext::shared_ptr<ore::analytics::ScenarioGeneratorData> scenarioGeneratorData;
-        QuantLib::ext::shared_ptr<ore::analytics::CrossAssetModelData> crossAssetModelData;
+        QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketParams;
+        QuantLib::ext::shared_ptr<SensitivityScenarioData> sensiScenarioData;
+        QuantLib::ext::shared_ptr<ScenarioGeneratorData> scenarioGeneratorData;
+        QuantLib::ext::shared_ptr<ore::data::CrossAssetModelData> crossAssetModelData;
         QuantLib::ext::shared_ptr<CurveConfigurations> curveConfig;
         QuantLib::ext::shared_ptr<ore::data::EngineData> engineData;
         QuantLib::Date asofDate;
@@ -113,7 +121,7 @@ public:
     virtual void buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                              const bool marketRequired = true);
     virtual void buildPortfolio(const bool emitStructuredError = true);
-    virtual void marketCalibration(const QuantLib::ext::shared_ptr<MarketCalibrationReportBase>& mcr = nullptr);
+    virtual void marketCalibration(const std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>& mcr = {});
     virtual void modifyPortfolio() {}
     virtual void replaceTrades() {}
     virtual void enrichIndexFixings(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio);
@@ -140,18 +148,12 @@ public:
     //! Analytic results
     analytic_reports reports();
     void addReport(const std::string& key, const std::string& subKey,
-        const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& report) {
-        reports_[key][subKey] = report;
-    }
-    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& getReport(const std::string& key, const std::string& subKey) {
-        auto it = reports_.find(key);
-        if (it != reports_.end()) {
-			auto it2 = it->second.find(subKey);
-			if (it2 != it->second.end())
-				return it2->second;
-		}
-        QL_FAIL("Could not find report for key " << key << " and subKey " << subKey);
-    }
+                   const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& report);
+    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& getReport(const std::string& key,
+                                                                          const std::string& subKey);
+    virtual void reset();
+    //! Release heavy internal state (e.g. scenarios, sim market) while keeping reports intact
+    void releaseMemory();
 
     analytic_npvcubes& npvCubes() { return npvCubes_; };
     analytic_mktcubes& mktCubes() { return mktCubes_; };
@@ -174,10 +176,24 @@ public:
     
     const Timer& getTimer();
     void startTimer(const std::string& key) { timer_.start(key); }
-    boost::optional<boost::timer::cpu_timer> stopTimer(const std::string& key, const bool returnTimer = false) {
+    QuantLib::ext::optional<boost::timer::cpu_timer> stopTimer(const std::string& key, const bool returnTimer = false) {
         return timer_.stop(key, returnTimer);
     }
     void addTimer(const std::string& key, const Timer& timer) { timer_.addTimer(key, timer); }
+
+    void setOffsetScenario(const QuantLib::ext::shared_ptr<Scenario>& offsetScenario,
+                           const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams);
+
+    const QuantLib::ext::shared_ptr<Scenario>& offsetScenario() const {
+        return offsetScenario_;
+    }
+
+    const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& offsetSimMarketParams() const {
+        return offsetSimMarketParams_ == nullptr ? configurations_.simMarketParams : offsetSimMarketParams_;
+    }
+
+    void applyOffsetScenario(bool continueOnError = true, bool useSpreadedTermStructures = true,
+                             bool overrideTenors = true);
 
 protected:
     std::unique_ptr<Impl> impl_;
@@ -207,6 +223,9 @@ protected:
 
     Timer timer_;
 
+    QuantLib::ext::shared_ptr<Scenario> offsetScenario_;
+    QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> offsetSimMarketParams_;
+
 private:
     bool analyticComplete_ = false;
 };
@@ -214,7 +233,9 @@ private:
 class Analytic::Impl {
 public:    
     Impl() {}
-    Impl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : inputs_(inputs) {}
+    Impl(const QuantLib::ext::shared_ptr<InputParameters>& inputs,
+         QuantLib::ext::shared_ptr<InputVariables> inputVars = nullptr)
+        : inputs_(inputs), inputVariables_(inputVars) {}
     virtual ~Impl(){}
     
     virtual void runAnalytic(
@@ -222,6 +243,14 @@ public:
         const std::set<std::string>& runTypes = {}) = 0;
     
     void initialise();
+    
+    virtual void reset() {
+        for (auto& a : dependentAnalytics_) {
+            a.second.first->reset();
+        }
+    }
+    //! Release heavy internal computation state while keeping reports intact
+    virtual void releaseMemory(){};
     const bool initialised() { return initialised_; };
     virtual void buildDependencies(){};
     virtual void buildConfigurations(){};
@@ -256,8 +285,14 @@ public:
     std::vector<QuantLib::ext::shared_ptr<Analytic>> allDependentAnalytics() const;
     virtual std::vector<QuantLib::Date> additionalMarketDates() const { return {}; }
 
+    QuantLib::ext::shared_ptr<InputVariables> inputVariables() { return inputVariables_; }
+    template <class T> QuantLib::ext::shared_ptr<T> inputVariablesAs() {
+		return QuantLib::ext::dynamic_pointer_cast<T>(inputVariables_);
+	}
+
 protected:
     QuantLib::ext::shared_ptr<InputParameters> inputs_;
+    QuantLib::ext::shared_ptr<InputVariables> inputVariables_;
 
     //! label for logging purposes primarily
     std::string label_;
@@ -271,6 +306,10 @@ private:
     bool initialised_ = false;
 };
 
+struct MarketDataVariables : public InputVariables {
+    void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+};
+
 /*! Market analytics
   Does not need a portfolio
   Builds the market
@@ -280,7 +319,7 @@ class MarketDataAnalyticImpl : public Analytic::Impl {
 public:
     static constexpr const char* LABEL = "MARKETDATA";
 
-    MarketDataAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs) {
+    MarketDataAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs, QuantLib::ext::make_shared<MarketDataVariables>()) {
         setLabel(LABEL);
     }
     void runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader, 

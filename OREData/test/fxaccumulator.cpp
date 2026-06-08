@@ -34,8 +34,8 @@
 #include <ored/portfolio/enginedata.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/portfolio.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <ql/time/date.hpp>
 #include <ql/pricingengines/blackformula.hpp>
@@ -50,7 +50,7 @@ using namespace QuantExt;
 using namespace QuantLib;
 using namespace boost::unit_test_framework;
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(FxAccumulatorTest)
 
@@ -72,8 +72,8 @@ BOOST_AUTO_TEST_CASE(testNPV) {
     todaysMarketParams->fromFile(TEST_INPUT_FILE("todaysmarket.xml"));
     auto curveConfigs = QuantLib::ext::make_shared<CurveConfigurations>();
     curveConfigs->fromFile(TEST_INPUT_FILE("curveconfig.xml"));
-    QuantLib::ext::shared_ptr<Loader> loader =
-        QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market.txt"), TEST_INPUT_FILE("fixings.txt"), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE("market.txt"), TEST_INPUT_FILE("fixings.txt"));
     QuantLib::ext::shared_ptr<TodaysMarket> market =
         QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, false);
 

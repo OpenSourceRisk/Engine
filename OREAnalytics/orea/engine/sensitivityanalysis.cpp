@@ -24,8 +24,10 @@
 #include <orea/engine/valuationengine.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/deltascenariofactory.hpp>
+#include <orea/simulation/fixingmanager.hpp>
 
 #include <ored/marketdata/todaysmarket.hpp>
+#include <ored/portfolio/cashflowutils.hpp>
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
@@ -42,6 +44,24 @@ using namespace ore::data;
 namespace ore {
 namespace analytics {
 
+namespace {
+    QuantLib::Period convertSensitivityCurvePillarToPeriod(
+        const QuantLib::Date& asof, const ScenarioCurvePillar& pillar, const RiskFactorKey& rfkey,
+        bool allowFutureExpiriesForRiskType, bool parConversionEnabled) {
+        if (auto p = std::get_if<QuantLib::Period>(&pillar))
+            return *p;
+        else if (auto b = std::get_if<IrFutureExpiryYearMonth>(&pillar)) {
+            QL_REQUIRE(allowFutureExpiriesForRiskType,
+                       "IR Future expiry curve pillars are not allowed for risk factor type " << rfkey.keytype);
+            QL_REQUIRE(parConversionEnabled,
+                       "par conversion needs to be enabled for IR future expiry tenors in curve shifts for key "
+                           << rfkey.keytype << " and curve " << rfkey.name);
+            return b->toPeriod(asof);
+        } else
+            QL_FAIL("unsupported pillar type for key " << rfkey.keytype << ": " << pillar);
+    }
+}
+
 SensitivityAnalysis::SensitivityAnalysis(
     const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
     const QuantLib::ext::shared_ptr<ore::data::Market>& market, const string& marketConfiguration,
@@ -51,13 +71,15 @@ SensitivityAnalysis::SensitivityAnalysis(
     const bool laxFxConversion, const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& curveConfigs,
     const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& todaysMarketParams,
     const bool nonShiftedBaseCurrencyConversion, const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
-    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, const bool continueOnError, bool dryRun)
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, const bool continueOnError, bool dryRun,
+    const bool useAtParCouponsTrades, const bool computeTheta, const Period thetaPeriod)
     : market_(market), marketConfiguration_(marketConfiguration), asof_(market ? market->asofDate() : Date()),
       simMarketData_(simMarketData), sensitivityData_(sensitivityData), recalibrateModels_(recalibrateModels),
       laxFxConversion_(laxFxConversion), curveConfigs_(curveConfigs), todaysMarketParams_(todaysMarketParams),
       overrideTenors_(false), nonShiftedBaseCurrencyConversion_(nonShiftedBaseCurrencyConversion),
       referenceData_(referenceData), iborFallbackConfig_(iborFallbackConfig), continueOnError_(continueOnError),
-      engineData_(engineData), portfolio_(portfolio), dryRun_(dryRun), useSingleThreadedEngine_(true) {}
+      engineData_(engineData), portfolio_(portfolio), dryRun_(dryRun), useSingleThreadedEngine_(true),
+      useAtParCouponsTrades_(useAtParCouponsTrades), computeTheta_(computeTheta), thetaPeriod_(thetaPeriod) {}
 
 SensitivityAnalysis::SensitivityAnalysis(
     const Size nThreads, const Date& asof, const QuantLib::ext::shared_ptr<ore::data::Loader>& loader,
@@ -70,14 +92,16 @@ SensitivityAnalysis::SensitivityAnalysis(
     const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& todaysMarketParams,
     const bool nonShiftedBaseCurrencyConversion, const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
     const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, const bool continueOnError, bool dryRun,
-    const std::string& context)
+    const std::string& context, const bool useAtParCouponsCurves, const bool useAtParCouponsTrades,
+    const bool computeTheta, const Period thetaPeriod)
     : marketConfiguration_(marketConfiguration), asof_(asof), simMarketData_(simMarketData),
       sensitivityData_(sensitivityData), recalibrateModels_(recalibrateModels), laxFxConversion_(laxFxConversion),
       curveConfigs_(curveConfigs), todaysMarketParams_(todaysMarketParams), overrideTenors_(false),
       nonShiftedBaseCurrencyConversion_(nonShiftedBaseCurrencyConversion), referenceData_(referenceData),
       iborFallbackConfig_(iborFallbackConfig), continueOnError_(continueOnError), engineData_(engineData),
       portfolio_(portfolio), dryRun_(dryRun), useSingleThreadedEngine_(false), nThreads_(nThreads), loader_(loader),
-      context_(context) {}
+      context_(context), useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades), 
+      computeTheta_(computeTheta), thetaPeriod_(thetaPeriod) {}
 
 namespace {
 std::vector<std::pair<QuantLib::ext::shared_ptr<Portfolio>, QuantLib::ext::shared_ptr<SensitivityScenarioGenerator>>>
@@ -105,6 +129,22 @@ splitPortfolioByScenarioGenerators(
 }
 } // namespace
 
+Real aggregateTradeFlow(const Date& d0, const Date& d1,
+            const std::vector<ore::data::TradeCashflowReportData>& cashflows,
+            const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+            const std::string& baseCurrency) {
+    Real flow = 0.0;
+    for (const auto& cf : cashflows) {
+        if (cf.payDate <= d0 || cf.payDate > d1)
+            continue;
+        Real fx = 1.0;
+        if (cf.currency != baseCurrency)
+            fx = market->fxRate(cf.currency + baseCurrency, configuration)->value();
+        flow += fx * cf.amount;
+    }
+    return flow;
+}
+
 void SensitivityAnalysis::generateSensitivities() {
 
     LOG("Sensitivity analysis started...");
@@ -118,6 +158,15 @@ void SensitivityAnalysis::generateSensitivities() {
     std::set<std::string> sensiTemplateIdsFromSensiConfig = getShiftSpecKeys(*sensitivityData_);
 
     // collect the sensi template ids that are relevant for the portfolio
+
+    // we need the portfolio to be built to access the trade sensi template ids
+    map<MarketContext, string> configurations;
+    configurations[MarketContext::pricing] = marketConfiguration_;
+    if (!portfolio_->isBuilt() && market_) {
+        auto factory = QuantLib::ext::make_shared<EngineFactory>(engineData_, market_, configurations, referenceData_,
+                                                                 iborFallbackConfig_);
+        portfolio_->build(factory, "sensi analysis", true, useAtParCouponsTrades_);
+    }
 
     std::set<std::string> sensiTemplateIdsFromPortfolio;
     for (auto const& [_, t] : portfolio_->trades())
@@ -152,7 +201,7 @@ void SensitivityAnalysis::generateSensitivities() {
                 sensitivityData_->useSpreadedTermStructures(), continueOnError_, overrideTenors_, iborFallbackConfig_);
         } else {
             simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, offsetSimMarketParams_, marketConfiguration_,
+                market_, offsetSimMarketParams_ == nullptr ? simMarketData_ : offsetSimMarketParams_, marketConfiguration_,
                 curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
                 todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
                 sensitivityData_->useSpreadedTermStructures(), continueOnError_, overrideTenors_, iborFallbackConfig_, true, offsetScenario_);
@@ -167,8 +216,6 @@ void SensitivityAnalysis::generateSensitivities() {
         }
         scenarioGenerator_ = scenarioGenerators.front();
 
-        map<MarketContext, string> configurations;
-        configurations[MarketContext::pricing] = marketConfiguration_;
         auto ed = QuantLib::ext::make_shared<EngineData>(*engineData_);
         ed->globalParameters()["RunType"] =
             std::string("Sensitivity") + (sensitivityData_->computeGamma() ? "DeltaGamma" : "Delta");
@@ -196,16 +243,68 @@ void SensitivityAnalysis::generateSensitivities() {
             auto factory =
                 QuantLib::ext::make_shared<EngineFactory>(ed, simMarket_, configurations, referenceData_, iborFallbackConfig_);
             pf->reset();
-            pf->build(factory, "sensi analysis");
+            pf->build(factory, "sensi analysis", true, useAtParCouponsTrades_);
             ValuationEngine engine(asof_, dg, simMarket_, factory->modelBuilders(), recalibrateModels_);
             for (auto const& i : this->progressIndicators())
                 engine.registerProgressIndicator(i);
             engine.buildCube(pf, cube, calculators, ValuationEngine::ErrorPolicy::RemoveAll, true, nullptr, nullptr, {},
                              dryRun_);
 
+            // Compute theta separately: build a new sim market at thetaDate, reprice, store in a map
+            std::map<std::string, Real> thetaMap;
+            if (computeTheta_) {
+                LOG("Computing theta for " << pf->size() << " trades, shifting eval date by "
+                                           << thetaPeriod_);
+                Date thetaDate = asof_ + thetaPeriod_; //Calendar??
+                // Shift evaluation date asof + 1D
+                Settings::instance().evaluationDate() = thetaDate;
+                // Create a new ScenarioSimMarket at thetaDate from the original market
+                auto thetaSimMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
+                    market_, simMarketData_, marketConfiguration_,
+                    curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
+                    todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(),
+                    continueOnError_, false /*useSpreadedTermStructures*/, false /*cacheSimData*/,
+                    false /*allowPartialScenarios*/, iborFallbackConfig_);
+                // Build the portfolio against the theta sim market
+                map<MarketContext, string> thetaConfigurations;
+                thetaConfigurations[MarketContext::pricing] = marketConfiguration_;
+                auto thetaFactory = QuantLib::ext::make_shared<EngineFactory>(
+                    ed, thetaSimMarket, thetaConfigurations, referenceData_, iborFallbackConfig_);
+                pf->reset();
+                pf->build(thetaFactory, "sensi theta", true, useAtParCouponsTrades_);
+                // Backfill fixings from asof_ to thetaDate (e.g. equity spots become historical fixings)
+                auto thetaFixingManager = QuantLib::ext::make_shared<FixingManager>(asof_);
+                thetaFixingManager->initialise(pf, thetaSimMarket, marketConfiguration_);
+                thetaFixingManager->update(thetaDate);
+                // Reprice each trade and compute theta
+                auto baseCcy = simMarketData_->baseCcy();
+                for (auto const& [id, trade] : pf->trades()) {
+                    auto cfData = trade->cashflows(baseCcy, thetaSimMarket, marketConfiguration_, false);
+                    Real periodFlow = aggregateTradeFlow(asof_, thetaDate, cfData, thetaSimMarket,
+                                                         marketConfiguration_, baseCcy);
+                    Real npv = trade->instrument()->NPV();
+                    Real fx = 1.0;
+                    if (trade->npvCurrency() != baseCcy) {
+                        auto ccyPair = trade->npvCurrency() + baseCcy;
+                        fx = thetaSimMarket->fxRate(ccyPair, marketConfiguration_)->value();
+                    }
+                    Size tradeIdx = cube->idsAndIndexes().at(id);
+                    Real baseNpv = cube->getT0(tradeIdx, 0);
+                    thetaMap[id] = npv * fx - baseNpv + periodFlow;
+                }
+                // Restore original fixings and reset evaluation date
+                thetaFixingManager->reset();
+                Settings::instance().evaluationDate() = asof_;
+                LOG("Theta computation completed");
+            }
+
             sensiCubes_.push_back(QuantLib::ext::make_shared<SensitivityCube>(cube, scenGen->scenarioDescriptions(),
                                                                       scenarioGenerator_->shiftSizes(),
                                                                       scenGen->shiftSizes(), scenGen->shiftSchemes()));
+            if (!thetaMap.empty()) {
+                sensiCubes_.back()->setThetaMap(thetaMap);
+                sensiCubes_.back()->setThetaPeriod(thetaPeriod_);
+            }
         }
     } else {
 
@@ -215,9 +314,9 @@ void SensitivityAnalysis::generateSensitivities() {
             "configuration '"
             << marketConfiguration_ << "'");
 
-        market_ =
-            QuantLib::ext::make_shared<ore::data::TodaysMarket>(asof_, todaysMarketParams_, loader_, curveConfigs_, true, true,
-                                                        false, referenceData_, false, iborFallbackConfig_, false);
+        market_ = QuantLib::ext::make_shared<ore::data::TodaysMarket>(
+            asof_, todaysMarketParams_, loader_, curveConfigs_, true, true, false, referenceData_, false,
+            iborFallbackConfig_, false, true, useAtParCouponsCurves_);
         if (offsetScenario_ == nullptr) {
             simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
                 market_, simMarketData_, marketConfiguration_,
@@ -226,7 +325,7 @@ void SensitivityAnalysis::generateSensitivities() {
                 sensitivityData_->useSpreadedTermStructures(), false, false, iborFallbackConfig_);
         } else {
             simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, offsetSimMarketParams_, marketConfiguration_,
+                market_, offsetSimMarketParams_ == nullptr ? simMarketData_ : offsetSimMarketParams_, marketConfiguration_,
                 curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
                 todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
                 sensitivityData_->useSpreadedTermStructures(), false, false, iborFallbackConfig_, true, offsetScenario_);
@@ -252,16 +351,16 @@ void SensitivityAnalysis::generateSensitivities() {
                 continue;
 
             MultiThreadedValuationEngine engine(
-                nThreads_, asof_, QuantLib::ext::make_shared<ore::analytics::DateGrid>(), scenGen->numScenarios(), loader_,
-                scenGen, ed, curveConfigs_, todaysMarketParams_, marketConfiguration_, simMarketData_,
+                nThreads_, asof_, QuantLib::ext::make_shared<ore::analytics::DateGrid>(), scenGen->numScenarios(),
+                loader_, scenGen, ed, curveConfigs_, todaysMarketParams_, marketConfiguration_, simMarketData_,
                 sensitivityData_->useSpreadedTermStructures(), false,
-                QuantLib::ext::make_shared<ore::analytics::ScenarioFilter>(), referenceData_, iborFallbackConfig_, true, true,
-                recalibrateModels_,
+                QuantLib::ext::make_shared<ore::analytics::ScenarioFilter>(), referenceData_, iborFallbackConfig_, true,
+                true, recalibrateModels_,
                 [](const QuantLib::Date& asof, const std::set<std::string>& ids, const std::vector<QuantLib::Date>&,
                    const QuantLib::Size samples) {
                     return QuantLib::ext::make_shared<ore::analytics::DoublePrecisionSensiCube>(ids, asof, samples);
                 },
-                {}, {}, context_, offsetScenario_);
+                {}, {}, context_, offsetScenario_, useAtParCouponsCurves_, useAtParCouponsTrades_);
             for (auto const& i : this->progressIndicators())
                 engine.registerProgressIndicator(i);
 
@@ -281,9 +380,61 @@ void SensitivityAnalysis::generateSensitivities() {
             }
             auto cube = QuantLib::ext::make_shared<JointNPVSensiCube>(miniCubes, pf->ids());
 
+            // Compute theta separately: build a new sim market at thetaDate, reprice, store in a map
+            std::map<std::string, Real> thetaMap;
+            if (computeTheta_) {
+                LOG("Computing theta for " << pf->size() << " trades, shifting eval date by "
+                                           << thetaPeriod_);
+                Date thetaDate = asof_ + thetaPeriod_;
+                // Shift evaluation date
+                Settings::instance().evaluationDate() = thetaDate;
+                // Create a new ScenarioSimMarket at thetaDate from the original market
+                auto thetaSimMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
+                    market_, simMarketData_, marketConfiguration_,
+                    curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
+                    todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(),
+                    continueOnError_, false /*useSpreadedTermStructures*/, false /*cacheSimData*/,
+                    false /*allowPartialScenarios*/, iborFallbackConfig_);
+                // Build the portfolio against the theta sim market
+                map<MarketContext, string> thetaConfigurations;
+                thetaConfigurations[MarketContext::pricing] = marketConfiguration_;
+                auto thetaFactory = QuantLib::ext::make_shared<EngineFactory>(
+                    ed, thetaSimMarket, thetaConfigurations, referenceData_, iborFallbackConfig_);
+                pf->reset();
+                pf->build(thetaFactory, "sensi theta", true, useAtParCouponsTrades_);
+                // Backfill fixings from asof_ to thetaDate (e.g. equity spots become historical fixings)
+                auto thetaFixingManager = QuantLib::ext::make_shared<FixingManager>(asof_);
+                thetaFixingManager->initialise(pf, thetaSimMarket, marketConfiguration_);
+                thetaFixingManager->update(thetaDate);
+                // Reprice each trade and compute theta
+                auto baseCcy = simMarketData_->baseCcy();
+                for (auto const& [id, trade] : pf->trades()) {
+                    auto cfData = trade->cashflows(baseCcy, thetaSimMarket, marketConfiguration_, false);
+                    Real periodFlow = aggregateTradeFlow(asof_, thetaDate, cfData, thetaSimMarket,
+                                                         marketConfiguration_, baseCcy);
+                    Real npv = trade->instrument()->NPV();
+                    Real fx = 1.0;
+                    if (trade->npvCurrency() != baseCcy) {
+                        auto ccyPair = trade->npvCurrency() + baseCcy;
+                        fx = thetaSimMarket->fxRate(ccyPair, marketConfiguration_)->value();
+                    }
+                    Size tradeIdx = cube->idsAndIndexes().at(id);
+                    Real baseNpv = cube->getT0(tradeIdx, 0);
+                    thetaMap[id] = npv * fx - baseNpv + periodFlow;
+                }
+                // Restore original fixings and reset evaluation date
+                thetaFixingManager->reset();
+                Settings::instance().evaluationDate() = asof_;
+                LOG("Theta computation completed");
+            }
+
             sensiCubes_.push_back(QuantLib::ext::make_shared<SensitivityCube>(cube, scenGen->scenarioDescriptions(),
                                                                       scenarioGenerator_->shiftSizes(),
                                                                       scenGen->shiftSizes(), scenGen->shiftSchemes()));
+            if (!thetaMap.empty()) {
+                sensiCubes_.back()->setThetaMap(thetaMap);
+                sensiCubes_.back()->setThetaPeriod(thetaPeriod_);
+            }
         }
     }
 
@@ -321,10 +472,12 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         string ccy = keylabel;
         auto itr = sensiParams.discountCurveShiftData().find(ccy);
         QL_REQUIRE(itr != sensiParams.discountCurveShiftData().end(), "shiftData not found for " << ccy);
-        shiftSize = itr->second->shiftSize;
+        auto& [name, shiftData] = *itr;
+        shiftSize = shiftData->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            QuantLib::Period p = convertSensitivityCurvePillarToPeriod(asof, shiftData->shiftTenors[keyIdx], key, true,
+                                                                       sensiParams.parConversion());
             Handle<YieldTermStructure> yts = simMarket->discountCurve(ccy, marketConfiguration);
             Time t = yts->dayCounter().yearFraction(asof, asof + p);
             Real zeroRate = yts->zeroRate(t, Continuous);
@@ -338,7 +491,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         shiftSize = itr->second->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            QuantLib::Period p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, true,
+                                                                       sensiParams.parConversion());
             Handle<YieldTermStructure> yts = simMarket->iborIndex(idx, marketConfiguration)->forwardingTermStructure();
             Time t = yts->dayCounter().yearFraction(asof, asof + p);
             Real zeroRate = yts->zeroRate(t, Continuous);
@@ -352,7 +506,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         shiftSize = itr->second->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, true,
+                                                            sensiParams.parConversion());
             Handle<YieldTermStructure> yts = simMarket->yieldCurve(yc, marketConfiguration);
             Time t = yts->dayCounter().yearFraction(asof, asof + p);
             Real zeroRate = yts->zeroRate(t, Continuous);
@@ -367,7 +522,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
 
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, false,
+                                                            sensiParams.parConversion());
             Handle<YieldTermStructure> ts = simMarket->equityDividendCurve(eq, marketConfiguration);
             Time t = ts->dayCounter().yearFraction(asof, asof + p);
             Real zeroRate = ts->zeroRate(t, Continuous);
@@ -488,7 +644,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         shiftSize = itr->second->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, false,
+                                                           sensiParams.parConversion());
             Handle<DefaultProbabilityTermStructure> ts = simMarket->defaultCurve(name, marketConfiguration)->curve();
             Time t = ts->dayCounter().yearFraction(asof, asof + p);
             Real prob = ts->survivalProbability(t);
@@ -520,7 +677,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         shiftSize = itr->second->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = itr->second->shiftTenors[keyIdx];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, false,
+                                                           sensiParams.parConversion());
             Handle<ZeroInflationTermStructure> yts =
                 simMarket->zeroInflationIndex(idx, marketConfiguration)->zeroInflationTermStructure();
             Time t = yts->dayCounter().yearFraction(asof, asof + p);
@@ -535,7 +693,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         shiftSize = itr->second->shiftSize;
         if (itr->second->shiftType == ShiftType::Relative) {
             Size keyIdx = key.index;
-            Period p = sensiParams.yoyInflationCurveShiftData().at(idx)->shiftTenors[keyIdx];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, itr->second->shiftTenors[keyIdx], key, false,
+                                                           sensiParams.parConversion());
             Handle<YoYInflationTermStructure> yts =
                 simMarket->yoyInflationIndex(idx, marketConfiguration)->yoyInflationTermStructure();
             Time t = yts->dayCounter().yearFraction(asof, asof + p);
@@ -587,7 +746,8 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
         QL_REQUIRE(it != sensiParams.commodityCurveShiftData().end(), "shiftData not found for " << keylabel);
         shiftSize = it->second->shiftSize;
         if (it->second->shiftType == ShiftType::Relative) {
-            Period p = it->second->shiftTenors[key.index];
+            auto p = convertSensitivityCurvePillarToPeriod(asof, it->second->shiftTenors[key.index], key, false,
+                                                            sensiParams.parConversion());
             Handle<PriceTermStructure> priceCurve = simMarket->commodityPriceCurve(keylabel, marketConfiguration);
             Time t = priceCurve->dayCounter().yearFraction(asof, asof + p);
             shiftMult = priceCurve->price(t);

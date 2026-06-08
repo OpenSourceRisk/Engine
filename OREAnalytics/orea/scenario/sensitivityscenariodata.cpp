@@ -22,6 +22,7 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
+#include <ored/configuration/conventions.hpp>
 
 using ore::data::parseBool;
 using ore::data::to_string;
@@ -32,6 +33,31 @@ using namespace QuantLib;
 
 namespace ore {
 namespace analytics {
+
+namespace {
+
+void updateFutureExpiries(ore::analytics::SensitivityScenarioData::CurveShiftParData& data, const std::string& curveName) {
+    for (size_t i = 0; i < data.shiftTenors.size(); ++i) {
+        if (auto p = std::get_if<IrFutureExpiryYearMonth>(&data.shiftTenors[i])) {
+            QL_REQUIRE(data.shiftTenors.size() == data.parInstruments.size(),
+                       "number of shift tenors and par instruments must be the same for curve " << curveName);
+            auto it = data.parInstrumentConventions.find(data.parInstruments[i]);
+            QL_REQUIRE(it != data.parInstrumentConventions.end(),
+                       "par instrument " << data.parInstruments[i]
+                                         << " not found in par instrument conventions for curve " << curveName);
+            string conventionName = it->second;
+            auto [found, convention] = ore::data::InstrumentConventions::instance().conventions()->get(
+                conventionName, ore::data::Convention::Type::Future);
+            QL_REQUIRE(found, "convention " << conventionName << " not found for par instrument "
+                                            << data.parInstruments[i] << " for curve " << curveName);
+            auto irFutureConvention = QuantLib::ext::dynamic_pointer_cast<ore::data::FutureConvention>(convention);
+            p->setConvention(irFutureConvention);
+        }
+    }
+    return;
+}
+
+} // namespace
 
 using RFType = RiskFactorKey::KeyType;
 using ShiftData = SensitivityScenarioData::ShiftData;
@@ -106,7 +132,8 @@ void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data) 
 
 void SensitivityScenarioData::curveShiftDataFromXML(XMLNode* child, CurveShiftData& data) {
     shiftDataFromXML(child, data);
-    data.shiftTenors = XMLUtils::getChildrenValuesAsPeriods(child, "ShiftTenors", true);
+    data.shiftTenors = ore::data::parseListOfValues<ScenarioCurvePillar>(
+        XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
 }
 
 void SensitivityScenarioData::volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes) {
@@ -192,6 +219,8 @@ const ShiftData& SensitivityScenarioData::shiftData(const RiskFactorKey::KeyType
         return *securityShiftData().at(name);
     case RFType::Correlation:
         return *correlationShiftData().at(name);
+    case RFType::BondFutureVolatility:
+        return *bondFutureVolShiftData().at(name);
     default:
         QL_FAIL("Cannot return shift data for key type: " << keyType);
     }
@@ -520,6 +549,17 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
         }
     }
 
+    DLOG("Get bond future volatility sensitivity parameters.");
+    if (XMLNode* bfvNode = XMLUtils::getChildNode(node, "BondFutureVolatilities")) {
+        for (XMLNode* child = XMLUtils::getChildNode(bfvNode, "BondFutureVolatility"); child;
+            child = XMLUtils::getNextSibling(child)) {
+            string name = XMLUtils::getAttribute(child, "name");
+            auto data = ext::make_shared<VolShiftData>();
+            volShiftDataFromXML(child, *data);
+            bondFutureVolShiftData_[name] = data;
+        }
+    }
+
     XMLNode* CGF = XMLUtils::getChildNode(node, "CrossGammaFilter");
     if (CGF) {
         DLOG("Get cross gamma parameters");
@@ -555,6 +595,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
             string ccy = XMLUtils::getAttribute(child, "ccy");
             CurveShiftParData data(*discountCurveShiftData_.find(ccy)->second);
             parDataFromXML(child, data);
+            updateFutureExpiries(data, ccy);
             discountCurveShiftData_[ccy] = QuantLib::ext::make_shared<CurveShiftParData>(data);
         }
     }
@@ -567,6 +608,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
             string index = XMLUtils::getAttribute(child, "index");
             CurveShiftParData data(*indexCurveShiftData_.find(index)->second);
             parDataFromXML(child, data);
+            updateFutureExpiries(data, index);
             indexCurveShiftData_[index] = QuantLib::ext::make_shared<CurveShiftParData>(data);
         }
     }
@@ -580,6 +622,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
             string curveType = XMLUtils::getChildValue(child, "CurveType", false);
             CurveShiftParData data(*yieldCurveShiftData_.find(curveName)->second);
             parDataFromXML(child, data);
+            updateFutureExpiries(data, curveName);
             yieldCurveShiftData_[curveName] = QuantLib::ext::make_shared<CurveShiftParData>(data);
         }
     }
@@ -918,6 +961,16 @@ XMLNode* SensitivityScenarioData::toXML(XMLDocument& doc) const {
         }
     }
 
+    if (!bondFutureVolShiftData_.empty()) {
+        DLOG("toXML for BondFutureVolatilities");
+        XMLNode* parent = XMLUtils::addChild(doc, root, "BondFutureVolatilities");
+        for (const auto& kv : bondFutureVolShiftData_) {
+            XMLNode* node = XMLUtils::addChild(doc, parent, "BondFutureVolatility");
+            XMLUtils::addAttribute(doc, node, "name", kv.first);
+            volShiftDataToXML(doc, node, *kv.second);
+        }
+    }
+
     if (!crossGammaFilter_.empty()) {
         DLOG("toXML for CrossGammaFilter");
         XMLNode* parent = XMLUtils::addChild(doc, root, "CrossGammaFilter");
@@ -927,6 +980,7 @@ XMLNode* SensitivityScenarioData::toXML(XMLDocument& doc) const {
     }
 
     XMLUtils::addChild(doc, root, "ComputeGamma", computeGamma_);
+
     XMLUtils::addChild(doc, root, "UseSpreadedTermStructures", useSpreadedTermStructures_);
 
     // If not par, no more to do
@@ -1153,6 +1207,8 @@ std::set<std::string> getShiftSpecKeys(const SensitivityScenarioData& d) {
     for (auto const& [_, v] : d.correlationShiftData())
         extractKeysFromShiftData(*v, pids);
     for (auto const& [_, v] : d.securityShiftData())
+        extractKeysFromShiftData(*v, pids);
+    for (auto const& [_, v] : d.bondFutureVolShiftData())
         extractKeysFromShiftData(*v, pids);
     return pids;
 }

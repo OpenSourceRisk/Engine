@@ -38,15 +38,15 @@
 #include <ored/portfolio/fxtouchoption.hpp>
 #include <ored/portfolio/portfolio.hpp>
 #include <ored/portfolio/tradefactory.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 using namespace QuantLib;
 using namespace boost::unit_test_framework;
 using namespace std;
 using namespace ore::data;
 
-BOOST_FIXTURE_TEST_SUITE(OREPlusEquityFXTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREPlusEquityFXTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CompositeWrapperTest)
 
@@ -65,9 +65,10 @@ struct CommonVars {
           conventions(XMLDocument(TEST_INPUT_FILE("conventions.xml")).toString()),
           todaysMarketConfig(XMLDocument(TEST_INPUT_FILE("todaysmarket.xml")).toString()),
           pricingEngineConfig(XMLDocument(TEST_INPUT_FILE("pricingengine.xml")).toString()),
-          curveConfig(XMLDocument(TEST_INPUT_FILE("curveconfig.xml")).toString()),
-          loader(QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market.csv"), TEST_INPUT_FILE("fixings.csv"), "")) {
-
+          curveConfig(XMLDocument(TEST_INPUT_FILE("curveconfig.xml")).toString()) {
+        auto csvLoader = QuantLib::ext::make_shared<CSVLoader>();
+        csvLoader->fromFiles(TEST_INPUT_FILE("market.csv"), TEST_INPUT_FILE("fixings.csv"));
+        loader = csvLoader;
         Settings::instance().evaluationDate() = asof;
     }
 

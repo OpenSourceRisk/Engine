@@ -43,11 +43,12 @@ using namespace QuantExt;
 
 BlackScholesCG::BlackScholesCG(const ModelCG::Type type, const Size paths, const std::string& currency,
                                const Handle<YieldTermStructure>& curve, const std::string& index,
-                               const std::string& indexCurrency, const Handle<BlackScholesModelWrapper>& model,
-                               const std::set<Date>& simulationDates, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
+                               const std::string& indexCurrency, const std::set<Date>& simulationDates,
+                               const Size timeStepsPerYear, const std::set<Date>& addDates,
+                               const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
                                const std::string& calibration, const std::vector<Real>& calibrationStrikes)
-    : BlackScholesCG(type, paths, {currency}, {curve}, {}, {}, {}, {index}, {indexCurrency}, model, {}, simulationDates,
-                     iborFallbackConfig, calibration, {{index, calibrationStrikes}}) {}
+    : BlackScholesCG(type, paths, {currency}, {curve}, {}, {}, {}, {index}, {indexCurrency}, {}, simulationDates,
+                     timeStepsPerYear, addDates, iborFallbackConfig, calibration, {{index, calibrationStrikes}}) {}
 
 BlackScholesCG::BlackScholesCG(
     const ModelCG::Type type, const Size paths, const std::vector<std::string>& currencies,
@@ -55,31 +56,27 @@ BlackScholesCG::BlackScholesCG(
     const std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<InterestRateIndex>>>& irIndices,
     const std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<ZeroInflationIndex>>>& infIndices,
     const std::vector<std::string>& indices, const std::vector<std::string>& indexCurrencies,
-    const Handle<BlackScholesModelWrapper>& model,
     const std::map<std::pair<std::string, std::string>, Handle<QuantExt::CorrelationTermStructure>>& correlations,
-    const std::set<Date>& simulationDates, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-    const std::string& calibration, const std::map<std::string, std::vector<Real>>& calibrationStrikes)
+    const std::set<Date>& simulationDates, const Size timeStepsPerYear, const std::set<Date>& addDates,
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, const std::string& calibration,
+    const std::map<std::string, std::vector<Real>>& calibrationStrikes)
     : ModelCGImpl(type, curves.at(0)->dayCounter(), paths, currencies, irIndices, infIndices, indices, indexCurrencies,
                   simulationDates, iborFallbackConfig),
-      curves_(curves), fxSpots_(fxSpots), model_(model), correlations_(correlations), calibration_(calibration),
+      curves_(curves), fxSpots_(fxSpots), correlations_(correlations),
+      timeStepsPerYear_(timeStepsPerYear), addDates_(addDates), calibration_(calibration),
       calibrationStrikes_(calibrationStrikes) {
 
     QL_REQUIRE(type == ModelCG::Type::MC, "BlackScholesCG: FD is not yet supported as a model type");
 
     // check inputs
 
-    QL_REQUIRE(!model_.empty(), "model is empty");
-    QL_REQUIRE(!curves_.empty(), "no curves given");
-    QL_REQUIRE(currencies_.size() == curves_.size(), "number of currencies (" << currencies_.size()
-                                                                              << ") does not match number of curves ("
-                                                                              << curves_.size() << ")");
+    QL_REQUIRE(!curves_.empty(), "BlackScholesCG: no curves given");
+    QL_REQUIRE(currencies_.size() == curves_.size(), "BlackScholesCG: number of currencies ("
+                                                         << currencies_.size() << ") does not match number of curves ("
+                                                         << curves_.size() << ")");
     QL_REQUIRE(currencies_.size() == fxSpots_.size() + 1,
-               "number of currencies (" << currencies_.size() << ") does not match number of fx spots ("
-                                        << fxSpots_.size() << ") + 1");
-
-    QL_REQUIRE(indices_.size() == model_->processes().size(),
-               "mismatch of processes size (" << model_->processes().size() << ") and number of indices ("
-                                              << indices_.size() << ")");
+               "BlackScholesCG: number of currencies (" << currencies_.size() << ") does not match number of fx spots ("
+                                                        << fxSpots_.size() << ") + 1");
 
     // register with observables
 
@@ -88,8 +85,22 @@ BlackScholesCG::BlackScholesCG(
     for (auto const& o : correlations_)
         registerWith(o.second);
 
-    registerWith(model_);
+    // populate eff sim dates and time grid
 
+    setupDatesAndTimes();
+
+    // populate volTimesStrikes, and curve times
+
+    volTimesStrikes_.clear();
+    curveTimes_.clear();
+
+    volTimesStrikes_.resize(indices_.size());
+    curveTimes_.insert(timeGrid_.begin() + 1, timeGrid_.end());
+    for (auto const& d : addDates_) {
+        if (d > curves_.front()->referenceDate()) {
+            curveTimes_.insert(curves_.front()->timeFromReference(d));
+        }
+    }
 } // BlackScholesBase ctor
 
 namespace {
@@ -100,7 +111,7 @@ struct SqrtCovCalculator : public QuantLib::LazyObject {
         const std::vector<IndexInfo>& indices, const std::vector<std::string>& indexCurrencies,
         const std::map<std::pair<std::string, std::string>, Handle<QuantExt::CorrelationTermStructure>>& correlations,
         const std::set<Date>& effectiveSimulationDates, const TimeGrid& timeGrid,
-        const std::vector<Size>& positionInTimeGrid, const Handle<BlackScholesModelWrapper>& model,
+        const std::vector<Size>& positionInTimeGrid, const Handle<AssetModelWrapper>& model,
         const std::vector<Real>& calibrationStrikes)
         : indices_(indices), indexCurrencies_(indexCurrencies), correlations_(correlations),
           effectiveSimulationDates_(effectiveSimulationDates), timeGrid_(timeGrid),
@@ -182,11 +193,13 @@ struct SqrtCovCalculator : public QuantLib::LazyObject {
             while (tidx <= positionInTimeGrid_[i]) {
                 Array d_variance(indices_.size());
                 for (Size j = 0; j < indices_.size(); ++j) {
-                    Real tmp = model_->processes()[j]->blackVolatility()->blackVariance(
+                    Real tmp = model_->generalizedBlackScholesProcesses()[j]->blackVolatility()->blackVariance(
                         timeGrid_[tidx],
                         calibrationStrikes_[j] == Null<Real>()
-                            ? atmForward(model_->processes()[j]->x0(), model_->processes()[j]->riskFreeRate(),
-                                         model_->processes()[j]->dividendYield(), timeGrid_[tidx])
+                            ? atmForward(model_->generalizedBlackScholesProcesses()[j]->x0(),
+                                         model_->generalizedBlackScholesProcesses()[j]->riskFreeRate(),
+                                         model_->generalizedBlackScholesProcesses()[j]->dividendYield(),
+                                         timeGrid_[tidx])
                             : calibrationStrikes_[j]);
                     d_variance[j] = std::max(tmp - variance[j], 1E-20);
                     variance[j] = tmp;
@@ -266,7 +279,7 @@ struct SqrtCovCalculator : public QuantLib::LazyObject {
     const std::set<Date>& effectiveSimulationDates_;
     const TimeGrid& timeGrid_;
     const std::vector<Size>& positionInTimeGrid_;
-    const Handle<BlackScholesModelWrapper>& model_;
+    const Handle<AssetModelWrapper>& model_;
 
     // inputs that we need to copy
     const std::vector<Real> calibrationStrikes_;
@@ -275,6 +288,19 @@ struct SqrtCovCalculator : public QuantLib::LazyObject {
 
 } // namespace
 
+void BlackScholesCG::setModel(const Handle<AssetModelWrapper>& model) {
+    unregisterWith(model_);
+    model_ = model;
+    registerWith(model_);
+}
+
+void BlackScholesCG::setupDatesAndTimes() const {
+    Date referenceDate = curves_.front()->referenceDate();
+    effectiveSimulationDates_ = std::set<Date>(simulationDates_.lower_bound(referenceDate), simulationDates_.end());
+    effectiveSimulationDates_.insert(referenceDate);
+    timeGrid_ = buildTimeGrid(referenceDate, curves_.front()->dayCounter(), simulationDates_, timeStepsPerYear_);
+}
+
 const Date& BlackScholesCG::referenceDate() const {
     calculate();
     return referenceDate_;
@@ -282,9 +308,18 @@ const Date& BlackScholesCG::referenceDate() const {
 
 void BlackScholesCG::performCalculations() const {
 
+    QL_REQUIRE(!model_.empty(), "BlackScholesCG: model is empty");
+    QL_REQUIRE(indices_.size() == model_->processes().size(),
+               "BlackScholesCG: mismatch of processes size (" << model_->processes().size()
+                                                              << ") and number of indices (" << indices_.size() << ")");
+
     // needed for base class performCalculations()
 
     referenceDate_ = curves_.front()->referenceDate();
+
+    // set up time grid
+
+    setupDatesAndTimes();
 
     // update cg version if necessary (eval date changed)
 
@@ -326,22 +361,22 @@ void BlackScholesCG::performCalculations() const {
     // init underlying path where we map a date to a randomvariable representing the path values
 
     for (auto const& d : effectiveSimulationDates_) {
-        underlyingPaths_[d] = std::vector<std::size_t>(model_->processes().size(), ComputationGraph::nan);
+        underlyingPaths_[d] =
+            std::vector<std::size_t>(model_->generalizedBlackScholesProcesses().size(), ComputationGraph::nan);
     }
 
     // determine calibration strikes
 
-    std::vector<Real> calibrationStrikes;
     if (calibration_ == "ATM") {
-        calibrationStrikes.resize(indices_.size(), Null<Real>());
+        effectiveCalibrationStrikes_.resize(indices_.size(), Null<Real>());
     } else if (calibration_ == "Deal") {
         for (Size i = 0; i < indices_.size(); ++i) {
             auto f = calibrationStrikes_.find(indices_[i].name());
             if (f != calibrationStrikes_.end() && !f->second.empty()) {
-                calibrationStrikes.push_back(f->second[0]);
+                effectiveCalibrationStrikes_.push_back(f->second[0]);
                 TLOG("calibration strike for index '" << indices_[i] << "' is " << f->second[0]);
             } else {
-                calibrationStrikes.push_back(Null<Real>());
+                effectiveCalibrationStrikes_.push_back(Null<Real>());
                 TLOG("calibration strike for index '" << indices_[i] << "' is ATMF");
             }
         }
@@ -352,9 +387,9 @@ void BlackScholesCG::performCalculations() const {
     // generate computation graph of underlying paths dependend on the drift and sqrtCov between simulation
     // dates, which we treat as model parameters
 
-    auto sqrtCovCalc = QuantLib::ext::make_shared<SqrtCovCalculator>(indices_, indexCurrencies_, correlations_,
-                                                                     effectiveSimulationDates_, timeGrid_,
-                                                                     positionInTimeGrid_, model_, calibrationStrikes);
+    auto sqrtCovCalc = QuantLib::ext::make_shared<SqrtCovCalculator>(
+        indices_, indexCurrencies_, correlations_, effectiveSimulationDates_, timeGrid_, positionInTimeGrid_, model_,
+        effectiveCalibrationStrikes_);
 
     std::vector<std::vector<std::size_t>> drift(effectiveSimulationDates_.size() - 1,
                                                 std::vector<std::size_t>(indices_.size(), ComputationGraph::nan));
@@ -403,7 +438,7 @@ void BlackScholesCG::performCalculations() const {
     for (Size i = 0; i < effectiveSimulationDates_.size() - 1; ++i) {
         Date d = *(++date);
         for (Size j = 0; j < indices_.size(); ++j) {
-            auto p = model_->processes().at(j);
+            auto p = model_->generalizedBlackScholesProcesses().at(j);
             std::string id = std::to_string(j) + "_" + ore::data::to_string(d);
             std::size_t div =
                 addModelParameter(ModelCG::ModelParameter(ModelCG::ModelParameter::Type::div, {}, {}, d, {}, {}, j),
@@ -437,7 +472,7 @@ void BlackScholesCG::performCalculations() const {
 
     std::vector<std::size_t> logState(indices_.size());
     for (Size j = 0; j < indices_.size(); ++j) {
-        auto p = model_->processes().at(j);
+        auto p = model_->generalizedBlackScholesProcesses().at(j);
         logState[j] =
             addModelParameter(ModelCG::ModelParameter(ModelCG::ModelParameter::Type::logX0, {}, {}, {}, {}, {}, j),
                               [p] { return std::log(p->x0()); });
@@ -463,20 +498,22 @@ void BlackScholesCG::performCalculations() const {
             c.second->correlation(0.0);
     }
 
-    for (Size i = 0; i < calibrationStrikes.size(); ++i) {
+    for (Size i = 0; i < effectiveCalibrationStrikes_.size(); ++i) {
         additionalResults_["BlackScholes.CalibrationStrike_" + indices_[i].name()] =
-            (calibrationStrikes[i] == Null<Real>() ? "ATMF" : std::to_string(calibrationStrikes[i]));
+            (effectiveCalibrationStrikes_[i] == Null<Real>() ? "ATMF"
+                                                             : std::to_string(effectiveCalibrationStrikes_[i]));
     }
 
     for (Size i = 0; i < indices_.size(); ++i) {
         Size timeStep = 0;
         for (auto const& d : effectiveSimulationDates_) {
             Real t = timeGrid_[positionInTimeGrid_[timeStep]];
-            Real forward = atmForward(model_->processes()[i]->x0(), model_->processes()[i]->riskFreeRate(),
-                                      model_->processes()[i]->dividendYield(), t);
+            Real forward = atmForward(model_->generalizedBlackScholesProcesses()[i]->x0(),
+                                      model_->generalizedBlackScholesProcesses()[i]->riskFreeRate(),
+                                      model_->generalizedBlackScholesProcesses()[i]->dividendYield(), t);
             if (timeStep > 0) {
-                Real volatility = model_->processes()[i]->blackVolatility()->blackVol(
-                    t, calibrationStrikes[i] == Null<Real>() ? forward : calibrationStrikes[i]);
+                Real volatility = model_->generalizedBlackScholesProcesses()[i]->blackVolatility()->blackVol(
+                    t, effectiveCalibrationStrikes_[i] == Null<Real>() ? forward : effectiveCalibrationStrikes_[i]);
                 additionalResults_["BlackScholes.Volatility_" + indices_[i].name() + "_" + ore::data::to_string(d)] =
                     volatility;
             }
@@ -676,7 +713,7 @@ std::size_t BlackScholesCG::getIndexValue(const Size indexNo, const Date& d, con
     auto res = underlyingPaths_.at(d).at(indexNo);
     // compute forwarding factor
     if (effFwd != Null<Date>()) {
-        auto p = model_->processes().at(indexNo);
+        auto p = model_->generalizedBlackScholesProcesses().at(indexNo);
         std::size_t div_d = addModelParameter(
             ModelCG::ModelParameter(ModelCG::ModelParameter::Type::div, {}, {}, d, {}, {}, {}, indexNo),
             [p, d]() { return p->dividendYield()->discount(d); });

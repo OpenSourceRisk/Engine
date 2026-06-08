@@ -57,7 +57,7 @@ map<Date, Real> JyImpliedYoYInflationTermStructure::yoyRates(const vector<Date>&
     // Will need a YoY index below in the helpers.
     QL_DEPRECATED_DISABLE_WARNING
     QuantLib::ext::shared_ptr<YoYInflationIndex> index =
-        QuantLib::ext::make_shared<YoYInflationIndexWrapper>(model_->infjy(index_)->inflationIndex(), indexIsInterpolated());
+        QuantLib::ext::make_shared<YoYInflationIndexWrapper>(model_->infjy(index_)->inflationIndex(), false);
     QL_DEPRECATED_ENABLE_WARNING
     for (const auto& maturity : dts) {
 
@@ -143,21 +143,23 @@ map<Date, Real> JyImpliedYoYInflationTermStructure::yoyRates(const vector<Date>&
     for (const auto& kv : yyiisRates) {
         Handle<Quote> yyiisQuote(QuantLib::ext::make_shared<SimpleQuote>(kv.second));
         helpers.push_back(QuantLib::ext::make_shared<YearOnYearInflationSwapHelper>(
-            yyiisQuote, observationLag(), kv.first, calendar(), Unadjusted, dayCounter(), index, yts));
+            yyiisQuote, observationLag(), referenceDate_, kv.first, calendar(), Unadjusted, dayCounter(), index,
+            QuantLib::CPI::AsIndex, yts));
     }
 
     // Create a YoY curve from the helpers
     // Use Linear here in line with what is in scenariosimmarket and todaysmarket but should probably be more generic.
     auto lag = obsLag == -1 * Days ? observationLag() : obsLag;
     auto baseRate = helpers.front()->quote()->value();
-    QL_DEPRECATED_DISABLE_WARNING
+    auto baseDate = inflationPeriod(referenceDate_- lag, frequency()).first;
     auto yoyCurve = QuantLib::ext::make_shared<PiecewiseYoYInflationCurve<Linear>>(
-        referenceDate_, calendar(), dayCounter(), lag, frequency(), indexIsInterpolated(), baseRate, helpers, 1e-12);
-    QL_DEPRECATED_ENABLE_WARNING
+        referenceDate_, baseDate, baseRate, lag, frequency(), dayCounter(), helpers);
     // Read the necessary YoY rates from the bootstrapped YoY inflation curve
     map<Date, Real> result;
     for (const auto& maturity : dts) {
+        QL_DEPRECATED_DISABLE_WARNING
         result[maturity] = yoyCurve->yoyRate(maturity, yoyCurve->observationLag());
+        QL_DEPRECATED_ENABLE_WARNING
     }
 
     return result;

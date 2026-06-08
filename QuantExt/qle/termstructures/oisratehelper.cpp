@@ -31,13 +31,15 @@ OISRateHelper::OISRateHelper(Natural settlementDays, const Period& swapTenor, co
                              bool endOfMonth, Frequency paymentFrequency, BusinessDayConvention fixedConvention,
                              BusinessDayConvention paymentAdjustment, DateGeneration::Rule rule,
                              const Handle<YieldTermStructure>& discountingCurve, const bool discountCurveGiven,
-                             bool telescopicValueDates, Pillar::Choice pillar, Date customPillarDate)
+                             bool telescopicValueDates, Pillar::Choice pillar, Date customPillarDate,
+                             const Calendar& paymentCalendar, Natural rateCutoff)
     : RelativeDateRateHelper(fixedRate), settlementDays_(settlementDays), swapTenor_(swapTenor),
       overnightIndex_(overnightIndex), onIndexGiven_(onIndexGiven), fixedDayCounter_(fixedDayCounter),
       fixedCalendar_(fixedCalendar), paymentLag_(paymentLag), endOfMonth_(endOfMonth),
       paymentFrequency_(paymentFrequency), fixedConvention_(fixedConvention), paymentAdjustment_(paymentAdjustment),
-      rule_(rule), discountHandle_(discountingCurve), discountCurveGiven_(discountCurveGiven),
-      telescopicValueDates_(telescopicValueDates), pillarChoice_(pillar) {
+      rule_(rule), paymentCalendar_(paymentCalendar), discountHandle_(discountingCurve),
+      discountCurveGiven_(discountCurveGiven), telescopicValueDates_(telescopicValueDates), pillarChoice_(pillar),
+      rateCutoff_(rateCutoff) {
 
     pillarDate_ = customPillarDate;
 
@@ -56,22 +58,22 @@ OISRateHelper::OISRateHelper(Natural settlementDays, const Period& swapTenor, co
 
 void OISRateHelper::initializeDates() {
 
-    Calendar paymentCalendar_ = overnightIndex_->fixingCalendar();
+    Calendar paymentCalendar = paymentCalendar_.empty() ? overnightIndex_->fixingCalendar() : paymentCalendar_;
 
-    swap_ = MakeOIS(swapTenor_, overnightIndex_, 0.0)
+    swap_ = MakeOIS(swapTenor_, overnightIndex_, quote().empty() || !quote()->isValid() ? 0.0 : quote()->value())
                 .withSettlementDays(settlementDays_)
                 .withFixedLegDayCount(fixedDayCounter_)
                 .withEndOfMonth(endOfMonth_)
                 .withPaymentFrequency(paymentFrequency_)
                 .withRule(rule_)
-                .withPaymentCalendar(paymentCalendar_)
+                .withPaymentCalendar(paymentCalendar)
                 .withPaymentAdjustment(paymentAdjustment_)
                 .withPaymentLag(paymentLag_)
                 .withDiscountingTermStructure(discountRelinkableHandle_)
-                .withTelescopicValueDates(telescopicValueDates_);
-    // TODO: patch QL?
-    //.withFixedAccrualConvention(fixedConvention_)
-    //..withFixedCalendar(fixedCalendar_)
+                .withTelescopicValueDates(telescopicValueDates_)
+                .withFixedLegCalendar(fixedCalendar_)
+                .withFixedLegConvention(fixedConvention_)
+                .withLockoutDays(rateCutoff_);
 
     earliestDate_ = swap_->startDate();
     maturityDate_ = swap_->maturityDate();
@@ -85,6 +87,9 @@ void OISRateHelper::initializeDates() {
         break;
     case Pillar::LastRelevantDate:
         pillarDate_ = latestRelevantDate_;
+        break;
+    case Pillar::StartDate:
+        pillarDate_ = earliestDate_;
         break;
     case Pillar::CustomDate:
         // pillarDate_ already assigned at construction time
@@ -144,12 +149,13 @@ DatedOISRateHelper::DatedOISRateHelper(const Date& startDate, const Date& endDat
                                        BusinessDayConvention fixedConvention, BusinessDayConvention paymentAdjustment,
                                        DateGeneration::Rule rule, const Handle<YieldTermStructure>& discountingCurve,
                                        const bool discountCurveGiven, bool telescopicValueDates, Pillar::Choice pillar,
-                                       Date customPillarDate)
+                                       Date customPillarDate, const Calendar& paymentCalendar, Natural rateCutoff)
     : RateHelper(fixedRate), overnightIndex_(overnightIndex), onIndexGiven_(onIndexGiven),
       fixedDayCounter_(fixedDayCounter), fixedCalendar_(fixedCalendar), paymentLag_(paymentLag),
       paymentFrequency_(paymentFrequency), fixedConvention_(fixedConvention), paymentAdjustment_(paymentAdjustment),
-      rule_(rule), discountHandle_(discountingCurve), discountCurveGiven_(discountCurveGiven),
-      telescopicValueDates_(telescopicValueDates), pillarChoice_(pillar) {
+      rule_(rule), paymentCalendar_(paymentCalendar), discountHandle_(discountingCurve),
+      discountCurveGiven_(discountCurveGiven), telescopicValueDates_(telescopicValueDates), pillarChoice_(pillar),
+      rateCutoff_(rateCutoff) {
 
     pillarDate_ = customPillarDate;
 
@@ -164,20 +170,22 @@ DatedOISRateHelper::DatedOISRateHelper(const Date& startDate, const Date& endDat
     registerWith(overnightIndex_);
     registerWith(discountHandle_);
 
-    swap_ = MakeOIS(Period(), overnightIndex_, 0.0)
+    Calendar paymentCal = paymentCalendar_.empty() ? overnightIndex_->fixingCalendar() : paymentCalendar_;
+
+    swap_ = MakeOIS(Period(), overnightIndex_, quote().empty() || !quote()->isValid() ? 0.0 : quote()->value())
                 .withEffectiveDate(startDate)
                 .withTerminationDate(endDate)
                 .withFixedLegDayCount(fixedDayCounter_)
                 .withPaymentFrequency(paymentFrequency_)
                 .withRule(rule_)
-                // TODO: patch QL
-                //.withFixedAccrualConvention(fixedConvention_)
-                // .withFixedCalendar(fixedCalendar_)
-                .withPaymentCalendar(overnightIndex_->fixingCalendar())
+                .withFixedLegConvention(fixedConvention_)
+                .withFixedLegCalendar(fixedCalendar_)
+                .withPaymentCalendar(paymentCal)
                 .withPaymentAdjustment(paymentAdjustment_)
                 .withPaymentLag(paymentLag_)
                 .withDiscountingTermStructure(termStructureHandle_)
-                .withTelescopicValueDates(telescopicValueDates_);
+                .withTelescopicValueDates(telescopicValueDates_)
+                .withLockoutDays(rateCutoff_);
 
     earliestDate_ = swap_->startDate();
     maturityDate_ = swap_->maturityDate();
@@ -191,6 +199,9 @@ DatedOISRateHelper::DatedOISRateHelper(const Date& startDate, const Date& endDat
         break;
     case Pillar::LastRelevantDate:
         pillarDate_ = latestRelevantDate_;
+        break;
+    case Pillar::StartDate:
+        pillarDate_ = earliestDate_;
         break;
     case Pillar::CustomDate:
         // pillarDate_ already assigned at construction time

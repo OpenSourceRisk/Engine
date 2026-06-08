@@ -4,7 +4,7 @@
 
 The configuration of various term structures required to price a portfolio is covered in a single configuration file
 which we will label {\tt curveconfig.xml} in the following though the file name can be chosen by the user. This
-configuration determines the composition of 
+configuration determines the composition of
 \begin{itemize}
 \item Yield curves % done
 \item Default curves % done
@@ -19,6 +19,7 @@ configuration determines the composition of
 \item Security spreads and recovery rates % done
 \item Base correlation curves % done
 \item Correlation termstructures % done
+\item Bond future volatility structures % done
 \end{itemize}
 
 This file also contains other market objects such as FXSpots, Security Spreads and Security Rates which are necessary
@@ -36,7 +37,7 @@ Listing \ref{lst:swaptionvol_configuration} shows an example of a Swaption volat
 \begin{longlisting}
 %\hrule\medskip
 \begin{minted}[fontsize=\footnotesize]{xml}
-<SwaptionVolatilities>    
+<SwaptionVolatilities>
   <SwaptionVolatility>
     <CurveId>EUR_SW_N</CurveId>
     <CurveDescription>EUR normal swaption volatilities</CurveDescription>
@@ -97,16 +98,16 @@ Listing \ref{lst:swaptionvol_configuration} shows an example of a Swaption volat
 \label{lst:swaptionvol_configuration}
 \end{longlisting}
 
-The meaning of each of the elements in Listing \ref{lst:swaptionvol_configuration} is given below. 
+The meaning of each of the elements in Listing \ref{lst:swaptionvol_configuration} is given below.
 %If an element is labelled as 'Optional', then it may be excluded or included and left blank.
 
 \begin{itemize}
 \item CurveId: Unique identifier of the swaption volatility structure
 \item CurveDescription [Optional]: A description of the volatility structure, may be left blank.
 \item Dimension: Distinguishes at-the-money matrices and full volatility cubes. \\ Allowable values: {\tt ATM, Smile}
-\item VolatilityType: Specifies the type of market volatility inputs. \\ 
+\item VolatilityType: Specifies the type of market volatility inputs. \\
 Allowable values: {\tt Normal, Lognormal, ShiftedLognormal} \\
-In the case of {\tt ShiftedLognormal}, a matrix of shifts (by option and swap tenor) has to be provided in the market data input. 
+In the case of {\tt ShiftedLognormal}, a matrix of shifts (by option and swap tenor) has to be provided in the market data input.
 \item Interpolation: Optional. Possible values: Linear, Hagan2002Lognormal, Hagan2002Normal, Hagan2002NormalZeroBeta,
   Antonov2015FreeBoundaryNormal, KienitzLawsonSwaynePde, FlochKennedy\footnote{FlochKennedy shows unstable results and
   is considered experimental. More work is needed.}. If not given, defaults to Linear.
@@ -132,7 +133,7 @@ In the case of {\tt ShiftedLognormal}, a matrix of shifts (by option and swap te
   \item OptionTenors: Option expiry in period form
   \item SwapTenors: Underlying Swap term in period form
   \item ShortSwapIndexBase: Swap index (ORE naming convention, e.g. EUR-CMS-1Y) used to compute ATM strikes for tenors up to and including the tenor given in the index (1Y in this example)
-  \item SwapIndexBase: Swap index used to compute ATM strikes for tenors longer than the one defined by the short index 
+  \item SwapIndexBase: Swap index used to compute ATM strikes for tenors longer than the one defined by the short index
   \end{itemize}
 \item Smile section specification, this part is required when Dimension is set to {\tt Smile}, otherwise it can be omitted:
   \begin{itemize}
@@ -159,7 +160,7 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>EURUSD</CurveId>
     <CurveDescription />
-    <Dimension>ATM</Dimension> 
+    <Dimension>ATM</Dimension>
     <Expiries>1M,3M,6M,1Y,2Y,3Y,10Y</Expiries>
     <FXSpotID>FX/EUR/USD</FXSpotID>
     <FXForeignCurveID>Yield/EUR/EUR-IN-USD</FXForeignCurveID>
@@ -178,8 +179,8 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>USDJPY</CurveId>
     <CurveDescription />
-    <Dimension>Smile</Dimension> 
-    <SmileType>VannaVolga</SmileType> 
+    <Dimension>Smile</Dimension>
+    <SmileType>VannaVolga</SmileType>
     <SmileInterpolation>VannaVolga2</SmileInterpolation>
     <Expiries>1M,3M,6M,1Y,2Y,3Y,10Y</Expiries>
     <SmileDelta>25</SmileDelta>
@@ -200,8 +201,8 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>USDJPY</CurveId>
     <CurveDescription />
-    <Dimension>Smile</Dimension> 
-    <SmileType>Delta</SmileType> 
+    <Dimension>Smile</Dimension>
+    <SmileType>Delta</SmileType>
     <SmileInterpolation>Linear</SmileInterpolation>
     <Expiries>1M,3M,6M,1Y,2Y,3Y,10Y</Expiries>
     <Deltas>10P,20P,30P,40P,ATM,40C,30C,20C,10C</Deltas>
@@ -223,8 +224,8 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>USDJPY</CurveId>
     <CurveDescription />
-    <Dimension>Smile</Dimension> 
-    <SmileType>BFRR</SmileType> 
+    <Dimension>Smile</Dimension>
+    <SmileType>BFRR</SmileType>
     <SmileInterpolation>Cubic</SmileInterpolation>
     <TimeInterpolation>V2T</TimeInterpolation>
     <TimeWeighting>USD-JPY-FXOPTION-TIMEWEIGHTING</TimeWeighting>
@@ -248,8 +249,8 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>USDJPY</CurveId>
     <CurveDescription />
-    <Dimension>Smile</Dimension> 
-    <SmileType>Absolute</SmileType> 
+    <Dimension>Smile</Dimension>
+    <SmileType>Absolute</SmileType>
     <SmileInterpolation>Cubic</SmileInterpolation>
     <Expiries>1M,3M,6M,1Y,2Y,3Y,10Y</Expiries>
     <FXSpotID>FX/USD/JPY</FXSpotID>
@@ -269,7 +270,7 @@ Listings \ref{lst:fxoptionvol_configuration_atm}, \ref{lst:fxoptionvol_configura
   <FXVolatility>
     <CurveId>EURJPY</CurveId>
     <CurveDescription />
-    <Dimension>ATMTriangulated</Dimension> 
+    <Dimension>ATMTriangulated</Dimension>
     <FXSpotID>FX/EUR/JPY</FXSpotID>
     <DayCounter>A365</DayCounter>
     <Calendar>US,JP</Calendar>
@@ -301,6 +302,9 @@ The meaning of each of the elements in Listings \ref{lst:fxoptionvol_configurati
   above.
 \item {\tt Linear} or {\tt Cubic} in case of SmileType {\tt Delta} or {\tt BFRR} with default {\tt Linear} for SmileType
   Delta and {\tt Cubic} for SmileType BFRR and Absolute if left blank
+\item An SVI model variant name (e.g.\ {\tt Mingone2022EssviGJ}) in case of SmileType {\tt Delta}, {\tt BFRR}, or
+  {\tt Absolute}, to fit a parametric SVI surface. When an SVI variant is selected the intermediate delta/BFRR surface
+  uses {\tt Linear} interpolation. See the SVI model documentation for supported variant names.
 \end{itemize}
 \item TimeInterpolation [Optional]: specifies whether time interpolation is done in volatility ({\tt V}, default) or
   variance ({\tt V2T})
@@ -316,7 +320,7 @@ The meaning of each of the elements in Listings \ref{lst:fxoptionvol_configurati
 \item SmileDelta [Optional]: Strike grid for SmileType {\tt VannaVolga} and {\tt BFRR}, defaults to 25 for VannaVolga
   resp. 10,25 for BFRR \\ Allowable values: a list of integers, see example in Listing
   \ref{lst:fxoptionvol_configuration_smile_bfrr}
-\item FXSpotID: ORE representation of the relevant FX spot quote in the form FX/CCY1/CCY2 
+\item FXSpotID: ORE representation of the relevant FX spot quote in the form FX/CCY1/CCY2
 \item FXForeignCurveID [Optional]: Yield curve, in ORE format Yield/CCY/ID, used as foreign yield curve in smile curves,
   may be omitted for ATM curves.
 \item FXDomesticCurveID [Optional]: Yield curve, in ORE format Yield/CCY/ID, used as domestic yield curve in smile
@@ -332,9 +336,9 @@ The meaning of each of the elements in Listings \ref{lst:fxoptionvol_configurati
   data input. See \ref{sss:fx_option_conv} for more details.
 \item BaseVolatility1: For `ATMTriangulated' this denotes one of the surfaces we want to triangulate from
 \item BaseVolatility2: For `ATMTriangulated' this denotes one of the surfaces we want to triangulate from
-\item SmileExtrapolation [Optional]: Applicable only in case of SmileType Delta. Indicates the extrapolation in the 
-smile direction. The allowable values are None, UseInterpolator (or Linear) and Flat. Both Flat and None give flat 
-extrapolation. UseInterpolator indicates that the configured interpolation should be continued in the strike 
+\item SmileExtrapolation [Optional]: Applicable only in case of SmileType Delta. Indicates the extrapolation in the
+smile direction. The allowable values are None, UseInterpolator (or Linear) and Flat. Both Flat and None give flat
+extrapolation. UseInterpolator indicates that the configured interpolation should be continued in the strike
 direction in order to extrapolate. Default if not provided value is Flat.
 
 \end{itemize}
@@ -353,7 +357,7 @@ Listing \ref{lst:eqcurve_configuration} shows the configuration of equity forwar
     <Currency>USD</Currency>
     <ForecastingCurve>EUR1D</ForecastingCurve>
     <!-- DividendYield, ForwardPrice, OptionPremium, NoDividends, ForwardDividendPrice -->
-    <Type>DividendYield</Type> 
+    <Type>DividendYield</Type>
     <!-- Optional node, only used when Type is OptionPremium -->
     <ExerciseStyle>American</ExerciseStyle>
     <!-- Spot quote from the market data file -->
@@ -380,14 +384,14 @@ Listing \ref{lst:eqcurve_configuration} shows the configuration of equity forwar
   </EquityCurve>
   <EquityCurve>
     ...
-  </EquityCurve> 
+  </EquityCurve>
   </EquityCurves>
 \end{minted}
 \caption{Equity curve configuration}
 \label{lst:eqcurve_configuration}
 \end{longlisting}
 
-The meaning of each of the elements is given below. 
+The meaning of each of the elements is given below.
 
 \begin{itemize}
 \item CurveId: Unique identifier of the equity curve structure.
@@ -405,9 +409,9 @@ The meaning of each of the elements is given below.
 \item Extrapolation [Optional]: Boolean flag indicating whether extrapolation in the forward price is allowed. Defaults to {\tt False}.
 \end{itemize}
 
-The equity curves here consists of a spot equity price, as well as a set of either forward prices or else dividend 
+The equity curves here consists of a spot equity price, as well as a set of either forward prices or else dividend
 yields. If the index is a dividend futures index then curve type should be entered as ForwardDividendPrice. In this case the curve will be built from forward prices as normal, but excluded from the SIMM calculations as required by the SIMM methodology.
-Upon construction, ORE stores internally an equity spot price quote, a forecasting curve and a dividend yield 
+Upon construction, ORE stores internally an equity spot price quote, a forecasting curve and a dividend yield
 term structure, which are then used together for projection of forward prices.
 
 \subsubsection{Equity Volatility Structures}
@@ -507,10 +511,10 @@ The volatility strike surface configuration layout is given in Listing \ref{lst:
 \lstinline!Expiries!: comma separated list of expiry tenors and or expiry dates. A single wildcard character, \lstinline!*!, can be used here also to indicate that all expiries found in the market data for this equity volatility configuration should be used when building the equity volatility surface.
 
 \item
-\lstinline!TimeInterpolation!: interpolation in the option expiry direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed here but the value must agree with the value for \lstinline!StrikeInterpolation!.
+\lstinline!TimeInterpolation!: interpolation in the option expiry direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed, or both may be set to the same SVI model variant name (see below) to fit a parametric SVI surface instead of piecewise interpolation. The value must always agree with the value for \lstinline!StrikeInterpolation!.
 
 \item
-\lstinline!StrikeInterpolation!: interpolation in the strike direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed here but the value must agree with the value for \lstinline!TimeInterpolation!.
+\lstinline!StrikeInterpolation!: interpolation in the strike direction. Allowable values mirror those for \lstinline!TimeInterpolation!: \lstinline!Linear!, \lstinline!Cubic!, or an SVI model variant name. The value must agree with the value for \lstinline!TimeInterpolation!. When both fields are set to an SVI variant (e.g.\ \lstinline!CorbettaEtAl2019Essvi!), the surface is fitted using SVI parametric volatility. Supported SVI variant names: \lstinline!Gatheral2004SviRaw!, \lstinline!Gatheral2004SviNatural!, \lstinline!Gatheral2004SviJw!, \lstinline!Gatheral2012SsviHeston!, \lstinline!Gatheral2012SsviPowerLaw!, \lstinline!CorbettaEtAl2019Essvi!, \lstinline!HendriksMartini2017EssviFirstPowerLaw!, \lstinline!HendriksMartini2017EssviSecondPowerLaw!, \lstinline!Mingone2022EssviGJ!, \lstinline!Mingone2022EssviMM!.
 
 \item
 \lstinline!Extrapolation!: boolean value. If \lstinline!true!, extrapolation is allowed. If \lstinline!false!, extrapolation is not allowed.
@@ -605,7 +609,7 @@ see \ref{md:equity_option_iv} for details of the market data.
 \end{longlisting}
 
 Finally, the volatility proxy surface configuration layout is given in Listing \ref{lst:eqoptionvol_proxy}. This allows us to use any other surface as a proxy, in cases where there is no option data for a given equity. We provide a name in the \lstinline!EquityVolatilityCurve! field, which must match the \lstinline!CurveId! of another configuration.  \lstinline!FXVolatilityCurve! and \lstinline!CorrelationCurve! must be provided if the currency of the proxy surface is different to that of current surface, that can be omitted otherwise. The proxy surface looks up the volatility in the reference surface based on moneyness.
- 
+
 \begin{longlisting}
 %\hrule\medskip
 \begin{minted}[fontsize=\footnotesize]{xml}
@@ -778,7 +782,7 @@ floor price surface.
           <!-- QuoteType 'Volatility' requires <Strikes>: -->
           <!-- <Strikes>-0.02,-0.01,-0.005,0.00,0.01,0.015,0.02,0.025,0.03</Strikes> -->
           <!-- QuoteType 'Price' requires <CapStrikes> and/or <FloorStrikes>: -->
-          <CapStrikes/> 
+          <CapStrikes/>
           <FloorStrikes>-0.02,-0.01,-0.005,0.00,0.01,0.015,0.02,0.025,0.03</FloorStrikes>
           <Index>EUHICPXT</Index>
           <IndexCurve>Inflation/EUHICPXT/EUHICPXT_ZC_Swaps</IndexCurve>
@@ -793,20 +797,20 @@ floor price surface.
 \end{longlisting}
 
 \begin{itemize}
-\item {\tt Type}: The type of the surface, {\tt ZC} for zero coupon, {\tt YY} for year on year. 
-\item {\tt QuoteType}: The type of the quotes used to build the surface, {\tt Volatility} for volatility quotes, {\tt Price} for bootstrap from option premia. 
-\item {\tt VolatilityType}: If QuoteType is {\tt Volatility}, this specifies whether the input is {\tt Normal}, {\tt Lognormal} or {\tt ShiftedLognormal}. 
-\item {\tt Extrapolation}: Boolean to indicate whether the surface should allow extrapolation. 
+\item {\tt Type}: The type of the surface, {\tt ZC} for zero coupon, {\tt YY} for year on year.
+\item {\tt QuoteType}: The type of the quotes used to build the surface, {\tt Volatility} for volatility quotes, {\tt Price} for bootstrap from option premia.
+\item {\tt VolatilityType}: If QuoteType is {\tt Volatility}, this specifies whether the input is {\tt Normal}, {\tt Lognormal} or {\tt ShiftedLognormal}.
+\item {\tt Extrapolation}: Boolean to indicate whether the surface should allow extrapolation.
 \item {\tt DayCounter}: The term structure's day counter
-\item {\tt Calendar}: The term structure's calendar 
+\item {\tt Calendar}: The term structure's calendar
 \item {\tt BusinessDayConvention}: The term structure's business day convention
 \item {\tt Tenors:} The maturities for which cap and floor prices are quoted
 \item {\tt Strikes}: In the case of QuoteType {\tt Volatility}, the strikes for which floor prices are quoted (may, and will usually, overlap with the cap
-  strike region); neither CapStrikes nor FloorStrikes are expected in this case. 
+  strike region); neither CapStrikes nor FloorStrikes are expected in this case.
 \item {\tt CapStrikes}: The strikes for which cap prices are quoted (may, and will usually, overlap with the floor
   strike region); if the QuoteType above is {\tt Price}, either CapStrikes or FloorStrikes or both are required.
 \item {\tt FloorStrikes}: The strikes for which floor prices are quoted (may and will usually) overlap with the cap
-  strike region); if the QuoteType above is {\tt Price}, either CapStrikes or FloorStrikes or both are required. 
+  strike region); if the QuoteType above is {\tt Price}, either CapStrikes or FloorStrikes or both are required.
 \item {\tt Index}: The underlying zero inflation index.
 \item {\tt IndexCurve}: The curve id of the index's projection curve used to determine the ATM levels for the surface.
 \item {\tt IndexInterpolated}: Flag indicating whether the index should be interpolating.
@@ -914,8 +918,31 @@ If only one expiry is provided in the list, there is only one quote and a consta
 \label{lst:cdsvol_curve_config_alt}
 \end{longlisting}
 
-Thirdly, the volatility surface configuration layout is given in Listing \ref{lst:cdsvol_surface_config}. The nodes have the following meanings and supported values:
+Thirdly, the volatility surface configuration layout is given in Listing \ref{lst:cdsvol_surface_config}. 
+The nodes have the following meanings and supported values:
 \begin{itemize}
+
+\item
+\lstinline!QuoteType! [Optional]: If not provided, it defaults to \lstinline!ImpliedVolatility!.
+The only other allowed value is \lstinline!Premium!.
+If \lstinline!ImpliedVolatility! is specified, the quotes used to build the surface are expected to be 
+implied lognormal volatility quotes starting with \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/!. These quotes are 
+discussed further below.
+
+If \lstinline!Premium! is specified, the quotes used to build the surface are expected to be 
+option premium quotes of the form \lstinline!INDEX_CDS_OPTION/PRICE/[NAME]/[TERM]/[EXPIRY]/[STRIKE]/[TYPE]!,
+where \lstinline![TYPE]! is \lstinline!P! for payer and \lstinline!R! for receiver.
+Implied volatilities are derived from the option premia. The \lstinline!PriceInfo! node defined below must be provided 
+in this case to supply additional information for the stripping process. Also, the \lstinline!Terms! node must contain 
+the \lstinline!Maturity! node giving the maturity date of the underlying index CDS series of the given \lstinline!Term!.
+
+If both payer and receiver premiums are quoted for the same expiry and strike, the smaller premium, i.e.\ the 
+out-of-the-money option premium, is used in the stripping procedure.
+During stripping, ORE calculates the forward price or spread from the market index CDS curve. In general, this forward 
+will not exactly coincide with the forward implied by the quoted payer and receiver premiums through put-call parity.
+Consequently, the volatility stripped to match the out-of-the-money premium will not, in general, exactly recover the 
+premium of the corresponding in-the-money option at the same strike and expiry.
+
 \item
 \lstinline!Strikes!: comma separated list of strikes. The strikes may be in terms of spread or price. However, it is important to ensure that the trade XML for a CDS option or index CDS option provides the strike in the same way. In other words, if the strike is in terms of spread on the trade XML, the strike must be in terms of spread in the CDS volatility configuration here. Similarly for strikes in terms of price. A single wildcard character, \lstinline!*!, can be used here also to indicate that all strikes found in the market data for this CDS volatility configuration should be used when building the CDS volatility surface.
 
@@ -923,10 +950,10 @@ Thirdly, the volatility surface configuration layout is given in Listing \ref{ls
 \lstinline!Expiries!: comma separated list of expiry tenors and or expiry dates. A single wildcard character, \lstinline!*!, can be used here also to indicate that all expiries found in the market data for this CDS volatility configuration should be used when building the CDS volatility surface.
 
 \item
-\lstinline!TimeInterpolation!: interpolation in the option expiry direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed here but the value must agree with the value for \lstinline!StrikeInterpolation!.
+\lstinline!TimeInterpolation!: interpolation in the option expiry direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed, or both may be set to the same SVI model variant name to fit a parametric SVI surface instead of piecewise interpolation. The value must always agree with the value for \lstinline!StrikeInterpolation!.
 
 \item
-\lstinline!StrikeInterpolation!: interpolation in the strike direction. If either \lstinline!Strikes! or \lstinline!Expiries! are configured with a wildcard character, \lstinline!Linear! is used. If both \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, \lstinline!Linear! or \lstinline!Cubic! is allowed here but the value must agree with the value for \lstinline!TimeInterpolation!.
+\lstinline!StrikeInterpolation!: interpolation in the strike direction. Allowable values mirror those for \lstinline!TimeInterpolation!: \lstinline!Linear!, \lstinline!Cubic!, or an SVI model variant name. The value must agree with \lstinline!TimeInterpolation!. When both fields are set to an SVI variant, the surface is fitted using SVI parametric volatility. Supported SVI variant names: \lstinline!Gatheral2004SviRaw!, \lstinline!Gatheral2004SviNatural!, \lstinline!Gatheral2004SviJw!, \lstinline!Gatheral2012SsviHeston!, \lstinline!Gatheral2012SsviPowerLaw!, \lstinline!CorbettaEtAl2019Essvi!, \lstinline!HendriksMartini2017EssviFirstPowerLaw!, \lstinline!HendriksMartini2017EssviSecondPowerLaw!, \lstinline!Mingone2022EssviGJ!, \lstinline!Mingone2022EssviMM!.
 
 \item
 \lstinline!Extrapolation!: boolean value. If \lstinline!true!, extrapolation is allowed. If \lstinline!false!, extrapolation is not allowed.
@@ -952,9 +979,32 @@ Thirdly, the volatility surface configuration layout is given in Listing \ref{ls
 \item
 \lstinline!StrikeFactor!: this node is optional and the allowable value is any positive real number. It defaults to 1. The strikes configured and found in the market data quote strings may not be in absolute terms. For example, a quote string such as \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/CDXIGS33V1/5Y/1M/115! could be given to indicate an index CDS option volatility quote for CDX IG Series 33 Version 1, with underlying index term 5Y expiring in 1M with a strike spread of 115 bps. The strike here is in bps and needs to be divided by 10,000 before being used in the ORE volatility objects. The \lstinline!StrikeFactor! would be set to \lstinline!10000! here.
 
+\item
+\lstinline!ParametricSmileConfiguration!: optional. Only relevant when \lstinline!TimeInterpolation! and \lstinline!StrikeInterpolation! are set to an SVI model variant. Allows the user to pin or warm-start individual model parameters and to control calibration tolerances. The sub-elements mirror those used for swaption parametric smile configuration (see Section~\ref{sss:swaptionconfig}): a \lstinline!Parameters! block listing \lstinline!Name!, \lstinline!InitialValue!, and \lstinline!Calibration! (\lstinline!Fixed!, \lstinline!Implied!, or \lstinline!Calibrated!) per parameter, and a \lstinline!Calibration! block with \lstinline!MaxCalibrationAttempts!, \lstinline!ExitEarlyErrorThreshold!, and \lstinline!MaxAcceptableError!.
+
+\item
+\lstinline!PriceInfo!: this node is optional and only relevant when \lstinline!QuoteType! is set to \lstinline!Premium!.
+It is discussed further below.
+
 \end{itemize}
 
-When the CDS volatility surface is configured as in Listing \ref{lst:cdsvol_surface_config}, the market is searched for quote strings of the form \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[EXPIRY]/[STRIKE]! or \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[TERM]/[EXPIRY]/[STRIKE]!. The population of the \lstinline![NAME]! field, and possibly the \lstinline![TERM]! field, and how they depend on the \lstinline!QuoteName! and \lstinline!ParseTerm! nodes has been discussed at length above when describing the deprecated CDS volatility curve configuration. When both the \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, it is clear that the \lstinline![EXPIRY]! field is populated from the list of expiries in turn and the \lstinline![STRIKE]! field is populated from the list of strikes in turn. If there are $m$ expiries in the \lstinline!Expiries! list and $n$ strikes in the \lstinline!Strikes! list, there will be $m \times n$ quotes created and searched for in the market data. If \lstinline!Expiries! are configured via the wildcard character, \lstinline!*!, all quotes in the market data matching the pattern \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/*/[STRIKE]! will be used if \lstinline![TERM]! has not been populated and all quotes in the market data matching the pattern \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[TERM]/*/[STRIKE]! will be used if \lstinline![TERM]! has been populated. Similarly for \lstinline!Strikes! configured via the wildcard character, \lstinline!*!.
+When the CDS volatility surface is configured as in Listing \ref{lst:cdsvol_surface_config}, 
+the market is searched for quote strings of the form \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[EXPIRY]/[STRIKE]! 
+or \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[TERM]/[EXPIRY]/[STRIKE]!.
+The population of the \lstinline![NAME]! field, and possibly the \lstinline![TERM]! field, 
+and how they depend on the \lstinline!QuoteName! and \lstinline!ParseTerm! nodes has been discussed at length above 
+when describing the deprecated CDS volatility curve configuration. 
+When both the \lstinline!Strikes! and \lstinline!Expiries! are configured explicitly, 
+it is clear that the \lstinline![EXPIRY]! field is populated from the list of expiries in turn 
+and the \lstinline![STRIKE]! field is populated from the list of strikes in turn. 
+If there are $m$ expiries in the \lstinline!Expiries! list and $n$ strikes in the \lstinline!Strikes! list, 
+there will be $m \times n$ quotes created and searched for in the market data. 
+If \lstinline!Expiries! are configured via the wildcard character, \lstinline!*!, 
+all quotes in the market data matching the pattern \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/*/[STRIKE]! 
+will be used if \lstinline![TERM]! has not been populated and all quotes in the market data matching 
+the pattern \lstinline!INDEX_CDS_OPTION/RATE_LNVOL/[NAME]/[TERM]/*/[STRIKE]! will be used 
+if \lstinline![TERM]! has been populated. 
+Similarly for \lstinline!Strikes! configured via the wildcard character, \lstinline!*!.
 
 \begin{longlisting}
 \begin{minted}[fontsize=\footnotesize]{xml}
@@ -965,9 +1015,11 @@ When the CDS volatility surface is configured as in Listing \ref{lst:cdsvol_surf
     <Term>
       <Label>...</Label>
       <Curve>...</Curve>
+      <Maturity>...</Maturity>
     </Term>
   </Terms>
   <StrikeSurface>
+    <QuoteType>...</QuoteType>
     <Strikes>...</Strikes>
     <Expiries>...</Expiries>
     <TimeInterpolation>...</TimeInterpolation>
@@ -981,17 +1033,137 @@ When the CDS volatility surface is configured as in Listing \ref{lst:cdsvol_surf
   <StrikeType>...</StrikeType>
   <QuoteName>...</QuoteName>
   <StrikeFactor>..</StrikeFactor>
-  <ParseTerm>...</ParseTerm>
+  <PriceInfo>...</PriceInfo>
 </CDSVolatility>
 \end{minted}
 \caption{CDS volatility surface configuration}
 \label{lst:cdsvol_surface_config}
 \end{longlisting}
 
+When \lstinline!TimeInterpolation! and \lstinline!StrikeInterpolation! are both set to an SVI model variant name, the \lstinline!StrikeSurface! block supports an optional \lstinline!ParametricSmileConfiguration! node to warm-start or fix individual model parameters. Listing~\ref{lst:cdsvol_svi_config} shows an example using the Corbetta et~al.\ (2019) eSSVI surface variant for a CDS spread volatility surface.
+
+\begin{longlisting}
+\begin{minted}[fontsize=\footnotesize]{xml}
+<CDSVolatility>
+  <CurveId>CDXIG5Y</CurveId>
+  <CurveDescription>CDX IG 5Y CDS option vol surface — eSSVI</CurveDescription>
+  <Terms>
+    <Term>
+      <Label>5Y</Label>
+      <Curve>CDXIG/5Y</Curve>
+    </Term>
+    <Term>
+      <Label>7Y</Label>
+      <Curve>CDXIG/7Y</Curve>
+    </Term>
+  </Terms>
+  <StrikeSurface>
+    <Strikes>*</Strikes>
+    <Expiries>*</Expiries>
+    <TimeInterpolation>CorbettaEtAl2019Essvi</TimeInterpolation>
+    <StrikeInterpolation>CorbettaEtAl2019Essvi</StrikeInterpolation>
+    <Extrapolation>true</Extrapolation>
+    <TimeExtrapolation>Flat</TimeExtrapolation>
+    <StrikeExtrapolation>Flat</StrikeExtrapolation>
+    <ParametricSmileConfiguration>
+      <Calibration>
+        <MaxCalibrationAttempts>10</MaxCalibrationAttempts>
+        <ExitEarlyErrorThreshold>0.005</ExitEarlyErrorThreshold>
+        <MaxAcceptableError>0.05</MaxAcceptableError>
+      </Calibration>
+    </ParametricSmileConfiguration>
+  </StrikeSurface>
+  <DayCounter>Actual/365 (Fixed)</DayCounter>
+  <Calendar>weekends only</Calendar>
+  <StrikeType>Spread</StrikeType>
+  <StrikeFactor>10000</StrikeFactor>
+</CDSVolatility>
+\end{minted}
+\caption{CDS volatility SVI surface configuration (Corbetta eSSVI)}
+\label{lst:cdsvol_svi_config}
+\end{longlisting}
+
+As mentioned above, for premium quotes, the volatility surface configuration must contain a \lstinline!PriceInfo! node 
+as given in Listing \ref{lst:cdsvol_price_info}. The nodes have the following meanings and supported values:
+\begin{itemize}
+
+\item
+\lstinline!CdsConventions!: The ID of a CDS conventions object for the underlying index CDS.
+
+\item
+\lstinline!RunningCoupon!: The running coupon of the underlying index CDS.
+Generally \lstinline!0.01! for IG and \lstinline!0.05! for HY but any positive value is allowed here.
+
+\item
+\lstinline!IndexFactors! [Optional]: This is an optional node but it is needed it you are stripping volatilities for 
+an off-the-run version of a particular index series. It is provided so that the correct underlying index CDS option 
+can be built during the stripping process. The Listing has example values. The \lstinline!IndexFactor! node gives the 
+current index factor and must be a value between 0 and 1. It is 1 minus the sum of the weight of each defaulted entity 
+in the index up to the current date. The \lstinline!IndexFactorStrike! is the index factor for the version of the index 
+for which we are stripping volatilities. It must be a value between 0 and 1 and will always be greater than or equal to 
+the \lstinline!IndexFactor!. The \lstinline!RealisedFep! gives the realised front end protection fraction that has 
+accrued up to the current date on the version of the index for which we are stripping volatilities.
+If this \lstinline!IndexFactors! node is not provided, this information is derived from the reference data for the 
+credit index. The reference data needs to have the optional field \lstinline!IndexVersion! set for this to be possible.
+
+\item
+\lstinline!EngineOverride! [Optional]: The engine used to strip the volatilities can be overridden using this node.
+If not provided, the engine used depends on the type of the volatility surface being stripped.
+For a surface with strikes in terms of spread, the default engine is \lstinline!NumericalIntegrationEngine!.
+For a surface with strikes in terms of price, the default engine is \lstinline!BlackIndexCdsOptionEngine!.
+Allowable values for this node are \lstinline!NumericalIntegrationEngine! and \lstinline!BlackIndexCdsOptionEngine!.
+The methodology for these pricers is described in the ORE Product Catalogue \cite{products}.
+
+\item
+\lstinline!QuoteDimension! [Optional]: For premium quotes on new versions of a given series the quote may be given in 
+terms of the notional before the index factor is applied or after the index factor is applied.
+For example, suppose we are on version 2 of an index and the index factor is 0.99. A premium quote of 50 bps for an 
+option with notional 10,000 may mean an upfront payment of 50 or an upfront payment of 50 multiplied by the index 
+factor of 0.99, i.e.\ 49.5.
+For the former case, the \lstinline!QuoteDimension! should be set to \lstinline!BpsPerOptionNtl! and 
+for the latter case, the \lstinline!QuoteDimension! should be set to \lstinline!BpsPerOutstandingNtl!.
+If this node is not provided, it defaults to \lstinline!BpsPerOutstandingNtl!.
+
+\item
+\lstinline!OneDimSolverConfig! [Optional]: A configuration for the one dimensional solver used in deriving volatilities 
+from prices. This node is described in detail in Section \ref{sec:one_dim_solver_config}.
+If not provided, a default set of parameters is created in the code for price strike and spread strike surfaces.
+
+\end{itemize}
+
+\begin{longlisting}
+\begin{minted}[fontsize=\footnotesize]{xml}
+<PriceInfo>
+  <CdsConventions>...</CdsConventions>
+  <RunningCoupon>...</RunningCoupon>
+  <IndexFactors>
+    <IndexFactor>0.99</IndexFactor>
+    <IndexFactorStrike>1.0</IndexFactorStrike>
+    <!-- Defaulted entity had weight 0.01 and recovery 0.26625 -->
+    <RealisedFep>0.0073375</RealisedFep>
+  </IndexFactors>
+  <EngineOverride>...</EngineOverride>
+  <QuoteDimension>...</QuoteDimension>
+  <OneDimSolverConfig>
+    <MaxEvaluations>200</MaxEvaluations>
+    <InitialGuess>0.15</InitialGuess>
+    <Accuracy>0.00001</Accuracy>
+    <MinMax>
+      <Min>0.0001</Min>
+      <Max>1.5000</Max>
+    </MinMax>
+  </OneDimSolverConfig>
+</PriceInfo>
+\end{minted}
+\caption{CDS volatility \lstinline!PriceInfo! node}
+\label{lst:cdsvol_price_info}
+\end{longlisting}
+
+
 \subsubsection{Base Correlations}
 
 Base correlations can be configured using either quoted base correlations directly or by implying them from quoted upfront quotes.
-When using quoted base correlations, the market quotes are directly used to construct the base correlation curve. 
+When using quoted base correlations, the market quotes are directly used to construct the base correlation curve.
 Alternatively, base correlations can be implied from upfront quotes of tranches, which involves a calibration process to
 derive the base correlation values that best fit the observed market prices of the tranches.
 
@@ -1019,7 +1191,7 @@ Listing \ref{lst:basecorr_configuration} shows the configuration of a Base Corre
 \label{lst:basecorr_configuration}
 \end{longlisting}
 
-The meaning of each of the elements in Listing \ref{lst:basecorr_configuration} is given below. 
+The meaning of each of the elements in Listing \ref{lst:basecorr_configuration} is given below.
 
 \begin{itemize}
 \item CurveId: Unique identifier of the base correlation structure
@@ -1109,7 +1281,7 @@ The meaning of each of the elements in Listing \ref{lst:basecorr_upfront_configu
 \subsubsection{FXSpots}
 
 Listing \ref{lst:fxspot_configuration} shows the configuration of the fxSpots. It is assumed that each FXSpot CurveId is of
-the form "Ccy1Ccy2".
+the form ``Ccy1Ccy2''.
 \begin{longlisting}
 %\hrule\medskip
 \begin{minted}[fontsize=\footnotesize]{xml}
@@ -1149,7 +1321,7 @@ Listing \ref{lst:security_configuration} shows the configuration of the Securiti
   a clean price settlement. Otherwise the default value of 1.0 for the conversion factor will be used.
 \item an optional PriceQuote. If the bond spread imply analytics is available, this is used to imply a SpreadQuote to
   match a given bond price. Notice that if a SpreadQuote is given explicitly in the market data, this will override an
-  implied spread. 
+  implied spread.
 \end{itemize}
 
 If no configuration is given for a security, in general a pricer will assume as zero spread and recovery rate. Notice
@@ -1217,6 +1389,8 @@ Listing \ref{lst:correlation_configuration} shows the configuration of the Corre
 
 \input{curve_configurations/commodity_volatilities}
 
+\input{curve_configurations/bond_future_volatilities}
+
 \subsubsection{Bootstrap Configuration}
 \label{sec:bootstrap_config}
 The \lstinline!BootstrapConfig! node, outlined in listing \ref{lst:bootstrap_config_outline}, can be added to curve configurations that use a bootstrap algorithm to alter the default behaviour of the bootstrap algorithm.
@@ -1232,6 +1406,7 @@ The \lstinline!BootstrapConfig! node, outlined in listing \ref{lst:bootstrap_con
   <MinFactor>...</MinFactor>
   <DontThrowSteps>...</DontThrowSteps>
   <Global>...<Global>
+  <SmoothnessLambda>...</SmoothnessLambda>
 </BootstrapConfig>
 \end{minted}
 \caption{\lstinline!BootstrapConfig! node outline}
@@ -1263,11 +1438,21 @@ This node is used only if \lstinline!MaxAttempts! is greater than 1. The meaning
 \item \lstinline!DontThrowSteps! [Optional]:
 This node is used only if \lstinline!DontThrow! is \lstinline!true!. The meaning of this node is given in the description of the \lstinline!DontThrow! node. This node should hold a positive integer. If omitted, the default value is 10.
 
-\item \lstinline!Global! [Optional]: This nodes specifies whether the curve should use a global bootstrap over all
-  instruments of the curve (true) or iterative bootstrap (false, default value). If global boostrap is used, only the
-  Accuracy field of the BootstrapConfig is relevant and specifies the accuracy of the global optimizer. If a cycle is
-  present in the dependency graph of the curves, all members of the cycle must use global bootstrap, in this case a
-  global optimization is run over all instrument of all members of the cycle simultaneously.
+\item \lstinline!Global! [Optional]: Defaults to false. This nodes specifies whether the curve should use a global
+  bootstrap over all instruments of the curve (true) or iterative bootstrap (false, default value). If global bootstrap
+  is used, only the fields Accuracy and SmoothnessLambda of the BootstrapConfig are relevant. Accurcy specifies the
+  accuracy of the global optimizer in this case.  Global bootstrap is required to build curves that form a cycle in the
+  dependency graph, in this case all members of the cycle must have Global set to true in their bootstrap configs. In
+  this case a global optimization is run over all instrument of all members of the cycle simultaneously. Global
+  bootstrap is also required if according to the PillarChoice configuration of each segment there are curve instrument
+  without or with more than one associated curve pillar date. Finally, global bootstrap can be preferable over iterative
+  bootstrap if the latter requires an outer convergence loop, i.e. if a pillar choice is not set to LastRelevatDate or
+  if the interpolation is non-local.
+
+\item \lstinline!SmoothnessLambda! [Optional]: Defaults to zero. Only applies if GLobal is set to true. If positive,
+  penalty components are included in the global optimization used to build a curve. For each adjacent pair of discrete
+  forward rates $F_i$, $F_{i+1}$ between curve interpolation pillars, the term $\lambda\cdot(F_{i+1} - F_i)$ is added to
+  the target function vector of which the MSE is optimized.
 
 \end{itemize}
 

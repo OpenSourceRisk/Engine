@@ -35,8 +35,8 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/indexes/dividendmanager.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
 #include <tuple>
 
@@ -46,7 +46,7 @@ using namespace boost::unit_test_framework;
 using namespace std;
 using namespace ore::data;
 
-using ore::test::TopLevelFixture;
+using ore::data::TopLevelFixture;
 
 namespace bdata = boost::unit_test::data;
 
@@ -150,7 +150,8 @@ public:
         string marketFile = TEST_INPUT_FILE("market/market.txt");
         string fixingsFile = TEST_INPUT_FILE("market/fixings_for_bootstrap.txt");
         string dividendsFile = TEST_INPUT_FILE("market/dividends.txt");
-        auto loader = QuantLib::ext::make_shared<CSVLoader>(marketFile, fixingsFile, dividendsFile, false);
+        auto loader = QuantLib::ext::make_shared<CSVLoader>();
+        loader->fromFiles(marketFile, fixingsFile, dividendsFile);
 
         bool continueOnError = false;
         QuantLib::ext::shared_ptr<TodaysMarket> market = QuantLib::ext::make_shared<TodaysMarket>(
@@ -183,7 +184,7 @@ vector<bool> enforcesTodaysHistoricFixings = {true, false};
 
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(FixingsTests)
 
@@ -331,14 +332,13 @@ BOOST_AUTO_TEST_CASE(testAddMarketFixings) {
                                 Date(1, Oct, 2018), Date(1, Sep, 2018), Date(1, Aug, 2018), Date(1, Jul, 2018),
                                 Date(1, Jun, 2018), Date(1, May, 2018), Date(1, Apr, 2018), Date(1, Mar, 2018),
                                 Date(1, Feb, 2018)};
-    set<Date> iborDates = {Date(21, Feb, 2019), Date(20, Feb, 2019), Date(19, Feb, 2019),
-                           Date(18, Feb, 2019), Date(15, Feb, 2019), Date(14, Feb, 2019)};
+    set<Date> iborDates = {Date(21, Feb, 2019), Date(20, Feb, 2019), Date(19, Feb, 2019), Date(18, Feb, 2019),
+                           Date(17, Feb, 2019), Date(16, Feb, 2019), Date(15, Feb, 2019), Date(14, Feb, 2019)};
 
     // Default for OIS dates is a lookback of 4 months on weekend only calendar => 21 Feb 2019 -> 21 Oct 2018.
-    // 21 Oct 2018 is a Sunday => 22 Oct 2018 is the start of the lookback.
     set<Date> oisDates;
-    Date oisDate(22, Oct, 2018);
-    WeekendsOnly cal;
+    Date oisDate(21, Oct, 2018);
+    NullCalendar cal;
     while (oisDate <= asof) {
         oisDates.insert(oisDate);
         oisDate = cal.advance(oisDate, 1 * Days);

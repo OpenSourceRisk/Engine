@@ -105,32 +105,40 @@ bool InMemoryLoader::hasQuotes(const QuantLib::Date& d) const {
     return it != data_.end();
 }
 
-void InMemoryLoader::add(const QuantLib::ext::shared_ptr<MarketDatum>& md) {
-    if(md == nullptr)
+void InMemoryLoader::add(const QuantLib::ext::shared_ptr<MarketDatum>& md, bool overwrite) {
+    if (!md)
         return;
     std::pair<bool, string> addFX = {true, ""};
+    auto& bucket = data_[md->asofDate()];
+
+    if (overwrite) {
+        auto it = bucket.find(makeDummyMarketDatum(md->asofDate(), md->name()));
+        if (it != bucket.end())
+            bucket.erase(it);
+    }
+
     if (md->instrumentType() == MarketDatum::InstrumentType::FX_SPOT &&
         md->quoteType() == MarketDatum::QuoteType::RATE) {
         addFX = checkFxDuplicate(md, md->asofDate());
         if (!addFX.second.empty()) {
-            auto it = data_[md->asofDate()].find(makeDummyMarketDatum(md->asofDate(), addFX.second));
+            auto it = bucket.find(makeDummyMarketDatum(md->asofDate(), addFX.second));
             TLOG("Replacing MarketDatum " << addFX.second << " with " << md->name() << " due to FX Dominance.");
-            if (it != data_[md->asofDate()].end())
-                data_[md->asofDate()].erase(it);
+            if (it != bucket.end())
+                bucket.erase(it);
         }
     }
-    if (addFX.first && data_[md->asofDate()].insert(md).second) {
+    if ((overwrite || addFX.first) && bucket.insert(md).second) {
         TLOG("Added MarketDatum " << md->name());
-    } else if (!addFX.first) {
+    } else if (!overwrite && !addFX.first) {
         WLOG("Skipped MarketDatum " << md->name() << " - dominant FX already present.")
     } else {
         WLOG("Skipped MarketDatum " << md->name() << " - this is already present.");
     }
 }
 
-void InMemoryLoader::add(QuantLib::Date date, const string& name, QuantLib::Real value) {
+void InMemoryLoader::add(QuantLib::Date date, const string& name, QuantLib::Real value, bool overwrite) {
     try {
-        add(parseMarketDatum(date, name, value));
+        add(parseMarketDatum(date, name, value), overwrite);
     } catch (std::exception& e) {
         WLOG("Failed to parse MarketDatum " << name << ": " << e.what());
     }
@@ -193,7 +201,8 @@ template <class Archive> void InMemoryLoader::serialize(Archive& ar, const unsig
 template void InMemoryLoader::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
 template void InMemoryLoader::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 
-void load(InMemoryLoader& loader, const vector<string>& data, bool isMarket, bool implyTodaysFixings) {
+void load(InMemoryLoader& loader, const vector<string>& data, bool isMarket, bool implyTodaysFixings,
+          Date fixingCutOffDate) {
     LOG("MemoryLoader started");
 
     Date today = QuantLib::Settings::instance().evaluationDate();
@@ -223,7 +232,8 @@ void load(InMemoryLoader& loader, const vector<string>& data, bool isMarket, boo
                 }
             } else {
                 // process fixings
-                if (date < today || (date == today && !implyTodaysFixings))
+                if (date < today || (date == today && !implyTodaysFixings) ||
+                    (fixingCutOffDate != Date() && date <= fixingCutOffDate))
                     loader.addFixing(date, key, value);
             }
         }
@@ -239,9 +249,9 @@ std::set<QuantLib::Date> InMemoryLoader::asofDates() const {
 }
 
 void loadDataFromBuffers(InMemoryLoader& loader, const std::vector<std::string>& marketData,
-                         const std::vector<std::string>& fixingData, bool implyTodaysFixings) {
-    load(loader, marketData, true, implyTodaysFixings);
-    load(loader, fixingData, false, implyTodaysFixings);
+                         const std::vector<std::string>& fixingData, bool implyTodaysFixings, Date fixingCutOffDate) {
+    load(loader, marketData, true, implyTodaysFixings, fixingCutOffDate);
+    load(loader, fixingData, false, implyTodaysFixings, fixingCutOffDate);
 }
 
 } // namespace data

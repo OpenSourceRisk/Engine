@@ -22,6 +22,7 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/marketdata/bondfuturevolcurve.hpp>
 #include <ored/marketdata/capfloorvolcurve.hpp>
 #include <ored/marketdata/cdsvolcurve.hpp>
 #include <ored/marketdata/commoditycurve.hpp>
@@ -40,10 +41,13 @@
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/marketdata/yieldvolcurve.hpp>
+#include <ored/portfolio/bondutils.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/utilities/osutils.hpp>
 #include <qle/indexes/dividendmanager.hpp>
 #include <qle/indexes/equityindex.hpp>
 #include <qle/indexes/fallbackiborindex.hpp>
@@ -53,12 +57,11 @@
 #include <qle/termstructures/blackvolsurfacewithatm.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 
-#include <ql/tuple.hpp>
-
 #include <boost/graph/topological_sort.hpp>
 #include <boost/range/adaptor/map.hpp>
 #include <boost/range/adaptor/reversed.hpp>
-#include <boost/timer/timer.hpp>
+
+#include <tuple>
 
 using namespace std;
 using namespace QuantLib;
@@ -75,15 +78,18 @@ namespace data {
 
 TodaysMarket::TodaysMarket(const Date& asof, const QuantLib::ext::shared_ptr<TodaysMarketParameters>& params,
                            const QuantLib::ext::shared_ptr<Loader>& loader,
-                           const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigs, const bool continueOnError,
-                           const bool loadFixings, const bool lazyBuild,
-                           const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData, const bool preserveQuoteLinkage,
+                           const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigs,
+                           const bool continueOnError, const bool loadFixings, const bool lazyBuild,
+                           const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
+                           const bool preserveQuoteLinkage,
                            const QuantLib::ext::shared_ptr<ore::data::IborFallbackConfig>& iborFallbackConfig,
-                           const bool buildCalibrationInfo, const bool handlePseudoCurrencies)
+                           const bool buildCalibrationInfo, const bool handlePseudoCurrencies,
+                           const bool useAtParCoupons)
     : MarketImpl(handlePseudoCurrencies), params_(params), loader_(loader), curveConfigs_(curveConfigs),
       continueOnError_(continueOnError), loadFixings_(loadFixings), lazyBuild_(lazyBuild),
       preserveQuoteLinkage_(preserveQuoteLinkage), referenceData_(referenceData),
-      iborFallbackConfig_(iborFallbackConfig), buildCalibrationInfo_(buildCalibrationInfo) {
+      iborFallbackConfig_(iborFallbackConfig), buildCalibrationInfo_(buildCalibrationInfo),
+      useAtParCoupons_(useAtParCoupons) {
     QL_REQUIRE(params_, "TodaysMarket: TodaysMarketParameters are null");
     QL_REQUIRE(loader_, "TodaysMarket: Loader is null");
     QL_REQUIRE(curveConfigs_, "TodaysMarket: CurveConfigurations are null");
@@ -99,9 +105,8 @@ struct Count {
 
 void TodaysMarket::initialise(const Date& asof) {
 
-    std::map<std::string, boost::timer::nanosecond_type> timings;
+    std::map<std::string, long> timings;
     std::map<std::string, Count> counts;
-    boost::timer::cpu_timer timer;
 
     asof_ = asof;
 
@@ -113,22 +118,22 @@ void TodaysMarket::initialise(const Date& asof) {
     if (loadFixings_) {
         // Index fixings - apply them now in case a curve builder needs them
         LOG("Todays Market Loading Fixings");
-        timer.start();
+        auto timingStart = data::os::nanosecondsClock();
         applyFixings(loader_->loadFixings());
-        timings["1 load fixings"] = timer.elapsed().wall;
+        timings["1 load fixings"] = data::os::nanosecondsClock() - timingStart;
         LOG("Todays Market Loading Fixing done.");
 
         // Dividends - apply them now in case a curve builder needs them
         LOG("Todays Market Loading Dividends");
-        timer.start();
+        timingStart = data::os::nanosecondsClock();
         applyDividends(loader_->loadDividends());
-        timings["2 load dividends"] = timer.elapsed().wall;
+        timings["2 load dividends"] = data::os::nanosecondsClock() - timingStart;
         LOG("Todays Market Loading Dividends done.");
     }
 
     // Add all FX quotes from the loader to Triangulation
 
-    timer.start();
+    auto timingStart = data::os::nanosecondsClock();
     if (loader_->hasQuotes(asof_)) {
 	std::map<std::string, Handle<Quote>> fxQuotes;
         for (auto& md : loader_->get(Wildcard("FX/RATE/*"), asof_)) {
@@ -141,18 +146,18 @@ void TodaysMarket::initialise(const Date& asof) {
         WLOG("TodaysMarket::Initialise: no quotes available for date " << asof_);
         return;
     }
-    timings["3 add all fx quotes"] = timer.elapsed().wall;
+    timings["3 add all fx quotes"] = data::os::nanosecondsClock() - timingStart;
 
     // build the dependency graph for all configurations and  build all FX Spots
 
-    timer.start();
+    timingStart = data::os::nanosecondsClock();
     DependencyGraph dg(asof_, params_, curveConfigs_, iborFallbackConfig_, referenceData_);
     map<string, string> buildErrors;
     for (const auto& configuration : params_->configurations()) {
         dg.buildDependencyGraph(configuration.first, buildErrors);
     }
     dependencies_ = dg.reducedDependencies();
-    timings["4 build dep graphs"] = timer.elapsed().wall;
+    timings["4 build dep graphs"] = data::os::nanosecondsClock() - timingStart;
 
     // if market is not build lazily, sort the dependency graph and build the objects
 
@@ -179,7 +184,7 @@ void TodaysMarket::initialise(const Date& asof) {
 
             // Sort the graph topologically
 
-            timer.start();
+            auto timingStart = data::os::nanosecondsClock();
             ReducedGraph& g = dependencies_[configuration];
             std::vector<ReducedVertex> order;
             ReducedIndexMap index = boost::get(boost::vertex_index, g);
@@ -192,7 +197,7 @@ void TodaysMarket::initialise(const Date& asof) {
                     "Topological sort of dependency graph failed for configuration " + configuration + " (" +
                     ore::data::to_string(e.what()) + ").";
             }
-            timings["5 topological sort dep graphs"] += timer.elapsed().wall;
+            timings["5 topological sort dep graphs"] += data::os::nanosecondsClock() - timingStart;
 
             TLOG("Can build objects in the following order:");
             for (auto const& m : order) {
@@ -201,7 +206,7 @@ void TodaysMarket::initialise(const Date& asof) {
 
             Size countSuccess = 0, countError = 0;
             for (auto const& m : order) {
-                timer.start();
+                auto timingStart = data::os::nanosecondsClock();
                 try {
                     buildNode(configuration, g[m]);
                     ++countSuccess;
@@ -212,7 +217,7 @@ void TodaysMarket::initialise(const Date& asof) {
                     ALOG("error while building reduced node " << g[m] << " in configuration " << configuration << ": "
                                                               << e.what());
                 }
-                auto total = timer.elapsed().wall;
+                auto total = data::os::nanosecondsClock() - timingStart;
                 for (auto const& node : g[m].nodes) {
                     timings["6 build " + ore::data::to_string(node.obj)] += total / g[m].nodes.size();
                     counts["6 build " + ore::data::to_string(node.obj)].inc();
@@ -229,16 +234,16 @@ void TodaysMarket::initialise(const Date& asof) {
 
     // output stats on initialisation phase
 
-    LOG("TodaysMarket build stats:");
-    boost::timer::nanosecond_type sum = 0;
+    DLOG("TodaysMarket build stats:");
+    long sum = 0;
     for (auto const& t : timings) {
         std::size_t c = counts[t.first].count == 0 ? 1 : counts[t.first].count;
         double timing = static_cast<double>(t.second) / 1.0E6;
-        LOG(std::left << std::setw(34) << t.first << ": " << std::right << std::setprecision(3) << std::setw(15)
+        DLOG(std::left << std::setw(34) << t.first << ": " << std::right << std::setprecision(3) << std::setw(15)
                       << timing << " ms" << std::setw(10) << c << std::setw(15) << timing / c << " ms");
         sum += t.second;
     }
-    LOG("Total build time              : " << std::setw(15) << static_cast<double>(sum) / 1.0E6 << " ms");
+    DLOG("Total build time              : " << std::setw(15) << static_cast<double>(sum) / 1.0E6 << " ms");
 
     // output errors from initialisation phase
 
@@ -297,7 +302,8 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             DLOG("Building YieldCurve " << reducedNode << " for asof " << asof_);
             yieldCurve = QuantLib::ext::make_shared<YieldCurve>(
                 asof_, ycspecs, *curveConfigs_, *loader_, requiredYieldCurves_, requiredDefaultCurves_, *fx_,
-                referenceData_, iborFallbackConfig_, preserveQuoteLinkage_, buildCalibrationInfo_, this);
+                referenceData_, iborFallbackConfig_, preserveQuoteLinkage_, buildCalibrationInfo_, this,
+                useAtParCoupons_);
         }
 
         for (auto const& node: reducedNode.nodes) {
@@ -529,7 +535,7 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
                 // build the curve
                 DLOG("Building DefaultCurve for asof " << asof_);
                 QuantLib::ext::shared_ptr<DefaultCurve> defaultCurve = QuantLib::ext::make_shared<DefaultCurve>(
-                    asof_, *defaultspec, *loader_, *curveConfigs_, requiredYieldCurves_, requiredDefaultCurves_);
+                    asof_, *defaultspec, *loader_, *curveConfigs_, requiredYieldCurves_, requiredDefaultCurves_, referenceData_);
                 itr = requiredDefaultCurves_.insert(make_pair(defaultspec->name(), defaultCurve)).first;
             }
             DLOG("Adding DefaultCurve (" << node.name << ") with spec " << *defaultspec << " to configuration "
@@ -550,7 +556,8 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             if (itr == requiredCDSVolCurves_.end()) {
                 DLOG("Building CDSVol for asof " << asof_);
                 QuantLib::ext::shared_ptr<CDSVolCurve> cdsVolCurve = QuantLib::ext::make_shared<CDSVolCurve>(
-                    asof_, *cdsvolspec, *loader_, *curveConfigs_, requiredCDSVolCurves_, requiredDefaultCurves_);
+                    asof_, *cdsvolspec, *loader_, *curveConfigs_, requiredCDSVolCurves_, requiredDefaultCurves_,
+                    referenceData_);
                 itr = requiredCDSVolCurves_.insert(make_pair(cdsvolspec->name(), cdsVolCurve)).first;
             }
             DLOG("Adding CDSVol (" << node.name << ") with spec " << *cdsvolspec << " to configuration "
@@ -620,10 +627,12 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
                         itr->second->inflationTermStructure());
                 QL_REQUIRE(ts,
                            "expected yoy inflation term structure for index " << node.name << ", but could not cast");
-                yoyInflationIndices_[make_pair(configuration, node.name)] =
+            QL_DEPRECATED_DISABLE_WARNING
+                           yoyInflationIndices_[make_pair(configuration, node.name)] =
                     Handle<YoYInflationIndex>(QuantLib::ext::make_shared<QuantExt::YoYInflationIndexWrapper>(
                         parseZeroInflationIndex(node.name, Handle<ZeroInflationTermStructure>()), false,
                         Handle<YoYInflationTermStructure>(ts)));
+            QL_DEPRECATED_ENABLE_WARNING
             }
             break;
         }
@@ -751,8 +760,15 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
                 recoveryRates_[make_pair(configuration, node.name)] = itr->second->recoveryRate();
             if (!itr->second->cpr().empty())
                 cprs_[make_pair(configuration, node.name)] = itr->second->cpr();
-            if (!itr->second->conversionFactor().empty())
+            if (!itr->second->conversionFactor().empty()) {
                 conversionFactors_[make_pair(configuration, node.name)] = itr->second->conversionFactor();
+                // We know that we have a future contract. Store the future contract price so that we can query it 
+                // from the market later also.
+                StructuredSecurityId ssid{node.name};
+                string futureContract = ssid.futureContract();
+                if (!futureContract.empty())
+                    securityPrices_.try_emplace(std::pair{ configuration, futureContract }, itr->second->price());
+            }
             if (!itr->second->price().empty())
                 securityPrices_[make_pair(configuration, node.name)] = itr->second->price();
             break;
@@ -809,7 +825,15 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             // Logic copied from Equity vol section of TodaysMarket for now
             QuantLib::ext::shared_ptr<BlackVolTermStructure> bvts(itr->second->volatility());
             Handle<YieldTermStructure> discount = discountCurve(commodityVolSpec->currency(), configuration);
-            Handle<PriceTermStructure> priceCurve = commodityPriceCurve(commodityName, configuration);
+            Handle<PriceTermStructure> priceCurve;
+
+            if (itr->second->isCalendarSpreadOption()) {
+                auto pts = getCalendarSpreadPriceCurve(this, commodityName, configuration,
+                    itr->second->calendarSpreadOffset(), itr->second->expiryCalculator());
+                priceCurve = Handle<PriceTermStructure>(pts);
+            } else {
+                priceCurve = commodityPriceCurve(commodityName, configuration);
+            }
             Handle<YieldTermStructure> yield = Handle<YieldTermStructure>(
                 QuantLib::ext::make_shared<PriceTermStructureAdapter>(*priceCurve, *discount));
             Handle<Quote> spot(QuantLib::ext::make_shared<SimpleQuote>(priceCurve->price(0, true)));
@@ -852,6 +876,25 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             DLOG("Added SwapIndex " << swapIndexName << " with DiscountingIndex " << discountIndex);
             requiredSwapIndices_[configuration][swapIndexName] =
                 swapIndices_.at(std::make_pair(configuration, swapIndexName)).currentLink();
+            break;
+        }
+
+        // Bond Future Vol
+        case CurveSpec::CurveType::BondFutureVolatility: {
+            using BFVCS = BondFutureVolatilityCurveSpec;
+            ext::shared_ptr<BFVCS> bfvcs = ext::dynamic_pointer_cast<BFVCS>(spec);
+            QL_REQUIRE(bfvcs, "Failed to convert curve spec " << *spec << " to BondFutureVolatilityCurveSpec.");
+            auto it = requiredBondFutureVolCurves_.find(bfvcs->name());
+            if (it == requiredBondFutureVolCurves_.end()) {
+                DLOG("Building bond future volatility for date " << asof_ << ".");
+                ext::shared_ptr<BondFutureVolCurve> bfVolCurve = ext::make_shared<BondFutureVolCurve>(
+                    asof_, *bfvcs, *loader_, *curveConfigs_, requiredYieldCurves_);
+                it = requiredBondFutureVolCurves_.insert(make_pair(bfvcs->name(), bfVolCurve)).first;
+            }
+            DLOG("Adding bond future volatility (" << node.name << ") with spec " << *bfvcs <<
+                " to configuration " << configuration);
+            bondFutureVols_[make_pair(configuration, node.name)] =
+                Handle<BlackVolTermStructure>(it->second->volTermStructure());
             break;
         }
 

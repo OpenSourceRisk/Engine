@@ -384,7 +384,7 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
         vector<string> strExerciseDate = {to_string(exerciseDate)};
 
         // If cash settlement and European, create the OptionPaymentData for the OptionData block below.
-        boost::optional<OptionPaymentData> paymentData = boost::none;
+        QuantLib::ext::optional<OptionPaymentData> paymentData = QuantLib::ext::nullopt;
         if (settlement == "Cash" && style == "European") {
 
             Date paymentDate = cf->date();
@@ -430,9 +430,8 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
             Real effectiveQuantity = cf->gearing() * cf->periodQuantity();
 
             OptionData optionData(to_string(tempDatum.position), tempDatum.type, style, false, strExerciseDate,
-                                  settlement, "", PremiumData(), {}, {}, "", "", "", {}, {}, "", "", "", "", "",
-                                  automaticExercise, boost::none, paymentData);
-
+                                  settlement, "", PremiumData(), {}, {}, "", "", "", {}, {}, {}, "", "", "", "", "",
+                                  automaticExercise, QuantLib::ext::nullopt, paymentData);
 
             QuantLib::ext::shared_ptr<Trade> commOption;
             if(!isDigital()) {

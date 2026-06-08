@@ -36,6 +36,7 @@
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/termstructures/zeroinflationcurveobservermoving.hpp>
 #include <qle/termstructures/yoyinflationcurveobservermoving.hpp>
+#include <qle/termstructures/proxyoptionletvolatility.hpp>
 
 #include <ql/currencies/europe.hpp>
 #include <ql/indexes/ibor/eonia.hpp>
@@ -221,12 +222,12 @@ Handle<IborIndex> DependencyMarket::iborIndex(const string& name, const string& 
         QL_REQUIRE(oi != nullptr, "DependencyMarket::iborIndex(): could not cast rfr index '"
                                       << rfrName << "' to OvernightIndex, this is unexpected.");
         auto fallbackData = iborFallbackConfig_->fallbackData(name);
-	if (auto original = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(iip))
-	    ii = Handle<IborIndex>(QuantLib::ext::make_shared<QuantExt::FallbackOvernightIndex>(original, oi, fallbackData.spread,
-                                                                               fallbackData.switchDate, false));
-	else
-	    ii = Handle<IborIndex>(QuantLib::ext::make_shared<QuantExt::FallbackIborIndex>(*ii, oi, fallbackData.spread,
-                                                                               fallbackData.switchDate, false));
+        if (auto original = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(iip))
+            ii = Handle<IborIndex>(QuantLib::ext::make_shared<QuantExt::FallbackOvernightIndex>(
+                original, oi, fallbackData.spread, fallbackData.switchDate, false));
+        else
+            ii = Handle<IborIndex>(QuantLib::ext::make_shared<QuantExt::FallbackIborIndex>(
+                *ii, oi, fallbackData.spread, fallbackData.switchDate, false));
         DLOG("Adding rfr fallback index '" << rfrName << "' for ibor index '" << name << "'");
     }
 
@@ -407,17 +408,29 @@ Handle<OptionletVolatilityStructure> DependencyMarket::capFloorVol(const string&
     addMarketObject(MarketObject::CapFloorVol, name, config);
     // ensure that the dependent ibor indiex is captured
     iborIndex(capFloorVolIndexBase(name, config).first, config);
-    return flatRateCvs();
+    Handle<OptionletVolatilityStructure> handleflatRateCvs = flatRateCvs();
+    if (curveConfigs_ && curveConfigs_->hasCapFloorVolCurveConfig(name)) {
+        auto cc = curveConfigs_->capFloorVolCurveConfig(name);
+        if (!cc->proxyTargetIndex().empty()){
+            QuantLib::ext::shared_ptr<QuantExt::ProxyOptionletVolatility> capletVol = QuantLib::ext::make_shared<QuantExt::ProxyOptionletVolatility>(handleflatRateCvs, parseIborIndex(cc->proxySourceIndex()), 
+                                                                                  parseIborIndex(cc->proxyTargetIndex()), cc->proxySourceRateComputationPeriod(), 
+                                                                                  cc->proxyTargetRateComputationPeriod(), cc->proxyScalingFactor());
+            return Handle<OptionletVolatilityStructure>(capletVol);
+        }
+    }
+    return handleflatRateCvs;
 }
 
 std::pair<string, QuantLib::Period> DependencyMarket::capFloorVolIndexBase(const string& name,
                                                                            const string& config) const {
     if (curveConfigs_ && curveConfigs_->hasCapFloorVolCurveConfig(name)) {
         auto cc = curveConfigs_->capFloorVolCurveConfig(name);
-        if (!cc->proxyTargetIndex().empty())
+        if (!cc->proxyTargetIndex().empty()){
             return std::make_pair(cc->proxyTargetIndex(), cc->proxyTargetRateComputationPeriod());
-        else
+        }
+        else{
             return std::make_pair(cc->index(), cc->rateComputationPeriod());
+        }  
     }
     QuantLib::ext::shared_ptr<IborIndex> index;
     if (tryParseIborIndex(name, index)) {
@@ -453,8 +466,10 @@ Handle<ZeroInflationIndex> DependencyMarket::zeroInflationIndex(const string& na
         quotes.push_back(qh1);
     }
     QuantLib::ext::shared_ptr<ZeroInflationTermStructure> zeroCurve =
-        QuantLib::ext::shared_ptr<ZeroInflationCurveObserverMoving<Linear>>(new ZeroInflationCurveObserverMoving<Linear>(
-            0, WeekendsOnly(), dc, Period(2, Months), QuantLib::Frequency::Semiannual, false, zeroCurveTimes, quotes));
+        QuantLib::ext::shared_ptr<ZeroInflationCurveObserverMoving<Linear>>(
+            new ZeroInflationCurveObserverMoving<Linear>(0, WeekendsOnly(), dc, 60, Period(2, Months),
+                                                         QuantLib::Frequency::Semiannual, false,
+                                                         {0 * Days, 1 * Years, 2 * Years}, quotes));
     its.linkTo(zeroCurve);
     its->enableExtrapolation();
     return Handle<ZeroInflationIndex>(ore::data::parseZeroInflationIndex(name, its));
@@ -646,6 +661,13 @@ DependencyMarket::correlationCurve(const std::string& index1, const std::string&
     }
     return Handle<QuantExt::CorrelationTermStructure>(
         QuantLib::ext::make_shared<QuantExt::FlatCorrelation>(0, NullCalendar(), 0, ActualActual(ActualActual::ISDA)));
+}
+
+Handle<BlackVolTermStructure> DependencyMarket::bondFutureVol(const string& contractName,
+    const string& configuration) const {
+    addRiskFactor(RiskFactorKey::KeyType::BondFutureVolatility, contractName);
+    addMarketObject(MarketObject::BondFutureVol, contractName, configuration);
+    return flatRateFxv();
 }
 
 bool DependencyMarket::hasRiskFactorType(const RiskFactorKey::KeyType& riskFactorType) const {

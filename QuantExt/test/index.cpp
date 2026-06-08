@@ -57,7 +57,7 @@
 #include <qle/indexes/ibor/skkbribor.hpp>
 #include <qle/indexes/ibor/sora.hpp>
 #include <qle/indexes/ibor/thbbibor.hpp>
-#include <qle/indexes/ibor/tonar.hpp>
+#include <ql/indexes/ibor/tonar.hpp>
 #include <qle/indexes/ibor/twdtaibor.hpp>
 
 using namespace QuantLib;
@@ -97,7 +97,7 @@ BOOST_AUTO_TEST_CASE(testIborIndex) {
         { HUFBubor(pd), "HUF-BUBOR", Hungary().name(), HUFCurrency().name() },
         { IDRIdrfix(pd), "IDR-IDRFIX", Indonesia().name(), IDRCurrency().name() },
         { IDRJibor(pd), "IDR-JIBOR", Indonesia().name(), IDRCurrency().name() },
-        { ILSTelbor(pd), "ILS-TELBOR", QuantExt::Israel(QuantExt::Israel::Telbor).name(), ILSCurrency().name() },
+        { ILSTelbor(pd), "ILS-TELBOR", QuantLib::Israel(QuantLib::Israel::Telbor).name(), ILSCurrency().name() },
         { INRMiborOis(), "INR-MIBOROIS", India().name(), INRCurrency().name() },
         { INRMifor(pd), "INR-MIFOR", India().name(), INRCurrency().name() },
         { JPYEYTIBOR(pd), "JPY-EYTIBOR", Japan().name(), JPYCurrency().name() },
@@ -110,7 +110,7 @@ BOOST_AUTO_TEST_CASE(testIborIndex) {
         { SGDSibor(pd), "SGD-SIBOR", Singapore().name(), SGDCurrency().name() },
         { SGDSor(pd), "SGD-SOR", Singapore().name(), SGDCurrency().name() },
         { SKKBribor(pd), "SKK-BRIBOR", Slovakia().name(), SKKCurrency().name() },
-        { Tonar(), "TONAR", Japan().name(), JPYCurrency().name() },
+        { Tonar(), "Tonar", Japan().name(), JPYCurrency().name() },
         { Sora(), "SGD-SORA", Singapore().name(), SGDCurrency().name() },
         { KRWCd(pd), "KRW-CD", SouthKorea(SouthKorea::Settlement).name(), KRWCurrency().name() },
         { KRWKoribor(pd), "KRW-KORIBOR", SouthKorea(SouthKorea::Settlement).name(), KRWCurrency().name() },

@@ -34,14 +34,19 @@ namespace ore {
 namespace analytics {
 
 HistoricalSimulationVarReport::HistoricalSimulationVarReport(
-    const string& baseCurrency, const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-    const string& portfolioFilter, const vector<Real>& p, boost::optional<TimePeriod> period,
-    const ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen, std::unique_ptr<FullRevalArgs> fullRevalArgs,
-    const bool breakdown, const bool includeExpectedShortfall, const bool tradePnl)
-    : VarReport(baseCurrency, portfolio, portfolioFilter, p, period, hisScenGen, nullptr, std::move(fullRevalArgs)),
-      includeExpectedShortfall_(includeExpectedShortfall) {
+    const string& baseCurrency, const QuantLib::ext::shared_ptr<Portfolio>& portfolio, const string& portfolioFilter,
+    const vector<Real>& p, QuantLib::ext::optional<TimePeriod> period,
+    const ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen, std::unique_ptr<FullRevalArgs> fullRevalArgs, std::unique_ptr<MultiThreadArgs> multiThreadArgs,
+    const bool breakdown, const bool includeExpectedShortfall, const bool tradePnl, const bool riskFactorBreakdown, const bool useAtParCouponsCurves,
+    const bool useAtParCouponsTrades, const bool riskClassBreakdown, const bool includeTheta)
+    : VarReport(baseCurrency, portfolio, portfolioFilter, p, period, hisScenGen, nullptr, std::move(fullRevalArgs),
+                std::move(multiThreadArgs), false, useAtParCouponsCurves, useAtParCouponsTrades, tradePnl, riskFactorBreakdown,
+                riskClassBreakdown),
+                includeExpectedShortfall_(includeExpectedShortfall) {
     fullReval_ = true;
     tradePnl_ = tradePnl;
+    riskFactorBreakdown_ = riskFactorBreakdown;
+    includeTheta_ = includeTheta;
 }
 
 void HistoricalSimulationVarReport::createVarCalculator() {
@@ -52,7 +57,6 @@ void HistoricalSimulationVarReport::createAdditionalReports(
     const QuantLib::ext::shared_ptr<MarketRiskReport::Reports>& reports) {
 
     QuantLib::ext::shared_ptr<Report> report = reports->reports().at(1);
-
     // prepare report
     report->addColumn("Portfolio", string())
         .addColumn("RiskClass", string())
@@ -60,15 +64,98 @@ void HistoricalSimulationVarReport::createAdditionalReports(
         .addColumn("PLDate1", Date())
         .addColumn("PLDate2", Date())
         .addColumn("PLAmount", double(), 6);
+
+    if(riskFactorBreakdown_){
+        // prepare report
+        QuantLib::ext::shared_ptr<Report> report2 = reports->reports().at(2);
+        report2->addColumn("RiskFactor", string())
+            .addColumn("TradeId", string())
+            .addColumn("PLDate1", Date())
+            .addColumn("PLDate2", Date())
+            .addColumn("PLAmount", double(), 6);
+    }
+        
 }
 
 void HistoricalSimulationVarReport::handleFullRevalResults(const ext::shared_ptr<MarketRiskReport::Reports>& reports,
                                                            const ext::shared_ptr<MarketRiskGroupBase>& riskGroup,
                                                            const ext::shared_ptr<TradeGroupBase>& tradeGroup) {
-    if (!tradePnl_) {
-        pnls_ = histPnlGen_->pnl(period_.get(), tradeIdIdxPairs_);
+    if (!tradePnl_ && !riskFactorBreakdown_) {
+        pnls_ = histPnlGen_->pnl(period_.value(), tradeIdIdxPairs_);
+    }else if(riskFactorBreakdown_){
+        //Full PnL report
+        if(!tradePnl_){
+            pnls_ = histPnlGen_->pnl(period_.value(), tradeIdIdxPairs_);
+        }else{
+            tradePnls_ = histPnlGen_->tradeLevelPnl(period_.value(), tradeIdIdxPairs_);
+        }      
+        // The PnL breakdown per scenario on risk factors
+        riskFactorPnls_ = histPnlGen_->riskFactorLevelPnlSeries(period_.value());
     } else {
-        tradePnls_ = histPnlGen_->tradeLevelPnl(period_.get(), tradeIdIdxPairs_);
+        tradePnls_ = histPnlGen_->tradeLevelPnl(period_.value(), tradeIdIdxPairs_);
+    }
+
+    // Add theta adjustment to PnLs if enabled
+    if (includeTheta_ && !thetaPerTrade_.empty()) {
+        if (!pnls_.empty()) {
+            // Compute aggregate theta for the current trade group
+            Real totalTheta = 0.0;
+            for (const auto& [tradeId, idx] : tradeIdIdxPairs_) {
+                auto it = thetaPerTrade_.find(tradeId);
+                if (it != thetaPerTrade_.end())
+                    totalTheta += it->second;
+            }
+            for (auto& p : pnls_)
+                p += totalTheta;
+        }
+        if (!tradePnls_.empty()) {
+            // Build a vector of per-trade theta in tradeIdIdxPairs_ order
+            std::vector<Real> tradeThetas;
+            tradeThetas.reserve(tradeIdIdxPairs_.size());
+            for (const auto& [tradeId, idx] : tradeIdIdxPairs_) {
+                auto it = thetaPerTrade_.find(tradeId);
+                tradeThetas.push_back(it != thetaPerTrade_.end() ? it->second : 0.0);
+            }
+            for (auto& scenarioPnls : tradePnls_) {
+                for (Size i = 0; i < scenarioPnls.size() && i < tradeThetas.size(); ++i)
+                    scenarioPnls[i] += tradeThetas[i];
+            }
+        }
+        // Distribute theta proportionally across risk factor PnLs so that
+        // sum(rf_pnl) per trade equals the total trade PnL (which includes theta).
+        // For each trade t in each scenario s:
+        //   adjusted_rf_pnl[k][t] = rf_pnl[k][t] * (1 + theta_t / sum_k(rf_pnl[k][t]))
+        if (riskFactorBreakdown_ && !riskFactorPnls_.empty()) {
+            // Build per-trade theta vector in tradeIdIdxPairs_ order
+            std::vector<Real> thetaVec(tradeIdIdxPairs_.size(), 0.0);
+            for (const auto& [tradeId, idx] : tradeIdIdxPairs_) {
+                auto it = thetaPerTrade_.find(tradeId);
+                if (it != thetaPerTrade_.end())
+                    thetaVec[idx] = it->second;
+            }
+            Size numTrades = tradeIdIdxPairs_.size();
+            for (Size s = 0; s < riskFactorPnls_.size(); ++s) {
+                if (riskFactorPnls_[s].empty())
+                    continue;
+                // Compute sum of RF PnLs per trade for this scenario
+                std::vector<Real> sumRfPnl(numTrades, 0.0);
+                for (const auto& [key, vals] : riskFactorPnls_[s]) {
+                    for (Size t = 0; t < numTrades && t < vals.size(); ++t) {
+                        if (!std::isnan(vals[t]))
+                            sumRfPnl[t] += vals[t];
+                    }
+                }
+                // Scale each RF PnL proportionally to absorb theta
+                for (auto& [key, vals] : riskFactorPnls_[s]) {
+                    for (Size t = 0; t < numTrades && t < vals.size(); ++t) {
+                        if (std::isnan(vals[t]) || vals[t] == 0.0)
+                            continue;
+                        if (sumRfPnl[t] != 0.0)
+                            vals[t] *= (1.0 + thetaVec[t] / sumRfPnl[t]);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -76,8 +163,9 @@ void HistoricalSimulationVarReport::writeAdditionalReports(
     const QuantLib::ext::shared_ptr<MarketRiskReport::Reports>& reports,
     const QuantLib::ext::shared_ptr<MarketRiskGroupBase>& riskGroup,
     const QuantLib::ext::shared_ptr<TradeGroupBase>& tradeGroup) {
-    QL_REQUIRE(reports->reports().size()== 2, "HistoricalSimulationVarReport::writeAdditionalReports - 2 reports expected for HistoricalSimulationVar");
+    QL_REQUIRE(riskFactorBreakdown_?reports->reports().size()== 3:reports->reports().size()== 2, "HistoricalSimulationVarReport::writeAdditionalReports - 2 reports expected for HistoricalSimulationVar, 3 if riskFactorBreakdown==true");
     QuantLib::ext::shared_ptr<Report> report = reports->reports().at(1);
+
     auto rg = ext::dynamic_pointer_cast<MarketRiskGroup>(riskGroup);
     auto tg = ext::dynamic_pointer_cast<TradeGroup>(tradeGroup);
 
@@ -92,7 +180,7 @@ void HistoricalSimulationVarReport::writeAdditionalReports(
                 report->add(hisScenGen_->startDates()[s]);
                 report->add(hisScenGen_->endDates()[s]);
                 report->add(tradePnls_[s][t.second]);
-            }
+            }          
         } else {
             report->next();
             report->add(tg->portfolioId());
@@ -102,7 +190,32 @@ void HistoricalSimulationVarReport::writeAdditionalReports(
             report->add(hisScenGen_->endDates()[s]);
             report->add(pnls_.at(s));
         }
+        if (riskFactorBreakdown_) {
+            // The PnL breakdown on risk factors per scenario
+            QuantLib::ext::shared_ptr<Report> report2 = reports->reports().at(2);
+            if (s < riskFactorPnls_.size() && countRF_ < 1) {
+                for (const auto& r : riskFactorPnls_[s]) {
+                    const auto& key = r.first;
+                    const std::vector<Real>& vals = r.second;
+                    for (const auto& t : tradeIdIdxPairs_) {
+                        if (t.second < vals.size()) {
+                            Real pnl = vals[t.second];
+                            // Only report if not NaN, i.e. the trade is sensitive to this risk factor.
+                            if (!std::isnan(pnl)) {
+                                report2->next();
+                                report2->add(ore::data::to_string(key));
+                                report2->add(t.first);
+                                report2->add(hisScenGen_->startDates()[s]);
+                                report2->add(hisScenGen_->endDates()[s]);
+                                report2->add(pnl);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+    countRF_++;
 }
 
 void HistoricalSimulationVarReport::writeHeader(const ext::shared_ptr<Report>& report) const {

@@ -43,14 +43,14 @@ public:
         : Trade("CreditDefaultSwap", env), swap_(swap) {}
 
     virtual void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
-    QuantLib::Real notional() const override;
+    QuantLib::Real notional(NotionalType type = NotionalType::Default) const override;
 
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
 
     const CreditDefaultSwapData& swap() const { return swap_; }
 
-    const std::map<std::string,boost::any>& additionalData() const override;
+    const std::map<std::string,QuantLib::ext::any>& additionalData() const override;
 
 private:
     CreditDefaultSwapData swap_;

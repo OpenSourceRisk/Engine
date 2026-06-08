@@ -61,7 +61,7 @@ CapFloorVolatilityCurveConfig::CapFloorVolatilityCurveConfig(
     const QuantLib::Period& rateComputationPeriod, const Size onCapSettlementDays, const string& discountCurve,
     const string& interpolationMethod, const string& interpolateOn, const string& timeInterpolation,
     const string& strikeInterpolation, const vector<string>& atmTenors, const BootstrapConfig& bootstrapConfig,
-    const string& inputType, const boost::optional<ParametricSmileConfiguration>& parametricSmileConfiguration)
+    const string& inputType, const QuantLib::ext::optional<ParametricSmileConfiguration>& parametricSmileConfiguration)
     : CurveConfig(curveID, curveDescription), volatilityType_(volatilityType), extrapolate_(extrapolate),
       flatExtrapolation_(flatExtrapolation), includeAtm_(inlcudeAtm), tenors_(tenors), strikes_(strikes),
       dayCounter_(dayCounter), settleDays_(settleDays), calendar_(calendar),
@@ -226,6 +226,12 @@ void CapFloorVolatilityCurveConfig::fromXML(XMLNode* node) {
             inputType_ = XMLUtils::getNodeValue(n);
         }
 
+        // Flag whether first period is flat
+        flatFirstPeriod_ = XMLUtils::getChildValueAsBool(node, "FlatFirstPeriod", false, true);
+
+        // Flag whether to use effective vols or stripped vols on surface
+        useEffectiveVolatility_ = XMLUtils::getChildValueAsBool(node, "UseEffectiveVolatility", false, false);
+
         // Set type_
         configureType();
 
@@ -309,6 +315,8 @@ XMLNode* CapFloorVolatilityCurveConfig::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "QuoteIncludesIndexName", quoteIncludesIndexName_);
         XMLUtils::appendNode(node, bootstrapConfig_.toXML(doc));
         XMLUtils::addChild(doc, node, "InputType", inputType_);
+        XMLUtils::addChild(doc, node, "FlatFirstPeriod", flatFirstPeriod_);
+        XMLUtils::addChild(doc, node, "UseEffectiveVolatility", useEffectiveVolatility_);
         if (modelShift_ != Null<Real>())
             XMLUtils::addChild(doc, node, "ModelShift", modelShift_);
         if (outputShift_ != Null<Real>())

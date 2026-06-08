@@ -18,6 +18,8 @@
 
 #include <orea/app/analytic.hpp>
 #include <orea/app/analyticsmanager.hpp>
+#include <orea/app/inputparameters.hpp>
+#include <orea/app/inputvariables.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/app/marketdataloader.hpp>
 #include <orea/app/portfolioanalyser.hpp>
@@ -37,7 +39,6 @@
 #include <ored/marketdata/bondspreadimply.hpp>
 #include <ored/portfolio/builders/currencyswap.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
-#include <ored/portfolio/builders/multilegoption.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -45,7 +46,7 @@
 #include <iostream>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 using boost::timer::cpu_timer;
 using boost::timer::default_places;
 
@@ -92,6 +93,41 @@ Analytic::analytic_reports Analytic::reports() {
     return rpts;
 }
 
+void Analytic::addReport(const std::string& key, const std::string& subKey,
+               const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& report) {
+    reports_[key][subKey] = report;
+}
+const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& Analytic::getReport(const std::string& key,
+                                                                      const std::string& subKey) {
+    auto it = reports_.find(key);
+    if (it != reports_.end()) {
+        auto it2 = it->second.find(subKey);
+        if (it2 != it->second.end())
+            return it2->second;
+    }
+    QL_FAIL("Could not find report for key " << key << " and subKey " << subKey);
+}
+
+void Analytic::reset() {
+    analyticComplete_ = false;
+    offsetScenario_ = nullptr;
+    offsetSimMarketParams_ = nullptr;
+    reports_.clear();
+    impl_->reset();
+}
+
+void Analytic::releaseMemory() {
+    LOG("Analytic::releaseMemory() called for " << label());
+    MEM_LOG_USING_LEVEL(ORE_WARNING, "Before releaseMemory() " << label());
+    if (impl_) {
+        impl_->releaseMemory();
+        for (const auto& [key, a] : impl_->dependentAnalytics()) {
+            a.first->releaseMemory();
+        }
+    }
+    MEM_LOG_USING_LEVEL(ORE_WARNING, "After releaseMemory() " << label());
+}
+
 void Analytic::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                            const std::set<std::string>& runTypes) {
     MEM_LOG_USING_LEVEL(ORE_WARNING, "Starting " << label() << " Analytic::runAnalytic()");
@@ -110,8 +146,19 @@ void Analytic::initialise() {
     }
 }
 
+void Analytic::setOffsetScenario(const QuantLib::ext::shared_ptr<Scenario>& offsetScenario,
+                                 const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams) {
+    offsetScenario_ = offsetScenario;
+    offsetSimMarketParams_ = simMarketParams;
+    for (auto& a : impl_->dependentAnalytics()) {
+        a.second.first->setOffsetScenario(offsetScenario, simMarketParams);
+    }
+}
+
 void Analytic::Impl::initialise() {
     if (!initialised_) {
+        if (inputVariables_)
+            inputVariables_->loadVariables(inputs_);
         buildDependencies();
         setUpConfigurations();
         for (const auto& [_, a] : dependentAnalytics_)
@@ -211,6 +258,7 @@ QuantLib::ext::shared_ptr<EngineFactory> Analytic::Impl::engineFactory() {
 }
 
 void Analytic::setUp() {
+
     if (!portfolio_) {
         portfolio_ = QuantLib::ext::make_shared<Portfolio>();
         if (inputs()->portfolio()) {
@@ -218,9 +266,21 @@ void Analytic::setUp() {
                 portfolio_->add(trade);
         }
     }
+
     buildConfigurations();
-    if (inputs()->enrichIndexFixings() && portfolio_)
-        enrichIndexFixings(portfolio_);
+
+    /* if we do not load all fixings, and the portfolio is not built at this point,
+       we built it against a dummy market using the portfolio analyser, so that
+       we can ask the portfolio for its required fixings in the market data loader
+       and also enrich the index fixings here (if desired). */
+    if (!portfolio_->empty() && !inputs()->allFixings()) {
+        if (!portfolio_->isBuilt()) {
+            PortfolioAnalyser(portfolio_, inputs_->pricingEngine(), inputs_->baseCurrency(),
+                              configurations().curveConfig, inputs_->refDataManager(), inputs_->iborFallbackConfig());
+        }
+        if (inputs()->enrichIndexFixings())
+            enrichIndexFixings(portfolio_);
+    }
 }
 
 void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
@@ -248,7 +308,7 @@ void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLo
             market_ = QuantLib::ext::make_shared<TodaysMarket>(
                 configurations().asofDate, configurations().todaysMarketParams, loader_, configurations().curveConfig,
                 inputs()->continueOnError(), false, inputs()->lazyMarketBuilding(), inputs()->refDataManager(), false,
-                inputs()->iborFallbackConfig());
+                inputs()->iborFallbackConfig(), true, true, inputs()->useAtParCouponsCurves());
         } catch (const std::exception& e) {
             if (marketRequired) {
                 stopTimer("buildMarket()");
@@ -261,14 +321,28 @@ void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLo
         ALOG("Skip building the market due to missing today's market parameters in configurations"); 
     }
     const bool returnTimer = true;
-    boost::optional<cpu_timer> mTimer = stopTimer("buildMarket()", returnTimer);
+    QuantLib::ext::optional<cpu_timer> mTimer = stopTimer("buildMarket()", returnTimer);
     if (mTimer)
         LOG("Market Build time " << setprecision(2) << mTimer->format(default_places, "%w") << " sec");
 }
 
-void Analytic::marketCalibration(const QuantLib::ext::shared_ptr<MarketCalibrationReportBase>& mcr) {
-    if (mcr)
-        mcr->populateReport(market_, configurations().todaysMarketParams);
+void Analytic::applyOffsetScenario(bool continueOnError, bool useSpreadedTermStructures, bool overrideTenors) {
+    if (offsetScenario() == nullptr)
+        return;
+    DLOG("apply offset scenario " << offsetScenario()->label() << " to analytic " << label());
+    auto curveConfigs = configurations_.curveConfig;
+    std::string marketConfiguration = inputs_->marketConfig("pricing");
+    auto offsetMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
+        market_, offsetSimMarketParams(), marketConfiguration,
+        curveConfigs ? *curveConfigs : ore::data::CurveConfigurations(), *configurations_.todaysMarketParams,
+        continueOnError, useSpreadedTermStructures, continueOnError, overrideTenors, inputs_->iborFallbackConfig(),
+        true, offsetScenario());
+    setMarket(offsetMarket);
+}
+
+void Analytic::marketCalibration(const std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>& mcr) {
+    for (auto r : mcr)
+        r->populateReport(market_, configurations().todaysMarketParams);
 }
 
 void Analytic::buildPortfolio(const bool emitStructuredError) {
@@ -282,7 +356,7 @@ void Analytic::buildPortfolio(const bool emitStructuredError) {
 
         LOG("Build the portfolio");
         QuantLib::ext::shared_ptr<EngineFactory> factory = impl()->engineFactory();
-        portfolio()->build(factory, "analytic/" + label(), emitStructuredError);
+        portfolio()->build(factory, "analytic/" + label(), emitStructuredError, inputs()->useAtParCouponsTrades());
 
         // remove dates that will have matured
         Date maturityDate = inputs()->asof();
@@ -300,6 +374,8 @@ void Analytic::buildPortfolio(const bool emitStructuredError) {
 /*******************************************************************
  * MARKET Analytic
  *******************************************************************/
+
+void MarketDataVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
 
 void MarketDataAnalyticImpl::setUpConfigurations() {
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();
@@ -329,9 +405,9 @@ QuantLib::ext::shared_ptr<Loader> implyBondSpreads(const Date& asof,
 
     if (!securities.empty()) {
         // always continue on error and always use lazy market building
-        QuantLib::ext::shared_ptr<Market> market =
-            QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, true, false, true,
-                                             params->refDataManager(), false, params->iborFallbackConfig());
+        QuantLib::ext::shared_ptr<Market> market = QuantLib::ext::make_shared<TodaysMarket>(
+            asof, todaysMarketParams, loader, curveConfigs, true, false, true, params->refDataManager(), false,
+            params->iborFallbackConfig(), false, true, params->useAtParCouponsCurves());
         return BondSpreadImply::implyBondSpreads(securities, params->refDataManager(), market, params->pricingEngine(),
                                                  Market::defaultConfiguration, params->iborFallbackConfig());
     } else {
@@ -344,13 +420,6 @@ void Analytic::enrichIndexFixings(const QuantLib::ext::shared_ptr<ore::data::Por
 
     startTimer("enrichIndexFixings()");
     QL_REQUIRE(portfolio, "portfolio cannot be empty");
-        
-    //! if the portfolio is not built, create a portfolio analyser which builds the portfolio under a dummy market
-    if (!portfolio->isBuilt()) {
-        PortfolioAnalyser(
-            portfolio_, inputs_->pricingEngine(), inputs_->baseCurrency(), configurations().curveConfig,
-            inputs_->refDataManager(), inputs_->iborFallbackConfig());
-    }
 
     auto isFallbackFixingDateWithinLimit = [this](Date originalFixingDate, Date fallbackFixingDate) {
         if (fallbackFixingDate > originalFixingDate) {

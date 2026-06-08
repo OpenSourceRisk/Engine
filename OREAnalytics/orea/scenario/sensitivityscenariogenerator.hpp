@@ -69,21 +69,21 @@ using namespace data;
   - Default curve integrated hazard rates.
 
   To apply shifts to the integrated hazard rates let:
-  - S(t) be the survival probability at time t
-  - &lambda(t) be the "instantaneous" hazard rate at time t
-  - &Lambda(t) be the averaged hazard rate at time t
+  - \f$S(t)\f$ be the survival probability at time t
+  - \f$\lambda(t)\f$ be the "instantaneous" hazard rate at time t
+  - \f$\Lambda(t)\f$ be the averaged hazard rate at time t
 
   The relationship between these three can be expressed as:
   \f[
-    S(t) = e^{-&Lambda(t) t}
+    S(t) = e^{-\Lambda(t) t}
   \f]
   \f[
-    &Lambda(t) = \frac{ \int_{0}^t  &lambda(t) du}{t}
+    \Lambda(t) = \frac{ \int_{0}^t  \lambda(t) du}{t}
   \f]
 
   The survival probability quotes from the scenarioSimMarket default curves are then converted as follows:
   \f[
-    &Lambda(t) = - \frac{ ln( S(t) )}{t}
+    \Lambda(t) = - \frac{ ln( S(t) )}{t}
   \f]
 
 
@@ -163,6 +163,7 @@ private:
     void generateCommodityVolScenarios(bool up);
     void generateSecuritySpreadScenarios(bool up);
     void generateCorrelationScenarios(bool up);
+    void generateBondFutureVolScenarios(bool up);
 
     // common helper for generateSwaptionVolScenarios(), generateYieldVolScenarios()
     void generateGenericYieldVolScenarios(bool up, RiskFactorKey::KeyType rfType);
@@ -202,6 +203,8 @@ private:
     ScenarioDescription securitySpreadScenarioDescription(string bond, bool up, ShiftScheme shiftScheme);
     ScenarioDescription correlationScenarioDescription(string pair, Size expiryBucket, Size strikeBucket, bool up,
                                                        ShiftScheme shiftScheme);
+    ScenarioDescription bondFutureVolScenarioDescription(const std::string& contractName, QuantLib::Size expiryBucket,
+        QuantLib::Size strikeBucket, bool up, ShiftScheme shiftScheme);
 
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;

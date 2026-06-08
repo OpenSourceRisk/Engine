@@ -24,6 +24,7 @@
 #pragma once
 
 #include <ored/configuration/basecorrelationcurveconfig.hpp>
+#include <ored/configuration/bondfuturevolcurveconfig.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>
 #include <ored/configuration/cdsvolcurveconfig.hpp>
 #include <ored/configuration/commoditycurveconfig.hpp>
@@ -62,8 +63,9 @@ class CurveConfigurations : public XMLSerializable {
 public:
     //! Default constructor
     CurveConfigurations(const QuantLib::ext::shared_ptr<ReferenceDataManager>& refDataManager = nullptr,
-                        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig = nullptr)
-        : refDataManager_(refDataManager), iborFallbackConfig_(iborFallbackConfig) {}
+                        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig = nullptr,
+                        const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigOverride = nullptr)
+        : refDataManager_(refDataManager), iborFallbackConfig_(iborFallbackConfig), curveConfigOverride_(curveConfigOverride) {}
 
     //! \name Setters and Getters
     //@{
@@ -74,6 +76,10 @@ public:
     const ReportConfig& reportConfigIrSwaptionVols() const { return reportConfigIrSwaptionVols_; }
     const ReportConfig& reportConfigYieldCurves() const { return reportConfigYieldCurves_; }
     const ReportConfig& reportConfigInflationCapFloorVols() const { return reportConfigInflationCapFloorVols_; }
+
+    void setCurveConfigOverride(const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigOverride) {
+        curveConfigOverride_ = curveConfigOverride;
+    }
 
     bool hasYieldCurveConfig(const std::string& curveID) const;
     QuantLib::ext::shared_ptr<YieldCurveConfig> yieldCurveConfig(const string& curveID) const;
@@ -127,6 +133,9 @@ public:
     bool hasCorrelationCurveConfig(const std::string& curveID) const;
     QuantLib::ext::shared_ptr<CorrelationCurveConfig> correlationCurveConfig(const std::string& curveID) const;
 
+    bool hasBondFutureVolatilityConfig(const std::string& curveID) const;
+    QuantLib::ext::shared_ptr<BondFutureVolatilityConfig> bondFutureVolatilityConfig(const std::string& curveID) const;
+
     QuantLib::ext::shared_ptr<CurveConfigurations>
     minimalCurveConfig(const QuantLib::ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
                        const std::set<std::string>& configurations = {""}) const;
@@ -149,7 +158,7 @@ public:
   
     /*! Return an inflation curveconfig based on a name lookup */
     QuantLib::ext::shared_ptr<CurveConfig> findInflationCurveConfig(const string& id,
-        InflationCurveConfig::Type type);
+        InflationCurveConfig::Type type) const;
     QuantLib::ext::shared_ptr<CurveConfig> findInflationVolCurveConfig(const string& id, 
         InflationCapFloorVolatilityCurveConfig::Type type);
 
@@ -181,6 +190,7 @@ public:
  private:
     QuantLib::ext::shared_ptr<ReferenceDataManager> refDataManager_;
     QuantLib::ext::shared_ptr<IborFallbackConfig> iborFallbackConfig_;
+    QuantLib::ext::shared_ptr<CurveConfigurations> curveConfigOverride_;
 
     ReportConfig reportConfigEqVols_;
     ReportConfig reportConfigFxVols_;
@@ -189,6 +199,7 @@ public:
     ReportConfig reportConfigIrSwaptionVols_;
     ReportConfig reportConfigYieldCurves_;
     ReportConfig reportConfigInflationCapFloorVols_;
+    ReportConfig reportConfigBondFutureVols_;
 
     mutable std::map<CurveSpec::CurveType, std::map<std::string, QuantLib::ext::shared_ptr<CurveConfig>>> configs_;
     mutable std::map<CurveSpec::CurveType, std::map<std::string, std::string>> unparsed_;
@@ -206,9 +217,10 @@ public:
 
 class CurveConfigurationsManager {
 public:
-    CurveConfigurationsManager() {}
+    CurveConfigurationsManager(const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigOverride = nullptr) : override_(curveConfigOverride) {}
 
     // add a curve config, if no id provided it gets added as a default
+    void setOverride(const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigOverride);
     void add(const QuantLib::ext::shared_ptr<CurveConfigurations>& config, std::string id = std::string());
     const QuantLib::ext::shared_ptr<CurveConfigurations>& get(std::string id = std::string()) const;
     const bool has(std::string id = std::string()) const;
@@ -217,6 +229,7 @@ public:
 
 private:
     std::map<std::string, QuantLib::ext::shared_ptr<CurveConfigurations>> configs_;
+    QuantLib::ext::shared_ptr<CurveConfigurations> override_;
 };
 
 } // namespace data

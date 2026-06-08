@@ -42,10 +42,10 @@ public:
     std::set<QuantLib::Date> asofDates() const override;
 
     // add a market datum
-    virtual void add(QuantLib::Date date, const string& name, QuantLib::Real value);
+    virtual void add(QuantLib::Date date, const string& name, QuantLib::Real value, bool overwrite = false);
 
     // add a market datum
-    virtual void add(const QuantLib::ext::shared_ptr<MarketDatum>& md);
+    virtual void add(const QuantLib::ext::shared_ptr<MarketDatum>& md, bool overwrite = false);
 
     // add a fixing
     virtual void addFixing(QuantLib::Date date, const string& name, QuantLib::Real value);
@@ -77,7 +77,9 @@ void loadDataFromBuffers(
     //! QuantLib::Date Index Fixing in a single std::string, separated by blanks, tabs, colons or commas
     const std::vector<std::string>& fixingData,
     //! Enable/disable implying today's fixings
-    bool implyTodaysFixings = false);
+    bool implyTodaysFixings = false,
+    //! load fixings up to this date
+    QuantLib::Date fixingCutOffDate = QuantLib::Date());
 
 } // namespace data
 } // namespace ore

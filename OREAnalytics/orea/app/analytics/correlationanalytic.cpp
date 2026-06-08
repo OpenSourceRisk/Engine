@@ -17,23 +17,82 @@
 */
 
 #include <orea/app/analytics/correlationanalytic.hpp>
+#include <orea/app/analytics/utilities.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/engine/observationmode.hpp>
+#include <orea/scenario/filteredscenarioreader.hpp>
+#include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/marketdata/adjustmentfactors.hpp>
 #include <ored/marketdata/adjustedinmemoryloader.hpp>
+#include <ored/report/inmemoryreport.hpp>
+
+#include <boost/property_tree/json_parser.hpp>
+
+#include <sstream>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 using namespace QuantLib::ext;
 
 namespace ore {
 namespace analytics {
 
+void CorrelationVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    vector<string> correlationAnalytics = {"correlation", "xva"};
+
+    inputs->loadParameterXML<ScenarioSimMarketParameters>(simMarketParams_, correlationAnalytics,
+                                                              vector<string>({"scenarioCorrSimulation", "scenarioSimulationUri"}));
+    inputs->loadParameterXML<SensitivityScenarioData>(sensiScenarioData_, correlationAnalytics, "sensitivityConfigFile");
+
+    inputs->loadParameter<string>(lookbackPeriod_, correlationAnalytics,
+                                  vector<string>({"lookbackPeriod", "historicalPeriod", "benchmarkVarPeriod", "benchmarkPeriod"}),
+                                  false);
+    inputs->loadParameter<string>(correlationMethod_, correlationAnalytics, vector<string>({"correlationMethod", "correlation_method"}), false);
+    inputs->loadParameter<Size>(horizonDays_, correlationAnalytics, vector<string>({"horizonDays", "mporDays"}), false, parseInteger);
+    inputs->loadParameter<Calendar>(horizonCalendar_, correlationAnalytics, vector<string>({"horizonCalendar", "mporCalendar"}), false, parseCalendar);
+    if (horizonCalendar_.empty())
+        horizonCalendar_ = parseCalendar(inputs->setupVariables().baseCurrency_);
+
+    inputs->loadParameter<bool>(horizonOverlappingPeriods_, correlationAnalytics, vector<string>({"horizonOverlappingPeriods", "mporOverlappingPeriods"}), false, parseBool);
+    inputs->loadParameter<bool>(allowPartialScenarios_, correlationAnalytics, "allowPartialScenarios", false, parseBool);
+    inputs->loadParameter<string>(filterCamCorrelationScenarioTenor_, correlationAnalytics, "filterCamCorrelationScenarioTenor", false);
+    
+    TimePeriod hsPeriod = totalTimePeriod(vector<string>({lookbackPeriod_}), horizonDays_, horizonCalendar_);
+    QL_REQUIRE(hsPeriod.numberOfContiguousParts() == 1,
+               "JSON Body: Historical scenarios period must consist of one contiguous part");
+    scenarioReader_ = inputs->loadScenarioReader(correlationAnalytics, vector<string>({"historicalScenarioFile", "scenarioFile"}),
+                                                 hsPeriod.startDates().front(),
+                                                 hsPeriod.endDates().front());
+
+    // Apply tenor filter if specified
+    if (!filterCamCorrelationScenarioTenor_.empty() && scenarioReader_ && simMarketParams_) {
+        auto factory = QuantLib::ext::make_shared<SimpleScenarioFactory>(true);
+
+        // Parse JSON dict of regex patterns -> tenors
+        // Format: {"regex_pattern":"Tenor", ...}
+        std::vector<std::pair<std::string, Period>> regexTenors;
+        std::istringstream iss(filterCamCorrelationScenarioTenor_);
+        boost::property_tree::ptree pt;
+        boost::property_tree::json_parser::read_json(iss, pt);
+        for (const auto& [key, value] : pt) {
+            regexTenors.emplace_back(key, parsePeriod(value.get_value<string>()));
+            LOG("Tenor filter regex: " << key << " -> " << value.get_value<string>());
+        }
+
+        scenarioReader_ = QuantLib::ext::make_shared<TenorFilteredScenarioReader>(scenarioReader_, simMarketParams_,
+                                                                                  factory, regexTenors);
+        LOG("Applied regex-based tenor filter to correlation scenario reader");
+    }
+}
+
 void CorrelationAnalyticImpl::setUpConfigurations() {
+
+    auto corrVars = ext::dynamic_pointer_cast<CorrelationVariables>(inputVariables_);
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();
-    analytic()->configurations().sensiScenarioData = inputs_->sensiScenarioData();    
-    analytic()->configurations().simMarketParams = inputs_->sensiSimMarketParams();
+    analytic()->configurations().sensiScenarioData = corrVars->sensiScenarioData_;
+    analytic()->configurations().simMarketParams = corrVars->simMarketParams_;
 }
 
 void CorrelationAnalyticImpl::buildDependencies() { }
@@ -80,8 +139,10 @@ void CorrelationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
 void CorrelationAnalyticImpl::setCorrelationReport(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) {
 
     LOG("Build Correlation Calculator");
-    TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(inputs_->benchmarkVarPeriod(), &parseDate),
-                                      inputs_->mporDays(), inputs_->mporCalendar());
+    auto corrVars = ext::dynamic_pointer_cast<CorrelationVariables>(inputVariables_);
+    QL_REQUIRE(corrVars->lookbackPeriod_ != std::string(), "Correlation LookbackPeriod Required.");
+    TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(corrVars->lookbackPeriod_, &parseDate),
+                                  corrVars->horizonDays_, corrVars->horizonCalendar_);
 
     QuantLib::ext::shared_ptr<ore::data::AdjustmentFactors> adjFactors;
     if (auto adjLoader = QuantLib::ext::dynamic_pointer_cast<AdjustedInMemoryLoader>(loader)) {
@@ -96,12 +157,14 @@ void CorrelationAnalyticImpl::setCorrelationReport(const QuantLib::ext::shared_p
         analytic()->market(), analytic()->configurations().simMarketParams,
         QuantLib::ext::make_shared<FixingManager>(inputs_->asof()), configuration, *inputs_->curveConfigs().get(),
         *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), false, true,
-        inputs_->allowPartialScenarios(), inputs_->iborFallbackConfig(), false, nullptr);
+        corrVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, nullptr);
+    
+    QL_REQUIRE(corrVars->scenarioReader_, "ScenarioReader Required.");
     
     auto scenarios = buildHistoricalScenarioGenerator(
-        inputs_->scenarioReader(), adjFactors, benchmarkVarPeriod, inputs_->mporCalendar(), inputs_->mporDays(),
+        corrVars->scenarioReader_, adjFactors, benchmarkVarPeriod, corrVars->horizonCalendar_, corrVars->horizonDays_,
         analytic()->configurations().simMarketParams, analytic()->configurations().todaysMarketParams,
-        defaultReturnConfig, inputs_->mporOverlappingPeriods());
+        defaultReturnConfig, corrVars->horizonOverlappingPeriods_);
 
     simMarket->scenarioGenerator() = scenarios;
     scenarios->baseScenario() = simMarket->baseScenario();
@@ -110,8 +173,8 @@ void CorrelationAnalyticImpl::setCorrelationReport(const QuantLib::ext::shared_p
             QuantLib::ext::make_shared<ScenarioShiftCalculator>(analytic()->configurations().sensiScenarioData,
                                                                 analytic()->configurations().simMarketParams);
         
-    correlationReport_ = ext::make_shared<CorrelationReport>(inputs_->scenarioReader(),
-            inputs_->correlationMethod(), benchmarkVarPeriod, scenarios, shiftCalculator);
+    correlationReport_ = ext::make_shared<CorrelationReport>(corrVars->scenarioReader_, corrVars->correlationMethod_,
+                                                             benchmarkVarPeriod, scenarios, shiftCalculator);
 }
 
 } //namespace analytics

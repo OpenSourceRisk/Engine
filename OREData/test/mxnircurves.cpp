@@ -26,8 +26,8 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/portfolio.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <ql/cashflows/cashflows.hpp>
 #include <ql/cashflows/couponpricer.hpp>
@@ -41,7 +41,7 @@ using namespace ore::data;
 using namespace QuantLib;
 using namespace boost::unit_test_framework;
 
-using ore::test::TopLevelFixture;
+using ore::data::TopLevelFixture;
 using std::ostream;
 
 BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, TopLevelFixture)
@@ -64,8 +64,8 @@ BOOST_AUTO_TEST_CASE(testSingleCurrencyYieldCurveBootstrap) {
     todaysMarketParams->fromFile(TEST_INPUT_FILE("todaysmarket_01.xml"));
     auto curveConfigs = QuantLib::ext::make_shared<CurveConfigurations>();
     curveConfigs->fromFile(TEST_INPUT_FILE("curveconfig_01.xml"));
-    auto loader =
-        QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market_01.txt"), TEST_INPUT_FILE("fixings.txt"), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE("market_01.txt"), TEST_INPUT_FILE("fixings.txt"));
     QuantLib::ext::shared_ptr<TodaysMarket> market =
         QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, false);
 
@@ -99,8 +99,8 @@ BOOST_AUTO_TEST_CASE(testCrossCurrencyYieldCurveBootstrap) {
     todaysMarketParams->fromFile(TEST_INPUT_FILE("todaysmarket_02.xml"));
     auto curveConfigs = QuantLib::ext::make_shared<CurveConfigurations>();
     curveConfigs->fromFile(TEST_INPUT_FILE("curveconfig_02.xml"));
-    auto loader =
-        QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market_02.txt"), TEST_INPUT_FILE("fixings.txt"), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE("market_02.txt"), TEST_INPUT_FILE("fixings.txt"));
     QuantLib::ext::shared_ptr<TodaysMarket> market =
         QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, false);
 
@@ -135,8 +135,8 @@ BOOST_AUTO_TEST_CASE(testCapFloorStrip) {
     todaysMarketParams->fromFile(TEST_INPUT_FILE("todaysmarket_03.xml"));
     auto curveConfigs = QuantLib::ext::make_shared<CurveConfigurations>();
     curveConfigs->fromFile(TEST_INPUT_FILE("curveconfig_03.xml"));
-    auto loader =
-        QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE("market_03.txt"), TEST_INPUT_FILE("fixings.txt"), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE("market_03.txt"), TEST_INPUT_FILE("fixings.txt"));
     QuantLib::ext::shared_ptr<TodaysMarket> market =
         QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParams, loader, curveConfigs, false);
 

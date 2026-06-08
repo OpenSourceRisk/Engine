@@ -48,7 +48,7 @@ DecomposedSensitivityStream::DecomposedSensitivityStream(
         if (itAddFields != additionalFields.end() && !itAddFields->second.empty()) {
             try {
                 decomposeEquityCommodities = ore::data::parseBool(itAddFields->second);
-            } catch (const std::exception& e) {
+            } catch (const std::exception&) {
                 StructuredAnalyticsWarningMessage("DecomposedSensitivityStream",
                                                   "index_decomposition field parse error",
                                                   "Cannot parse index_decomposition field for trade: " + tradeId +
@@ -59,12 +59,11 @@ DecomposedSensitivityStream::DecomposedSensitivityStream(
                 eqComDecompositionTradeIds_.insert(tradeId);
             }
         }
-        if (decomposeEquityCommodities &&
-            (trade->tradeType() == "TotalReturnSwap" || trade->tradeType() == "ContractForDifference")) {
+        if (decomposeEquityCommodities) {
             std::map<std::string, double> decompositionIndexQuanities;
             for (const auto& [datum, value] : trade->additionalData()) {
-                if (!value.empty() && boost::starts_with(datum, "underlying_quantity_")) {
-                    decompositionIndexQuanities[datum.substr(20)] = boost::any_cast<double>(value);
+                if (value.has_value() && boost::starts_with(datum, "underlying_quantity_")) {
+                    decompositionIndexQuanities[datum.substr(20)] = QuantLib::ext::any_cast<double>(value);
                 }
             }
             if (!decompositionIndexQuanities.empty()) {

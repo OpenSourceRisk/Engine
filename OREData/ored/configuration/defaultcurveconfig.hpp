@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <boost/optional.hpp>
+#include <ql/optional.hpp>
 #include <ored/configuration/bootstrapconfig.hpp>
 #include <ored/configuration/curveconfig.hpp>
 #include <ql/time/calendar.hpp>
@@ -51,7 +51,7 @@ public:
     class Config : public XMLSerializable {
     public:
         //! Supported default curve types
-        enum class Type { SpreadCDS, HazardRate, Benchmark, Price, MultiSection, TransitionMatrix, Null };
+        enum class Type { SpreadCDS, ConvSpreadCDS, HazardRate, Benchmark, Price, MultiSection, TransitionMatrix, Null, YieldCurve };
         Config(const Type& type, const string& discountCurveID, const string& recoveryRateQuote,
                const DayCounter& dayCounter, const string& conventionID,
                const std::vector<std::pair<std::string, bool>>& cdsQuotes = {}, bool extrapolation = true,
@@ -61,8 +61,9 @@ public:
                const BootstrapConfig& bootstrapConfig = BootstrapConfig(),
                QuantLib::Real runningSpread = QuantLib::Null<Real>(),
                const QuantLib::Period& indexTerm = 0 * QuantLib::Days,
-               const boost::optional<bool>& implyDefaultFromMarket = boost::none, const bool allowNegativeRates = false,
-               const int priority = 0);
+               const QuantLib::ext::optional<bool>& implyDefaultFromMarket = QuantLib::ext::nullopt, const bool allowNegativeRates = false,
+               const int priority = 0,
+               const QuantLib::ext::optional<bool>& priceIsUpfront = QuantLib::ext::nullopt);
         Config()
             : extrapolation_(true), spotLag_(0), runningSpread_(QuantLib::Null<Real>()), indexTerm_(0 * QuantLib::Days),
               allowNegativeRates_(false) {}
@@ -89,12 +90,16 @@ public:
         const BootstrapConfig& bootstrapConfig() const { return bootstrapConfig_; }
         const Real runningSpread() const { return runningSpread_; }
         const QuantLib::Period& indexTerm() const { return indexTerm_; }
-        const boost::optional<bool>& implyDefaultFromMarket() const { return implyDefaultFromMarket_; }
+        const QuantLib::ext::optional<bool>& implyDefaultFromMarket() const { return implyDefaultFromMarket_; }
         const vector<string>& multiSectionSourceCurveIds() const { return multiSectionSourceCurveIds_; }
         const vector<string>& multiSectionSwitchDates() const { return multiSectionSwitchDates_; }
         const bool allowNegativeRates() const { return allowNegativeRates_; }
         const string& initialState() const { return initialState_; }
         const vector<string>& states() const { return states_; }
+        const string& reinterpretedYieldCurveID() const { return reinterpretedYieldCurveID_; }
+        // If `Type` is `Price`, this determines if the price is to be interpreted as an upfront amount (true or not 
+        // set) or as a price (if set and false). Note that upfront = 1 - price.
+        const QuantLib::ext::optional<bool>& priceIsUpfront() const { return priceIsUpfront_; }
        //@}
 
         //! \name Setters
@@ -115,8 +120,10 @@ public:
         void setBootstrapConfig(const BootstrapConfig& bootstrapConfig) { bootstrapConfig_ = bootstrapConfig; }
         Real& runningSpread() { return runningSpread_; }
         QuantLib::Period& indexTerm() { return indexTerm_; }
-        boost::optional<bool>& implyDefaultFromMarket() { return implyDefaultFromMarket_; }
+        QuantLib::ext::optional<bool>& implyDefaultFromMarket() { return implyDefaultFromMarket_; }
         bool& allowNegativeRates() { return allowNegativeRates_; }
+        std::string& reinterpretedYieldCurveID() { return reinterpretedYieldCurveID_; }
+        QuantLib::ext::optional<bool>& priceIsUpfront() { return priceIsUpfront_; }
         //@}
 
     private:
@@ -141,7 +148,7 @@ public:
         vector<string> multiSectionSwitchDates_;
         string initialState_;
         vector<string> states_;
-
+        string reinterpretedYieldCurveID_;
         /*! Indicates if the reference entity's default status should be implied from the market data. If \c true, this
             behaviour is active and if \c false it is not. If not explicitly set, it is assumed to be \c false.
 
@@ -155,7 +162,7 @@ public:
 
             When this flag is \c false, we make no such assumption and the default curve building fails.
         */
-        boost::optional<bool> implyDefaultFromMarket_;
+        QuantLib::ext::optional<bool> implyDefaultFromMarket_;
 
         /*! If this flag is set to true, the checks for negative hazard rates are disabled when building a curve of type
             - HazardRate
@@ -164,6 +171,7 @@ public:
         bool allowNegativeRates_;
 
         int priority_ = 0;
+        QuantLib::ext::optional<bool> priceIsUpfront_;
     };
 
     //! the curve builder will try to build the configs by ascending key in the map, first success wins
@@ -190,7 +198,8 @@ private:
     void populateRequiredIds() const override;
     void populateRequiredIds(const std::string& discountCurveID, const std::string& benchmarkCurveID,
                              const std::string& sourceCurveID,
-                             const std::vector<std::string>& multiSectionSourceCurveIds) const;
+                             const std::vector<std::string>& multiSectionSourceCurveIds,
+                             const std::string& reinterpretedYieldCurveID) const;
     std::string currency_;
     std::map<int, Config> configs_;
 };

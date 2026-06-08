@@ -16,7 +16,17 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/configuration/correlationcurveconfig.hpp>
+#include <ored/marketdata/strike.hpp>
+#include <ored/model/blackscholesmodelbuilder.hpp>
+#include <ored/model/calibrationinstruments/cpicapfloor.hpp>
+#include <ored/model/camcorrelationsfromindexcorrelations.hpp>
+#include <ored/model/hestonmodelbuilder.hpp>
+#include <ored/model/irlgmdata.hpp>
+#include <ored/model/localvolmodelbuilder.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
+#include <ored/portfolio/referencedata.hpp>
+#include <ored/portfolio/schedule.hpp>
 #include <ored/scripting/astprinter.hpp>
 #include <ored/scripting/context.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingengine.hpp>
@@ -26,17 +36,10 @@
 #include <ored/scripting/models/fdgaussiancam.hpp>
 #include <ored/scripting/models/gaussiancam.hpp>
 #include <ored/scripting/models/gaussiancamcg.hpp>
+#include <ored/scripting/models/heston.hpp>
+#include <ored/scripting/models/localvol.hpp>
 #include <ored/scripting/scriptedinstrument.hpp>
 #include <ored/scripting/scriptparser.hpp>
-
-#include <ored/configuration/correlationcurveconfig.hpp>
-#include <ored/marketdata/strike.hpp>
-#include <ored/model/blackscholesmodelbuilder.hpp>
-#include <ored/model/calibrationinstruments/cpicapfloor.hpp>
-#include <ored/model/irlgmdata.hpp>
-#include <ored/model/localvolmodelbuilder.hpp>
-#include <ored/portfolio/referencedata.hpp>
-#include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -48,6 +51,7 @@
 #include <qle/models/projectedcrossassetmodel.hpp>
 #include <qle/termstructures/flatcorrelation.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
+#include <qle/utilities/inflation.hpp>
 
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
@@ -246,7 +250,7 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
 
     // 17 compile the processes (needed for BlackScholes, LocalVol only)
 
-    if (modelParam_ == "BlackScholes" || modelParam_ == "LocalVolDupire" || modelParam_ == "LocalVolAndreasenHuge")
+    if (modelParam_ == "BlackScholes" || modelParam_ == "LocalVolDupire" || modelParam_ == "LocalVolAndreasenHuge" || modelParam_ == "Heston")
         setupBlackScholesProcesses();
 
     // 18 setup IR reversion values (needed for Gaussian CAM only)
@@ -276,6 +280,10 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
         buildLocalVol(id, iborFallbackConfig);
     } else if ((modelParam_ == "LocalVolDupire" || modelParam_ == "LocalVolAndreasenHuge") && engineParam_ == "FD") {
         buildFdLocalVol(id, iborFallbackConfig);
+    } else if (modelParam_ == "Heston" && engineParam_ == "MC") {
+        buildHeston(id, iborFallbackConfig);
+    } else if (modelParam_ == "Heston" && engineParam_ == "FD") {
+        buildFdHeston(id, iborFallbackConfig);
     } else if (modelParam_ == "GaussianCam" && engineParam_ == "MC") {
         if (amcCam_) {
             buildGaussianCamAMC(id, iborFallbackConfig, script.conditionalExpectationModelStates());
@@ -346,26 +354,21 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
     }
     DLOG("indicatorSmoothingForValues      = " << indicatorSmoothingForValues_);
     DLOG("indicatorSmoothingForDerivatives = " << indicatorSmoothingForDerivatives_);
+    DLOG("sqrtSmoothingForDerivatives = " << sqrtSmoothingForDerivatives_);
 
     // 22 build the pricing engine and return it
-
-    bool generateAdditionalResults = false;
-    auto p = globalParameters_.find("GenerateAdditionalResults");
-    if (p != globalParameters_.end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
 
     QuantLib::ext::shared_ptr<ScriptedInstrument::engine> engine;
     if (model_) {
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngine>(
             script.npv(), script.results(), model_, ast_, context, script.code(), interactive_, amcCam_ != nullptr,
             std::set<std::string>(script.stickyCloseOutStates().begin(), script.stickyCloseOutStates().end()),
-            generateAdditionalResults, includePastCashflows_, staticNpvMem_);
+            generateAdditionalResults(), generateAdditionalResultsPathLevel_, includePastCashflows_, staticNpvMem_);
     } else if (modelCG_) {
         auto rt = globalParameters_.find("RunType");
         std::string runType = rt != globalParameters_.end() ? rt->second : "<<no run type set>>";
         bool useCachedSensis = useAd_ && (runType == "SensitivityDelta");
-        bool useExternalDev = useExternalComputeDevice_ && !generateAdditionalResults && !useCachedSensis;
+        bool useExternalDev = useExternalComputeDevice_ && !generateAdditionalResults() && !useCachedSensis;
         if (useAd_ && !useCachedSensis) {
             WLOG("Will not apply AD although useAD is configured, because runType ("
                  << runType << ") does not match SensitivitiyDelta");
@@ -374,13 +377,14 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
             WLOG("Will not use exxternal compute deivce although useExternalComputeDevice is configured, because we "
                  "are either applying AD ("
                  << std::boolalpha << useCachedSensis << ") or we are generating add results ("
-                 << generateAdditionalResults << "), both of which do not support external devices at the moment.");
+                 << generateAdditionalResults() << "), both of which do not support external devices at the moment.");
         }
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngineCG>(
             script.npv(), script.results(), modelCG_, std::set<std::string>(modelCcys_.begin(), modelCcys_.end()),
             script.amcCgComponents(), script.amcCgTargetValue(), script.amcCgTargetDerivative(), ast_, context, params_,
-            indicatorSmoothingForValues_, indicatorSmoothingForDerivatives_, script.code(), interactive_,
-            generateAdditionalResults, includePastCashflows_, useCachedSensis, useExternalDev,
+            indicatorSmoothingForValues_, indicatorSmoothingForDerivatives_, sqrtSmoothingForDerivatives_,
+            script.code(), interactive_, buildingAmcCg_, generateAdditionalResults(),
+            generateAdditionalResultsPathLevel_, includePastCashflows_, useCachedSensis, useExternalDev,
             useDoublePrecisionForExternalCalculation_);
         if (useExternalDev) {
             ComputeEnvironment::instance().selectContext(externalComputeDevice_);
@@ -390,7 +394,8 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
     LOG("engine built for model " << modelParam_ << " / " << engineParam_ << ", modelSize = " << modelSize_
                                   << ", interactive = " << interactive_ << ", amcEnabled = " << buildingAmc_
                                   << ", amccgEnabled = " << buildingAmcCg_
-                                  << ", generateAdditionalResults = " << generateAdditionalResults);
+                                  << ", generateAdditionalResults = " << generateAdditionalResults()
+                                  << ", generateAdditionalResultsPathLevel = " << generateAdditionalResultsPathLevel_);
     return engine;
 }
 
@@ -558,7 +563,11 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         parseReal(engineParameter("IndicatorSmoothingForValues", getModelEngineQualifiers(), false, "0.0"));
     indicatorSmoothingForDerivatives_ =
         parseReal(engineParameter("IndicatorSmoothingForDerivatives", getModelEngineQualifiers(), false, "0.2"));
+    sqrtSmoothingForDerivatives_ =
+        parseReal(engineParameter("SqrtSmoothingForDerivatives", getModelEngineQualifiers(), false, "1E-8"));
     referenceCalibrationGrid_ = modelParameter("ReferenceCalibrationGrid", getModelEngineQualifiers(), false, "");
+    generateAdditionalResultsPathLevel_ =
+        parseBool(engineParameter("AdditionalResultsPathLevel", getModelEngineQualifiers(), false, "false"));
 
     // usage of ad or an external device implies usage of cg
     if (useAd_ || useExternalComputeDevice_)
@@ -581,6 +590,30 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
     } else if (modelParam_ == "LocalVolAndreasenHuge") {
         calibrationMoneyness_ =
             parseListOfValues<Real>(engineParameter("CalibrationMoneyness", getModelEngineQualifiers()), &parseReal);
+    } else if (modelParam_ == "Heston") {
+        calibrationMoneyness_ =
+	  parseListOfValues<Real>(engineParameter("CalibrationMoneyness", getModelEngineQualifiers(), false, "-2.0,-1.5,-1.0,-0.5,0.0,0.5,1.0,1.5,2.0"), &parseReal);
+        hestonCalibrationExpiries_ =
+	  parseListOfValues<Period>(engineParameter("Heston.CalibrationExpiries", getModelEngineQualifiers(),false,""), &parsePeriod);
+        hestonCalibrationVarianceTerms_ =
+	  parseListOfValues<Period>(engineParameter("Heston.CalibrationVarianceTerms", getModelEngineQualifiers(), false, ""), &parsePeriod);
+        hestonInitialValues_ =
+	  parseListOfValues<Real>(engineParameter("Heston.InitialValues", getModelEngineQualifiers(), false, "0.04,1.0,0.5,-0.5,0.04"), &parseReal);
+        hestonFixedValues_ =
+	  parseListOfValues<bool>(engineParameter("Heston.FixedValues", getModelEngineQualifiers(), false, "N,N,N,N,N"), &parseBool);
+        hestonRelaxedFellerConstraint_ = parseReal(engineParameter("Heston.RelaxedFellerConstraint", getModelEngineQualifiers(), false, "0.25"));
+        hestonMaxCalibrationAttempts_ = parseInteger(engineParameter("Heston.MaxCalibrationAttempts", getModelEngineQualifiers(), false, "0"));
+        hestonMaximumInitialValues_ =
+	  parseListOfValues<Real>(engineParameter("Heston.MaximumInitialValues", getModelEngineQualifiers(), false, "0.1,20,3,0.9,0.1"), &parseReal);
+        hestonCalibrationMethod_ = engineParameter("Heston.CalibrationMethod", getModelEngineQualifiers(), false, "ConstantBestFit");
+        hestonEarlyExitThreshold_ = parseReal(engineParameter("Heston.EarlyExitThreshold", getModelEngineQualifiers(), false, "0.005"));
+        hestonMaxAcceptableError_ = parseReal(engineParameter("Heston.MaxAcceptableError", getModelEngineQualifiers(), false, "0.05"));
+        auto tmp = engineParameter("Heston.ProcessDiscretization", getModelEngineQualifiers(), false, "QuadraticExponential");
+        hestonProcessDiscretization_ = parseHestonProcessDiscretization(tmp);
+        hestonQuantoTimeStepsPerYear_ = parseInteger(engineParameter(
+            "HestonQuantoTimeStepsPerYear", getModelEngineQualifiers(), false, to_string(timeStepsPerYear_)));
+        hestonQuantoProcessDiscretization_ = parseHestonProcessDiscretization(
+            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), "false", tmp));
     }
 
     if (engineParam_ == "MC") {
@@ -608,9 +641,14 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
             engineParameter("RegressionVarianceCutoff", getModelEngineQualifiers(), false, std::string()));
         params_.externalDeviceCompatibilityMode = externalDeviceCompatibilityMode_;
     } else if (engineParam_ == "FD") {
-        modelSize_ = parseInteger(engineParameter("StateGridPoints", getModelEngineQualifiers()));
-        params_.mesherEpsilon =
-            parseReal(engineParameter("MesherEpsilon", getModelEngineQualifiers(), false, "1.0E-4"));
+        params_.stateGridPoints = parseInteger(engineParameter("StateGridPoints", getModelEngineQualifiers()));
+	if (modelParam_ == "Heston") 
+	    params_.varianceStateGridPoints = parseInteger(engineParameter("VarianceStateGridPoints", getModelEngineQualifiers()));
+	else
+	    params_.varianceStateGridPoints = 1;
+        modelSize_ = params_.stateGridPoints * params_.varianceStateGridPoints;
+	params_.mesherEpsilon =
+	    parseReal(engineParameter("MesherEpsilon", getModelEngineQualifiers(), false, "1.0E-4"));
         params_.mesherScaling = parseReal(engineParameter("MesherScaling", getModelEngineQualifiers(), false, "1.5"));
         params_.mesherConcentration =
             parseReal(engineParameter("MesherConcentration", getModelEngineQualifiers(), false, "0.1"));
@@ -638,8 +676,8 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
     sensitivityTemplate_ = engineParameter("SensitivityTemplate", getModelEngineQualifiers(), false, std::string());
 }
 
-void ScriptedTradeEngineBuilder::populateFixingsMap(const QuantLib::ext::shared_ptr<IborFallbackConfig>&
-                                                    iborFallbackConfig) {
+void ScriptedTradeEngineBuilder::populateFixingsMap(
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
     DLOG("Populate fixing map");
 
     // this might be a superset of the actually required fixings, since index evaluations with fwd date are also
@@ -677,7 +715,6 @@ void ScriptedTradeEngineBuilder::populateFixingsMap(const QuantLib::ext::shared_
             // all other indices can be handled generically, notice for inf we include the scripting specific
             // suffixes #L, #F in the index name, this is handled in the scripted trade builder when populating the
             // required fixings
-
             if (i.irIborFallback(iborFallbackConfig)) {
                 // well, except ibor fallback indices that we handle here...
                 Size nIbor = 0, nRfr = 0;
@@ -1120,13 +1157,26 @@ void ScriptedTradeEngineBuilder::compileSimulationAndAddDates() {
                 // inf needs special considerations
                 QuantLib::ext::shared_ptr<ZeroInflationIndex> marketIndex =
                     getInfMarketIndex(info.name(), modelInfIndices_);
-                Size lag = getInflationSimulationLag(marketIndex);
+                // we have an simulation lag when simulating inf indices, the lag is the difference between the last
+                // observered fixing (base date of the t0 curve) and t0. We keep the lag constant throughout the
+                // simulation. At time t we simulated effectivly the index value at t - lag, so we need to add the lag
+                // to the relevant dates to make sure we have the required fixings in the simulation (the inflation
+                // models are continuous time models, so lag is applied as number of days and the lagged date is not
+                // moved to the beginning of the inflation period).
+                int lag = simulationLag(marketIndex->zeroInflationTermStructure());
                 for (auto const& d : s.second) {
                     auto lim = inflationPeriod(d, info.inf()->frequency());
                     simulationDates_.insert(lim.first + lag);
+                    DLOG("added " << io::iso_date(lim.first + lag) << " as simulation date for '" << info.name()
+                                  << "' (from index eval date [" << io::iso_date(d) << "], inf period start ["
+                                  << io::iso_date(lim.first) << "] + lag[" << lag << "])");
                     // Allow interpolation of indices for convencience (avoid interpolation logic in script)
                     if (info.infIsInterpolated())
-                        simulationDates_.insert(d + lag);
+                        DLOG("index '" << info.name() << "' is interpolated, adding "
+                                       << io::iso_date(lim.second + 1 + lag) << "' (from index eval date ["
+                                       << io::iso_date(d) << "], start next inf period ["
+                                       << io::iso_date(lim.second + 1) << "] + lag[" << lag << "])");
+                        simulationDates_.insert(lim.second + 1 + lag);
                 }
             } else {
                 // for all other indices we just take the original dates
@@ -1269,37 +1319,73 @@ std::vector<std::vector<Real>> getCalibrationStrikesVector(const std::map<std::s
 
 } // namespace
 
-void ScriptedTradeEngineBuilder::buildBlackScholes(const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
+bool ScriptedTradeEngineBuilder::containsQuanto() {
+    Size n = modelIndices_.size();
+    std::vector<IndexInfo> indexInfo;
+    for (Size j = 0; j < n; ++j)
+        indexInfo.push_back(IndexInfo(modelIndices_[j]));
+    for (Size j = 0; j < n; ++j) {
+        if (!indexInfo[j].isFx()) {
+            for (Size jj = 0; jj < n; ++jj) {
+                if (indexInfo[jj].isFx()) {
+                    // Do we have an FX index that matches the EQ/COM index currency?
+                    if (modelIndicesCurrencies_[jj] == modelIndicesCurrencies_[j])
+                        return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void ScriptedTradeEngineBuilder::buildBlackScholes(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
     Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
     // ignore timeStepsPerYear if we have no correlations, i.e. we can take large timesteps without changing anything
-    auto builder = QuantLib::ext::make_shared<BlackScholesModelBuilder>(
-        modelCurves_, processes_, simulationDates_, addDates_, correlations_.empty() ? 0 : timeStepsPerYear_,
-        calibration_, getCalibrationStrikesVector(filteredStrikes, modelIndices_), baseCcyModelCurve_);
+    Size effectiveTimeStepsPerYear = correlations_.empty() ? 0 : timeStepsPerYear_;
+    std::set<Real> curveTimes;
+    std::vector<std::set<std::pair<Real, Real>>> volTimesStrikes;
     if (useCg_) {
         modelCG_ = QuantLib::ext::make_shared<BlackScholesCG>(
             ModelCG::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-            modelIndices_, modelIndicesCurrencies_, builder->model(), correlations_, simulationDates_,
-            iborFallbackConfig, calibration_, filteredStrikes);
+            modelIndices_, modelIndicesCurrencies_, correlations_, simulationDates_, effectiveTimeStepsPerYear,
+            addDates_, iborFallbackConfig, calibration_, filteredStrikes);
+        curveTimes = ext::static_pointer_cast<BlackScholesCG>(modelCG_)->curveTimes();
+        volTimesStrikes = ext::static_pointer_cast<BlackScholesCG>(modelCG_)->volTimesStrikes();
     } else {
         model_ = QuantLib::ext::make_shared<BlackScholes>(
             Model::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-            modelIndices_, modelIndicesCurrencies_, payCcys_, builder->model(), correlations_, simulationDates_,
-            iborFallbackConfig, calibration_, filteredStrikes, params_);
+            modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_,
+            effectiveTimeStepsPerYear, addDates_, iborFallbackConfig, calibration_, filteredStrikes, params_);
+        curveTimes = ext::static_pointer_cast<BlackScholes>(model_)->curveTimes();
+        volTimesStrikes = ext::static_pointer_cast<BlackScholes>(model_)->volTimesStrikes();
+    }
+    auto builder = QuantLib::ext::make_shared<BlackScholesModelBuilder>(
+        modelCurves_, processes_, simulationDates_, addDates_, effectiveTimeStepsPerYear, calibration_,
+        getCalibrationStrikesVector(filteredStrikes, modelIndices_), baseCcyModelCurve_, curveTimes, volTimesStrikes);
+    if (useCg_) {
+        ext::static_pointer_cast<BlackScholesCG>(modelCG_)->setModel(builder->model());
+    } else {
+        ext::static_pointer_cast<BlackScholes>(model_)->setModel(builder->model());
     }
     engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
 }
 
-void ScriptedTradeEngineBuilder::buildFdBlackScholes(const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
+void ScriptedTradeEngineBuilder::buildFdBlackScholes(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
     Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
-    auto builder = QuantLib::ext::make_shared<BlackScholesModelBuilder>(
-        modelCurves_, processes_, simulationDates_, addDates_, timeStepsPerYear_, calibration_,
-        getCalibrationStrikesVector(filteredStrikes, modelIndices_), baseCcyModelCurve_);
     model_ = QuantLib::ext::make_shared<BlackScholes>(
         Model::Type::FD, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-        modelIndices_, modelIndicesCurrencies_, payCcys_, builder->model(), correlations_, simulationDates_,
-        iborFallbackConfig, calibration_, filteredStrikes, params_);
+        modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_,
+        timeStepsPerYear_, addDates_, iborFallbackConfig, calibration_, filteredStrikes, params_);
+    auto builder = QuantLib::ext::make_shared<BlackScholesModelBuilder>(
+        modelCurves_, processes_, simulationDates_, addDates_, timeStepsPerYear_, calibration_,
+        getCalibrationStrikesVector(filteredStrikes, modelIndices_), baseCcyModelCurve_,
+        ext::static_pointer_cast<BlackScholes>(model_)->curveTimes(),
+        ext::static_pointer_cast<BlackScholes>(model_)->volTimesStrikes());
+    ext::dynamic_pointer_cast<BlackScholes>(model_)->setModel(builder->model());
     engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
 }
 
@@ -1313,16 +1399,18 @@ void ScriptedTradeEngineBuilder::buildLocalVol(
     else {
         QL_FAIL("local vol model type " << modelParam_ << " not recognised.");
     }
-
     Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
+    model_ = QuantLib::ext::make_shared<LocalVol>(
+        Model::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
+        modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_,
+        timeStepsPerYear_, addDates_, iborFallbackConfig, "Smile", filteredStrikes, params_);
     auto builder = QuantLib::ext::make_shared<LocalVolModelBuilder>(
         modelCurves_, processes_, simulationDates_, addDates_, timeStepsPerYear_, lvType, calibrationMoneyness_,
-        referenceCalibrationGrid_, !calibrate_ || zeroVolatility_, baseCcyModelCurve_);
-    model_ = QuantLib::ext::make_shared<BlackScholes>(
-        Model::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-        modelIndices_, modelIndicesCurrencies_, payCcys_, builder->model(), correlations_, simulationDates_,
-        iborFallbackConfig, "LocalVol", filteredStrikes, params_);
+        referenceCalibrationGrid_, !calibrate_ || zeroVolatility_, baseCcyModelCurve_, false,
+        ext::static_pointer_cast<LocalVol>(model_)->curveTimes(),
+        ext::static_pointer_cast<LocalVol>(model_)->volTimesStrikes());
+    ext::dynamic_pointer_cast<LocalVol>(model_)->setModel(builder->model());
     engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
 }
 
@@ -1336,16 +1424,70 @@ void ScriptedTradeEngineBuilder::buildFdLocalVol(
     else {
         QL_FAIL("local vol model type " << modelParam_ << " not recognised.");
     }
-
     Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
+    model_ = QuantLib::ext::make_shared<LocalVol>(
+        Model::Type::FD, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
+        modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_, timeStepsPerYear_, addDates_,
+        iborFallbackConfig, "Smile", filteredStrikes, params_);
     auto builder = QuantLib::ext::make_shared<LocalVolModelBuilder>(
         modelCurves_, processes_, simulationDates_, addDates_, timeStepsPerYear_, lvType, calibrationMoneyness_,
+        referenceCalibrationGrid_, !calibrate_ || zeroVolatility_, baseCcyModelCurve_, false,
+        ext::static_pointer_cast<LocalVol>(model_)->curveTimes(),
+        ext::static_pointer_cast<LocalVol>(model_)->volTimesStrikes());
+    ext::dynamic_pointer_cast<LocalVol>(model_)->setModel(builder->model());
+    engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
+}
+
+void ScriptedTradeEngineBuilder::buildHeston(const std::string& id,
+                                             const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
+    Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
+    auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
+    Size steps = timeStepsPerYear_;
+    HestonProcess::Discretization discretization = hestonProcessDiscretization_;
+    if (containsQuanto()) {
+        steps = hestonQuantoTimeStepsPerYear_;
+        discretization = hestonQuantoProcessDiscretization_;
+        ALOG("Overriding time steps and Heston process discretization with Heston Quanto values: " << steps << " and "
+                                                                                                   << discretization);
+    }
+    model_ = QuantLib::ext::make_shared<Heston>(
+        Model::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
+        modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_, steps,
+        addDates_, iborFallbackConfig, "Smile", filteredStrikes, params_);
+    auto builder = QuantLib::ext::make_shared<HestonModelBuilder>(
+        modelIndices_, modelCurves_, processes_, simulationDates_, addDates_, steps, hestonCalibrationExpiries_,
+        calibrationMoneyness_, hestonCalibrationVarianceTerms_, hestonInitialValues_, hestonFixedValues_,
+        hestonCalibrationMethod_, hestonMaximumInitialValues_, hestonRelaxedFellerConstraint_,
+        hestonMaxCalibrationAttempts_, hestonEarlyExitThreshold_, hestonMaxAcceptableError_, discretization,
+        referenceCalibrationGrid_, !calibrate_ || zeroVolatility_, baseCcyModelCurve_,
+        ext::static_pointer_cast<Heston>(model_)->curveTimes(),
+        ext::static_pointer_cast<Heston>(model_)->volTimesStrikes());
+    ext::dynamic_pointer_cast<Heston>(model_)->setModel(builder->model());
+    engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
+}
+
+void ScriptedTradeEngineBuilder::buildFdHeston(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
+    Real T = modelCurves_.front()->timeFromReference(lastRelevantDate_);
+    auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
+    Size steps = timeStepsPerYear_;
+    HestonProcess::Discretization discretization = hestonProcessDiscretization_;
+    if (containsQuanto()) {
+        steps = hestonQuantoTimeStepsPerYear_;
+        discretization = hestonQuantoProcessDiscretization_;
+    }
+    auto builder = QuantLib::ext::make_shared<HestonModelBuilder>(
+        modelIndices_, modelCurves_, processes_, simulationDates_, addDates_, steps, hestonCalibrationExpiries_,
+        calibrationMoneyness_, hestonCalibrationVarianceTerms_, hestonInitialValues_, hestonFixedValues_,
+        hestonCalibrationMethod_, hestonMaximumInitialValues_, hestonRelaxedFellerConstraint_,
+        hestonMaxCalibrationAttempts_, hestonEarlyExitThreshold_, hestonMaxAcceptableError_, discretization,
         referenceCalibrationGrid_, !calibrate_ || zeroVolatility_, baseCcyModelCurve_);
-    model_ = QuantLib::ext::make_shared<BlackScholes>(
+    model_ = QuantLib::ext::make_shared<Heston>(
         Model::Type::FD, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-        modelIndices_, modelIndicesCurrencies_, payCcys_, builder->model(), correlations_, simulationDates_,
-        iborFallbackConfig, "LocalVol", filteredStrikes, params_);
+        modelIndices_, modelIndicesCurrencies_, payCcys_, correlations_, simulationDates_, steps, addDates_,
+        iborFallbackConfig, "Smile", filteredStrikes, params_);
+    ext::dynamic_pointer_cast<Heston>(model_)->setModel(builder->model());
     engineFactory()->modelBuilders().insert(std::make_pair(id, builder));
 }
 
@@ -1362,57 +1504,13 @@ std::string getFirstIrIndexOrCcy(const std::string& ccy, const std::set<IndexInf
 }
 } // namespace
 
-void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-                                                  const std::vector<std::string>& conditionalExpectationModelStates) {
-    // compile cam correlation matrix
-    // - we want to use the maximum tenor of an ir index in a correlation pair if several are given (to have
-    //   a well defined rule how to derive the LGM IR correlations); to get there we store the correlations
-    //   together with the index tenors (or null if not applicatble), so that we can decide if we overwrite
-    //   an existing correlation with another candidate or not
-    // - correlations are for index pair names and must be constant; if not given for a pair, we assume zero
-    //   correlation;
-    // - correlations for IR processes are taken from IR index correlations, if several indices exist
-    //   for one ccy, the index with the longest tenor T is selected; we do not apply an LGM adjustment for this
-    //   value due to time dependent volatility, since this is usually negligible
-    // - for inf we do not apply an adjustment either => TODO is that suitable for both DK and JY approximately?
-    // - for inf JY we have two driving factors (f1,f2) where f1 drives the real rate process and f2 drives the
-    //   inflation index ("fx") process; we assume the correlation between f1 and any other factor (including f2)
-    //   to be zero and set the correlation between f2 and any other factor to the correlation read from the
-    //   market data for the inflation index, TODO is that assumption reasonable?
-    std::map<std::pair<std::string, std::string>,
-             std::tuple<Handle<QuantExt::CorrelationTermStructure>, Period, Period>>
-        tmpCorrelations;
-    for (auto const& c : correlations_) {
-        std::pair<std::string, Period> firstEntry = convertIndexToCamCorrelationEntry(c.first.first);
-        std::pair<std::string, Period> secondEntry = convertIndexToCamCorrelationEntry(c.first.second);
-        // if we have identical CAM entries (e.g. IR:EUR, IR:EUR) we skip this pair, since we can't specify a
-        // correlation in this case
-        if (firstEntry.first == secondEntry.first)
-            continue;
-        auto e = tmpCorrelations.find(std::make_pair(firstEntry.first, secondEntry.first));
-        if (e == tmpCorrelations.end() ||
-            (firstEntry.second > std::get<1>(e->second) && secondEntry.second > std::get<2>(e->second))) {
-            tmpCorrelations[std::make_pair(firstEntry.first, secondEntry.first)] =
-                std::make_tuple(c.second, firstEntry.second, secondEntry.second);
-        }
-    }
+void ScriptedTradeEngineBuilder::buildGaussianCam(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
+    const std::vector<std::string>& conditionalExpectationModelStates) {
 
-    map<CorrelationKey, Handle<Quote>> camCorrelations;
-    for (auto const& c : tmpCorrelations) {
-        CorrelationFactor f_1 = parseCorrelationFactor(c.first.first, '#');
-        CorrelationFactor f_2 = parseCorrelationFactor(c.first.second, '#');
-        // update index for JY from 0 to 1 (i.e. to the factor driving the inf index ("fx") process)
-        // in all other cases the index 0 is fine, since there is only one driving factor always
-        if (infModelType_ == "JY") {
-            if (f_1.type == CrossAssetModel::AssetType::INF)
-                f_1.index = 1;
-            if (f_2.type == CrossAssetModel::AssetType::INF)
-                f_2.index = 1;
-        }
-        auto q = Handle<Quote>(QuantLib::ext::make_shared<CorrelationValue>(std::get<0>(c.second), 0.0));
-        camCorrelations[std::make_pair(f_1, f_2)] = q;
-        DLOG("added correlation for " << c.first.first << "/" << c.first.second << ": " << q->value());
-    }
+    // build cam correlations
+
+    auto camCorrelations = getCamCorrelationsFromIndexCorrelations(correlations_, infModelType_);
 
     // correlation overwrite from pricing engine parameters
 
@@ -1471,7 +1569,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
 
     std::vector<QuantLib::ext::shared_ptr<IrModelData>> irConfigs;
     std::vector<QuantLib::ext::shared_ptr<InflationModelData>> infConfigs;
-    std::vector<QuantLib::ext::shared_ptr<FxBsData>> fxConfigs;
+    std::vector<QuantLib::ext::shared_ptr<FxData>> fxConfigs;
     std::vector<QuantLib::ext::shared_ptr<EqBsData>> eqConfigs;
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>> comConfigs;
 
@@ -1567,9 +1665,27 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
                 calibrationStrike = QuantLib::ext::make_shared<AtmStrike>(QuantLib::DeltaVolQuote::AtmType::AtmFwd);
             }
             std::vector<QuantLib::ext::shared_ptr<CalibrationInstrument>> calInstr;
-            for (auto const& d : calibrationDates)
+            DLOG("building calibration basket for inflation index '" << modelInfIndices_[i].first);
+            for (auto const& d : calibrationDates){
+                auto simLag =  simulationLag(modelInfIndices_[i].second->zeroInflationTermStructure());
+                Date effectiveFixingDate = d - simLag;
+                auto cpiVolatility = market_->cpiInflationCapFloorVolatilitySurface(modelInfIndices_[i].first);
+                Date maturity = effectiveFixingDate + cpiVolatility->observationLag();
+                DLOG("processing calibration date " << d << " for inflation index '" << modelInfIndices_[i].first << "'"
+                     << " with simulationLag (days) " << simLag << ", effective fixing date " << effectiveFixingDate << " and maturity " << maturity);
+                if (maturity < referenceDate) {
+                    DLOG("skipping calibration instrument for inflation index '" << modelInfIndices_[i].first
+                         << "' with expiry " << d << " and effective fixing date " << effectiveFixingDate
+                         << " (maturity " << maturity << ") since maturity is before reference date");
+                    continue;
+                }
+                DLOG("adding calibration instrument for inflation index '" << modelInfIndices_[i].first
+                     << "' with expiry " << d << " and effective fixing date " << effectiveFixingDate << " (maturity " << maturity
+                     << ") and strike " << calibrationStrike->toString());
+                
                 calInstr.push_back(
-                    QuantLib::ext::make_shared<CpiCapFloor>(QuantLib::CapFloor::Type::Floor, d, calibrationStrike));
+                    QuantLib::ext::make_shared<CpiCapFloor>(QuantLib::CapFloor::Type::Floor, maturity, calibrationStrike));
+            }
             std::vector<CalibrationBasket> calBaskets(1, CalibrationBasket(calInstr));
             if (infModelType_ == "DK") {
                 // build DK config
@@ -1651,8 +1767,8 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
     // FX configs
     for (Size i = 1; i < modelCcys_.size(); ++i) {
         auto config = QuantLib::ext::make_shared<FxBsData>();
-        config->foreignCcy() = modelCcys_[i];
-        config->domesticCcy() = modelCcys_[0];
+        config->setForeignCcy(modelCcys_[i]);
+        config->setDomesticCcy(modelCcys_[0]);
         // if we do not have a FX index for the currency, we set up a zero vol process (FX indices are added above
         // for all non-base ccys if fullDynamicFx is specified)
         bool haveFxIndex = false;
@@ -1663,22 +1779,22 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
         if (calibrationExpiries.empty() || !haveFxIndex || zeroVolatility_) {
             DLOG("set up zero vol FxBsData for currency '" << modelCcys_[i] << "'");
             // zero vols
-            config->calibrationType() = CalibrationType::None;
-            config->calibrateSigma() = false;
-            config->sigmaParamType() = ParamType::Constant;
-            config->sigmaTimes() = std::vector<Real>();
-            config->sigmaValues() = {0.0};
+            config->setCalibrationType(CalibrationType::None);
+            config->setCalibrateSigma(false);
+            config->setSigmaParamType(ParamType::Constant);
+            config->setSigmaTimes(std::vector<Real>());
+            config->setSigmaValues({0.0});
         } else {
             DLOG("set up FxBsData for currency '" << modelCcys_[i] << "'");
             // bootstrapped on atm fx vols
-            config->calibrationType() = CalibrationType::Bootstrap;
-            config->calibrateSigma() = true;
-            config->sigmaParamType() = ParamType::Piecewise;
-            config->sigmaTimes() = calibrationTimes;
-            config->sigmaValues() = std::vector<Real>(calibrationTimes.size() + 1, 0.10); // start value for optimiser
-            config->optionExpiries() = calibrationExpiries;
-            config->optionStrikes() =
-                std::vector<std::string>(calibrationExpiries.size(), "ATMF"); // hardcoded ATMF calibration strike
+            config->setCalibrationType(CalibrationType::Bootstrap);
+            config->setCalibrateSigma(true);
+            config->setSigmaParamType(ParamType::Piecewise);
+            config->setSigmaTimes(calibrationTimes);
+            config->setSigmaValues(std::vector<Real>(calibrationTimes.size() + 1, 0.10)); // start value for optimiser
+            config->setOptionExpiries(calibrationExpiries);
+            config->setOptionStrikes(
+                std::vector<std::string>(calibrationExpiries.size(), "ATMF")); // hardcoded ATMF calibration strike
         }
         fxConfigs.push_back(config);
     }
@@ -1757,7 +1873,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
     if (useCg_) {
         modelCG_ = QuantLib::ext::make_shared<GaussianCamCG>(
             camBuilder->model(), modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-            modelIndices_, modelIndicesCurrencies_, simulationDates_, iborFallbackConfig, std::vector<Size>(),
+            modelIndices_, modelIndicesCurrencies_, simulationDates_, iborFallbackConfig,
             conditionalExpectationModelStates, std::vector<Date>{},
             camBuilder->model()->discretization() == CrossAssetModel::Discretization::Exact ? 0 : timeStepsPerYear_);
     } else {
@@ -1771,7 +1887,8 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(const std::string& id, const Q
     engineFactory()->modelBuilders().insert(std::make_pair(id, camBuilder));
 }
 
-void ScriptedTradeEngineBuilder::buildFdGaussianCam(const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
+void ScriptedTradeEngineBuilder::buildFdGaussianCam(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
 
     Date referenceDate = modelCurves_.front()->referenceDate();
     std::vector<Date> calibrationDates;
@@ -1856,7 +1973,7 @@ void ScriptedTradeEngineBuilder::buildFdGaussianCam(const std::string& id, const
         market_,
         QuantLib::ext::make_shared<CrossAssetModelData>(
             std::vector<QuantLib::ext::shared_ptr<IrModelData>>{config},
-            std::vector<QuantLib::ext::shared_ptr<FxBsData>>{}, std::vector<QuantLib::ext::shared_ptr<EqBsData>>{},
+            std::vector<QuantLib::ext::shared_ptr<FxData>>{}, std::vector<QuantLib::ext::shared_ptr<EqBsData>>{},
             std::vector<QuantLib::ext::shared_ptr<InflationModelData>>{},
             std::vector<QuantLib::ext::shared_ptr<CrLgmData>>{}, std::vector<QuantLib::ext::shared_ptr<CrCirData>>{},
             std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>>{}, 0,
@@ -1873,8 +1990,9 @@ void ScriptedTradeEngineBuilder::buildFdGaussianCam(const std::string& id, const
     engineFactory()->modelBuilders().insert(std::make_pair(id, camBuilder));
 }
 
-void ScriptedTradeEngineBuilder::buildAMCCGModel(const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-                                                 const std::vector<std::string>& conditionalExpectationModelStates) {
+void ScriptedTradeEngineBuilder::buildAMCCGModel(
+    const std::string& id, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
+    const std::vector<std::string>& conditionalExpectationModelStates) {
     // nothing to build really, the resulting model is exactly the input model
     QL_REQUIRE(useCg_, "building gaussian cam from external amc cg model, useCg must be set to true in this case.");
     modelCG_ = amcCgModel_;
@@ -1922,7 +2040,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCamAMC(
     if (useCg_) {
         modelCG_ = QuantLib::ext::make_shared<GaussianCamCG>(
             projectedModel, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
-            modelIndices_, modelIndicesCurrencies_, simulationDates_, iborFallbackConfig, projectedStateProcessIndices,
+            modelIndices_, modelIndicesCurrencies_, simulationDates_, iborFallbackConfig,
             conditionalExpectationModelStates, std::vector<Date>{},
             projectedModel->discretization() == CrossAssetModel::Discretization::Exact ? 0 : timeStepsPerYear_);
     } else {

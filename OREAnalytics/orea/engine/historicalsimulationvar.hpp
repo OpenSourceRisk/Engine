@@ -71,10 +71,18 @@ public:
     HistoricalSimulationVarReport(const std::string& baseCurrency,
                                   const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
                                   const std::string& portfolioFilter, const vector<Real>& p,
-                                  boost::optional<ore::data::TimePeriod> period,
+                                  QuantLib::ext::optional<ore::data::TimePeriod> period,
                                   const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen = nullptr,
-                                  std::unique_ptr<FullRevalArgs> fullRevalArgs = nullptr, const bool breakdown = false,
-                                  const bool includeExpectedShortfall = false, const bool tradePnl = false);
+                                  std::unique_ptr<FullRevalArgs> fullRevalArgs = nullptr, 
+                                  std::unique_ptr<MultiThreadArgs> multiThreadArgs = nullptr,
+                                  const bool breakdown = false, const bool includeExpectedShortfall = false,
+                                  const bool tradePnl = false, const bool riskFactorBreakdown = false,
+                                  const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
+                                  const bool riskClassBreakdown = true,
+                                  const bool includeTheta = false);
+
+    //! Set per-trade theta values to be added to historical PnLs
+    void setThetaPerTrade(const std::map<std::string, QuantLib::Real>& thetaPerTrade) { thetaPerTrade_ = std::move(thetaPerTrade); }
 
     void createAdditionalReports(const QuantLib::ext::shared_ptr<MarketRiskReport::Reports>& reports) override;
 
@@ -98,8 +106,13 @@ protected:
 private:
     std::vector<QuantLib::Real> pnls_;
     ore::analytics::TradePnLStore tradePnls_;
+    ore::analytics::HistoricalPnlGenerator::RiskFactorPnLSeries riskFactorPnls_;
     bool includeExpectedShortfall_ = false;
     bool tradePnl_ = false;
+    bool riskFactorBreakdown_ = false;
+    bool includeTheta_ = false;
+    std::map<std::string, QuantLib::Real> thetaPerTrade_;
+    int countRF_ = 0;
 };
 
 } // namespace analytics

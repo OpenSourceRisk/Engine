@@ -19,6 +19,7 @@
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <orea/app/structuredanalyticserror.hpp>
 #include <orea/cube/cubewriter.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -130,7 +131,7 @@ void MarketRiskReport::initialise() {
     if (hisScenGen_) {
         // Build the filtered historical scenario generator
         hisScenGen_ = QuantLib::ext::make_shared<HistoricalScenarioGeneratorWithFilteredDates>(
-            timePeriods(), hisScenGen_);
+                timePeriods(), hisScenGen_);
 
         if (fullRevalArgs_ && fullRevalArgs_->simMarket_)
             hisScenGen_->baseScenario() = fullRevalArgs_->simMarket_->baseScenario();
@@ -149,7 +150,7 @@ void MarketRiskReport::initialise() {
                                                          fullRevalArgs_->iborFallbackConfig_);
 
             DLOG("Building the portfolio");
-            portfolio_->build(factory_, "historical pnl generation");
+            portfolio_->build(factory_, "historical pnl generation", true, useAtParCouponsTrades_);
             DLOG("Portfolio built");
 
             LOG("Creating the historical P&L generator (dryRun=" << std::boolalpha << fullRevalArgs_->dryRun_ << ")");
@@ -158,7 +159,7 @@ void MarketRiskReport::initialise() {
                 vector<Date>(1, fullRevalArgs_->simMarket_->asofDate()), hisScenGen_->numScenarios());
 
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
-                calculationCurrency_, portfolio_, fullRevalArgs_->simMarket_, 
+                calculationCurrency_, portfolio_, fullRevalArgs_->simMarket_,
                 hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_);
         } else {
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
@@ -219,11 +220,17 @@ void MarketRiskReport::initialiseRiskGroups() {
     }
 
     // Create the Var risk groups, pairs of risk class/type
-    for (auto rc : MarketRiskConfiguration::riskClasses(true)) {
-        for (auto rt : MarketRiskConfiguration::riskTypes(true)) {
-            auto riskGroup = QuantLib::ext::make_shared<MarketRiskGroup>(rc, rt);
-            riskGroups_->add(riskGroup);
+    if (riskClassBreakdown_) {
+        for (auto rc : MarketRiskConfiguration::riskClasses(true)) {
+            for (auto rt : MarketRiskConfiguration::riskTypes(true)) {
+                auto riskGroup = QuantLib::ext::make_shared<MarketRiskGroup>(rc, rt);
+                riskGroups_->add(riskGroup);
+            }
         }
+    } else {
+        // Only the aggregate [All, All] group
+        riskGroups_->add(QuantLib::ext::make_shared<MarketRiskGroup>(
+            MarketRiskConfiguration::RiskClass::All, MarketRiskConfiguration::RiskType::All));
     }
     riskGroups_->reset();
     tradeGroups_->reset();
@@ -236,7 +243,7 @@ void MarketRiskReport::initSimMarket() {
     auto initMarket = QuantLib::ext::make_shared<TodaysMarket>(
         multiThreadArgs_->today_, multiThreadArgs_->todaysMarketParams_, multiThreadArgs_->loader_,
         multiThreadArgs_->curveConfigs_, true, true, false, fullRevalArgs_->referenceData_, false,
-        fullRevalArgs_->iborFallbackConfig_);
+        fullRevalArgs_->iborFallbackConfig_, false, true, useAtParCouponsCurves_);
 
     fullRevalArgs_->simMarket_ = QuantLib::ext::make_shared<ore::analytics::ScenarioSimMarket>(
         initMarket, multiThreadArgs_->simMarketData_, multiThreadArgs_->configuration_,
@@ -255,7 +262,7 @@ void MarketRiskReport::registerProgressIndicators() {
 void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports>& reports) {
     initialise();
     registerProgressIndicators();
-    
+
     LOG("Creating reports");
     createReports(reports);
 
@@ -265,7 +272,7 @@ void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports
     if (sensiBased_)
         // Create a sensitivity aggregator. Will be used if running sensi-based backtest.
         sensiAgg = ext::make_shared<SensitivityAggregator>(tradeIdGroups_);
-    
+
     bool runDetailTrd = runTradeDetail(reports);
     bool runDetailRF = runRiskFactorDetail(reports);
     addPnlCalculators(reports);
@@ -273,6 +280,7 @@ void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports
     // Loop over all the risk groups
     riskGroups_->reset();
     Size currentRiskGroup = 0;
+    bool runRiskFactorBreakdown = true;
     while (ext::shared_ptr<MarketRiskGroupBase> riskGroup = riskGroups_->next()) {
         LOG("[progress] Processing RiskGroup " << ++currentRiskGroup << " out of " << riskGroups_->size()
                                                   << ") = " << riskGroup);
@@ -291,14 +299,16 @@ void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports
         // If doing a full revaluation backtest, generate the cube under this filter
         if (fullReval_) {
             if (generateCube(riskGroup)) {
-                histPnlGen_->generateCube(filter);
+                histPnlGen_->generateCube(filter, runRiskFactorBreakdown);
+                // Assume (All, All, All) case ois run first and only needs to be run once
+                runRiskFactorBreakdown = false;
                 if (fullRevalArgs_->writeCube_) {
                     CubeWriter writer(cubeFilePath(riskGroup));
                     writer.write(histPnlGen_->cube(), {});
                 }
             }
         }
-        
+
         bool runSensiBased = sensiBased_;
 
         // loop over all the trade groups
@@ -312,10 +322,18 @@ void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports
                 continue;
 
             MEM_LOG;
-            LOG("Start processing for RiskGroup: " << riskGroup << ", TradeGroup: " << tradeGroup); 
-            
+            LOG("Start processing for RiskGroup: " << riskGroup << ", TradeGroup: " << tradeGroup);
+
             writePnl_ = tradeGroup->allLevel() && riskGroup->allLevel();
             tradeIdIdxPairs_ = tradeIdGroups_.at(tradeGroupKey(tradeGroup));
+            if (tradeIdIdxPairs_.size() == 0) {
+                StructuredAnalyticsErrorMessage(
+                    "Market Risk Backtest", "No trades for tradeGroup",
+                    "No trades to process for RiskGroup: " + riskGroup->to_string() + ", TradeGroup: "
+                        + tradeGroup->to_string())
+                    .log();
+                continue;
+            }
 
             // populate the tradeIds
             transform(tradeIdIdxPairs_.begin(), tradeIdIdxPairs_.end(), back_inserter(tradeIds_),
@@ -421,7 +439,7 @@ void MarketRiskReport::calculate(const ext::shared_ptr<MarketRiskReport::Reports
                 }
             }
             // Do the full revaluation step
-            if (runFullReval(riskGroup))                                
+            if (runFullReval(riskGroup))
                 handleFullRevalResults(reports, riskGroup, tradeGroup);
 
             writeReports(reports, riskGroup, tradeGroup);
@@ -453,7 +471,7 @@ void MarketRiskReport::reset(const ext::shared_ptr<MarketRiskGroupBase>& riskGro
 
 void MarketRiskReport::closeReports(const ext::shared_ptr<MarketRiskReport::Reports>& reports) {
     for (const auto& r : reports->reports())
-        r->end();    
+        r->end();
 }
 
 QuantLib::ext::shared_ptr<ore::analytics::ScenarioFilter>

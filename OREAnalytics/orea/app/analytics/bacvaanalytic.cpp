@@ -17,13 +17,42 @@
 */
 
 #include <orea/app/analytics/bacvaanalytic.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
+#include <ored/report/inmemoryreport.hpp>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 
 namespace ore {
 namespace analytics {
+
+void BaCvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, "bacva", "csaFile");
+
+    // Set simmVersion if not already set — required before setSimmBucketMapperFromFile
+    std::string tmp;
+    inputs->loadParameter<std::string>(tmp, "bacva", "simmVersion");
+    if (!tmp.empty())
+        inputs->setSimmVersion(tmp);
+    QL_REQUIRE(!inputs->simmVersion().empty(), "SIMM version must not be empty for BA-CVA");
+
+    tmp = {};
+    inputs->loadParameter<std::string>(tmp, "bacva", "nameMappingInputFile");
+    if (!tmp.empty()) {
+        std::string nameMappingFile = (inputs->setupVariables().inputPath_ / tmp).generic_string();
+        inputs->setSimmNameMapperFromFile(nameMappingFile);
+        LOG("Loading SIMM name mapping from file " << nameMappingFile);
+    }
+
+    tmp = {};
+    inputs->loadParameter<std::string>(tmp, "bacva", "bucketMappingInputFile");
+    if (!tmp.empty()) {
+        std::string bucketMappingFile = (inputs->setupVariables().inputPath_ / tmp).generic_string();
+        inputs->setSimmBucketMapperFromFile(bucketMappingFile);
+        LOG("Loading SIMM bucket mapping from file " << bucketMappingFile);
+    }
+}
 
 void BaCvaAnalyticImpl::setUpConfigurations() {
     analytic()->configurations().simulationConfigRequired = false;
@@ -39,7 +68,7 @@ void BaCvaAnalyticImpl::buildDependencies() {
 void BaCvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<InMemoryLoader>& loader,
                                 const std::set<std::string>& runTypes) {
     LOG("BaCvaAnalytic::runAnalytic called");
-
+    auto bacvaVars = ext::dynamic_pointer_cast<BaCvaVariables>(inputVariables_);
     analytic()->buildMarket(loader);
 
     auto bacvaAnalytic = static_cast<BaCvaAnalytic*>(analytic());
@@ -49,7 +78,8 @@ void BaCvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<InMemoryLoad
     saccrAnalytic->runAnalytic(loader);
 
     LOG("Running BA-CVA calculation");
-    QL_REQUIRE(inputs_->nettingSetManager() != nullptr, "No netting set configuration provided for BA-CVA calculation");
+    QL_REQUIRE(bacvaVars->nettingSetManager_ != nullptr,
+               "No netting set configuration provided for BA-CVA calculation");
 
     // build BA-CVA calculator
     QuantLib::ext::shared_ptr<BaCvaCalculator> baCvaCalculator = QuantLib::ext::make_shared<BaCvaCalculator>(

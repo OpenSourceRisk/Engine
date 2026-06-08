@@ -18,34 +18,71 @@
 
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <orea/app/analytics/saccranalytic.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/engine/saccrtradedata.hpp>
 #include <orea/engine/saccrcrifgenerator.hpp>
 #include <orea/engine/saccrcalculator.hpp>
+#include <ored/report/inmemoryreport.hpp>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 
 namespace ore {
 namespace analytics {
 
+void SaCcrVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    vector<string> analyitcStrs = {"saccr", "bacva"};
+    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, analyitcStrs, "csaFile");
+    if (nettingSetManager_)
+        nettingSetManager_->loadAll();
+
+    inputs->loadParameterXML<CollateralBalances>(collateralBalances_, analyitcStrs, "collateralBalancesFile");
+
+    // Load counterparty manager from saccr section (overrides setup section if present)
+    inputs->loadParameterXML<CounterpartyManager>(counterpartyManager_, "saccr", "counterpartyFile");
+
+    // Commodity asset class uses SIMM name and bucket mapping for hedging set definitions
+    // Note that Equities use reference data for that purpose
+    std::string tmp;
+    inputs->loadParameter<std::string>(tmp, "saccr", "simmVersion");
+    if (!tmp.empty())
+        inputs->setSimmVersion(tmp);
+    QL_REQUIRE(!inputs->simmVersion().empty(), "SIMM version must not be empty for SA-CCR");
+
+    tmp = {};
+    inputs->loadParameter<std::string>(tmp, "saccr", "nameMappingInputFile");
+    if (!tmp.empty()) {
+        std::string nameMappingFile = (inputs->setupVariables().inputPath_ / tmp).generic_string();
+        inputs->setSimmNameMapperFromFile(nameMappingFile);
+        LOG("Loading SIMM name mapping from file " << nameMappingFile);
+    }
+
+    tmp = {};
+    inputs->loadParameter<std::string>(tmp, "saccr", "bucketMappingInputFile");
+    if (!tmp.empty()) {
+        std::string bucketMappingFile = (inputs->setupVariables().inputPath_ / tmp).generic_string();
+        inputs->setSimmBucketMapperFromFile(bucketMappingFile);
+        LOG("Loading SIMM bucket mapping from file " << bucketMappingFile);
+    }
+}
+
 SaCcrAnalyticImpl::SaCcrAnalyticImpl(const QuantLib::ext::shared_ptr<ore::analytics::InputParameters>& inputs)
-    : Analytic::Impl(inputs) {
+    : Analytic::Impl(inputs, QuantLib::ext::make_shared<SaCcrVariables>()) {
     setLabel(LABEL);
-    if (inputs->nettingSetManager())
-        inputs->nettingSetManager()->loadAll();
 }
 
 void SaCcrAnalyticImpl::setUpConfigurations() {
     analytic()->configurations().simulationConfigRequired = false;
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();
+    setGenerateAdditionalResults(true);
 }
 
 void SaCcrAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<InMemoryLoader>& loader,
                                 const std::set<std::string>& runTypes) {
 
     LOG("SaCcrAnalytic::runAnalytic called");
-
+    ext::shared_ptr<SaCcrVariables> saccrVars = ext::dynamic_pointer_cast<SaCcrVariables>(inputVariables_);
     auto saccrAnalytic = static_cast<SaCcrAnalytic*>(analytic());
     QL_REQUIRE(saccrAnalytic, "Analytic must be of type SaCcrAnalytic");
 
@@ -71,7 +108,7 @@ void SaCcrAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<InMemoryLoad
         }
 
         LOG("Write cashflow report for SA-CCR");
-        boost::filesystem::path cfReportPath = inputs_->resultsPath() / "cashflow.csv";
+        std::filesystem::path cfReportPath = inputs_->resultsPath() / "cashflow.csv";
         CSVFileReport cfReport(cfReportPath.string(), ',', false, inputs_->csvQuoteChar(), inputs_->reportNaString(),
                                false);
         ReportWriter(inputs_->reportNaString())
@@ -80,17 +117,17 @@ void SaCcrAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<InMemoryLoad
     }
     
     // Load collateral balances if provided
-    auto& collateralBalances =
-        inputs_->collateralBalances() ? inputs_->collateralBalances()
+    auto collateralBalances = saccrVars->collateralBalances_ ? saccrVars->collateralBalances_
                                                                  : QuantLib::ext::make_shared<CollateralBalances>();
 
     // Load netting set definitions if provided
-    auto& nettingSetManager =
-        inputs_->nettingSetManager() ? inputs_->nettingSetManager() : QuantLib::ext::make_shared<NettingSetManager>();
+    auto nettingSetManager = saccrVars->nettingSetManager_ ? saccrVars->nettingSetManager_
+                                                             : QuantLib::ext::make_shared<NettingSetManager>();
 
     // Load counterparty information if provided
-    auto& counterpartyManager = inputs_->counterpartyManager() ? inputs_->counterpartyManager()
-                                                                   : QuantLib::ext::make_shared<CounterpartyManager>();
+    auto counterpartyManager = saccrVars->counterpartyManager_ ? saccrVars->counterpartyManager_
+                                 : (inputs_->counterpartyManager() ? inputs_->counterpartyManager()
+                                   : QuantLib::ext::make_shared<CounterpartyManager>());
 
     QuantLib::ext::shared_ptr<InMemoryReport> saCcrReport = QuantLib::ext::make_shared<InMemoryReport>();
 

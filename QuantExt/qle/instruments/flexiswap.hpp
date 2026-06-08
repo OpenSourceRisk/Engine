@@ -39,6 +39,7 @@ using QuantLib::Schedule;
 using QuantLib::Size;
 using QuantLib::Time;
 using QuantLib::VanillaSwap;
+using QuantLib::Null;
 
 //! Flexi-Swap with global notional bounds
 /*! The given non-standard swap defines the upper bound for the notionals, which must be non-increasing and consistent
@@ -67,7 +68,7 @@ public:
               const std::vector<Real>& flooredRate, const DayCounter& floatingDayCount,
               const std::vector<Real>& lowerNotionalBound, const QuantLib::Position::Type optionPosition,
               const std::vector<bool>& notionalCanBeDecreased = std::vector<bool>(),
-              boost::optional<BusinessDayConvention> paymentConvention = boost::none);
+              QuantLib::ext::optional<BusinessDayConvention> paymentConvention = QuantLib::ext::nullopt);
 
     //! \name Inspectors
     //@{
@@ -121,7 +122,7 @@ private:
     void setupExpired() const override;
     void fetchResults(const QuantLib::PricingEngine::results*) const override;
 
-    mutable Real underlyingValue_; // result
+    mutable Real underlyingValue_ = Null<Real>(); // result
 };
 
 //! %Arguments for Flexi-Swap

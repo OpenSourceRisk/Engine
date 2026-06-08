@@ -19,7 +19,7 @@
 #include "testmarket.hpp"
 #include "testportfolio.hpp"
 #include <boost/test/unit_test.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 #include <test/oreatoplevelfixture.hpp>
 
 #include <boost/timer/timer.hpp>
@@ -593,10 +593,13 @@ void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bo
     QuantLib::ext::shared_ptr<EngineData> data = QuantLib::ext::make_shared<EngineData>();
     data->model("Swap") = "DiscountedCashflows";
     data->engine("Swap") = "DiscountingSwapEngine";
+    data->engineParameters("Swap")["SensitivityTemplate"] = "IR_Analytical";
     data->model("EuropeanSwaption") = "BlackBachelier";
     data->engine("EuropeanSwaption") = "BlackBachelierSwaptionEngine";
+    data->engineParameters("EuropeanSwaption")["SensitivityTemplate"] = "IR_Analytical";
 
-    QuantLib::ext::shared_ptr<Portfolio> portfolio = buildPortfolio(portfolioSize);
+    QuantLib::ext::shared_ptr<EngineFactory> factory = QuantLib::ext::make_shared<EngineFactory>(data, initMarket);
+    QuantLib::ext::shared_ptr<Portfolio> portfolio = buildPortfolio(portfolioSize, factory);
 
     cpu_timer t2;
     t2.start();

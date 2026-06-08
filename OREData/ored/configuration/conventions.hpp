@@ -26,7 +26,7 @@
 
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/portfolio/schedule.hpp>
-#include <ql/experimental/fx/deltavolquote.hpp>
+#include <ql/quotes/deltavolquote.hpp>
 #include <ql/indexes/iborindex.hpp>
 #include <ql/indexes/inflationindex.hpp>
 #include <ql/indexes/swapindex.hpp>
@@ -110,12 +110,18 @@ std::ostream& operator<<(std::ostream& out, Convention::Type type);
 
 //! Repository for currency dependent market conventions
 /*!
-  \ingroup market
+  \ingroup configuration
 */
 class Conventions : public XMLSerializable {
 public:
     //! Default constructor
-    Conventions() {}
+    Conventions(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride = nullptr) {}
+
+    /*! add an override to the conventions */
+    void setConventionsOverride(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride) {
+		boost::unique_lock<boost::shared_mutex> lock(mutex_);
+		conventionsOverride_ = conventionsOverride;
+	}
 
     /*! Returns the convention if found and throws if not */
     QuantLib::ext::shared_ptr<Convention> get(const string& id) const;
@@ -129,7 +135,7 @@ public:
 
     /*! Get all conventions of a given type */
     std::set<QuantLib::ext::shared_ptr<Convention>> get(const Convention::Type& type) const;
-    
+
     /*! Find a convention for an FX pair */
     QuantLib::ext::shared_ptr<Convention> getFxConvention(const string& ccy1, const string& ccy2) const;
 
@@ -157,6 +163,7 @@ private:
     mutable map<string, std::pair<string, string>> unparsed_;
     mutable std::set<string> used_;
     mutable boost::shared_mutex mutex_;
+    QuantLib::ext::shared_ptr<Conventions> conventionsOverride_;
 };
 
 //! Singleton to hold conventions
@@ -305,7 +312,8 @@ private:
  */
 class FutureConvention : public Convention {
 public:
-    enum class DateGenerationRule { IMM, FirstDayOfMonth };
+    //! SecondThursday is kept as a backward-compatible alias for IMMAUD.
+    enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD, IMMEUR };
     //! \name Constructors
     //@{
     //! Default constructor
@@ -315,29 +323,39 @@ public:
     //! Index based constructor taking in addition a netting type for ON indices and a date generation rule
     FutureConvention(const string& id, const string& index,
                      const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
-                     const DateGenerationRule dateGeneration, const string& calendar);
+                     const DateGenerationRule dateGeneration, const string& calendar,
+                     const string& strOvernightIndexTenor_ = "");
     //@}
     //! \name Inspectors
     //@{
     QuantLib::ext::shared_ptr<IborIndex> index() const;
     QuantLib::RateAveraging::Type overnightIndexFutureNettingType() const { return overnightIndexFutureNettingType_; }
+    //QuantLib::Period tenor() const { return tenor_; }
+    std::optional<QuantLib::Period> overnightIndexTenor() const {
+        return overnightIndexTenor_;
+    }
     DateGenerationRule dateGenerationRule() const { return dateGenerationRule_; }
     QuantLib::Calendar calendar() const { return calendar_; }
+    bool isOvernightIndexFuture() const { return isOisIndex_; }
+    std::string indexName() const { return strIndex_; }
     //@}
 
     //! Serialisation
     //@{
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
-    virtual void build() override {}
+    virtual void build() override;
     //@}
 
 private:
     string strIndex_;
     string strCalendar_;
+    string strOvernightIndexTenor_;
     QuantLib::RateAveraging::Type overnightIndexFutureNettingType_;
     DateGenerationRule dateGenerationRule_;
     QuantLib::Calendar calendar_;
+    std::optional<QuantLib::Period> overnightIndexTenor_ = std::nullopt;
+    bool isOisIndex_;
 };
 
 //! Container for storing Forward rate Agreement conventions
@@ -349,15 +367,16 @@ public:
     //! \name Constructors
     //@{
     //! Default constructor
-    FraConvention() {}
+    FraConvention() : endDateFromStart_(false) {}
     //! Index based constructor
-    FraConvention(const string& id, const string& index);
+    FraConvention(const string& id, const string& index, bool endDateFromStart = false);
     //@}
 
     //! \name Inspectors
     //@{
     QuantLib::ext::shared_ptr<IborIndex> index() const;
     const string& indexName() const { return strIndex_; }
+    bool endDateFromStart() const { return endDateFromStart_; }
     //@}
 
     //! \name Serialisation
@@ -369,6 +388,7 @@ public:
 
 private:
     string strIndex_;
+    bool endDateFromStart_;
 };
 
 //! Container for storing Overnight Index Swap conventions
@@ -649,7 +669,7 @@ public:
     //! Detailed constructor
     TenorBasisSwapConvention(const string& id, const string& payIndex, const string& receiveIndex,
                              const string& receiveFrequency = "", const string& payFrequency = "",
-                             const string& spreadOnRec = "", const string& includeSpread = "", 
+                             const string& spreadOnRec = "", const string& includeSpread = "",
                              const string& subPeriodsCouponType = "");
     //@}
 
@@ -895,7 +915,8 @@ public:
                                 const string& strRateCutoff = "", const string& strIsAveraged = "",
                                 const string& strFlatIncludeSpread = "", const string& strFlatLookback = "",
                                 const string& strFlatFixingDays = "", const string& strFlatRateCutoff = "",
-                                const string& strFlatIsAveraged = "", const Conventions* conventions = nullptr);
+                                const string& strFlatIsAveraged = "", const Conventions* conventions = nullptr,
+                                const string& strObservationShift = "", const string& strFlatObservationShift = "");
     //@}
 
     //! \name Inspectors
@@ -918,16 +939,18 @@ public:
     Size flatPaymentLag() const { return flatPaymentLag_; }
 
     // only OIS
-    boost::optional<bool> includeSpread() const { return includeSpread_; }
-    boost::optional<QuantLib::Period> lookback() const { return lookback_; }
-    boost::optional<QuantLib::Size> fixingDays() const { return fixingDays_; }
-    boost::optional<Size> rateCutoff() const { return rateCutoff_; }
-    boost::optional<bool> isAveraged() const { return isAveraged_; }
-    boost::optional<bool> flatIncludeSpread() const { return flatIncludeSpread_; }
-    boost::optional<QuantLib::Period> flatLookback() const { return flatLookback_; }
-    boost::optional<QuantLib::Size> flatFixingDays() const { return flatFixingDays_; }
-    boost::optional<Size> flatRateCutoff() const { return flatRateCutoff_; }
-    boost::optional<bool> flatIsAveraged() const { return flatIsAveraged_; }
+    QuantLib::ext::optional<bool> includeSpread() const { return includeSpread_; }
+    QuantLib::ext::optional<QuantLib::Period> lookback() const { return lookback_; }
+    QuantLib::ext::optional<QuantLib::Size> fixingDays() const { return fixingDays_; }
+    QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
+    QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
+    QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
+    QuantLib::ext::optional<bool> flatIncludeSpread() const { return flatIncludeSpread_; }
+    QuantLib::ext::optional<QuantLib::Period> flatLookback() const { return flatLookback_; }
+    QuantLib::ext::optional<QuantLib::Size> flatFixingDays() const { return flatFixingDays_; }
+    QuantLib::ext::optional<Size> flatRateCutoff() const { return flatRateCutoff_; }
+    QuantLib::ext::optional<bool> flatIsAveraged() const { return flatIsAveraged_; }
+    QuantLib::ext::optional<bool> flatObservationShift() const { return flatObservationShift_; }
     //@}
 
     //! \name Serialisation
@@ -948,16 +971,18 @@ private:
     QuantLib::Size paymentLag_;
     QuantLib::Size flatPaymentLag_;
     // OIS only
-    boost::optional<bool> includeSpread_;
-    boost::optional<QuantLib::Period> lookback_;
-    boost::optional<QuantLib::Size> fixingDays_;
-    boost::optional<Size> rateCutoff_;
-    boost::optional<bool> isAveraged_;
-    boost::optional<bool> flatIncludeSpread_;
-    boost::optional<QuantLib::Period> flatLookback_;
-    boost::optional<QuantLib::Size> flatFixingDays_;
-    boost::optional<Size> flatRateCutoff_;
-    boost::optional<bool> flatIsAveraged_;
+    QuantLib::ext::optional<bool> includeSpread_;
+    QuantLib::ext::optional<QuantLib::Period> lookback_;
+    QuantLib::ext::optional<QuantLib::Size> fixingDays_;
+    QuantLib::ext::optional<Size> rateCutoff_;
+    QuantLib::ext::optional<bool> isAveraged_;
+    QuantLib::ext::optional<bool> observationShift_;
+    QuantLib::ext::optional<bool> flatIncludeSpread_;
+    QuantLib::ext::optional<QuantLib::Period> flatLookback_;
+    QuantLib::ext::optional<QuantLib::Size> flatFixingDays_;
+    QuantLib::ext::optional<Size> flatRateCutoff_;
+    QuantLib::ext::optional<bool> flatIsAveraged_;
+    QuantLib::ext::optional<bool> flatObservationShift_;
 
     // Strings to store the inputs
     string strSettlementDays_;
@@ -978,11 +1003,13 @@ private:
     string strFixingDays_;
     string strRateCutoff_;
     string strIsAveraged_;
+    string strObservationShift_;
     string strFlatIncludeSpread_;
     string strFlatLookback_;
     string strFlatFixingDays_;
     string strFlatRateCutoff_;
     string strFlatIsAveraged_;
+    string strFlatObservationShift_;
 };
 
 /*! Container for storing Cross Currency Fix vs Float Swap quote conventions
@@ -1004,7 +1031,7 @@ public:
                                    const std::string& strFloatIndexIsResettable = "",
                                    const string& strIncludeSpread = "", const string& strLookback = "",
                                    const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "");
+                                   const string& strIsAveraged = "", const string& strObservationShift = "");
     //@}
 
     //! \name Inspectors
@@ -1022,11 +1049,12 @@ public:
     bool floatIndexIsResettable() const { return floatIndexIsResettable_; }
 
     // only OIS
-    boost::optional<bool> includeSpread() const { return includeSpread_; }
-    boost::optional<QuantLib::Period> lookback() const { return lookback_; }
-    boost::optional<QuantLib::Size> fixingDays() const { return fixingDays_; }
-    boost::optional<Size> rateCutoff() const { return rateCutoff_; }
-    boost::optional<bool> isAveraged() const { return isAveraged_; }
+    QuantLib::ext::optional<bool> includeSpread() const { return includeSpread_; }
+    QuantLib::ext::optional<QuantLib::Period> lookback() const { return lookback_; }
+    QuantLib::ext::optional<QuantLib::Size> fixingDays() const { return fixingDays_; }
+    QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
+    QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
+    QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
     //@}
 
     //! \name Serialisation interface
@@ -1062,22 +1090,24 @@ private:
     std::string strFixedDayCounter_;
     std::string strIndex_;
     std::string strEom_;
-
     std::string strIsResettable_;
     std::string strFloatIndexIsResettable_;
 
+    // OIS Only
     std::string strIncludeSpread_;
     std::string strLookback_;
     std::string strFixingDays_;
     std::string strRateCutoff_;
     std::string strIsAveraged_;
+    std::string strObservationShift_;
 
     // OIS Only
-    boost::optional<bool> includeSpread_;
-    boost::optional<QuantLib::Period> lookback_;
-    boost::optional<QuantLib::Size> fixingDays_;
-    boost::optional<Size> rateCutoff_;
-    boost::optional<bool> isAveraged_;
+    QuantLib::ext::optional<bool> includeSpread_;
+    QuantLib::ext::optional<QuantLib::Period> lookback_;
+    QuantLib::ext::optional<QuantLib::Size> fixingDays_;
+    QuantLib::ext::optional<Size> rateCutoff_;
+    QuantLib::ext::optional<bool> isAveraged_;
+    QuantLib::ext::optional<bool> observationShift_;
 };
 
 //! Container for storing Credit Default Swap quote conventions
@@ -1091,15 +1121,19 @@ public:
     //! Default constructor
     CdsConvention();
 
+    //Reference Data based constructor
+    CdsConvention(const string& id, const bool usesReferenceData);
+
     //! Detailed constructor
     CdsConvention(const string& id, const string& strSettlementDays, const string& strCalendar,
                   const string& strFrequency, const string& strPaymentConvention, const string& strRule,
                   const string& dayCounter, const string& settlesAccrual, const string& paysAtDefaultTime,
-                  const string& strUpfrontSettlementDays = "", const string& lastPeriodDayCounter = "");
+                  const string& strUpfrontSettlementDays = "", const string& lastPeriodDayCounter = "", bool usesReferenceData = false);
     //@}
 
     //! \name Inspectors
     //@{
+    bool usesReferenceData() const { return usesReferenceData_; }
     Natural settlementDays() const { return settlementDays_; }
     const Calendar& calendar() const { return calendar_; }
     Frequency frequency() const { return frequency_; }
@@ -1141,6 +1175,8 @@ private:
     string strPaysAtDefaultTime_;
     string strUpfrontSettlementDays_;
     string strLastPeriodDayCounter_;
+
+    bool usesReferenceData_;
 };
 
 class InflationSwapConvention : public Convention {
@@ -1173,6 +1209,8 @@ public:
     BusinessDayConvention infConvention() const { return infConvention_; }
     PublicationRoll publicationRoll() const { return publicationRoll_; }
     const Schedule& publicationSchedule() const { return publicationSchedule_; }
+    int startDelay() const { return startDelay_; }
+    BusinessDayConvention startDelayConvention() const { return startDelayConvention_; }
 
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
@@ -1189,6 +1227,8 @@ private:
     Calendar infCalendar_;
     BusinessDayConvention infConvention_;
     Schedule publicationSchedule_;
+    int startDelay_ = 0;
+    BusinessDayConvention startDelayConvention_ = BusinessDayConvention::Following;
 
     // Store the inputs
     string strFixCalendar_;
@@ -1200,6 +1240,8 @@ private:
     string strAdjustInfObsDates_;
     string strInfCalendar_;
     string strInfConvention_;
+    string strStartDelayConvention_;
+
     PublicationRoll publicationRoll_;
     QuantLib::ext::shared_ptr<ScheduleData> publicationScheduleData_;
 };
@@ -1395,7 +1437,7 @@ public:
         CalendarDaysBefore(const std::string& calendarDaysBefore) : calendarDaysBefore_(calendarDaysBefore) {}
         std::string calendarDaysBefore_;
     };
-    
+
     struct BusinessDaysBefore {
         BusinessDaysBefore(const std::string& daysBefore) : businessDaysBefore_(daysBefore) {}
         std::string businessDaysBefore_;
@@ -1457,7 +1499,7 @@ public:
     };
     //@}
 
-    /*! Class to hold averaging information when \c isAveraging_ is \c true. It is generally needed 
+    /*! Class to hold averaging information when \c isAveraging_ is \c true. It is generally needed
         in the CommodityFutureConvention when referenced in piecewise price curve construction.
     */
     class AveragingData : public XMLSerializable {
@@ -1514,7 +1556,7 @@ public:
         void build();
     };
 
-    //! Class to store conventions for creating an off peak power index 
+    //! Class to store conventions for creating an off peak power index
     class OffPeakPowerIndexData : public XMLSerializable {
     public:
         //! Constructor.
@@ -1594,7 +1636,7 @@ public:
                               const std::map<QuantLib::Natural, QuantLib::Natural>& optionContinuationMappings = {},
                               const AveragingData& averagingData = AveragingData(),
                               QuantLib::Natural hoursPerDay = QuantLib::Null<QuantLib::Natural>(),
-                              const boost::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = boost::none,
+                              const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = QuantLib::ext::nullopt,
                               const std::string& indexName = "", const std::string& optionFrequency = "");
 
     //! N-th weekday based constructor
@@ -1611,7 +1653,7 @@ public:
                               const std::map<QuantLib::Natural, QuantLib::Natural>& optionContinuationMappings = {},
                               const AveragingData& averagingData = AveragingData(),
                               QuantLib::Natural hoursPerDay = QuantLib::Null<QuantLib::Natural>(),
-                              const boost::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = boost::none,
+                              const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = QuantLib::ext::nullopt,
                               const std::string& indexName = "", const std::string& optionFrequency = "");
 
     //! Calendar days before based constructor
@@ -1628,9 +1670,9 @@ public:
                               const std::map<QuantLib::Natural, QuantLib::Natural>& optionContinuationMappings = {},
                               const AveragingData& averagingData = AveragingData(),
                               QuantLib::Natural hoursPerDay = QuantLib::Null<QuantLib::Natural>(),
-                              const boost::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = boost::none,
+                              const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = QuantLib::ext::nullopt,
                               const std::string& indexName = "", const std::string& optionFrequency = "");
-    
+
     //! Business days before based constructor
     CommodityFutureConvention(const std::string& id, const BusinessDaysAfter& businessDaysAfter,
                               const std::string& contractFrequency, const std::string& calendar,
@@ -1645,7 +1687,7 @@ public:
                               const std::map<QuantLib::Natural, QuantLib::Natural>& optionContinuationMappings = {},
                               const AveragingData& averagingData = AveragingData(),
                               QuantLib::Natural hoursPerDay = QuantLib::Null<QuantLib::Natural>(),
-                              const boost::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = boost::none,
+                              const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData = QuantLib::ext::nullopt,
                               const std::string& indexName = "", const std::string& optionFrequency = "");
 
     //! \name Inspectors
@@ -1680,7 +1722,7 @@ public:
     }
     const AveragingData& averagingData() const { return averagingData_; }
     QuantLib::Natural hoursPerDay() const { return hoursPerDay_; }
-    const boost::optional<OffPeakPowerIndexData>& offPeakPowerIndexData() const { return offPeakPowerIndexData_; }
+    const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData() const { return offPeakPowerIndexData_; }
     const std::string& indexName() const { return indexName_; }
     QuantLib::Frequency optionContractFrequency() const { return optionContractFrequency_; }
     OptionAnchorType optionAnchorType() const { return optionAnchorType_; }
@@ -1717,7 +1759,7 @@ private:
     QuantLib::Month oneContractMonth_;
     QuantLib::Integer offsetDays_;
     QuantLib::BusinessDayConvention bdc_;
-    
+
 
     std::string strDayOfMonth_;
     std::string strNth_;
@@ -1741,11 +1783,11 @@ private:
     std::map<QuantLib::Natural, QuantLib::Natural> optionContinuationMappings_;
     AveragingData averagingData_;
     QuantLib::Natural hoursPerDay_;
-    boost::optional<OffPeakPowerIndexData> offPeakPowerIndexData_;
+    QuantLib::ext::optional<OffPeakPowerIndexData> offPeakPowerIndexData_;
     std::string indexName_;
-    
+
     std::string strOptionContractFrequency_;
-    
+
     OptionAnchorType optionAnchorType_;
     std::string strOptionExpiryOffset_;
     std::string strOptionExpiryDay_;
@@ -1753,7 +1795,7 @@ private:
     std::string strOptionWeekday_;
     std::string strOptionCalendarDaysBefore_;
     std::string strOptionMinBusinessDaysBefore_;
-    
+
     QuantLib::Frequency optionContractFrequency_;
     QuantLib::Natural optionExpiryOffset_;
     QuantLib::Natural optionNth_;
@@ -1764,8 +1806,8 @@ private:
 
     std::set<QuantLib::Month> validContractMonths_;
     std::string savingsTime_;
-    // If its averaging Future but the front month is spot averaged and 
-    // balance of the month price is the average price of the remaining 
+    // If its averaging Future but the front month is spot averaged and
+    // balance of the month price is the average price of the remaining
     // future days in contract
     bool balanceOfTheMonth_;
     std::string balanceOfTheMonthPricingCalendarStr_;
@@ -1895,16 +1937,19 @@ public:
         bool revised,
         const std::string& frequency,
         const std::string& availabilityLag,
-        const std::string& currency);
+        const std::string& currency,
+        const std::map<QuantLib::Date, Real>& rebasingEvents = {});
 
     QuantLib::Region region() const;
     bool revised() const { return revised_; }
     QuantLib::Frequency frequency() const { return frequency_; }
     const QuantLib::Period& availabilityLag() const { return availabilityLag_; }
     const QuantLib::Currency& currency() const { return currency_; }
-
+    const std::map<QuantLib::Date, Real>& rebasingEvents() const { return rebasingEvents_; }
+    
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
+    
     void build() override;
 
 private:
@@ -1918,6 +1963,7 @@ private:
     QuantLib::Frequency frequency_;
     QuantLib::Period availabilityLag_;
     QuantLib::Currency currency_;
+    std::map<QuantLib::Date, Real> rebasingEvents_;
 };
 
 /*! Container for storing bond yield calculation conventions

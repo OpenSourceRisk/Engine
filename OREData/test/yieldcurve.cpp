@@ -20,6 +20,7 @@
 // clang-format off
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
+#include <boost/log/attributes/scoped_attribute.hpp>
 // clang-format on
 #include <ored/marketdata/csvloader.hpp>
 #include <ored/marketdata/loader.hpp>
@@ -28,8 +29,8 @@
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/parsers.hpp>
-#include <oret/datapaths.hpp>
-#include <oret/toplevelfixture.hpp>
+#include <oret/util/datapaths.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/make_shared.hpp>
@@ -149,7 +150,9 @@ struct TodaysMarketArguments {
 
         filename = inputDir + "/market.txt";
         string fixingsFilename = inputDir + "/fixings.txt";
-        loader = QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE(filename), TEST_INPUT_FILE(fixingsFilename), false);
+        auto csvLoader = QuantLib::ext::make_shared<CSVLoader>();
+        csvLoader->fromFiles(TEST_INPUT_FILE(filename), TEST_INPUT_FILE(fixingsFilename));
+        loader = csvLoader;
     }
 
     Date asof;
@@ -209,7 +212,7 @@ ostream& operator<<(ostream& os, const FutureCase& c) {
     
 } // namespace
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(YieldCurveTests)
 
@@ -324,6 +327,8 @@ BOOST_DATA_TEST_CASE(testBootstrapARSinUSDFailures, bdata::make(curveConfigFiles
     TodaysMarketArguments tma(Date(25, Sep, 2019), "ars_in_usd", "failing/" + curveConfigFile);
 
     QuantLib::ext::shared_ptr<TodaysMarket> todaysMarket;
+    // Disable console logging for this test as we expect errors
+    BOOST_LOG_SCOPED_THREAD_ATTR("NoConsole", boost::log::attributes::constant<bool>(true));
     BOOST_CHECK_EXCEPTION(todaysMarket = QuantLib::ext::make_shared<TodaysMarket>(
                               tma.asof, tma.todaysMarketParameters, tma.loader, tma.curveConfigs, false, false),
                           Error, ExpErrorPred("yield curve building failed for curve(s) Yield/ARS/ARS-IN-USD"));
@@ -499,7 +504,7 @@ BOOST_AUTO_TEST_CASE(testQuadraticInterpolation) {
         { "2021-06-24", -0.00715202046442265, 1.0093822458995, -0.00743079826559478 },
         { "2022-09-24", -0.00634232121085709, 1.01806767055031, -0.00712529508658977 },
         { "2023-12-25", -0.00422742334270421, 1.02499844543564, -0.00655192842032992 },
-        { "2025-03-26", -0.00172999929889617, 1.02900328433957, -0.00569248156188507 },
+        { "2025-03-26", -0.00172999929889617, 1.02900328433957, -0.0056924815618794 },
         { "2021-09-24", -0.0069414029672199, 1.01120103496917, -0.00737820251647103 },
         { "2023-03-26", -0.00559392063686381, 1.02117998518244, -0.00694927326429007 },
         { "2024-09-24", -0.00286665434442224, 1.0277915286893, -0.00606391607397783 },

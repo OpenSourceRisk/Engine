@@ -21,12 +21,15 @@
 
 #include <qle/math/randomvariablelsmbasissystem.hpp>
 #include <qle/methods/multipathvariategenerator.hpp>
+#include <qle/instruments/pathlevelresult.hpp>
 
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ql/math/comparison.hpp>
+#include <ql/quotes/simplequote.hpp>
 #include <qle/cashflows/averageonindexedcoupon.hpp>
 #include <qle/cashflows/averageonindexedcouponpricer.hpp>
 #include <qle/cashflows/overnightindexedcoupon.hpp>
@@ -34,9 +37,23 @@
 #include <qle/models/crossassetmodel.hpp>
 #include <qle/models/jyimpliedzeroinflationtermstructure.hpp>
 #include <qle/models/lgmvectorised.hpp>
+#include <qle/utilities/inflation.hpp>
 
-#include <ql/math/comparison.hpp>
-#include <ql/quotes/simplequote.hpp>
+namespace {
+
+QuantExt::RandomVariable
+sesonalizeCPIRandomVariable(const QuantLib::Date& observationDate, const QuantExt::RandomVariable& CPI,
+                            const QuantLib::ext::shared_ptr<QuantLib::ZeroInflationTermStructure>& ts) {
+    if (ts->seasonality() == nullptr) {
+        return CPI;
+    }
+    auto seasonCurve = QuantLib::ext::dynamic_pointer_cast<QuantLib::MultiplicativePriceSeasonality>(ts->seasonality());
+    QL_REQUIRE(seasonCurve != nullptr, "Seasonality curve is not of type MultiplicativePriceSeasonality");
+    QuantExt::RandomVariable factor{CPI.size(), seasonCurve->seasonalityFactor(observationDate)};
+    return CPI * factor;
+}
+
+} // namespace
 
 namespace ore {
 namespace data {
@@ -479,21 +496,29 @@ RandomVariable GaussianCam::getInfIndexValue(const Size indexNo, const Date& d, 
     Date obsDate = d;
     if (fwd != Null<Date>())
         fixingDate = fwd;
-    Size lag = getInflationSimulationLag(infIndices_[indexNo].second);
-    auto const& state = infStates_.at(obsDate + lag).at(indexNo);
+    const auto& index = infIndices_[indexNo].second;
+    const auto& zits = index->zeroInflationTermStructure().currentLink();
+    auto lag = simulationLag(zits);
+    // we have an simulation lag when simulating inf indices, we need to adjust the observation date accordingly,
+    // (see scriptedtrade.cpp, when compiling the inflation simulation dates).
+    auto laggedObsDate = obsDate + lag;
+    auto laggedFixingDate = fixingDate + lag;
+    auto const& state = infStates_.at(laggedObsDate).at(indexNo);
     Size camIndex = infIndexPositionInCam_[indexNo];
-    Real t = infIndices_[indexNo].second->zeroInflationTermStructure()->timeFromReference(obsDate + lag);
-    Real T = infIndices_[indexNo].second->zeroInflationTermStructure()->timeFromReference(fixingDate + lag);
-    bool isInterpolated = infIndices_[indexNo].first.infIsInterpolated();
-    Real baseFixing =
-        infIndices_[indexNo].second->fixing(infIndices_[indexNo].second->zeroInflationTermStructure()->baseDate());
+    // Calculate time from curve base date to observation and fixing date and not from reference date, as
+    // inflation curves are starting from their base date < reference date, and we have to add the time from base
+    // date to reference date to the timeFromReference calculation
+    auto modelDc = cam_->dayCounter().value_or(zits->dayCounter());
+    Real t = modelDc.yearFraction(zits->referenceDate(), laggedObsDate);
+    Real T = modelDc.yearFraction(zits->referenceDate(), laggedFixingDate);
     RandomVariable result(size());
-
     if (cam_->modelType(CrossAssetModel::AssetType::INF, camIndex) == CrossAssetModel::ModelType::DK) {
+        Real baseFixing = infIndices_[indexNo].second->fixing(zits->baseDate());
+        baseFixing = deseasonalizeCPI(zits->baseDate(), baseFixing, zits);
         InfDkVectorised infdkv(*cam_);
         RandomVariable baseFixingVec(size(), baseFixing);
         QL_REQUIRE(t < T || close_enough(t, T), "infdkI: t (" << t << ") <= T (" << T << ") required");
-        auto dk = infdkv.infdkI(camIndex, t, T, state.first, state.second, isInterpolated);
+        auto dk = infdkv.infdkI(camIndex, t, T, state.first, state.second, true);
         result = baseFixingVec * dk.first * (fixingDate != obsDate ? dk.second : RandomVariable(size(), 1.0));
     } else if (cam_->modelType(CrossAssetModel::AssetType::INF, camIndex) == CrossAssetModel::ModelType::JY) {
         result = exp(state.second);
@@ -502,8 +527,7 @@ RandomVariable GaussianCam::getInfIndexValue(const Size indexNo, const Date& d, 
             RandomVariable growthFactor(size());
             growthFactor.expand();
             for (Size p = 0; p < size(); ++p) {
-                growthFactor.data()[p] =
-                    inflationGrowth(*cam_, indexNo, t, T, state.first[p], state.second[p], isInterpolated);
+                growthFactor.data()[p] = inflationGrowth(*cam_, indexNo, t, T, state.first[p], state.second[p], true);
             }
             result *= growthFactor;
         }
@@ -511,7 +535,7 @@ RandomVariable GaussianCam::getInfIndexValue(const Size indexNo, const Date& d, 
         QL_FAIL("GaussianCam::getInfIndexValue(): unknown model type for inflation index "
                 << infIndices_[indexNo].first.name());
     }
-    return result;
+    return sesonalizeCPIRandomVariable(obsDate, result, zits);
 }
 
 RandomVariable GaussianCam::fwdCompAvg(const bool isAvg, const std::string& indexInput, const Date& obsdate,
@@ -574,7 +598,7 @@ RandomVariable GaussianCam::getNumeraire(const Date& s) const {
 Real GaussianCam::getFxSpot(const Size idx) const { return fxSpots_.at(idx)->value(); }
 
 RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdate, const Filter& filter,
-                                const boost::optional<long>& memSlot, const RandomVariable& addRegressor1,
+                                const QuantLib::ext::optional<long>& memSlot, const RandomVariable& addRegressor1,
                                 const RandomVariable& addRegressor2) const {
 
     calculate();
@@ -632,7 +656,7 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
 
     Array coeff;
     Matrix coordinateTransform;
-
+    Size minSize = std::min(size(), trainingSamples());
     // if a memSlot is given and coefficients / coordinate transform are stored, we use them
 
     bool haveStoredModel = false;
@@ -640,6 +664,7 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
     if (memSlot) {
         if (auto it = storedRegressionModel_.find(*memSlot); it != storedRegressionModel_.end()) {
             coeff = std::get<0>(it->second);
+            minSize = coeff.size();
             coordinateTransform = std::get<2>(it->second);
             QL_REQUIRE(std::get<1>(it->second) == state.size(),
                        "GaussianCam::npv(): stored regression coefficients at mem slot "
@@ -665,10 +690,10 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
 
         // train coefficients
 
-        coeff = regressionCoefficients(amount, state,
-                                       multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType,
-                                                            {}, std::min(size(), trainingSamples())),
-                                       filter, RandomVariableRegressionMethod::QR);
+        coeff = regressionCoefficients(
+            amount, state,
+            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
+            RandomVariableRegressionMethod::QR);
         DLOG("GaussianCam::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                  << " (got model state size " << nModelStates << " and " << nAddReg
                                  << " additional regressors, coordinate transform " << coordinateTransform.columns()
@@ -692,10 +717,8 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
 
     // compute conditional expectation and return the result
 
-    return conditionalExpectation(state,
-                                  multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {},
-                                                       std::min(size(), trainingSamples())),
-                                  coeff);
+    return conditionalExpectation(
+        state, multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), coeff);
 }
 
 void GaussianCam::toggleTrainingPaths() const {
@@ -751,6 +774,40 @@ void GaussianCam::injectPaths(const std::vector<QuantLib::Real>* pathTimes,
     injectedPathRelevantPathIndexes_ = pathIndexes;
     injectedPathRelevantTimeIndexes_ = timeIndexes;
     update();
+}
+
+void GaussianCam::populateAdditionalResultsPathLevel() const {
+
+    std::vector<PathLevelResult> pathLevelResults;
+
+    for (auto const& [d, p] : underlyingPaths_) {
+        for (Size i = 0; i < indices_.size(); ++i) {
+            PathLevelResult r;
+            r.resultId = indices_[i].name();
+            r.index = i;
+            r.date = d;
+            r.time = timeFromReference(d);
+            r.values = static_cast<std::vector<double>>(p[i]);
+            pathLevelResults.push_back(r);
+        }
+        for (Size i = 0; i < irIndices_.size(); ++i) {
+            PathLevelResult r;
+            r.resultId = irIndices_[i].first.name();
+            r.index = i;
+            r.date = d;
+            r.time = timeFromReference(d);
+            r.values = static_cast<std::vector<double>>(getIrIndexValue(i, d));
+            pathLevelResults.push_back(r);
+        }
+        PathLevelResult r;
+        r.resultId = "NUMERAIRE";
+        r.date = d;
+        r.time = timeFromReference(d);
+        r.values = static_cast<std::vector<double>>(getNumeraire(d));
+        pathLevelResults.push_back(r);
+    }
+
+    additionalResultsPathLevel_["gaussiancam_results_pathlevel"] = pathLevelResults;
 }
 
 } // namespace data

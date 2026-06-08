@@ -48,11 +48,12 @@
 #include <boost/log/sources/global_logger_storage.hpp>
 #include <boost/log/sources/record_ostream.hpp>
 #include <boost/log/sources/severity_logger.hpp>
-#include <boost/filesystem.hpp>
+#include <filesystem>
 #include <ql/shared_ptr.hpp>
 #include <map>
 #include <ql/qldefines.hpp>
 #include <queue>
+#include <ql/errors.hpp>
 
 #ifndef BOOST_MSVC
 #include <unistd.h>
@@ -63,7 +64,7 @@
 #include <ql/patterns/singleton.hpp>
 #include <sstream>
 
-#include <boost/any.hpp>
+#include <ql/any.hpp>
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
 
@@ -305,7 +306,7 @@ public:
     //! Destructor
     virtual void removeSinks() override;
     void setCoutLog(bool flag);
-    void setFileLog(const std::string& filepath, const boost::filesystem::path& dir, QuantLib::Size rotationSize = 0);
+    void setFileLog(const std::string& filepath, const std::filesystem::path& dir, QuantLib::Size rotationSize = 0);
 
 private:
     boost::shared_ptr<file_sink> fileSink_;
@@ -326,7 +327,7 @@ public:
     const boost::shared_ptr<text_sink>& cacheSink() { return cacheSink_; }
     //! Destructor
     virtual void removeSinks() override;
-    void setFileLog(const std::string& filepath, const boost::filesystem::path& dir, QuantLib::Size rotationSize = 0);
+    void setFileLog(const std::string& filepath, const std::filesystem::path& dir, QuantLib::Size rotationSize = 0);
 
 private:
     boost::shared_ptr<file_sink> fileSink_;
@@ -461,12 +462,15 @@ public:
     void setMask(unsigned mask) {
         boost::unique_lock<boost::shared_mutex> lock(mutex());
         mask_ = mask;
+#if defined(__GNUC__) or defined(__clang__)
+        qlStoreStacktrace = mask_ >= ORE_DEBUG;
+#endif
     }
-    const boost::filesystem::path& rootPath() {
+    const std::filesystem::path& rootPath() {
         boost::shared_lock<boost::shared_mutex> lock(mutex());
         return rootPath_;
     }
-    void setRootPath(const boost::filesystem::path& pth) {
+    void setRootPath(const std::filesystem::path& pth) {
         boost::unique_lock<boost::shared_mutex> lock(mutex());
         rootPath_ = pth;
     }
@@ -510,7 +514,7 @@ private:
     std::map<std::string, QuantLib::ext::shared_ptr<IndependentLogger>> independentLoggers_;
     bool enabled_;
     unsigned mask_;
-    boost::filesystem::path rootPath_;
+    std::filesystem::path rootPath_;
     std::ostringstream ls_;
 
     int maxLen_ = 45;
@@ -647,14 +651,14 @@ public:
     void log() const;
     //! create JSON-like output from the data
     const std::string json() const { return jsonify(data_); }
-    void set(const std::string& key, const boost::any& value) { data_[key] = value; }
+    void set(const std::string& key, const QuantLib::ext::any& value) { data_[key] = value; }
     virtual void emitLog() const = 0;
 
 protected:
     //! generate Boost log record - this method is called by log()
-    static std::string jsonify(const boost::any&);
+    static std::string jsonify(const QuantLib::ext::any&);
 
-    std::map<std::string, boost::any> data_;
+    std::map<std::string, QuantLib::ext::any> data_;
     mutable bool logged_ = false;
 };
 
@@ -720,7 +724,7 @@ public:
 
 class EventMessage : public JSONMessage {
 public:
-    EventMessage(const std::string& msg, const std::string& msgKey, const std::map<std::string, boost::any> data = {}) {
+    EventMessage(const std::string& msg, const std::string& msgKey, const std::map<std::string, QuantLib::ext::any> data = {}) {
         data_ = data;
         data_[msgKey] = msg;
     }

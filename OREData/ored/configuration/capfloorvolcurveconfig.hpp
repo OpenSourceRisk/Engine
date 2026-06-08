@@ -64,7 +64,7 @@ public:
         const std::string& timeInterpolation = "LinearFlat", const std::string& strikeInterpolation = "LinearFlat",
         const std::vector<std::string>& atmTenors = {}, const BootstrapConfig& bootstrapConfig = BootstrapConfig(),
         const string& inputType = "TermVolatilities",
-        const boost::optional<ParametricSmileConfiguration>& parametricSmileConfiguration = boost::none);
+        const QuantLib::ext::optional<ParametricSmileConfiguration>& parametricSmileConfiguration = QuantLib::ext::nullopt);
 
     //! Detailled constructor for proxy config
     CapFloorVolatilityCurveConfig(const std::string& curveID, const std::string& curveDescription,
@@ -111,6 +111,8 @@ public:
     Type type() const { return type_; }
     const string& currency() const;
     string indexTenor() const;
+    bool flatFirstPeriod() const { return flatFirstPeriod_; }
+    bool useEffectiveVolatility() const { return useEffectiveVolatility_; }
     //
     const std::string& proxySourceCurveId() const { return proxySourceCurveId_; }
     const std::string& proxySourceIndex() const { return proxySourceIndex_; }
@@ -119,7 +121,7 @@ public:
     const QuantLib::Period& proxyTargetRateComputationPeriod() const { return proxyTargetRateComputationPeriod_; }
     double proxyScalingFactor() const { return proxyScalingFactor_; }
     //
-    const boost::optional<ParametricSmileConfiguration> parametricSmileConfiguration() const {
+    const QuantLib::ext::optional<ParametricSmileConfiguration> parametricSmileConfiguration() const {
         return parametricSmileConfiguration_;
     }
     //
@@ -158,6 +160,8 @@ private:
     Type type_ = Type::TermSurface;
     std::string extrapolation_;
     std::string inputType_;
+    bool flatFirstPeriod_ = true;
+    bool useEffectiveVolatility_ = false;
     //
     std::string proxySourceCurveId_;
     std::string proxySourceIndex_;
@@ -166,7 +170,7 @@ private:
     QuantLib::Period proxyTargetRateComputationPeriod_;
     double proxyScalingFactor_ = 1.0;
     //
-    boost::optional<ParametricSmileConfiguration> parametricSmileConfiguration_;
+    QuantLib::ext::optional<ParametricSmileConfiguration> parametricSmileConfiguration_;
     //
     ReportConfig reportConfig_;
 

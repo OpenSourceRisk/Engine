@@ -21,13 +21,18 @@
 #include <orea/app/reportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/simm/utilities.hpp>
+#include <orea/scenario/historicalscenariogenerator.hpp>
 #include <orea/scenario/scenariowriter.hpp>
 
 #include <ored/utilities/marketdata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/model/assetmodelbuilderbase.hpp>
+#include <ored/scripting/models/assetmodel.hpp>
+#include <ored/scripting/models/heston.hpp>
 
 #include <qle/currencies/currencycomparator.hpp>
+#include <qle/instruments/pathlevelresult.hpp>
 #include <qle/math/distributioncount.hpp>
 
 #include <ql/cashflows/floatingratecoupon.hpp>
@@ -165,7 +170,9 @@ void ReportWriter::writeCashflow(ore::data::Report& report, const std::string& b
         .addColumn("FloorVolatility", double(), 10)
         .addColumn("CapVolatility", double(), 10)
         .addColumn("EffectiveFloorVolatility", double(), 10)
-        .addColumn("EffectiveCapVolatility", double(), 10);
+        .addColumn("EffectiveCapVolatility", double(), 10)
+        .addColumn("Amount(Base)", double(), 4)
+        .addColumn("DiscountFactor(Base)", double(), 10);
 
     for (auto [tradeId, trade]: portfolio->trades()) {
 
@@ -201,7 +208,9 @@ void ReportWriter::writeCashflow(ore::data::Report& report, const std::string& b
                         .add(d.floorVolatility)
                         .add(d.capVolatility)
                         .add(d.effectiveFloorVolatility)
-                        .add(d.effectiveCapVolatility);
+                        .add(d.effectiveCapVolatility)
+                        .add(d.baseAmount)
+                        .add(d.discountFactorBase);
             }
 
         } catch (std::exception& e) {
@@ -377,7 +386,7 @@ void ReportWriter::writeCurves(ore::data::Report& report, const std::string& con
     report.end();
 }
 
-void ReportWriter::writeTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
+void addTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                        const string& tradeId) {
     const vector<Date> dates = postProcess->cube()->dates();
     Date today = Settings::instance().evaluationDate();
@@ -391,18 +400,6 @@ void ReportWriter::writeTradeExposures(ore::data::Report& report, QuantLib::ext:
     const vector<Real>& aene = postProcess->allocatedTradeENE(tradeId);
     const vector<Real>& epe_b = postProcess->tradeEPE_B_timeWeighted(tradeId);
     const vector<Real>& eepe_b = postProcess->tradeEEPE_B_timeWeighted(tradeId);
-    report.addColumn("TradeId", string())
-        .addColumn("Date", Date())
-        .addColumn("Time", double(), 6)
-        .addColumn("EPE", double())
-        .addColumn("ENE", double())
-        .addColumn("AllocatedEPE", double())
-        .addColumn("AllocatedENE", double())
-        .addColumn("PFE", double())
-        .addColumn("BaselEE", double())
-        .addColumn("BaselEEE", double())
-        .addColumn("TimeWeightedBaselEPE", double(), 2)
-        .addColumn("TimeWeightedBaselEEPE", double(), 2);
     report.next()
         .add(tradeId)
         .add(today)
@@ -432,6 +429,54 @@ void ReportWriter::writeTradeExposures(ore::data::Report& report, QuantLib::ext:
             .add(eee_b[j + 1])
             .add(epe_b[j + 1])
             .add(eepe_b[j + 1]);
+    }
+}
+
+void ReportWriter::writeTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
+                                       const string& tradeId) {
+    report.addColumn("TradeId", string())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), 6)
+        .addColumn("EPE", double())
+        .addColumn("ENE", double())
+        .addColumn("AllocatedEPE", double())
+        .addColumn("AllocatedENE", double())
+        .addColumn("PFE", double())
+        .addColumn("BaselEE", double())
+        .addColumn("BaselEEE", double())
+        .addColumn("TimeWeightedBaselEPE", double(), 2)
+        .addColumn("TimeWeightedBaselEEPE", double(), 2);
+    
+    addTradeExposures(report, postProcess, tradeId);
+    report.end();
+}
+
+void ReportWriter::writeTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess) {
+    report.addColumn("TradeId", string())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), 6)
+        .addColumn("EPE", double())
+        .addColumn("ENE", double())
+        .addColumn("AllocatedEPE", double())
+        .addColumn("AllocatedENE", double())
+        .addColumn("PFE", double())
+        .addColumn("BaselEE", double())
+        .addColumn("BaselEEE", double())
+        .addColumn("TimeWeightedBaselEPE", double(), 2)
+        .addColumn("TimeWeightedBaselEEPE", double(), 2);
+
+    for (const auto& [tradeId, _] : postProcess->tradeIds()) {
+        try {
+            addTradeExposures(report, postProcess, tradeId);
+        }
+        catch (const std::exception& e) {
+            QuantLib::ext::shared_ptr<Trade> failedTrade = postProcess->portfolio()->trades().find(tradeId)->second;
+            map<string, string> subfields;
+            subfields.insert({"tradeId", tradeId});
+            subfields.insert({"tradeType", failedTrade->tradeType()});
+            StructuredAnalyticsErrorMessage("Trade Exposure Report", "Error processing trade.", e.what(), subfields).log();
+            report.end();
+        }
     }
     report.end();
 }
@@ -491,6 +536,7 @@ void ReportWriter::writeNettingSetExposures(ore::data::Report& report, QuantLib:
         .addColumn("BaselEEE", double(), 2)
         .addColumn("TimeWeightedBaselEPE", double(), 2)
         .addColumn("TimeWeightedBaselEEPE", double(), 2);
+
     addNettingSetExposure(report, postProcess, nettingSetId);
     report.end();
 }
@@ -504,30 +550,63 @@ void ReportWriter::writeNettingSetExposures(ore::data::Report& report, QuantLib:
         .addColumn("PFE", double(), 2)
         .addColumn("ExpectedCollateral", double(), 2)
         .addColumn("BaselEE", double(), 2)
-        .addColumn("BaselEEE", double(), 2);
+        .addColumn("BaselEEE", double(), 2)
+        .addColumn("TimeWeightedBaselEPE", double(), 2)
+        .addColumn("TimeWeightedBaselEEPE", double(), 2);
 
-    for (const auto& [n,_] : postProcess->nettingSetIds()) {
-        addNettingSetExposure(report, postProcess, n);
+    for (const auto& [nettingSetId, _] : postProcess->nettingSetIds()) {
+        try {
+            addNettingSetExposure(report, postProcess, nettingSetId);
+        } catch (const std::exception& e) {
+            StructuredAnalyticsErrorMessage("Netting Set Exposure Report", "Error processing netting set.", e.what(),
+                                            {{"nettingSetId", nettingSetId}}).log();
+            report.end();
+        }
     }
     report.end();
 }
 
-void ReportWriter::writeNettingSetCvaSensitivities(ore::data::Report& report,
-                                                   QuantLib::ext::shared_ptr<PostProcess> postProcess,
-                                                   const string& nettingSetId) {
+void addNettingSetCvaSensitivities(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
+                                   const string& nettingSetId) {
     const vector<Real> grid = postProcess->spreadSensitivityTimes();
     const vector<Real>& sensiHazardRate = postProcess->netCvaHazardRateSensitivity(nettingSetId);
     const vector<Real>& sensiCdsSpread = postProcess->netCvaSpreadSensitivity(nettingSetId);
-    report.addColumn("NettingSet", string())
-        .addColumn("Time", double(), 6)
-        .addColumn("CvaHazardRateSensitivity", double(), 6)
-        .addColumn("CvaSpreadSensitivity", double(), 6);
 
     if (sensiHazardRate.size() == 0 || sensiCdsSpread.size() == 0)
         return;
 
     for (Size j = 0; j < grid.size(); ++j) {
         report.next().add(nettingSetId).add(grid[j]).add(sensiHazardRate[j]).add(sensiCdsSpread[j]);
+    }
+}
+
+void ReportWriter::writeNettingSetCvaSensitivities(ore::data::Report& report,
+                                                   QuantLib::ext::shared_ptr<PostProcess> postProcess,
+                                                   const string& nettingSetId) {
+    report.addColumn("NettingSet", string())
+        .addColumn("Time", double(), 6)
+        .addColumn("CvaHazardRateSensitivity", double(), 6)
+        .addColumn("CvaSpreadSensitivity", double(), 6);
+
+    addNettingSetCvaSensitivities(report, postProcess, nettingSetId);
+    report.end();
+}
+
+void ReportWriter::writeNettingSetCvaSensitivities(ore::data::Report& report,
+                                                   QuantLib::ext::shared_ptr<PostProcess> postProcess) {
+    report.addColumn("NettingSet", string())
+        .addColumn("Time", double(), 6)
+        .addColumn("CvaHazardRateSensitivity", double(), 6)
+        .addColumn("CvaSpreadSensitivity", double(), 6);
+
+    for (const auto& [nettingSetId, _] : postProcess->nettingSetIds()) {
+        try {
+            addNettingSetCvaSensitivities(report, postProcess, nettingSetId);
+        } catch (const std::exception& e) {
+            StructuredAnalyticsErrorMessage("Cva Sensi Report", "Error processing netting set.", e.what(),
+                                            {{"nettingSetId", nettingSetId}}).log();
+            report.end();
+        }
     }
     report.end();
 }
@@ -632,7 +711,7 @@ void ReportWriter::writeXVA(ore::data::Report& report, const string& allocationM
     report.end();
 }
 
-void ReportWriter::writeNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
+void addNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                         const string& nettingSetId) {
     const vector<Date> dates = postProcess->cube()->dates();
     Date today = Settings::instance().evaluationDate();
@@ -642,16 +721,6 @@ void ReportWriter::writeNettingSetColva(ore::data::Report& report, QuantLib::ext
     const vector<Real>& floorInc = postProcess->collateralFloorIncrements(nettingSetId);
     Real colva = postProcess->nettingSetCOLVA(nettingSetId);
     Real floorValue = postProcess->nettingSetCollateralFloor(nettingSetId);
-
-    report.addColumn("NettingSet", string())
-        .addColumn("Date", Date())
-        .addColumn("Time", double(), 4)
-        .addColumn("CollateralBalance", double(), 4)
-        .addColumn("COLVA Increment", double(), 4)
-        .addColumn("COLVA", double(), 4)
-        .addColumn("CollateralFloor Increment", double(), 4)
-        .addColumn("CollateralFloor", double(), 4);
-
     report.next()
         .add(nettingSetId)
         .add(Null<Date>())
@@ -676,6 +745,42 @@ void ReportWriter::writeNettingSetColva(ore::data::Report& report, QuantLib::ext
             .add(colvaSum)
             .add(floorInc[j + 1])
             .add(floorSum);
+    }
+}
+
+void ReportWriter::writeNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
+                                        const string& nettingSetId) {
+    report.addColumn("NettingSet", string())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), 4)
+        .addColumn("CollateralBalance", double(), 4)
+        .addColumn("COLVA Increment", double(), 4)
+        .addColumn("COLVA", double(), 4)
+        .addColumn("CollateralFloor Increment", double(), 4)
+        .addColumn("CollateralFloor", double(), 4);
+
+    addNettingSetColva(report, postProcess, nettingSetId);
+    report.end();
+}
+
+void ReportWriter::writeNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess) {
+    report.addColumn("NettingSet", string())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), 4)
+        .addColumn("CollateralBalance", double(), 4)
+        .addColumn("COLVA Increment", double(), 4)
+        .addColumn("COLVA", double(), 4)
+        .addColumn("CollateralFloor Increment", double(), 4)
+        .addColumn("CollateralFloor", double(), 4);
+
+    for (const auto& [nettingSetId, _] : postProcess->nettingSetIds()) {
+        try {
+            addNettingSetColva(report, postProcess, nettingSetId);
+        } catch (const std::exception& e) {
+            StructuredAnalyticsErrorMessage("Netting Set Colva Report", "Error processing netting set.", e.what(),
+                                            {{"nettingSetId", nettingSetId}}).log();
+            report.end();
+        }
     }
     report.end();
 }
@@ -923,23 +1028,25 @@ void ReportWriter::writeSensitivityConfigReport(ore::data::Report& report,
 
 namespace {
 template <class T>
-void addMapResults(boost::any resultMap, const std::string& tradeId, const std::string& resultName, Report& report) {
-    T map = boost::any_cast<T>(resultMap);
+void addMapResults(QuantLib::ext::any resultMap, const std::string& tradeId, const std::string& resultName, Report& report) {
+    T map = QuantLib::ext::any_cast<T>(resultMap);
     for (auto it : map) {
         std::string name = resultName + "_" + it.first.code();
-        boost::any tmp = it.second;
+        QuantLib::ext::any tmp = it.second;
         auto p = parseBoostAny(tmp);
         report.next().add(tradeId).add(name).add(p.first).add(p.second);
     }
 }
 
-void addAnyResults(Report& report, const std::string& tradeId, const std::string& field, const boost::any& result,
+void addAnyResults(Report& report, const std::string& tradeId, const std::string& field, const QuantLib::ext::any& result,
                  const std::size_t precision) {
     auto p = parseBoostAny(result, precision);
     if (boost::starts_with(p.first, "vector")) {
         vector<std::string> tokens;
         string vect = p.second;
         vect.erase(remove(vect.begin(), vect.end(), '\"'), vect.end());
+        if (vect.empty())
+            return;
         boost::split(tokens, vect, boost::is_any_of(","));
         for (Size i = 0; i < tokens.size(); ++i) {
             boost::trim(tokens[i]);
@@ -1012,7 +1119,7 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
                 if (i > 0 && instruments[i - 1] == nullptr)
                     continue;
 
-                std::map<std::string, boost::any> thisAddResults =
+                std::map<std::string, QuantLib::ext::any> thisAddResults =
                     i == 0 ? additionalResults : instruments[i - 1]->additionalResults();
 
                 // Trade ID suffix for additional instruments. Put underscores to reduce risk of clash with other IDs in
@@ -1022,7 +1129,9 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
                 // Add the multiplier if there are additional results.
                 // Check on 'instMultiplier' already existing is probably unnecessary.
                 if (!thisAddResults.empty() && thisAddResults.count("instMultiplier") == 0) {
-                    thisAddResults["instMultiplier"] = i == 0 ? trade->instrument()->multiplier() : multipliers[i - 1];
+                    thisAddResults["instMultiplier"] =
+                        i == 0 ? trade->instrument()->multiplier() * trade->instrument()->multiplier2()
+                               : multipliers[i - 1];
                 }
 
                 // Write current instrument's additional results.
@@ -1067,6 +1176,43 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
     report.end();
 
     LOG("AdditionalResults report written");
+}
+
+void ReportWriter::writeAdditionalResultsPathLevelReport(ore::data::Report& report,
+                                                         const ext::shared_ptr<Portfolio>& portfolio,
+                                                         const std::size_t precision) {
+    LOG("Write additional results path level report");
+    report.addColumn("TradeId", string())
+        .addColumn("ResultId", string())
+        .addColumn("Index", Size())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), precision)
+        .addColumn("Path", Size())
+        .addColumn("Value", double(), precision);
+    for (auto const& [tId, trade] : portfolio->trades()) {
+        try {
+            for (auto const& [label, result] : trade->instrument()->additionalResults()) {
+                if (result.type() == typeid(std::vector<PathLevelResult>)) {
+                    for (auto const& p : ext::any_cast<const std::vector<PathLevelResult>&>(result)) {
+                        for (Size i = 0; i < p.values.size(); ++i) {
+                            report.next()
+                                .add(tId)
+                                .add(p.resultId)
+                                .add(p.index)
+                                .add(p.date)
+                                .add(p.time)
+                                .add(i)
+                                .add(p.values[i]);
+                        }
+                    }
+                }
+            }
+        } catch (const std::exception& e) {
+            // any exception is reported in additional results report already
+        }
+    }
+    report.end();
+    LOG("Write additional results path breakdown report written");
 }
 
 void ReportWriter::addMarketDatum(Report& report, const ore::data::MarketDatum& md, const Date& actualDate) {
@@ -2160,7 +2306,7 @@ Real aggregateTradeFlow(const std::string& tradeId, const Date& d0, const Date& 
 
 void ReportWriter::writePnlReport(ore::data::Report& report,
             const ext::shared_ptr<InMemoryReport>& t0NpvReport,
-            const ext::shared_ptr<InMemoryReport>& t0m0p0NpvReport,
+            const ext::shared_ptr<InMemoryReport>& t0m1p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m0p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m1p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m0p1NpvReport,
@@ -2180,12 +2326,12 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
         .addColumn("MaturityTime", double(), 6)
         .addColumn("StartDate", Date())
         .addColumn("EndDate", Date())
-        .addColumn("NPV(t0;m0;p0)", double(), 6) // renamed from NPV(t0)
-        .addColumn("NPV(t0;m1;p0)", double(), 6) // renamed from NPV(asof=t0;mkt=t1)
-        .addColumn("NPV(t1;m0;p0)", double(), 6) // renamed from NPV(asof=t1;mkt=t0)
-        .addColumn("NPV(t1;m1;p0)", double(), 6) // renamed from NPV(t1;portfolio=t0)
-        .addColumn("NPV(t1;m0;p1)", double(), 6) // new column
-        .addColumn("NPV(t1;m1;p1)", double(), 6) // renamed from NPV(t1)
+        .addColumn("NPV(t0_m0_p0)", double(), 6) // renamed from NPV(t0)
+        .addColumn("NPV(t0_m1_p0)", double(), 6) // renamed from NPV(asof=t0;mkt=t1)
+        .addColumn("NPV(t1_m0_p0)", double(), 6) // renamed from NPV(asof=t1;mkt=t0)
+        .addColumn("NPV(t1_m1_p0)", double(), 6) // renamed from NPV(t1;portfolio=t0)
+        .addColumn("NPV(t1_m0_p1)", double(), 6) // new column
+        .addColumn("NPV(t1_m1_p1)", double(), 6) // renamed from NPV(t1)
         .addColumn("Day1PnL", double(), 6)
         .addColumn("TradeChangePnL", double(), 6)
         .addColumn("PeriodCashFlow", double(), 6)
@@ -2207,7 +2353,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
     Size baseCcyColumn = 7;
     
     // t0 NPV = NPV(t0;m0;p0)
-    QL_REQUIRE(t0NpvReport->rows() == t0m0p0NpvReport->rows(), "different number of rows in npv reports");
+    QL_REQUIRE(t0NpvReport->rows() == t0m1p0NpvReport->rows(), "different number of rows in npv reports");
     QL_REQUIRE(t0NpvReport->rows() == t1m0p0NpvReport->rows(), "different number of rows in npv reports");
 
     QL_REQUIRE(t0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
@@ -2218,12 +2364,12 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
     QL_REQUIRE(t0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
 
     // t0 portfolio as of t0 using the t1 market = NPV(t0;m1;p0)
-    QL_REQUIRE(t0m0p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(tradeTypeColumn) == "TradeType", "incorrect trade type column " << tradeTypeColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(maturityDateColumn) == "Maturity", "incorrect maturity date column " << maturityDateColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(maturityTimeColumn) == "MaturityTime", "incorrect maturity time column " << maturityTimeColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(npvBaseColumn) == "NPV(Base)", "incorrect npv base column " << npvBaseColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(tradeTypeColumn) == "TradeType", "incorrect trade type column " << tradeTypeColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(maturityDateColumn) == "Maturity", "incorrect maturity date column " << maturityDateColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(maturityTimeColumn) == "MaturityTime", "incorrect maturity time column " << maturityTimeColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(npvBaseColumn) == "NPV(Base)", "incorrect npv base column " << npvBaseColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
 
     // t0 portfolio as of t1 using the t0 market = NPV(t1;m0;p0)
     QL_REQUIRE(t1m0p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
@@ -2260,7 +2406,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
         try {
             string tradeId = boost::get<string>(t0NpvReport->data(tradeIdColumn, i));
             t0Ids.insert(tradeId);
-            string tradeId2 = boost::get<string>(t0m0p0NpvReport->data(tradeIdColumn, i));
+            string tradeId2 = boost::get<string>(t0m1p0NpvReport->data(tradeIdColumn, i));
             string tradeId3 = boost::get<string>(t1m0p0NpvReport->data(tradeIdColumn, i));
             QL_REQUIRE(tradeId == tradeId2 && tradeId == tradeId3, "inconsistent ordering of NPV reports");
             string tradeType = boost::get<string>(t0NpvReport->data(tradeTypeColumn, i));
@@ -2269,7 +2415,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
             string ccy = boost::get<string>(t0NpvReport->data(baseCcyColumn, i));
             QL_REQUIRE(ccy == baseCurrency, "inconsistent NPV and base currencies");
             Real t0Npv = boost::get<Real>(t0NpvReport->data(npvBaseColumn, i));
-            Real t0m0p0Npv = boost::get<Real>(t0m0p0NpvReport->data(npvBaseColumn, i));
+            Real t0m1p0Npv = boost::get<Real>(t0m1p0NpvReport->data(npvBaseColumn, i));
             Real t1m0p0Npv = boost::get<Real>(t1m0p0NpvReport->data(npvBaseColumn, i));
             Real t1m1p0Npv = boost::get<Real>(t1m1p0NpvReport->data(npvBaseColumn, i));
 
@@ -2278,7 +2424,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
             Real t1m1p1Npv = it == t1IdMap.end() ? 0.0 : boost::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, it->second));
             
             Real tradeChangePnl = t1m1p1Npv - t1m1p0Npv;
-            Real hypotheticalCleanPnl = t0m0p0Npv - t0Npv;
+            Real hypotheticalCleanPnl = t0m1p0Npv - t0Npv;
             Real periodFlow = aggregateTradeFlow(tradeId, startDate, endDate, t0CashFlowReport, market, configuration, baseCurrency);
             Real matured =
                 (maturityDate <= endDate && close_enough(t1m1p0Npv, 0.0) && close_enough(t1m1p1Npv, 0.0)) ? t0Npv : 0.0;
@@ -2297,7 +2443,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
                 .add(startDate)
                 .add(endDate)
                 .add(t0Npv)
-                .add(t0m0p0Npv)
+                .add(t0m1p0Npv)
                 .add(t1m0p0Npv)
                 .add(t1m1p0Npv)
                 .add(t1m0p1Npv)
@@ -2618,7 +2764,7 @@ void ReportWriter::writeSaccrTradeDetailReport(
             Real notionalFxRate =
                 c.currency.empty() ? Null<Real>() : tradeData->getFxRate(c.currency + tradeData->baseCurrency());
 
-            report.add(c.hedgingData.hedgingSubset.get_value_or(""))
+            report.add(c.hedgingData.hedgingSubset.value_or(""))
                 .add(c.bucket)
                 .add(c.underlyingData.qualifier)
                 .add(tradeData->baseCurrency())
@@ -2626,34 +2772,34 @@ void ReportWriter::writeSaccrTradeDetailReport(
                 .add(adjNotional * notionalFxRate)
                 .add(c.maturityFactor)
                 .add(c.maturity)
-                .add(c.startDate.get_value_or(Null<Real>()))
-                .add(c.endDate.get_value_or(Null<Real>()))
-                .add(c.lastExerciseDate.get_value_or(Null<Real>()))
+                .add(c.startDate.value_or(Null<Real>()))
+                .add(c.endDate.value_or(Null<Real>()))
+                .add(c.lastExerciseDate.value_or(Null<Real>()))
                 .add(timpl->getSupervisoryDuration(c.underlyingData.saccrAssetClass, c.startDate, c.endDate)
-                         .get_value_or(Null<Real>()));
-            Real currentPrice = c.currentPrice.get_value_or(Null<Real>());
+                         .value_or(Null<Real>()));
+            Real currentPrice = c.currentPrice.value_or(Null<Real>());
             if (currentPrice != Null<Real>())
                 currentPrice *= notionalFxRate;
             report.add(currentPrice)
-                .add(timpl->getNominalFlowCount().get_value_or(Null<Size>()))
-                .add(c.optionDeltaPrice.get_value_or(Null<Real>()))
-                .add(c.strike.get_value_or(Null<Real>()))
+                .add(timpl->getNominalFlowCount().value_or(Null<Size>()))
+                .add(c.optionDeltaPrice.value_or(Null<Real>()))
+                .add(c.strike.value_or(Null<Real>()))
                 .add(timpl->getSupervisoryOptionVolatility(c.underlyingData));
             // auto tradeDates = timpl->getDates();
             // report.add(tradeDates.M)
-            //     .add(tradeDates.S.get_value_or(Null<Real>()))
-            //     .add(tradeDates.E.get_value_or(Null<Real>()))
-            //     .add(c.lastExerciseDate.get_value_or(Null<Real>()))
+            //     .add(tradeDates.S.value_or(Null<Real>()))
+            //     .add(tradeDates.E.value_or(Null<Real>()))
+            //     .add(c.lastExerciseDate.value_or(Null<Real>()))
             //     .add(timpl->getSupervisoryDuration(c.underlyingData.saccrAssetClass, c.startDate, c.endDate)
-            //              .get_value_or(Null<Real>()));
+            //              .value_or(Null<Real>()));
 
-            // Real currentPrice = c.currentPrice.get_value_or(Null<Real>());
+            // Real currentPrice = c.currentPrice.value_or(Null<Real>());
             // if (currentPrice != Null<Real>())
             //     currentPrice *= notionalFxRate;
             // report.add(currentPrice)
-            //     .add(timpl->getNominalFlowCount().get_value_or(Null<Size>()))
-            //     .add(c.optionDeltaPrice.get_value_or(Null<Real>()))
-            //    .add(c.strike.get_value_or(Null<Real>()))
+            //     .add(timpl->getNominalFlowCount().value_or(Null<Size>()))
+            //     .add(c.optionDeltaPrice.value_or(Null<Real>()))
+            //    .add(c.strike.value_or(Null<Real>()))
             //    .add(timpl->getSupervisoryOptionVolatility(c));
         }
         // report.next().add(tid).add(timpl->trade()->tradeType());
@@ -2673,32 +2819,32 @@ void ReportWriter::writeSaccrTradeDetailReport(
         // Real npvBase = timpl->NPV() * npvFxRate;
         //
         // SaccrTradeData::Delta delta = timpl->getDelta();
-        // report.add(timpl->getHedgingSubset().get_value_or(""))
+        // report.add(timpl->getHedgingSubset().value_or(""))
         //     .add(npvBase)
         //     .add(tradeData->baseCurrency())
-        //     .add(timpl->getSupervisoryDuration().get_value_or(Null<Real>()))
+        //     .add(timpl->getSupervisoryDuration().value_or(Null<Real>()))
         //     .add(delta.delta)
         //     .add(adjNotional.notional * notionalFxRate)
         //     .add(timpl->getMaturityFactor());
         //
         // auto tradeDates = timpl->getDates();
         // report.add(tradeDates.M)
-        //     .add(tradeDates.S.get_value_or(Null<Real>()))
-        //     .add(tradeDates.E.get_value_or(Null<Real>()))
-        //     .add(delta.exerciseDate.get_value_or(Null<Real>()));
+        //     .add(tradeDates.S.value_or(Null<Real>()))
+        //     .add(tradeDates.E.value_or(Null<Real>()))
+        //     .add(delta.exerciseDate.value_or(Null<Real>()));
 
-        // Real currentPrice1 = adjNotional.currentPrice1.get_value_or(Null<Real>());
+        // Real currentPrice1 = adjNotional.currentPrice1.value_or(Null<Real>());
         // if (currentPrice1 != Null<Real>())
         //     currentPrice1 *= notionalFxRate;
-        // Real currentPrice2 = adjNotional.currentPrice2.get_value_or(Null<Real>());
+        // Real currentPrice2 = adjNotional.currentPrice2.value_or(Null<Real>());
         // if (currentPrice2 != Null<Real>())
         //     currentPrice2 *= notionalFxRate;
         // report.add(currentPrice1)
         //     .add(currentPrice2)
-        //     .add(timpl->getNominalFlowCount().get_value_or(Null<Size>()))
-        //     .add(delta.price.get_value_or(Null<Real>()))
-        //     .add(delta.strike.get_value_or(Null<Real>()))
-        //     .add(delta.volatility.get_value_or(Null<Real>()));
+        //     .add(timpl->getNominalFlowCount().value_or(Null<Size>()))
+        //     .add(delta.price.value_or(Null<Real>()))
+        //     .add(delta.strike.value_or(Null<Real>()))
+        //     .add(delta.volatility.value_or(Null<Real>()));
     }
     report.end();
     LOG("Finished writing SA-CCR trade detail report");
@@ -2799,6 +2945,128 @@ void ReportWriter::writeCapitalCrifReport(ore::data::Report& report,
 
     report.end();
 }
-  
+
+void ReportWriter::writePcaReport(const std::string& ccy, const Array& eigenValue, const Matrix& eigenVector,
+                             const Size& principalComponent, ore::data::Report& reportOut){
+    QL_REQUIRE((eigenValue.size() == eigenVector.columns() && eigenVector.rows() == eigenVector.columns()),
+                "EigenVector and EigenValue size not match.");
+    reportOut.addColumn("PrincipalComponent", Size())
+        .addColumn("EigenValue", double(), 15);
+    for (Size i = 0; i < eigenValue.size(); ++i) {
+        reportOut.addColumn("EigenVector_" + std::to_string(i), double(), 15);
+    }
+    for (Size i = 0; i < principalComponent; ++i) {
+        reportOut.next().add(i).add(eigenValue[i]);
+        for (Size j = 0; j < eigenValue.size(); ++j) {
+            reportOut.add(eigenVector[j][i]);
+        }
+    }
+    reportOut.end();
+}
+
+void ReportWriter::writeMeanReversionReport(const Matrix& v, const Matrix& kappa, ore::data::Report& reportOut) {
+    QL_REQUIRE(v.rows() == kappa.rows(), "v and kappa must have same rows.");
+    reportOut.addColumn("PrincipalComponent", Size());
+    for (Size i = 0; i < v.columns(); ++i) {
+        reportOut.addColumn("v_" + std::to_string(i), double(), 15);
+    }
+    for (Size i = 0; i < kappa.columns(); ++i) {
+        reportOut.addColumn("kappa_" + std::to_string(i), double(), 15);
+    }
+    for (Size i = 0; i < v.rows(); ++i) {
+        reportOut.next().add(i);
+        for (Size j = 0; j < v.columns(); ++j) {
+            reportOut.add(v[i][j]);
+        }
+        for (Size j = 0; j < kappa.columns(); ++j) {
+            reportOut.add(kappa[i][j]);
+        }
+    }
+    reportOut.end();
+}
+
+void ReportWriter::writeModelCalibrationReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio) {
+    report.addColumn("TradeID", string())
+        .addColumn("Index", string())
+        .addColumn("Name", string())
+        .addColumn("Value", string());
+
+    for (const auto& [id, trade] : portfolio->trades()) {
+        try {
+            const auto& additionalResults = trade->instrument()->additionalResults();
+            if (auto r = additionalResults.find("Heston.calibration"); r != additionalResults.end()) {
+                DLOG("MultiAssetHeston calibration found in additional results for trade " << id);
+                const std::vector<AssetModelCalibrationResults>& results =
+                    QuantLib::ext::any_cast<const std::vector<AssetModelCalibrationResults>&>(r->second);
+                for (const auto& result : results) {
+                    if (result.constantParameters.size() > 0) {
+                        Size n = result.constantParameters.size();
+                        DLOG("constant paramters: " << n);
+                        for (Size i = 0; i < n; ++i)
+                            report.next()
+                                .add(id)
+                                .add(result.indexName)
+                                .add(result.constantParameters[i].first)
+                                .add(to_string(result.constantParameters[i].second));
+                    } else if (result.piecewiseParameters.size() > 0) {
+                        Size n = result.piecewiseParameters.size();
+                        DLOG("piecewise paramters: " << n);
+                        for (Size i = 0; i < n; ++i)
+                            report.next()
+                                .add(id)
+                                .add(result.indexName)
+                                .add(result.piecewiseParameters[i].first)
+                                .add(result.piecewiseParameters[i].second);
+                    }
+                    report.next().add(id).add(result.indexName).add("Error").add(to_string(result.rmse));
+                }
+            }
+        } catch (std::exception& e) {
+            ALOG("error getting results for trade " << id << ": " << e.what());
+        }
+    }
+    report.end();
+}
+
+void ReportWriter::writeModelCalibrationDetailReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio) {
+    report.addColumn("TradeID", string())
+        .addColumn("Index", string())
+        .addColumn("Expiry", Period())
+        .addColumn("Moneyness", double(), 4)
+        .addColumn("MarketValue", double(), 4)
+        .addColumn("ModelValue", double(), 4)
+        .addColumn("MarketVol", double(), 4)
+        .addColumn("ModelVol", double(), 4)
+        .addColumn("VolDifference", double(), 4);
+
+    for (const auto& [id, trade] : portfolio->trades()) {
+        try {
+            const auto& additionalResults = trade->instrument()->additionalResults();
+            if (auto r = additionalResults.find("Heston.calibration"); r != additionalResults.end()) {
+                DLOG("MultiAssetHeston calibration found in additional results for trade " << id);
+                const std::vector<AssetModelCalibrationResults>& results =
+                    QuantLib::ext::any_cast<const std::vector<AssetModelCalibrationResults>&>(r->second);
+                for (const auto& result : results) {
+                    for (const auto& helper : result.data) {
+                        report.next()
+                            .add(id)
+                            .add(result.indexName)
+                            .add(helper.expiry)
+                            .add(helper.moneyness)
+                            .add(helper.marketValue)
+                            .add(helper.modelValue)
+                            .add(helper.marketVol)
+                            .add(helper.modelVol)
+                            .add(helper.modelVol - helper.marketVol);
+                    }
+                }
+            }
+        } catch (std::exception& e) {
+            ALOG("error getting results for trade " << id << ": " << e.what());
+        }
+    }
+    report.end();
+}
+
 } // namespace analytics
 } // namespace ore

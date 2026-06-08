@@ -32,6 +32,7 @@
 #include <orea/cube/sensitivitycube.hpp>
 #include <orea/engine/bacvacalculator.hpp>
 #include <orea/engine/cvasensitivitycubestream.hpp>
+#include <orea/engine/sacvasensitivityrecord.hpp>
 #include <orea/engine/sensitivitystream.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/simmresults.hpp>
@@ -50,7 +51,16 @@
 #include <string>
 
 namespace ore {
+namespace data {
+class AdjustmentFactors;
+};
+};
+
+namespace ore {
 namespace analytics {
+
+class HistoricalScenarioGenerator;
+
 //! Write ORE outputs to reports
 /*! \ingroup app
  */
@@ -87,6 +97,8 @@ public:
     virtual void writeTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                      const std::string& tradeId);
 
+    virtual void writeTradeExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess);
+
     virtual void writeNettingSetExposures(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                           const std::string& nettingSetId);
 
@@ -94,9 +106,14 @@ public:
     
     virtual void writeNettingSetCvaSensitivities(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                           const std::string& nettingSetId);
+    
+    virtual void writeNettingSetCvaSensitivities(ore::data::Report& report,
+                                                 QuantLib::ext::shared_ptr<PostProcess> postProcess);
 
     virtual void writeNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess,
                                       const std::string& nettingSetId);
+    
+    virtual void writeNettingSetColva(ore::data::Report& report, QuantLib::ext::shared_ptr<PostProcess> postProcess);
 
     virtual void writeXVA(ore::data::Report& report, const string& allocationMethod,
                           QuantLib::ext::shared_ptr<Portfolio> portfolio, QuantLib::ext::shared_ptr<PostProcess> postProcess);
@@ -130,6 +147,9 @@ public:
                                               const std::string& configuration, const std::string& baseCurrency,
                                               const std::size_t precision = 6);
 
+    virtual void writeAdditionalResultsPathLevelReport(ore::data::Report& report,
+                                                       const ext::shared_ptr<Portfolio>& portfolio,
+                                                       const std::size_t precision = 6);
     virtual void writeMarketData(ore::data::Report& report, const QuantLib::ext::shared_ptr<ore::data::Loader>& loader, const QuantLib::Date& asof,
         const set<string>& quoteNames, bool returnAll);
 
@@ -172,30 +192,30 @@ public:
                     const bool isFinalSimm = true, QuantLib::Real fxSpot = 1.0, QuantLib::Real outputThreshold = 0.005);
 
     //! Write the SIMM data report i.e. the netted CRIF records used in a SIMM calculation
-    virtual void writeSIMMData(const ore::analytics::Crif& simmData,
+    virtual void writeSIMMData(const Crif& simmData,
                                const QuantLib::ext::shared_ptr<ore::data::Report>& dataReport,
                                const bool hasNettingSetDetails = false);
 
     //! Write out CRIF records to a report
     virtual void writeCrifReport(const QuantLib::ext::shared_ptr<ore::data::Report>& report,
-                                 const QuantLib::ext::shared_ptr<ore::analytics::Crif>& crifRecords);
+                                 const QuantLib::ext::shared_ptr<Crif>& crifRecords);
 
-    virtual void writeScenarioStatistics(const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGenerator>& generator,
-                                         const std::vector<ore::analytics::RiskFactorKey>& keys,
+    virtual void writeScenarioStatistics(const QuantLib::ext::shared_ptr<ScenarioGenerator>& generator,
+                                         const std::vector<RiskFactorKey>& keys,
                                          QuantLib::Size numPaths, const std::vector<QuantLib::Date>& dates,
                                          ore::data::Report& report);
 
-    virtual void writeScenarioDistributions(const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGenerator>& generator,
-                                            const std::vector<ore::analytics::RiskFactorKey>& keys,
+    virtual void writeScenarioDistributions(const QuantLib::ext::shared_ptr<ScenarioGenerator>& generator,
+                                            const std::vector<RiskFactorKey>& keys,
                                             QuantLib::Size numPaths, const std::vector<QuantLib::Date>& dates,
                                             QuantLib::Size distSteps, ore::data::Report& report);
 
     virtual void
-    writeHistoricalScenarioDetails(const QuantLib::ext::shared_ptr<ore::analytics::HistoricalScenarioGenerator>& generator,
+    writeHistoricalScenarioDetails(const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& generator,
                                    ore::data::Report& report);
 
-    virtual void writeStockSplitReport(const QuantLib::ext::shared_ptr<ore::analytics::Scenario>& baseScenario,
-                                       const QuantLib::ext::shared_ptr<ore::analytics::HistoricalScenarioLoader>& hsloader,
+    virtual void writeStockSplitReport(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
+                                       const QuantLib::ext::shared_ptr<HistoricalScenarioLoader>& hsloader,
                                        const QuantLib::ext::shared_ptr<ore::data::AdjustmentFactors>& adjFactors,
                                        const QuantLib::ext::shared_ptr<ore::data::Report>& report);
 
@@ -204,8 +224,8 @@ public:
 
     void writeHistoricalScenarioDistributions(
         QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hsgen,
-        const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarket>& simMarket,
-        const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketParams,
+        const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
+        const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams,
         QuantLib::ext::shared_ptr<ore::data::Report> histScenDetailsReport, QuantLib::ext::shared_ptr<ore::data::Report> statReport,
         QuantLib::ext::shared_ptr<ore::data::Report> distReport, QuantLib::Size distSteps = Null<Size>());
 
@@ -251,6 +271,15 @@ public:
 
     void writeCapitalCrifReport(ore::data::Report& report, const QuantLib::ext::shared_ptr<ore::analytics::Crif>& crif,
                                 const std::string& baseCurrency, const char& csvQuoteChar = '\0') const;
+
+    virtual void writePcaReport(const std::string& ccy, const Array& eigenValue, const Matrix& eigenVector,
+                                 const Size& principalComponent, ore::data::Report& reportOut);
+
+    virtual void writeMeanReversionReport(const Matrix& v, const Matrix& kappa, ore::data::Report& reportOut);
+
+    void writeModelCalibrationReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio);
+
+    void writeModelCalibrationDetailReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio);
 
 protected:
     std::string nullString_;

@@ -143,11 +143,11 @@ protected:
         if (momentType == MomentType::Variance)
             return QuantLib::ext::make_shared<QuantExt::GeneralisedReplicatingVarianceSwapEngine>(
                 index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)),
-                settings, staticTodaysSpot);
+                settings, staticTodaysSpot, generateAdditionalResults());
         else
             return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapEngine>(
                 index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)),
-                settings, staticTodaysSpot);
+                settings, staticTodaysSpot, generateAdditionalResults());
     }
 };
 

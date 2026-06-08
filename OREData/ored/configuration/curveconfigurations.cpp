@@ -47,6 +47,7 @@ void addMinimalCurves(const char* nodeName, const map<string, QuantLib::ext::sha
 
 void CurveConfigurations::addNodes(XMLDocument& doc, XMLNode* parent, const char* nodeName) const {
     const auto& ct = parseCurveConfigurationType(nodeName);
+
     const auto& it = configs_.find(ct);
     if (it != configs_.end()) {
         XMLNode* node = doc.allocNode(nodeName);
@@ -137,20 +138,27 @@ void CurveConfigurations::parseNode(const CurveSpec::CurveType& type, const stri
                 QL_FAIL("CurveConfigurations::parseNode(): internal error, SwapIndex is unexpected.");
                 break;
             }
+            case CurveSpec::CurveType::BondFutureVolatility: {
+                config = QuantLib::ext::make_shared<BondFutureVolatilityConfig>();
+                break;
+            }
             }
             try {
                 config->fromXMLString(itc->second);
                 configs_[type][curveId] = config;
                 unparsed_.at(type).erase(curveId);
-            } catch (std::exception& ex) {
+            }
+            catch (std::exception& ex) {
                 string err = "Curve config " + curveId + " under node '" + to_string(type) + "' was requested, but could not be parsed.";
                 StructuredCurveErrorMessage(curveId, err, ex.what()).log();
                 QL_FAIL(err);
             }
-        } else
-            QL_FAIL("Could not find curveId " << curveId << " of type " << type << " in unparsed curve configurations");
-    } else
-        QL_FAIL("Could not find CurveType " << type << " in unparsed curve configurations");
+        }
+ else
+     QL_FAIL("Could not find curveId " << curveId << " of type " << type << " in unparsed curve configurations");
+    }
+ else
+     QL_FAIL("Could not find CurveType " << type << " in unparsed curve configurations");
 }
 
 void CurveConfigurations::add(const CurveSpec::CurveType& type, const string& curveId,
@@ -159,12 +167,14 @@ void CurveConfigurations::add(const CurveSpec::CurveType& type, const string& cu
 }
 
 bool CurveConfigurations::has(const CurveSpec::CurveType& type, const string& curveId) const {
-    return (configs_.count(type) > 0 && configs_.at(type).count(curveId) > 0) ||
-           (unparsed_.count(type) > 0 && unparsed_.at(type).count(curveId) > 0);
+    return (curveConfigOverride_ && curveConfigOverride_->has(type, curveId)) ||
+        (configs_.count(type) > 0 && configs_.at(type).count(curveId) > 0) ||
+        (unparsed_.count(type) > 0 && unparsed_.at(type).count(curveId) > 0);
 }
 
 const QuantLib::ext::shared_ptr<CurveConfig>& CurveConfigurations::get(const CurveSpec::CurveType& type,
-    const string& curveId) const {
+                                                                       const string& curveId) const {
+
     const auto& it = configs_.find(type);
     if (it != configs_.end()) {
         const auto& itc = it->second.find(curveId);
@@ -172,6 +182,15 @@ const QuantLib::ext::shared_ptr<CurveConfig>& CurveConfigurations::get(const Cur
             return itc->second;
         }
     }
+
+    // check if is in the overrides first, and then add to configs_ if so
+    if (curveConfigOverride_ && curveConfigOverride_->has(type, curveId)) {
+        auto cc = curveConfigOverride_->get(type, curveId);
+        configs_[type][curveId] = cc;
+        return configs_.at(type).at(curveId);
+    }
+
+    // next check the unparsed configs
     parseNode(type, curveId);
     return configs_.at(type).at(curveId);
 }
@@ -358,7 +377,7 @@ set<string> CurveConfigurations::yieldCurveConfigIds() {
 }
 
 QuantLib::ext::shared_ptr<CurveConfig>
-CurveConfigurations::findInflationCurveConfig(const string& id, InflationCurveConfig::Type type) {
+CurveConfigurations::findInflationCurveConfig(const string& id, InflationCurveConfig::Type type) const {
     set<string> curves;
     const auto& it = configs_.find(CurveSpec::CurveType::Inflation);
     if (it != configs_.end()) {
@@ -635,6 +654,16 @@ CurveConfigurations::correlationCurveConfig(const string& curveID) const {
     return QuantLib::ext::dynamic_pointer_cast<CorrelationCurveConfig>(cc);
 }
 
+bool CurveConfigurations::hasBondFutureVolatilityConfig(const string& curveID) const {
+    return has(CurveSpec::CurveType::BondFutureVolatility, curveID);
+}
+
+ext::shared_ptr<BondFutureVolatilityConfig>
+CurveConfigurations::bondFutureVolatilityConfig(const string& curveID) const {
+    auto cc = get(CurveSpec::CurveType::BondFutureVolatility, curveID);
+    return ext::dynamic_pointer_cast<BondFutureVolatilityConfig>(cc);
+}
+
 #include <iostream>
 void CurveConfigurations::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "CurveConfiguration");
@@ -669,6 +698,10 @@ void CurveConfigurations::fromXML(XMLNode* node) {
             if (auto tmp3 = XMLUtils::getChildNode(tmp2, "Report"))
                 reportConfigInflationCapFloorVols_.fromXML(tmp3);
         }
+        if (auto tmp2 = XMLUtils::getChildNode(tmp, "BondFutureVolatilities")) {
+            if (auto tmp3 = XMLUtils::getChildNode(tmp2, "Report"))
+                reportConfigBondFutureVols_.fromXML(tmp3);
+        }
     }
 
     // Load YieldCurves, FXVols, etc, etc
@@ -689,6 +722,7 @@ void CurveConfigurations::fromXML(XMLNode* node) {
     getNode(node, "CommodityCurves", "CommodityCurve");
     getNode(node, "CommodityVolatilities", "CommodityVolatility");
     getNode(node, "Correlations", "Correlation");
+    getNode(node, "BondFutureVolatilities", "BondFutureVolatility");
 }
 
 XMLNode* CurveConfigurations::toXML(XMLDocument& doc) const {
@@ -711,6 +745,7 @@ XMLNode* CurveConfigurations::toXML(XMLDocument& doc) const {
     addNodes(doc, parent, "CommodityCurves");
     addNodes(doc, parent, "CommodityVolatilities");
     addNodes(doc, parent, "Correlations");
+    addNodes(doc, parent, "BondFutureVolatilities");
     addReportConfigurationNode(doc, parent);
 
     return parent;
@@ -741,6 +776,7 @@ void CurveConfigurations::addReportConfigurationNode(XMLDocument& doc, XMLNode* 
     f(reportConfigIrSwaptionVols_, "IRSwaptionVolatilities");
     f(reportConfigYieldCurves_, "YieldCurves");
     f(reportConfigInflationCapFloorVols_, "InflationCapFloorVolatilities");
+    f(reportConfigBondFutureVols_, "BondFutureVolatilities");
     // If the newly generated ReportConfiguration node contains any data then append it to the parent node
     if (!XMLUtils::getChildrenNodes(node, "").empty())
         XMLUtils::appendNode(parent, node);
@@ -783,7 +819,16 @@ void CurveConfigurations::addAdditionalCurveConfigs(const CurveConfigurations& c
     }
 }
 
+void CurveConfigurationsManager::setOverride(const QuantLib::ext::shared_ptr<CurveConfigurations>& curveConfigOverride) {
+    override_ = curveConfigOverride;
+    for (auto& it : configs_) {
+		it.second->setCurveConfigOverride(override_);
+	}
+}
+
 void CurveConfigurationsManager::add(const QuantLib::ext::shared_ptr<CurveConfigurations>& config, std::string id) {
+    if (override_)
+        config->setCurveConfigOverride(override_);
     configs_[id] = config;
 }
 

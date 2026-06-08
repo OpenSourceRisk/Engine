@@ -66,6 +66,10 @@ private:
         std::vector<QuantLib::Date> pillarDates;
         QuantLib::Date latestMaturity;
         QuantLib::ext::shared_ptr<ZeroInflationIndex> index;
+        std::vector<string> mdQuoteLabels;
+        std::vector<double> mdQuoteValues;
+        std::vector<std::string> rateHelperTypes;
+        std::vector<std::function<std::vector<TradeCashflowReportData>()>> cashflowGenerators;
     };
 
     CurveBuildResults
@@ -84,7 +88,7 @@ private:
     QuantLib::ext::shared_ptr<Seasonality> buildSeasonality(Date asof, const Loader& loader,
                                                             const QuantLib::ext::shared_ptr<InflationCurveConfig>& config) const;
 
-    bool deriveYYfromZC(const boost::shared_ptr<ore::data::InflationCurveConfig>& config,
+    bool deriveYYfromZC(const ext::shared_ptr<ore::data::InflationCurveConfig>& config,
                         ore::data::InflationCurveSpec& spec, const ore::data::Loader& loader, QuantLib::Date& asof) const;
 
     QuantLib::Handle<QuantLib::Quote>

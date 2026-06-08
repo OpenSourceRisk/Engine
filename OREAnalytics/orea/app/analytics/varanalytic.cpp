@@ -17,20 +17,80 @@
 */
 
 #include <orea/app/analytics/varanalytic.hpp>
+#include <orea/app/analytics/utilities.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/engine/historicalsimulationvar.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parametricvar.hpp>
+#include <orea/simulation/fixingmanager.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/marketdata/adjustmentfactors.hpp>
 #include <ored/marketdata/adjustedinmemoryloader.hpp>
+#include <ored/report/inmemoryreport.hpp>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 using namespace QuantLib::ext;
 
 namespace ore {
 namespace analytics {
+
+void VarVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+
+    vector<string> varAnalytics = {"var", "parametricVar", "historicalSimulationVar"};
+        
+    inputs->loadParameter<vector<double>>(varQuantiles_, varAnalytics, "quantiles", false, parseListOfRealValues);
+    inputs->loadParameter<bool>(varBreakDown_, varAnalytics, "breakdown", false, parseBool);
+    inputs->loadParameter<string>(portfolioFilter_, varAnalytics, "portfolioFilter", false);
+    inputs->loadParameter<string>(lookbackPeriod_, varAnalytics, vector<string>({"lookbackPeriod", "historicalPeriod"}), false);
+    inputs->loadParameter<Size>(horizonDays_, varAnalytics, vector<string>({"horizonDays", "mporDays"}), false, parseInteger);
+    inputs->loadParameter<Calendar>(horizonCalendar_, varAnalytics, vector<string>({"horizonCalendar", "mporCalendar"}), false, parseCalendar);
+    if (horizonCalendar_.empty())
+        horizonCalendar_ = parseCalendar(inputs->setupVariables().baseCurrency_);
+    inputs->loadParameter<bool>(horizonOverlappingPeriods_, varAnalytics, vector<string>({"horizonOverlappingPeriods", "mporOverlappingPeriods"}), false, parseBool);
+    inputs->loadParameterXML<ScenarioSimMarketParameters>(simMarketParams_, varAnalytics, "simulationConfigFile");
+    inputs->loadParameterXML<SensitivityScenarioData>(sensiScenarioData_, varAnalytics, "sensitivityConfigFile");
+    
+    if (!lookbackPeriod_.empty()) {    
+        TimePeriod hsPeriod = totalTimePeriod(vector<string>({lookbackPeriod_}), horizonDays_, horizonCalendar_);
+        QL_REQUIRE(hsPeriod.numberOfContiguousParts() == 1,
+                   "JSON Body: Historical scenarios period must consist of one contiguous part");
+        scenarioReader_ =
+            inputs->loadScenarioReader(varAnalytics, vector<string>({"historicalScenarioFile", "scenarioFile"}),
+                                       hsPeriod.startDates().front(), hsPeriod.endDates().front());
+    }    
+    inputs->loadParameter<bool>(outputHistoricalScenarios_, varAnalytics, "outputHistoricalScenarios", false, parseBool);
+    inputs->loadParameterXML<ReturnConfiguration>(returnConfiguration_, varAnalytics, "returnConfigFile");
+}
+
+void ParametricVarVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    VarVariables::loadVariablesImpl(inputs);
+        
+    inputs->loadParameter<SalvagingAlgorithm::Type>(varSalvagingAlgorithm_, "parametricVar", "SalvagingAlgorithm", false, parseSalvagingAlgorithmType);
+    inputs->loadParameter<string>(varMethod_, "parametricVar", vector<string>({"method", "varMethod"}), false);
+    inputs->loadParameter<Size>(mcVarSamples_, "parametricVar", vector<string>({"mcSamples", "varMcSamples"}), false, parseInteger);
+    inputs->loadParameter<long>(mcVarSeed_, "parametricVar", vector<string>({"mcSeed", "varMcSeed"}), false, parseInteger);
+        
+    string covarianceInputFile;
+    inputs->loadParameter<string>(covarianceInputFile, "parametricVar", "covarianceInputFile", false);
+    if (!covarianceInputFile.empty())
+        covarianceData_ =
+            loadCorrelationDataFromFile((inputs->setupVariables().inputPath_ / covarianceInputFile).generic_string());
+
+    sensitivityStream_ = inputs->loadSensitivityStream("parametricVar", "sensitivityInputFile");
+}
+
+void HistoricalSimulationVarVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    VarVariables::loadVariablesImpl(inputs);
+
+    inputs->loadParameter<bool>(includeExpectedShortfall_, "historicalSimulationVar", "includeExpectedShortfall", false, parseBool);
+    inputs->loadParameter<bool>(tradePnL_, "historicalSimulationVar", "tradePnl", false, parseBool);
+    inputs->loadParameter<bool>(riskFactorBreakdown_, "historicalSimulationVar", "riskFactorBreakdown", false, parseBool);
+    inputs->loadParameter<bool>(riskClassBreakdown_, "historicalSimulationVar", "riskClassBreakdown", false, parseBool);
+    inputs->loadParameter<bool>(includeTheta_, "historicalSimulationVar", "includeTheta", false, parseBool);
+    inputs->loadParameter<bool>(includePeriodCashflow_, "historicalSimulationVar", "includePeriodCashflow", false, parseBool);
+}
 
 /***********************************************************************************
  * VAR Analytic: DELTA-VAR, DELTA-GAMMA-NORMAL-VAR, MONTE-CARLO-VAR
@@ -78,9 +138,16 @@ void VarAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     MEM_LOG;
 }
 
+QuantLib::ext::shared_ptr<SensitivityStream>
+ParametricVarAnalyticImpl::sensiStream(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) {
+    auto varVars = ext::dynamic_pointer_cast<ParametricVarVariables>(inputVariables_);
+    return varVars->sensitivityStream_;
+};
+
 void ParametricVarAnalyticImpl::setUpConfigurations() {
     VarAnalyticImpl::setUpConfigurations();
-    if (inputs_->covarianceData().size() == 0) {
+    auto varVars = ext::dynamic_pointer_cast<ParametricVarVariables>(inputVariables_);
+    if (varVars->covarianceData_.size() == 0) {
         analytic()->configurations().sensiScenarioData = inputs_->sensiScenarioData();
         analytic()->configurations().simMarketParams = inputs_->sensiSimMarketParams();
     }
@@ -88,38 +155,45 @@ void ParametricVarAnalyticImpl::setUpConfigurations() {
 
 void ParametricVarAnalyticImpl::setVarReport(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) {
     LOG("Build trade to portfolio id mapping");
-    ParametricVarCalculator::ParametricVarParams varParams(inputs_->varMethod(), inputs_->mcVarSamples(),
-                                                           inputs_->mcVarSeed());
+    auto varVars = ext::dynamic_pointer_cast<ParametricVarVariables>(inputVariables_);
+    ParametricVarCalculator::ParametricVarParams varParams(varVars->varMethod_, varVars->mcVarSamples_,
+                                                           varVars->mcVarSeed_);
 
     QuantLib::ext::shared_ptr<SensitivityStream> ss = sensiStream(loader);
 
     LOG("Build VaR calculator");
-    if (inputs_->covarianceData().size() > 0) {
+    if (varVars->covarianceData_.size() > 0) {
         std::unique_ptr<MarketRiskReport::SensiRunArgs> sensiArgs =
-            std::make_unique<MarketRiskReport::SensiRunArgs>(ss, nullptr, 0.01, inputs_->covarianceData());
+            std::make_unique<MarketRiskReport::SensiRunArgs>(ss, nullptr, 0.01, varVars->covarianceData_);
 
         varReport_ = ext::make_shared<ParametricVarReport>(
-            inputs_->baseCurrency(), analytic()->portfolio(), inputs_->portfolioFilter(), inputs_->varQuantiles(),
-            varParams, inputs_->getVarSalvagingAlgorithm(), boost::none, std::move(sensiArgs), inputs_->varBreakDown());
+            inputs_->baseCurrency(), analytic()->portfolio(), varVars->portfolioFilter_, varVars->varQuantiles_,
+            varParams, varVars->varSalvagingAlgorithm_, QuantLib::ext::nullopt, std::move(sensiArgs),
+            varVars->varBreakDown_, inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades());
     } else {
-        TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(inputs_->benchmarkVarPeriod(), &parseDate),
-                                      inputs_->mporDays(), inputs_->mporCalendar());
+        QL_REQUIRE(varVars->lookbackPeriod_ != std::string(), "BenchmarkVarPeriod Required.");
+        TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(varVars->lookbackPeriod_, &parseDate),
+                                      varVars->horizonDays_, varVars->horizonCalendar_);
 
         QuantLib::ext::shared_ptr<ore::data::AdjustmentFactors> adjFactors;
         if (auto adjLoader = QuantLib::ext::dynamic_pointer_cast<AdjustedInMemoryLoader>(loader))
             adjFactors = QuantLib::ext::make_shared<ore::data::AdjustmentFactors>(adjLoader->adjustmentFactors());
 
-        auto defaultReturnConfig = QuantLib::ext::make_shared<ReturnConfiguration>();
+        auto returnConfig = varVars->returnConfiguration_
+                                ? varVars->returnConfiguration_
+                                : QuantLib::ext::make_shared<ReturnConfiguration>();
+
+        QL_REQUIRE(varVars->scenarioReader_, "ScenarioReader Required.");
 
         auto scenarios = buildHistoricalScenarioGenerator(
-            inputs_->scenarioReader(), adjFactors, benchmarkVarPeriod, inputs_->mporCalendar(), inputs_->mporDays(),
+            varVars->scenarioReader_, adjFactors, benchmarkVarPeriod, varVars->horizonCalendar_, varVars->horizonDays_,
             analytic()->configurations().simMarketParams, analytic()->configurations().todaysMarketParams,
-            defaultReturnConfig, inputs_->mporOverlappingPeriods());
+            returnConfig, varVars->horizonOverlappingPeriods_);
 
-        if (inputs_->outputHistoricalScenarios())
+        if (varVars->outputHistoricalScenarios_)
             ReportWriter().writeHistoricalScenarios(
                 scenarios->scenarioLoader(),
-                QuantLib::ext::make_shared<CSVFileReport>(path(inputs_->resultsPath() / "backtest_histscenrios.csv").string(),
+                QuantLib::ext::make_shared<CSVFileReport>(path(inputs_->resultsPath() / "backtest_histscenarios.csv").string(),
                                                   ',', false, inputs_->csvQuoteChar(), inputs_->reportNaString()));
 
         auto simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
@@ -133,58 +207,86 @@ void ParametricVarAnalyticImpl::setVarReport(const QuantLib::ext::shared_ptr<ore
             analytic()->configurations().sensiScenarioData, analytic()->configurations().simMarketParams);
 
         std::unique_ptr<MarketRiskReport::SensiRunArgs> sensiArgs =
-            std::make_unique<MarketRiskReport::SensiRunArgs>(ss, shiftCalculator, 0.01, inputs_->covarianceData());
+            std::make_unique<MarketRiskReport::SensiRunArgs>(ss, shiftCalculator, 0.01, varVars->covarianceData_);
 
         varReport_ = ext::make_shared<ParametricVarReport>(
-            inputs_->baseCurrency(), analytic()->portfolio(), inputs_->portfolioFilter(), scenarios,
-            inputs_->varQuantiles(), varParams,
-            inputs_->getVarSalvagingAlgorithm(), benchmarkVarPeriod, std::move(sensiArgs), inputs_->varBreakDown());
+            inputs_->baseCurrency(), analytic()->portfolio(), varVars->portfolioFilter_, scenarios,
+            varVars->varQuantiles_, varParams, varVars->varSalvagingAlgorithm_, benchmarkVarPeriod,
+            std::move(sensiArgs), varVars->varBreakDown_);
     }
 }
 
 void HistoricalSimulationVarAnalyticImpl::setUpConfigurations() {
     VarAnalyticImpl::setUpConfigurations();
-    analytic()->configurations().simMarketParams = inputs_->histVarSimMarketParams();
+    auto varVars = ext::dynamic_pointer_cast<HistoricalSimulationVarVariables>(inputVariables_);
+    analytic()->configurations().simMarketParams = varVars->simMarketParams_;
+    // ORE Swig does not handle that yet
+    // inputs_->loadParameter<bool>(riskFactorBreakdown_, "historicalSimulationVar", "riskFactorBreakdown", false,
+    //                              std::function<bool(const string&)>(parseBool));
+    riskFactorBreakdown_ = varVars->riskFactorBreakdown_;
+    riskClassBreakdown_ = varVars->riskClassBreakdown_;
+    if(riskFactorBreakdown_){
+        allowPartialScenarios_ = true;
+    }
 }
 
 void HistoricalSimulationVarAnalyticImpl::setVarReport(
     const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) {
+    auto varVars = ext::dynamic_pointer_cast<HistoricalSimulationVarVariables>(inputVariables_);
 
     LOG("Build VaR calculator");
-    TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(inputs_->benchmarkVarPeriod(), &parseDate), inputs_->mporDays(), inputs_->mporCalendar());
+    QL_REQUIRE(varVars->lookbackPeriod_ != std::string(), "LookbackPeriod Required.");
+    TimePeriod benchmarkVarPeriod(parseListOfValues<Date>(varVars->lookbackPeriod_, &parseDate), varVars->horizonDays_,
+                                  varVars->horizonCalendar_);
         
     QuantLib::ext::shared_ptr<ore::data::AdjustmentFactors> adjFactors;
     if (auto adjLoader = QuantLib::ext::dynamic_pointer_cast<AdjustedInMemoryLoader>(loader))
         adjFactors = QuantLib::ext::make_shared<ore::data::AdjustmentFactors>(adjLoader->adjustmentFactors());
 
-    auto defaultReturnConfig = QuantLib::ext::make_shared<ReturnConfiguration>();
+    auto returnConfig = varVars->returnConfiguration_
+                            ? varVars->returnConfiguration_
+                            : QuantLib::ext::make_shared<ReturnConfiguration>();
+
+    QL_REQUIRE(varVars->scenarioReader_, "ScenarioReader Required.");
 
     auto scenarios = buildHistoricalScenarioGenerator(
-        inputs_->scenarioReader(), adjFactors, benchmarkVarPeriod, inputs_->mporCalendar(), inputs_->mporDays(),
+        varVars->scenarioReader_, adjFactors, benchmarkVarPeriod, varVars->horizonCalendar_, varVars->horizonDays_,
         analytic()->configurations().simMarketParams, analytic()->configurations().todaysMarketParams,
-        defaultReturnConfig, inputs_->mporOverlappingPeriods());
+        returnConfig, varVars->horizonOverlappingPeriods_, riskFactorBreakdown_);
 
-    if (inputs_->outputHistoricalScenarios())
+    if (varVars->outputHistoricalScenarios_)
         ore::analytics::ReportWriter().writeHistoricalScenarios(
             scenarios->scenarioLoader(),
             QuantLib::ext::make_shared<CSVFileReport>(path(inputs_->resultsPath() / "var_histscenarios.csv").string(), ',',
                                               false, inputs_->csvQuoteChar(), inputs_->reportNaString()));
-
     auto simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
         analytic()->market(), analytic()->configurations().simMarketParams, Market::defaultConfiguration,
         *analytic()->configurations().curveConfig, *analytic()->configurations().todaysMarketParams, true, false, false,
-        false, inputs_->iborFallbackConfig());
+        allowPartialScenarios_, inputs_->iborFallbackConfig());
     simMarket->scenarioGenerator() = scenarios;
     scenarios->baseScenario() = simMarket->baseScenario();
 
     std::unique_ptr<MarketRiskReport::FullRevalArgs> fullRevalArgs = std::make_unique<MarketRiskReport::FullRevalArgs>(
         simMarket, inputs_->pricingEngine(), inputs_->refDataManager(), inputs_->iborFallbackConfig());
 
-    varReport_ = ext::make_shared<HistoricalSimulationVarReport>(
-        inputs_->baseCurrency(), analytic()->portfolio(), inputs_->portfolioFilter(), 
-        inputs_->varQuantiles(), benchmarkVarPeriod, scenarios, std::move(fullRevalArgs), inputs_->varBreakDown(), inputs_->includeExpectedShortfall(),
-        inputs_->tradePnl());
+    std::unique_ptr<MarketRiskReport::MultiThreadArgs> multiThreadsArgs;
+    if(inputs_->nThreads()>1)
+        multiThreadsArgs = std::make_unique<MarketRiskReport::MultiThreadArgs>(inputs_->nThreads(), inputs_->asof(), analytic()->loader(), 
+                                                                                analytic()->configurations().curveConfig, analytic()->configurations().todaysMarketParams,
+                                                                                inputs_->marketConfig("simulation"), analytic()->configurations().simMarketParams, "histstimvar-simulation");
 
+    varReport_ = ext::make_shared<HistoricalSimulationVarReport>(
+        inputs_->baseCurrency(), analytic()->portfolio(), varVars->portfolioFilter_, varVars->varQuantiles_,
+        benchmarkVarPeriod, scenarios, std::move(fullRevalArgs), std::move(multiThreadsArgs), varVars->varBreakDown_,
+        varVars->includeExpectedShortfall_, varVars->tradePnL_, riskFactorBreakdown_,
+        inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(), riskClassBreakdown_,
+        varVars->includeTheta_);
+
+    if (varVars->includeTheta_) {
+        auto thetaMap = computeTheta(loader);
+        auto histSimReport = ext::dynamic_pointer_cast<HistoricalSimulationVarReport>(varReport_);
+        histSimReport->setThetaPerTrade(thetaMap);
+    }
 }
 
 void HistoricalSimulationVarAnalyticImpl::addAdditionalReports(
@@ -194,8 +296,99 @@ void HistoricalSimulationVarAnalyticImpl::addAdditionalReports(
         QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
 
         reports->add(histPnLReport);
-
         analytic()->addReport(label_, "historical_PnL", histPnLReport);
+
+        if(riskFactorBreakdown_){
+            QuantLib::ext::shared_ptr<InMemoryReport> histPnLRFReport =
+                QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
+            reports->add(histPnLRFReport);
+            analytic()->addReport(label_, "riskFactor_PnL", histPnLRFReport);
+        }
+}
+
+std::map<std::string, QuantLib::Real>
+HistoricalSimulationVarAnalyticImpl::computeTheta(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader) const {
+    auto varVars = ext::dynamic_pointer_cast<HistoricalSimulationVarVariables>(inputVariables_);
+    std::map<std::string, Real> thetaMap;
+
+    Date t0 = inputs_->asof();
+    Date thetaDate = varVars->horizonCalendar_.advance(t0, varVars->horizonDays_ * Days);
+
+    LOG("Computing theta for historical simulation VaR, t0=" << t0 << ", thetaDate=" << thetaDate);
+
+    // Collect t0 NPVs from the portfolio already built against TodaysMarket
+    std::map<std::string, Real> t0Npvs;
+    auto baseCcy = inputs_->baseCurrency();
+    for (auto const& [id, trade] : analytic()->portfolio()->trades()) {
+        try {
+            Real npv = trade->instrument()->NPV();
+            Real fx = 1.0;
+            if (trade->npvCurrency() != baseCcy)
+                fx = analytic()->market()->fxRate(trade->npvCurrency() + baseCcy)->value();
+            t0Npvs[id] = npv * fx;
+        } catch (const std::exception& e) {
+            ALOG("Error getting t0 NPV for trade " << id << " in theta computation: " << e.what());
+            t0Npvs[id] = 0.0;
+        }
+    }
+
+    // Create a sim market at thetaDate for theta pricing
+    Settings::instance().evaluationDate() = thetaDate;
+
+    auto thetaSimMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
+        analytic()->market(), analytic()->configurations().simMarketParams, Market::defaultConfiguration,
+        *analytic()->configurations().curveConfig, *analytic()->configurations().todaysMarketParams, true, false, false,
+        false, inputs_->iborFallbackConfig());
+
+    // Build the portfolio against the theta sim market
+    QuantLib::ext::shared_ptr<EngineData> edCopy = QuantLib::ext::make_shared<EngineData>(*inputs_->pricingEngine());
+    edCopy->globalParameters()["GenerateAdditionalResults"] = "true";
+    edCopy->globalParameters()["RunType"] = "HistoricalPnL";
+    auto thetaFactory = QuantLib::ext::make_shared<EngineFactory>(
+        edCopy, thetaSimMarket, std::map<MarketContext, string>(), inputs_->refDataManager(),
+        inputs_->iborFallbackConfig());
+
+    auto thetaPortfolio = QuantLib::ext::make_shared<Portfolio>();
+    thetaPortfolio->fromXMLString(analytic()->portfolio()->toXMLString());
+    thetaPortfolio->build(thetaFactory, "theta computation", true);
+
+    // Backfill fixings from t0 to thetaDate
+    auto thetaFixingManager = QuantLib::ext::make_shared<FixingManager>(t0);
+    thetaFixingManager->initialise(thetaPortfolio, thetaSimMarket, Market::defaultConfiguration);
+    thetaFixingManager->update(thetaDate);
+
+    // Reprice each trade at thetaDate and compute theta
+    for (auto const& [id, trade] : thetaPortfolio->trades()) {
+        try {
+            Real npv = trade->instrument()->NPV();
+            Real fx = 1.0;
+            if (trade->npvCurrency() != baseCcy)
+                fx = thetaSimMarket->fxRate(trade->npvCurrency() + baseCcy)->value();
+            Real thetaNpv = npv * fx;
+            Real cashflow = 0.0;
+            if (varVars->includePeriodCashflow_) {
+                auto cfData = trade->cashflows(baseCcy, thetaSimMarket, Market::defaultConfiguration, false);
+                for (const auto& cf : cfData) {
+                    if (cf.payDate <= t0 || cf.payDate > thetaDate)
+                        continue;
+                    Real cfFx = 1.0;
+                    if (cf.currency != baseCcy)
+                        cfFx = thetaSimMarket->fxRate(cf.currency + baseCcy)->value();
+                    cashflow += cfFx * cf.amount;
+                }
+            }
+            thetaMap[id] = thetaNpv - t0Npvs[id] + cashflow;
+        } catch (const std::exception& e) {
+            ALOG("Error computing theta for trade " << id << ": " << e.what());
+            thetaMap[id] = 0.0;
+        }
+    }
+
+    // Restore fixings and evaluation date
+    thetaFixingManager->reset();
+    Settings::instance().evaluationDate() = t0;
+
+    return thetaMap;
 }
 
 } // namespace analytics

@@ -25,7 +25,6 @@
 #include <orea/app/analytic.hpp>
 #include <orea/app/marketcalibrationreport.hpp>
 #include <orea/app/marketdataloader.hpp>
-#include <orea/app/inputparameters.hpp>
 #include <boost/enable_shared_from_this.hpp>
 
 #include <iostream>
@@ -54,6 +53,8 @@ public:
     const QuantLib::ext::shared_ptr<InputParameters>& inputs() { return inputs_; }
     std::vector<QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>> todaysMarketParams();
     void runAnalytics(const QuantLib::ext::shared_ptr<MarketCalibrationReportBase>& marketCalibrationReport = nullptr);
+    void
+    runAnalytics(const std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>& marketCalibrationReport);
     void addAnalytic(const std::string& label, const QuantLib::ext::shared_ptr<Analytic>& analytic);
 
     std::vector<std::string> failedAnalytics() { return failedAnalytics_; }

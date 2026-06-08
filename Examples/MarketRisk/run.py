@@ -12,6 +12,7 @@ cases = [ "run_sensi.py",           # 15, 40
           "run_stress.py",          # 15, 77
           "run_parstress.py",       # 63
           "run_histsimvar.py",      # 58
+          "run_histsimvartheta.py", 
           "run_smrc.py",            # 68
           "run_pnlexplain.py",      # 62
           "run_parconversion.py",   # 50
@@ -21,7 +22,8 @@ cases = [ "run_sensi.py",           # 15, 40
           "run_sensi_index_decomp.py",
           "run_stressscenariogeneration.py",
           "run_scenariostress.py",
-          "run_correlation.py"
+          "run_correlation.py",
+          "run_curvealgebra.py"
          ]
 
 # Get max parallel from environment variable, default to 1

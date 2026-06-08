@@ -42,7 +42,9 @@ app/analytics/scenariogenerationanalytic.cpp
 app/analytics/sensitivitystressanalytic.cpp
 app/analytics/simmanalytic.cpp
 app/analytics/smrcanalytic.cpp
+app/analytics/stressedsimmanalytic.cpp
 app/analytics/stresstestanalytic.cpp
+app/analytics/utilities.cpp
 app/analytics/varanalytic.cpp
 app/analytics/xvaanalytic.cpp
 app/analytics/xvaexplainanalytic.cpp
@@ -51,8 +53,10 @@ app/analytics/xvastressanalytic.cpp
 app/analytics/zerotoparshiftanalytic.cpp
 app/analyticsmanager.cpp
 app/cleanupsingletons.cpp
+app/hwhistoricalcalibrationdataloader.cpp
 app/initbuilders.cpp
 app/inputparameters.cpp
+app/inputvariables.cpp
 app/marketcalibrationreport.cpp
 app/marketdatacsvloader.cpp
 app/marketdatainmemoryloader.cpp
@@ -70,6 +74,7 @@ cube/inmemorycubeopt.cpp
 cube/jaggedcube.cpp
 cube/jointnpvcube.cpp
 cube/jointnpvsensicube.cpp
+cube/overlaynpvcube.cpp
 cube/sensicube.cpp
 cube/sensitivitycube.cpp
 cube/sparsenpvcube.cpp
@@ -140,6 +145,8 @@ scenario/historicalscenariogenerator.cpp
 scenario/historicalscenarioreturn.cpp
 scenario/lgmscenariogenerator.cpp
 scenario/scenario.cpp
+scenario/scenariocurvepillar.cpp
+scenario/filteredscenarioreader.cpp
 scenario/scenariofilereader.cpp
 scenario/scenariogenerator.cpp
 scenario/scenariogeneratorbuilder.cpp
@@ -186,6 +193,7 @@ simm/simmconcentrationisdav2_5a.cpp
 simm/simmconcentrationisdav2_6.cpp
 simm/simmconcentrationisdav2_6_5.cpp
 simm/simmconcentrationisdav2_7_2412.cpp
+simm/simmconcentrationisdav2_8_2506.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -202,6 +210,7 @@ simm/simmconfigurationisdav2_5a.cpp
 simm/simmconfigurationisdav2_6.cpp
 simm/simmconfigurationisdav2_6_5.cpp
 simm/simmconfigurationisdav2_7_2412.cpp
+simm/simmconfigurationisdav2_8_2506.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -252,7 +261,9 @@ app/analytics/scenariogenerationanalytic.hpp
 app/analytics/sensitivitystressanalytic.hpp
 app/analytics/simmanalytic.hpp
 app/analytics/smrcanalytic.hpp
+app/analytics/stressedsimmanalytic.hpp
 app/analytics/stresstestanalytic.hpp
+app/analytics/utilities.hpp
 app/analytics/varanalytic.hpp
 app/analytics/xvaanalytic.hpp
 app/analytics/xvaexplainanalytic.hpp
@@ -262,8 +273,10 @@ app/analytics/zerotoparshiftanalytic.hpp
 app/analyticsmanager.hpp
 app/cleanupsingletons.hpp
 app/dummymarketdataloader.hpp
+app/hwhistoricalcalibrationdataloader.hpp
 app/initbuilders.hpp
 app/inputparameters.hpp
+app/inputvariables.hpp
 app/marketcalibrationreport.hpp
 app/marketdatabinaryloader.hpp
 app/marketdatacsvloader.hpp
@@ -278,6 +291,7 @@ app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
 auto_link.hpp
 cube/cube_io.hpp
+cube/cube_io_utils.hpp
 cube/cubecsvreader.hpp
 cube/cubeinterpretation.hpp
 cube/cubewriter.hpp
@@ -288,6 +302,7 @@ cube/jointnpvcube.hpp
 cube/jointnpvsensicube.hpp
 cube/npvcube.hpp
 cube/npvsensicube.hpp
+cube/overlaynpvcube.hpp
 cube/sensicube.hpp
 cube/sensitivitycube.hpp
 cube/sparsenpvcube.hpp
@@ -336,8 +351,8 @@ engine/sensitivityinmemorystream.hpp
 engine/sensitivityrecord.hpp
 engine/sensitivityreportstream.hpp
 engine/sensitivitystoragemanager.hpp
-engine/simmsensitivitystoragemanager.hpp
 engine/sensitivitystream.hpp
+engine/simmsensitivitystoragemanager.hpp
 engine/simpledynamicsimm.hpp
 engine/smrc.hpp
 engine/standardapproachcvacalculator.hpp
@@ -362,7 +377,9 @@ scenario/historicalscenariogenerator.hpp
 scenario/historicalscenarioreturn.hpp
 scenario/lgmscenariogenerator.hpp
 scenario/scenario.hpp
+scenario/scenariocurvepillar.hpp
 scenario/scenariofactory.hpp
+scenario/filteredscenarioreader.hpp
 scenario/scenariofilereader.hpp
 scenario/scenariofilter.hpp
 scenario/scenariogenerator.hpp
@@ -413,6 +430,7 @@ simm/simmconcentrationisdav2_5a.hpp
 simm/simmconcentrationisdav2_6.hpp
 simm/simmconcentrationisdav2_6_5.hpp
 simm/simmconcentrationisdav2_7_2412.hpp
+simm/simmconcentrationisdav2_8_2506.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -429,6 +447,7 @@ simm/simmconfigurationisdav2_5a.hpp
 simm/simmconfigurationisdav2_6.hpp
 simm/simmconfigurationisdav2_6_5.hpp
 simm/simmconfigurationisdav2_7_2412.hpp
+simm/simmconfigurationisdav2_8_2506.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp
@@ -437,29 +456,43 @@ simulation/fixingmanager.hpp
 simulation/simmarket.hpp
 version.hpp)
 
-writeAll("orea" "orea.hpp" "auto_link.hpp" "${OREAnalytics_HDR}")
-add_library(${OREA_LIB_NAME} ${OREAnalytics_SRC})
-target_link_libraries(${OREA_LIB_NAME} ${QL_LIB_NAME})
-target_link_libraries(${OREA_LIB_NAME} ${QLE_LIB_NAME})
-target_link_libraries(${OREA_LIB_NAME} ${ORED_LIB_NAME})
-target_link_libraries(${OREA_LIB_NAME} ${Boost_LIBRARIES})
+writeAll("orea" "${CMAKE_CURRENT_LIST_DIR}/orea.hpp" "auto_link.hpp" "${OREAnalytics_HDR}")
+add_library(${OREA_LIB_NAME} ${OREAnalytics_SRC} ${OREAnalytics_HDR} "orea.hpp")
+add_library(${ORE_PACKAGE_NAME}::${OREA_LIB_NAME} ALIAS ${OREA_LIB_NAME})
+target_link_libraries(${OREA_LIB_NAME}
+    PUBLIC
+        ${ORE_PACKAGE_NAME}::${ORED_LIB_NAME}
+    PRIVATE
+        Boost::iostreams
+)
+
+target_include_directories(${OREA_LIB_NAME} PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
 
 if(ORE_USE_ZLIB)
-    target_link_libraries(${OREA_LIB_NAME} ${ZLIB_LIBRARIES})
+    target_link_libraries(${OREA_LIB_NAME} PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(${OREA_LIB_NAME} PRIVATE ORE_USE_ZLIB)
+endif()
+
+if(ORE_MULTITHREADING_CPU_AFFINITY)
+    target_compile_definitions(${OREA_LIB_NAME} PRIVATE ORE_MULTITHREADING_CPU_AFFINITY)
 endif()
 
 if (QL_USE_PCH)
-target_precompile_headers(${OREA_LIB_NAME}
-  PUBLIC
-    <orea/app/inputparameters.hpp>
-    <orea/scenario/scenariosimmarketparameters.hpp>)
+    target_precompile_headers(${OREA_LIB_NAME}
+        PUBLIC
+            $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
+            $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+    )
 endif()
 
-install(DIRECTORY . DESTINATION include/orea
-        FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h")
+# Installation properties.
+install(TARGETS ${OREA_LIB_NAME} EXPORT ${ORE_PACKAGE_NAME}Targets)
 
-install(TARGETS ${OREA_LIB_NAME}
-        ARCHIVE DESTINATION lib
-        LIBRARY DESTINATION lib
-        PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
-        )
+install(
+    DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h"
+)

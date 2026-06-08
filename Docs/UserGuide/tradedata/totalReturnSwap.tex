@@ -48,17 +48,20 @@ indices.
 \begin{itemize}
 \item The {\tt UnderlyingData} block specifies one or more underlyings, which can be a trade of one of the following
   types (see the trade type specific sections), or structures with the Derivative or PortfolioIndexTradeData subnode. 
-    \begin{itemize}
+  \begin{itemize}
   \item Bond: See \ref{ss:bond}, the trade data is given in a BondData sub node for a single Bond.
   \item BondFuture: See \ref{ss:bondfuture}, the trade data is given in a BondFuture sub node.
   \item ForwardBond: See \ref{ss:BondForward_refdata}, the trade data is given in a ForwardBondData sub node. Deprecated way of representing bond future trs, consider using BondFuture as the underlying.
   \item CBO: See \ref{ss:CBOData}, the trade data is given in a CBOData sub node.
   \item CommodityPosition: See \ref{ss:commodity_position}, the trade data is given in a CommodityPositionData sub node.
   \item ConvertibleBond: See \ref{ss:convertible_bond}, the trade data is given in a ConvertibleBondData sub
-    node. When using reference data, a TRS on a convertible bond can also be captured as a TRS on a bond, i.e. there is
-    no need to distinguish between a TRS on a Bond and a TRS on a convertible Bond in this case, the pricer will figure
+    node. When using reference data, a TRS on a Convertible Bond can also be captured as a TRS on a Bond, i.e. there is
+    no need to distinguish between a TRS on a Bond and a TRS on a Convertible Bond in this case, the pricer will figure
     out which underlying to set up based on the type of reference data that is set up for the ISIN referenced in the
     security id field.
+  \item CallableBond: See \ref{ss:callable_bond}, the trade data is given in a CallableBond sub node. When using reference data, 
+  a TRS on a Callable Bond can also be captured as a TRS on a bond, i.e. there is no need to distinguish between a TRS on a Bond and a TRS on a Callable Bond.  
+  The pricer will figure out which underlying to set up based on the type of reference data that is set up for the ISIN referenced in the security id field.   
   \item EquityPosition: See \ref{ss:equity_position}, the trade data is given in a EquityPositionData sub
     node. Notice that the equities given in the basket must be available as quoted market data. To represent a TRS on an Equity Futures position, one or multiple EquityPosition underlyings are used, where the equity positions cover the underlying equity of the futures position.
 
@@ -68,24 +71,41 @@ indices.
   \item CashPosition: See \ref{ss:cash_position}, the trade data is given in a CashPositionData sub
   node.
   \item Derivative: An arbitrary underlying derivative trade (of any type covered by ORE), allowing the set up of a so called Portfolio Swap with multiple underlying derivatives. The Derivative subnode has exactly two subnodes:
-      \begin{itemize}
-      \item Id: A string with a unique identifier for the derivative position, typically starting with \emph{DERIV:}. 
-      %Historical prices must be given under the fixing name ``GENERIC-$<Id>$''.
-      \item Trade: The root node of a derivative trade.
-    \end{itemize}
-  \item PortfolioIndexTradeData: This is a Portfolio Swap that references an underlying Basket via the \lstinline!BasketName! identifier. The underlying basket can have an arbitrary number underlying derivatives of any supported TradeType. The PortfolioIndexTradeData subnode has one subnode:
     \begin{itemize}
-      \item BasketName: A string with a unique identifier for the portfolioIndex, matching the underlying reference basket. 
-      %Historical prices must be given under the fixing name ``GENERIC-$<BasketName>$''.
-      \item IndexQuantity: Number of shares of the index.
+    \item Id: A string with a unique identifier for the derivative position, typically starting with \emph{DERIV:}. 
+    %Historical prices must be given under the fixing name ``GENERIC-$<Id>$''.
+    \item Trade: The root node of a derivative trade.
     \end{itemize}
+  \item PortfolioIndexTradeData: This is a Portfolio Swap that references an underlying Basket via the \lstinline!BasketName! identifier.
+    The underlying basket can have an arbitrary number underlying derivatives of any supported TradeType.
+    The PortfolioIndexTradeData subnode has one subnode:
+    \begin{itemize}
+      \item BasketName: A string with a unique identifier for the portfolioIndex, matching the underlying reference basket.
+      \item IndexQuantity: Number of shares of the index.
+      \item \lstinline!PriceIsPerUnit!:
+        The allowable values are \lstinline!true! or \lstinline!false!.
+        When set to \lstinline!false!, the contribution of the basket on a given date is simply the value of the basket.
+        When set to \lstinline!true!, the value of the basket on a given date is interpreted as the unit value of the index.
+        The contribution of the basket to the TRS is then given by this unit value multiplied by the \lstinline!IndexQuantity!.
+    \end{itemize}
+    Historical index fixing levels for the basket should be given under the fixing name \lstinline!GENERIC-<BasketName>!.
   \end{itemize}
 
-  Except for PortfolioIndexTradeData, each trade is specified by a \verb+TradeType+ and a trade type dependent data block as listed above. Listing
-  \ref{lst:trsdata} shows an example for a convertible bond underlying. Listing \ref{lst:trsdata2} shows an example for
-  an equity basket underlying. Listing \ref{lst:trsdata3} shows an example for a bond basket underlying. Listing
-  \ref{lst:trsdata4} shows an example for a Derivative underlying (with 3 underlying trades in this case). Listing
-  \ref{lst:trsdata_portfolio} shows an example for a PortfolioIndexTradeData underlying.
+  Except for \lstinline!PortfolioIndexTradeData!, each trade is specified by a \lstinline!TradeType! and a trade type 
+  dependent data block as listed above.
+  \begin{itemize}
+    \item Listing \ref{lst:trsdata} shows an example for a convertible bond underlying.
+    \item Listing \ref{lst:trsdata2} shows an example for an equity basket underlying.
+    \item Listing \ref{lst:trsdata3} shows an example for a bond basket underlying.
+    \item Listing \ref{lst:trsdata4} shows an example for a Derivative underlying, with 3 underlying trades in this case.
+    \item Listing \ref{lst:trsdata_portfolio} shows an example for a \lstinline!PortfolioIndexTradeData! underlying.
+    \item Listing \ref{lst:trsdata_pitd_bond-future-option} shows an example for a \lstinline!PortfolioIndexTradeData! 
+      underlying consisting of a cash position, a bond future postion and a bond future option. The associated reference 
+      data is shown in Listing \ref{lst:trsdata_pitd_bond-future-option-ref-data}. Note the usage of 
+      \lstinline!ApplyConversionFactor! and \lstinline!UseFuturePrice! as outlined in Section~\ref{ss:bondfuture} to 
+      indicate that we want the bond future price level contributing to the index rather than the NPV of the bond 
+      future trade.
+  \end{itemize}
 
 \item The {\tt ReturnData} block specifies the details of the return leg.
   \begin{itemize}
@@ -157,7 +177,9 @@ indices.
       \begin{itemize}
       \item Percentage of Par: the InitialPrice should be given as e.g. $1.02$ for $102\%$ relative dirty price
       \item Currency per Unit: the InitialPrice should be given as e.g. $0.51$ for a dirty amount of $51$ USD per unit
-        of the bond worth (say) $50.0$ USD.
+        of the bond worth (say) $50.0$ USD. 
+        
+        Note that Korean bonds typically use Currency per Unit quotation method, whereas other bonds typically use Percentage of Par.
       \end{itemize}
       \item the weighted price of one unit of the bond underlying basket, notice that this is always a ``percentage of
         par'' price regardless of the quotation style of the single bonds in the basket
@@ -211,6 +233,22 @@ indices.
 \label{lst:fxterms}
 \end{listing}
 
+\item FXConversion [Optional]: Determines what Fx rate is used in the payoff calculation, the rate at the  \emph{Start} of 
+the period (default) or the rate at the \emph{End}.  Only has an impact If the underlying asset currency is different from 
+the return currency.
+
+With the default FXConversion \emph{Start} the accrual pricing return is:\\
+(Ntl x today's price x today's Fx rate) - (Ntl x initial price x initial Fx rate)\\
+When the as of date is the date of the final price (end of period) we have:\\
+(Ntl x final price x final Fx rate) - (Ntl x initial price x initial Fx rate)
+
+With the FXConversion \emph{End}  the accrual pricing return is:\\
+(Ntl x todays price x today's Fx rate) - (Ntl x initial price x today's Fx rate)\\
+When the as of date is the date of the final price (end of period) we have:\\
+(Ntl x final price x final Fx rate) - (Ntl x initial price x final Fx rate)
+
+Allowable values: \emph{Start}, \emph{End}. Defaults to \emph{Start} if omitted.
+
   \item PayUnderlyingCashFlowsImmediately [Optional]: If true, underlying cashflows like coupon or amortisation payments
     from bonds or dividend payments from equities, are paid when they occur. If false, these cashflows are paid together
     with the next return payment. If omitted, the default value is false for trade type TotalReturnSwap and true for
@@ -229,6 +267,7 @@ indices.
   \item Floating
   \item CMS
   \item CMB
+  \item ZeroCouponFixed
   \end{itemize}
   The number of coupons defined by the legs often match the number of periods of the return schedule, but this is not a
   strict requirement. All funding legs must share the same payment currency.
@@ -323,6 +362,32 @@ indices.
 \caption{Generic Total Return Swap with Convertible Bond underlying}
 \label{lst:trsdata}
 \end{listing}
+
+
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+    <TotalReturnSwapData>
+      <UnderlyingData>
+        <Trade>
+          <TradeType>CallableBond</TradeType>
+          <CallableBondData>
+            <BondData>
+              <SecurityId>ISIN:XS0123456789</SecurityId>
+              <BondNotional>100000000</BondNotional>
+            </BondData>
+          </CallableBondData>
+        </Trade>
+      </UnderlyingData>
+      <!-- omitting ReturnData, FundingData, AdditionalCashflowData -->
+    </TotalReturnSwapData>
+  </Trade>
+\end{minted}
+\caption{Generic Total Return Swap with Callable Bond underlying}
+\label{lst:trsdata15}
+\end{listing}
+
+
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -545,4 +610,70 @@ indices.
 \end{minted}
 \caption{CFD on STOXX50E with initial price 3399.20 EUR}
 \label{lst:trsdata_cfd}
+\end{listing}
+
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+<TotalReturnSwapData>
+  <UnderlyingData>
+    <PortfolioIndexTradeData>
+      <BasketName>TEST-BASKET</BasketName>
+      <IndexQuantity>100000</IndexQuantity>
+      <PriceIsPerUnit>true</PriceIsPerUnit>
+    </PortfolioIndexTradeData>
+  </UnderlyingData>
+  <!-- omitting other data for brevity -->
+</TotalReturnSwapData>
+\end{minted}
+\caption{Generic TRS on a \lstinline!PortfolioIndexTradeData! underlying}
+\label{lst:trsdata_pitd_bond-future-option}
+\end{listing}
+
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+<ReferenceDatum id="TEST-BASKET">
+  <Type>PortfolioBasket</Type>
+  <PortfolioBasketReferenceData>
+    <Components>
+      <Trade>
+        <TradeType>BondFutureOption</TradeType>
+        <BondFutureOptionData>
+          <OptionData>
+            <LongShort>S</LongShort>
+            <OptionType>Put</OptionType>
+            <Style>American</Style>
+            <ExerciseDates>
+              <ExerciseDate>2026-04-01</ExerciseDate>
+            </ExerciseDates>
+          </OptionData>
+          <ContractName>TYM26</ContractName>
+          <ContractNotional>24.0186141</ContractNotional>
+          <Strike>1.0825</Strike>
+        </BondFutureOptionData>
+      </Trade>
+      <Trade>
+        <TradeType>BondFuture</TradeType>
+        <BondFutureData>
+          <ContractName>TYM26</ContractName>
+          <ContractNotional>250.429169</ContractNotional>
+          <LongShort>L</LongShort>
+          <ApplyConversionFactor>false</ApplyConversionFactor>
+          <UseFuturePrice>true</UseFuturePrice>
+        </BondFutureData>
+      </Trade>
+      <Trade>
+        <TradeType>CashPosition</TradeType>
+        <CashPositionData>
+          <Currency>USD</Currency>
+          <Amount>26.26224675</Amount>
+        </CashPositionData>
+      </Trade>
+    </Components>
+  </PortfolioBasketReferenceData>
+</ReferenceDatum>
+\end{minted}
+\caption{The \lstinline!PortfolioIndexTradeData! reference data}
+\label{lst:trsdata_pitd_bond-future-option-ref-data}
 \end{listing}

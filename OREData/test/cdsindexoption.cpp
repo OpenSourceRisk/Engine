@@ -16,9 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <oret/toplevelfixture.hpp>
+#include <ored/utilities/toplevelfixture.hpp>
 #include <boost/test/unit_test.hpp>
-#include <oret/datapaths.hpp>
+#include <oret/util/datapaths.hpp>
 
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswapoption.hpp>
@@ -61,8 +61,9 @@ QuantLib::ext::shared_ptr<Portfolio> buildPortfolio(const Date& asof, const stri
     auto todaysMarketParameters = QuantLib::ext::make_shared<TodaysMarketParameters>();
     todaysMarketParameters->fromFile(TEST_INPUT_FILE(string(inputDir + "/todaysmarket.xml")));
 
-    auto loader = QuantLib::ext::make_shared<CSVLoader>(TEST_INPUT_FILE(string(inputDir + "/market.txt")),
-        TEST_INPUT_FILE(string(inputDir + "/fixings.txt")), false);
+    auto loader = QuantLib::ext::make_shared<CSVLoader>();
+    loader->fromFiles(TEST_INPUT_FILE(string(inputDir + "/market.txt")),
+        TEST_INPUT_FILE(string(inputDir + "/fixings.txt")));
 
     auto tm = QuantLib::ext::make_shared<TodaysMarket>(asof, todaysMarketParameters, loader, curveConfigs);
 
@@ -109,7 +110,7 @@ void checkNpvs(const QuantLib::ext::shared_ptr<Portfolio>& portfolio, Real tol, 
 
 }
 
-BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::test::TopLevelFixture)
+BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CdsIndexOptionTest)
 

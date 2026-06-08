@@ -21,24 +21,13 @@
 
 %include calendars.i
 
-%{
-using QuantExt::Belgium;
-using QuantExt::CME;
-using QuantExt::Colombia;
-using QuantExt::Cyprus;
-using QuantExt::Greece;
-using QuantExt::ICE;
-using QuantExt::Ireland;
-using QuantExt::IslamicWeekendsOnly;
-using QuantExt::Luxembourg;
-using QuantExt::Malaysia;
-using QuantExt::Netherlands;
-using QuantExt::Peru;
-using QuantExt::Philippines;
-using QuantExt::RussiaModified;
-using QuantExt::Spain;
-using QuantExt::Wmr;
-%}
+// Rename QuantExt calendars that share names with QuantLib calendars to avoid
+// multiply-defined symbols in the generated Python module.
+%rename(QLEAustria) QuantExt::Austria;
+%rename(QLEFrance) QuantExt::France;
+%rename(QLESwitzerland) QuantExt::Switzerland;
+
+namespace QuantExt {
 
 class Belgium : public Calendar {
 	public:
@@ -60,7 +49,7 @@ class Colombia : public Calendar {
 
 /*! Cyrpus Calendar
     Public holidays (data from https://www.centralbank.cy/en/the-bank/working-hours-bank-holidays):
-    
+
     Fixed Dates
     <ul>
     <li>Saturdays</li>
@@ -207,5 +196,41 @@ class Wmr : public Calendar {
         enum Market {Settlement};
         Wmr(Market market = Settlement);
 };
+
+class AmendedCalendar : public Calendar {
+    public:
+        AmendedCalendar(const QuantLib::Calendar&, const std::string& name);
+};
+
+class Austria : public Calendar {
+    public:
+        enum Market { Settlement };
+        Austria(Market m = Settlement);
+};
+
+class France : public Calendar {
+    public:
+        enum Market { Settlement };
+        France(Market m = Settlement);
+};
+
+class Mauritius : public Calendar {
+    public:
+        enum Market { SEM };
+        Mauritius(Market m = SEM);
+};
+
+class Switzerland : public Calendar {
+    public:
+        enum Market { Settlement, SIX };
+        Switzerland(Market market = Settlement);
+};
+
+class UnitedArabEmirates : public Calendar {
+    public:
+        UnitedArabEmirates();
+};
+
+} // namespace QuantExt
 
 #endif

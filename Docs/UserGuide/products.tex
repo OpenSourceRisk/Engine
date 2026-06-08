@@ -7,7 +7,7 @@
 \begin{document}
 
 \title{ORE Product Catalogue \\ [1ex] \large Payoffs, Trade Input, Pricing}
-\date{24 June 2025}
+\date{30 April 2026}
 \maketitle
 
 \newpage
@@ -33,6 +33,9 @@ Date & Author & Comment \\
 24 May 2024 & Acadia & updates for release 12\\
 September 2024 & Acadia & updates for release 13\\
 January 2025 & Acadia & separate user guide, risk methodology, product catalogue\\
+October 2025 & Acadia & updates for release 14\\
+January 2026 & Acadia & updates for release 15\\
+April 2026 & Acadia & updates for release 16\\
 \hline
 \end{supertabular}
 \end{center}
@@ -64,6 +67,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/forwardrateagreement}
 \input{tradedata/swaption}
 \input{tradedata/callableswap}
+\input{tradedata/ratedigitaloption}
 \input{tradedata/cashposition}
 \input{tradedata/fxforward}
 \input{tradedata/fxswap}
@@ -93,6 +97,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/equitycliquetoption}
 \input{tradedata/equityposition}
 \input{tradedata/equityoptionposition}
+\input{tradedata/equityautodeltahedgedoption}
 
 \input{tradedata/cpiswap}
 \input{tradedata/yyswap}
@@ -102,6 +107,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/forwardbond}
 \input{tradedata/bondForward_refdata}
 \input{tradedata/bondfuture}
+\input{tradedata/bondfutureoption}
 \input{tradedata/bondrepo}
 \input{tradedata/bondoption}
 \input{tradedata/bondoption_refdata}
@@ -143,6 +149,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/basketoption}
 \input{tradedata/worstofbasketswap}
 \input{tradedata/accumulator}
+\input{tradedata/extendedaccumulator}
 \input{tradedata/tarf}
 \input{tradedata/knockoutswap}
 \input{tradedata/strikeresettableoption}
@@ -150,7 +157,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/rainbow_option} % 12 variations of scripted payoffs
 \input{tradedata/var_and_vol_derivatives} % 12 variations of scripted payoffs
 \input{tradedata/genericscriptedproducts}
-%\input{tradedata/scriptedtrades} % 17 variations of scripted payoffs, exlcuded here for now
+%\input{tradedata/scriptedtrades} % 17 variations of scripted payoffs, excluded here for now
 
 \input{tradedata/flexiswap}
 \input{tradedata/balanceguaranteedswap}
@@ -176,6 +183,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradecomponents/cpileg}
 \input{tradecomponents/yyleg}
 \input{tradecomponents/zerocouponleg}
+\input{tradecomponents/rangeaccrualleg}
 \input{tradecomponents/commodityfixedleg}
 \input{tradecomponents/commodityfloatingleg}
 \input{tradecomponents/equitymarginleg}
@@ -277,6 +285,7 @@ curves by cash flow currency and forwarding curves per index, see \ref{sec:curve
 \input{pricing/equityposition.tex}
 \input{pricing/equityoptionposition.tex}
 \input{pricing/eq_outperformanceoption.tex}
+\input{pricing/eq_autodeltahedgedoption.tex}
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 \subsection{FX / Equity / Commodity / Rates / Inflation Exotics}
 \input{pricing/doubledigitaloption}
@@ -292,6 +301,7 @@ curves by cash flow currency and forwarding curves per index, see \ref{sec:curve
 \input{pricing/rainbow_option}
 \input{pricing/var_and_vol_derivatives}
 \input{pricing/accumulator}
+\input{pricing/extendedaccumulator}
 \input{pricing/tarf}
 \input{pricing/knockoutswap}
 \input{pricing/strikeresettableoption}

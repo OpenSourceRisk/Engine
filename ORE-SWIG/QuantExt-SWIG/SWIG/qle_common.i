@@ -17,9 +17,10 @@
 */
 #ifndef qle_common_i
 #define qle_common_i
-
+%include qle_common_typemaps.i
 %{
-#include<boost/optional.hpp>
+#include <boost/optional.hpp>
+#include <ql/optional.hpp>
 %}
 
 
@@ -45,15 +46,14 @@
     }
 %}
 
-%typemap(BoostFilesystemPath) const boost::filesystem::path& "String"
+%typemap(BoostFilesystemPath) const std::filesystem::path& "String"
 
 %typecheck (QL_TYPECHECK_BOOL) boost::optional<bool> {
-if (PyBool_Check($input) || Py_None == $input) 
+if (PyBool_Check($input) || Py_None == $input)
 	$1 = 1;
 else
 	$1 = 0;
 }
-
 #endif
 
 #endif

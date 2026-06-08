@@ -17,14 +17,18 @@
 */
 
 #include <orea/app/analytics/parstressconversionanalytic.hpp>
+#include <orea/app/inputparameters.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parstressconverter.hpp>
+#include <ored/report/inmemoryreport.hpp>
 
 using namespace ore::data;
-using namespace boost::filesystem;
+using namespace std::filesystem;
 
 namespace ore {
 namespace analytics {
+
+void ParStressConversionVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
 
 void ParStressConversionAnalyticImpl::setUpConfigurations() {
     const auto stressData =  inputs_->parStressScenarioData();

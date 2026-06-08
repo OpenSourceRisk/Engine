@@ -25,19 +25,19 @@ namespace QuantExt {
 
 using namespace QuantLib;
 
-ParametricVolatility::ParametricVolatility(const std::vector<MarketSmile> marketSmiles,
+ParametricVolatility::ParametricVolatility(const std::vector<MarketSmile>& marketSmiles,
                                            const MarketModelType marketModelType,
                                            const MarketQuoteType inputMarketQuoteType,
                                            const Handle<YieldTermStructure> discountCurve)
-    : marketSmiles_(std::move(marketSmiles)), marketModelType_(marketModelType),
+    : marketSmiles_(marketSmiles), marketModelType_(marketModelType),
       inputMarketQuoteType_(inputMarketQuoteType), discountCurve_(std::move(discountCurve)) {}
 
 Real ParametricVolatility::convert(const Real inputQuote, const MarketQuoteType inputMarketQuoteType,
                                    const Real inputLognormalShift,
-                                   const boost::optional<Option::Type> inputOptionTypeOpt, const Real timeToExpiry,
+                                   const QuantLib::ext::optional<Option::Type> inputOptionTypeOpt, const Real timeToExpiry,
                                    const Real strike, const Real forward, const MarketQuoteType outputMarketQuoteType,
                                    const Real outputLognormalShift,
-                                   const boost::optional<Option::Type> outputOptionTypeOpt) const {
+                                   const QuantLib::ext::optional<Option::Type> outputOptionTypeOpt) const {
 
     // determine the input and output option types
 

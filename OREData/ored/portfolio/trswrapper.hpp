@@ -27,6 +27,7 @@
 #include <ored/portfolio/trade.hpp>
 
 #include <qle/indexes/fxindex.hpp>
+#include <qle/indexes/genericindex.hpp>
 
 namespace ore {
 namespace data {
@@ -74,7 +75,10 @@ public:
                const std::vector<QuantLib::ext::shared_ptr<QuantExt::FxIndex>>& fxIndexAsset,
                const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndexReturn,
                const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndexAdditionalCashflows,
-               const std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>>& addFxindices, const bool useTodaysFixing);
+               const std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>>& addFxindices,
+               const QuantLib::ext::optional<TRS::FXConversion>& fxConversion,
+               QuantLib::Real indexQuantity = 1, bool pricePerIndexUnit = false);
+
 
     //! \name Instrument interface
     //@{
@@ -106,7 +110,10 @@ private:
     std::vector<QuantLib::ext::shared_ptr<QuantExt::FxIndex>> fxIndexAsset_;
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndexReturn_, fxIndexAdditionalCashflows_;
     std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>> addFxIndices_;
-    bool fxConversionAtPeriodEnd_;
+    QuantLib::ext::optional<TRS::FXConversion> fxConversion_;
+    QuantLib::Real indexQuantity_;
+    bool pricePerIndexUnit_;
+    QuantLib::ext::shared_ptr<QuantExt::GenericIndex> basketIndex_;
 
     Date lastDate_;
 };
@@ -136,7 +143,10 @@ public:
     std::vector<QuantLib::ext::shared_ptr<QuantExt::FxIndex>> fxIndexAsset_;
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndexReturn_, fxIndexAdditionalCashflows_;
     std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>> addFxIndices_;
-    bool fxConversionAtPeriodEnd_;
+    QuantLib::ext::optional<TRS::FXConversion> fxConversion_;
+    QuantLib::Real indexQuantity_;
+    bool pricePerIndexUnit_;
+    QuantLib::ext::shared_ptr<QuantExt::GenericIndex> basketIndex_;
     void validate() const override;
 };
 
@@ -175,9 +185,12 @@ private:
 
     // return underlying #i fixing on date < today
     Real getUnderlyingFixing(const Size i, const QuantLib::Date& date, const bool enforceProjection) const;
+    Real getUnderlyingFixing(const Size i, const QuantLib::Date& date, const bool enforceProjection,
+                             std::map<std::string, QuantLib::ext::any>& fixingAdditionalData) const;
 
     // return underlying #i npv on today
     Real getUnderlyingNPV(const Size i) const;
+    Real getUnderlyingNPV(const Size i, std::map<std::string, QuantLib::ext::any>& fixingAdditionalData) const;
 
     // additional inspectors
     QuantLib::Real currentNotional() const;

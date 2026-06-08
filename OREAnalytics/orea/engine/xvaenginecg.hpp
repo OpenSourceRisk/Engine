@@ -82,6 +82,7 @@ public:
                 const std::string& externalComputeDevice = std::string(), const bool usePythonIntegration = false,
                 const bool usePythonIntegrationDynamicIm = false, const bool continueOnCalibrationError = true,
                 const bool allowModelFallbacks = true, const bool continueOnError = true,
+                const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
                 const std::string& context = "xva engine cg");
 
     // if nullptr, no offset scenario to be applied, otherwise the base market will be shifted by that scenario
@@ -105,7 +106,6 @@ public:
     QuantLib::ext::shared_ptr<InMemoryReport> dynamicImRegressionReport() const { return dynamicImRegressionReport_; }
 
 private:
-
     // main process steps
 
     void buildT0Market();
@@ -151,7 +151,7 @@ private:
                                  std::vector<ExternalRandomVariable>& valuesExternal) const;
 
     std::pair<std::set<std::size_t>, std::set<std::set<std::size_t>>>
-    getRegressors(const std::size_t dateIndex, const Date& obsDate, const std::set<std::size_t>& tradeIds,
+    getRegressors(const std::size_t dateIndex, const Date& obsDate, const std::set<std::pair<Size, Size>>& tradeIds,
                   const bool regressors);
 
     std::size_t createPortfolioExposureNode(const std::size_t dateIndex, const bool isValuationDate);
@@ -178,7 +178,7 @@ private:
                                        std::vector<std::vector<RandomVariable>>& conditionalIrVega,
                                        std::vector<std::vector<RandomVariable>>& conditionalFxVega);
     RandomVariable dynamicImCombineComponents(const std::vector<const RandomVariable*>& componentDerivatives,
-                                              const std::size_t tradeId, const std::size_t timeStep,
+                                              const Size tradeId, const Size k, const Size timeStep,
                                               const std::string& label, const double multiplier);
 
     // set via additional methods
@@ -224,6 +224,8 @@ private:
     bool continueOnCalibrationError_;
     bool allowModelFallbacks_;
     bool continueOnError_;
+    bool useAtParCouponsCurves_;
+    bool useAtParCouponsTrades_;
     std::string context_;
 
     // artefacts produced during lifetime of engine instance
@@ -236,6 +238,7 @@ private:
     QuantLib::ext::shared_ptr<SensitivityScenarioGenerator> sensiScenarioGenerator_;
     QuantLib::ext::shared_ptr<CrossAssetModelBuilder> camBuilder_;
     QuantLib::ext::shared_ptr<GaussianCamCG> model_;
+    QuantLib::ext::shared_ptr<ore::data::EngineFactory> engineFactory_;
 
     std::set<Date> simulationDates_;
     std::vector<Date> stickyCloseOutDates_;
@@ -251,32 +254,41 @@ private:
     std::size_t externalCalculationId_ = 0;
     QuantExt::ComputeContext::Settings externalComputeDeviceSettings_;
 
-    // per trade and time step trade exposures (buildPartB(), conditional expectation, includes t=0 as first component)
-    std::vector<std::vector<TradeExposure>> tradeExposureValuation_;
-    std::vector<std::vector<TradeExposure>> tradeExposureCloseOut_;
+    /* Per trade and time step the exposure of a trade, which is represented by a vector of TradeExposure
+       entries for the components of a trade (buildPartB()). It is guaranteed that the number of components
+       is constant across all time steps. Includes t = 0 as first time step.
+       The index of the outmost vector corresponds to the position of the trade in portfolio->trades(), and
+       there is an entry for each trade, possibly identically zero for trades that fail in the computation
+       graph build within this engine. */
+    std::vector<std::vector<std::vector<TradeExposure>>> tradeExposureValuation_;
+    std::vector<std::vector<std::vector<TradeExposure>>> tradeExposureCloseOut_;
 
-    // per trade meta info (buildPartB())
-    std::vector<TradeExposureMetaInfo> tradeExposureMetaInfo_;
+    /* Per trade vector of meta info (buildPartB()). outer vector size is guaranteed to be the same as for
+       tradeExposureValuation_, and tradeExposureCloseOut_ members, inner vector size is equal to components
+       per respective trade. */
+    std::vector<std::vector<TradeExposureMetaInfo>> tradeExposureMetaInfo_;
 
     // per time step portfolio exposure as conditional expectation (buildPartC(), includes t=0)
     std::vector<std::size_t> pfExposureValuation_;
     std::vector<std::size_t> pfExposureCloseOut_;
 
-    // if trade breakdown, per time step, trade the exposure, as conditional expectation (buildPartC(), includes t=0)
+    /* if trade breakdown, per time step and trade the exposure, as conditional expectation (buildPartC(), includes t=0)
+       trade index is the same as above for tradeExposureValuation_ member */
     std::vector<std::vector<std::size_t>> tradeExposureNodes_;
     std::vector<std::vector<std::size_t>> tradeExposureCloseOutNodes_;
 
     /* for dynamic im calculation */
     struct DynamicImInfo {
         // plain trade ids, i.e. trades without TradeExposure::targetConditionalExpectation
-        std::set<std::size_t> plainTradeIds;
+        // the id is the pair of trade id and component
+        std::set<std::pair<std::size_t, std::size_t>> plainTradeIds;
         // sum of path exposures for plain trades, grouped by relevant model parameters
         std::map<std::set<ModelCG::ModelParameter>, std::size_t> plainTradeSumGrouped;
         // set of regressor nodes and var groups for plain trades
         std::set<std::size_t> plainTradeRegressors;
         std::set<std::set<std::size_t>> plainTradeRegressorGroups;
         // indices in tradeExposureValuation with TradeExposure::targetConditionalExpectation set
-        std::set<std::size_t> individualTradeIds;
+        std::set<std::pair<std::size_t, std::size_t>> individualTradeIds;
     };
 
     // dynamic im info per valuation date,
@@ -317,7 +329,7 @@ private:
                                   timing_partc_ = 0,timing_partc2_ = 0, timing_partd_ = 0, timing_popparam_ = 0, timing_poprv_ = 0,
                                   timing_fwd_ = 0, timing_dynamicIM_ = 0, timing_bwd_ = 0, timing_sensi_ = 0,
                                   timing_asd_ = 0, timing_outcube_ = 0, timing_imcube_ = 0, timing_total_ = 0;
-    std::size_t numberOfRedNodes_, rvMemMax_;
+    std::size_t numberOfRedNodes_ = 0, rvMemMax_ = 0;
 
     // data to populate dynamicImRegressionReport_
 

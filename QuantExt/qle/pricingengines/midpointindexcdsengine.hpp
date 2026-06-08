@@ -35,12 +35,12 @@ public:
     // use index curve
     MidPointIndexCdsEngine(const Handle<DefaultProbabilityTermStructure>&, Real recoveryRate,
                            const Handle<YieldTermStructure>& discountCurve,
-                           boost::optional<bool> includeSettlementDateFlows = boost::none);
+                           QuantLib::ext::optional<bool> includeSettlementDateFlows = QuantLib::ext::nullopt);
     // use underlying curves
     MidPointIndexCdsEngine(const std::vector<Handle<DefaultProbabilityTermStructure>>&,
                            const std::vector<Real>& underlyingRecoveryRate,
                            const Handle<YieldTermStructure>& discountCurve,
-                           boost::optional<bool> includeSettlementDateFlows = boost::none);
+                           QuantLib::ext::optional<bool> includeSettlementDateFlows = QuantLib::ext::nullopt);
     void calculate() const override;
 
 private:
@@ -49,7 +49,7 @@ private:
     Real expectedLoss(const Date& defaultDate, const Date& d1, const Date& d2, const Real notional) const override;
 
     Handle<DefaultProbabilityTermStructure> probability_;
-    Real recoveryRate_;
+    Real recoveryRate_ = Null<Real>();
 
     const std::vector<Handle<DefaultProbabilityTermStructure>> underlyingProbability_;
     const std::vector<Real> underlyingRecoveryRate_;

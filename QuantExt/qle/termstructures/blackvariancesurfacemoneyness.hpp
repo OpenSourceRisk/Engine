@@ -29,6 +29,7 @@
 #include <ql/patterns/lazyobject.hpp>
 #include <ql/quote.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltimeextrapolation.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
 #include <ql/time/daycounters/actual365fixed.hpp>
 
@@ -52,14 +53,18 @@ public:
                                   const std::vector<Real>& moneyness,
                                   const std::vector<std::vector<Handle<Quote> > >& blackVolMatrix,
                                   const DayCounter& dayCounter, bool stickyStrike, bool flatExtrapMoneyness = false, 
-                                  BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                  BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                  const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                  const Real shift = 0.0);
 
     //! Moneyness variance surface with a fixed reference date.
     BlackVarianceSurfaceMoneyness(const Date& referenceDate, const Calendar& cal, const Handle<Quote>& spot,
                                   const std::vector<Time>& times, const std::vector<Real>& moneyness,
                                   const std::vector<std::vector<Handle<Quote> > >& blackVolMatrix,
                                   const DayCounter& dayCounter, bool stickyStrike, bool flatExtrapMoneyness = false, 
-                                  BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                  BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                  const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                  const Real shift = 0.0);
 
     //! \name TermStructure interface
     //@{
@@ -95,7 +100,7 @@ protected:
     std::vector<Time> times_;
     std::vector<Real> moneyness_;
     bool flatExtrapMoneyness_;
-    BlackVolTimeExtrapolation timeExtrapolation_;
+    BlackVolTimeExtrapolation::Type timeExtrapolationType_;
 
 private:
     // Shared initialisation
@@ -129,7 +134,9 @@ public:
                                       const std::vector<std::vector<Handle<Quote> > >& blackVolMatrix,
                                       const DayCounter& dayCounter, bool stickyStrike = false,
                                       bool flatExtrapMoneyness = false, 
-                                      BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                      BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                      const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                      const Real shift = 0.0);
 
     //! Spot moneyness variance surface with a fixed reference date.
     BlackVarianceSurfaceMoneynessSpot(const Date& referenceDate, const Calendar& cal, const Handle<Quote>& spot,
@@ -137,7 +144,9 @@ public:
                                       const std::vector<std::vector<Handle<Quote> > >& blackVolMatrix,
                                       const DayCounter& dayCounter, bool stickyStrike = false,
                                       bool flatExtrapMoneyness = false, 
-                                      BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                      BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                      const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                      const Real shift = 0.0);
 
 private:
     virtual Real moneyness(Time t, Real strike) const override;
@@ -154,7 +163,9 @@ public:
                                          const DayCounter& dayCounter, const Handle<YieldTermStructure>& forTS,
                                          const Handle<YieldTermStructure>& domTS, bool stickyStrike = false,
                                          bool flatExtrapMoneyness = false, 
-                                         BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                         BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                         const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                         const Real shift = 0.0);
 
     //! Forward moneyness variance surface with a fixed reference date.
     BlackVarianceSurfaceMoneynessForward(const Date& referenceDate, const Calendar& cal, const Handle<Quote>& spot,
@@ -163,7 +174,9 @@ public:
                                          const DayCounter& dayCounter, const Handle<YieldTermStructure>& forTS,
                                          const Handle<YieldTermStructure>& domTS, bool stickyStrike = false,
                                          bool flatExtrapMoneyness = false, 
-                                         BlackVolTimeExtrapolation timeExtrapolation = BlackVolTimeExtrapolation::FlatVolatility);
+                                         BlackVolTimeExtrapolation::Type timeExtrapolationType = BlackVolTimeExtrapolation::Type::FlatVolatility,
+                                         const VolatilityType type = VolatilityType::ShiftedLognormal,
+                                         const Real shift = 0.0);
 
 private:
     // Shared initialisation

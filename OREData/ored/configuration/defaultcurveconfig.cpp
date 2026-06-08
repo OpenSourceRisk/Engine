@@ -25,10 +25,10 @@
 
 #include <boost/algorithm/string.hpp>
 
-using QuantLib::Date;
-
 namespace ore {
 namespace data {
+
+using namespace QuantLib;
 
 DefaultCurveConfig::DefaultCurveConfig(const string& curveId, const string& curveDescription, const string& currency,
                                        const std::map<int, Config>& configs)
@@ -41,7 +41,8 @@ DefaultCurveConfig::DefaultCurveConfig(const string& curveId, const string& curv
 
 void DefaultCurveConfig::populateRequiredIds(const std::string& discountCurveID, const std::string& benchmarkCurveID,
                                              const std::string& sourceCurveID,
-                                             const std::vector<std::string>& multiSectionSourceCurveIds) const {
+                                             const std::vector<std::string>& multiSectionSourceCurveIds,
+                                             const std::string& reinterpretedYieldCurveID) const {
     if (!discountCurveID.empty())
         requiredCurveIds_[CurveSpec::CurveType::Yield].insert(parseCurveSpec(discountCurveID)->curveConfigID());
     if (!benchmarkCurveID.empty())
@@ -52,12 +53,15 @@ void DefaultCurveConfig::populateRequiredIds(const std::string& discountCurveID,
         if (!s.empty())
             requiredCurveIds_[CurveSpec::CurveType::Default].insert(parseCurveSpec(s)->curveConfigID());
     }
+    if (!reinterpretedYieldCurveID.empty())
+        requiredCurveIds_[CurveSpec::CurveType::Yield].insert(parseCurveSpec(reinterpretedYieldCurveID)->curveConfigID());
 }
 
 void DefaultCurveConfig::populateRequiredIds() const {
     for (auto const& config : configs_) {
         populateRequiredIds(config.second.discountCurveID(), config.second.benchmarkCurveID(),
-                            config.second.sourceCurveID(), config.second.multiSectionSourceCurveIds());
+                            config.second.sourceCurveID(), config.second.multiSectionSourceCurveIds(),
+                            config.second.reinterpretedYieldCurveID());
     }
 }
 
@@ -118,14 +122,14 @@ DefaultCurveConfig::Config::Config(const Type& type, const string& discountCurve
                                    const std::vector<string>& pillars, const Calendar& calendar, const Size spotLag,
                                    const Date& startDate, const BootstrapConfig& bootstrapConfig,
                                    QuantLib::Real runningSpread, const QuantLib::Period& indexTerm,
-                                   const boost::optional<bool>& implyDefaultFromMarket, const bool allowNegativeRates,
-                                   const int priority)
+                                   const QuantLib::ext::optional<bool>& implyDefaultFromMarket, const bool allowNegativeRates,
+                                   const int priority, const ext::optional<bool>& priceIsUpfront)
     : cdsQuotes_(cdsQuotes), type_(type), discountCurveID_(discountCurveID), recoveryRateQuote_(recoveryRateQuote),
       dayCounter_(dayCounter), conventionID_(conventionID), extrapolation_(extrapolation),
       benchmarkCurveID_(benchmarkCurveID), sourceCurveID_(sourceCurveID), pillars_(pillars), calendar_(calendar),
       spotLag_(spotLag), startDate_(startDate), bootstrapConfig_(bootstrapConfig), runningSpread_(runningSpread),
       indexTerm_(indexTerm), implyDefaultFromMarket_(implyDefaultFromMarket), allowNegativeRates_(allowNegativeRates),
-      priority_(priority) {}
+      priority_(priority), priceIsUpfront_(priceIsUpfront) {}
 
 void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
     auto prioStr = XMLUtils::getAttribute(node, "priority");
@@ -139,6 +143,8 @@ void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
         type_ = Type::HazardRate;
     } else if (type == "Price") {
         type_ = Type::Price;
+    } else if (type == "ConvSpreadCDS") {
+        type_ = Type::ConvSpreadCDS;
     } else if (type == "Benchmark") {
         type_ = Type::Benchmark;
     } else if (type == "MultiSection") {
@@ -147,6 +153,8 @@ void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
         type_ = Type::TransitionMatrix;
     } else if (type == "Null") {
         type_ = Type::Null;
+    } else if (type == "YieldCurve") {
+        type_ = Type::YieldCurve;
     } else {
         QL_FAIL("Type " << type << " not recognized");
     }
@@ -182,6 +190,10 @@ void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
             }
         }
         recoveryRateQuote_ = XMLUtils::getChildValue(node, "RecoveryRate", false);
+    } else if (type_ == Type::YieldCurve) {
+        discountCurveID_ = conventionID_ = "";
+        recoveryRateQuote_ = XMLUtils::getChildValue(node, "RecoveryRate", false);
+        reinterpretedYieldCurveID_ = XMLUtils::getChildValue(node, "ReinterpretedYieldCurve", true);
     } else {
         discountCurveID_ = XMLUtils::getChildValue(node, "DiscountCurve", false);
         conventionID_ = XMLUtils::getChildValue(node, "Conventions", true);
@@ -201,10 +213,10 @@ void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
         // Read the optional start date
         string d = XMLUtils::getChildValue(node, "StartDate", false);
         if (d != "") {
-            if (type_ == Type::SpreadCDS || type_ == Type::Price) {
+            if (type_ == Type::SpreadCDS || type_ == Type::Price || type_ == Type::ConvSpreadCDS) {
                 startDate_ = parseDate(d);
             } else {
-                WLOG("'StartDate' is only used when type is 'SpreadCDS' or 'Price'");
+                WLOG("'StartDate' is only used when type is 'SpreadCDS' or 'Price' or 'ConvSpreadCDS'");
             }
         }
         string s = XMLUtils::getChildValue(node, "RunningSpread", false);
@@ -217,22 +229,26 @@ void DefaultCurveConfig::Config::fromXML(XMLNode* node) {
         }
         string t = XMLUtils::getChildValue(node, "IndexTerm", false);
         indexTerm_ = t.empty() ? 0 * Days : parsePeriod(t);
-        implyDefaultFromMarket_ = boost::none;
+        implyDefaultFromMarket_ = QuantLib::ext::nullopt;
         if (XMLNode* n = XMLUtils::getChildNode(node, "ImplyDefaultFromMarket"))
             implyDefaultFromMarket_ = parseBool(XMLUtils::getNodeValue(n));
         // Optional bootstrap configuration
         if (XMLNode* n = XMLUtils::getChildNode(node, "BootstrapConfig")) {
             bootstrapConfig_.fromXML(n);
         }
+        if (XMLNode* n = XMLUtils::getChildNode(node, "PriceIsUpfront"))
+            priceIsUpfront_ = parseBool(XMLUtils::getNodeValue(n));
     }
 }
 
 XMLNode* DefaultCurveConfig::Config::toXML(XMLDocument& doc) const {
     XMLNode* node = doc.allocNode("Configuration");
     XMLUtils::addAttribute(doc, node, "priority", std::to_string(priority_));
-    if (type_ == Type::SpreadCDS || type_ == Type::HazardRate || type_ == Type::Price) {
+    if (type_ == Type::SpreadCDS || type_ == Type::HazardRate || type_ == Type::Price || type_ == Type::ConvSpreadCDS) {
         if (type_ == Type::SpreadCDS) {
             XMLUtils::addChild(doc, node, "Type", "SpreadCDS");
+        } else if (type_ == Type::ConvSpreadCDS){
+            XMLUtils::addChild(doc, node, "Type", "ConvSpreadCDS");
         } else if (type_ == Type::HazardRate) {
             XMLUtils::addChild(doc, node, "Type", "HazardRate");
         } else {
@@ -270,6 +286,12 @@ XMLNode* DefaultCurveConfig::Config::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "Type", "Null");
         XMLUtils::addChild(doc, node, "DayCounter", to_string(dayCounter_));
         XMLUtils::addChild(doc, node, "DiscountCurve", discountCurveID_);
+    } else if (type_ == Type::YieldCurve) {
+        XMLUtils::addChild(doc, node, "RecoveryRate", recoveryRateQuote_);
+        XMLUtils::addChild(doc, node, "Type", "YieldCurve");
+        XMLUtils::addChild(doc, node, "ReinterpretedYieldCurve", reinterpretedYieldCurveID_);
+        XMLUtils::addChild(doc, node, "DiscountCurve", discountCurveID_);
+        
     } else {
         QL_FAIL("Unknown type in DefaultCurveConfig::toXML()");
     }
@@ -286,6 +308,8 @@ XMLNode* DefaultCurveConfig::Config::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ImplyDefaultFromMarket", *implyDefaultFromMarket_);
     XMLUtils::appendNode(node, bootstrapConfig_.toXML(doc));
     XMLUtils::addChild(doc, node, "AllowNegativeRates", allowNegativeRates_);
+    if (priceIsUpfront_)
+        XMLUtils::addChild(doc, node, "PriceIsUpfront", *priceIsUpfront_);
     return node;
 }
 

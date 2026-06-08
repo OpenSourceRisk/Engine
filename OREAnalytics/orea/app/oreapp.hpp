@@ -26,6 +26,7 @@
 #include <orea/app/inputparameters.hpp>
 #include <orea/app/parameters.hpp>
 #include <orea/app/analyticsmanager.hpp>
+#include <ored/marketdata/csvloader.hpp>
 
 #include <boost/make_shared.hpp>
 #include <boost/timer/timer.hpp>
@@ -40,16 +41,13 @@ using namespace ore::data;
 class OREApp {
 public:
     //! Constructor that uses ORE parameters and input data from files
-    OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console = false, 
-           const boost::filesystem::path& logRootPath = boost::filesystem::path())
-      : params_(params), inputs_(nullptr), console_(console), logRootPath_(logRootPath) {}
+    OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console = false,
+           const std::filesystem::path& logRootPath = std::filesystem::path());
 
     //! Constructor that assumes we have already assembled input parameters via API
     OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile = "",
            Size logLevel = 31, bool console = false, bool clearLog = true,
-           const boost::filesystem::path& logRootPath = boost::filesystem::path())
-        : params_(nullptr), inputs_(inputs), logFile_(logFile), logMask_(logLevel), console_(console),
-          clearLog_(clearLog), logRootPath_(logRootPath) {}
+           const std::filesystem::path& logRootPath = std::filesystem::path());
 
     //! Destructor
     virtual ~OREApp();
@@ -93,7 +91,7 @@ public:
 
     //! set up logging
     void setupLog(QuantLib::Size mask = 15, const std::string& path = "", const std::string& file = "",
-                  const boost::filesystem::path& logRootPath = boost::filesystem::path(),
+                  const std::filesystem::path& logRootPath = std::filesystem::path(),
                   const std::string& progressLogFile = "", QuantLib::Size progressLogRotationSize = 100 * 1024 * 1024,
                   bool progressLogToConsole = false, const std::string& structuredLogFile = "",
                   QuantLib::Size structuredLogRotationSize = 100 * 1024 * 1024);
@@ -109,6 +107,9 @@ protected:
                               const QuantLib::ext::shared_ptr<Parameters>& params);
     QuantLib::ext::shared_ptr<CSVLoader> buildCsvLoader(const QuantLib::ext::shared_ptr<Parameters>& params);
 
+    //! Factory method for creating InputParameters, override in derived classes
+    virtual QuantLib::ext::shared_ptr<InputParameters> createInputParameters(const QuantLib::ext::shared_ptr<Parameters>& params);
+
     void initFromParams();
     void initFromInputs();
       
@@ -123,11 +124,11 @@ protected:
 
     //! Logging
     string logFile_;
-    Size logMask_;
+    Size logMask_ = 15;
     bool console_;
     string outputPath_;
     bool clearLog_ = true;
-    boost::filesystem::path logRootPath_;
+    std::filesystem::path logRootPath_;
     string progressLogFile_ = "";
     QuantLib::Size progressLogRotationSize_ = 100 * 1024 * 1024;
     bool progressLogToConsole_ = false;
@@ -149,8 +150,7 @@ public:
     virtual void writeOutParameters() override{};
           
     std::string loadParameterString(const std::string& analytic, const std::string& param, bool mandatory) override;
-    std::string loadParameterXMLString(const std::string& analytic, const std::string& param,
-                                               bool mandatory) override;
+    std::vector<std::string> loadParameterXMLString(const std::string& rawString) override;
 
 protected:
     QuantLib::ext::shared_ptr<Parameters> params_;

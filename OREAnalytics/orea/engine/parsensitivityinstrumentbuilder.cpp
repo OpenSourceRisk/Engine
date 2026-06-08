@@ -51,6 +51,8 @@
 #include <ql/quotes/derivedquote.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/termstructures/yield/oisratehelper.hpp>
+#include <ql/termstructures/yield/ratehelpers.hpp>
+#include <ql/termstructures/yield/overnightindexfutureratehelper.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
 #include <qle/instruments/brlcdiswap.hpp>
 #include <qle/instruments/crossccybasismtmresetswap.hpp>
@@ -60,6 +62,7 @@
 #include <qle/instruments/fxforward.hpp>
 #include <qle/instruments/makecds.hpp>
 #include <qle/instruments/subperiodsswap.hpp>
+#include <qle/instruments/moneymarketfuture.hpp>
 #include <qle/instruments/tenorbasisswap.hpp>
 #include <qle/math/blockmatrixinverse.hpp>
 #include <qle/pricingengines/crossccyswapengine.hpp>
@@ -80,6 +83,51 @@ using boost::numeric::ublas::element_prod;
 
 namespace ore {
 namespace analytics {
+
+std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentBuilder::makeInstrument(
+    const std::string& instType, const QuantLib::Date& asof, const QuantLib::ext::shared_ptr<Market>& market,
+    string ccy, string otherCcy, string curveName, string yieldCurveName, string equityForecastCurveName,
+    ScenarioCurvePillar& curvePillar, const QuantLib::ext::shared_ptr<Convention>& convention, bool singleCurve,
+    std::set<ore::analytics::RiskFactorKey>& parHelperDependencies, std::set<std::string>& removeTodaysFixingIndices,
+    const string& expDiscountCurve, const string& marketConfiguration) const {
+    string instType3 = instType.substr(0, 3);
+    Period* term = std::get_if<Period>(&curvePillar);
+    QL_REQUIRE(term != nullptr || instType3 == "FUT",
+               "ParSensitivityInstrumentBuilder::makeInstrument(): expected Period type for curve pillar, but got '"
+                   << curvePillar << "' for ccy " << ccy << " and curve " << curveName << " and instrument type "
+                   << instType3);
+    if (instType3 == "IRS")
+        return makeSwap(market, ccy, curveName, yieldCurveName, equityForecastCurveName, *term, convention, singleCurve,
+                        parHelperDependencies, removeTodaysFixingIndices, expDiscountCurve, marketConfiguration);
+    else if (instType3 == "DEP")
+
+        return makeDeposit(asof, market, ccy, curveName, yieldCurveName, equityForecastCurveName, *term, convention,
+                           marketConfiguration);
+    else if (instType3 == "FRA")
+        return makeFRA(asof, market, ccy, curveName, yieldCurveName, equityForecastCurveName, *term, convention,
+                       marketConfiguration);
+    else if (instType3 == "OIS")
+        return makeOIS(market, ccy, curveName, yieldCurveName, equityForecastCurveName, *term, convention, singleCurve,
+                       parHelperDependencies, removeTodaysFixingIndices, expDiscountCurve, marketConfiguration);
+    else if (instType3 == "XBS")
+        return makeCrossCcyBasisSwap(market, otherCcy, ccy, *term, convention, parHelperDependencies,
+                                     removeTodaysFixingIndices, marketConfiguration);
+    else if (instType3 == "FXF")
+        return makeFxForward(market, otherCcy, ccy, *term, convention, parHelperDependencies, marketConfiguration);
+    else if (instType3 == "TBS")
+        return makeTenorBasisSwap(asof, market, ccy, std::string(), std::string(), std::string(), std::string(), *term,
+                                  convention, singleCurve, parHelperDependencies, removeTodaysFixingIndices,
+                                  expDiscountCurve, marketConfiguration);
+    else if (instType3 == "BMA")
+        return makeBMABasisSwap(asof, market, ccy, std::string(), std::string(), std::string(), std::string(), *term,
+                                convention, singleCurve, parHelperDependencies, removeTodaysFixingIndices,
+                                expDiscountCurve, marketConfiguration);
+    else if (instType3 == "FUT")
+        return makeIrFuture(asof, market, ccy, curveName, yieldCurveName, equityForecastCurveName, std::get<IrFutureExpiryYearMonth>(curvePillar),
+                            convention, singleCurve, parHelperDependencies, removeTodaysFixingIndices, marketConfiguration);
+    else
+        return std::make_pair(nullptr, Date());
+}
 
 void ParSensitivityInstrumentBuilder::createParInstruments(
     ParSensitivityInstrumentBuilder::Instruments& instruments, const QuantLib::Date& asof,
@@ -150,7 +198,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[j];
+                auto term = data.shiftTenors[j];
                 string instType = data.parInstruments[j];
                 bool singleCurve = data.parInstrumentSingleCurve;
                 string indexName = "";               // if empty, it will be picked from conventions
@@ -166,39 +214,13 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
                     QL_REQUIRE(convention != nullptr,
                                "ParSensitivityInstrumentBuilder::createParInstruments(): convention is empty");
-                    if (instType == "IRS")
-                        ret = makeSwap(simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                       convention, singleCurve, parHelperDependencies[key],
-                                       instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
-                    else if (instType == "DEP")
-                        ret = makeDeposit(asof, simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName,
-                                          term, convention, marketConfiguration);
-                    else if (instType == "FRA")
-                        ret = makeFRA(asof, simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                      convention, marketConfiguration);
-                    else if (instType == "OIS")
-                        ret = makeOIS(simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                      convention, singleCurve, parHelperDependencies[key],
-                                      instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
-                    else if (instType == "XBS")
-                        ret = makeCrossCcyBasisSwap(
-                            simMarket, data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
-                            ccy, term, convention, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                            marketConfiguration);
-                    else if (instType == "FXF")
-                        ret = makeFxForward(
-                            simMarket, data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
-                            ccy, term, convention, parHelperDependencies[key], marketConfiguration);
-                    else if (instType == "TBS")
-                        ret = makeTenorBasisSwap(asof, simMarket, ccy, "", "", "", "", term, convention, singleCurve,
-                                                 parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                                 data.discountCurve, marketConfiguration);
-                    else if (instType == "BMA")
-                        ret = makeBMABasisSwap(asof, simMarket, ccy, "", "", "", "", term, convention, singleCurve,
-                                               parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                               data.discountCurve, marketConfiguration);
-                    else
-                        recognised = false;
+                    ret =
+                        makeInstrument(instType, asof, simMarket, ccy,
+                                       data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
+                                       indexName, yieldCurveName, equityForecastCurveName, term, convention,
+                                       singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
+                                       data.discountCurve, marketConfiguration);
+                    recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
                     if (continueOnError) {
@@ -257,7 +279,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[j];
+                auto term = data.shiftTenors[j];
                 string instType = data.parInstruments[j];
                 bool singleCurve = data.parInstrumentSingleCurve;
                 std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ret;
@@ -268,37 +290,12 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for ccy "
                                    << ccy << " and instrument type " << instType);
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
-
-                    if (instType == "IRS")
-                        ret = makeSwap(simMarket, ccy, "", curveName, equityForecastCurveName, term, convention,
-                                       singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                       data.discountCurve, marketConfiguration);
-                    else if (instType == "DEP")
-                        ret = makeDeposit(asof, simMarket, ccy, "", curveName, equityForecastCurveName, term,
-                                          convention, marketConfiguration);
-                    else if (instType == "FRA")
-                        ret = makeFRA(asof, simMarket, ccy, "", curveName, equityForecastCurveName, term, convention,
-                                      marketConfiguration);
-                    else if (instType == "OIS")
-                        ret = makeOIS(simMarket, ccy, "", curveName, equityForecastCurveName, term, convention,
-                                      singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                      data.discountCurve, marketConfiguration);
-                    else if (instType == "TBS")
-                        ret = makeTenorBasisSwap(asof, simMarket, ccy, "", "", curveName, "", term, convention,
-                                                 singleCurve, parHelperDependencies[key],
-                                                 instruments.removeTodaysFixingIndices_, data.discountCurve,
-                                                 marketConfiguration);
-                    else if (instType == "XBS")
-                        ret = makeCrossCcyBasisSwap(
-                            simMarket, data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
-                            ccy, term, convention, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                            marketConfiguration);
-                    else if (instType == "BMA")
-                        ret = makeBMABasisSwap(asof, simMarket, ccy, "", "", "", "", term, convention, singleCurve,
-                                               parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                               data.discountCurve, marketConfiguration);
-                    else
-                        recognised = false;
+                    ret = makeInstrument(
+                        instType, asof, simMarket, ccy,
+                        data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency, std::string(),
+                        curveName, equityForecastCurveName, term, convention, singleCurve, parHelperDependencies[key],
+                        instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
+                    recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
                     if (continueOnError) {
@@ -352,7 +349,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[j];
+                auto term = data.shiftTenors[j];
                 string instType = data.parInstruments[j];
                 bool singleCurve = data.parInstrumentSingleCurve;
                 string yieldCurveName = "";
@@ -365,31 +362,13 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for ccy "
                                    << ccy << " and instrument type " << instType);
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
-
-                    if (instType == "IRS")
-                        ret = makeSwap(simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                       convention, singleCurve, parHelperDependencies[key],
-                                       instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
-                    else if (instType == "DEP")
-                        ret = makeDeposit(asof, simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName,
-                                          term, convention, marketConfiguration);
-                    else if (instType == "FRA")
-                        ret = makeFRA(asof, simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                      convention, marketConfiguration);
-                    else if (instType == "OIS")
-                        ret = makeOIS(simMarket, ccy, indexName, yieldCurveName, equityForecastCurveName, term,
-                                      convention, singleCurve, parHelperDependencies[key],
-                                      instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
-                    else if (instType == "TBS")
-                        ret = makeTenorBasisSwap(asof, simMarket, ccy, "", "", "", "", term, convention, singleCurve,
-                                                 parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                                 data.discountCurve, marketConfiguration);
-                    else if (instType == "BMA")
-                        ret = makeBMABasisSwap(asof, simMarket, ccy, "", "", "", "", term, convention, singleCurve,
-                                               parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                               data.discountCurve, marketConfiguration);
-                    else
-                        recognised = false;
+                    ret =
+                        makeInstrument(instType, asof, simMarket, ccy,
+                                       data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
+                                       indexName, yieldCurveName, equityForecastCurveName, term, convention,
+                                       singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
+                                       data.discountCurve, marketConfiguration);
+                    recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
                     if (continueOnError) {
@@ -434,7 +413,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
             Size n_expiries = data.shiftExpiries.size();
 
             // Determine if the cap floor is ATM
-            bool isAtm = data.shiftStrikes.size() == 1 && data.shiftStrikes[0] == 0.0 && data.isRelative;
+            bool isAtm = data.shiftStrikes.size() == 1 && data.shiftStrikes[0] == 0.0;
 
             for (Size j = 0; j < n_strikes; ++j) {
                 Real strike = data.shiftStrikes[j];
@@ -506,7 +485,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[k];
+                Period* term = std::get_if<Period>(&data.shiftTenors[k]);
+                QL_REQUIRE(term != nullptr,"ParSensitivityInstrumentBuilder::createParInstruments(): expected Period type for "
+                            "credit curve "
+                            "shift tenor, but got '<< data.shiftTenors[k]<<' for name "
+                            << name << " and tenor index " << k);
                 std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ret;
                 bool skipped = false;
                 try {
@@ -517,7 +500,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                             << name << " and instrument type " << instType);
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
 
-                    ret = makeCDS(simMarket, name, ccy, term, convention, parHelperDependencies[key],
+                    ret = makeCDS(simMarket, name, ccy, *term, convention, parHelperDependencies[key],
                                   data.discountCurve, marketConfiguration);
                 } catch (const std::exception& e) {
                     skipped = true;
@@ -554,7 +537,12 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[j];
+                Period* term = std::get_if<Period>(&data.shiftTenors[j]);
+                QL_REQUIRE(term != nullptr,
+                           "ParSensitivityInstrumentBuilder::createParInstruments(): expected Period type for zero "
+                           "inflation curve "
+                           "shift tenor, but got '<< data.shiftTenors[j]<<' for name "
+                               << indexName << " and tenor index " << j);
                 string instType = data.parInstruments[j];
                 bool singleCurve = data.parInstrumentSingleCurve;
                 try {
@@ -566,7 +554,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
 
                     auto tmp =
-                        makeZeroInflationSwap(simMarket, indexName, term, convention, singleCurve,
+                        makeZeroInflationSwap(simMarket, indexName, *term, convention, singleCurve,
                                               parHelperDependencies[key], data.discountCurve, marketConfiguration);
                     auto helper = QuantLib::ext::dynamic_pointer_cast<ZeroCouponInflationSwap>(tmp);
                     QuantLib::ext::shared_ptr<IndexedCashFlow> lastCoupon =
@@ -604,7 +592,12 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                 if (!dryRun && !relevantRiskFactors.empty() &&
                     relevantRiskFactors.find(key) == relevantRiskFactors.end())
                     continue;
-                Period term = data.shiftTenors[j];
+                Period* term = std::get_if<Period>(&data.shiftTenors[j]);
+                QL_REQUIRE(term != nullptr,
+                           "ParSensitivityInstrumentBuilder::createParInstruments(): expected Period type for yoy "
+                           "inflation curve "
+                           "shift tenor, but got '<< data.shiftTenors[j]<<' for name "
+                               << indexName << " and tenor index " << j);
                 string instType = data.parInstruments[j];
                 bool singleCurve = data.parInstrumentSingleCurve;
                 bool recognised = true;
@@ -615,10 +608,10 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                "zero inflation curve "
                                    << indexName << " and instrument type " << instType);
                     QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
-
-                    if (instType == "ZIS") {
+                    string instType3 = instType.substr(0, 3);
+                    if (instType3 == "ZIS") {
                         auto tmp =
-                            makeYoyInflationSwap(simMarket, indexName, term, convention, singleCurve, true,
+                            makeYoyInflationSwap(simMarket, indexName, *term, convention, singleCurve, true,
                                                  parHelperDependencies[key], data.discountCurve, marketConfiguration);
                         auto helper = dynamic_pointer_cast<YearOnYearInflationSwap>(tmp);
                         // set pillar date
@@ -627,9 +620,9 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                         Date latestRelevantDate = std::max(helper->maturityDate(), lastCoupon->fixingDate());
                         instruments.yoyInflationPillars_[indexName].push_back((latestRelevantDate - asof) * Days);
                         parHelpers[key] = tmp;
-                    } else if (instType == "YYS") {
+                    } else if (instType3 == "YYS") {
                         auto tmp =
-                            makeYoyInflationSwap(simMarket, indexName, term, convention, singleCurve, false,
+                            makeYoyInflationSwap(simMarket, indexName, *term, convention, singleCurve, false,
                                                  parHelperDependencies[key], data.discountCurve, marketConfiguration);
                         auto helper = dynamic_pointer_cast<YearOnYearInflationSwap>(tmp);
                         // set pillar date
@@ -690,10 +683,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                        << indexName << " and instrument type " << instType);
                         QuantLib::ext::shared_ptr<Convention> convention = conventions->get(conventionsMap[instType]);
                         Period term = data.shiftExpiries[k];
-                        if (instType == "ZIS") {
+                        string instType3 = instType.substr(0, 3);
+                        if (instType3 == "ZIS") {
                             makeYoYCapFloor(instruments, simMarket, indexName, term, strike, convention, singleCurve,
                                             true, data.discountCurve, key, marketConfiguration);
-                        } else if (instType == "YYS") {
+                        } else if (instType3 == "YYS") {
                             makeYoYCapFloor(instruments, simMarket, indexName, term, strike, convention, singleCurve,
                                             false, data.discountCurve, key, marketConfiguration);
                         } else
@@ -959,8 +953,8 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     QL_REQUIRE(fraConvIdx->tenor().units() == Months,
                "ParSensitivityInstrumentBuilder::makeFRA(): index tenor unit must be Months ("
                    << fraConvIdx->tenor() << ")(" << term << ")(" << indexName << ")(" << name << ")");
-    QL_REQUIRE(term > fraConvIdx->tenor(),
-               "ParSensitivityInstrumentBuilder::makeFRA(): term must be larger than index tenor");
+    QL_REQUIRE(term >= fraConvIdx->tenor(),
+               "ParSensitivityInstrumentBuilder::makeFRA(): term must be larger or equal than index tenor");
     Period startTerm = term - fraConvIdx->tenor(); // the input term refers to the end of the FRA accrual period
     Calendar fraCal = fraConvIdx->fixingCalendar();
     Date asofadj = fraCal.adjust(asof); // same as in FraRateHelper
@@ -1090,6 +1084,87 @@ ParSensitivityInstrumentBuilder::makeOIS(const QuantLib::ext::shared_ptr<Market>
     // set pillar date
     Date latestRelevantDate = helper->maturityDate();
     return std::pair<QuantLib::ext::shared_ptr<Instrument>, Date>(helper, latestRelevantDate);
+}
+
+//! Create IR Future
+std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityInstrumentBuilder::makeIrFuture(
+    const QuantLib::Date& asof, const QuantLib::ext::shared_ptr<ore::data::Market>& market, std::string ccy,
+    std::string indexName, std::string yieldCurveName, std::string equityForecastCurveName,
+    IrFutureExpiryYearMonth term, const QuantLib::ext::shared_ptr<ore::data::Convention>& convention, bool singleCurve,
+    std::set<ore::analytics::RiskFactorKey>& parHelperDependencies, std::set<std::string>& removeTodaysFixingIndices,
+    const std::string& marketConfiguration) const {
+    QuantLib::ext::shared_ptr<FutureConvention> futureConvention =
+        QuantLib::ext::dynamic_pointer_cast<FutureConvention>(convention);
+    Handle<YieldTermStructure> indexTs =
+        Handle<YieldTermStructure>(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.00, Actual365Fixed()));
+    if (market == nullptr) {
+        if (!singleCurve)
+            parHelperDependencies.emplace(RiskFactorKey::KeyType::IndexCurve,
+                                          indexName != "" ? indexName : futureConvention->indexName(), 0);
+    }
+    if (market != nullptr) {
+        if (singleCurve) {
+            if (indexName != "") {
+                indexTs = market->iborIndex(indexName, marketConfiguration).currentLink()->forwardingTermStructure();
+            } else if (yieldCurveName != "") {
+                indexTs = market->yieldCurve(yieldCurveName, marketConfiguration);
+            } else if (equityForecastCurveName != "") {
+                indexTs = market->equityForecastCurve(equityForecastCurveName, marketConfiguration);
+            } else if (ccy != "") {
+                indexTs = market->discountCurve(ccy, marketConfiguration);
+            } else {
+                QL_FAIL("ParSensitivityInstrumentBuilder::makeOIS(): Index curve not identified in "
+                        "ParSensitivityAnalysis::makeOIS");
+            }
+        } else {
+            indexTs =
+                market->iborIndex(indexName != "" ? indexName : futureConvention->indexName(), marketConfiguration)
+                    .currentLink()
+                    ->forwardingTermStructure();
+        }
+    }
+
+    if (futureConvention->isOvernightIndexFuture()) {
+        QuantLib::ext::shared_ptr<IborIndex> index = futureConvention->index();
+
+        QuantLib::ext::shared_ptr<OvernightIndex> overnightIndex =
+            QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(index->clone(indexTs));
+
+        QL_REQUIRE(futureConvention->overnightIndexTenor().has_value(),
+                   "ParSensitivityInstrumentBuilder::makeIrFuture(): Overnight future convention for index "
+                       << index->name() << " does not have an overnight index tenor");
+
+        auto tenor = futureConvention->overnightIndexTenor().value();
+
+        removeTodaysFixingIndices.insert(overnightIndex->name());
+        DLOG("Creating OIS future with index " << overnightIndex->name() << " and term " << term << " using tenor "
+                                               << tenor << " and date generation rule "
+                                               << futureConvention->dateGenerationRule());
+        auto [startDate, endDate] = getOiFutureStartEndDate(
+            term.month(), term.year(), tenor, futureConvention->dateGenerationRule(), futureConvention->calendar());
+        if (endDate < asof) {
+            // TODO :SKIP
+            QL_FAIL("ParSensitivityInstrumentBuilder::makeIrFuture(): OIS Future with expiry "
+                    << term << " has already expired (expiry date: " << endDate << ", asof: " << asof << ")");
+        }
+        DLOG("Creating OIS future with start date " << startDate << " and end date " << endDate);
+        auto future = ext::make_shared<OvernightIndexFuture>(overnightIndex, startDate, endDate, Handle<Quote>(),
+                                                             futureConvention->overnightIndexFutureNettingType());
+        return {future, future->maturityDate()};
+    } else {
+
+        auto index = futureConvention->index()->clone(indexTs);
+        Date immDate = getMmFutureExpiryDate(term.month(), term.year(), futureConvention->dateGenerationRule());
+
+        if (immDate < asof) {
+            // TODO :SKIP
+            QL_FAIL("ParSensitivityInstrumentBuilder::makeIrFuture(): OIS Future with expiry "
+                    << term << " has already expired (expiry date: " << immDate << ", asof: " << asof << ")");
+        }
+        auto helper = QuantLib::ext::make_shared<MoneyMarketFuture>(index, immDate, Handle<Quote>());
+
+        return {helper, helper->maturityDate()};
+    }
 }
 
 std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityInstrumentBuilder::makeTenorBasisSwap(
@@ -1527,7 +1602,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 conv->paymentLag(), conv->flatPaymentLag(), conv->includeSpread(), conv->lookback(), conv->fixingDays(),
                 conv->rateCutoff(), conv->isAveraged(), conv->flatIncludeSpread(), conv->flatLookback(),
                 conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates,
-                true);                                                       // fair spread leg is foreign
+                true, conv->observationShift(), conv->flatObservationShift()); // fair spread leg is foreign
         } else if (conv->isResettable() && !conv->flatIndexIsResettable()) { // i.e. spread index leg is resettable
             DLOG("create resettable xccy par instrument (2), convention " << conv->id());
             helper = QuantLib::ext::make_shared<CrossCcyBasisMtMResetSwap>(
@@ -1537,7 +1612,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 conv->flatPaymentLag(), conv->paymentLag(), conv->flatIncludeSpread(), conv->flatLookback(),
                 conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), conv->includeSpread(),
                 conv->lookback(), conv->fixingDays(), conv->rateCutoff(), conv->isAveraged(), telescopicValueDates,
-                false); // fair spread leg is domestic
+                false, conv->flatObservationShift(), conv->observationShift()); // fair spread leg is domestic
         } else {        // not resettable
             DLOG("create non-resettable xccy par instrument (3), convention " << conv->id());
             helper = QuantLib::ext::make_shared<CrossCcyBasisSwap>(
@@ -1545,7 +1620,8 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 notional, currency, schedule, *index, 0.0, 1.0,                 // flat index leg
                 conv->paymentLag(), conv->flatPaymentLag(), conv->includeSpread(), conv->lookback(), conv->fixingDays(),
                 conv->rateCutoff(), conv->isAveraged(), conv->flatIncludeSpread(), conv->flatLookback(),
-                conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates);
+                conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates,
+                conv->observationShift(), conv->flatObservationShift());
         }
     } else { // base ccy index is flat index
         if (conv->isResettable() && conv->flatIndexIsResettable()) {
@@ -1557,7 +1633,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 conv->paymentLag(), conv->flatPaymentLag(), conv->includeSpread(), conv->lookback(), conv->fixingDays(),
                 conv->rateCutoff(), conv->isAveraged(), conv->flatIncludeSpread(), conv->flatLookback(),
                 conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates,
-                true); // fair spread leg is foreign
+                true, conv->observationShift(), conv->flatObservationShift()); // fair spread leg is foreign
         } else if (conv->isResettable() && !conv->flatIndexIsResettable()) {
             DLOG("create resettable xccy par instrument (5), convention " << conv->id());
             // second leg is resettable, so the second leg is the non-base non-flat spread leg
@@ -1568,7 +1644,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 conv->flatPaymentLag(), conv->paymentLag(), conv->flatIncludeSpread(), conv->flatLookback(),
                 conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), conv->includeSpread(),
                 conv->lookback(), conv->fixingDays(), conv->rateCutoff(), conv->isAveraged(), telescopicValueDates,
-                false); // fair spread leg is domestic
+                false, conv->flatObservationShift(), conv->observationShift()); // fair spread leg is domestic
         } else {        // not resettable
             DLOG("create non-resettable xccy par instrument (6), convention " << conv->id());
             helper = QuantLib::ext::make_shared<CrossCcyBasisSwap>(
@@ -1576,7 +1652,8 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                 baseNotional, baseCurrency, baseSchedule, *baseIndex, 0.0, 1.0, // flat index leg
                 conv->paymentLag(), conv->flatPaymentLag(), conv->includeSpread(), conv->lookback(), conv->fixingDays(),
                 conv->rateCutoff(), conv->isAveraged(), conv->flatIncludeSpread(), conv->flatLookback(),
-                conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates);
+                conv->flatFixingDays(), conv->flatRateCutoff(), conv->flatIsAveraged(), telescopicValueDates,
+                conv->observationShift(), conv->flatObservationShift());
         }
     }
 
@@ -1830,11 +1907,9 @@ QuantLib::ext::shared_ptr<Instrument> ParSensitivityInstrumentBuilder::makeYoyIn
             discountCurve = market->discountCurve(ccy, marketConfiguration);
         }
     }
-    QL_DEPRECATED_DISABLE_WARNING
     QuantLib::ext::shared_ptr<YearOnYearInflationSwap> helper(new YearOnYearInflationSwap(
         YearOnYearInflationSwap::Payer, 1.0, fixSchedule, 0.0, conv->dayCounter(), yoySchedule, index,
-        conv->observationLag(), 0.0, conv->dayCounter(), conv->infCalendar()));
-    QL_DEPRECATED_ENABLE_WARNING
+        conv->observationLag(), QuantLib::CPI::AsIndex, 0.0, conv->dayCounter(), conv->infCalendar()));
     QuantLib::ext::shared_ptr<InflationCouponPricer> yoyCpnPricer =
         QuantLib::ext::make_shared<YoYInflationCouponPricer>(discountCurve);
     for (auto& c : helper->yoyLeg()) {
@@ -1911,12 +1986,11 @@ void ParSensitivityInstrumentBuilder::makeYoYCapFloor(ParSensitivityInstrumentBu
     }
 
     // build the leg data and instrument
-    QL_DEPRECATED_DISABLE_WARNING
-    Leg yoyLeg = yoyInflationLeg(yoySchedule, yoySchedule.calendar(), index, conv->observationLag())
-                     .withNotionals(1.0)
-                     .withPaymentDayCounter(conv->dayCounter())
-                     .withRateCurve(discountCurve);
-    QL_DEPRECATED_ENABLE_WARNING
+    Leg yoyLeg =
+        yoyInflationLeg(yoySchedule, yoySchedule.calendar(), index, conv->observationLag(), QuantLib::CPI::AsIndex)
+            .withNotionals(1.0)
+            .withPaymentDayCounter(conv->dayCounter())
+            .withRateCurve(discountCurve);
     if (market == nullptr)
         return;
 

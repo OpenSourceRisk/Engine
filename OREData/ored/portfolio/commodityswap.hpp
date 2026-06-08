@@ -43,7 +43,7 @@ public:
         : Trade("CommoditySwap", env), legData_(legs) {}
 
     void build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>&) override;
-    QuantLib::Real notional() const override;
+    QuantLib::Real notional(NotionalType type = NotionalType::Default) const override;
 
     //! Add underlying Commodity names
     std::map<ore::data::AssetClass, std::set<std::string>>
@@ -60,7 +60,7 @@ public:
     virtual ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
     //@}
 
-    const std::map<std::string,boost::any>& additionalData() const override;
+    const std::map<std::string,QuantLib::ext::any>& additionalData() const override;
 
 private:
     QuantLib::ext::shared_ptr<ore::data::LegData> createLegData() const { return QuantLib::ext::make_shared<ore::data::LegData>(); }
@@ -81,6 +81,7 @@ private:
                                            const std::string& configuration);
 
     std::vector<ore::data::LegData> legData_;
+    bool isXCCY_ = false;
     bool roundNettedFloatingLegs_ = false;
     QuantLib::Natural nettingPrecision_ = QuantLib::Null<QuantLib::Natural>();
 
@@ -88,8 +89,9 @@ private:
     std::vector<QuantLib::Leg> originalLegsBeforeNetting_;
     std::vector<bool> originalLegPayersBeforeNetting_;
     std::vector<std::string> originalLegCurrenciesBeforeNetting_;
-    QuantLib::Size nettedLegId_ = QuantLib::Null<QuantLib::Size>();
+    std::set<QuantLib::Size> nettedLegIds_;
     std::set<QuantLib::Size> fixedLegIds_, floatingLegIds_;
+    std::map<QuantLib::Size, QuantLib::Size> fixedLegIdxAfterNetting_;
 };
 
 } // namespace data

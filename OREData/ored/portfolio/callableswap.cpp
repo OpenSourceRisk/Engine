@@ -66,7 +66,7 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     requiredFixings_.addData(swap_.requiredFixings());
 }
 
-const std::map<std::string, boost::any>& CallableSwap::additionalData() const { return swap_.additionalData(); }
+const std::map<std::string, QuantLib::ext::any>& CallableSwap::additionalData() const { return swap_.additionalData(); }
 
 void CallableSwap::fromXML(XMLNode* node) {
     Trade::fromXML(node);
@@ -99,9 +99,7 @@ XMLNode* CallableSwap::toXML(XMLDocument& doc) const {
     XMLUtils::appendNode(node, swapNode);
 
     for (Size i = 0; i < swap_.legData().size(); i++) {
-        // poor const correctness in ORE, so we copy...
-        LegData ld = swap_.legData()[i];
-        XMLUtils::appendNode(swapNode, ld.toXML(doc));
+        XMLUtils::appendNode(swapNode, swap_.legData()[i].toXML(doc));
     }
 
     // same as above...

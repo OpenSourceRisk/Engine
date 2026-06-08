@@ -1,4 +1,3 @@
-
 """
  Copyright (C) 2019 Quaternion Risk Management Ltd
  All rights reserved.
@@ -51,6 +50,26 @@ class LoaderTest:
                 })
         self.marketdata = marketdata
         self.fixingdata = fixingdata
+
+    def _build_wildcard_pattern(self):
+        """Return a prefix wildcard pattern and its expected matches."""
+        pattern_groups = {}
+
+        for data in self.marketdata:
+            name = data['Name']
+            slash_pos = name.rfind('/')
+            if slash_pos > 0:
+                pattern = name[:slash_pos + 1] + '*'
+            else:
+                prefix_len = max(1, len(name) // 2)
+                pattern = name[:prefix_len] + '*'
+
+            pattern_groups.setdefault(pattern, set()).add(name)
+
+        pattern, expected_names = max(
+            pattern_groups.items(), key=lambda item: (len(item[1]), item[0])
+        )
+        return pattern, expected_names
                 
     def testSimpleInspectors(self):
         """ Test Loader simple inspectors. """
@@ -93,13 +112,36 @@ class LoaderTest:
 #            self.assertEqual(self.fixingdata_loader[i].name, self.fixingdata[i]['Name'])
 #            self.assertAlmostEqual(self.fixingdata_loader[i].fixing, self.fixingdata[i]['Value'])
 
+    def testWildcardLookup(self):
+        """Test wildcard construction and loader pattern helpers."""
+        pattern, expected_names = self._build_wildcard_pattern()
+
+        wildcard = Wildcard(pattern)
+        self.assertEqual(wildcard.pattern(), pattern)
+        self.assertTrue(wildcard.hasWildcard())
+        self.assertTrue(wildcard.isPrefix())
+        self.assertTrue(wildcard.usePrefixes())
+        self.assertFalse(wildcard.aggressivePrefixes())
+
+        for name in expected_names:
+            self.assertTrue(wildcard.matches(name))
+
+        direct_quotes = self.loader.get(wildcard, self.asofDate)
+        direct_names = {quote.name() for quote in direct_quotes}
+        self.assertEqual(direct_names, expected_names)
+
+        helper_quotes = self.loader.getByPattern(pattern, self.asofDate)
+        helper_names = {quote.name() for quote in helper_quotes}
+        self.assertEqual(helper_names, expected_names)
+
 
 class CSVLoaderTest(LoaderTest, unittest.TestCase):
 
     def setUp(self):
         """ Set-up CSV Loader """
         super(CSVLoaderTest, self).setUp()
-        self.loader = CSVLoader(self.marketfile, self.fixingfile, True)
+        self.loader = CSVLoader(True)
+        self.loader.fromFiles(self.marketfile, self.fixingfile)
         self.marketdata_loader = self.loader.loadQuotes(self.asofDate)
         self.fixingdata_loader = self.loader.loadFixings()
 
@@ -137,12 +179,67 @@ class InMemoryLoaderTest(LoaderTest, unittest.TestCase):
 
 
         
+class CompositeAndClonedLoaderTest(unittest.TestCase):
+    """Validate CompositeLoader and ClonedLoader bindings (ACADIAQPR-14132)."""
+
+    def _make_loader(self, quotes):
+        """Create an InMemoryLoader populated with a dict of {name: value} quotes."""
+        loader = InMemoryLoader()
+        asof = Date(5, February, 2016)
+        for name, value in quotes.items():
+            loader.add(asof, name, value)
+        return loader, asof
+
+    def test_composite_loader_merges_two_in_memory_loaders(self):
+        loader_a, asof = self._make_loader({"FX/RATE/EUR/USD": 1.10})
+        loader_b, _ = self._make_loader({"FX/RATE/GBP/USD": 1.25})
+
+        composite = CompositeLoader(loader_a, loader_b)
+        self.assertTrue(composite.has("FX/RATE/EUR/USD", asof))
+        self.assertTrue(composite.has("FX/RATE/GBP/USD", asof))
+
+        eur_quote = composite.get("FX/RATE/EUR/USD", asof)
+        self.assertAlmostEqual(eur_quote.quote().value(), 1.10)
+
+        gbp_quote = composite.get("FX/RATE/GBP/USD", asof)
+        self.assertAlmostEqual(gbp_quote.quote().value(), 1.25)
+
+    def test_composite_loader_loadquotes_returns_combined(self):
+        loader_a, asof = self._make_loader({"FX/RATE/USD/EUR": 0.91})
+        loader_b, _ = self._make_loader({"FX/RATE/GBP/USD": 1.25})
+
+        composite = CompositeLoader(loader_a, loader_b)
+        all_quotes = composite.loadQuotes(asof)
+        names = {q.name() for q in all_quotes}
+        self.assertIn("FX/RATE/USD/EUR", names)
+        self.assertIn("FX/RATE/GBP/USD", names)
+
+    def test_cloned_loader_snapshots_in_memory_loader(self):
+        loader, asof = self._make_loader({"FX/RATE/USD/JPY": 110.0})
+        cloned = ClonedLoader(asof, loader)
+
+        self.assertTrue(cloned.has("FX/RATE/USD/JPY", asof))
+        jpy_quote = cloned.get("FX/RATE/USD/JPY", asof)
+        self.assertAlmostEqual(jpy_quote.quote().value(), 110.0)
+
+    def test_cloned_loader_is_snapshot_of_original(self):
+        """Changes to source loader after cloning do not affect the clone."""
+        loader, asof = self._make_loader({"FX/RATE/USD/CHF": 0.90})
+        cloned = ClonedLoader(asof, loader)
+
+        loader.add(asof, "FX/RATE/EUR/CHF", 0.95)
+
+        self.assertTrue(cloned.has("FX/RATE/USD/CHF", asof))
+        self.assertFalse(cloned.has("FX/RATE/EUR/CHF", asof))
+
+
 if __name__ == '__main__':
     import ORE
     print('testing ORE ' + ORE.__version__)
     suite = unittest.TestSuite()
     suite.addTest(unittest.makeSuite(CSVLoaderTest,'test'))
     suite.addTest(unittest.makeSuite(InMemoryLoaderTest,'test'))
+    suite.addTest(unittest.makeSuite(CompositeAndClonedLoaderTest,'test'))
     unittest.TextTestRunner(verbosity=2).run(suite)
     unittest.main()
 
