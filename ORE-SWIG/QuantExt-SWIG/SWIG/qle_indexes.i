@@ -31,6 +31,20 @@
 %include inflation.i
 
 %{
+#include <qle/math/compiledformula.hpp>
+#include <qle/indexes/formulabasedindex.hpp>
+
+namespace QuantExt {
+    CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
+    CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
+    CompiledFormula pow(CompiledFormula x, const CompiledFormula& y);
+    CompiledFormula gtZero(CompiledFormula x);
+    CompiledFormula geqZero(CompiledFormula x);
+    CompiledFormula abs(CompiledFormula x);
+    CompiledFormula exp(CompiledFormula x);
+    CompiledFormula log(CompiledFormula x);
+}
+
 using QuantExt::BEHICP;
 using QuantExt::BondIndex;
 using QuantExt::BondFuturesIndex;
@@ -46,6 +60,8 @@ using QuantExt::CommodityIndex;
 using QuantExt::CommoditySpotIndex;
 using QuantExt::CommodityFuturesIndex;
 using QuantLib::ZeroInflationIndex;
+using QuantExt::CompiledFormula;
+using QuantExt::FormulaBasedIndex;
 %}
 
 %shared_ptr(BEHICP)
@@ -431,5 +447,70 @@ qle_export_overnight_instance(THBThor);
 qle_export_termrate_instance(SofrTerm);
 qle_export_termrate_instance(SoniaTerm);
 qle_export_termrate_instance(TonarTerm);
+
+// Vector of InterestRateIndex for FormulaBasedIndex
+#if defined(SWIGPYTHON)
+%template(InterestRateIndexVector) std::vector<ext::shared_ptr<InterestRateIndex>>;
+#endif
+
+// CompiledFormula - helper class representing a formula with variables
+namespace QuantExt {
+class CompiledFormula {
+public:
+    CompiledFormula();
+    CompiledFormula(Real x);
+    CompiledFormula(Size v);
+
+    %extend {
+        static QuantExt::CompiledFormula Variable(QuantLib::Size v) {
+            return QuantExt::CompiledFormula(v);
+        }
+        static QuantExt::CompiledFormula Constant(QuantLib::Real x) {
+            return QuantExt::CompiledFormula(x);
+        }
+
+        CompiledFormula __add__(const CompiledFormula& other) {
+            return *self + other;
+        }
+        CompiledFormula __sub__(const CompiledFormula& other) {
+            return *self - other;
+        }
+        CompiledFormula __mul__(const CompiledFormula& other) {
+            return *self * other;
+        }
+        CompiledFormula __truediv__(const CompiledFormula& other) {
+            return *self / other;
+        }
+        CompiledFormula __neg__() {
+            return -(*self);
+        }
+    }
+};
+
+CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
+CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
+CompiledFormula pow(CompiledFormula x, const CompiledFormula& y);
+CompiledFormula gtZero(CompiledFormula x);
+CompiledFormula geqZero(CompiledFormula x);
+CompiledFormula abs(CompiledFormula x);
+CompiledFormula exp(CompiledFormula x);
+CompiledFormula log(CompiledFormula x);
+
+} // namespace QuantExt
+
+// FormulaBasedIndex - floating rate index based on arithmetic formula
+%shared_ptr(QuantExt::FormulaBasedIndex)
+namespace QuantExt {
+class FormulaBasedIndex : public InterestRateIndex {
+public:
+    FormulaBasedIndex(const std::string& familyName,
+                     const std::vector<ext::shared_ptr<InterestRateIndex>>& indices,
+                     const CompiledFormula& formula,
+                     const Calendar& fixingCalendar);
+    
+    const std::vector<ext::shared_ptr<InterestRateIndex>>& indices() const;
+    const CompiledFormula& formula() const;
+};
+} // namespace QuantExt
 
 #endif
