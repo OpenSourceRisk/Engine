@@ -489,8 +489,15 @@ public:
 };
 
 
-// CompiledFormula free functions - expose them without renaming
-// They can coexist with Python's built-ins when called on CompiledFormula arguments
+// CompiledFormula free functions.
+// abs/max/min/pow shadow Python built-ins so are renamed to internal names here;
+// Python dispatch wrappers defined below restore the expected API and fall back
+// to the Python built-in when arguments are not CompiledFormula.
+%rename(_cf_abs) abs(CompiledFormula);
+%rename(_cf_max) max(CompiledFormula, const CompiledFormula&);
+%rename(_cf_min) min(CompiledFormula, const CompiledFormula&);
+%rename(_cf_pow) pow(CompiledFormula, const CompiledFormula&);
+
 CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
 CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
 CompiledFormula pow(CompiledFormula x, const CompiledFormula& y);
@@ -501,6 +508,39 @@ CompiledFormula exp(CompiledFormula x);
 CompiledFormula log(CompiledFormula x);
 
 } // namespace QuantExt
+
+// Python dispatch wrappers for CompiledFormula free functions that shadow built-ins.
+// When arguments include a CompiledFormula the C++ overload is called; otherwise the
+// call falls through to the Python built-in so existing code is unaffected.
+#if defined(SWIGPYTHON)
+%pythoncode %{
+import builtins as _cf_builtins
+
+def abs(x):
+    """abs(CompiledFormula x) -> CompiledFormula, or built-in abs() for other types."""
+    if isinstance(x, CompiledFormula):
+        return _cf_abs(x)
+    return _cf_builtins.abs(x)
+
+def max(*args, **kwargs):
+    """max(CompiledFormula x, CompiledFormula y) -> CompiledFormula, or built-in max()."""
+    if not kwargs and args and any(isinstance(a, CompiledFormula) for a in args):
+        return _cf_max(*args)
+    return _cf_builtins.max(*args, **kwargs)
+
+def min(*args, **kwargs):
+    """min(CompiledFormula x, CompiledFormula y) -> CompiledFormula, or built-in min()."""
+    if not kwargs and args and any(isinstance(a, CompiledFormula) for a in args):
+        return _cf_min(*args)
+    return _cf_builtins.min(*args, **kwargs)
+
+def pow(*args, **kwargs):
+    """pow(CompiledFormula x, CompiledFormula y) -> CompiledFormula, or built-in pow()."""
+    if not kwargs and args and any(isinstance(a, CompiledFormula) for a in args):
+        return _cf_pow(*args)
+    return _cf_builtins.pow(*args, **kwargs)
+%}
+#endif
 
 // FormulaBasedIndex - floating rate index based on arithmetic formula
 %shared_ptr(QuantExt::FormulaBasedIndex)
