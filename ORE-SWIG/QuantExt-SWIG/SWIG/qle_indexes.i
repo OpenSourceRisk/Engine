@@ -454,6 +454,7 @@ qle_export_termrate_instance(TonarTerm);
 #endif
 
 // CompiledFormula - helper class representing a formula with variables
+%shared_ptr(QuantExt::CompiledFormula)
 namespace QuantExt {
 class CompiledFormula {
 public:
@@ -486,6 +487,16 @@ public:
         }
     }
 };
+
+// Rename free functions to avoid overriding Python built-ins
+%rename(compiledFormulaMax) max(CompiledFormula, const CompiledFormula&);
+%rename(compiledFormulaMin) min(CompiledFormula, const CompiledFormula&);
+%rename(compiledFormulaPow) pow(CompiledFormula, const CompiledFormula&);
+%rename(compiledFormulaGtZero) gtZero(CompiledFormula);
+%rename(compiledFormulaGeqZero) geqZero(CompiledFormula);
+%rename(compiledFormulaAbs) abs(CompiledFormula);
+%rename(compiledFormulaExp) exp(CompiledFormula);
+%rename(compiledFormulaLog) log(CompiledFormula);
 
 CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
 CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
