@@ -488,16 +488,9 @@ public:
     }
 };
 
-// Rename free functions to avoid overriding Python built-ins
-%rename(compiledFormulaMax) max(CompiledFormula, const CompiledFormula&);
-%rename(compiledFormulaMin) min(CompiledFormula, const CompiledFormula&);
-%rename(compiledFormulaPow) pow(CompiledFormula, const CompiledFormula&);
-%rename(compiledFormulaGtZero) gtZero(CompiledFormula);
-%rename(compiledFormulaGeqZero) geqZero(CompiledFormula);
-%rename(compiledFormulaAbs) abs(CompiledFormula);
-%rename(compiledFormulaExp) exp(CompiledFormula);
-%rename(compiledFormulaLog) log(CompiledFormula);
 
+// CompiledFormula free functions - expose them without renaming
+// They can coexist with Python's built-ins when called on CompiledFormula arguments
 CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
 CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
 CompiledFormula pow(CompiledFormula x, const CompiledFormula& y);
