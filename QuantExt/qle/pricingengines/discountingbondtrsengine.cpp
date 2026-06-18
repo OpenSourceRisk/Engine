@@ -177,6 +177,49 @@ void DiscountingBondTRSEngine::calculate() const {
         }
     }
 
+    //possibly going through the additional cashflow leg and amend return leg results if needed
+
+    for (auto const& l : arguments_.additionalCashFlowLeg) {
+        for (auto const& c : l) {
+            if (c->hasOccurred(today))
+                continue;
+
+            // the funding leg payments terminate when the underlying bond defaults
+
+            Real S = 1.0;
+
+            if (survivalWeightedFundingReturnCashflows_) {
+                S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
+                                                              discountCurve_->timeFromReference(c->date()))
+                                                        : 1.0) *
+                    bondDefaultCurve->survivalProbability(c->date());
+            }
+
+            returnLeg += c->amount() * discountCurve_->discount(c->date()) * S;
+
+            cfResults.emplace_back();
+            cfResults.back().amount = mult * c->amount();
+            cfResults.back().payDate = c->date();
+            cfResults.back().discountFactor = discountCurve_->discount(c->date()) * S;
+            cfResults.back().currency = ccyStr(arguments_.additionalCFCurrency);
+            cfResults.back().legNumber = fundingLegNo;
+            cfResults.back().type = "AdditionalCashFlow";
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
+                cfResults.back().rate = cpn->rate();
+                cfResults.back().accrualPeriod = cpn->accrualPeriod();
+                cfResults.back().accrualStartDate = cpn->accrualStartDate();
+                cfResults.back().accrualEndDate = cpn->accrualEndDate();
+                cfResults.back().accruedAmount = cpn->accruedAmount(today);
+                cfResults.back().notional = cpn->nominal();
+            }
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(c)) {
+                cfResults.back().fixingDate = cpn->fixingDate();
+                cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
+            }
+        }
+        ++fundingLegNo;
+    }
+
     // 5 handle bond cashflows (leg #1)
 
     QuantLib::ext::shared_ptr<Bond> bd = arguments_.bondIndex->bond();
