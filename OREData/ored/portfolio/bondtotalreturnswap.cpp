@@ -249,12 +249,19 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
                             parseCalendar(fundingLegData_.paymentCalendar()));
     }
 
+    // build (possibly) additional cash flow leg
+    // if (additionalCashflowLegData_) {
+    Leg additionalCashFlowLeg =
+        legBuilder->buildLeg(additionalCashflowLegData_, engineFactoryOverride, requiredFixings_, configuration);
+
     QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
                "funding leg and total return lag are both rec or both pay");
     auto bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
+        std::vector<QuantLib::Leg>{additionalCashFlowLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
-        parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
+        parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), 
+        parseCurrency(additionalCashflowLegData_.currency()), applyFxIndexFixingDays_,
         payLagPeriod, paymentCalendar);
 
     QuantLib::ext::shared_ptr<BondTRSEngineBuilder> trsBondBuilder =
@@ -360,6 +367,13 @@ void BondTRS::fromXML(XMLNode* node) {
     XMLNode* fLegNode = XMLUtils::getChildNode(bondTRSFundingNode, "LegData");
     fundingLegData_ = LegData();
     fundingLegData_.fromXML(fLegNode);
+
+    XMLNode* bondTRSAdditionalCashFlowNode = XMLUtils::getChildNode(bondTRSNode, "AdditionalCashflowData");
+    if (bondTRSAdditionalCashFlowNode) {
+        XMLNode* acfLegNode = XMLUtils::getChildNode(bondTRSAdditionalCashFlowNode, "LegData");
+        additionalCashflowLegData_ = LegData();
+        additionalCashflowLegData_.fromXML(acfLegNode);
+    }
 }
 
 XMLNode* BondTRS::toXML(XMLDocument& doc) const {

@@ -25,15 +25,20 @@
 namespace QuantExt {
 
 BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex, const Real bondNotional,
-                 const Real initialPrice, const std::vector<QuantLib::Leg>& fundingLeg, const bool payTotalReturnLeg,
+                 const Real initialPrice, const std::vector<QuantLib::Leg>& fundingLeg,
+                 const std::vector<QuantLib::Leg>& additionalCashFlowLeg, const bool payTotalReturnLeg,
                  const std::vector<Date>& valuationDates, const std::vector<Date>& paymentDates,
                  const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool payBondCashFlowsImmediately,
-                 const Currency& fundingCurrency, const Currency& bondCurrency, const bool applyFXIndexFixingDays,
+                 const Currency& fundingCurrency, const Currency& bondCurrency, const Currency& additionalCFCurrency,
+                 const bool applyFXIndexFixingDays,
                  const Period& payLagPeriod, const Calendar& paymentCalendar)
     : bondIndex_(bondIndex), bondNotional_(bondNotional), initialPrice_(initialPrice), fundingLeg_(fundingLeg),
+      additionalCashFlowLeg_(additionalCashFlowLeg),
       payTotalReturnLeg_(payTotalReturnLeg), fxIndex_(fxIndex),
       payBondCashFlowsImmediately_(payBondCashFlowsImmediately), fundingCurrency_(fundingCurrency),
-      bondCurrency_(bondCurrency), applyFXIndexFixingDays_(applyFXIndexFixingDays), payLagPeriod_(payLagPeriod),
+      bondCurrency_(bondCurrency), additionalCFCurrency_(additionalCFCurrency),
+      applyFXIndexFixingDays_(applyFXIndexFixingDays),
+      payLagPeriod_(payLagPeriod),
       paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates) {
 
     QL_REQUIRE(bondIndex, "BondTRS: no bond index given");
@@ -75,11 +80,13 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->fxIndex = fxIndex_;
     arguments->bondNotional = bondNotional_;
     arguments->fundingLeg = fundingLeg_;
+    arguments->additionalCashFlowLeg = additionalCashFlowLeg_;
     arguments->returnLeg = returnLeg_;
     arguments->payTotalReturnLeg = payTotalReturnLeg_;
     arguments->payBondCashFlowsImmediately = payBondCashFlowsImmediately_;
     arguments->fundingCurrency = fundingCurrency_;
     arguments->bondCurrency = bondCurrency_;
+    arguments->additionalCFCurrency = additionalCFCurrency_;
     arguments->payLagPeriod = payLagPeriod_;
     arguments->paymentCalendar = paymentCalendar_;
     arguments->valuationDates = valuationDates_;
