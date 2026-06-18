@@ -33,7 +33,13 @@
 
 namespace QuantExt {
 using namespace QuantLib;
-
+// declaration of additional cash flow input struct, which is used to pass additional cash flow leg and its currency to
+// the bond TRS engine if needed
+struct additionalCashFlowInput {
+    std::vector<Leg> additionalCashFlowLeg;
+    Currency additionalCFCurrency = Currency();
+    additionalCashFlowInput() = default;
+};
 //! Bond TRS class
 class BondTRS : public Instrument {
 public:
@@ -42,14 +48,15 @@ public:
     using results = BondTRS::results;
     //! Constructor
     BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex, const Real bondNotional,
-            const Real initialPrice, const std::vector<Leg>& fundingLeg, const std::vector<Leg>& additionalCashFlowLeg,
+            const Real initialPrice, const std::vector<Leg>& fundingLeg,
             const bool payTotalReturnLeg,
             const std::vector<Date>& valuationDates, const std::vector<Date>& paymentDates,
             const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
             bool payBondCashFlowsImmediately = false, const Currency& fundingCurrency = Currency(),
-            const Currency& bondCurrency = Currency(), const Currency& additionalCFCurrency = Currency(),
+            const Currency& bondCurrency = Currency(),
             const bool applyFXIndexFixingDays = false,
-            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly());
+            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly(),
+            std::optional<additionalCashFlowInput> additional = std::nullopt);
 
     //! \name Instrument interface
     //@{
@@ -79,12 +86,12 @@ private:
     Real bondNotional_;
     Real initialPrice_;
     std::vector<Leg> fundingLeg_;
-    std::vector<Leg> additionalCashFlowLeg_;
+    std::optional<std::vector<Leg>> additionalCashFlowLeg_;
     bool payTotalReturnLeg_;
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex_;
     bool payBondCashFlowsImmediately_;
     Currency fundingCurrency_, bondCurrency_;
-    Currency additionalCFCurrency_;
+    std::optional<Currency> additionalCFCurrency_;
     bool applyFXIndexFixingDays_ = false;
     Period payLagPeriod_;
     Calendar paymentCalendar_;
@@ -102,12 +109,12 @@ public:
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
     Real bondNotional;
     std::vector<Leg> fundingLeg;
-    std::vector<Leg> additionalCashFlowLeg;
+    std::optional<std::vector<Leg>> additionalCashFlowLeg;
     Leg returnLeg;
     bool payTotalReturnLeg;
     bool payBondCashFlowsImmediately;
     Currency fundingCurrency, bondCurrency;
-    Currency additionalCFCurrency;
+    std::optional<Currency> additionalCFCurrency;
     Period payLagPeriod;
     Calendar paymentCalendar;
     void validate() const override {}
