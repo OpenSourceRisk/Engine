@@ -50,9 +50,12 @@ public:
 private:
     Real calculateBondNpv(const Date& npvDate, const Date& start, const Date& end,
                           const Handle<YieldTermStructure>& discountCurve) const;
+    Real getFxAdditionalCFConversionRate(const Date& date, const Currency& source, const Currency& target,
+                                                   const bool enforceProjection) const;
 
     const Handle<YieldTermStructure> discountCurve_;
     bool treatSecuritySpreadAsCreditSpread_;
     bool survivalWeightedFundingReturnCashflows_;
+    
 };
 } // namespace QuantExt

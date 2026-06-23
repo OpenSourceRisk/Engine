@@ -38,6 +38,7 @@ using namespace QuantLib;
 struct additionalCashFlowInput {
     std::vector<Leg> additionalCashFlowLeg;
     Currency additionalCFCurrency = Currency();
+    QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndexAdditionalCashflows;
     additionalCashFlowInput() = default;
 };
 //! Bond TRS class
@@ -100,6 +101,7 @@ private:
     Period paymentLag_;
     //
     Leg returnLeg_;
+    std::optional<QuantLib::ext::shared_ptr<QuantExt::FxIndex>> fxIndexAdditionalCashflows_;
 };
 
 //! \ingroup instruments
@@ -121,6 +123,7 @@ public:
     std::vector<Date> paymentDates;
     std::vector<Date> valuationDates;
     Period paymentLag;
+    std::optional<QuantLib::ext::shared_ptr<QuantExt::FxIndex>> fxIndexAdditionalCashflows;
 };
 
 } // namespace QuantExt
