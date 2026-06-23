@@ -66,6 +66,11 @@ public:
     const std::string& paymentCalendar() const { return paymentCalendar_; }
     const std::vector<std::string>& paymentDates() { return paymentDates_; }
 
+    QuantLib::ext::shared_ptr<QuantExt::FxIndex> getFxIndex(const QuantLib::ext::shared_ptr<Market> market, const std::string& configuration,
+               const std::string& domestic, const std::string& foreign,
+               std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>>& fxIndices,
+               std::set<std::string>& missingFxIndexPairs) const;
+
 private:
     // underlying bond data
     BondData originalBondData_, bondData_;
@@ -89,6 +94,7 @@ private:
     // optional fx terms for composite bond trs
     string fxIndex_ = "";
     bool applyFxIndexFixingDays_ = false;
+
 };
 } // namespace data
 } // namespace ore
