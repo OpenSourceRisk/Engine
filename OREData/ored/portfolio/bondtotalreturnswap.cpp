@@ -435,6 +435,7 @@ void BondTRS::fromXML(XMLNode* node) {
     XMLNode* bondTRSAdditionalCashFlowNode = XMLUtils::getChildNode(bondTRSNode, "AdditionalCashflowData");
     additionalCashflowLegData_ = LegData();
     if (bondTRSAdditionalCashFlowNode) {
+        hasAdditionalCashflowData_ = true;
         XMLNode* acfLegNode = XMLUtils::getChildNode(bondTRSAdditionalCashFlowNode, "LegData");
         additionalCashflowLegData_.fromXML(acfLegNode);
     }
@@ -489,6 +490,13 @@ XMLNode* BondTRS::toXML(XMLDocument& doc) const {
     XMLNode* fundingDataNode = doc.allocNode("FundingData");
     XMLUtils::appendNode(bondTRSNode, fundingDataNode);
     XMLUtils::appendNode(fundingDataNode, fundingLegData_.toXML(doc));
+
+    if (hasAdditionalCashflowData_) {
+        XMLNode* additionalCFDataNode = doc.allocNode("AdditionalCashflowData");
+        XMLUtils::appendNode(bondTRSNode, additionalCFDataNode);
+        XMLUtils::appendNode(additionalCFDataNode, additionalCashflowLegData_.toXML(doc));
+    }
+    
     return node;
 }
 

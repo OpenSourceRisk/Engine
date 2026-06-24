@@ -81,6 +81,7 @@ private:
     ScheduleData scheduleData_;
     LegData fundingLegData_;
     LegData additionalCashflowLegData_;
+    bool hasAdditionalCashflowData_ = false;
     bool payTotalReturnLeg_ = false;
     Real initialPrice_ = Null<Real>();
     bool useDirtyPrices_ = true;
