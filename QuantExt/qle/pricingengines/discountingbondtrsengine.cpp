@@ -52,43 +52,6 @@ DiscountingBondTRSEngine::DiscountingBondTRSEngine(const Handle<YieldTermStructu
     registerWith(discountCurve_);
 }
 
-namespace {
-Real getFxIndexFixing(const QuantLib::ext::shared_ptr<FxIndex>& fx, const Currency& source, const Date& d,
-                      const bool enforceProjection) {
-    bool invert = fx->targetCurrency() == source;
-    Real res;
-    if (enforceProjection) {
-        res = fx->forecastFixing(0.0);
-    } else {
-        Date adjustedDate = fx->fixingCalendar().adjust(d, Preceding);
-        res = fx->fixing(adjustedDate, false);
-    }
-    return invert ? 1.0 / res : res;
-}
-} // namespace
-// get the fx conversion rate for additional cashflows, if any, at a given date
-Real DiscountingBondTRSEngine::getFxAdditionalCFConversionRate(const Date& date, const Currency& source, const Currency& target,
-                                                  const bool enforceProjection) const {
-
-    if (source == target)
-        return 1.0;
-
-    const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndexACF = *arguments_.fxIndexAdditionalCashflows;
-
-    Real result1 = 1.0;
-    if (source != arguments_.fundingCurrency) {
-        result1 = getFxIndexFixing(fxIndexACF, source, date, enforceProjection);
-    }
-
-    Real result2 = 1.0;
-    if (target != arguments_.fundingCurrency) {
-        result2 = getFxIndexFixing(fxIndexACF, target, date, enforceProjection);
-    }
-
-    return result1 / result2;
-}
-
-
 void DiscountingBondTRSEngine::calculate() const {
 
     Date today = Settings::instance().evaluationDate();
@@ -216,12 +179,6 @@ void DiscountingBondTRSEngine::calculate() const {
 
     //possibly going through the additional cashflow leg and update return leg results if needed
     if (arguments_.additionalCashFlowLeg) {
-        const Currency& aCFCur = *arguments_.additionalCFCurrency;
-
-        Real fx1;
-        //use the fx rate for the additional cashflow currency to the funding currency, otherwise use 1.0
-        fx1 = getFxAdditionalCFConversionRate(today, aCFCur, arguments_.bondCurrency, true);
-
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
             for (auto const& c : l) {
                 if (c->hasOccurred(today))
@@ -238,7 +195,9 @@ void DiscountingBondTRSEngine::calculate() const {
                         bondDefaultCurve->survivalProbability(c->date());
                 }
 
-                Real convertedAmount = fx1 * c->amount();
+                Real fxRate = *arguments_.fxConvRateLocalBase;
+
+                Real convertedAmount = fxRate * c->amount();
                 returnLeg += convertedAmount * discountCurve_->discount(c->date()) * S;
 
                 cfResults.emplace_back();

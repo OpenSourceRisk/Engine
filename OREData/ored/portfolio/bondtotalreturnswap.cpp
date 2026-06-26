@@ -45,42 +45,18 @@
 using namespace QuantLib;
 using namespace QuantExt;
 
+namespace {
+std::string ccyStr(const Currency& c) {
+    if (c.empty())
+        return "NA";
+    else
+        return c.code();
+}
+} // namespace
+
 namespace ore {
 namespace data {
 
-QuantLib::ext::shared_ptr<QuantExt::FxIndex>
-BondTRS::getFxIndex(const QuantLib::ext::shared_ptr<Market> market, const std::string& configuration,
-                const std::string& domestic, const std::string& foreign,
-                std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>>& fxIndices,
-                std::set<std::string>& missingFxIndexPairs) const {
-    if (domestic == foreign)
-        return nullptr;
-    std::set<std::string> requiredCcys = {domestic, foreign};
-    /*
-    for (auto const& f : returnData_.fxTerms()) {
-        auto fx = parseFxIndex(f);
-        std::set<std::string> indexCcys = {fx->sourceCurrency().code(), fx->targetCurrency().code()};
-        if (requiredCcys == indexCcys) {
-            auto h = fxIndices.find(f);
-            if (h != fxIndices.end())
-                return h->second;
-            DLOG("setting up fx index for domestic=" << domestic << " foreign=" << foreign);
-            auto fx = buildFxIndex(f, domestic, foreign, market, configuration, false);
-            fxIndices[f] = fx;
-            return fx;
-    }
-    }
-    */
-
-    // build a fx index, so that the processing can continue, but add to the error messages,
-    // which - if not empty - will fail the trade build eventually
-
-    std::string f("FX-GENERIC-" + domestic + "-" + foreign);
-    auto fx = buildFxIndex(f, domestic, foreign, market, configuration, false);
-    fxIndices[f] = fx;
-    missingFxIndexPairs.insert(domestic + foreign);
-    return fx;
-}
 
 void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
@@ -295,19 +271,19 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         additional.additionalCashFlowLeg = std::vector<QuantLib::Leg>{aCashFlowLeg};
         additional.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
 
-        // build indices corresponding to underlying trades and populate necessary data
-        std::map<std::string, double> indexNamesAndQty;
-        std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FxIndex>> initialFxIndices, fxIndices, fxIndicesDummy;
+        Real fxRateLocalBase = 1.0;
+        Currency source = additional.additionalCFCurrency;
+        Currency target = parseCurrency(fundingLegData_.currency());
 
-        // get fx indices for conversion return and add cf ccy to funding ccy
-        std::set<std::string> missingFxIndexPairs;
+        if (source != target) {
+            // get fx rate for conversion of additional cash flow leg to target currency using the market and
+            // configuration from the engine factory
+            auto fx = market->fxRate(ccyStr(source) + ccyStr(target), configuration);
+            fxRateLocalBase = fx->value();
+        }
 
-        auto fxIndexAdditionalCashflows = getFxIndex(
-            engineFactory->market(), engineFactory->configuration(MarketContext::pricing), additionalCashflowLegData_.currency(),
-            fundingLegData_.currency(), fxIndicesDummy, missingFxIndexPairs);
-
-        additional.fxIndexAdditionalCashflows = fxIndexAdditionalCashflows;
-
+        additional.fxConvRateLocalBase = fxRateLocalBase;
+                
         QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
                    "funding leg and total return lag are both rec or both pay");
         bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
