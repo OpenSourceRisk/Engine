@@ -72,7 +72,8 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
     if (additional) {
         additionalCashFlowLeg_ = additional->additionalCashFlowLeg;
         additionalCFCurrency_ = additional->additionalCFCurrency;
-        fxConvRateLocalBase_ = additional->fxConvRateLocalBase;
+        additionalCashflowCurrencyDiscountCurve_ = additional->additionalCashflowCurrencyDiscountCurve;
+        additionalCashflowLegPayer_ = additional->additionalCashflowLegPayer;
     }
 }
 
@@ -101,7 +102,8 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     if (additionalCashFlowLeg_) {
         arguments->additionalCashFlowLeg = additionalCashFlowLeg_;
         arguments->additionalCFCurrency = additionalCFCurrency_;
-        arguments->fxConvRateLocalBase = fxConvRateLocalBase_;
+        arguments->additionalCashflowCurrencyDiscountCurve = additionalCashflowCurrencyDiscountCurve_;
+        arguments->additionalCashflowLegPayer = additionalCashflowLegPayer_;
     }
 }
 

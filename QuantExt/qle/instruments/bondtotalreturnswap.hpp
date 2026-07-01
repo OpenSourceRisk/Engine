@@ -38,7 +38,8 @@ using namespace QuantLib;
 struct additionalCashFlowInput {
     std::vector<Leg> additionalCashFlowLeg;
     Currency additionalCFCurrency = Currency();
-    Real fxConvRateLocalBase;
+    Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve;
+    bool additionalCashflowLegPayer;
     additionalCashFlowInput() = default;
 };
 //! Bond TRS class
@@ -99,7 +100,8 @@ private:
     std::vector<Date> valuationDates_;
     std::vector<Date> paymentDates_;
     Period paymentLag_;
-    std::optional<Real> fxConvRateLocalBase_;
+    std::optional<bool> additionalCashflowLegPayer_;
+    std::optional<Handle<YieldTermStructure>> additionalCashflowCurrencyDiscountCurve_;
     //
     Leg returnLeg_;
 };
@@ -123,7 +125,8 @@ public:
     std::vector<Date> paymentDates;
     std::vector<Date> valuationDates;
     Period paymentLag;
-    std::optional<Real> fxConvRateLocalBase;
+    std::optional<bool> additionalCashflowLegPayer;
+    std::optional<Handle<YieldTermStructure>> additionalCashflowCurrencyDiscountCurve;
 };
 
 } // namespace QuantExt

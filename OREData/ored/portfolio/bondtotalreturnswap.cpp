@@ -271,18 +271,12 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         additional.additionalCashFlowLeg = std::vector<QuantLib::Leg>{aCashFlowLeg};
         additional.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
 
-        Real fxRateLocalBase = 1.0;
-        Currency source = additional.additionalCFCurrency;
-        Currency target = parseCurrency(fundingLegData_.currency());
+        Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve;
+            additionalCashflowCurrencyDiscountCurve = engineFactory->market()->discountCurve(
+            ccyStr(additional.additionalCFCurrency),engineFactory->configuration(MarketContext::pricing));
 
-        if (source != target) {
-            // get fx rate for conversion of additional cash flow leg to target currency using the market and
-            // configuration from the engine factory
-            auto fx = market->fxRate(ccyStr(source) + ccyStr(target), configuration);
-            fxRateLocalBase = fx->value();
-        }
-
-        additional.fxConvRateLocalBase = fxRateLocalBase;
+        additional.additionalCashflowCurrencyDiscountCurve = additionalCashflowCurrencyDiscountCurve;
+        additional.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
                 
         QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
                    "funding leg and total return lag are both rec or both pay");
