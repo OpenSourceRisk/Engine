@@ -178,32 +178,44 @@ void DiscountingBondTRSEngine::calculate() const {
     }
 
     //possibly going through the additional cashflow leg and update return leg results if needed
+    Real aCfLegNpvConvertedAmount = 0.0;
+
     if (arguments_.additionalCashFlowLeg) {
+
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
             for (auto const& c : l) {
                 if (c->hasOccurred(today))
                     continue;
 
-                // the funding leg payments terminate when the underlying bond defaults
+                Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
+                    *arguments_.additionalCashflowCurrencyDiscountCurve;
 
-                Real S = 1.0;
+                QL_REQUIRE(
+                    !additionalCashflowCurrencyDiscountCurve.empty(),
+                    "DiscountingBondTRSEngine::calculate(): additionalCashflowCurrencyDiscountCurve is empty, but "
+                    "additional cashflows are present.");
 
-                if (survivalWeightedFundingReturnCashflows_) {
-                    S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
-                                                                  discountCurve_->timeFromReference(c->date()))
-                                                            : 1.0) *
-                        bondDefaultCurve->survivalProbability(c->date());
+                Real tmp = c->amount() * (arguments_.additionalCashflowLegPayer ? -1.0 : 1.0);
+
+                Real discountFactor = additionalCashflowCurrencyDiscountCurve->discount(c->date());
+                Real additionalCashflowLegNpv = tmp * discountFactor;
+
+                Real fxRate = 1.0;
+
+                /*
+                // convert additional cashflow leg npv to funding currency if needed
+                if (ccyStr(*arguments_.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
+                    QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
+                    fxRate = arguments_.fxIndex->forecastFixing(0.0);
                 }
+                */
 
-                Real fxRate = *arguments_.fxConvRateLocalBase;
-
-                Real convertedAmount = fxRate * c->amount();
-                returnLeg += convertedAmount * discountCurve_->discount(c->date()) * S;
+                aCfLegNpvConvertedAmount += fxRate * additionalCashflowLegNpv;
 
                 cfResults.emplace_back();
-                cfResults.back().amount = mult * c->amount();
+                cfResults.back().amount = tmp;
                 cfResults.back().payDate = c->date();
-                cfResults.back().discountFactor = discountCurve_->discount(c->date()) * S;
+                cfResults.back().discountFactor = discountFactor;
                 cfResults.back().currency = ccyStr(*arguments_.additionalCFCurrency);
                 cfResults.back().legNumber = fundingLegNo;
                 cfResults.back().type = "AdditionalCashFlow";
@@ -344,9 +356,10 @@ void DiscountingBondTRSEngine::calculate() const {
 
     // 6 set results
 
-    results_.value = mult * (returnLeg + bondPayments - fundingLeg);
+    results_.value = mult * (returnLeg + bondPayments - fundingLeg + aCfLegNpvConvertedAmount);
 
     results_.additionalResults["returnLegNpv"] = mult * (returnLeg + bondPayments);
+    results_.additionalResults["additionalCashflowLegNpv"] = mult * aCfLegNpvConvertedAmount;
     results_.additionalResults["returnLegNpvReturnPaymentsContribtion"] = mult * returnLeg;
     results_.additionalResults["returnLegNpvBondPaymentsContribtion"] = mult * bondPayments;
     results_.additionalResults["fundingLegNpv"] = -mult * fundingLeg;
