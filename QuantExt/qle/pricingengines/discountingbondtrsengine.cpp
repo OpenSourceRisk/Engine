@@ -183,6 +183,11 @@ void DiscountingBondTRSEngine::calculate() const {
     if (arguments_.additionalCashFlowLeg) {
 
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
+
+            QL_REQUIRE(arguments_.additionalCashflowLegPayer, "additional cashflow leg payer flag not set");
+
+            const bool payer = *arguments_.additionalCashflowLegPayer;
+
             for (auto const& c : l) {
                 if (c->hasOccurred(today))
                     continue;
@@ -195,25 +200,23 @@ void DiscountingBondTRSEngine::calculate() const {
                     "DiscountingBondTRSEngine::calculate(): additionalCashflowCurrencyDiscountCurve is empty, but "
                     "additional cashflows are present.");
 
-                Real tmp = c->amount() * (arguments_.additionalCashflowLegPayer ? -1.0 : 1.0);
+                Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
 
                 Real discountFactor = additionalCashflowCurrencyDiscountCurve->discount(c->date());
-                Real additionalCashflowLegNpv = tmp * discountFactor;
+                Real additionalCashflowLegNpv = signedAmount * discountFactor;
 
                 Real fxRate = 1.0;
 
-                /*
                 // convert additional cashflow leg npv to funding currency if needed
                 if (ccyStr(*arguments_.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
                     QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
                     fxRate = arguments_.fxIndex->forecastFixing(0.0);
                 }
-                */
-
+               
                 aCfLegNpvConvertedAmount += fxRate * additionalCashflowLegNpv;
 
                 cfResults.emplace_back();
-                cfResults.back().amount = tmp;
+                cfResults.back().amount = signedAmount;
                 cfResults.back().payDate = c->date();
                 cfResults.back().discountFactor = discountFactor;
                 cfResults.back().currency = ccyStr(*arguments_.additionalCFCurrency);
@@ -356,10 +359,10 @@ void DiscountingBondTRSEngine::calculate() const {
 
     // 6 set results
 
-    results_.value = mult * (returnLeg + bondPayments - fundingLeg + aCfLegNpvConvertedAmount);
+    results_.value = mult * (returnLeg + bondPayments - fundingLeg) + aCfLegNpvConvertedAmount;
 
     results_.additionalResults["returnLegNpv"] = mult * (returnLeg + bondPayments);
-    results_.additionalResults["additionalCashflowLegNpv"] = mult * aCfLegNpvConvertedAmount;
+    results_.additionalResults["additionalCashflowLegNpv"] = aCfLegNpvConvertedAmount;
     results_.additionalResults["returnLegNpvReturnPaymentsContribtion"] = mult * returnLeg;
     results_.additionalResults["returnLegNpvBondPaymentsContribtion"] = mult * bondPayments;
     results_.additionalResults["fundingLegNpv"] = -mult * fundingLeg;
