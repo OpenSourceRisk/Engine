@@ -263,7 +263,11 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     QuantLib::ext::shared_ptr<QuantExt::BondTRS> bondTRS;
 
     // build (possibly) additional cash flow leg
-    if (additionalCashflowLegData_.currency() != "") {
+    if (hasAdditionalCashflowData_) {
+        QL_REQUIRE(additionalCashflowLegData_.currency() == bondData_.currency() ||
+                       additionalCashflowLegData_.currency() == fundingLegData_.currency(),
+                       "additional cash flow currency is either bond currency or funding leg currency");
+
         Leg aCashFlowLeg =
             legBuilder->buildLeg(additionalCashflowLegData_, engineFactoryOverride, requiredFixings_, configuration);
 
@@ -271,11 +275,9 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         additional.additionalCashFlowLeg = std::vector<QuantLib::Leg>{aCashFlowLeg};
         additional.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
 
-        Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve;
-            additionalCashflowCurrencyDiscountCurve = engineFactory->market()->discountCurve(
+        additional.additionalCashflowCurrencyDiscountCurve = engineFactory->market()->discountCurve(
             ccyStr(additional.additionalCFCurrency),engineFactory->configuration(MarketContext::pricing));
 
-        additional.additionalCashflowCurrencyDiscountCurve = additionalCashflowCurrencyDiscountCurve;
         additional.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
                 
         QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
