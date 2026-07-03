@@ -52,6 +52,18 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     QL_REQUIRE(option_.style() == "European", "Option Style unknown: " << option_.style());
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
     QL_REQUIRE(strike_ > 0.0 && strike_ != Null<Real>(), "Invalid strike " << strike_);
+    if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxDigitalBarrierOptionScriptedEngineBuilder>(
+            engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
 
     Currency boughtCcy = parseCurrency(foreignCurrency_);
     Currency soldCcy = parseCurrency(domesticCurrency_);

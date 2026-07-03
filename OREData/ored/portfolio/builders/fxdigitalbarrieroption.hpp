@@ -83,5 +83,14 @@ protected:
     }
 };
 
+class FxDigitalBarrierOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxDigitalBarrierOptionScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {"FxDigitalBarrierOption"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
+};
+
 } // namespace data
 } // namespace oreplus
