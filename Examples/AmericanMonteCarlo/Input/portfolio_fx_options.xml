@@ -469,4 +469,28 @@
       </ObservationDates>
     </FxAsianOptionData>
   </Trade>
+  <Trade id="FX_DIGITAL_OPTION">
+    <TradeType>FxDigitalOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxDigitalOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <Strike>1.10</Strike>
+      <PayoffAmount>50000</PayoffAmount>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+    </FxDigitalOptionData>
+  </Trade>
 </Portfolio>

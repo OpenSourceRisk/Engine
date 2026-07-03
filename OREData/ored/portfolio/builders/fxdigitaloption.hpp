@@ -26,6 +26,7 @@
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/analyticeuropeanengine.hpp>
 #include <qle/pricingengines/analyticcashsettledeuropeanengine.hpp>
@@ -89,6 +90,16 @@ protected:
 
         return QuantLib::ext::make_shared<QuantExt::AnalyticCashSettledEuropeanEngine>(gbsp, flipResults);
     }
+};
+
+class FxDigitalOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxDigitalOptionScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade",
+                                  {"FxDigitalOption", "FxDigitalOptionEuropeanCS"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

@@ -579,6 +579,7 @@ void dataBuilders() {
 
     ORE_REGISTER_ENGINE_BUILDER(ScriptedTradeEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(AsianOptionScriptedEngineBuilder, false)
+    ORE_REGISTER_ENGINE_BUILDER(FxDigitalOptionScriptedEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(FxEuropeanBarrierOptionScriptedEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(FxBarrierOptionScriptedEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(RiskParticipationAgreementBlackEngineBuilder, false)

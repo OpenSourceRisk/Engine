@@ -68,6 +68,18 @@
     <Engine>ScriptedTrade</Engine>
     <EngineParameters />
   </Product>
+  <Product type="FxDigitalOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="FxDigitalOptionEuropeanCS">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
   <Product type="FxOption">
     <Model>CrossAssetModel</Model>
     <ModelParameters/>

@@ -129,6 +129,17 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
         // set pricing engines
         QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder("FxDigitalOptionEuropeanCS");
         QL_REQUIRE(builder, "No builder found for " << tradeType_);
+        if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxDigitalOptionScriptedEngineBuilder>(builder)) {
+            auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+            instrument_ = delegatedTrade->instrument();
+            maturity_ = delegatedTrade->maturity();
+            npvCurrency_ = delegatedTrade->npvCurrency();
+            additionalData_ = delegatedTrade->additionalData();
+            requiredFixings_ = delegatedTrade->requiredFixings();
+            setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+            addProductModelEngine(delegatedTrade->productModelEngine());
+            return;
+        }
         QuantLib::ext::shared_ptr<FxDigitalCSOptionEngineBuilder> fxOptBuilder =
             QuantLib::ext::dynamic_pointer_cast<FxDigitalCSOptionEngineBuilder>(builder);
         vanilla->setPricingEngine(fxOptBuilder->engine(forCcy, domCcy, flipResults));
