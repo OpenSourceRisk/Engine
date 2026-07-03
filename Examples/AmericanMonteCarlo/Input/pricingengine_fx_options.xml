@@ -105,6 +105,12 @@
     <Engine>ScriptedTrade</Engine>
     <EngineParameters/>
   </Product>
+  <Product type="FxDoubleTouchOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
   <Product type="FxOptionAmerican">
     <Model>GarmanKohlhagen</Model>
     <ModelParameters/>

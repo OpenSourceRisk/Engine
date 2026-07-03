@@ -524,4 +524,36 @@
       <FXIndex>FX-ECB-EUR-USD</FXIndex>
     </FxTouchOptionData>
   </Trade>
+  <Trade id="FX_DOUBLE_TOUCH_OPTION">
+    <TradeType>FxDoubleTouchOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxDoubleTouchOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <BarrierData>
+        <Type>KnockOut</Type>
+        <Levels>
+          <Level>1.02</Level>
+          <Level>1.16</Level>
+        </Levels>
+      </BarrierData>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+      <PayoffCurrency>USD</PayoffCurrency>
+      <PayoffAmount>50000</PayoffAmount>
+      <StartDate>2022-02-01</StartDate>
+      <Calendar>TGT,US</Calendar>
+      <FXIndex>FX-ECB-EUR-USD</FXIndex>
+    </FxDoubleTouchOptionData>
+  </Trade>
 </Portfolio>
