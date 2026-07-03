@@ -555,8 +555,8 @@
       <PayoffCurrency>USD</PayoffCurrency>
       <PayoffAmount>50000</PayoffAmount>
       <StartDate>2022-02-01</StartDate>
-      <Calendar>TGT,US</Calendar>
       <FXIndex>FX-ECB-EUR-USD</FXIndex>
+      <Calendar>TGT,US</Calendar>
     </FxTouchOptionData>
   </Trade>
   <Trade id="FX_DOUBLE_TOUCH_OPTION">
@@ -587,8 +587,8 @@
       <PayoffCurrency>USD</PayoffCurrency>
       <PayoffAmount>50000</PayoffAmount>
       <StartDate>2022-02-01</StartDate>
-      <Calendar>TGT,US</Calendar>
       <FXIndex>FX-ECB-EUR-USD</FXIndex>
+      <Calendar>TGT,US</Calendar>
     </FxDoubleTouchOptionData>
   </Trade>
 </Portfolio>
