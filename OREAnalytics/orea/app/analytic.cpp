@@ -39,7 +39,6 @@
 #include <ored/marketdata/bondspreadimply.hpp>
 #include <ored/portfolio/builders/currencyswap.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
-#include <ored/portfolio/builders/multilegoption.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -82,7 +81,6 @@ Analytic::Analytic(std::unique_ptr<Impl> impl,
     }
 }
 
-
 Analytic::analytic_reports Analytic::reports() { 
     auto rpts = reports_;
     for (const auto& [key, a] : impl_->dependentAnalytics()) {
@@ -111,8 +109,22 @@ const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& Analytic::getReport(
 
 void Analytic::reset() {
     analyticComplete_ = false;
+    offsetScenario_ = nullptr;
+    offsetSimMarketParams_ = nullptr;
     reports_.clear();
     impl_->reset();
+}
+
+void Analytic::releaseMemory() {
+    LOG("Analytic::releaseMemory() called for " << label());
+    MEM_LOG_USING_LEVEL(ORE_WARNING, "Before releaseMemory() " << label());
+    if (impl_) {
+        impl_->releaseMemory();
+        for (const auto& [key, a] : impl_->dependentAnalytics()) {
+            a.first->releaseMemory();
+        }
+    }
+    MEM_LOG_USING_LEVEL(ORE_WARNING, "After releaseMemory() " << label());
 }
 
 void Analytic::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
@@ -130,6 +142,15 @@ void Analytic::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLo
 void Analytic::initialise() {
     if (impl() && !impl()->initialised()) {
         impl()->initialise();
+    }
+}
+
+void Analytic::setOffsetScenario(const QuantLib::ext::shared_ptr<Scenario>& offsetScenario,
+                                 const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams) {
+    offsetScenario_ = offsetScenario;
+    offsetSimMarketParams_ = simMarketParams;
+    for (auto& a : impl_->dependentAnalytics()) {
+        a.second.first->setOffsetScenario(offsetScenario, simMarketParams);
     }
 }
 
@@ -304,6 +325,20 @@ void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLo
         LOG("Market Build time " << setprecision(2) << mTimer->format(default_places, "%w") << " sec");
 }
 
+void Analytic::applyOffsetScenario(bool continueOnError, bool useSpreadedTermStructures, bool overrideTenors) {
+    if (offsetScenario() == nullptr)
+        return;
+    DLOG("apply offset scenario " << offsetScenario()->label() << " to analytic " << label());
+    auto curveConfigs = configurations_.curveConfig;
+    std::string marketConfiguration = inputs_->marketConfig("pricing");
+    auto offsetMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
+        market_, offsetSimMarketParams(), marketConfiguration,
+        curveConfigs ? *curveConfigs : ore::data::CurveConfigurations(), *configurations_.todaysMarketParams,
+        continueOnError, useSpreadedTermStructures, continueOnError, overrideTenors, inputs_->iborFallbackConfig(),
+        true, offsetScenario());
+    setMarket(offsetMarket);
+}
+
 void Analytic::marketCalibration(const std::vector<QuantLib::ext::shared_ptr<MarketCalibrationReportBase>>& mcr) {
     for (auto r : mcr)
         r->populateReport(market_, configurations().todaysMarketParams);
@@ -338,6 +373,8 @@ void Analytic::buildPortfolio(const bool emitStructuredError) {
 /*******************************************************************
  * MARKET Analytic
  *******************************************************************/
+
+void MarketDataVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
 
 void MarketDataAnalyticImpl::setUpConfigurations() {
     analytic()->configurations().todaysMarketParams = inputs_->todaysMarketParams();

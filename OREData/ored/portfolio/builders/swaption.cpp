@@ -47,12 +47,26 @@ using namespace ore::data;
 
 namespace {
 
+Handle<CrossAssetModel> convertToCam(const SwaptionModel& model) {
+    if (std::holds_alternative<QuantLib::Handle<QuantExt::LGM>>(model)) {
+        return Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
+            std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, *std::get<QuantLib::Handle<QuantExt::LGM>>(model)),
+            std::vector<QuantLib::ext::shared_ptr<FxBsParametrization>>()));
+    } else if (std::holds_alternative<Handle<CrossAssetModel>>(model)) {
+        return std::get<Handle<CrossAssetModel>>(model);
+    } else {
+        QL_FAIL("convertToCam: can not convert variant to cam (internal error)");
+    }
+}
+
 QuantLib::ext::shared_ptr<PricingEngine>
-buildMcEngine(const Handle<CrossAssetModel>& model, const std::vector<Handle<YieldTermStructure>>& discountCurves,
+buildMcEngine(const SwaptionModel& model, const std::vector<Handle<YieldTermStructure>>& discountCurves,
               const std::vector<Size>& externalModelIndices, const std::vector<QuantLib::Date>& simulationDates,
-              const std::vector<QuantLib::Date>& stickyCloseOutDates, const EngineBuilder* builder) {
+              const std::vector<QuantLib::Date>& stickyCloseOutDates, const EngineBuilder* builder,
+              const bool generateAdditionalResults) {
     return QuantLib::ext::make_shared<QuantExt::McMultiLegOptionEngine>(
-        model, parseSequenceType(builder->engineParameter("Training.Sequence", {}, false, "SobolBrownianBridge")),
+        convertToCam(model),
+        parseSequenceType(builder->engineParameter("Training.Sequence", {}, false, "SobolBrownianBridge")),
         parseSequenceType(builder->engineParameter("Pricing.Sequence", {}, false, "SobolBrownianBridge")),
         parseInteger(builder->engineParameter("Training.Samples", {}, true, std::string())),
         parseInteger(builder->engineParameter("Pricing.Samples", {}, false, "0")),
@@ -73,16 +87,17 @@ buildMcEngine(const Handle<CrossAssetModel>& model, const std::vector<Handle<Yie
         parseInteger(builder->engineParameter("Regression.MaxSimTimesIR", {}, false, "0")),
         parseInteger(builder->engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(builder->engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
-        parseVarGroupMode(builder->engineParameter("Regression.VarGroupMode", {}, false, "Global")));
+        parseVarGroupMode(builder->engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        generateAdditionalResults);
 }
 
-QuantLib::ext::shared_ptr<PricingEngine>
-buildMcCgEngine(const std::string& id,const Handle<CrossAssetModel>& model, const std::vector<std::string>& currencies,
-                const std::vector<Handle<YieldTermStructure>>& discountCurves,
-                const std::vector<Handle<Quote>>& fxSpots,
-                const std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<InterestRateIndex>>>& irIndices,
-                const std::vector<std::string> indices, const std::vector<std::string> indexCurrencies,
-                const std::set<Date> simulationDates, const EngineBuilder* builder) {
+QuantLib::ext::shared_ptr<PricingEngine> buildMcCgEngine(
+    const std::string& id, const SwaptionModel& model, const std::vector<std::string>& currencies,
+    const std::vector<Handle<YieldTermStructure>>& discountCurves, const std::vector<Handle<Quote>>& fxSpots,
+    const std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<InterestRateIndex>>>& irIndices,
+    const std::vector<std::string> indices, const std::vector<std::string> indexCurrencies,
+    const std::set<Date> simulationDates, const EngineBuilder* builder, const bool generateAdditionalResults) {
+
     Model::Params mcParams;
     mcParams.seed = parseReal(builder->engineParameter("Training.Seed", {}, true));
     mcParams.sequenceType =
@@ -99,8 +114,8 @@ buildMcCgEngine(const std::string& id,const Handle<CrossAssetModel>& model, cons
         parseRealOrNull(builder->engineParameter("RegressionVarianceCutoff", {}, false, std::string()));
 
     auto camCg = QuantLib::ext::make_shared<GaussianCamCG>(
-        model, parseInteger(builder->engineParameter("Training.Samples", {}, true, std::string())), currencies,
-        discountCurves, fxSpots, irIndices,
+        convertToCam(model), parseInteger(builder->engineParameter("Training.Samples", {}, true, std::string())),
+        currencies, discountCurves, fxSpots, irIndices,
         std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<ZeroInflationIndex>>>{}, indices, indexCurrencies,
         simulationDates, builder->engineFactory()->iborFallbackConfig(), std::vector<std::string>{},
         std::vector<Date>{}, parseInteger(builder->engineParameter("TimeStepsPerYear", {}, true)));
@@ -113,7 +128,7 @@ buildMcCgEngine(const std::string& id,const Handle<CrossAssetModel>& model, cons
         camCg, mcParams, parseReal(builder->engineParameter("IndicatorSmoothingForValues", {}, false, "0.0")),
         parseReal(builder->engineParameter("IndicatorSmoothingForDerivatives", {}, false, "0.0")),
         parseReal(builder->engineParameter("SqrtSmoothingForDerivatives", {}, false, "0.0")), useCachedSensis, false,
-        true, id);
+        true, id, generateAdditionalResults);
 }
 
 } // namespace
@@ -198,14 +213,15 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
         effExpiries = expiries;
         effMaturities = maturities;
     } else {
-        QL_REQUIRE(expiries.size() == 2,
-                   "LGMBermudanAmericanSwaptionEngineBuilder::model(): expected 2 expiries for exercise "
+        QL_REQUIRE(expiries.size() == 1 || expiries.size() == 2,
+                   "LGMBermudanAmericanSwaptionEngineBuilder::model(): expected 1 or 2 expiries for exercise "
                    "style 'American', got "
                        << expiries.size() << " expiries");
         // keep one calibration instrument per reference grid interval
         DateGrid grid(referenceCalibrationGrid);
-        std::copy_if(grid.dates().begin(), grid.dates().end(), std::back_inserter(effExpiries),
-                     [&expiries](const Date& d) { return d >= expiries[0] && d < expiries[1]; });
+        std::copy_if(
+            grid.dates().begin(), grid.dates().end(), std::back_inserter(effExpiries),
+            [&expiries](const Date& d) { return d >= expiries[0] && (expiries.size() == 1 || d < expiries[1]); });
 
         effMaturities.resize(effExpiries.size(), maturities.back());
     }
@@ -268,13 +284,17 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
             effStrikes = strikes[i];
         } else {
             effStrikes.resize(effExpiries.size(), Null<Real>());
-            if (strikes[i][0] != Null<Real>() && strikes[i][1] != Null<Real>()) {
-                Real t0 = Actual365Fixed().yearFraction(today, expiries[0]);
-                Real t1 = Actual365Fixed().yearFraction(today, expiries[1]);
-                for (Size k = 0; k < effExpiries.size(); ++k) {
-                    Real t = Actual365Fixed().yearFraction(today, effExpiries[k]);
-                    effStrikes[k] = strikes[i][0] + (strikes[i][1] - strikes[i][0]) / (t1 - t0) * (t - t0);
+            if (strikes[i].size() == 2) {
+                if (strikes[i][0] != Null<Real>() && strikes[i][1] != Null<Real>()) {
+                    Real t0 = Actual365Fixed().yearFraction(today, expiries[0]);
+                    Real t1 = Actual365Fixed().yearFraction(today, expiries[1]);
+                    for (Size k = 0; k < effExpiries.size(); ++k) {
+                        Real t = Actual365Fixed().yearFraction(today, effExpiries[k]);
+                        effStrikes[k] = strikes[i][0] + (strikes[i][1] - strikes[i][0]) / (t1 - t0) * (t - t0);
+                    }
                 }
+            } else {
+                effStrikes[0] = strikes[i][0];
             }
         }
 
@@ -386,12 +406,6 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
 
     // set some flags
 
-    bool generateAdditionalResults = false;
-    if (auto p = globalParameters().find("GenerateAdditionalResults");
-        p != globalParameters().end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
-
     auto rt = globalParameters().find("RunType");
     bool allowChangingFallbacks = rt != globalParameters().end() && rt->second != "SensitivityDelta" &&
                                   rt->second != "SensitivityDeltaGamma";
@@ -404,13 +418,12 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
     if (irData.size() == 1) {
 
         auto calib = ext::make_shared<LgmBuilder>(
-            market(), ext::dynamic_pointer_cast<IrLgmData>(irData.front()),
-            configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
-            referenceCalibrationGrid, generateAdditionalResults, id, BlackCalibrationHelper::RelativePriceError,
-            allowChangingFallbacks, allowModelFallbacks, dontCalibrate);
+            market(), ext::dynamic_pointer_cast<IrLgmData>(irData.front()), configuration(MarketContext::irCalibration),
+            tolerance, continueOnCalibrationError, referenceCalibrationGrid, generateAdditionalResults(), id,
+            BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate);
 
         engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
-        return ext::dynamic_pointer_cast<LGM>(calib->model());
+        return calib->modelAsLgm();
 
     } else {
 
@@ -430,6 +443,10 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
     }
 
 } // model()
+
+bool SwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const {
+    return true;
+}
 
 string SwaptionEngineBuilder::keyImpl(const string& id, const std::vector<string>& keys, const std::vector<Date>& dates,
                                       const std::vector<Date>& maturities,
@@ -460,7 +477,12 @@ QuantLib::ext::shared_ptr<PricingEngine> EuropeanSwaptionEngineBuilder::engineIm
             yts, market_->securitySpread(securitySpread, configuration(MarketContext::pricing))));
     Handle<SwaptionVolatilityStructure> svts =
         market_->swaptionVol(keys.front(), configuration(MarketContext::pricing));
-    return QuantLib::ext::make_shared<BlackMultiLegOptionEngine>(yts, svts);
+    return QuantLib::ext::make_shared<BlackMultiLegOptionEngine>(yts, svts, generateAdditionalResults());
+}
+
+bool EuropeanSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+                                                        std::vector<std::string>& messages) const {
+    return BlackMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImpl(
@@ -472,8 +494,8 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImp
     QL_REQUIRE(keys.size() == 1, "LGMGridSwaptionEngineBuilder::engingImpl(): multiple ccys are not supported.");
 
     auto lgm = std::holds_alternative<std::monostate>(modelOverwrite)
-                   ? std::get<ext::shared_ptr<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
-                   : std::get<ext::shared_ptr<LGM>>(modelOverwrite);
+                   ? std::get<Handle<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
+                   : std::get<Handle<LGM>>(modelOverwrite);
 
     DLOG("Get engine data");
     Real sy = parseReal(engineParameter("sy"));
@@ -491,7 +513,13 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImp
             yts, market_->securitySpread(securitySpread, configuration(MarketContext::pricing))));
 
     return QuantLib::ext::make_shared<QuantExt::NumericLgmMultiLegOptionEngine>(
-        lgm, sy, ny, sx, nx, yts, isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0);
+        lgm, sy, ny, sx, nx, yts, isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0,
+        generateAdditionalResults());
+}
+
+bool LGMGridSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+                                                       std::vector<std::string>& messages) const {
+    return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
@@ -503,8 +531,8 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
     QL_REQUIRE(keys.size() == 1, "LGMFDSwaptionEngineBuilder::engingImpl(): multiple ccys are not supported.");
 
     auto lgm = std::holds_alternative<std::monostate>(modelOverwrite)
-                   ? std::get<ext::shared_ptr<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
-                   : std::get<ext::shared_ptr<LGM>>(modelOverwrite);
+                   ? std::get<Handle<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
+                   : std::get<Handle<LGM>>(modelOverwrite);
 
     QuantLib::FdmSchemeDesc scheme = parseFdmSchemeDesc(engineParameter("Scheme"));
     Size stateGridPoints = parseInteger(engineParameter("StateGridPoints"));
@@ -523,7 +551,12 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
             yts, market_->securitySpread(securitySpread, configuration(MarketContext::pricing))));
     return QuantLib::ext::make_shared<QuantExt::NumericLgmMultiLegOptionEngine>(
         lgm, maxTime, scheme, stateGridPoints, timeStepsPerYear, mesherEpsilon, yts,
-        isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0);
+        isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0, generateAdditionalResults());
+}
+
+bool LGMFDSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+                                                     std::vector<std::string>& messages) const {
+    return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> CamMCSwaptionEngineBuilder::engineImpl(
@@ -532,11 +565,6 @@ QuantLib::ext::shared_ptr<PricingEngine> CamMCSwaptionEngineBuilder::engineImpl(
     const std::vector<std::vector<Real>>& fxStrikes, const bool isAmerican, const std::string& discountCurve,
     const std::string& securitySpread, const SwaptionModel& modelOverwrite) {
     DLOG("Building CAM MC Swaption engine for trade " << id);
-
-    auto cam =
-        std::holds_alternative<std::monostate>(modelOverwrite)
-            ? std::get<Handle<CrossAssetModel>>(model(id, keys, dates, maturities, strikes, fxStrikes, isAmerican))
-            : std::get<Handle<CrossAssetModel>>(modelOverwrite);
 
     std::vector<Handle<YieldTermStructure>> discountCurves;
     for (Size i = 0; i < keys.size(); ++i) {
@@ -552,7 +580,10 @@ QuantLib::ext::shared_ptr<PricingEngine> CamMCSwaptionEngineBuilder::engineImpl(
         discountCurves.push_back(yts);
     }
 
-    return buildMcEngine(cam, discountCurves, std::vector<Size>(), {}, {}, this);
+    return buildMcEngine(std::holds_alternative<std::monostate>(modelOverwrite)
+                             ? model(id, keys, dates, maturities, strikes, fxStrikes, isAmerican)
+                             : modelOverwrite,
+                         discountCurves, std::vector<Size>(), {}, {}, this, generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>
@@ -586,7 +617,8 @@ AmcSwaptionEngineBuilder::engineImpl(const string& id, const std::vector<string>
     std::vector<Size> externalModelIndices;
     Handle<CrossAssetModel> model(getProjectedCrossAssetModel(cam_, selectedComponents, externalModelIndices));
 
-    return buildMcEngine(model, {}, externalModelIndices, simulationDates_, stickyCloseOutDates_, this);
+    return buildMcEngine(model, {}, externalModelIndices, simulationDates_, stickyCloseOutDates_, this,
+                         generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> CamMCCgSwaptionEngineBuilder::engineImpl(
@@ -595,11 +627,6 @@ QuantLib::ext::shared_ptr<PricingEngine> CamMCCgSwaptionEngineBuilder::engineImp
     const std::vector<std::vector<Real>>& fxStrikes, const bool isAmerican, const std::string& discountCurve,
     const std::string& securitySpread, const SwaptionModel& modelOverwrite) {
     DLOG("Building CAM MCCG Swaption engine for trade " << id);
-
-    auto cam =
-        std::holds_alternative<std::monostate>(modelOverwrite)
-            ? std::get<Handle<CrossAssetModel>>(model(id, keys, dates, maturities, strikes, fxStrikes, isAmerican))
-            : std::get<Handle<CrossAssetModel>>(modelOverwrite);
 
     std::vector<std::string> currencies;
     std::vector<Handle<YieldTermStructure>> discountCurves;
@@ -643,8 +670,12 @@ QuantLib::ext::shared_ptr<PricingEngine> CamMCCgSwaptionEngineBuilder::engineImp
         simulationDates.insert(d);
     } while (d < maxDate);
 
-    return buildMcCgEngine(id, cam, currencies, discountCurves, fxSpots, irIndices, indices, indexCurrencies,
-                           simulationDates, this);
+    return buildMcCgEngine(id,
+                           std::holds_alternative<std::monostate>(modelOverwrite)
+                               ? model(id, keys, dates, maturities, strikes, fxStrikes, isAmerican)
+                               : modelOverwrite,
+                           currencies, discountCurves, fxSpots, irIndices, indices, indexCurrencies, simulationDates,
+                           this, generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> AmcCgSwaptionEngineBuilder::engineImpl(

@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <qle/math/covariancesalvage.hpp>
 #include <ored/report/report.hpp>
 #include <orea/engine/historicalsensipnlcalculator.hpp>
 #include <orea/engine/historicalpnlgenerator.hpp>
@@ -233,12 +232,14 @@ public:
                      std::unique_ptr<FullRevalArgs> fullRevalArgs = nullptr,
                      std::unique_ptr<MultiThreadArgs> multiThreadArgs = nullptr, const bool breakdown = false,
                      const bool requireTradePnl = false, const bool requireRiskFactorPnl = false,
-                     const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true)
+                     const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
+                     const bool riskClassBreakdown = true)
         : calculationCurrency_(calculationCurrency), portfolio_(portfolio), portfolioFilter_(portfolioFilter),
           period_(period), hisScenGen_(hisScenGen), sensiArgs_(std::move(sensiArgs)),
           fullRevalArgs_(std::move(fullRevalArgs)), multiThreadArgs_(std::move(multiThreadArgs)), breakdown_(breakdown),
           requireTradePnl_(requireTradePnl), requireRiskFactorPnl_(requireRiskFactorPnl),
-          useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades) {}
+          useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades),
+          riskClassBreakdown_(riskClassBreakdown) {}
     virtual ~MarketRiskReport() {}
 
     virtual void initialise();
@@ -281,6 +282,7 @@ protected:
 
     bool useAtParCouponsCurves_ = true;
     bool useAtParCouponsTrades_ = true;
+    bool riskClassBreakdown_ = true;
 
     QuantLib::ext::shared_ptr<MarketRiskGroupBaseContainer> riskGroups_;
     QuantLib::ext::shared_ptr<TradeGroupBaseContainer> tradeGroups_;
@@ -297,8 +299,6 @@ protected:
     QuantLib::Matrix covarianceMatrix_;
     bool writePnl_ = false;
     std::vector<QuantLib::ext::shared_ptr<PNLCalculator>> pnlCalculators_;
-    QuantLib::ext::shared_ptr<QuantExt::CovarianceSalvage> salvage_ =
-        QuantLib::ext::make_shared<QuantExt::SpectralCovarianceSalvage>();
     bool includeDeltaMargin_ = true;
     bool includeGammaMargin_ = true;
 

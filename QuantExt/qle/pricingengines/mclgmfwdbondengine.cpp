@@ -89,8 +89,8 @@ void McLgmFwdBondEngine::calculate() const {
 
     // vanilla forward bond calculation
     double forwardContractForwardValue = (arguments_.isLong ? 1.0 : -1.0) *
-                                         (forwardBondValue - accruedAmount_ - arguments_.strikeAmount) *
-                                         arguments_.bondNotional;
+                                            ((forwardBondValue - accruedAmount_) * arguments_.bondNotional - 
+                                            arguments_.strikeAmount);
 
     // builder ensures we calculate with a clean price or we divide by one
     forwardContractForwardValue /= conversionFactor();
@@ -116,13 +116,13 @@ void McLgmFwdBondEngine::calculate() const {
 
 RandomVariable
 McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& pathValueUndDirty,
-                                               const std::set<Real>& exerciseXvaTimes,
+                                               const std::set<Real>& exerciseXvaRpaTimes,
                                                const std::vector<std::vector<QuantExt::RandomVariable>>& paths) const {
 
     double fwdMaturity = time(arguments_.fwdMaturityDate);
     if (t < fwdMaturity) {
 
-        Size ind = std::distance(exerciseXvaTimes.begin(), exerciseXvaTimes.find(t));
+        Size ind = std::distance(exerciseXvaRpaTimes.begin(), exerciseXvaRpaTimes.find(t));
         Size samples = paths.front().front().size();
 
         // numeraire adjustment {ref + spread} (t) / ois (t) ... ois below with return ...
@@ -142,9 +142,9 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
         RandomVariable strikePayment = RandomVariable(samples, arguments_.strikeAmount / arguments_.bondNotional);
 
         RandomVariable forwardContractForwardValueRV =
-            RandomVariable(samples, arguments_.isLong ? 1.0 : -1.0) *
+            RandomVariable(samples, arguments_.isLong ? 1.0 : -1.0) * (
                 (forwardBondValue - RandomVariable(samples, accruedAmount_)) -
-            strikePayment;
+                strikePayment);
 
         return forwardContractForwardValueRV / numeraire_contract;
 
@@ -210,9 +210,9 @@ std::vector<QuantExt::RandomVariable> McLgmFwdBondEngine::FwdBondAmcCalculator::
             result[++counter] = RandomVariable(samples, 0.0);
             continue;
         }
-        Size ind = std::distance(exerciseXvaTimes_.begin(), exerciseXvaTimes_.find(t));
-        QL_REQUIRE(ind < exerciseXvaTimes_.size(), "FwdBondAmcCalculator::simulatePath(): internal error, xva time "
-                                                       << t << " not found in exerciseXvaTimes vector.");
+        Size ind = std::distance(exerciseXvaRpaTimes_.begin(), exerciseXvaRpaTimes_.find(t));
+        QL_REQUIRE(ind < exerciseXvaRpaTimes_.size(), "FwdBondAmcCalculator::simulatePath(): internal error, xva time "
+                                                       << t << " not found in exerciseXvaRpaTimes vector.");
 
         RandomVariable forwardContractForwardValue =
             regModelUndDirty_[regModelIndex][ind].apply(initialState_, effPaths, xvaTimes_);

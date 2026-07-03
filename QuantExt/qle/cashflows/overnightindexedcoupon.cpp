@@ -75,10 +75,11 @@ OvernightIndexedCoupon::OvernightIndexedCoupon(const Date& paymentDate, Real nom
                                                bool includeSpread, const Period& lookback, const Natural rateCutoff,
                                                const Natural fixingDays, const Date& rateComputationStartDate,
                                                const Date& rateComputationEndDate, bool observationShift,
-                                               bool staleDatesCheck)
+                                               bool staleDatesCheck, const ext::optional<Rounding>& rounding)
     : OvernightIndexedCouponBase(rateTypeFromIndex(overnightIndex), paymentDate, nominal, startDate, endDate,
         overnightIndex, gearing, spread, refPeriodStart, refPeriodEnd, dayCounter, telescopicValueDates, lookback,
-        rateCutoff, fixingDays, rateComputationStartDate, rateComputationEndDate, observationShift, staleDatesCheck),
+        rateCutoff, fixingDays, rateComputationStartDate, rateComputationEndDate, observationShift, staleDatesCheck,
+        rounding),
         includeSpread_(includeSpread) {
     if (rateType() == RateType::BrlCdi)
         setPricer(ext::make_shared<BRLCdiCouponPricer>());
@@ -372,7 +373,7 @@ tuple<Rate, Spread, Rate, Date> OvernightIndexedCouponPricer::compute(const Date
                 //   business day. This also covers the case of the last ON period where the coupon end date is a 
                 //   holiday - we need to forecast there also as telescopic including it is slightly inaccurate.
                 // - if in rate cut-off period, get the RCO ON rate and break to go to the RCO block at end.
-                if (currPeriodIdx == 0 && onFixCal.isHoliday(intDates.front()) ||
+                if ((currPeriodIdx == 0 && onFixCal.isHoliday(intDates.front())) ||
                     currPeriodIdx == numPeriods - 1 || inRateCutoffPeriod()) {
                     auto [onRate, inRcoPeriod] = onRateRcoInd();
                     updateCompFactors(onRate);
@@ -671,7 +672,7 @@ OvernightLeg::OvernightLeg(const Schedule& schedule, const ext::shared_ptr<Overn
     : schedule_(schedule), overnightIndex_(i), paymentCalendar_(schedule.calendar()), paymentAdjustment_(Following),
       paymentLag_(0), telescopicValueDates_(false), includeSpread_(false), lookback_(0 * Days), rateCutoff_(0),
       fixingDays_(Null<Size>()), nakedOption_(false), localCapFloor_(false), inArrears_(true),
-      observationShift_(true) {}
+      observationShift_(true), staleDatesCheck_(true) {}
 
 OvernightLeg& OvernightLeg::withNotionals(Real notional) {
     notionals_ = vector<Real>(1, notional);
@@ -698,7 +699,7 @@ OvernightLeg& OvernightLeg::withPaymentCalendar(const Calendar& cal) {
     return *this;
 }
 
-OvernightLeg& OvernightLeg::withPaymentLag(Natural lag) {
+OvernightLeg& OvernightLeg::withPaymentLag(Integer lag) {
     paymentLag_ = lag;
     return *this;
 }
@@ -820,6 +821,11 @@ OvernightLeg& OvernightLeg::withStaleDatesCheck(bool staleDatesCheck) {
     return *this;
 }
 
+OvernightLeg& OvernightLeg::withRounding(const ext::optional<Rounding>& rounding) {
+    rounding_ = rounding;
+    return *this;
+}
+
 OvernightLeg::operator Leg() const {
 
     QL_REQUIRE(!notionals_.empty(), "no notional given for compounding overnight leg");
@@ -911,7 +917,7 @@ OvernightLeg::operator Leg() const {
                 paymentDate, detail::get(notionals_, i, 1.0), start, end, overnightIndex_,
                 detail::get(gearings_, i, 1.0), detail::get(spreads_, i, 0.0), refStart, refEnd, paymentDayCounter_,
                 telescopicValueDates_, includeSpread_, lookback_, rateCutoff_, fixingDays_, rateComputationStartDate,
-                rateComputationEndDate, observationShift_, staleDatesCheck_);
+                rateComputationEndDate, observationShift_, staleDatesCheck_, rounding_);
             if (couponPricer_) {
                 cpn->setPricer(couponPricer_);
             }

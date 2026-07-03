@@ -21,6 +21,7 @@
 #include <orea/app/reportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
+#include <orea/app/analytics/utilities.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <orea/scenario/scenariogeneratorbuilder.hpp>
@@ -72,6 +73,8 @@ void ScenarioGenerationVariables::loadVariablesImpl(const QuantLib::ext::shared_
     inputs->loadParameter<Integer>(scenarioPrecision_, analyticStr, "scenarioPrecision", false,
                                     std::function<Integer(const string&)>(parseInteger));
     inputs->loadParameter<string>(amcPathDataOutput_, analyticStr, "amcPathDataOutput", false);
+    inputs->loadParameter<std::vector<QuantExt::RiskFactorKey::KeyType>>(filterRiskKeys_, analyticStr, "filterRiskKeys",
+                                                                         false, parseListOfRiskFactorKeyValues);
 }
 
 ScenarioGenerationType parseScenarioGenerationType(const string& s) {
@@ -111,10 +114,9 @@ void ScenarioGenerationAnalyticImpl::buildScenarioSimMarket() {
 
     std::string configuration = inputs_->marketConfig("simulation");
     simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-        analytic()->market(), analytic()->configurations().simMarketParams,
-        QuantLib::ext::make_shared<FixingManager>(inputs_->asof()), configuration, *inputs_->curveConfigs().get(),
-        *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), false, true, false,
-        inputs_->iborFallbackConfig(), false);
+        analytic()->market(), analytic()->configurations().simMarketParams, configuration,
+        *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(),
+        false, true, false, inputs_->iborFallbackConfig(), false);
 }
 
 void ScenarioGenerationAnalyticImpl::buildScenarioGenerator(const bool continueOnCalibrationError,
@@ -122,13 +124,12 @@ void ScenarioGenerationAnalyticImpl::buildScenarioGenerator(const bool continueO
 
     auto sgVars = ext::dynamic_pointer_cast<ScenarioGenerationVariables>(inputVariables_);
     if (sgVars->type_ == ScenarioGenerationType::exposure) {
-        if (!model_)
+        if (model_.empty())
             buildCrossAssetModel(continueOnCalibrationError, allowModelFallbacks);
         ScenarioGeneratorBuilder sgb(analytic()->configurations().scenarioGeneratorData);
-        QuantLib::ext::shared_ptr<ScenarioFactory> sf = QuantLib::ext::make_shared<SimpleScenarioFactory>(true);
         string config = inputs_->marketConfig("simulation");
         scenarioGenerator_ =
-            sgb.build(model_, sf, analytic()->configurations().simMarketParams, inputs_->asof(), analytic()->market(),
+            sgb.build(model_, analytic()->configurations().simMarketParams, inputs_->asof(), analytic()->market(),
                       config, QuantLib::ext::make_shared<MultiPathGeneratorFactory>(), sgVars->amcPathDataOutput_);
         QL_REQUIRE(scenarioGenerator_, "failed to build the scenario generator");
         samples_ = analytic()->configurations().scenarioGeneratorData->samples();
@@ -157,7 +158,7 @@ void ScenarioGenerationAnalyticImpl::buildScenarioGenerator(const bool continueO
     auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
     analytic()->addReport("SCENARIO_GENERATION", "scenario", report);
     scenarioGenerator_ = QuantLib::ext::make_shared<ScenarioWriter>(
-        scenarioGenerator_, report, std::vector<RiskFactorKey>{}, false, sgVars->scenarioPrecision_);
+        scenarioGenerator_, report, std::vector<RiskFactorKey>{}, false, sgVars->scenarioPrecision_, sgVars->filterRiskKeys_);
 }
 
 void ScenarioGenerationAnalyticImpl::buildCrossAssetModel(const bool continueOnCalibrationError,
@@ -173,7 +174,7 @@ void ScenarioGenerationAnalyticImpl::buildCrossAssetModel(const bool continueOnC
                                         false, continueOnCalibrationError, "", "xva cam building", false,
                                         allowModelFallbacks);
 
-    model_ = *modelBuilder.model();
+    model_ = modelBuilder.model();
 }
 
 void ScenarioGenerationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,

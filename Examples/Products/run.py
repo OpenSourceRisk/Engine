@@ -1,16 +1,13 @@
 #!/usr/bin/env python
 
-import glob
-import os
 import sys
-sys.path.append('../')
-from ore_examples_helper import OreExample
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from ore_examples_helper import run_scripts  # noqa
 
-oreex = OreExample(sys.argv[1] if len(sys.argv)>1 else False)
+cases = [
+    "run_all.py",
+    "run_cbo.py"
+]
 
-print("+-----------------------------------------------------+")
-print("| Products                                            |")
-print("+-----------------------------------------------------+")
-
-oreex.print_headline("Run ORE to price thre sample portfolio")
-oreex.run("Input/ore.xml")
+sys.exit(run_scripts(cases))

@@ -41,7 +41,8 @@ struct ScenarioGenerationVariables : public InputVariables {
     bool scenarioOutputStatistics_ = true;
     bool scenarioOutputDistributions_ = true;
     QuantLib::Integer scenarioPrecision_ = 8;
-    std::string amcPathDataOutput_;    
+    std::string amcPathDataOutput_;   
+    std::vector<QuantExt::RiskFactorKey::KeyType> filterRiskKeys_;
     
     QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketParams_;
     QuantLib::ext::shared_ptr<ScenarioGeneratorData> scenarioGeneratorData_;
@@ -69,7 +70,7 @@ protected:
     void buildScenarioGenerator(const bool continueOnError, const bool allowModelFallbacks);
 
     QuantLib::ext::shared_ptr<ScenarioSimMarket> simMarket_;
-    QuantLib::ext::shared_ptr<CrossAssetModel> model_;
+    QuantLib::Handle<CrossAssetModel> model_;
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator_;
 
     QuantLib::ext::shared_ptr<DateGrid> grid_;

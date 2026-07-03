@@ -23,10 +23,12 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <qle/termstructures/swaptionvolconstantspread.hpp>
+#include <qle/utilities/time.hpp>
+
 #include <ql/math/comparison.hpp>
 #include <ql/time/calendars/target.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
-#include <qle/termstructures/swaptionvolconstantspread.hpp>
 
 #include <algorithm>
 #include <ostream>
@@ -92,10 +94,6 @@ bool vectorSubset(const vector<Real>& v_1, const vector<Real>& v_2) {
 
 void SensitivityScenarioGenerator::generateScenarios() {
     Date asof = baseScenario_->asof();
-
-    QL_REQUIRE(sensitivityData_->crossGammaFilter().empty() || sensitivityData_->computeGamma(),
-               "SensitivityScenarioGenerator::generateScenarios(): if gamma computation is disabled, the cross gamma "
-               "filter must be empty");
 
     generateDiscountCurveScenarios(true);
     generateDiscountCurveScenarios(false);
@@ -195,6 +193,11 @@ void SensitivityScenarioGenerator::generateScenarios() {
         generateCorrelationScenarios(false);
     }
 
+    if (simMarketData_->bondFutureVolSimulate()) {
+        generateBondFutureVolScenarios(true);
+        generateBondFutureVolScenarios(false);
+    }
+
     // fill keyToFactor and factorToKey maps from scenario descriptions
 
     DLOG("Fill maps linking factors with RiskFactorKeys");
@@ -210,46 +213,66 @@ void SensitivityScenarioGenerator::generateScenarios() {
 
     // add simultaneous up-moves in two risk factors for cross gamma calculation
 
-    for (Size i = 0; i < scenarios_.size(); ++i) {
-        ScenarioDescription iDesc = scenarioDescriptions_[i];
-        if (iDesc.type() != ScenarioDescription::Type::Up)
-            continue;
-        string iKeyName = iDesc.keyName1();
-
-        // check if iKey matches filter
-        if (find_if(sensitivityData_->crossGammaFilter().begin(), sensitivityData_->crossGammaFilter().end(),
-                    findFactor(iKeyName)) == sensitivityData_->crossGammaFilter().end())
-            continue;
-
-        for (Size j = i + 1; j < scenarios_.size(); ++j) {
-            ScenarioDescription jDesc = scenarioDescriptions_[j];
-            if (jDesc.type() != ScenarioDescription::Type::Up)
+    if (sensitivityData_->computeGamma()) {
+        for (Size i = 0; i < scenarios_.size(); ++i) {
+            ScenarioDescription iDesc = scenarioDescriptions_[i];
+            if (iDesc.type() != ScenarioDescription::Type::Up)
                 continue;
-            string jKeyName = jDesc.keyName1();
+            string iKeyName = iDesc.keyName1();
 
-            // check if jKey matches filter
+            // check if iKey matches filter
             if (find_if(sensitivityData_->crossGammaFilter().begin(), sensitivityData_->crossGammaFilter().end(),
-                        findPair(iKeyName, jKeyName)) == sensitivityData_->crossGammaFilter().end())
+                        findFactor(iKeyName)) == sensitivityData_->crossGammaFilter().end())
                 continue;
 
-            // build cross scenario
-            QuantLib::ext::shared_ptr<Scenario> crossScenario =
-                sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
+            for (Size j = i + 1; j < scenarios_.size(); ++j) {
+                ScenarioDescription jDesc = scenarioDescriptions_[j];
+                if (jDesc.type() != ScenarioDescription::Type::Up)
+                    continue;
+                string jKeyName = jDesc.keyName1();
 
-            for (auto const& k : baseScenario_->keys()) {
-                Real v1 = scenarios_[i]->get(k);
-                Real v2 = scenarios_[j]->get(k);
-                Real b = baseScenario_->get(k);
-                if (!close_enough(v1, b) || !close_enough(v2, b))
-                    // this is correct for both absolute and relative shifts
-                    crossScenario->add(k, v1 + v2 - b);
+                // check if jKey matches filter
+                if (find_if(sensitivityData_->crossGammaFilter().begin(), sensitivityData_->crossGammaFilter().end(),
+                            findPair(iKeyName, jKeyName)) == sensitivityData_->crossGammaFilter().end())
+                    continue;
+
+                // build cross scenario
+                QuantLib::ext::shared_ptr<Scenario> crossScenario =
+                    sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
+
+                for (auto const& k : baseScenario_->keys()) {
+                    Real v1 = scenarios_[i]->get(k);
+                    Real v2 = scenarios_[j]->get(k);
+                    Real b = baseScenario_->get(k);
+                    if (!close_enough(v1, b) || !close_enough(v2, b))
+                        // this is correct for both absolute and relative shifts
+                        crossScenario->add(k, v1 + v2 - b);
+                }
+
+                scenarioDescriptions_.push_back(ScenarioDescription(iDesc, jDesc));
+                crossScenario->label(to_string(scenarioDescriptions_.back()));
+                scenarios_.push_back(crossScenario);
+                DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << crossScenario->label()
+                                               << " created");
             }
-
-            scenarioDescriptions_.push_back(ScenarioDescription(iDesc, jDesc));
-            crossScenario->label(to_string(scenarioDescriptions_.back()));
-            scenarios_.push_back(crossScenario);
-            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << crossScenario->label() << " created");
         }
+    }
+
+    // add theta scenario, if enabled
+
+    if (sensitivityData_->thetaPeriod() != Period()) {
+        auto thetaScenario = sensiScenarioFactory_->buildScenario(asof + sensitivityData_->thetaPeriod(),
+                                                                  !sensitivityData_->useSpreadedTermStructures());
+        for (auto const& k : baseScenario_->keys()) {
+            thetaScenario->add(k, baseScenario_->get(k));
+        }
+        scenarioDescriptions_.push_back(ScenarioDescription(ScenarioDescription::Type::Theta,
+                                                            RiskFactorKey(RiskFactorKey::KeyType::Theta, std::string()),
+                                                            to_string(sensitivityData_->thetaPeriod())));
+        thetaScenario->label(to_string(scenarioDescriptions_.back()));
+        scenarios_.push_back(thetaScenario);
+        shiftSizes_[RiskFactorKey(RiskFactorKey::KeyType::Theta, std::string())] =
+            QuantExt::periodToTime(sensitivityData_->thetaPeriod());
     }
 
     LOG("sensitivity scenario generator finished generating scenarios.");
@@ -407,7 +430,7 @@ void SensitivityScenarioGenerator::generateEquityScenarios(bool up) {
 }
 
 namespace {
-void checkShiftTenors(const std::vector<Period>& effective, const std::vector<Period>& config,
+void checkShiftTenors(const std::vector<Period>& effective, const std::vector<ScenarioCurvePillar>& config,
                       const std::string& curveLabel, bool continueOnError = false) {
     if (effective.size() != config.size()) {
         string message = "mismatch between effective shift tenors (" + std::to_string(effective.size()) +
@@ -478,9 +501,10 @@ void SensitivityScenarioGenerator::generateDiscountCurveScenarios(bool up) {
         if (!valid)
             continue;
 
-        std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(ccy)
-                                              ? simMarketData_->yieldCurveTenors(ccy)
-                                              : data.shiftTenors;
+        std::vector<Period> shiftTenors =
+            overrideTenors_ && simMarketData_->hasYieldCurveTenors(ccy)
+                ? simMarketData_->yieldCurveTenors(ccy)
+                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
         checkShiftTenors(shiftTenors, data.shiftTenors, "Discount Curve " + ccy, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j)
@@ -537,7 +561,7 @@ void SensitivityScenarioGenerator::generateIndexCurveScenarios(bool up) {
             WLOG("Index " << sim_idx << " in simmarket is not included in sensitivities analysis");
         }
     }
-
+    // Need this to convert IR future expiries YYYY-MM into times / period
     for (auto idx : sensitivityData_->indexCurveShiftData()) {
         string indexName = idx.first;
         Size n_ten;
@@ -585,7 +609,7 @@ void SensitivityScenarioGenerator::generateIndexCurveScenarios(bool up) {
 
         std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(indexName)
                                               ? simMarketData_->yieldCurveTenors(indexName)
-                                              : data.shiftTenors;
+                                              : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
         checkShiftTenors(shiftTenors, data.shiftTenors, "Index Curve " + indexName, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j)
@@ -643,7 +667,7 @@ void SensitivityScenarioGenerator::generateYieldCurveScenarios(bool up) {
             WLOG("Yield Curve " << sim_yc << " in simmarket is not included in sensitivities analysis");
         }
     }
-
+    // Need this to convert IR future expiries YYYY-MM into times / period
     for (auto y : sensitivityData_->yieldCurveShiftData()) {
         string name = y.first;
         Size n_ten;
@@ -689,7 +713,7 @@ void SensitivityScenarioGenerator::generateYieldCurveScenarios(bool up) {
 
         const std::vector<Period>& shiftTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(name)
                                                      ? simMarketData_->yieldCurveTenors(name)
-                                                     : data.shiftTenors;
+                                                     : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
         checkShiftTenors(shiftTenors, data.shiftTenors, "Yield Curve " + name, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j)
@@ -746,7 +770,6 @@ void SensitivityScenarioGenerator::generateDividendYieldScenarios(bool up) {
             WLOG("Equity " << sim << " in simmarket is not included in dividend yield sensitivity analysis");
         }
     }
-
     for (auto d : sensitivityData_->dividendYieldShiftData()) {
         string name = d.first;
         Size n_ten;
@@ -791,9 +814,10 @@ void SensitivityScenarioGenerator::generateDividendYieldScenarios(bool up) {
         if (!valid)
             continue;
 
-        const std::vector<Period>& shiftTenors = overrideTenors_ && simMarketData_->hasEquityDividendTenors(name)
-                                                     ? simMarketData_->equityDividendTenors(name)
-                                                     : data.shiftTenors;
+        const std::vector<Period>& shiftTenors =
+            overrideTenors_ && simMarketData_->hasEquityDividendTenors(name)
+                ? simMarketData_->equityDividendTenors(name)
+                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, false);
         checkShiftTenors(shiftTenors, data.shiftTenors, "Dividend Yield " + name, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j)
@@ -1462,7 +1486,6 @@ void SensitivityScenarioGenerator::generateSurvivalProbabilityScenarios(bool up)
 
     // original curves' buffer
     std::vector<Real> times;
-
     for (auto c : sensitivityData_->creditCurveShiftData()) {
         string name = c.first;
         try {
@@ -1507,9 +1530,10 @@ void SensitivityScenarioGenerator::generateSurvivalProbabilityScenarios(bool up)
         if (!valid)
             continue;
 
-        std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasDefaultTenors(name)
-                                              ? simMarketData_->defaultTenors(name)
-                                              : data.shiftTenors;
+        std::vector<Period> shiftTenors =
+            overrideTenors_ && simMarketData_->hasDefaultTenors(name)
+                ? simMarketData_->defaultTenors(name)
+                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, false);
 
         checkShiftTenors(shiftTenors, data.shiftTenors, "Default Curve " + name, continueOnError_);
 
@@ -1660,7 +1684,6 @@ void SensitivityScenarioGenerator::generateZeroInflationScenarios(bool up) {
             WLOG("Zero Inflation Index " << sim_idx << " in simmarket is not included in sensitivities analysis");
         }
     }
-
     for (auto z : sensitivityData_->zeroInflationCurveShiftData()) {
         string indexName = z.first;
         Size n_ten;
@@ -1702,9 +1725,10 @@ void SensitivityScenarioGenerator::generateZeroInflationScenarios(bool up) {
         if (!valid)
             continue;
 
-        std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasZeroInflationTenors(indexName)
-                                              ? simMarketData_->zeroInflationTenors(indexName)
-                                              : data.shiftTenors;
+        std::vector<Period> shiftTenors =
+            overrideTenors_ && simMarketData_->hasZeroInflationTenors(indexName)
+                ? simMarketData_->zeroInflationTenors(indexName)
+                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, false);
         checkShiftTenors(shiftTenors, data.shiftTenors, "Zero Inflation " + indexName, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j)
@@ -1807,9 +1831,10 @@ void SensitivityScenarioGenerator::generateYoYInflationScenarios(bool up) {
         if (!valid)
             continue;
 
-        std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasYoyInflationTenors(indexName)
-                                              ? simMarketData_->yoyInflationTenors(indexName)
-                                              : data.shiftTenors;
+        std::vector<Period> shiftTenors =
+            overrideTenors_ && simMarketData_->hasYoyInflationTenors(indexName)
+                ? simMarketData_->yoyInflationTenors(indexName)
+                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, false);
         checkShiftTenors(shiftTenors, data.shiftTenors, "YoY Inflation " + indexName, continueOnError_);
         std::vector<Time> shiftTimes(shiftTenors.size());
         for (Size j = 0; j < shiftTenors.size(); ++j) {
@@ -2266,7 +2291,11 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
         QL_REQUIRE(!data.shiftTenors.empty(), "Commodity curve shift tenors have not been given");
         vector<Time> shiftTimes(data.shiftTenors.size());
         for (Size j = 0; j < data.shiftTenors.size(); ++j) {
-            shiftTimes[j] = dc.yearFraction(asof, asof + data.shiftTenors[j]);
+            auto p = std::get_if<Period>(&data.shiftTenors[j]);
+            QL_REQUIRE(p != nullptr,
+                       "Unsupported sensitivity shift tenor type '" << data.shiftTenors[j]
+                                                                    << "' for commodity curve '" << name << "'");
+            shiftTimes[j] = dc.yearFraction(asof, asof + *p);
         }
 
         // Can we store a valid shift size?
@@ -2568,7 +2597,7 @@ void SensitivityScenarioGenerator::generateSecuritySpreadScenarios(bool up) {
         Real offset;
         if (!tryGetBaseScenarioValue(baseScenarioAbsolute_, key, base_spread, continueOnError_))
             continue;
-            if (!tryGetBaseScenarioValue(baseScenario_, key, offset, continueOnError_))
+        if (!tryGetBaseScenarioValue(baseScenario_, key, offset, continueOnError_))
             continue;
         Real newSpread = relShift ? base_spread * (1.0 + size) : (base_spread + size);
         // Real newRate = up ? rate * (1.0 + getShiftSize(data)) : rate * (1.0 - getShiftSize(data));
@@ -2583,6 +2612,121 @@ void SensitivityScenarioGenerator::generateSecuritySpreadScenarios(bool up) {
                                        << " created: " << newSpread);
     }
     DLOG("Security scenarios done");
+}
+
+void SensitivityScenarioGenerator::generateBondFutureVolScenarios(bool up) {
+
+    // Log an ALERT if some bond future vol names in simulation market are not in the list
+    const auto& bfvsDataMap = sensitivityData_->bondFutureVolShiftData();
+    for (const string& name : simMarketData_->bondFutureVolNames()) {
+        if (bfvsDataMap.find(name) == bfvsDataMap.end()) {
+            ALOG("Bond future volatility " << name << " in simulation market is not included in sensitivity analysis");
+        }
+    }
+
+    // Loop over each bond future vol and create volatility scenario.
+    Date asof = baseScenario_->asof();
+    for (const auto& bfvsDataPair : bfvsDataMap) {
+        string name = bfvsDataPair.first;
+        // Simulation market data for the current name
+        vector<Period> expiries;
+        try {
+            expiries = simMarketData_->bondFutureVolExpiries(name);
+        } catch (const std::exception& e) {
+            ALOG("skip scenario generation for bond future vol " << name << ": " << e.what());
+            continue;
+        }
+        const vector<Real>& moneyness = simMarketData_->bondFutureVolMoneyness(name);
+        QL_REQUIRE(!expiries.empty(), "Sim market bond future vol expiries have not been specified for " << name);
+        QL_REQUIRE(!moneyness.empty(), "Sim market bond future vol moneyness has not been specified for " << name);
+        // Store base scenario volatilities, strike x expiry
+        vector<vector<Real>> baseValues(moneyness.size(), vector<Real>(expiries.size()));
+        vector<vector<Real>> offsets(moneyness.size(), vector<Real>(expiries.size()));
+        // Time to each expiry
+        vector<Time> times(expiries.size());
+        // Store shifted scenario volatilities
+        vector<vector<Real>> shiftedValues = baseValues;
+
+        SensitivityScenarioData::VolShiftData sd = *bfvsDataPair.second;
+        if (!isScenarioRelevant(up, sd))
+            continue;
+        QL_REQUIRE(!sd.shiftExpiries.empty(), "bond future volatility shift tenors empty for " << name);
+
+        ShiftType shiftType = getShiftType(sd);
+        vector<Time> shiftTimes(sd.shiftExpiries.size());
+        DayCounter dc = Actual365Fixed();
+        try {
+            if (auto s = simMarket_.lock()) {
+                dc = s->bondFutureVol(name)->dayCounter();
+            } else {
+                QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
+            }
+        } catch (const std::exception&) {
+            WLOG("Day counter lookup in simulation market failed for bond future vol surface " <<
+                name << ", using default A365");
+        }
+
+        // Get the base scenario volatility values
+        bool valid = true;
+        for (Size j = 0; j < expiries.size(); j++) {
+            times[j] = dc.yearFraction(asof, asof + expiries[j]);
+            for (Size i = 0; i < moneyness.size(); i++) {
+                RiskFactorKey key(RiskFactorKey::KeyType::BondFutureVolatility, name, i * expiries.size() + j);
+                valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, key,
+                    baseValues[i][j], continueOnError_);
+                valid = valid && tryGetBaseScenarioValue(baseScenario_, key, offsets[i][j], continueOnError_);
+            }
+        }
+
+        if (!valid)
+            continue;
+
+        // Store the shift expiry times
+        for (Size sj = 0; sj < sd.shiftExpiries.size(); ++sj) {
+            shiftTimes[sj] = dc.yearFraction(asof, asof + sd.shiftExpiries[sj]);
+        }
+
+        // Can we store a valid shift size?
+        bool validShiftSize = vectorSubset(times, shiftTimes);
+        validShiftSize = validShiftSize && vectorSubset(moneyness, sd.shiftStrikes);
+
+        // Loop and apply scenarios
+        for (Size sj = 0; sj < sd.shiftExpiries.size(); ++sj) {
+            for (Size si = 0; si < sd.shiftStrikes.size(); ++si) {
+
+                QuantLib::ext::shared_ptr<Scenario> scenario =
+                    sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
+
+                applyShift(si, sj, getShiftSize(sd), up, shiftType, sd.shiftStrikes, shiftTimes, moneyness, times,
+                           baseValues, shiftedValues, true);
+
+                Size counter = 0;
+                for (Size i = 0; i < moneyness.size(); i++) {
+                    for (Size j = 0; j < expiries.size(); ++j) {
+                        RiskFactorKey key(RFType::BondFutureVolatility, name, counter++);
+                        if (sensitivityData_->useSpreadedTermStructures()) {
+                            scenario->add(key, shiftedValues[i][j] - baseValues[i][j] + offsets[i][j]);
+                        } else {
+                            scenario->add(key, shiftedValues[i][j]);
+                        }
+                        // Possibly store valid shift size
+                        if (validShiftSize && moneyness[i] == sd.shiftStrikes[si] && times[j] == shiftTimes[sj]) {
+                            storeShiftData(key, baseValues[i][j], shiftedValues[i][j]);
+                        }
+                    }
+                }
+
+                // Give the scenario a label
+
+                // Add the final scenario to the scenario vector
+                scenarioDescriptions_.push_back(bondFutureVolScenarioDescription(name, sj, si, up, getShiftScheme(sd)));
+                scenario->label(to_string(scenarioDescriptions_.back()));
+                scenarios_.push_back(scenario);
+                DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
+            }
+        }
+    }
+    DLOG("Bond future volatility scenarios done");
 }
 
 SensitivityScenarioGenerator::ScenarioDescription
@@ -2946,7 +3090,7 @@ SensitivityScenarioGenerator::commodityCurveScenarioDescription(const string& co
 
     QL_REQUIRE(sensitivityData_->commodityCurveShiftData().count(commodityName) > 0,
                "Name " << commodityName << " not found in commodity curve shift data");
-    vector<Period>& shiftTenors = sensitivityData_->commodityCurveShiftData()[commodityName]->shiftTenors;
+    auto& shiftTenors = sensitivityData_->commodityCurveShiftData()[commodityName]->shiftTenors;
     QL_REQUIRE(bucket < shiftTenors.size(), "bucket " << bucket << " out of commodity curve bucket range");
 
     RiskFactorKey key(RiskFactorKey::KeyType::CommodityCurve, commodityName, bucket);
@@ -3015,6 +3159,39 @@ SensitivityScenarioGenerator::securitySpreadScenarioDescription(string bond, boo
     shiftSchemes_[key] = shiftScheme;
     storeShiftData(key, 0.0, 0.0); // default, only used if not popoulated before
     return desc;
+}
+
+SensitivityScenarioGenerator::ScenarioDescription
+SensitivityScenarioGenerator::bondFutureVolScenarioDescription(const string& contractName, Size expiryBucket,
+    Size strikeBucket, bool up, ShiftScheme shiftScheme) {
+
+    auto it = sensitivityData_->bondFutureVolShiftData().find(contractName);
+    QL_REQUIRE(it != sensitivityData_->bondFutureVolShiftData().end(), "bond future contract " <<
+        contractName << " not found in bond future vol shift data");
+
+    SensitivityScenarioData::VolShiftData data = *it->second;
+    QL_REQUIRE(expiryBucket < data.shiftExpiries.size(), "expiry bucket " << expiryBucket << " out of range "
+        "in bond future vol shift data for bond future contract " << contractName);
+    Size index = strikeBucket * data.shiftExpiries.size() + expiryBucket;
+    RiskFactorKey key(RiskFactorKey::KeyType::BondFutureVolatility, contractName, index);
+    QL_REQUIRE(data.shiftStrikes.size() > 0, "no shift strikes found in bond future vol shift data "
+        "for bond future contract " << contractName);
+    QL_REQUIRE(strikeBucket < data.shiftStrikes.size(), "strike bucket " << strikeBucket << " out of range"
+        "in bond future vol shift data for bond future contract " << contractName);
+
+    ostringstream o;
+    if (data.shiftStrikes.size() == 0 || close_enough(data.shiftStrikes[strikeBucket], 1.0)) {
+        o << data.shiftExpiries[expiryBucket] << "/ATM";
+    } else {
+        QL_REQUIRE(strikeBucket < data.shiftStrikes.size(), "strike bucket " << strikeBucket << " out of range");
+        o << data.shiftExpiries[expiryBucket] << "/" << data.shiftStrikes[strikeBucket];
+    }
+
+    ScenarioDescription::Type type = up ? ScenarioDescription::Type::Up : ScenarioDescription::Type::Down;
+    shiftSchemes_[key] = shiftScheme;
+    // default, only used if not populated before
+    storeShiftData(key, 0.0, 0.0);
+    return ScenarioDescription(type, key, o.str());
 }
 
 } // namespace analytics

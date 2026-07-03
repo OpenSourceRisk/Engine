@@ -155,6 +155,8 @@ std::ostream& operator<<(std::ostream& out, const MarketDatum::InstrumentType& t
         return out << "CORRELATION";
     case MarketDatum::InstrumentType::COMMODITY_OPTION:
         return out << "COMMODITY_OPTION";
+    case MarketDatum::InstrumentType::COMMODITY_CALENDAR_SPREAD_OPTION:
+        return out << "COMMODITY_CALENDAR_SPREAD_OPTION";
     case MarketDatum::InstrumentType::CPR:
         return out << "CPR";
     case MarketDatum::InstrumentType::RATING:
@@ -207,9 +209,10 @@ EquityDividendYieldQuote::EquityDividendYieldQuote(Real value, Date asofDate, co
 
 IndexCDSOptionQuote::IndexCDSOptionQuote(QuantLib::Real value, const Date& asof, const string& name,
                                          const string& indexName, const QuantLib::ext::shared_ptr<Expiry>& expiry,
-                                         const string& indexTerm, const QuantLib::ext::shared_ptr<BaseStrike>& strike)
-    : MarketDatum(value, asof, name, QuoteType::RATE_LNVOL, InstrumentType::INDEX_CDS_OPTION), indexName_(indexName),
-      expiry_(expiry), indexTerm_(indexTerm), strike_(strike) {
+                                         const string& indexTerm, const QuantLib::ext::shared_ptr<BaseStrike>& strike,
+                                         QuoteType quoteType, Protection::Side side)
+    : MarketDatum(value, asof, name, quoteType, InstrumentType::INDEX_CDS_OPTION), indexName_(indexName),
+      expiry_(expiry), indexTerm_(indexTerm), strike_(strike), side_(side) {
 
     if (auto date = QuantLib::ext::dynamic_pointer_cast<ExpiryDate>(expiry))
         QL_REQUIRE(asof <= date->expiryDate(), "IndexCDSOptionQuote: Invalid INDEX_CDS_OPTION quote, expiry date "
@@ -286,18 +289,36 @@ QuantLib::Size SeasonalityQuote::applyMonth() const {
     return applyMonth;
 }
 
-CommodityOptionQuote::CommodityOptionQuote(Real value, const Date& asof, const string& name, QuoteType quoteType,
-                                           const string& commodityName, const string& quoteCurrency,
-                                           const QuantLib::ext::shared_ptr<Expiry>& expiry,
-                                           const QuantLib::ext::shared_ptr<BaseStrike>& strike,
-                                           Option::Type optionType)
-    : MarketDatum(value, asof, name, quoteType, InstrumentType::COMMODITY_OPTION), commodityName_(commodityName),
+CommodityOptionBaseQuote::CommodityOptionBaseQuote(MarketDatum::InstrumentType instrumentType, Real value,
+                                                   const Date& asof, const string& name, QuoteType quoteType,
+                                                   const string& commodityName, const string& quoteCurrency,
+                                                   const QuantLib::ext::shared_ptr<Expiry>& expiry,
+                                                   const QuantLib::ext::shared_ptr<BaseStrike>& strike,
+                                                   Option::Type optionType)
+    : MarketDatum(value, asof, name, quoteType, instrumentType), commodityName_(commodityName),
       quoteCurrency_(quoteCurrency), expiry_(expiry), strike_(strike), optionType_(optionType) {
 
     if (auto date = QuantLib::ext::dynamic_pointer_cast<ExpiryDate>(expiry))
         QL_REQUIRE(asof <= date->expiryDate(), "CommodityOptionQuote: Invalid CommodityOptionQuote, expiry date "
                                                    << date->expiryDate() << " must be after asof date " << asof);
 }
+
+CommodityOptionQuote::CommodityOptionQuote(Real value, const Date& asof, const string& name, QuoteType quoteType,
+                                           const string& commodityName, const string& quoteCurrency,
+                                           const QuantLib::ext::shared_ptr<Expiry>& expiry,
+                                           const QuantLib::ext::shared_ptr<BaseStrike>& strike, Option::Type optionType)
+    : CommodityOptionBaseQuote(InstrumentType::COMMODITY_OPTION, value, asof, name, quoteType, commodityName,
+                               quoteCurrency, expiry, strike, optionType) {}
+
+CommodityCalendarSpreadOptionQuote::CommodityCalendarSpreadOptionQuote(Real value, const Date& asof, const string& name,
+                                                       QuoteType quoteType, const string& commodityName,
+                                                       const int offset, const string& quoteCurrency,
+                                                       const QuantLib::ext::shared_ptr<Expiry>& expiry,
+                                                       const QuantLib::ext::shared_ptr<BaseStrike>& strike,
+                                                       const Option::Type optionType)
+    : CommodityOptionBaseQuote(InstrumentType::COMMODITY_CALENDAR_SPREAD_OPTION, value, asof, name, quoteType,
+                               commodityName, quoteCurrency, expiry, strike, optionType),
+      offset_(offset) {}
 
 CorrelationQuote::CorrelationQuote(Real value, const Date& asof, const string& name, QuoteType quoteType,
                                    const string& index1, const string& index2, const string& expiry,
@@ -321,6 +342,17 @@ CorrelationQuote::CorrelationQuote(Real value, const Date& asof, const string& n
     if (outBool)
         QL_REQUIRE(asof <= outDate, "CorrelationQuote: Invalid CorrelationQuote, expiry date "
             << outDate << " must be after asof date " << asof);
+}
+
+BondFutureOptionQuote::BondFutureOptionQuote(Real value, Date asofDate, const string& name,
+    QuoteType quoteType, string contractName, string expiry, ext::shared_ptr<BaseStrike> strike, bool isCall)
+    : MarketDatum(value, asofDate, name, quoteType, InstrumentType::BOND_FUTURE_OPTION),
+      contractName_(std::move(contractName)), expiry_(std::move(expiry)), strike_(std::move(strike)), isCall_(isCall)
+{
+    // Only support explicit expiry dates for now.
+    Date expiryDate = parseDate(expiry_);
+    QL_REQUIRE(asofDate_ <= expiryDate, "BondFutureOptionQuote: invalid quote, expiry date "
+        << io::iso_date(expiryDate) << " must be on or after asof date " << io::iso_date(asofDate_) << ".");
 }
 
 template <class Archive> void MarketDatum::serialize(Archive& ar, const unsigned int version) {
@@ -649,6 +681,15 @@ template <class Archive> void CommodityOptionQuote::serialize(Archive& ar, const
     ar& strike_;
 }
 
+template <class Archive> void CommodityCalendarSpreadOptionQuote::serialize(Archive& ar, const unsigned int version) {
+    ar& boost::serialization::base_object<MarketDatum>(*this);
+    ar& commodityName_;
+    ar& quoteCurrency_;
+    ar& expiry_;
+    ar& strike_;
+    ar& offset_;
+}
+
 template <class Archive> void CommodityOptionShiftQuote::serialize(Archive& ar, const unsigned int version) {
     ar& boost::serialization::base_object<MarketDatum>(*this);
     ar& commodityName_;
@@ -688,6 +729,14 @@ template <class Archive> void TransitionProbabilityQuote::serialize(Archive& ar,
     ar& id_;
     ar& fromRating_;
     ar& toRating_;
+}
+
+template <class Archive> void BondFutureOptionQuote::serialize(Archive& ar, const unsigned int version) {
+    ar& boost::serialization::base_object<MarketDatum>(*this);
+    ar& contractName_;
+    ar& expiry_;
+    ar& strike_;
+    ar& isCall_;
 }
 
 template void MarketDatum::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
@@ -774,6 +823,8 @@ template void CommodityForwardQuote::serialize(boost::archive::binary_oarchive& 
 template void CommodityForwardQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 template void CommodityOptionQuote::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
 template void CommodityOptionQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
+template void CommodityCalendarSpreadOptionQuote::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
+template void CommodityCalendarSpreadOptionQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 template void CommodityOptionShiftQuote::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
 template void CommodityOptionShiftQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 template void CorrelationQuote::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
@@ -788,6 +839,7 @@ template void BondFutureConversionFactor::serialize(boost::archive::binary_oarch
 template void BondFutureConversionFactor::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 template void TransitionProbabilityQuote::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
 template void TransitionProbabilityQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
+template void BondFutureOptionQuote::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
 
 } // namespace data
 } // namespace ore
@@ -833,6 +885,7 @@ BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::IndexCDSOptionQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CommoditySpotQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CommodityForwardQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CommodityOptionQuote);
+BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CommodityCalendarSpreadOptionQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CommodityOptionShiftQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CorrelationQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::CPRQuote);
@@ -840,3 +893,4 @@ BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::BondPriceQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::BondFuturePriceQuote);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::BondFutureConversionFactor);
 BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::TransitionProbabilityQuote);
+BOOST_CLASS_EXPORT_IMPLEMENT(ore::data::BondFutureOptionQuote);

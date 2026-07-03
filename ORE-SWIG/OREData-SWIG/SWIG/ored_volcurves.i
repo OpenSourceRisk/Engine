@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2019, 2020 Quaternion Risk Management Ltd
+ Copyright (C) 2019, 2020, 2026 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -20,67 +20,64 @@
 #define ored_volcurves_i
 
 %include std_set.i
-
-%{
-using ore::data::GenericYieldVolCurve;
-using ore::data::SwaptionVolCurve;
-using ore::data::AssetModelBuilderBase;
-using ore::data::LocalVolModelBuilder;
-using namespace std;
-%}
+%include ored_modelbuilders.i
 
 %template(DateSet) std::set<Date>;
 
-/*
-%shared_ptr(GenericYieldVolCurve)
-class GenericYieldVolCurve {
-	public:
-		GenericYieldVolCurve(const Date& asof, const Loader& loader,
-                            const CurveConfigurations& curveConfigs,
-                            const ext::shared_ptr<GenericYieldVolatilityCurveConfig>& config,
-                            const map<string, ext::shared_ptr<SwapIndex>>& requiredSwapIndices,
-                            const map<string, ext::shared_ptr<GenericYieldVolCurve>>& requiredVolCurves,
-                            const std::function<bool(const ext::shared_ptr<MarketDatum>& md, Period& expiry, Period& term)>&
-                                matchAtmQuote,
-                            const std::function<bool(const ext::shared_ptr<MarketDatum>& md, Period& expiry, Period& term, Real& strike)>&
-                                matchSmileQuote,
-                            const std::function<bool(const ext::shared_ptr<MarketDatum>& md, Period& term)>& matchShiftQuote,
-                            const bool buildCalibrationInfo);
-        const ext::shared_ptr<SwaptionVolatilityStructure>& volTermStructure();
-        ext::shared_ptr<IrVolCalibrationInfo> calibrationInfo() const;
+// GenericYieldVolCurve and SwaptionVolCurve wrappers are intentionally deferred.
+
+// ---------------------------------------------------------------------------
+// AssetModelBuilderBase — abstract base for LocalVolModelBuilder / HestonModelBuilder
+// ---------------------------------------------------------------------------
+
+%shared_ptr(ore::data::AssetModelBuilderBase)
+%nodefaultctor ore::data::AssetModelBuilderBase;
+namespace ore {
+namespace data {
+class AssetModelBuilderBase : public QuantExt::ModelBuilder {
+public:
+    void forceRecalculate() override;
+    bool requiresRecalibration() const override;
+    void newCalcWithoutRecalibration() const override;
 };
+} // namespace data
+} // namespace ore
 
-%shared_ptr(SwaptionVolCurve)
-class SwaptionVolCurve : public GenericYieldVolCurve {
-    public:
-        SwaptionVolCurve(Date asof, SwaptionVolatilitySpec spec, const Loader& loader,
-        const SwaptionVolatilityCurveSpec& spec() const;  
+// ---------------------------------------------------------------------------
+// LocalVolModelBuilder
+// ---------------------------------------------------------------------------
 
+%shared_ptr(ore::data::LocalVolModelBuilder)
+namespace ore {
+namespace data {
+class LocalVolModelBuilder : public AssetModelBuilderBase {
+public:
+    enum class Type { Dupire, DupireFloored, AndreasenHuge };
+    LocalVolModelBuilder(
+        const std::vector<QuantLib::Handle<QuantLib::YieldTermStructure>>& curves,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::GeneralizedBlackScholesProcess>>& processes,
+        const std::set<QuantLib::Date>& simulationDates = {},
+        const std::set<QuantLib::Date>& addDates = {},
+        const QuantLib::Size timeStepsPerYear = 1,
+        const Type lvType = Type::Dupire,
+        const std::vector<QuantLib::Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
+        const std::string& referenceCalibrationGrid = "",
+        const bool dontCalibrate = false,
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& baseCurve = {});
+    LocalVolModelBuilder(
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& curve,
+        const QuantLib::ext::shared_ptr<QuantLib::GeneralizedBlackScholesProcess>& process,
+        const std::set<QuantLib::Date>& simulationDates = {},
+        const std::set<QuantLib::Date>& addDates = {},
+        const QuantLib::Size timeStepsPerYear = 1,
+        const Type lvType = Type::Dupire,
+        const std::vector<QuantLib::Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
+        const std::string& referenceCalibrationGrid = "",
+        const bool dontCalibrate = false,
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& baseCurve = {});
+    std::vector<QuantLib::ext::shared_ptr<QuantLib::StochasticProcess>> getCalibratedProcesses() const;
 };
-*/
-
-%template(GeneralizedBlackScholesProcessVector) std::vector<ext::shared_ptr<GeneralizedBlackScholesProcess> >;
-
-%shared_ptr(LocalVolModelBuilder)
-class LocalVolModelBuilder : public BlackScholesModelBuilderBase {
-    public:
-         enum class Type { Dupire, DupireFloored, AndreasenHuge };
-         LocalVolModelBuilder(const std::vector<Handle<YieldTermStructure>>& curves,
-                              const std::vector<ext::shared_ptr<GeneralizedBlackScholesProcess>>& processes,
-                              const std::set<Date>& simulationDates = {}, const std::set<Date>& addDates = {},
-                              const Size timeStepsPerYear = 1, const Type lvType = Type::Dupire,
-                              const std::vector<Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
-                              const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
-                              const Handle<YieldTermStructure>& baseCurve = {});
-         LocalVolModelBuilder(const Handle<YieldTermStructure>& curve,
-                              const ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
-                              const std::set<Date>& simulationDates = {}, const std::set<Date>& addDates = {},
-                              const Size timeStepsPerYear = 1, const Type lvType = Type::Dupire,
-                              const std::vector<Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
-                              const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
-                              const Handle<YieldTermStructure>& baseCurve = {});
-         std::vector<ext::shared_ptr<StochasticProcess>> getCalibratedProcesses() const override;
-};
-
+} // namespace data
+} // namespace ore
 
 #endif

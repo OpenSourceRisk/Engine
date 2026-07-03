@@ -383,7 +383,7 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
     // Model Builder & Model
     // model builder
     QuantLib::ext::shared_ptr<CrossAssetModelBuilder> modelBuilder(new CrossAssetModelBuilder(initMarket, config));
-    QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel> model = *modelBuilder->model();
+    auto model = modelBuilder->model();
     modelBuilder = NULL;
 
     // Path generator
@@ -396,9 +396,8 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
         QuantLib::ext::make_shared<MultiPathGeneratorMersenneTwister>(model->stateProcess(), dg->timeGrid(), seed, antithetic);
 
     // build scenario generator
-    QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory = QuantLib::ext::make_shared<SimpleScenarioFactory>(true);
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator = QuantLib::ext::make_shared<CrossAssetModelScenarioGenerator>(
-        model, pathGen, scenarioFactory, parameters, today, dg, initMarket);
+        model, pathGen, parameters, today, dg, initMarket);
 
     // build scenario sim market
     convs();
@@ -416,7 +415,8 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
     BOOST_TEST_MESSAGE("Portfolio size after build: " << portfolio->size());
 
     // Now calculate exposure
-    ValuationEngine valEngine(today, dg, simMarket);
+    ValuationEngine valEngine(today, dg, simMarket, {}, true,
+                              QuantLib::ext::make_shared<FixingManager>(today, FixingManager::Mode::BackwardFlat));
 
     // Calculate Cube
     boost::timer::cpu_timer t;

@@ -72,8 +72,8 @@ namespace data {
 Convention::Convention(const string& id, Type type) : type_(type), id_(id) {}
 
 const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::conventions(QuantLib::Date d) const {
-    QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
+    QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     Date dt = d == Date() ? Settings::instance().evaluationDate() : d;
     auto it = conventions_.lower_bound(dt);
     if(it != conventions_.end() && it->first == dt)
@@ -227,14 +227,27 @@ XMLNode* DepositConvention::toXML(XMLDocument& doc) const {
 }
 
 FutureConvention::FutureConvention(const string& id, const string& index)
-    : FutureConvention(id, index, QuantLib::RateAveraging::Type::Compound, DateGenerationRule::IMM, std::string()) {}
+    : FutureConvention(id, index, QuantLib::RateAveraging::Type::Compound, DateGenerationRule::IMM, std::string(),
+                       std::string()) {}
 
 FutureConvention::FutureConvention(const string& id, const string& index,
                                    const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
-                                   const DateGenerationRule dateGenerationRule, const string& calendar)
-    : Convention(id, Type::Future), strIndex_(index),
-      overnightIndexFutureNettingType_(overnightIndexFutureNettingType) {
-    parseIborIndex(strIndex_);
+                                   const DateGenerationRule dateGenerationRule, const string& calendar,
+                                   const string& strOvernightIndexTenor)
+    : Convention(id, Type::Future), strIndex_(index), strCalendar_(calendar),
+      strOvernightIndexTenor_(strOvernightIndexTenor),
+      overnightIndexFutureNettingType_(overnightIndexFutureNettingType), dateGenerationRule_(dateGenerationRule) {
+    build();
+}
+
+void FutureConvention::build() {
+    auto tmpIndex = parseIborIndex(strIndex_);
+    auto oisIndex = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndex>(tmpIndex);
+    isOisIndex_ = oisIndex != nullptr;
+    if (isOisIndex_ && !strOvernightIndexTenor_.empty()) {
+        overnightIndexTenor_ = parsePeriod(strOvernightIndexTenor_);
+    }
+    calendar_ = strCalendar_.empty() ? tmpIndex->fixingCalendar() : parseCalendar(strCalendar_);
 }
 
 void FutureConvention::fromXML(XMLNode* node) {
@@ -242,7 +255,6 @@ void FutureConvention::fromXML(XMLNode* node) {
     type_ = Type::Future;
     id_ = XMLUtils::getChildValue(node, "Id", true);
     strIndex_ = XMLUtils::getChildValue(node, "Index", true);
-    auto tmpIndex = parseIborIndex(strIndex_);
     string nettingTypeStr = XMLUtils::getChildValue(node, "OvernightIndexFutureNettingType", false);
     overnightIndexFutureNettingType_ =
         nettingTypeStr.empty() ? RateAveraging::Type::Compound : parseOvernightIndexFutureNettingType(nettingTypeStr);
@@ -250,7 +262,8 @@ void FutureConvention::fromXML(XMLNode* node) {
     dateGenerationRule_ =
         dateGenerationStr.empty() ? DateGenerationRule::IMM : parseFutureDateGenerationRule(dateGenerationStr);
     strCalendar_ = XMLUtils::getChildValue(node, "Calendar", false);
-    calendar_ = strCalendar_.empty() ? tmpIndex->fixingCalendar() : parseCalendar(strCalendar_);
+    strOvernightIndexTenor_ = XMLUtils::getChildValue(node, "OvernightIndexTenor", false);
+    build();
 }
 
 XMLNode* FutureConvention::toXML(XMLDocument& doc) const {
@@ -262,12 +275,15 @@ XMLNode* FutureConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "DateGenerationRule", ore::data::to_string(dateGenerationRule_));
     if (!strCalendar_.empty())
         XMLUtils::addChild(doc, node, "Calendar", strCalendar_);
+    if (!strOvernightIndexTenor_.empty())
+        XMLUtils::addChild(doc, node, "OvernightIndexTenor", strOvernightIndexTenor_);
     return node;
 }
 
 QuantLib::ext::shared_ptr<IborIndex> FutureConvention::index() const { return parseIborIndex(strIndex_); }
 
-FraConvention::FraConvention(const string& id, const string& index) : Convention(id, Type::FRA), strIndex_(index) {
+FraConvention::FraConvention(const string& id, const string& index, bool endDateFromStart)
+    : Convention(id, Type::FRA), strIndex_(index), endDateFromStart_(endDateFromStart) {
     parseIborIndex(strIndex_);
 }
 
@@ -278,6 +294,16 @@ void FraConvention::fromXML(XMLNode* node) {
     id_ = XMLUtils::getChildValue(node, "Id", true);
     strIndex_ = XMLUtils::getChildValue(node, "Index", true);
     parseIborIndex(strIndex_);
+
+    string endDateConvStr = XMLUtils::getChildValue(node, "EndDateConvention", false);
+    if (endDateConvStr == "FromStart") {
+        endDateFromStart_ = true;
+    } else {
+        QL_REQUIRE(endDateConvStr.empty() || endDateConvStr == "FromSpot",
+                   "FraConvention: unknown EndDateConvention '" << endDateConvStr
+                   << "', expected 'FromSpot' or 'FromStart'");
+        endDateFromStart_ = false;
+    }
 }
 
 XMLNode* FraConvention::toXML(XMLDocument& doc) const {
@@ -285,6 +311,8 @@ XMLNode* FraConvention::toXML(XMLDocument& doc) const {
     XMLNode* node = doc.allocNode("FRA");
     XMLUtils::addChild(doc, node, "Id", id_);
     XMLUtils::addChild(doc, node, "Index", strIndex_);
+    if (endDateFromStart_)
+        XMLUtils::addChild(doc, node, "EndDateConvention", string("FromStart"));
 
     return node;
 }
@@ -626,10 +654,12 @@ QuantLib::ext::shared_ptr<OvernightIndex> AverageOisConvention::index() const {
 TenorBasisSwapConvention::TenorBasisSwapConvention(const string& id, const string& payIndex, const string& receiveIndex,
                                                    const string& receiveFrequency, const string& payFrequency,
                                                    const string& spreadOnRec, const string& includeSpread, 
-                                                   const string& subPeriodsCouponType)
+                                                   const string& subPeriodsCouponType, const string& strPayIsAveraged,
+                                                   const string& strRecIsAveraged)
     : Convention(id, Type::TenorBasisSwap), strPayIndex_(payIndex), strReceiveIndex_(receiveIndex),
       strReceiveFrequency_(receiveFrequency), strPayFrequency_(payFrequency), strSpreadOnRec_(spreadOnRec),
-      strIncludeSpread_(includeSpread), strSubPeriodsCouponType_(subPeriodsCouponType) {
+      strIncludeSpread_(includeSpread), strSubPeriodsCouponType_(subPeriodsCouponType),
+      strPayIsAveraged_(strPayIsAveraged), strRecIsAveraged_(strRecIsAveraged) {
     build();
 }
 
@@ -669,6 +699,10 @@ void TenorBasisSwapConvention::build() {
 
     subPeriodsCouponType_ = strSubPeriodsCouponType_.empty() ? SubPeriodsCoupon1::Compounding
                                                              : parseSubPeriodsCouponType(strSubPeriodsCouponType_);
+    if (!strPayIsAveraged_.empty())
+        isPayAveraged_ = parseBool(strPayIsAveraged_);
+    if (!strRecIsAveraged_.empty())
+        isRecAveraged_ = parseBool(strRecIsAveraged_);
 }
 
 void TenorBasisSwapConvention::fromXML(XMLNode* node) {
@@ -685,6 +719,8 @@ void TenorBasisSwapConvention::fromXML(XMLNode* node) {
     strSpreadOnRec_ = XMLUtils::getChildValue(node, "SpreadOnRec", false);
     strIncludeSpread_ = XMLUtils::getChildValue(node, "IncludeSpread", false);
     strSubPeriodsCouponType_ = XMLUtils::getChildValue(node, "SubPeriodsCouponType", false);
+    strPayIsAveraged_ = XMLUtils::getChildValue(node, "PayIsAveraged", false);
+    strRecIsAveraged_ = XMLUtils::getChildValue(node, "RecIsAveraged", false);
 
     // handle deprecated fields...
     if (strPayIndex_.empty()) {
@@ -745,6 +781,10 @@ XMLNode* TenorBasisSwapConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "IncludeSpread", strIncludeSpread_);
     if (!strSubPeriodsCouponType_.empty())
         XMLUtils::addChild(doc, node, "SubPeriodsCouponType", strSubPeriodsCouponType_);
+    if (!strPayIsAveraged_.empty())
+        XMLUtils::addChild(doc, node, "SpreadIsAveraged", strPayIsAveraged_);
+    if (!strRecIsAveraged_.empty())
+        XMLUtils::addChild(doc, node, "FlatIsAveraged", strRecIsAveraged_);
     return node;
 }
 
@@ -1276,10 +1316,12 @@ QuantLib::ext::shared_ptr<QuantLib::IborIndex> CrossCcyFixFloatSwapConvention::i
 }
 
 CdsConvention::CdsConvention() : settlementDays_(0), frequency_(Quarterly), paymentConvention_(Following),
-    rule_(DateGeneration::CDS2015), settlesAccrual_(true), paysAtDefaultTime_(true), upfrontSettlementDays_(3) {}
+    rule_(DateGeneration::CDS2015), settlesAccrual_(true), paysAtDefaultTime_(true), upfrontSettlementDays_(3), usesReferenceData_(false) {}
 
 CdsConvention::CdsConvention(const string& id, const bool usesReferenceData)
-    : Convention(id, Type::CDS), usesReferenceData_(usesReferenceData) {}
+    : Convention(id, Type::CDS), settlementDays_(Null<Natural>()), frequency_(Null<Frequency>()),
+      paymentConvention_(Following), rule_(DateGeneration::CDS2015), settlesAccrual_(true), paysAtDefaultTime_(true),
+      upfrontSettlementDays_(Null<Natural>()), usesReferenceData_(usesReferenceData) {}
 
 CdsConvention::CdsConvention(const string& id, const string& strSettlementDays, const string& strCalendar,
                              const string& strFrequency, const string& strPaymentConvention, const string& strRule,

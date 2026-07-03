@@ -42,6 +42,7 @@ app/analytics/scenariogenerationanalytic.cpp
 app/analytics/sensitivitystressanalytic.cpp
 app/analytics/simmanalytic.cpp
 app/analytics/smrcanalytic.cpp
+app/analytics/stressedsimmanalytic.cpp
 app/analytics/stresstestanalytic.cpp
 app/analytics/utilities.cpp
 app/analytics/varanalytic.cpp
@@ -144,6 +145,8 @@ scenario/historicalscenariogenerator.cpp
 scenario/historicalscenarioreturn.cpp
 scenario/lgmscenariogenerator.cpp
 scenario/scenario.cpp
+scenario/scenariocurvepillar.cpp
+scenario/filteredscenarioreader.cpp
 scenario/scenariofilereader.cpp
 scenario/scenariogenerator.cpp
 scenario/scenariogeneratorbuilder.cpp
@@ -258,6 +261,7 @@ app/analytics/scenariogenerationanalytic.hpp
 app/analytics/sensitivitystressanalytic.hpp
 app/analytics/simmanalytic.hpp
 app/analytics/smrcanalytic.hpp
+app/analytics/stressedsimmanalytic.hpp
 app/analytics/stresstestanalytic.hpp
 app/analytics/utilities.hpp
 app/analytics/varanalytic.hpp
@@ -373,7 +377,9 @@ scenario/historicalscenariogenerator.hpp
 scenario/historicalscenarioreturn.hpp
 scenario/lgmscenariogenerator.hpp
 scenario/scenario.hpp
+scenario/scenariocurvepillar.hpp
 scenario/scenariofactory.hpp
+scenario/filteredscenarioreader.hpp
 scenario/scenariofilereader.hpp
 scenario/scenariofilter.hpp
 scenario/scenariogenerator.hpp

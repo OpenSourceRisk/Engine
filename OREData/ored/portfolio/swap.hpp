@@ -55,7 +55,7 @@ public:
     //! Build QuantLib/QuantExt instrument, link pricing engine
     virtual void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
     virtual void setIsdaTaxonomyFields();
-    QuantLib::Real notional() const override;
+    QuantLib::Real notional(NotionalType type = NotionalType::Default) const override;
     std::string notionalCurrency() const override;
 
     //! Add underlying index names
@@ -86,12 +86,14 @@ protected:
 private:
     bool isResetting_;
     Size notionalTakenFromLeg_;
-    bool allLegsAreSimmPlainVanillaIrLegs_ = false;
     
     // For fair rate calculation
     mutable std::vector<QuantLib::Handle<QuantLib::YieldTermStructure>> discountCurves_;
     mutable std::vector<QuantLib::Real> fxSpots_;
 };
+
+bool legIsSimmEligableXccySwap(const LegData& ld);
+bool isSimmEligibleXccySwap(const std::vector<LegData>& legData, const std::string& settlement);
 
 std::string isdaSubProductSwap(const std::string& tradeId, const vector<LegData>& legData);
 

@@ -24,7 +24,7 @@
 #pragma once
 
 #include <orea/scenario/scenario.hpp>
-
+#include <orea/scenario/scenariocurvepillar.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
@@ -48,8 +48,9 @@ class StressTestScenarioData : public XMLSerializable {
 public:
     struct CurveShiftData {
         ShiftType shiftType;
+        bool shiftingZeros = true;
         vector<Real> shifts;
-        vector<Period> shiftTenors;
+        vector<ScenarioCurvePillar> shiftTenors;
     };
 
     struct SpotShiftData {
@@ -102,6 +103,7 @@ public:
 
     struct StressTestData {
         string label;
+        boost::variant<boost::blank, QuantLib::Date, QuantLib::Period> date;
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShifts;       // by currency code
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> indexCurveShifts;    // by index name
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> yieldCurveShifts;          // by yield curve name

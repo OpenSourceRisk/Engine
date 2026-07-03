@@ -36,8 +36,6 @@ namespace analytics {
  *******************************************************************/
 
  void PricingVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs){
-    inputs->loadParameter<bool>(computeTheta_, "sensitivity", "computeTheta", false, parseBool);
-    inputs->loadParameter<Period>(thetaPeriod_, "sensitivity", "thetaPeriod", false, parsePeriod);
     inputs->loadParameter<bool>(outputCurves_, "curves", "active", false,
                                 std::function<bool(const string&)>(parseBool));
     if (!outputCurves_)
@@ -46,9 +44,16 @@ namespace analytics {
     inputs->loadParameter<string>(curvesGrid_, "curves", "grid", false);
     inputs->loadParameter<string>(curvesMarketConfig_, "curves", "configuration", false);
     inputs->loadParameter<string>(curvesCalendar_, "curves", "calendar", false);
- }
+    inputs->loadParameter<bool>(computeTheta_, "sensitivity", "computeTheta", false, parseBool);
+    inputs->loadParameter<Period>(thetaPeriod_, "sensitivity", "thetaPeriod", false, parsePeriod);
+}
 
 void PricingAnalyticImpl::overwriteResultCurrency(const std::string& ccy) { overwriteResultCurrency_ = ccy; }
+
+void PricingAnalyticImpl::releaseMemory() {
+    sensiAnalysis_.reset();
+    parAnalysis_.reset();
+}
 
 void PricingAnalyticImpl::setUpConfigurations() {    
     if (find(begin(analytic()->analyticTypes()), end(analytic()->analyticTypes()), "SENSITIVITY") !=
@@ -123,7 +128,16 @@ void PricingAnalyticImpl::runAnalytic(
                 analytic()->addReport(type, "additional_results", addReport);
                 CONSOLE("OK");
 
-		CONSOLEW("Pricing: Model Calibration Reports");
+                CONSOLEW("Pricing: Additional Results Report Path Level");
+                QuantLib::ext::shared_ptr<InMemoryReport> addReportPaths =
+                    QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
+                ReportWriter(inputs_->reportNaString())
+                    .writeAdditionalResultsPathLevelReport(*addReportPaths, analytic()->portfolio(),
+                                                           inputs_->additionalResultsReportPrecision());
+                analytic()->addReport(type, "additional_results_path_level", addReportPaths);
+                CONSOLE("OK");
+
+                CONSOLEW("Pricing: Model Calibration Reports");
                 auto calReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                 ReportWriter(inputs_->reportNaString())
                     .writeModelCalibrationReport(*calReport, analytic()->portfolio());
@@ -133,12 +147,6 @@ void PricingAnalyticImpl::runAnalytic(
                 ReportWriter(inputs_->reportNaString())
                     .writeModelCalibrationDetailReport(*calDetailReport, analytic()->portfolio());
                 analytic()->addReport(type, "assetmodel_calibration_detail", calDetailReport);
-                CONSOLE("OK");
-
-		CONSOLEW("Pricing: Model Path Report");
-                auto pathReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-                ReportWriter(inputs_->reportNaString()).writeModelPathReport(*pathReport, analytic()->portfolio());
-                analytic()->addReport(type, "assetmodel_paths", pathReport);
                 CONSOLE("OK");
             }
             auto pVars = QuantLib::ext::dynamic_pointer_cast<PricingVariables>(inputVariables_);
@@ -179,8 +187,6 @@ void PricingAnalyticImpl::runAnalytic(
             bool ccyConv = false;
             std::string configuration = inputs_->marketConfig("pricing");
             auto pVars = QuantLib::ext::dynamic_pointer_cast<PricingVariables>(inputVariables_);
-            bool computeTheta = pVars ? pVars->computeTheta_ : inputs_->computeTheta();
-            Period thetaPeriod = pVars ? pVars->thetaPeriod_ : inputs_->thetaPeriod();
             if (inputs_->nThreads() == 1) {
                 LOG("Single-threaded sensi analysis");
                 sensiAnalysis_ = QuantLib::ext::make_shared<SensitivityAnalysis>(
@@ -189,7 +195,7 @@ void PricingAnalyticImpl::runAnalytic(
                     inputs_->sensiRecalibrateModels(), inputs_->sensiLaxFxConversion(),
                     analytic()->configurations().curveConfig, analytic()->configurations().todaysMarketParams, ccyConv,
                     inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, inputs_->dryRun(),
-                    inputs_->useAtParCouponsTrades(), computeTheta, thetaPeriod);
+                    inputs_->useAtParCouponsTrades());
                 LOG("Single-threaded sensi analysis created");
             }
             else {
@@ -201,13 +207,13 @@ void PricingAnalyticImpl::runAnalytic(
                     inputs_->sensiLaxFxConversion(), analytic()->configurations().curveConfig,
                     analytic()->configurations().todaysMarketParams, ccyConv, inputs_->refDataManager(),
                     inputs_->iborFallbackConfig(), true, inputs_->dryRun(), "sensi analysis",
-                    inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(), computeTheta, thetaPeriod);
+                    inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades());
                 LOG("Multi-threaded sensi analysis created");
             }
 
-            if (offsetScenario_ != nullptr) {
-                sensiAnalysis_->setOffsetScenario(offsetScenario_);
-                sensiAnalysis_->setOffsetSimMarketParams(offsetSimMarketParams_);
+            if (analytic()->offsetScenario() != nullptr) {
+                sensiAnalysis_->setOffsetScenario(analytic()->offsetScenario());
+                sensiAnalysis_->setOffsetSimMarketParams(analytic()->offsetSimMarketParams());
             }
 
             const set<RiskFactorKey::KeyType>& typesDisabled = analytic()->configurations().sensiScenarioData->parConversionExcludes();

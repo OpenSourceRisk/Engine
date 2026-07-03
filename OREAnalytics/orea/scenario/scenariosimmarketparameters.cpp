@@ -122,6 +122,7 @@ void ScenarioSimMarketParameters::setDefaults() {
     setSecuritySpreadsSimulate(false);
     setSimulateFxSpots(true);
     setSimulateCorrelations(false);
+    setBondFutureVolSimulate(false);
 
     // set default smile dynamics
     setSwapVolSmileDynamics("", "StickyStrike");
@@ -133,6 +134,7 @@ void ScenarioSimMarketParameters::setDefaults() {
     setFxVolSmileDynamics("", "StickyStrike");
     setEquityVolSmileDynamics("", "StickyStrike");
     setCommodityVolSmileDynamics("", "StickyStrike");
+    setBondFutureVolSmileDynamics("", "StickyStrike");
 
     // Set default tenors
     defaultTenors_[""] = vector<Period>();
@@ -149,10 +151,16 @@ void ScenarioSimMarketParameters::setDefaults() {
     setSimulateCommodityVolATMOnly(false);
     setSimulateSwapVolATMOnly(false);
     setSimulateCdsVolsATMOnly(false);
+    setSimulateBondFutureVolATMOnly(false);
     // Default interpolation for yield curves
     interpolation_ = "LogLinear";
     extrapolation_ = "FlatFwd";
+    yieldCurveRollDown_ = "ForwardForward";
+    yieldVolDecayMode_ = "ForwardVariance";
+    swapVolDecayMode_ = "ForwardVariance";
     defaultCurveExtrapolation_ = "FlatFwd";
+    defaultCurveRollDown_ = "ForwardForward";
+    commodityCurveRollDown_ = "Forward";
 }
 
 void ScenarioSimMarketParameters::reset() {
@@ -220,6 +228,10 @@ const string& ScenarioSimMarketParameters::commodityVolSmileDynamics(const strin
     return lookup(commodityVolSmileDynamics_, key);
 }
 
+const string& ScenarioSimMarketParameters::bondFutureVolSmileDynamics(const string& key) const {
+    return lookup(bondFutureVolSmileDynamics_, key);
+}
+
 const vector<Period>& ScenarioSimMarketParameters::swapVolTerms(const string& key) const {
     return lookup(swapVolTerms_, key);
 }
@@ -268,6 +280,10 @@ const vector<Period>& ScenarioSimMarketParameters::commodityVolExpiries(const st
     return lookup(commodityVolExpiries_, commodityName);
 }
 
+const vector<Period>& ScenarioSimMarketParameters::bondFutureVolExpiries(const string& contractName) const {
+    return lookup(bondFutureVolExpiries_, contractName);
+}
+
 const vector<Real>& ScenarioSimMarketParameters::fxVolMoneyness(const string& ccypair) const {
     return lookup(fxMoneyness_, ccypair);
 }
@@ -295,6 +311,14 @@ const vector<Real>& ScenarioSimMarketParameters::commodityVolMoneyness(const str
         return commodityVolMoneyness_.at(commodityName);
     } else {
         QL_FAIL("no moneyness for commodity \"" << commodityName << "\" found.");
+    }
+}
+
+const vector<Real>& ScenarioSimMarketParameters::bondFutureVolMoneyness(const string& contractName) const {
+    if (bondFutureVolMoneyness_.count(contractName) > 0) {
+        return bondFutureVolMoneyness_.at(contractName);
+    } else {
+        QL_FAIL("no strikes for bond future \"" << contractName << "\" found.");
     }
 }
 
@@ -332,6 +356,10 @@ void ScenarioSimMarketParameters::setFxVolSmileDynamics(const string& key, const
 }
 void ScenarioSimMarketParameters::setCommodityVolSmileDynamics(const string& key, const string& smileDynamics) {
     commodityVolSmileDynamics_[key] = smileDynamics;
+}
+
+void ScenarioSimMarketParameters::setBondFutureVolSmileDynamics(const string& key, const string& smileDynamics) {
+    bondFutureVolSmileDynamics_[key] = smileDynamics;
 }
 
 void ScenarioSimMarketParameters::setSwapVolTerms(const string& key, const vector<Period>& p) {
@@ -418,6 +446,11 @@ void ScenarioSimMarketParameters::setCommodityNames(vector<string> names) { setC
 void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName, const vector<Period>& p) {
     commodityCurveTenors_[commodityName] = p;
 }
+
+void ScenarioSimMarketParameters::setCommodityCurveRollDown(const string& r) {
+    commodityCurveRollDown_ = r;
+}
+
 
 void ScenarioSimMarketParameters::setDiscountCurveNames(vector<string> names) {
     ccys_ = names;
@@ -518,6 +551,10 @@ void ScenarioSimMarketParameters::setCommodityVolNames(vector<string> names) {
     addParamsName(RiskFactorKey::KeyType::CommodityVolatility, names);
 }
 
+void ScenarioSimMarketParameters::setBondFutureVolNames(vector<string> names) {
+    addParamsName(RiskFactorKey::KeyType::BondFutureVolatility, names);
+}
+
 void ScenarioSimMarketParameters::setCommodityCurves(vector<string> names) {
     addParamsName(RiskFactorKey::KeyType::CommodityCurve, names);
 }
@@ -610,6 +647,10 @@ void ScenarioSimMarketParameters::setSimulateCprs(bool simulate) {
     setParamsSimulate(RiskFactorKey::KeyType::CPR, simulate);
 }
 
+void ScenarioSimMarketParameters::setBondFutureVolSimulate(bool simulate) {
+    setParamsSimulate(RiskFactorKey::KeyType::BondFutureVolatility, simulate);
+}
+
 void ScenarioSimMarketParameters::setEquityVolIsSurface(const string& name, bool isSurface) {
     equityVolIsSurface_[name] = isSurface;
 }
@@ -656,17 +697,18 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
     if (baseCcy_ != rhs.baseCcy_ || ccys_ != rhs.ccys_ || params_ != rhs.params_ ||
         yieldCurveCurrencies_ != rhs.yieldCurveCurrencies_ || yieldCurveTenors_ != rhs.yieldCurveTenors_ ||
         swapIndices_ != rhs.swapIndices_ || interpolation_ != rhs.interpolation_ ||
-        extrapolation_ != rhs.extrapolation_ || swapVolTerms_ != rhs.swapVolTerms_ ||
-        swapVolIsCube_ != rhs.swapVolIsCube_ || swapVolSimulateATMOnly_ != rhs.swapVolSimulateATMOnly_ ||
-        swapVolExpiries_ != rhs.swapVolExpiries_ || swapVolStrikeSpreads_ != rhs.swapVolStrikeSpreads_ ||
-        swapVolDecayMode_ != rhs.swapVolDecayMode_ || capFloorVolExpiries_ != rhs.capFloorVolExpiries_ ||
-        capFloorVolStrikes_ != rhs.capFloorVolStrikes_ ||
+        extrapolation_ != rhs.extrapolation_ || yieldCurveRollDown_ != rhs.yieldCurveRollDown_ ||
+        swapVolTerms_ != rhs.swapVolTerms_ || swapVolIsCube_ != rhs.swapVolIsCube_ ||
+        swapVolSimulateATMOnly_ != rhs.swapVolSimulateATMOnly_ || swapVolExpiries_ != rhs.swapVolExpiries_ ||
+        swapVolStrikeSpreads_ != rhs.swapVolStrikeSpreads_ || swapVolDecayMode_ != rhs.swapVolDecayMode_ ||
+        capFloorVolExpiries_ != rhs.capFloorVolExpiries_ || capFloorVolStrikes_ != rhs.capFloorVolStrikes_ ||
         zeroInflationCapFloorVolExpiries_ != rhs.zeroInflationCapFloorVolExpiries_ ||
         zeroInflationCapFloorVolStrikes_ != rhs.zeroInflationCapFloorVolStrikes_ ||
         zeroInflationCapFloorVolDecayMode_ != rhs.zeroInflationCapFloorVolDecayMode_ ||
         capFloorVolIsAtm_ != rhs.capFloorVolIsAtm_ || capFloorVolDecayMode_ != rhs.capFloorVolDecayMode_ ||
         defaultCurveCalendars_ != rhs.defaultCurveCalendars_ || defaultTenors_ != rhs.defaultTenors_ ||
-        defaultCurveExtrapolation_ != rhs.defaultCurveExtrapolation_ || cdsVolExpiries_ != rhs.cdsVolExpiries_ ||
+        defaultCurveExtrapolation_ != rhs.defaultCurveExtrapolation_ ||
+        defaultCurveRollDown_ != rhs.defaultCurveRollDown_ || cdsVolExpiries_ != rhs.cdsVolExpiries_ ||
         cdsVolDecayMode_ != rhs.cdsVolDecayMode_ || cdsVolSimulateATMOnly_ != rhs.cdsVolSimulateATMOnly_ ||
         equityDividendTenors_ != rhs.equityDividendTenors_ || fxVolIsSurface_ != rhs.fxVolIsSurface_ ||
         fxVolExpiries_ != rhs.fxVolExpiries_ || fxVolDecayMode_ != rhs.fxVolDecayMode_ ||
@@ -683,10 +725,14 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
         commodityCurveTenors_ != rhs.commodityCurveTenors_ || commodityVolDecayMode_ != rhs.commodityVolDecayMode_ ||
         commodityVolExpiries_ != rhs.commodityVolExpiries_ || commodityVolMoneyness_ != rhs.commodityVolMoneyness_ ||
         commodityVolSimulateATMOnly_ != rhs.commodityVolSimulateATMOnly_ ||
+        bondFutureVolSmileDynamics_ != rhs.bondFutureVolSmileDynamics_ ||
+        bondFutureVolExpiries_ != rhs.bondFutureVolExpiries_ ||
+        bondFutureVolMoneyness_ != rhs.bondFutureVolMoneyness_ ||
+        bondFutureVolSimulateATMOnly_ != rhs.bondFutureVolSimulateATMOnly_ ||
         correlationIsSurface_ != rhs.correlationIsSurface_ || correlationExpiries_ != rhs.correlationExpiries_ ||
-        correlationStrikes_ != rhs.correlationStrikes_ || cprSimulate_ != rhs.cprSimulate_ || cprs_ != rhs.cprs_ || conversionFactors_ != rhs.conversionFactors_ ||
-        yieldVolTerms_ != rhs.yieldVolTerms_ || yieldVolExpiries_ != rhs.yieldVolExpiries_ ||
-        yieldVolDecayMode_ != rhs.yieldVolDecayMode_) {
+        correlationStrikes_ != rhs.correlationStrikes_ || cprSimulate_ != rhs.cprSimulate_ || cprs_ != rhs.cprs_ ||
+        conversionFactors_ != rhs.conversionFactors_ || yieldVolTerms_ != rhs.yieldVolTerms_ ||
+        yieldVolExpiries_ != rhs.yieldVolExpiries_ || yieldVolDecayMode_ != rhs.yieldVolDecayMode_) {
         return false;
     } else {
         return true;
@@ -739,6 +785,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
                 }
                 if (auto n = XMLUtils::getChildNode(child, "Extrapolation")) {
                     extrapolation_ = XMLUtils::getNodeValue(n);
+                }
+                if(auto n=XMLUtils::getChildNode(child, "RollDown")) {
+                    yieldCurveRollDown_ = XMLUtils::getNodeValue(n);
                 }
                 // for backwards compatibility, map an extrapolation value that parses to bool to FlatFwd
                 bool dummy;
@@ -1228,6 +1277,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         if (auto n = XMLUtils::getChildNode(nodeChild, "Extrapolation")) {
             defaultCurveExtrapolation_ = XMLUtils::getNodeValue(n);
         }
+        if (auto n = XMLUtils::getChildNode(nodeChild, "RollDown")) {
+            defaultCurveRollDown_ = XMLUtils::getNodeValue(n);
+        }
     }
 
     DLOG("Loading Equities Rates");
@@ -1458,7 +1510,7 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
     if (nodeChild && XMLUtils::getChildNode(nodeChild)) {
         XMLNode* commoditySimNode = XMLUtils::getChildNode(nodeChild, "Simulate");
         setCommodityCurveSimulate(commoditySimNode ? parseBool(XMLUtils::getNodeValue(commoditySimNode)) : false);
-
+        commodityCurveRollDown_ = XMLUtils::getChildValue(nodeChild, "RollDown", false, "Forward");
         vector<string> commodityNames = XMLUtils::getChildrenValues(nodeChild, "Names", "Name", true);
         setCommodityNames(commodityNames);
 
@@ -1529,6 +1581,39 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         }
     }
 
+    DLOG("Loading bond future volatility data");
+    nodeChild = XMLUtils::getChildNode(node, "BondFutureVolatilities");
+    if (nodeChild && XMLUtils::getChildNode(nodeChild)) {
+        setBondFutureVolSimulate(XMLUtils::getChildValueAsBool(nodeChild, "Simulate", true));
+        bondFutureVolDecayMode_ = XMLUtils::getChildValue(nodeChild, "ReactionToTimeDecay");
+
+        vector<string> names;
+        if (XMLNode* namesNode = XMLUtils::getChildNode(nodeChild, "Names")) {
+            for (XMLNode* child = XMLUtils::getChildNode(namesNode, "Name"); child;
+                 child = XMLUtils::getNextSibling(child)) {
+                // Get the vol configuration for each bond future name
+                string name = XMLUtils::getAttribute(child, "id");
+                names.push_back(name);
+                bondFutureVolExpiries_[name] = XMLUtils::getChildrenValuesAsPeriods(child, "Expiries", true);
+                vector<Real> moneyness = XMLUtils::getChildrenValuesAsDoublesCompact(child, "Moneyness", false);
+                if (moneyness.empty())
+                    moneyness = { 1.0 };
+                bondFutureVolMoneyness_[name] = moneyness;
+            }
+        }
+        setBondFutureVolNames(names);
+        // Get smile dynamics
+        vector<XMLNode*> smileDynamicsNodes = XMLUtils::getChildrenNodes(nodeChild, "SmileDynamics");
+        for (XMLNode* smileDynamicsNode : smileDynamicsNodes) {
+            string key = XMLUtils::getAttribute(smileDynamicsNode, "key");
+            bondFutureVolSmileDynamics_.insert(make_pair(key, XMLUtils::getNodeValue(smileDynamicsNode)));
+        }
+        XMLNode* atmOnlyNode = XMLUtils::getChildNode(nodeChild, "SimulateATMOnly");
+        if (atmOnlyNode) {
+            bondFutureVolSimulateATMOnly_ = XMLUtils::getChildValueAsBool(nodeChild, "SimulateATMOnly", true);
+        }
+    }
+
     DLOG("Loading credit states data");
     nodeChild = XMLUtils::getChildNode(node, "CreditStates");
     numberOfCreditStates_ = 0;
@@ -1584,6 +1669,7 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         if (key == "") {
             XMLUtils::addChild(doc, configNode, "Interpolation", interpolation_);
             XMLUtils::addChild(doc, configNode, "Extrapolation", extrapolation_);
+            XMLUtils::addChild(doc, configNode, "RollDown", yieldCurveRollDown_);
         }
         XMLUtils::appendNode(yieldCurvesNode, configNode);
     }
@@ -1632,6 +1718,9 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
 
         if (!defaultCurveExtrapolation_.empty()) {
             XMLUtils::addChild(doc, defaultCurvesNode, "Extrapolation", defaultCurveExtrapolation_);
+        }
+        if (!defaultCurveRollDown_.empty()) {
+            XMLUtils::addChild(doc, defaultCurvesNode, "RollDown", defaultCurveRollDown_);
         }
     }
 
@@ -1914,6 +2003,7 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         DLOG("Writing commodity price curves");
         XMLNode* commodityPriceNode = XMLUtils::addChild(doc, marketNode, "Commodities");
         XMLUtils::addChild(doc, commodityPriceNode, "Simulate", commodityCurveSimulate());
+        XMLUtils::addChild(doc, commodityPriceNode, "RollDown", commodityCurveRollDown());
         XMLUtils::addChildren(doc, commodityPriceNode, "Names", "Name", commodityNames());
 
         // Write out tenors node for each commodity name
@@ -1946,6 +2036,28 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         }
         if (commodityVolSimulateATMOnly_) {
             XMLUtils::addChild(doc, commodityVolatilitiesNode, "SimulateATMOnly", commodityVolSimulateATMOnly_);
+        }
+    }
+
+    // Bond future volatilities
+    if (!bondFutureVolNames().empty()) {
+        DLOG("Writing bond future volatilities");
+        XMLNode* bondFutureVolatilitiesNode = XMLUtils::addChild(doc, marketNode, "BondFutureVolatilities");
+        XMLUtils::addChild(doc, bondFutureVolatilitiesNode, "Simulate", bondFutureVolSimulate());
+        XMLUtils::addChild(doc, bondFutureVolatilitiesNode, "ReactionToTimeDecay", bondFutureVolDecayMode_);
+        XMLNode* namesNode = XMLUtils::addChild(doc, bondFutureVolatilitiesNode, "Names");
+        for (const auto& name : bondFutureVolNames()) {
+            XMLNode* nameNode = doc.allocNode("Name");
+            XMLUtils::addAttribute(doc, nameNode, "id", name);
+            XMLUtils::addGenericChildAsList(doc, nameNode, "Expiries", bondFutureVolExpiries_.find(name)->second);
+            XMLUtils::addGenericChildAsList(doc, nameNode, "Moneyness", bondFutureVolMoneyness_.find(name)->second);
+            XMLUtils::appendNode(namesNode, nameNode);
+        }
+        for (auto it = bondFutureVolSmileDynamics_.begin(); it != bondFutureVolSmileDynamics_.end(); it++) {
+            XMLUtils::addChild(doc, bondFutureVolatilitiesNode, "SmileDynamics", it->second, "key", it->first);
+        }
+        if (bondFutureVolSimulateATMOnly_) {
+            XMLUtils::addChild(doc, bondFutureVolatilitiesNode, "SimulateATMOnly", bondFutureVolSimulateATMOnly_);
         }
     }
 

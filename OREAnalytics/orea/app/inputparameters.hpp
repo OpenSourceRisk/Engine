@@ -47,6 +47,7 @@ class CurrencyConfig;
 class CrossAssetModelData;
 class CollateralBalances;
 class NettingSetManager;
+class ScriptLibraryData;
 }
 }
 
@@ -101,6 +102,7 @@ struct SetupVariables : public InputVariables {
     bool allFixings_ = false;
     bool eomInflationFixings_ = true;
     bool useMarketDataFixings_ = true;
+    Size gzipCompressionLevel_ = 6;
 
     QuantLib::ext::shared_ptr<ore::data::Portfolio> portfolio_;
     QuantLib::ext::shared_ptr<ore::data::BasicReferenceDataManager> refDataManager_;
@@ -113,6 +115,7 @@ struct SetupVariables : public InputVariables {
     QuantLib::ext::shared_ptr<ore::data::EngineData> pricingEngine_;
     QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters> todaysMarketParams_;
     QuantLib::ext::shared_ptr<ore::data::CounterpartyManager> counterpartyManager_;
+    QuantLib::ext::shared_ptr<ore::data::ScriptLibraryData> scriptLibraryData_;
     bool iborFallbackOverride_ = false;
     char csvCommentCharacter_ = '#';
     char csvSeparator_ = ',';
@@ -375,9 +378,9 @@ public:
 
     // setters for backward compatibility, use setParameter directly when possible
 
-    void setOutputCurves(bool b) { setParameter("npv", "outputCurve", to_string(b)); }
-    void setCurvesMarketConfig(const std::string& s) { setParameter("curves", "grid", s); };
-    void setCurvesGrid(const std::string& s) { setParameter("curves", "configuration", s); };
+    void setOutputCurves(bool b) { setParameter("npv", "outputCurves", to_string(b)); }
+    void setCurvesMarketConfig(const std::string& s) { setParameter("curves", "configuration", s); };
+    void setCurvesGrid(const std::string& s) { setParameter("curves", "grid", s); };
         
      /*********
      * Setters
@@ -496,8 +499,16 @@ public:
     // Setters for sensi analytics
     void setXbsParConversion(bool b) { xbsParConversion_ = b; }
     void setParSensi(bool b) { parSensi_ = b; }
-    void setComputeTheta(bool b) { parameters_.set("sensitivity", "computeTheta", b); }
-    void setThetaPeriod(Period b) { parameters_.set("sensitivity", "thetaPeriod", b); }
+    void setComputeTheta(bool b) {
+        parameters_.set("sensitivity", "computeTheta", b);
+        parameters_.set("simm", "computeTheta", b);
+        parameters_.set("crif", "computeTheta", b);
+    }
+    void setThetaPeriod(Period b) { 
+        parameters_.set("sensitivity", "thetaPeriod", b);
+        parameters_.set("simm", "thetaPeriod", b);
+        parameters_.set("crif", "thetaPeriod", b); 
+    }
     void setOptimiseRiskFactors(bool b) { optimiseRiskFactors_ = b; }
     void setAlignPillars(bool b) { alignPillars_ = b; }
     void setOutputJacobi(bool b) { outputJacobi_ = b; }
@@ -573,12 +584,16 @@ public:
 
     // Setters for Correlation
     void setCorrelationMethod(const std::string& s) { parameters_.set("correlation", "correlationMethod", s); }
+    void setCorrelationUri(const std::string& s) { parameters_.set("xva", "correlationUri", s); }
 
     // Setters for exposure simulation
     void setExposureIncludeTodaysCashFlows(bool b) { parameters_.set("simulation", "includeTodaysCashFlows", b); }
     void setExposureIncludeReferenceDateEvents(bool b) { parameters_.set("simulation", "includeReferenceDateEvents", b); }
     void setAmc(bool b) { parameters_.set("simulation", "amc", b); }
     void setAmcCg(XvaEngineCG::Mode b) { parameters_.set("simulation", "amcCg", b); }
+    void setAmcCg(const std::string& mode) {
+        parameters_.set("simulation", "amcCg", parseXvaEngineCgMode(mode));
+    }
     void setXvaCgBumpSensis(bool b) { parameters_.set("simulation", "xvaCgBumpSensis", b); }
     void setXvaCgDynamicIM(bool b) { parameters_.set("simulation", "xvaCgDynamicIM", b); }
     void setXvaCgDynamicIMStepSize(Size s) { parameters_.set("simulation", "xvaCgDynamicIMStepSize", s); }
@@ -632,6 +647,9 @@ public:
     void setCollateralBalances(const QuantLib::ext::shared_ptr<CollateralBalances>& xml) { parameters_.set("xva", "collateralBalancesFile", xml); };
     void setReportBufferSize(Size s) { setupVariables_.reportBufferSize_ = s; }
     void setCounterpartyManager(const std::string& xml);
+    void setCounterpartyManager(const QuantLib::ext::shared_ptr<ore::data::CounterpartyManager>& cm) {
+        setupVariables_.counterpartyManager_ = cm;
+    }
     void setCalibrationModel(const std::string& s) { parameters_.set("calibration", "model", s); }
     void setHwCalibrationMode(const std::string& s) { parameters_.set("calibration", "mode", s); }
     void setPcaCalibration(bool b) { parameters_.set("calibration", "pcaCalibration", b); }
@@ -688,6 +706,7 @@ public:
     void setDvaName(const std::string& s) { parameters_.set("xva", "dvaName", s); }
     // FIXME: remove this from the base class?
     void setRawCubeOutputFile(const std::string& s) { parameters_.set("xva", "rawCubeOutputFile", s); }
+    void setRawCubeOutput(bool b) { parameters_.set("xva", "rawCubeOutput", b); };
     void setNetCubeOutput(bool b) { parameters_.set("xva", "netCubeOutput", b); };
     void setNetCubeOutputFile(const std::string& s) { parameters_.set("xva", "netCubeOutputFile", s); }
     void setTimeAveragedNettedExposureOutputFile(const std::string& s) { parameters_.set("xva", "timeAveragedNettedExposureOutputFile", s); }
@@ -706,6 +725,7 @@ public:
     void setDimDistributionGridSize(Size n) { parameters_.set("xva", "dimDistributionGridSize", n); }
     void setDimLocalRegressionEvaluations(Size s) { parameters_.set("xva", "dimLocalRegressionEvaluations", s); }
     void setDimLocalRegressionBandwidth(Real r) { parameters_.set("xva", "dimLocalRegressionBandwidth", r); }
+    void setDimScaling(Real r) { parameters_.set("xva", "dimScaling", r); }
     // capital value adjustment details
     void setKvaCapitalDiscountRate(Real r) { parameters_.set("xva", "kvaCapitalDiscountRate", r); }
     void setKvaAlpha(Real r) { parameters_.set("xva", "kvaAlpha", r); }
@@ -742,7 +762,6 @@ public:
     void setSensitivityStressScenarioDataFromFile(const std::string& s);
     void setSensitivityStressSensitivityScenarioData(const std::string& xml);
     void setSensitivityStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setSensitivityStressCalculateBaseScenario(const bool calcBaseScenario) { sensitivityStressCalcBaseScenario_ = calcBaseScenario; }
 
     // Setters for xvaSensi
     void setXvaSensiSimMarketParams(const std::string& xml);
@@ -789,6 +808,7 @@ public:
         simmCalibrationData_ = s;
     }
     void setSimmCalibrationDataFromFile(const std::string& fileName);
+    void setSimmCalculationCurrency(const std::string& s) { simmCalculationCurrencyCall_ = s; simmCalculationCurrencyPost_ = s; }
     void setSimmCalculationCurrencyCall(const std::string& s) { simmCalculationCurrencyCall_ = s; }
     void setSimmCalculationCurrencyPost(const std::string& s) { simmCalculationCurrencyPost_ = s; }
     void setSimmResultCurrency(const std::string& s) { simmResultCurrency_ = s; }
@@ -916,9 +936,13 @@ public:
     const QuantLib::ext::shared_ptr<ore::data::CalendarAdjustmentConfig>& calendarAdjustmentConfigs() {
         return setupVariables_.calendarAdjustment_;
     }
-
+    const QuantLib::ext::shared_ptr<ore::data::ScriptLibraryData>& scriptLibraryData() {
+        return setupVariables_.scriptLibraryData_;
+    }
+  
     QuantLib::Size maxRetries() const { return maxRetries_; }
     QuantLib::Size nThreads() const { return setupVariables_.nThreads_; }
+    Size gzipCompressionLevel() const { return setupVariables_.gzipCompressionLevel_; }
     bool entireMarket() const { return setupVariables_.entireMarket_; }
     bool allFixings() const { return setupVariables_.allFixings_; }
     bool eomInflationFixings() const { return setupVariables_.eomInflationFixings_; }
@@ -984,7 +1008,7 @@ public:
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& sensiPricingEngine() const { return sensiPricingEngine_; }
     // const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& sensiTodaysMarketParams() { return sensiTodaysMarketParams_; }
     QuantLib::Size sensiOutputPrecision() const { return sensiOutputPrecision_; }
-        
+
     /****************************
      * Getters for scenario build
      ****************************/
@@ -1049,7 +1073,6 @@ public:
     sensitivityStressSensitivityScenarioData() const {
         return sensitivityStressSensitivityScenarioData_;
     }
-    bool sensitivityStressCalcBaseScenario() const { return sensitivityStressCalcBaseScenario_; }
     bool xvaStressWriteCubes() const { return xvaStressWriteCubes_; }
 
     // Getters for XVA Explain
@@ -1067,7 +1090,7 @@ public:
      **************************************************/
 
     const QuantLib::Date& cashflowHorizon() const { return cashflowHorizon_; };
-    const QuantLib::Date& portfolioFilterDate() const { return portfolioFilterDate_; }    
+    const QuantLib::Date& portfolioFilterDate() const { return portfolioFilterDate_; }
 
     /******************
      * Getters for SIMM
@@ -1083,6 +1106,7 @@ public:
     const std::string& simmReportingCurrency() const { return simmReportingCurrency_; }
     bool enforceIMRegulations() const { return enforceIMRegulations_; }
     bool removeInvalidCrifRecords() const { return removeInvalidCrifRecords_; }
+    bool useSimmParameters() const { return useSimmParameters_; }
     QuantLib::ext::shared_ptr<SimmConfiguration> getSimmConfiguration();
     bool writeSimmIntermediateReports() const { return writeSimmIntermediateReports_; }
 
@@ -1166,6 +1190,12 @@ public:
         return zeroToParShiftSensitivityScenarioData_;
     }
         
+    /************************************
+     * Getters for portfolio details
+     ************************************/
+    const std::string& detailsConfigType() const { return detailsConfigType_; }
+    void setDetailsConfigType(const std::string& type) { detailsConfigType_ = type; }
+
     /*************************************
      * List of analytics that shall be run
      *************************************/
@@ -1206,12 +1236,16 @@ protected:
     bool mporForward_ = true;
     bool deriveCounterpartyDefaultCurves_ = false;
     std::string additionalMarketDataInput_;
+    std::string fxDeltaMethodOverride_ = "";
 
     /**************
      * NPV analytic
      *************/
     bool outputTodaysMarketCalibration_ = true;
     std::size_t todaysMarketCalibrationPrecision_ = 8;
+
+    // Portfolio Details
+    std::string detailsConfigType_ = "BASIC";
 
     /***********************************
      * CASHFLOW and CASHFLOWNPV analytic
@@ -1338,7 +1372,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> sensitivityStressSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> sensitivityStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensitivityStressSensitivityScenarioData_;
-    bool sensitivityStressCalcBaseScenario_ = false;
 
     /*****************
      * XVA Sensitivity analytic

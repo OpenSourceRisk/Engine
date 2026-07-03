@@ -98,6 +98,13 @@ EquityCoupon::EquityCoupon(const Date& paymentDate, Real nominal, const Date& st
     // QL_REQUIRE(!notionalReset_ || quantity_ != Null<Real>(), "EquityCoupon: quantity required if notional resets");
     QL_REQUIRE(notionalReset_ || nominal_ != Null<Real>(),
                "EquityCoupon: notional required if notional does not reset");
+
+    QL_REQUIRE(fixingStartDate_ < fixingEndDate_, "EquityCoupon: fixing start date (" <<
+        io::iso_date(fixingStartDate_) << ") must be before fixing end date (" << io::iso_date(fixingEndDate_) << ").");
+
+    QL_REQUIRE(fixingEndDate_ <= paymentDate, "EquityCoupon: fixing end date (" <<
+        io::iso_date(fixingEndDate_) << ") must not be greater than payment date (" <<
+        io::iso_date(paymentDate) << ").");
 }
 
 void EquityCoupon::setPricer(const QuantLib::ext::shared_ptr<EquityCouponPricer>& pricer) {
@@ -156,12 +163,20 @@ Real EquityCoupon::accruedAmount(const Date& d) const {
     }
 }
 
+void EquityCoupon::performCalculations() const {
+    CashFlow::performCalculations();
+    // QL_REQUIRE(pricer_, "pricer not set");
+    // pricer_->initialize(*this);
+    // rate_ = pricer_->swapletRate();
+}
+
 Rate EquityCoupon::rate() const {
+    // FIXME: laziness does not work for this coupon
+    // calculate();
     QL_REQUIRE(pricer_, "pricer not set");
-    // we know it is the correct type because checkPricerImpl checks on setting
-    // in general pricer_ will be a derived class, as will *this on calling
     pricer_->initialize(*this);
-    return pricer_->swapletRate();
+    rate_ = pricer_->swapletRate();
+    return rate_;
 }
 
 std::vector<Date> EquityCoupon::fixingDates() const {
@@ -203,7 +218,7 @@ EquityLeg& EquityLeg::withPaymentAdjustment(BusinessDayConvention convention) {
     return *this;
 }
 
-EquityLeg& EquityLeg::withPaymentLag(Natural paymentLag) {
+EquityLeg& EquityLeg::withPaymentLag(Integer paymentLag) {
     paymentLag_ = paymentLag;
     return *this;
 }
@@ -339,7 +354,6 @@ EquityLeg::operator Leg() const {
         } else {
             paymentDate = calendar.advance(endDate, paymentLag_, Days, paymentAdjustment_);
         }
-        
 
         Date fixingStartDate = Date();
         Date fixingEndDate = Date();

@@ -313,7 +313,7 @@ private:
 class FutureConvention : public Convention {
 public:
     //! SecondThursday is kept as a backward-compatible alias for IMMAUD.
-    enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD };
+    enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD, IMMEUR };
     //! \name Constructors
     //@{
     //! Default constructor
@@ -323,29 +323,39 @@ public:
     //! Index based constructor taking in addition a netting type for ON indices and a date generation rule
     FutureConvention(const string& id, const string& index,
                      const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
-                     const DateGenerationRule dateGeneration, const string& calendar);
+                     const DateGenerationRule dateGeneration, const string& calendar,
+                     const string& strOvernightIndexTenor_ = "");
     //@}
     //! \name Inspectors
     //@{
     QuantLib::ext::shared_ptr<IborIndex> index() const;
     QuantLib::RateAveraging::Type overnightIndexFutureNettingType() const { return overnightIndexFutureNettingType_; }
+    //QuantLib::Period tenor() const { return tenor_; }
+    std::optional<QuantLib::Period> overnightIndexTenor() const {
+        return overnightIndexTenor_;
+    }
     DateGenerationRule dateGenerationRule() const { return dateGenerationRule_; }
     QuantLib::Calendar calendar() const { return calendar_; }
+    bool isOvernightIndexFuture() const { return isOisIndex_; }
+    std::string indexName() const { return strIndex_; }
     //@}
 
     //! Serialisation
     //@{
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
-    virtual void build() override {}
+    virtual void build() override;
     //@}
 
 private:
     string strIndex_;
     string strCalendar_;
+    string strOvernightIndexTenor_;
     QuantLib::RateAveraging::Type overnightIndexFutureNettingType_;
     DateGenerationRule dateGenerationRule_;
     QuantLib::Calendar calendar_;
+    std::optional<QuantLib::Period> overnightIndexTenor_ = std::nullopt;
+    bool isOisIndex_;
 };
 
 //! Container for storing Forward rate Agreement conventions
@@ -357,15 +367,16 @@ public:
     //! \name Constructors
     //@{
     //! Default constructor
-    FraConvention() {}
+    FraConvention() : endDateFromStart_(false) {}
     //! Index based constructor
-    FraConvention(const string& id, const string& index);
+    FraConvention(const string& id, const string& index, bool endDateFromStart = false);
     //@}
 
     //! \name Inspectors
     //@{
     QuantLib::ext::shared_ptr<IborIndex> index() const;
     const string& indexName() const { return strIndex_; }
+    bool endDateFromStart() const { return endDateFromStart_; }
     //@}
 
     //! \name Serialisation
@@ -377,6 +388,7 @@ public:
 
 private:
     string strIndex_;
+    bool endDateFromStart_;
 };
 
 //! Container for storing Overnight Index Swap conventions
@@ -657,8 +669,9 @@ public:
     //! Detailed constructor
     TenorBasisSwapConvention(const string& id, const string& payIndex, const string& receiveIndex,
                              const string& receiveFrequency = "", const string& payFrequency = "",
-                             const string& spreadOnRec = "", const string& includeSpread = "",
-                             const string& subPeriodsCouponType = "");
+                             const string& spreadOnRec = "", const string& includeSpread = "", 
+                             const string& subPeriodsCouponType = "", const string& strPayIsAveraged = "",
+                             const string& strRecIsAveraged = "");
     //@}
 
     //! \name Inspectors
@@ -672,6 +685,8 @@ public:
     bool spreadOnRec() const { return spreadOnRec_; }
     bool includeSpread() const { return includeSpread_; }
     SubPeriodsCoupon1::Type subPeriodsCouponType() const { return subPeriodsCouponType_; }
+    bool isPayAveraged() const { return isPayAveraged_; }
+    bool isRecAveraged() const { return isRecAveraged_; }
     //@}
 
     //! \name Serialisation
@@ -687,6 +702,8 @@ private:
     bool spreadOnRec_;
     bool includeSpread_;
     SubPeriodsCoupon1::Type subPeriodsCouponType_;
+    bool isPayAveraged_ = false;
+    bool isRecAveraged_ = false;
 
     // Strings to store the inputs
     string strPayIndex_;
@@ -696,6 +713,8 @@ private:
     string strSpreadOnRec_;
     string strIncludeSpread_;
     string strSubPeriodsCouponType_;
+    string strPayIsAveraged_;
+    string strRecIsAveraged_;
 };
 
 //! Container for storing conventions for Tenor Basis Swaps quoted as a spread of two interest rate swaps

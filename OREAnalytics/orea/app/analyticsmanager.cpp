@@ -162,6 +162,8 @@ void AnalyticsManager::runAnalytics(
         LOG("run analytic with label '" << a.first << "' finished.");
         // then populate the market calibration report if required
         a.second->marketCalibration(marketCalibrationReport);
+        // release heavy internal state (scenarios, sim market, etc.) to free memory before next analytic
+        a.second->releaseMemory();
     }
 
     if (inputs_->portfolio()) {
@@ -293,7 +295,8 @@ void AnalyticsManager::toFile(const ore::analytics::Analytic::analytic_reports& 
             }else if(endsWith(fileName,".gz")){
                 fullFileName = outputPath + "/" + fileName;
                 report->toZip(fullFileName, sep, commentCharacter, quoteChar, nullString,
-                            lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end());  
+                            lowerHeaderReportNames.find(reportName) != lowerHeaderReportNames.end(),
+                            inputs_ ? inputs_->gzipCompressionLevel() : 6);  
             }else{
                 fullFileName = outputPath + "/" + fileName + suffix;
                 report->toFile(fullFileName, sep, commentCharacter, quoteChar, nullString,

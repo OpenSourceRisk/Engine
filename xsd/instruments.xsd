@@ -31,8 +31,10 @@
       <xs:element type="fxTouchOptionData" name="FxDoubleTouchOptionData"/>
       <xs:element type="fxSwapData" name="FxSwapData"/>
       <xs:element type="capFloorData" name="CapFloorData"/>
+      <xs:element type="rateDigitalOptionData" name="RateDigitalOptionData"/>
       <xs:element type="equityFutureOptionData" name="EquityFutureOptionData"/>
       <xs:element type="equityOptionData" name="EquityOptionData"/>
+      <xs:element type="equityAutoDeltaHedgedOptionData" name="EquityAutoDeltaHedgedOptionData"/>
       <xs:element type="eqBarrierOptionData" name="EquityBarrierOptionData"/>
       <xs:element type="eqBarrierOptionData" name="EquityDoubleBarrierOptionData"/>
       <xs:element type="equityForwardData" name="EquityForwardData"/>
@@ -44,6 +46,7 @@
       <xs:element type="bondData" name="BondData"/>
       <xs:element type="forwardBondData" name="ForwardBondData"/>
       <xs:element type="bondFutureData" name="BondFutureData"/>
+      <xs:element type="bondFutureOptionData" name="BondFutureOptionData"/>
       <xs:element type="creditDefaultSwapData" name="CreditDefaultSwapData"/>
       <xs:element type="creditDefaultSwapOptionData" name="CreditDefaultSwapOptionData"/>
       <xs:element type="commodityForwardData" name="CommodityForwardData"/>
@@ -66,7 +69,6 @@
       <xs:element type="creditLinkedSwapData" name="CreditLinkedSwapData"/>
       <xs:element type="indexCreditDefaultSwapData" name="IndexCreditDefaultSwapData"/>
       <xs:element type="indexCreditDefaultSwapOptionData" name="IndexCreditDefaultSwapOptionData"/>
-      <xs:element type="multiLegOptionData" name="MultiLegOptionData"/>
       <xs:element type="ascotData" name="AscotData"/>
       <xs:element type="convertibleBondData" name="ConvertibleBondData"/>
       <xs:element type="callableBondData" name="CallableBondData"/>
@@ -100,7 +102,7 @@
       <xs:element type="kikoCorridorVarianceSwapData" name="KIKOCorridorVarianceSwapData"/>
       <xs:element type="corridorVarianceDispersionSwapData" name="CorridorVarianceDispersionSwapData"/>
       <xs:element type="koCorridorVarianceDispersionSwapData" name="KOCorridorVarianceDispersionSwapData"/>
-	  <xs:element type="pairwiseGeometricVarianceDispersionSwapData" name="PairwiseGeometricVarianceDispersionSwapData"/>
+      <xs:element type="pairwiseGeometricVarianceDispersionSwapData" name="PairwiseGeometricVarianceDispersionSwapData"/>
       <xs:element type="conditionalVarianceSwap01Data" name="ConditionalVarianceSwap01Data"/>
       <xs:element type="conditionalVarianceSwap02Data" name="ConditionalVarianceSwap02Data"/>
       <xs:element type="gammaSwapData" name="GammaSwapData"/>
@@ -114,6 +116,7 @@
       <xs:element type="accumulatorData" name="FxAccumulatorData"/>
       <xs:element type="accumulatorData" name="EquityAccumulatorData"/>
       <xs:element type="accumulatorData" name="CommodityAccumulatorData"/>
+      <xs:element type="callableRangeAccrualData" name="CallableRangeAccrualData"/>
       <xs:element type="windowBarrierOptionData2" name="FxWindowBarrierOptionData"/>
       <xs:element type="windowBarrierOptionData2" name="EquityWindowBarrierOptionData"/>
       <xs:element type="windowBarrierOptionData2" name="CommodityWindowBarierOptionData"/>
@@ -182,8 +185,8 @@
       <xs:element type="knockOutSwapData" name="KnockOutSwapData"/>
       <xs:element type="LPISwapData" name="LPISwapData"/>
       <xs:element type="cashPositionData" name="CashPositionData"/>
-	  <xs:element type="strikeResettableOptionData" name="StrikeResettableOptionData"/>
-	  <xs:element type="strikeResettableOptionData2" name="EquityStrikeResettableOptionData"/>
+      <xs:element type="strikeResettableOptionData" name="StrikeResettableOptionData"/>
+      <xs:element type="strikeResettableOptionData2" name="EquityStrikeResettableOptionData"/>
       <xs:element type="strikeResettableOptionData2" name="FxStrikeResettableOptionData"/>
       <xs:element type="strikeResettableOptionData2" name="CommodityStrikeResettableOptionData"/>
     </xs:choice>
@@ -350,6 +353,7 @@
                   <xs:extension base="xs:float">
                     <xs:attribute name="type" type="xs:string" />
                     <xs:attribute name="startDate" type="xs:string" />
+                    <xs:attribute name="currency" type="xs:string" />
                   </xs:extension>
                 </xs:simpleContent>
               </xs:complexType>
@@ -421,20 +425,17 @@
       <xs:element type="xs:string" name="ContractName"/>
       <xs:element type="xs:string" name="ContractNotional"/>
       <xs:element type="xs:string" name="LongShort"/>
-      <xs:element type="currencyCode" name="Currency" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="ContractMonth" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="DeliverableGrade" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="FairPrice" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="Settlement" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="SettlementDirty" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="RootDate" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="ExpiryBasis" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="SettlementBasis" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="ExpiryLag" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="SettlementLag" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="LastTradingDate" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="xs:string" name="LastDeliveryDate" maxOccurs="1" minOccurs="0"/>
-      <xs:element type="deliveryBasket" name="DeliveryBasket" maxOccurs="1" minOccurs="0"/>
+      <xs:element type="xs:boolean" name="ApplyConversionFactor" minOccurs="0"/>
+      <xs:element type="xs:boolean" name="UseFuturePrice" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="bondFutureOptionData">
+    <xs:all>
+      <xs:element type="optionData" name="OptionData"/>
+      <xs:element type="xs:string" name="ContractName"/>
+      <xs:element type="xs:float" name="ContractNotional"/>
+      <xs:element ref="strikeGroup"/>
     </xs:all>
   </xs:complexType>
 
@@ -572,7 +573,60 @@
         <xs:element type="stubInterpolation" name="BackStubInterpolation" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:boolean" name="StubUseOriginalCurve" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:boolean" name="ObservationShift" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="xs:integer" name="RoundingPrecision" minOccurs="0" maxOccurs="1"/>
       </xs:all>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="RangeAccrualLegData" substitutionGroup="legDataType">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="FloatingLegData" minOccurs="0" maxOccurs="1"/>
+        <xs:element name="Coupons" minOccurs="0" maxOccurs="1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Coupon" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:float">
+                      <xs:attribute name="startDate" type="xs:string" />
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="UpperBounds" minOccurs="0" maxOccurs="1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="UpperBound" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:float">
+                      <xs:attribute name="startDate" type="xs:string" />
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="LowerBounds" minOccurs="0" maxOccurs="1">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="LowerBound" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:float">
+                      <xs:attribute name="startDate" type="xs:string" />
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
     </xs:complexType>
   </xs:element>
   <xs:element name="CPILegData" substitutionGroup="legDataType">
@@ -875,7 +929,11 @@
       <xs:element type="extendedCurrencyCode" name="Currency" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="PaymentConvention" minOccurs="0"/>
       <xs:element type="paymentLag" name="PaymentLag" minOccurs="0"/>
+      <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
+      <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
       <xs:element type="xs:integer" name="NotionalPaymentLag" minOccurs="0"/>
+      <xs:element type="dateDeltaUnit" name="NotionalPaymentLagUnit" minOccurs="0"/>
+      <xs:element type="dateDeltaAnchor" name="NotionalPaymentLagAnchor" minOccurs="0"/>
       <xs:element type="xs:string" name="PaymentCalendar" minOccurs="0"/>
       <xs:element type="dayCounter" name="DayCounter" minOccurs="0"/>
       <xs:element name="Amortizations" minOccurs="0" maxOccurs="1">
@@ -941,6 +999,8 @@
       <xs:element type="dayCounter" name="DayCounter"/>
       <xs:element type="businessDayConvention" name="PaymentConvention" minOccurs="0"/>
       <xs:element type="paymentLag" name="PaymentLag" minOccurs="0"/>
+      <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
+      <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
       <xs:element type="xs:string" name="PaymentCalendar" minOccurs="0"/>
       <xs:element name="Notionals">
         <xs:complexType>
@@ -1268,7 +1328,6 @@
       <xs:enumeration value="EquityPosition"/>
       <xs:enumeration value="EquityOptionPosition"/>
       <xs:enumeration value="BondPosition"/>
-      <xs:enumeration value="MultiLegOption"/>
       <xs:enumeration value="IndexCreditDefaultSwap"/>
       <xs:enumeration value="IndexCreditDefaultSwapOption"/>
       <xs:enumeration value="SyntheticCDO"/>
@@ -1325,6 +1384,7 @@
       <xs:enumeration value="Bond"/>
       <xs:enumeration value="ForwardBond"/>
       <xs:enumeration value="BondFuture"/>
+      <xs:enumeration value="BondFutureOption"/>
       <xs:enumeration value="CreditDefaultSwap"/>
       <xs:enumeration value="CreditDefaultSwapOption"/>
       <xs:enumeration value="Failed"/>
@@ -1369,11 +1429,14 @@
       <xs:enumeration value="FxRainbowOption"/>
       <xs:enumeration value="EquityRainbowOption"/>
       <xs:enumeration value="CommodityRainbowOption"/>
+      <xs:enumeration value="ForwardVolatilityAgreement"/>
       <xs:enumeration value="KnockOutSwap"/>
       <xs:enumeration value="CashPosition"/>
-	  <xs:enumeration value="CommodityStrikeResettableOption"/>
-	  <xs:enumeration value="FxStrikeResettableOption"/>
-	  <xs:enumeration value="EquityStrikeResettableOption"/>
+      <xs:enumeration value="RateDigitalOption"/>
+      <xs:enumeration value="CommodityStrikeResettableOption"/>
+      <xs:enumeration value="FxStrikeResettableOption"/>
+      <xs:enumeration value="EquityStrikeResettableOption"/>
+      <xs:enumeration value="EquityAutoDeltaHedgedOption"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -1396,6 +1459,7 @@
       <xs:enumeration value="CommodityFloating"/>
       <xs:enumeration value="EquityMargin"/>
       <xs:enumeration value="DurationAdjustedCMS"/>
+      <xs:enumeration value="RangeAccrual"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -1460,6 +1524,18 @@
       <xs:element type="xs:float" name="SoldAmount" minOccurs="0"/>
       <xs:element type="xs:float" name="Delta" minOccurs="0"/>
       <xs:element type="xs:string" name="FXIndex" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="rateDigitalOptionData">
+    <xs:all>
+      <xs:element type="optionData" name="OptionData" minOccurs="1"/>
+      <xs:element type="indexNameType" name="Index"/>
+      <xs:element type="xs:float" name="Strike"/>
+      <xs:element type="xs:float" name="PayoffAmount"/>
+      <xs:element type="currencyCode" name="PayoffCurrency"/>
+      <xs:element type="date" name="FixingDate"/>
+      <xs:element type="date" name="PaymentDate"/>
     </xs:all>
   </xs:complexType>
 
@@ -1715,6 +1791,33 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="equityAutoDeltaHedgedUnderlyingData">
+    <xs:all>
+      <xs:element type="optionData" name="OptionData"/>
+      <xs:element type="xs:string" name="Name"/>
+      <xs:element type="extendedCurrencyCode" name="Currency"/>
+      <xs:element ref="strikeGroup"/>
+      <xs:element type="extendedCurrencyCode" name="StrikeCurrency" minOccurs="0"/>
+      <xs:element type="xs:float" name="Quantity"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="equityAutoDeltaHedgedOptionData">
+    <xs:all>
+      <xs:element name="Volatility" type="xs:float"/>
+      <xs:element name="DriftRate" type="xs:float"/>
+      <xs:element name="Underlyings">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Underlying" type="equityAutoDeltaHedgedUnderlyingData" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ObservationStartDate" type="date"/>
+      <xs:element name="PaymentDate" type="date"/>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="eqBarrierOptionData">
     <xs:all>
       <xs:element type="optionData" name="OptionData" minOccurs="1"/>
@@ -1769,7 +1872,7 @@
       <xs:element type="optionData" name="OptionData"/>
       <xs:element type="xs:string" name="Name"/>
       <xs:element type="currencyCode" name="Currency"/>
-      <xs:element type="xs:float" name="Strike"/>
+      <xs:element ref="strikeGroup"/>
       <xs:element type="xs:float" name="Quantity"/>
       <xs:element type="bool" name="IsFuturePrice" minOccurs="0"/>
       <xs:element type="date" name="FutureExpiryDate" minOccurs="0"/>
@@ -1983,7 +2086,7 @@
       <xs:element type="xs:string" name="Type"/>
       <xs:element type="xs:string" name="Name"/>
       <xs:element type="xs:string" name="IdentifierType" minOccurs="0"/>
-      <xs:element type="currencyCode" name="Currency" minOccurs="0"/>
+      <xs:element type="extendedCurrencyCode" name="Currency" minOccurs="0"/>
       <xs:element type="xs:string" name="Exchange" minOccurs="0"/>
       <xs:element type="xs:float" name="Weight" minOccurs="0"/>
       <xs:element type="xs:string" name="PriceType" minOccurs="0"/>
@@ -2042,13 +2145,6 @@
         <xs:element type="optionData" name="OptionData"/>
       </xs:sequence>
     </xs:choice>
-  </xs:complexType>
-
-  <xs:complexType name="multiLegOptionData">
-    <xs:sequence>
-      <xs:element type="optionData" name="OptionData"  maxOccurs="unbounded" minOccurs="1"/>
-      <xs:element type="legData" name="LegData"  maxOccurs="unbounded" minOccurs="1"/>
-    </xs:sequence>
   </xs:complexType>
 
   <xs:complexType name="nameData">
@@ -2241,10 +2337,12 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-	  <xs:element type="trsFxConversion" name="FXConversion" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="trsFxConversion" name="FXConversion" minOccurs="0" maxOccurs="1"/>
       <xs:element type="fxTermsData" name="FXTerms" minOccurs="0" maxOccurs="1"/>
       <xs:element type="scheduleData" name="ScheduleData" maxOccurs="1" minOccurs="1"/>
       <xs:element type="xs:boolean" name="PayBondCashFlowsImmediately" minOccurs="0"/>
+      <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
+      <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -2354,31 +2452,22 @@
     <xs:sequence>
       <xs:choice maxOccurs="unbounded">
         <xs:element name="Derivative">
-		 <xs:complexType>
-          <xs:sequence>
-           <xs:element type="xs:string" name="Id"/>
-			<xs:element ref="subTradeGroup"/>
-		  </xs:sequence>
-         </xs:complexType>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element type="xs:string" name="Id"/>
+              <xs:element ref="subTradeGroup"/>
+            </xs:sequence>
+          </xs:complexType>
         </xs:element>
-		<!-- <xs:element name="Trade"> -->
-         <!-- <xs:complexType> -->
-           <!-- <xs:sequence> -->
-            <!-- <xs:element type="oreTradeType" name="TradeType"/> -->
-            <!-- <xs:element type="envelope" name="Envelope" minOccurs="0"/> -->
-            <!-- <xs:group ref="oreTradeData"/> -->
-            <!-- </xs:sequence> -->
-          <!-- <xs:attribute type="xs:string" name="id"/> -->
-         <!-- </xs:complexType> -->
-        <!-- </xs:element> -->
-		<xs:element ref="subTradeGroup"/>
+        <xs:element ref="subTradeGroup"/>
         <xs:element name="PortfolioIndexTradeData" minOccurs="0">
-         <xs:complexType>
-           <xs:sequence>
-            <xs:element type="xs:string" name="BasketName" minOccurs="1"/>
-            <xs:element type="xs:string" name="IndexQuantity" minOccurs="0"/>
-           </xs:sequence>
-         </xs:complexType>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element type="xs:string" name="BasketName" minOccurs="1"/>
+              <xs:element type="xs:string" name="IndexQuantity" minOccurs="0"/>
+              <xs:element type="xs:boolean" name="PriceIsPerUnit" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
         </xs:element>
       </xs:choice>
     </xs:sequence>
@@ -2406,6 +2495,8 @@
       <xs:element type="extendedCurrencyCode" name="InitialPriceCurrency" minOccurs="0"/>
       <xs:element type="fxTermsData" name="FXTerms" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:boolean" name="PayUnderlyingCashFlowsImmediately" minOccurs="0"/>
+      <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
+      <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -2416,13 +2507,13 @@
       <xs:enumeration value="Fixed"/>
     </xs:restriction>
   </xs:simpleType>
-  
+
   <xs:simpleType name="trsFxConversion">
     <xs:restriction base="xs:string">
       <xs:enumeration value="Start"/>
       <xs:enumeration value="End"/>
     </xs:restriction>
-  </xs:simpleType>  
+  </xs:simpleType>
 
   <xs:complexType name="trsFundingData">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -2577,7 +2668,7 @@
   </xs:complexType>
 
   <xs:complexType name="cboBondBasketData">
-    
+
 	<xs:sequence>
 		<xs:element ref="subTradeGroup" maxOccurs="unbounded"/>
       <!-- <xs:element name="Trade" maxOccurs="unbounded"> -->
@@ -3333,7 +3424,7 @@
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
     </xs:all>
   </xs:complexType>
-  
+
   <xs:complexType name="pairwiseGeometricVarianceDispersionSwapData">
     <xs:all>
       <xs:element type="stFreeStyleLongShort" name="LongShort"/>
@@ -3532,16 +3623,7 @@
                     <xs:choice>
                       <xs:element name="Value"/>
                       <xs:element type="scheduleData" name="ScheduleData"/>
-                      <xs:element name="DerivedSchedule">
-                        <xs:complexType>
-                          <xs:all>
-                            <xs:element type="xs:string" name="BaseSchedule"/>
-                            <xs:element type="xs:string" name="Shift"/>
-                            <xs:element type="xs:string" name="Calendar"/>
-                            <xs:element type="xs:string" name="Convention"/>
-                          </xs:all>
-                        </xs:complexType>
-                      </xs:element>
+                      <xs:element type="DerivedScheduleType" name="DerivedSchedule"/>
                     </xs:choice>
                     <xs:element type="bool" name="ApplyCoarsening" minOccurs="0"/>
                   </xs:sequence>
@@ -3701,16 +3783,7 @@
     <xs:sequence>
       <xs:choice>
         <xs:element type="scheduleData" name="ScheduleData"/>
-        <xs:element name="DerivedSchedule">
-          <xs:complexType>
-            <xs:all>
-              <xs:element type="xs:string" name="BaseSchedule"/>
-              <xs:element type="xs:string" name="Shift"/>
-              <xs:element type="xs:string" name="Calendar"/>
-              <xs:element type="xs:string" name="Convention"/>
-            </xs:all>
-          </xs:complexType>
-        </xs:element>
+        <xs:element type="DerivedScheduleType" name="DerivedSchedule"/>
       </xs:choice>
     </xs:sequence>
   </xs:complexType>
@@ -4369,6 +4442,32 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="callableRangeAccrualData">
+    <xs:all>
+      <xs:element type="stFreeStyleBool" name="IsCallable"/>
+      <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="PremiumAmount"/>
+      <xs:element type="stFreeStyleCurrency" name="PremiumCcy"/>
+      <xs:element type="stFreeStyleEvent" name="PremiumPayDate"/>
+      <xs:element type="stFreeStyleLongShort" name="LongShort"/>
+      <xs:element type="stFreeStyleEventSchedule" name="ExerciseDates"/>
+      <xs:element type="stFreeStyleBool" name="FloatingPayer"/>
+      <xs:element type="stFreeStyleNumber" name="FloatingNotional"/>
+      <xs:element type="stFreeStyleNumber" name="FloatingSpread"/>
+      <xs:element type="stFreeStyleIndex" name="FloatingIndex"/>
+      <xs:element type="stFreeStyleDayCounter" name="FloatingDayCounter"/>
+      <xs:element type="stFreeStyleEventSchedule" name="FloatingSchedule"/>
+      <xs:element type="stFreeStyleIndex" name="RangeAccrualIndex"/>
+      <xs:element type="stFreeStyleBool" name="RangeAccrualPayer"/>
+      <xs:element type="stFreeStyleNumber" name="RangeAccrualCoupon"/>
+      <xs:element type="stFreeStyleNumber" name="RangeAccrualNotional"/>
+      <xs:element type="stFreeStyleDayCounter" name="RangeAccrualDayCounter"/>
+      <xs:element type="stFreeStyleEventSchedule" name="RangeAccrualSchedule"/>
+      <xs:element type="stFreeStyleNumberVector" name="RangeUpperBounds"/>
+      <xs:element type="stFreeStyleNumberVector" name="RangeLowerBounds"/>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="europeanRainbowCallSpreadOptionData">
     <xs:all>
       <xs:element type="stFreeStyleEvent" name="Expiry"/>
@@ -4459,13 +4558,18 @@
       <xs:element type="stFreeStyleEvent" name="FvaDate"/>
       <xs:element type="stFreeStyleEvent" name="OptionExpiry"/>
       <xs:element type="stFreeStyleEvent" name="PremiumDate"/>
-
-      <xs:element type="stFreeStyleIndex" name="Underlying"/>
+      <xs:element type="underlying" name="Underlying"/>
       <xs:element type="stFreeStyleLongShort" name="LongShort"/>
       <xs:element type="stFreeStyleNumber" name="ImpliedVolStrike"/>
       <xs:element type="stFreeStyleNumber" name="Quantity"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
+      <xs:element type="stFreeStyleNumber" name="UnderlyingStrike" minOccurs="0"/>
+      <xs:element type="stFreeStyleDayCounter" name="DayCountFraction"/>
+      <xs:element type="stFreeStyleNumber" name="DividendYield"/>
+      <xs:element type="stFreeStyleNumber" name="FixedRate"/>
+      <xs:element type="xs:string" name="PayoffType" minOccurs="0"/>
+
     </xs:all>
   </xs:complexType>
 

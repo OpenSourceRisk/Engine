@@ -27,7 +27,7 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/portfolio/trade.hpp>
 
-#include <ql/instruments/nonstandardswap.hpp>
+#include <ql/instruments/swaption.hpp>
 
 namespace ore {
 namespace data {
@@ -56,7 +56,7 @@ public:
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     //@}
 
-    QuantLib::Real notional() const override;
+    QuantLib::Real notional(NotionalType type = NotionalType::Default) const override;
     const std::map<std::string, QuantLib::ext::any>& additionalData() const override;
 
     bool isExercised() const;
@@ -70,12 +70,12 @@ private:
 
     //! build underlying swaps for exposure simulation
     std::vector<QuantLib::ext::shared_ptr<Instrument>>
-    buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>&, const std::vector<Date>&);
+    buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>&, const std::vector<Date>&, const bool isXccy);
 
     //! build underlying swaps for calibation under delta-gamma-adjusted method
-    std::vector<QuantLib::ext::shared_ptr<FixedVsFloatingSwap>>
-    buildRepresentativeSwaps(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                             const std::string& qualifier);
+    std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>>
+    buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                                 const std::string& qualifier);
 
     QuantLib::ext::shared_ptr<ore::data::Swap> underlying_;
     QuantLib::ext::shared_ptr<ExerciseBuilder> exerciseBuilder_;
@@ -85,12 +85,17 @@ private:
     Settlement::Method settlementMethod_;
 };
 
+//! utility function to get different currencies and legs per currency
+std::pair<std::vector<std::string>, std::vector<std::vector<Leg>>>
+getLegsPerCurrency(const std::vector<Leg>& legs, const std::vector<std::string>& currencies);
+
 //! utility function to extract index from underlying legs
 std::vector<QuantLib::ext::shared_ptr<InterestRateIndex>> getInterestRateIndexFromLegs(const std::vector<Leg>& legs);
 
 //! utility function to determine calibration strikes from legs, simple approach
 std::vector<QuantLib::Real> getCalibrationStrikesFromLegs(const std::vector<Leg>& legs,
                                                           const std::vector<QuantLib::Date>& dates);
+
 
 } // namespace data
 } // namespace ore

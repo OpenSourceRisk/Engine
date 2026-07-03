@@ -29,9 +29,10 @@
 namespace ore {
 namespace data {
 
-QuantLib::ext::shared_ptr<QuantExt::IrModel>
-FlexiSwapBGSLGMGridEngineBuilderBase::model(const string& id, const string& key, const std::vector<Date>& expiries,
-                                            const Date& maturity, const std::vector<Real>& strikes) {
+QuantLib::Handle<QuantExt::LGM> FlexiSwapBGSLGMGridEngineBuilderBase::model(const string& id, const string& key,
+                                                                                const std::vector<Date>& expiries,
+                                                                                const Date& maturity,
+                                                                                const std::vector<Real>& strikes) {
 
     // TODO this is the same as in LGMBermudanSwaptionEngineBuilder::model(), factor the model building out
 
@@ -127,12 +128,6 @@ FlexiSwapBGSLGMGridEngineBuilderBase::model(const string& id, const string& key,
             QL_FAIL("choice of calibration type invalid");
     }
 
-    bool generateAdditionalResults = false;
-    auto p = globalParameters_.find("GenerateAdditionalResults");
-    if (p != globalParameters_.end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
-
     // Build model
     DLOG("Build LGM model");
 
@@ -142,13 +137,13 @@ FlexiSwapBGSLGMGridEngineBuilderBase::model(const string& id, const string& key,
 
     QuantLib::ext::shared_ptr<LgmBuilder> calib = QuantLib::ext::make_shared<LgmBuilder>(
         market_, data, configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
-        referenceCalibrationGrid, generateAdditionalResults, id, BlackCalibrationHelper::RelativePriceError,
+        referenceCalibrationGrid, generateAdditionalResults(), id, BlackCalibrationHelper::RelativePriceError,
         allowChangingFallbacks, allowModelFallbacks,
         globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")));
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 
-    return calib->model();
+    return calib->modelAsLgm();
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>
@@ -169,7 +164,7 @@ BalanceGuaranteedSwapFlexiSwapLGMGridEngineBuilder::engineImpl(const string& id,
                                                                const std::vector<Real>& strikes) {
     DLOG("Building LGM Grid BGS Flexi Swap engine for trade " << id);
 
-    auto lgm = QuantLib::ext::dynamic_pointer_cast<QuantExt::LGM>(model(id, ccy, expiries, maturity, strikes));
+    auto lgm = model(id, ccy, expiries, maturity, strikes);
 
     DLOG("Get engine data");
     Real sy = parseReal(engineParameter("sy"));

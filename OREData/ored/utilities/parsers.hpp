@@ -36,9 +36,11 @@
 #include <qle/instruments/cdsoption.hpp>
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/models/crossassetmodel.hpp>
-#include <qle/pricingengines/mcregressionmodel.hpp>
+#include <qle/pricingengines/mcengineregression.hpp>
 #include <qle/termstructures/sabrparametricvolatility.hpp>
+#include <qle/termstructures/sviparametricvolatility.hpp>
 #include <qle/termstructures/scenario.hpp>
+#include <qle/time/dateutilities.hpp>
 
 #include <ql/cashflows/cpicoupon.hpp>
 #include <ql/compounding.hpp>
@@ -235,6 +237,9 @@ QuantLib::Position::Type parsePositionType(const string& s);
 \ingroup utilities
 */
 QuantLib::Protection::Side parseProtectionSide(const string& s);
+
+//! Output operator for QuantLib::Protection::Side
+std::ostream& operator<<(std::ostream& os, const QuantLib::Protection::Side side);
 
 //! Convert text to QuantLib::Settlement::Type
 /*!
@@ -659,6 +664,18 @@ QuantExt::SabrParametricVolatility::ModelVariant parseSabrParametricVolatilityMo
 */
 std::ostream& operator<<(std::ostream& out, QuantExt::SabrParametricVolatility::ModelVariant m);
 
+//! Parse SviParametricVolatility::ModelVariant
+/*!
+\ingroup utilities
+*/
+QuantExt::SviParametricVolatility::ModelVariant parseSviParametricVolatilityModelVariant(const std::string& s);
+
+//! Write SviParametricVolatility::ModelVariant
+/*!
+\ingroup utilities
+*/
+std::ostream& operator<<(std::ostream& out, QuantExt::SviParametricVolatility::ModelVariant m);
+
 //! Write QuantLib::Exercise::Type
 /*!
 \ingroup utilities
@@ -707,6 +724,18 @@ std::string removeAfterLastDelimiter(const std::string& s, const std::string& de
 \ingroup utilities
 */
 HestonProcess::Discretization parseHestonProcessDiscretization(const std::string& s);
+
+/**
+ * Convert text to QuantExt::DateDeltaUnit
+ * \ingroup utilities
+ */
+QuantExt::DateDeltaUnit parseDateDeltaUnit(const std::string& s);
+
+/**
+ * Convert text to QuantExt::DateDeltaAnchor
+ * \ingroup utilities
+ */
+QuantExt::DateDeltaAnchor parseDateDeltaAnchor(const std::string& s);
 
 } // namespace data
 } // namespace ore

@@ -18,6 +18,7 @@
 
 #include <qle/termstructures/creditvolcurve.hpp>
 
+#include <qle/utilities/time.hpp>
 #include <ql/instruments/creditdefaultswap.hpp>
 #include <ql/pricingengines/credit/midpointcdsengine.hpp>
 #include <qle/math/flatextrapolation.hpp>
@@ -566,16 +567,20 @@ const Date& ProxyCreditVolCurve::referenceDate() const { return source_->referen
 SpreadedCreditVolCurve::SpreadedCreditVolCurve(const Handle<CreditVolCurve> baseCurve, const std::vector<Date> expiries,
                                                const std::vector<Handle<Quote>> spreads, const bool stickyMoneyness,
                                                const std::vector<Period>& terms,
-                                               const std::vector<Handle<CreditCurve>>& termCurves)
-    : CreditVolCurve(baseCurve->businessDayConvention(), baseCurve->dayCounter(), terms, termCurves, baseCurve->type()),
-      baseCurve_(baseCurve), expiries_(expiries), spreads_(spreads), stickyMoneyness_(stickyMoneyness) {
+                                               const std::vector<Handle<CreditCurve>>& termCurves,
+                                               ReactionToTimeDecay decayMode)
+    : CreditVolCurve(0, !baseCurve->calendar().empty() ? baseCurve->calendar() : NullCalendar(),
+                     baseCurve->businessDayConvention(), baseCurve->dayCounter(), terms, termCurves, baseCurve->type()),
+      baseCurve_(baseCurve), expiries_(expiries), spreads_(spreads), stickyMoneyness_(stickyMoneyness),
+      decayMode_(decayMode) {
     for (auto const& s : spreads)
         registerWith(s);
 }
 
-const Date& SpreadedCreditVolCurve::referenceDate() const { return baseCurve_->referenceDate(); }
-
 void SpreadedCreditVolCurve::performCalculations() const {
+    originalRefDate_ = baseCurve_->referenceDate();
+    actualRefDate_ = referenceDate();
+    t0_ = baseCurve_->timeFromReference(actualRefDate_);
     CreditVolCurve::performCalculations();
     times_.clear();
     spreadValues_.clear();
@@ -598,7 +603,15 @@ Real SpreadedCreditVolCurve::volatility(const Date& exerciseDate, const Real und
         effectiveStrike = this->strike(this->moneyness(strike, this->atmStrike(exerciseDate, underlyingLength)),
                                        baseCurve_->atmStrike(exerciseDate, underlyingLength));
     }
-    Real base = baseCurve_->volatility(exerciseDate, underlyingLength, effectiveStrike, targetType);
+    Real base;
+    if(actualRefDate_ == originalRefDate_ || decayMode_ == ReactionToTimeDecay::ConstantVariance) { 
+        base = baseCurve_->volatility(exerciseDate, underlyingLength, effectiveStrike, targetType);
+    } else {
+        Real t = timeFromReference(exerciseDate);
+        Real vol2 = baseCurve_->volatility(t + t0_, underlyingLength, effectiveStrike, targetType);
+        Real vol1 = baseCurve_->volatility(t0_, underlyingLength, effectiveStrike, targetType);
+        base = std::sqrt(std::max(1E-6, (vol2 * vol2 * (t + t0_) - vol1 * vol1 * t0_) / t));
+    }
     Real spread = interpolatedSpreads_->operator()(timeFromReference(exerciseDate));
     return base + spread;
 }
@@ -628,6 +641,101 @@ Date BlackVolFromCreditVolWrapper::maxDate() const { return vol_->maxDate(); }
 
 Real BlackVolFromCreditVolWrapper::blackVolImpl(Real t, Real strike) const {
     return vol_->volatility(t, underlyingLength_, strike, vol_->type());
+}
+
+CreditVolCurveSvi::CreditVolCurveSvi(
+    const Date& referenceDate, const Calendar& cal, BusinessDayConvention bdc, const DayCounter& dc,
+    const std::vector<Period>& terms, const std::vector<Handle<CreditCurve>>& termCurves, const Type& type,
+    const std::vector<Date>& exerciseDates, const std::vector<Period>& underlyingTerms,
+    const std::vector<std::vector<Real>>& strikes, const std::vector<std::vector<Real>>& vols,
+    SviParametricVolatility::ModelVariant modelVariant,
+    ParametricVolatility::MarketQuoteType inputMarketQuoteType,
+    const Handle<YieldTermStructure>& discountCurve,
+    const std::map<std::pair<Real, Real>, std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
+        modelParameters,
+    const std::map<Real, Real>& modelShifts,
+    Size maxCalibrationAttempts, Real exitEarlyErrorThreshold, Real maxAcceptableError,
+    bool enforceNoArbitrage)
+    : CreditVolCurve(referenceDate, cal, bdc, dc, terms, termCurves, type),
+      quoteType_(inputMarketQuoteType) {
+
+    QL_REQUIRE(inputMarketQuoteType == ParametricVolatility::MarketQuoteType::NormalVolatility ||
+               inputMarketQuoteType == ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility,
+               "CreditVolCurveSvi: inputMarketQuoteType must be NormalVolatility or ShiftedLognormalVolatility");
+
+    QL_REQUIRE(exerciseDates.size() == underlyingTerms.size(),
+               "CreditVolCurveSvi: exerciseDates size (" << exerciseDates.size()
+                   << ") != underlyingTerms size (" << underlyingTerms.size() << ")");
+    QL_REQUIRE(exerciseDates.size() == strikes.size(),
+               "CreditVolCurveSvi: exerciseDates size (" << exerciseDates.size()
+                   << ") != strikes size (" << strikes.size() << ")");
+    QL_REQUIRE(exerciseDates.size() == vols.size(),
+               "CreditVolCurveSvi: exerciseDates size (" << exerciseDates.size()
+                   << ") != vols size (" << vols.size() << ")");
+
+    std::vector<ParametricVolatility::MarketSmile> marketSmiles;
+    marketSmiles.reserve(exerciseDates.size());
+    for (Size i = 0; i < exerciseDates.size(); ++i) {
+        QL_REQUIRE(strikes[i].size() == vols[i].size(),
+                   "CreditVolCurveSvi: strikes size (" << strikes[i].size() << ") != vols size (" << vols[i].size()
+                       << ") for slice " << i);
+        QL_REQUIRE(!strikes[i].empty(), "CreditVolCurveSvi: empty strikes for slice " << i);
+
+        ParametricVolatility::MarketSmile smile;
+        smile.timeToExpiry = dayCounter().yearFraction(referenceDate, exerciseDates[i]);
+        smile.underlyingLength = periodToTime(underlyingTerms[i]);
+        smile.forward = atmStrike(exerciseDates[i], smile.underlyingLength);
+        smile.lognormalShift = 0.0;
+        smile.strikes = strikes[i];
+        smile.marketQuotes = vols[i];
+        marketSmiles.push_back(std::move(smile));
+    }
+
+    const auto marketModelType = ParametricVolatility::MarketModelType::Black76;
+
+    if (modelVariant == SviParametricVolatility::ModelVariant::Gatheral2004SviRaw ||
+        modelVariant == SviParametricVolatility::ModelVariant::Gatheral2004SviNatural ||
+        modelVariant == SviParametricVolatility::ModelVariant::Gatheral2004SviJw) {
+        svi_ = QuantLib::ext::make_shared<SviParametricVolatility>(
+            modelVariant, marketSmiles, marketModelType, inputMarketQuoteType, discountCurve, modelParameters,
+            modelShifts, maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError);
+    } else if (modelVariant == SviParametricVolatility::ModelVariant::Gatheral2012SsviHeston ||
+               modelVariant == SviParametricVolatility::ModelVariant::Gatheral2012SsviPowerLaw) {
+        svi_ = QuantLib::ext::make_shared<SsviParametricVolatility>(
+            modelVariant, marketSmiles, marketModelType, inputMarketQuoteType, discountCurve, modelParameters,
+            modelShifts, maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError,
+            enforceNoArbitrage, false);
+    } else if (modelVariant == SviParametricVolatility::ModelVariant::CorbettaEtAl2019Essvi) {
+        svi_ = QuantLib::ext::make_shared<SsviParametricVolatilityRobust>(
+            modelVariant, marketSmiles, marketModelType, inputMarketQuoteType, discountCurve, modelParameters,
+            modelShifts, maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError,
+            enforceNoArbitrage, false);
+    } else if (modelVariant == SviParametricVolatility::ModelVariant::Mingone2022EssviGJ ||
+               modelVariant == SviParametricVolatility::ModelVariant::Mingone2022EssviMM) {
+        svi_ = QuantLib::ext::make_shared<SsviParametricVolatilityGlobal>(
+            modelVariant, marketSmiles, marketModelType, inputMarketQuoteType, discountCurve, modelParameters,
+            modelShifts, maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError,
+            true, false);
+    } else {
+        QL_FAIL("CreditVolCurveSvi: unsupported model variant " << static_cast<int>(modelVariant));
+    }
+
+    enableExtrapolation();
+}
+
+Real CreditVolCurveSvi::volatility(const Date& exerciseDate, const Real underlyingLength, const Real strike,
+                                    const Type& targetType) const {
+    QL_REQUIRE(targetType == type(),
+               "CreditVolCurveSvi: targetType (" << (targetType == Type::Spread ? "Spread" : "Price")
+                                                 << ") != curve type (" << (type() == Type::Spread ? "Spread" : "Price")
+                                                 << ")");
+
+    Real t = dayCounter().yearFraction(referenceDate(), exerciseDate);
+    t = std::max(t, 1.0 / 365.0);
+
+    Real fwd = atmStrike(exerciseDate, underlyingLength);
+
+    return svi_->evaluate(t, underlyingLength, strike, fwd, quoteType_);
 }
 
 } // namespace QuantExt

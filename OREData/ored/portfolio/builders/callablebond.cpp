@@ -35,9 +35,9 @@
 namespace ore {
 namespace data {
 
-ext::shared_ptr<QuantExt::IrModel> CallableBondLgmEngineBuilder::model(const std::string& id, const std::string& ccy,
-                                                                         const QuantLib::Date& maturityDate,
-                                                                         const bool generateAdditionalResults) {
+QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::string& id, const std::string& ccy,
+                                                                        const QuantLib::Date& maturityDate,
+                                                                        const bool generateAdditionalResults) {
 
     auto calibration = parseCalibrationType(modelParameter("Calibration"));
     auto calibrationStrategy = parseCalibrationStrategy(modelParameter("CalibrationStrategy"));
@@ -160,7 +160,7 @@ ext::shared_ptr<QuantExt::IrModel> CallableBondLgmEngineBuilder::model(const std
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 
-    return calib->model();
+    return calib->modelAsLgm();
 }
 
 Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std::string& id, const std::string& ccy,
@@ -371,24 +371,17 @@ CallableBondLgmEngineBuilder::makeEngine(const std::string& id, const std::strin
 
     // determine whether add results should be generated
 
-    bool generateAdditionalResults = false;
-    auto p = globalParameters_.find("GenerateAdditionalResults");
-    if (p != globalParameters_.end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
-
     // get LGM model
 
-    auto lgm = model(id, ccy, maturityDate, generateAdditionalResults);
+    auto lgm = model(id, ccy, maturityDate, generateAdditionalResults());
 
     // return engine
 
     Size americanExerciseTimeStepsPerYear = parseInteger(modelParameter("ExerciseTimeStepsPerYear", {}, false, "0"));
 
     return QuantLib::ext::make_shared<QuantExt::NumericLgmCallableBondEngine>(
-        Handle<QuantExt::LGM>(QuantLib::ext::dynamic_pointer_cast<QuantExt::LGM>(lgm)), args...,
-        americanExerciseTimeStepsPerYear, referenceCurve, spread, defaultCurve, incomeCurve, recovery,
-        parseBool(engineParameter("SpreadOnIncomeCurve", {}, false, "true")), generateAdditionalResults);
+        lgm, args..., americanExerciseTimeStepsPerYear, referenceCurve, spread, defaultCurve, incomeCurve, recovery,
+        parseBool(engineParameter("SpreadOnIncomeCurve", {}, false, "true")), generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<QuantLib::PricingEngine> CallableBondLgmFdEngineBuilder::engineImpl(
@@ -454,17 +447,9 @@ QuantLib::ext::shared_ptr<QuantExt::PricingEngine> CallableBondCamMcEngineBuilde
     } catch (...) {
     }
 
-    // determine whether add results should be generated
-
-    bool generateAdditionalResults = false;
-    auto p = globalParameters_.find("GenerateAdditionalResults");
-    if (p != globalParameters_.end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
-
     // get LGM model
 
-    auto cam = model(id, ccy, creditCurveId, maturityDate, generateAdditionalResults);
+    auto cam = model(id, ccy, creditCurveId, maturityDate, generateAdditionalResults());
     bool spreadOnIncome = parseBool(engineParameter("SpreadOnIncomeCurve", {}, false, "true"));
     
     // return engine
@@ -486,9 +471,8 @@ QuantLib::ext::shared_ptr<QuantExt::PricingEngine> CallableBondCamMcEngineBuilde
         parseSobolBrownianGeneratorOrdering(engineParameter("BrownianBridgeOrdering", {}, false, "Steps")),
         parseSobolRsgDirectionIntegers(engineParameter("SobolDirectionIntegers", {}, false, "JoeKuoD7")),
         referenceCurve, discountingSpread, defaultCurve, incomeCurve, recovery, spreadOnIncome,
-        americanExerciseTimeStepsPerYear,
-        generateAdditionalResults, simulationDates, stickyCloseOutDates, externalModelIndices,
-        parseBool(engineParameter("MinObsDate", {}, false, "true")),
+        americanExerciseTimeStepsPerYear, generateAdditionalResults(), simulationDates, stickyCloseOutDates,
+        externalModelIndices, parseBool(engineParameter("MinObsDate", {}, false, "true")),
         parseRegressorModel(engineParameter("RegressorModel", {}, false, "Simple")),
         parseRealOrNull(engineParameter("RegressionVarianceCutoff", {}, false, std::string())),
         parseBool(engineParameter("RecalibrateOnStickyCloseOutDates", {}, false, "false")),
@@ -534,13 +518,6 @@ QuantLib::ext::shared_ptr<QuantExt::PricingEngine> CallableBondCamAmcEngineBuild
     } catch (...) {
     }
 
-    // determine whether add results should be generated
-
-    bool generateAdditionalResults = false;
-    auto p = globalParameters_.find("GenerateAdditionalResults");
-    if (p != globalParameters_.end()) {
-        generateAdditionalResults = parseBool(p->second);
-    }
     bool spreadOnIncome = parseBool(engineParameter("SpreadOnIncomeCurve", {}, false, "true"));
     Size americanExerciseTimeStepsPerYear = parseInteger(modelParameter("ExerciseTimeStepsPerYear", {}, false, "0"));
     // get LGM model
@@ -569,9 +546,8 @@ QuantLib::ext::shared_ptr<QuantExt::PricingEngine> CallableBondCamAmcEngineBuild
         parseSobolBrownianGeneratorOrdering(engineParameter("BrownianBridgeOrdering", {}, false, "Steps")),
         parseSobolRsgDirectionIntegers(engineParameter("SobolDirectionIntegers", {}, false, "JoeKuoD7")),
         referenceCurve, discountingSpread, defaultCurve, incomeCurve, recovery, spreadOnIncome,
-        americanExerciseTimeStepsPerYear,
-        generateAdditionalResults, simulationDates_, stickyCloseOutDates_, externalModelIndices,
-        parseBool(engineParameter("MinObsDate", {}, false, "true")),
+        americanExerciseTimeStepsPerYear, generateAdditionalResults(), simulationDates_, stickyCloseOutDates_,
+        externalModelIndices, parseBool(engineParameter("MinObsDate", {}, false, "true")),
         parseRegressorModel(engineParameter("RegressorModel", {}, false, "Simple")),
         parseRealOrNull(engineParameter("RegressionVarianceCutoff", {}, false, std::string())),
         parseBool(engineParameter("RecalibrateOnStickyCloseOutDates", {}, false, "false")),

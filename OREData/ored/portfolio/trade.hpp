@@ -56,6 +56,9 @@ using std::string;
 class Trade : public XMLSerializable {
 public:
 
+    //! Enum to control notional calculation behaviour
+    enum class NotionalType { Default, IMSchedule };
+
     //! Default constructor
     Trade() {}
 
@@ -102,11 +105,11 @@ public:
     //@}
 
     //! Reset trade, clear all base class data. This does not reset accumulated timings for this trade.
-    void reset();
+    virtual void reset();
 
     //! Reset accumulated timings to given values
     void resetPricingStats(const std::size_t numberOfPricings = 0,
-                           const boost::timer::nanosecond_type cumulativePricingTime = 0) {
+                           const unsigned long long cumulativePricingTime = 0) {
         savedNumberOfPricings_ = numberOfPricings;
         savedCumulativePricingTime_ = cumulativePricingTime;
         if (instrument_ != nullptr)
@@ -153,11 +156,8 @@ public:
     enum class LegCashflowInclusion { IfNoEngineCashflows, Never, Always };
     const std::map<size_t, LegCashflowInclusion>& legCashflowInclusion() const { return legCashflowInclusion_; }
 
-    const string& npvCurrency() const { return npvCurrency_; }
-
-    //! Return the current notional in npvCurrency. See individual sub-classes for the precise definition
-    // of notional, for exotic trades this may not be what you expect.
-    virtual QuantLib::Real notional() const { return notional_; }
+    const string& npvCurrency() const { return npvCurrency_; } // of notional, for exotic trades this may not be what you expect.
+    virtual QuantLib::Real notional(NotionalType type = NotionalType::Default) const { return notional_; }
 
     virtual string notionalCurrency() const { return notionalCurrency_; }
 
@@ -178,6 +178,8 @@ public:
 
     //! returns any additional datum.
     template <typename T> T additionalDatum(const std::string& tag) const;
+    //! Try to return any additional datum.
+    template <typename T> QuantLib::ext::optional<T> tryGetAdditionalDatum(const std::string& tag) const;
     //! returns all additional data returned by the trade once built
     const virtual std::map<std::string,QuantLib::ext::any>& additionalData() const;
 
@@ -196,7 +198,7 @@ public:
     void validate() const;
 
     //! Get cumulative timing spent on pricing
-    boost::timer::nanosecond_type getCumulativePricingTime() const {
+    unsigned long long getCumulativePricingTime() const {
         return savedCumulativePricingTime_ + (instrument_ != nullptr ? instrument_->getCumulativePricingTime() : 0);
     }
 
@@ -248,7 +250,7 @@ protected:
     Date lastRelevantDate_ = Null<Date>();
 
     std::size_t savedNumberOfPricings_ = 0;
-    boost::timer::nanosecond_type savedCumulativePricingTime_ = 0;
+    unsigned long long savedCumulativePricingTime_ = 0;
     bool isSubTrade_ = false;
     // Utility to add premiums such that they are taken into account in pricing and cash flow projection.
     // For example, an option premium flow is not covered by the underlying option instrument in
@@ -286,6 +288,15 @@ inline T Trade::additionalDatum(const std::string& tag) const {
     QL_REQUIRE(value != additionalData_.end(),
                tag << " not provided");
     return QuantLib::ext::any_cast<T>(value->second);
+}
+
+template <typename T> QuantLib::ext::optional<T> Trade::tryGetAdditionalDatum(const std::string& tag) const {
+    auto it = additionalData_.find(tag);
+    if (it != additionalData_.end()) {
+        if (auto* value = QuantLib::ext::any_cast<T>(&it->second))
+            return *value;
+    }
+    return QuantLib::ext::nullopt;
 }
 
 } // namespace data

@@ -116,6 +116,7 @@ Additional flags:
 
 \begin{itemize}
 \item ComputeGamma: If set to false, second order sensitivity computation is suppressed
+\item ThetaPeriod: If given and not 0D, the period for theta calculation
 \item UseSpreadedTermStructures: If set to true, spreaded termstructures over t0 will be used for sensitivity
   calculation (where supported), to improve the alignment of the scenario sim market and t0 curves
 \end{itemize}
@@ -299,7 +300,7 @@ Using DiscountCurves as an example, the full sensitivity specification including
       <ShiftSize>0.0001</ShiftSize>
       <ShiftTenors>2W,1M,3M,6M,9M,1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,25Y,30Y</ShiftTenors>
       <ParConversion>
-        <!--DEP, FRA, IRS, OIS, FXF, XBS -->
+        <!--DEP, FRA, FUT, IRS, OIS, FXF, XBS -->
 	<Instruments>OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS</Instruments>
 	<SingleCurve>true</SingleCurve>
   <Conventions>
@@ -355,9 +356,9 @@ Note
 \item The length of list of (par) instruments needs to match the length of the list of shift tenors
 \item Permissible codes for the assumed par instruments:
 	\begin{itemize}
-	\item DEP, FRA, IRS, OIS, TBS, FXF, XBS in the case of DiscountCurves
-	\item DEP, FRA, IRS, OIS, TBS in the case of IndexCurves
-	\item DEP, FRA, IRS, OIS, TBS, XBS in the case of YieldCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, FXF, XBS in the case of DiscountCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS in the case of IndexCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, XBS in the case of YieldCurves
 	\item ZIS, YYS for YYInflationIndexCurves, interpreted as Year-on-Year Inflation Swaps linked to Zero Inflation resp. YoY Inflation curves
 	\item ZIS, YYS for YYCapFloorVolatilities, interpreted as Year-on-Year Inflation Cap Floor linked to Zero Inflation resp. YoY Inflation curves
 	\item Any code for CreditCurves, interpreted as CDS

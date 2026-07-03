@@ -1266,18 +1266,18 @@ void testParConversion(ObservationMode::Mode om) {
         {"14_YoYInflationCap_UKRPI", "DiscountCurve/GBP/4/5Y", -0.298947},
         {"14_YoYInflationCap_UKRPI", "DiscountCurve/GBP/5/7Y", -0.69657},
         {"14_YoYInflationCap_UKRPI", "DiscountCurve/GBP/6/10Y", -0.950666},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/10/2Y/0.02", 0.131713},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/16/3Y/0.02", -0.155071},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/22/5Y/0.02", 0.336249},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/28/7Y/0.02", -0.585254},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/34/10Y/0.02", 9.11852},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/4/1Y/0.02", -0.0981938},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/0/1Y", -0.501498},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/1/2Y", 0.104595},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/2/3Y", -0.258415},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/3/5Y", 1.13565},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/4/7Y", -2.64434},
-        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/5/10Y", 52.8805},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/10/2Y/0.02", 0.131063},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/16/3Y/0.02", -0.158902},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/22/5Y/0.02", 0.342099},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/28/7Y/0.02", -0.593225},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/34/10Y/0.02", 9.21373},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCapFloorVolatility/UKRP1/4/1Y/0.02", -0.0980297},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/0/1Y", -0.51317332858553},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/1/2Y", 0.104142},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/2/3Y", -0.259002},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/3/5Y", 1.13559},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/4/7Y", -2.64461},
+        {"14_YoYInflationCap_UKRPI", "YoYInflationCurve/UKRP1/5/10Y", 52.8813},
         {"1_Swap_EUR", "DiscountCurve/EUR/0/6M", 3.55166},
         {"1_Swap_EUR", "DiscountCurve/EUR/1/1Y", 8.07755},
         {"1_Swap_EUR", "DiscountCurve/EUR/2/2Y", 15.787},
@@ -1434,9 +1434,10 @@ void ParSensitivityAnalysisTest::test1dZeroShifts() {
 
     // apply zero shifts for tenors on the shift curve
     // collect shifted data at tenors of the underlying curve
-    // aggregate "observed" shifts
+    // aggregate "observed" shiftss
     // compare to expected total shifts
-    vector<Period> shiftTenors = sensiData->discountCurveShiftData()["EUR"]->shiftTenors;
+    vector<Period> shiftTenors =
+        scenarioPillarsToPeriodVector(today, sensiData->discountCurveShiftData()["EUR"]->shiftTenors, false);
     vector<Time> shiftTimes(shiftTenors.size());
     for (Size i = 0; i < shiftTenors.size(); ++i)
         shiftTimes[i] = dc.yearFraction(today, today + shiftTenors[i]);

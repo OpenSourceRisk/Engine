@@ -7,7 +7,7 @@
 \begin{document}
 
 \title{ORE Product Catalogue \\ [1ex] \large Payoffs, Trade Input, Pricing}
-\date{30 January 2026}
+\date{30 April 2026}
 \maketitle
 
 \newpage
@@ -35,6 +35,7 @@ September 2024 & Acadia & updates for release 13\\
 January 2025 & Acadia & separate user guide, risk methodology, product catalogue\\
 October 2025 & Acadia & updates for release 14\\
 January 2026 & Acadia & updates for release 15\\
+April 2026 & Acadia & updates for release 16\\
 \hline
 \end{supertabular}
 \end{center}
@@ -66,6 +67,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/forwardrateagreement}
 \input{tradedata/swaption}
 \input{tradedata/callableswap}
+\input{tradedata/ratedigitaloption}
 \input{tradedata/cashposition}
 \input{tradedata/fxforward}
 \input{tradedata/fxswap}
@@ -95,6 +97,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/equitycliquetoption}
 \input{tradedata/equityposition}
 \input{tradedata/equityoptionposition}
+\input{tradedata/equityautodeltahedgedoption}
 
 \input{tradedata/cpiswap}
 \input{tradedata/yyswap}
@@ -104,6 +107,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/forwardbond}
 \input{tradedata/bondForward_refdata}
 \input{tradedata/bondfuture}
+\input{tradedata/bondfutureoption}
 \input{tradedata/bondrepo}
 \input{tradedata/bondoption}
 \input{tradedata/bondoption_refdata}
@@ -141,6 +145,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradedata/performanceoption_01}
 \input{tradedata/window_barrieroption}
 \input{tradedata/generic_barrieroption}
+\input{tradedata/forwardvolatilityagreement}
 \input{tradedata/bestentryoption}
 \input{tradedata/basketoption}
 \input{tradedata/worstofbasketswap}
@@ -179,6 +184,7 @@ followed by a similar length elaboration of the pricing methodology applied per 
 \input{tradecomponents/cpileg}
 \input{tradecomponents/yyleg}
 \input{tradecomponents/zerocouponleg}
+\input{tradecomponents/rangeaccrualleg}
 \input{tradecomponents/commodityfixedleg}
 \input{tradecomponents/commodityfloatingleg}
 \input{tradecomponents/equitymarginleg}
@@ -236,6 +242,7 @@ methodology is applied to the cap/floor components.
 \input{pricing/ir_flexiswap.tex}
 \input{pricing/cr_bgs.tex}
 \input{pricing/ir_formulacouponirs.tex}
+\input{pricing/ir_rangeaccrualleg.tex}
 
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 \subsection{Foreign Exchange Derivatives}
@@ -280,6 +287,7 @@ curves by cash flow currency and forwarding curves per index, see \ref{sec:curve
 \input{pricing/equityposition.tex}
 \input{pricing/equityoptionposition.tex}
 \input{pricing/eq_outperformanceoption.tex}
+\input{pricing/eq_autodeltahedgedoption.tex}
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 \subsection{FX / Equity / Commodity / Rates / Inflation Exotics}
 \input{pricing/doubledigitaloption}

@@ -48,7 +48,6 @@
 #include <qle/termstructures/immfraratehelper.hpp>
 #include <qle/termstructures/iterativebootstrap.hpp>
 #include <qle/termstructures/oisratehelper.hpp>
-#include <qle/termstructures/pillaronlyyieldcurve.hpp>
 #include <qle/termstructures/subperiodsswaphelper.hpp>
 #include <qle/termstructures/tenorbasisswaphelper.hpp>
 #include <qle/termstructures/weightedyieldtermstructure.hpp>
@@ -170,12 +169,11 @@ std::ostream& operator<<(std::ostream& os, YieldCurve::InterpolationVariable v) 
     QL_FAIL("Unknown InterpolationVariable");
 }
 
-// Unified template function that handles both standard curves (dates, rates, dayCounter, interpolator)
-// and pillar-only curves (referenceDate, dates, rates, dayCounter, interpolator)
-template <template <class> class CurveType, typename... ConstructorArgs>
-QuantLib::ext::shared_ptr<YieldTermStructure> buildYieldCurve(YieldCurve::InterpolationMethod interpolationMethod,
-                                                              YieldCurve::ExtrapolationMethod extrapolationMethod,
-                                                              Size n, ConstructorArgs&&... args) {
+template <template <typename> typename CurveType>
+QuantLib::ext::shared_ptr<YieldTermStructure>
+buildYieldCurve(YieldCurve::InterpolationMethod interpolationMethod,
+                YieldCurve::ExtrapolationMethod extrapolationMethod, const bool excludeT0, Size n,
+                const std::vector<Date>& dates, const std::vector<DiscountFactor>& data, const DayCounter& dayCounter) {
 
     QuantLib::ext::shared_ptr<YieldTermStructure> yieldts;
 
@@ -184,93 +182,89 @@ QuantLib::ext::shared_ptr<YieldTermStructure> buildYieldCurve(YieldCurve::Interp
     switch (interpolationMethod) {
     case YieldCurve::InterpolationMethod::Linear:
         yieldts.reset(
-            new CurveType<QuantLib::Linear>(std::forward<ConstructorArgs>(args)..., QuantLib::Linear(), extrapolation));
+            new CurveType<QuantLib::Linear>(dates, data, dayCounter, QuantLib::Linear(), extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogLinear:
-        yieldts.reset(new CurveType<QuantLib::LogLinear>(std::forward<ConstructorArgs>(args)..., QuantLib::LogLinear(),
-                                                         extrapolation));
+        yieldts.reset(new CurveType<QuantLib::LogLinear>(dates, data, dayCounter, QuantLib::LogLinear(), extrapolation,
+                                                         excludeT0));
         break;
     case YieldCurve::InterpolationMethod::NaturalCubic:
-        yieldts.reset(new CurveType<QuantLib::Cubic>(std::forward<ConstructorArgs>(args)...,
-                                                     QuantLib::Cubic(CubicInterpolation::Kruger, true), extrapolation));
+        yieldts.reset(new CurveType<QuantLib::Cubic>(
+            dates, data, dayCounter, QuantLib::Cubic(CubicInterpolation::Kruger, true), extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::FinancialCubic:
-        yieldts.reset(new CurveType<QuantLib::Cubic>(std::forward<ConstructorArgs>(args)...,
+        yieldts.reset(new CurveType<QuantLib::Cubic>(dates, data, dayCounter,
                                                      QuantLib::Cubic(CubicInterpolation::Kruger, true,
                                                                      CubicInterpolation::SecondDerivative, 0.0,
                                                                      CubicInterpolation::FirstDerivative),
-                                                     extrapolation));
+                                                     extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::ConvexMonotone:
-        yieldts.reset(new CurveType<QuantLib::ConvexMonotone>(std::forward<ConstructorArgs>(args)...,
-                                                              QuantLib::ConvexMonotone(), extrapolation));
+        yieldts.reset(new CurveType<QuantLib::ConvexMonotone>(dates, data, dayCounter, QuantLib::ConvexMonotone(),
+                                                              extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::Quadratic:
-        yieldts.reset(new CurveType<QuantExt::Quadratic>(std::forward<ConstructorArgs>(args)...,
-                                                         QuantExt::Quadratic(1, 0, 1, 0, 1), extrapolation));
+        yieldts.reset(new CurveType<QuantExt::Quadratic>(dates, data, dayCounter, QuantExt::Quadratic(1, 0, 1, 0, 1),
+                                                         extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogQuadratic:
-        yieldts.reset(new CurveType<QuantExt::LogQuadratic>(std::forward<ConstructorArgs>(args)...,
-                                                            QuantExt::LogQuadratic(1, 0, -1, 0, 1), extrapolation));
+        yieldts.reset(new CurveType<QuantExt::LogQuadratic>(
+            dates, data, dayCounter, QuantExt::LogQuadratic(1, 0, -1, 0, 1), extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::Hermite:
-        yieldts.reset(new CurveType<QuantLib::Cubic>(std::forward<ConstructorArgs>(args)...,
-                                                     Cubic(CubicInterpolation::Parabolic), extrapolation));
+        yieldts.reset(new CurveType<QuantLib::Cubic>(dates, data, dayCounter, Cubic(CubicInterpolation::Parabolic),
+                                                     extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::CubicSpline:
-        yieldts.reset(new CurveType<QuantLib::Cubic>(std::forward<ConstructorArgs>(args)...,
+        yieldts.reset(new CurveType<QuantLib::Cubic>(dates, data, dayCounter,
                                                      Cubic(CubicInterpolation::Spline, false,
                                                            CubicInterpolation::SecondDerivative, 0.0,
                                                            CubicInterpolation::SecondDerivative, 0.0),
-                                                     extrapolation));
-        break;
-    case YieldCurve::InterpolationMethod::DefaultLogMixedLinearCubic:
-        yieldts.reset(new CurveType<DefaultLogMixedLinearCubic>(std::forward<ConstructorArgs>(args)...,
-                                                                DefaultLogMixedLinearCubic(n), extrapolation));
+                                                     extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::MonotonicLogMixedLinearCubic:
-        yieldts.reset(new CurveType<MonotonicLogMixedLinearCubic>(std::forward<ConstructorArgs>(args)...,
-                                                                  MonotonicLogMixedLinearCubic(n), extrapolation));
+        yieldts.reset(new CurveType<MonotonicLogMixedLinearCubic>(
+            dates, data, dayCounter, MonotonicLogMixedLinearCubic(n), extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::KrugerLogMixedLinearCubic:
-        yieldts.reset(new CurveType<KrugerLogMixedLinearCubic>(std::forward<ConstructorArgs>(args)...,
-                                                               KrugerLogMixedLinearCubic(n), extrapolation));
+        yieldts.reset(new CurveType<KrugerLogMixedLinearCubic>(dates, data, dayCounter, KrugerLogMixedLinearCubic(n),
+                                                               extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogMixedLinearCubicNaturalSpline:
         yieldts.reset(new CurveType<LogMixedLinearCubic>(
-            std::forward<ConstructorArgs>(args)...,
+            dates, data, dayCounter,
             LogMixedLinearCubic(n, MixedInterpolation::ShareRanges, CubicInterpolation::Spline, false,
                                 CubicInterpolation::SecondDerivative, 0.0, CubicInterpolation::SecondDerivative, 0.0),
-            extrapolation));
+            extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogNaturalCubic:
-        yieldts.reset(new CurveType<LogCubic>(std::forward<ConstructorArgs>(args)...,
-                                              LogCubic(CubicInterpolation::Kruger, true), extrapolation));
+        yieldts.reset(new CurveType<LogCubic>(dates, data, dayCounter, LogCubic(CubicInterpolation::Kruger, true),
+                                              extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogFinancialCubic:
         yieldts.reset(
-            new CurveType<LogCubic>(std::forward<ConstructorArgs>(args)...,
+            new CurveType<LogCubic>(dates, data, dayCounter,
                                     LogCubic(CubicInterpolation::Kruger, true, CubicInterpolation::SecondDerivative,
                                              0.0, CubicInterpolation::FirstDerivative),
-                                    extrapolation));
+                                    extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::LogCubicSpline:
         yieldts.reset(
-            new CurveType<LogCubic>(std::forward<ConstructorArgs>(args)...,
+            new CurveType<LogCubic>(dates, data, dayCounter,
                                     LogCubic(CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative,
                                              0.0, CubicInterpolation::SecondDerivative, 0.0),
-                                    extrapolation));
+                                    extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::MonotonicLogCubicSpline:
         yieldts.reset(
-            new CurveType<LogCubic>(std::forward<ConstructorArgs>(args)...,
+            new CurveType<LogCubic>(dates, data, dayCounter,
                                     LogCubic(CubicInterpolation::Spline, true, CubicInterpolation::SecondDerivative,
                                              0.0, CubicInterpolation::SecondDerivative, 0.0),
-                                    extrapolation));
+                                    extrapolation, excludeT0));
         break;
     case YieldCurve::InterpolationMethod::BackwardFlat:
-        yieldts.reset(new CurveType<QuantLib::BackwardFlat>(std::forward<ConstructorArgs>(args)...,
-                                                            QuantLib::BackwardFlat(), extrapolation));
+        yieldts.reset(new CurveType<QuantLib::BackwardFlat>(dates, data, dayCounter, QuantLib::BackwardFlat(),
+                                                            extrapolation, excludeT0));
         break;
 
     default:
@@ -282,42 +276,27 @@ QuantLib::ext::shared_ptr<YieldTermStructure> buildYieldCurve(YieldCurve::Interp
 QuantLib::ext::shared_ptr<YieldTermStructure> zerocurve(const vector<Date>& dates, const vector<Rate>& yields,
                                                         const DayCounter& dayCounter,
                                                         YieldCurve::InterpolationMethod interpolationMethod,
-                                                        YieldCurve::ExtrapolationMethod extrapolationMethod, Size n,
-                                                        bool excludeT0, const Date& referenceDate) {
-    if (excludeT0) {
-        return buildYieldCurve<QuantExt::InterpolatedPillarOnlyZeroCurve>(interpolationMethod, extrapolationMethod, n,
-                                                                          referenceDate, dates, yields, dayCounter);
-    } else {
-        return buildYieldCurve<InterpolatedZeroCurve>(interpolationMethod, extrapolationMethod, n, dates, yields,
-                                                      dayCounter);
-    }
+                                                        YieldCurve::ExtrapolationMethod extrapolationMethod,
+                                                        bool excludeT0, Size n) {
+    return buildYieldCurve<InterpolatedZeroCurve>(interpolationMethod, extrapolationMethod, excludeT0, n, dates, yields,
+                                                  dayCounter);
 }
 
 QuantLib::ext::shared_ptr<YieldTermStructure>
 discountcurve(const vector<Date>& dates, const vector<DiscountFactor>& dfs, const DayCounter& dayCounter,
               YieldCurve::InterpolationMethod interpolationMethod, YieldCurve::ExtrapolationMethod extrapolationMethod,
-              Size n, bool excludeT0, const Date& referenceDate) {
-    if (excludeT0) {
-        return buildYieldCurve<QuantExt::InterpolatedPillarOnlyDiscountCurve>(interpolationMethod, extrapolationMethod,
-                                                                              n, referenceDate, dates, dfs, dayCounter);
-    } else {
-        return buildYieldCurve<InterpolatedDiscountCurve>(interpolationMethod, extrapolationMethod, n, dates, dfs,
-                                                          dayCounter);
-    }
+              bool excludeT0, Size n) {
+    return buildYieldCurve<InterpolatedDiscountCurve>(interpolationMethod, extrapolationMethod, excludeT0, n, dates,
+                                                      dfs, dayCounter);
 }
 
 QuantLib::ext::shared_ptr<YieldTermStructure> forwardcurve(const vector<Date>& dates, const vector<Rate>& forwards,
                                                            const DayCounter& dayCounter,
                                                            YieldCurve::InterpolationMethod interpolationMethod,
-                                                           YieldCurve::ExtrapolationMethod extrapolationMethod, Size n,
-                                                           bool excludeT0, const Date& referenceDate) {
-    if (excludeT0) {
-        return buildYieldCurve<QuantExt::InterpolatedPillarOnlyForwardCurve>(
-            interpolationMethod, extrapolationMethod, n, referenceDate, dates, forwards, dayCounter);
-    } else {
-        return buildYieldCurve<InterpolatedForwardCurve>(interpolationMethod, extrapolationMethod, n, dates, forwards,
-                                                         dayCounter);
-    }
+                                                           YieldCurve::ExtrapolationMethod extrapolationMethod,
+                                                           bool excludeT0, Size n) {
+    return buildYieldCurve<InterpolatedForwardCurve>(interpolationMethod, extrapolationMethod, excludeT0, n, dates,
+                                                     forwards, dayCounter);
 }
 
 /* Helper functions
@@ -333,8 +312,6 @@ YieldCurve::InterpolationMethod parseYieldCurveInterpolationMethod(const string&
         return YieldCurve::InterpolationMethod::FinancialCubic;
     else if (s == "ConvexMonotone")
         return YieldCurve::InterpolationMethod::ConvexMonotone;
-    else if (s == "ExponentialSplines")
-        return YieldCurve::InterpolationMethod::ExponentialSplines;
     else if (s == "Quadratic")
         return YieldCurve::InterpolationMethod::Quadratic;
     else if (s == "LogQuadratic")
@@ -351,8 +328,8 @@ YieldCurve::InterpolationMethod parseYieldCurveInterpolationMethod(const string&
         return YieldCurve::InterpolationMethod::Hermite;
     else if (s == "CubicSpline")
         return YieldCurve::InterpolationMethod::CubicSpline;
-    else if (s == "DefaultLogMixedLinearCubic")
-        return YieldCurve::InterpolationMethod::DefaultLogMixedLinearCubic;
+    else if (s == "DefaultLogMixedLinearCubic") // deprecated,for backwards compatibility
+        return YieldCurve::InterpolationMethod::KrugerLogMixedLinearCubic;
     else if (s == "MonotonicLogMixedLinearCubic")
         return YieldCurve::InterpolationMethod::MonotonicLogMixedLinearCubic;
     else if (s == "KrugerLogMixedLinearCubic")
@@ -365,6 +342,8 @@ YieldCurve::InterpolationMethod parseYieldCurveInterpolationMethod(const string&
         return YieldCurve::InterpolationMethod::NelsonSiegel;
     else if (s == "Svensson")
         return YieldCurve::InterpolationMethod::Svensson;
+    else if (s == "ExponentialSplines")
+        return YieldCurve::InterpolationMethod::ExponentialSplines;
     else
         QL_FAIL("Yield curve interpolation method " << s << " not recognized");
 };
@@ -409,8 +388,6 @@ std::ostream& operator<<(std::ostream& out, const YieldCurve::InterpolationMetho
         return out << "Hermite";
     else if (m == YieldCurve::InterpolationMethod::CubicSpline)
         return out << "CubicSpline";
-    else if (m == YieldCurve::InterpolationMethod::DefaultLogMixedLinearCubic)
-        return out << "DefaultLogMixedLinearCubic";
     else if (m == YieldCurve::InterpolationMethod::MonotonicLogMixedLinearCubic)
         return out << "MonotonicLogMixedLinearCubic";
     else if (m == YieldCurve::InterpolationMethod::KrugerLogMixedLinearCubic)
@@ -717,14 +694,14 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             auto tmp = QuantLib::ext::make_shared<my_curve_2>(                                                         \
                 asofDate_, std::vector<QuantLib::ext::shared_ptr<QuantLib::RateHelper>>{}, zeroDayCounter_[index],     \
                 INTINSTANCE, my_curve_2::bootstrap_type(rh, additionalDates, additionalPenalties, accuracy),           \
-                extrapolation);                                                                                        \
+                extrapolation, excludeT0FromInterpolation_[index]);                                                    \
             yieldts = tmp;                                                                                             \
         } else {                                                                                                       \
             auto tmp = QuantLib::ext::make_shared<my_curve_1>(                                                         \
                 asofDate_, rh, zeroDayCounter_[index], INTINSTANCE,                                                    \
                 my_curve_1::bootstrap_type(accuracy, globalAccuracy, dontThrow, maxAttempts, maxFactor, minFactor,     \
                                            dontThrowSteps),                                                            \
-                extrapolation);                                                                                        \
+                extrapolation, excludeT0FromInterpolation_[index]);                                                    \
             yieldts = tmp;                                                                                             \
         }                                                                                                              \
         yieldts->enableExtrapolation();                                                                                \
@@ -900,9 +877,6 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                  LogCubic(CubicInterpolation::Spline, true, CubicInterpolation::SecondDerivative, 0.0,
                           CubicInterpolation::SecondDerivative, 0.0))
             break;
-        case InterpolationMethod::DefaultLogMixedLinearCubic:
-            PWYC(ZeroYield, DefaultLogMixedLinearCubic, DefaultLogMixedLinearCubic(mixedInterpolationSize))
-            break;
         case InterpolationMethod::MonotonicLogMixedLinearCubic:
             PWYC(ZeroYield, MonotonicLogMixedLinearCubic, MonotonicLogMixedLinearCubic(mixedInterpolationSize))
             break;
@@ -973,9 +947,6 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
             PWYC(Discount, LogCubic,
                  LogCubic(CubicInterpolation::Spline, true, CubicInterpolation::SecondDerivative, 0.0,
                           CubicInterpolation::SecondDerivative, 0.0))
-            break;
-        case InterpolationMethod::DefaultLogMixedLinearCubic:
-            PWYC(Discount, DefaultLogMixedLinearCubic, DefaultLogMixedLinearCubic(mixedInterpolationSize))
             break;
         case InterpolationMethod::MonotonicLogMixedLinearCubic:
             PWYC(Discount, MonotonicLogMixedLinearCubic, MonotonicLogMixedLinearCubic(mixedInterpolationSize))
@@ -1048,9 +1019,6 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                  LogCubic(CubicInterpolation::Spline, true, CubicInterpolation::SecondDerivative, 0.0,
                           CubicInterpolation::SecondDerivative, 0.0))
             break;
-        case InterpolationMethod::DefaultLogMixedLinearCubic:
-            PWYC(ForwardRate, DefaultLogMixedLinearCubic, DefaultLogMixedLinearCubic(mixedInterpolationSize))
-            break;
         case InterpolationMethod::MonotonicLogMixedLinearCubic:
             PWYC(ForwardRate, MonotonicLogMixedLinearCubic, MonotonicLogMixedLinearCubic(mixedInterpolationSize))
             break;
@@ -1114,9 +1082,7 @@ YieldCurve::flattenPiecewiseCurve(const std::size_t index, const QuantLib::ext::
     vector<Date> dates(curvePillarDates);
     vector<Real> rates;
 
-    if (!excludeT0FromInterpolation_[index]) {
-        dates.insert(dates.begin(), asofDate_);
-    }
+    dates.insert(dates.begin(), asofDate_);
 
     // Extract rates for all pillars
     for (auto const& d : dates) {
@@ -1138,17 +1104,14 @@ YieldCurve::flattenPiecewiseCurve(const std::size_t index, const QuantLib::ext::
     // Build the appropriate curve
     QuantLib::ext::shared_ptr<YieldTermStructure> curve;
     if (interpolationVariable_[index] == InterpolationVariable::Zero) {
-        curve =
-            zerocurve(dates, rates, zeroDayCounter_[index], interpolationMethod_[index], extrapolationMethod_[index],
-                      mixedInterpolationSize, excludeT0FromInterpolation_[index], asofDate_);
+        curve = zerocurve(dates, rates, zeroDayCounter_[index], interpolationMethod_[index],
+                          extrapolationMethod_[index], excludeT0FromInterpolation_[index], mixedInterpolationSize);
     } else if (interpolationVariable_[index] == InterpolationVariable::Discount) {
         curve = discountcurve(dates, rates, zeroDayCounter_[index], interpolationMethod_[index],
-                              extrapolationMethod_[index], mixedInterpolationSize, excludeT0FromInterpolation_[index],
-                              asofDate_);
+                              extrapolationMethod_[index], excludeT0FromInterpolation_[index], mixedInterpolationSize);
     } else if (interpolationVariable_[index] == InterpolationVariable::Forward) {
-        curve =
-            forwardcurve(dates, rates, zeroDayCounter_[index], interpolationMethod_[index], extrapolationMethod_[index],
-                         mixedInterpolationSize, excludeT0FromInterpolation_[index], asofDate_);
+        curve = forwardcurve(dates, rates, zeroDayCounter_[index], interpolationMethod_[index],
+                             extrapolationMethod_[index], excludeT0FromInterpolation_[index], mixedInterpolationSize);
     } else {
         QL_FAIL("Interpolation variable not recognised.");
     }
@@ -1284,24 +1247,26 @@ void YieldCurve::buildZeroCurve(const std::size_t index) {
     // Now build curve with requested conventions
     if (interpolationVariable_[index] == YieldCurve::InterpolationVariable::Zero) {
         QuantLib::ext::shared_ptr<YieldTermStructure> tempCurve =
-            zerocurve(dates, zeroes, quoteDayCounter, interpolationMethod_[index], extrapolationMethod_[index]);
+            zerocurve(dates, zeroes, quoteDayCounter, interpolationMethod_[index], extrapolationMethod_[index],
+                      excludeT0FromInterpolation_[index]);
         zeroes.clear();
         for (Size i = 0; i < dates.size(); ++i) {
             Rate zero = tempCurve->zeroRate(dates[i], zeroDayCounter_[index], Continuous);
             zeroes.push_back(zero);
         }
-        p_[index] =
-            zerocurve(dates, zeroes, zeroDayCounter_[index], interpolationMethod_[index], extrapolationMethod_[index]);
+        p_[index] = zerocurve(dates, zeroes, zeroDayCounter_[index], interpolationMethod_[index],
+                              extrapolationMethod_[index], excludeT0FromInterpolation_[index]);
     } else if (interpolationVariable_[index] == YieldCurve::InterpolationVariable::Discount) {
-        QuantLib::ext::shared_ptr<YieldTermStructure> tempCurve = discountcurve(
-            dates, discounts, quoteDayCounter, interpolationMethod_[index], extrapolationMethod_[index]);
+        QuantLib::ext::shared_ptr<YieldTermStructure> tempCurve =
+            discountcurve(dates, discounts, quoteDayCounter, interpolationMethod_[index], extrapolationMethod_[index],
+                          excludeT0FromInterpolation_[index]);
         discounts.clear();
         for (Size i = 0; i < dates.size(); ++i) {
             DiscountFactor discount = tempCurve->discount(dates[i]);
             discounts.push_back(discount);
         }
         p_[index] = discountcurve(dates, discounts, zeroDayCounter_[index], interpolationMethod_[index],
-                                  extrapolationMethod_[index]);
+                                  extrapolationMethod_[index], excludeT0FromInterpolation_[index]);
     } else {
         QL_FAIL("Unknown yield curve interpolation variable.");
     }
@@ -1335,16 +1300,39 @@ void YieldCurve::buildZeroSpreadedCurve(const std::size_t index) {
     Date today = Settings::instance().evaluationDate();
     vector<Date> dates;
     vector<Handle<Quote>> quoteHandles;
-    for (Size i = 0; i < quoteIDs.size(); ++i) {
-        if (QuantLib::ext::shared_ptr<MarketDatum> md = loader_.get(quoteIDs[i], asofDate_)) {
-            QL_REQUIRE(md->instrumentType() == MarketDatum::InstrumentType::ZERO, "Market quote not of type zero.");
-            QL_REQUIRE(md->quoteType() == MarketDatum::QuoteType::YIELD_SPREAD,
-                       "Market quote not of type yield spread.");
-            QuantLib::ext::shared_ptr<ZeroQuote> zeroQuote = QuantLib::ext::dynamic_pointer_cast<ZeroQuote>(md);
-            quotes.push_back(zeroQuote);
-            dates.push_back(zeroQuote->tenorBased() ? today + zeroQuote->tenor() : zeroQuote->date());
-            quoteHandles.push_back(zeroQuote->quote());
+
+    vector<string> quotesVector;
+    quotesVector.reserve(quoteIDs.size());
+    std::transform(quoteIDs.begin(), quoteIDs.end(), std::back_inserter(quotesVector),
+                   [](const std::pair<string, bool>& pair) { return pair.first; });
+    auto wildcard = getUniqueWildcard(quotesVector);
+    std::set<QuantLib::ext::shared_ptr<MarketDatum>> marketData;
+    if (wildcard) {
+        marketData = loader_.get(*wildcard, asofDate_);
+    } else {
+        for (Size i = 0; i < quoteIDs.size(); ++i) {
+            if (QuantLib::ext::shared_ptr<MarketDatum> md = loader_.get(quoteIDs[i], asofDate_))
+                marketData.insert(md);
         }
+    }
+
+    // process market data
+    for (const auto& marketQuote : marketData) {
+        QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::ZERO,
+                   "Market quote not of type zero.");
+        QL_REQUIRE(marketQuote->quoteType() == MarketDatum::QuoteType::YIELD_SPREAD,
+                   "Market quote not of type yield spread.");
+        QuantLib::ext::shared_ptr<ZeroQuote> zeroQuote = QuantLib::ext::dynamic_pointer_cast<ZeroQuote>(marketQuote);
+        // If not using wildcard, verify quote is in config list
+        if (!wildcard) {
+            auto it = std::find_if(quoteIDs.begin(), quoteIDs.end(),
+                                   [&](const std::pair<string, bool>& p) { return p.first == marketQuote->name(); });
+            if (it == quoteIDs.end())
+                continue;
+        }
+        quotes.push_back(zeroQuote);
+        dates.push_back(zeroQuote->tenorBased() ? today + zeroQuote->tenor() : zeroQuote->date());
+        quoteHandles.push_back(zeroQuote->quote());
     }
 
     QL_REQUIRE(!quotes.empty(),
@@ -1562,8 +1550,9 @@ void YieldCurve::buildDiscountCurve(const std::size_t index) {
 
     QL_REQUIRE(dates.size() == discounts.size(), "Date and discount vectors differ in size.");
 
-    QuantLib::ext::shared_ptr<YieldTermStructure> tempDiscCurve = discountcurve(
-        dates, discounts, zeroDayCounter_[index], interpolationMethod_[index], extrapolationMethod_[index]);
+    QuantLib::ext::shared_ptr<YieldTermStructure> tempDiscCurve =
+        discountcurve(dates, discounts, zeroDayCounter_[index], interpolationMethod_[index],
+                      extrapolationMethod_[index], excludeT0FromInterpolation_[index]);
 
     // Now build curve with requested conventions
     if (interpolationVariable_[index] == YieldCurve::InterpolationVariable::Discount) {
@@ -1574,8 +1563,8 @@ void YieldCurve::buildDiscountCurve(const std::size_t index) {
             Rate zero = tempDiscCurve->zeroRate(dates[i], zeroDayCounter_[index], Continuous);
             zeroes.push_back(zero);
         }
-        p_[index] =
-            zerocurve(dates, zeroes, zeroDayCounter_[index], interpolationMethod_[index], extrapolationMethod_[index]);
+        p_[index] = zerocurve(dates, zeroes, zeroDayCounter_[index], interpolationMethod_[index],
+                              extrapolationMethod_[index], excludeT0FromInterpolation_[index]);
     } else {
         QL_FAIL("Unknown yield curve interpolation variable.");
     }
@@ -2329,7 +2318,11 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                 QL_REQUIRE(futureQuote->tenor().units() == Months || futureQuote->tenor().units() == Years,
                            "Tenor of future quote (" << futureQuote->name()
                                                      << ") must be expressed in months or years");
-
+                QL_REQUIRE(!futureConvention->overnightIndexTenor().has_value() ||
+                               futureConvention->overnightIndexTenor().value() == futureQuote->tenor(),
+                           "Overnight index tenor in future convention for index "
+                               << on->name() << " must match the tenor of the future quote (" << futureQuote->name()
+                               << ")");
                 // Create a Overnight index future helper
                 Date startDate, endDate;
                 std::pair<Date, Date> startEndDate;
@@ -2391,10 +2384,11 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                 // Create a MM future helper
                 QL_REQUIRE(
                     futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMM ||
+                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMEUR ||
                     futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMAUD ||
                     futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMNZD ||
                     futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMCAD,
-                    "For MM Futures only 'IMM', 'IMMAUD' (alias 'SecondThursday'), 'IMMNZD', or 'IMMCAD' are allowed "
+                    "For MM Futures only 'IMM', 'IMMEUR' (2 bd before ThirdWednesday), 'IMMAUD' (alias 'SecondThursday'), 'IMMNZD', or 'IMMCAD' are allowed "
                     "as date generation rules, check the future convention '"
                         << segment->conventionsID() << "'");
                 Date immDate = getMmFutureExpiryDate(futureQuote->expiryMonth(), futureQuote->expiryYear(),
@@ -2477,14 +2471,18 @@ void YieldCurve::addFras(const std::size_t index, const QuantLib::ext::shared_pt
                 Size imm1 = immFraQuote->imm1();
                 Size imm2 = immFraQuote->imm2();
                 helper = QuantLib::ext::make_shared<FraRateHelper>(
-                    immFraQuote->quote(), imm1, imm2, fraConvention->index(), pillarChoice(segment->pillarChoice()));
+                    immFraQuote->quote(), imm1, imm2, fraConvention->index(),
+                    pillarChoice(segment->pillarChoice()), Date(), true,
+                    fraConvention->endDateFromStart());
             } else if (marketQuote->instrumentType() == MarketDatum::InstrumentType::FRA) {
                 QuantLib::ext::shared_ptr<FRAQuote> fraQuote;
                 fraQuote = QuantLib::ext::dynamic_pointer_cast<FRAQuote>(marketQuote);
                 Period periodToStart = fraQuote->fwdStart();
 
                 helper = QuantLib::ext::make_shared<FraRateHelper>(
-                    fraQuote->quote(), periodToStart, fraConvention->index(), pillarChoice(segment->pillarChoice()));
+                    fraQuote->quote(), periodToStart, fraConvention->index(),
+                    pillarChoice(segment->pillarChoice()), Date(), true,
+                    fraConvention->endDateFromStart());
             } else {
                 QL_FAIL("Market quote not of type FRA.");
             }
@@ -2597,7 +2595,7 @@ void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_pt
                         oisConvention->eom(), oisConvention->fixedFrequency(), oisConvention->fixedConvention(),
                         oisConvention->fixedPaymentConvention(), oisConvention->rule(), discountCurve_[index],
                         discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()), Date(),
-                        oisConvention->paymentCalendar());
+                        oisConvention->paymentCalendar(), oisConvention->rateCutoff());
                     instruments.push_back(
                         {oisHelper, mainPillarDate(segment->pillarChoice(), oisHelper->pillarDate()),
                          additionalPillarDates(segment->pillarChoice(), oisHelper->earliestDate()), "OIS",
@@ -2620,7 +2618,7 @@ void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_pt
                         oisConvention->fixedFrequency(), oisConvention->fixedConvention(),
                         oisConvention->fixedPaymentConvention(), oisConvention->rule(), discountCurve_[index],
                         discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()), Date(),
-                        oisConvention->paymentCalendar());
+                        oisConvention->paymentCalendar(), oisConvention->rateCutoff());
                     instruments.push_back(
                         {oisHelper, mainPillarDate(segment->pillarChoice(), oisHelper->pillarDate()),
                          additionalPillarDates(segment->pillarChoice(), oisHelper->earliestDate()), "OIS Dated",
@@ -2886,7 +2884,8 @@ void YieldCurve::addTenorBasisSwaps(const std::size_t index,
                 receiveIndexGiven, discountCurveGiven_[index], basisSwapConvention->spreadOnRec(),
                 basisSwapConvention->includeSpread(), basisSwapConvention->payFrequency(),
                 basisSwapConvention->receiveFrequency(), telescopicValueDates,
-                basisSwapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()));
+                basisSwapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()),
+                Date(), basisSwapConvention->isPayAveraged(), basisSwapConvention->isRecAveraged());
 
             instruments.push_back({helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                                    additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),

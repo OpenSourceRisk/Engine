@@ -10,8 +10,13 @@ This file {\tt stressconfig.xml} specifies how stress tests can be configured. T
 
 In this example, two zero stress scenarios ``parallel\_rates'' and ``twist'' and one par rate ``par\_parallel'' are defined. 
 Each scenario definition contains
-the market components to be shifted in this scenario in a similar syntax that is also used for the sensitivitya
-configuration, see \ref{sec:sensitivity}. Components that should not be shifted, can just be omitted in the definition
+the market components to be shifted in this scenario in a similar syntax that is also used for the sensitivity
+configuration, see \ref{sec:sensitivity}. In addition to the ``Absolute`` and ``Relative`` shift types defined in sensitivity 
+configuration, stress tests allow an ``EqualTo`` shift type. In this case, the user provides the values that the curve should
+be shifted to. In the case of Discount, Yield, Index curves, and Survival Probabilities, an additional field ``ShiftingZeros``
+is required to indicate if the given shifted values are zero rates (true) or discount rates (false).
+
+Components that should not be shifted, can just be omitted in the definition
 of the scenario. Shifts for rate curves, credit curves and interest rate cap/floors can be given as par or zero rate shifts.
 By default shifts are zero rate shifts. If shifts are marked as par rate shifts all components (rate/credit/caps) shifts are 
 par shifts in that category, for example it is not possible to have par rate first for one yield curve and zero rate for 
@@ -29,11 +34,18 @@ For FX volatility shifts, the configuration can be specified either explicitly o
 In the explicit approach, exact shift values for each expiry and tenor can be provided, as demonstrated in listing \ref{lst:stress_config_fxvol_explicit}}. 
 If only one tenor and shift value are provided, a parallel shift will be applied across all other tenors.
 
+FX volatility stress test only works for ATM curves and not with FX surfaces in the simulation market.
+If in simulation market the pair is set up to simulate a surface, an error message will be shown and the shifts will be ignored.
+
 Two weighting schemas are supported for FX volatility shifts: 
 \begin{itemize} 
 \item {\tt Unadjusted}: The shift is applied solely to the specified tenor, leaving all other tenors unchanged. 
 \item {\tt Weighted}: The given shift $s_i$ is applied to the specified tenor $i$, while shifts for other tenors are determined using the formula $s_j = s_i \frac{w_j}{w_i}$, where $w_j$ and $w_i$ represent the weights for tenors $j$ and $i$, respectively. 
 \end{itemize}
+
+A date shift or target date can be specified in the optional ``Date'' field. In case of a shift (e.g. 1D ,3M , ...) the
+evaluation date is shifted using the given period, no calendar adjustment is applied. In case of a date, the evaluation
+date is set to the given target date.
 
 \begin{listing}
 \begin{minted}[fontsize=\footnotesize]{xml}
@@ -95,6 +107,8 @@ improve the alignment of the scenario sim market and t0 curves.
 <StressTesting>
   <UseSpreadedTermStructures>false</UseSpreadedTermStructures>
   <StressTest id="parallel_rates">
+    <Date>1D</Date>
+    <!-- <Date>2026-06-06</Date> -->
     <DiscountCurves>
       <DiscountCurve ccy="EUR">
         <ShiftType>Absolute</ShiftType>

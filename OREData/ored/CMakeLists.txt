@@ -2,6 +2,7 @@
 
 set(OREData_SRC configuration/basecorrelationcurveconfig.cpp
 configuration/baseltrafficlightconfig.cpp
+configuration/bondfuturevolcurveconfig.cpp
 configuration/bootstrapconfig.cpp
 configuration/capfloorvolcurveconfig.cpp
 configuration/cdsvolcurveconfig.cpp
@@ -28,6 +29,7 @@ configuration/yieldcurveconfig.cpp
 marketdata/adjustedinmemoryloader.cpp
 marketdata/adjustmentfactors.cpp
 marketdata/basecorrelationcurve.cpp
+marketdata/bondfuturevolcurve.cpp
 marketdata/bondspreadimply.cpp
 marketdata/bondspreadimplymarket.cpp
 marketdata/capfloorvolcurve.cpp
@@ -63,6 +65,7 @@ marketdata/swaptionvolcurve.cpp
 marketdata/todaysmarket.cpp
 marketdata/todaysmarketcalibrationinfo.cpp
 marketdata/todaysmarketparameters.cpp
+marketdata/volsurfacebuilder.cpp
 marketdata/wrappedmarket.cpp
 marketdata/yieldcurve.cpp
 marketdata/yieldvolcurve.cpp
@@ -128,6 +131,7 @@ portfolio/bestentryoption.cpp
 portfolio/bond.cpp
 portfolio/bondbasket.cpp
 portfolio/bondfuture.cpp
+portfolio/bondfutureoption.cpp
 portfolio/bondoption.cpp
 portfolio/bondposition.cpp
 portfolio/bondrepo.cpp
@@ -172,6 +176,7 @@ portfolio/builders/deltagammaengines.cpp
 portfolio/builders/durationadjustedcms.cpp
 portfolio/builders/equity.cpp
 portfolio/builders/equityasianoption.cpp
+portfolio/builders/equityautodeltahedgeoption.cpp
 portfolio/builders/equitybarrieroption.cpp
 portfolio/builders/equitycompositeoption.cpp
 portfolio/builders/equitydigitaloption.cpp
@@ -197,13 +202,15 @@ portfolio/builders/fxoption.cpp
 portfolio/builders/fxtouchoption.cpp
 portfolio/builders/indexcreditdefaultswap.cpp
 portfolio/builders/indexcreditdefaultswapoption.cpp
-portfolio/builders/multilegoption.cpp
 portfolio/builders/pairwisevarianceswap.cpp
 portfolio/builders/quantoequityoption.cpp
+portfolio/builders/rangeaccrualleg.cpp
+portfolio/builders/ratedigitaloption.cpp
 portfolio/builders/riskparticipationagreement.cpp
 portfolio/builders/scriptedtrade.cpp
 portfolio/builders/swap.cpp
 portfolio/builders/swaption.cpp
+portfolio/builders/utilities.cpp
 portfolio/builders/varianceswap.cpp
 portfolio/builders/yoycapfloor.cpp
 portfolio/callablebond.cpp
@@ -247,6 +254,7 @@ portfolio/durationadjustedcmslegdata.cpp
 portfolio/enginedata.cpp
 portfolio/enginefactory.cpp
 portfolio/envelope.cpp
+portfolio/equityautodeltahedgeoption.cpp
 portfolio/equitybarrieroption.cpp
 portfolio/equitydigitaloption.cpp
 portfolio/equitydoublebarrieroption.cpp
@@ -271,6 +279,7 @@ portfolio/formulabasedlegbuilder.cpp
 portfolio/formulabasedlegdata.cpp
 portfolio/forwardbond.cpp
 portfolio/forwardrateagreement.cpp
+portfolio/forwardvolatilityagreement.cpp
 portfolio/fxaverageforward.cpp
 portfolio/fxbarrieroption.cpp
 portfolio/fxdigitalbarrieroption.cpp
@@ -295,7 +304,6 @@ portfolio/legbuilders.cpp
 portfolio/legdata.cpp
 portfolio/legdatafactory.cpp
 portfolio/makenonstandardlegs.cpp
-portfolio/multilegoption.cpp
 portfolio/nettingsetdefinition.cpp
 portfolio/nettingsetdetails.cpp
 portfolio/nettingsetmanager.cpp
@@ -309,6 +317,7 @@ portfolio/portfolio.cpp
 portfolio/premiumdata.cpp
 portfolio/rainbowoption.cpp
 portfolio/rangebound.cpp
+portfolio/ratedigitaloption.cpp
 portfolio/referencedata.cpp
 portfolio/referencedatafactory.cpp
 portfolio/riskparticipationagreement.cpp
@@ -327,11 +336,13 @@ portfolio/tradefactory.cpp
 portfolio/tradegenerator.cpp
 portfolio/trademonetary.cpp
 portfolio/tradestrike.cpp
+portfolio/tradeutils.cpp
 portfolio/tranche.cpp
 portfolio/trs.cpp
 portfolio/trsunderlyingbuilder.cpp
 portfolio/trswrapper.cpp
 portfolio/underlying.cpp
+portfolio/utilities.cpp
 portfolio/vanillaoption.cpp
 portfolio/varianceswap.cpp
 portfolio/windowbarrieroption.cpp
@@ -355,6 +366,7 @@ scripting/engines/amccgswapengine.cpp
 scripting/engines/analyticblackriskparticipationagreementengine.cpp
 scripting/engines/analyticxccyblackriskparticipationagreementengine.cpp
 scripting/engines/cliquetoptionmcscriptengine.cpp
+scripting/engines/mccamrpaengine.cpp
 scripting/engines/numericlgmriskparticipationagreementengine.cpp
 scripting/engines/numericlgmriskparticipationagreementengine_tlock.cpp
 scripting/engines/riskparticipationagreementbaseengine.cpp
@@ -405,6 +417,7 @@ utilities/marketdata.cpp
 utilities/osutils.cpp
 utilities/parsers.cpp
 utilities/progressbar.cpp
+utilities/simmcurrencies.cpp
 utilities/strike.cpp
 utilities/timeperiod.cpp
 utilities/timer.cpp
@@ -417,6 +430,7 @@ utilities/xmlutils.cpp)
 set(OREData_HDR auto_link.hpp
 configuration/basecorrelationcurveconfig.hpp
 configuration/baseltrafficlightconfig.hpp
+configuration/bondfuturevolcurveconfig.hpp
 configuration/bootstrapconfig.hpp
 configuration/capfloorvolcurveconfig.hpp
 configuration/cdsvolcurveconfig.hpp
@@ -447,6 +461,7 @@ configuration/yieldvolcurveconfig.hpp
 marketdata/adjustedinmemoryloader.hpp
 marketdata/adjustmentfactors.hpp
 marketdata/basecorrelationcurve.hpp
+marketdata/bondfuturevolcurve.hpp
 marketdata/bondspreadimply.hpp
 marketdata/bondspreadimplymarket.hpp
 marketdata/capfloorvolcurve.hpp
@@ -485,6 +500,7 @@ marketdata/swaptionvolcurve.hpp
 marketdata/todaysmarket.hpp
 marketdata/todaysmarketcalibrationinfo.hpp
 marketdata/todaysmarketparameters.hpp
+marketdata/volsurfacebuilder.hpp
 marketdata/wrappedmarket.hpp
 marketdata/yieldcurve.hpp
 marketdata/yieldvolcurve.hpp
@@ -553,6 +569,7 @@ portfolio/bestentryoption.hpp
 portfolio/bond.hpp
 portfolio/bondbasket.hpp
 portfolio/bondfuture.hpp
+portfolio/bondfutureoption.hpp
 portfolio/bondoption.hpp
 portfolio/bondposition.hpp
 portfolio/bondrepo.hpp
@@ -563,6 +580,7 @@ portfolio/builders/asianoption.hpp
 portfolio/builders/balanceguaranteedswap.hpp
 portfolio/builders/bond.hpp
 portfolio/builders/bondfuture.hpp
+portfolio/builders/bondfutureoption.hpp
 portfolio/builders/bondoption.hpp
 portfolio/builders/bondrepo.hpp
 portfolio/builders/bondtotalreturnswap.hpp
@@ -599,6 +617,7 @@ portfolio/builders/deltagammaengines.hpp
 portfolio/builders/durationadjustedcms.hpp
 portfolio/builders/equity.hpp
 portfolio/builders/equityasianoption.hpp
+portfolio/builders/equityautodeltahedgeoption.hpp
 portfolio/builders/equitybarrieroption.hpp
 portfolio/builders/equitycompositeoption.hpp
 portfolio/builders/equitydigitaloption.hpp
@@ -624,14 +643,16 @@ portfolio/builders/fxoption.hpp
 portfolio/builders/fxtouchoption.hpp
 portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
-portfolio/builders/multilegoption.hpp
 portfolio/builders/pairwisevarianceswap.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
+portfolio/builders/rangeaccrualleg.hpp
+portfolio/builders/ratedigitaloption.hpp
 portfolio/builders/riskparticipationagreement.hpp
 portfolio/builders/scriptedtrade.hpp
 portfolio/builders/swap.hpp
 portfolio/builders/swaption.hpp
+portfolio/builders/utilities.hpp
 portfolio/builders/vanillaoption.hpp
 portfolio/builders/varianceswap.hpp
 portfolio/builders/yoycapfloor.hpp
@@ -676,6 +697,7 @@ portfolio/durationadjustedcmslegdata.hpp
 portfolio/enginedata.hpp
 portfolio/enginefactory.hpp
 portfolio/envelope.hpp
+portfolio/equityautodeltahedgeoption.hpp
 portfolio/equitybarrieroption.hpp
 portfolio/equityderivative.hpp
 portfolio/equitydigitaloption.hpp
@@ -701,6 +723,7 @@ portfolio/formulabasedlegbuilder.hpp
 portfolio/formulabasedlegdata.hpp
 portfolio/forwardbond.hpp
 portfolio/forwardrateagreement.hpp
+portfolio/forwardvolatilityagreement.hpp
 portfolio/fxaverageforward.hpp
 portfolio/fxbarrieroption.hpp
 portfolio/fxderivative.hpp
@@ -726,7 +749,6 @@ portfolio/legbuilders.hpp
 portfolio/legdata.hpp
 portfolio/legdatafactory.hpp
 portfolio/makenonstandardlegs.hpp
-portfolio/multilegoption.hpp
 portfolio/nettingsetdefinition.hpp
 portfolio/nettingsetdetails.hpp
 portfolio/nettingsetmanager.hpp
@@ -740,6 +762,7 @@ portfolio/portfolio.hpp
 portfolio/premiumdata.hpp
 portfolio/rainbowoption.hpp
 portfolio/rangebound.hpp
+portfolio/ratedigitaloption.hpp
 portfolio/referencedata.hpp
 portfolio/referencedatafactory.hpp
 portfolio/riskparticipationagreement.hpp
@@ -763,12 +786,14 @@ portfolio/tradefactory.hpp
 portfolio/tradegenerator.hpp
 portfolio/trademonetary.hpp
 portfolio/tradestrike.hpp
+portfolio/tradeutils.hpp
 portfolio/tranche.hpp
 portfolio/trs.hpp
 portfolio/trsunderlyingbuilder.hpp
 portfolio/trswrapper.hpp
 portfolio/types.hpp
 portfolio/underlying.hpp
+portfolio/utilities.hpp
 portfolio/vanillaoption.hpp
 portfolio/varianceswap.hpp
 portfolio/windowbarrieroption.hpp
@@ -793,6 +818,7 @@ scripting/engines/amccgswapengine.hpp
 scripting/engines/analyticblackriskparticipationagreementengine.hpp
 scripting/engines/analyticxccyblackriskparticipationagreementengine.hpp
 scripting/engines/cliquetoptionmcscriptengine.hpp
+scripting/engines/mccamrpaengine.hpp
 scripting/engines/numericlgmriskparticipationagreementengine.hpp
 scripting/engines/numericlgmriskparticipationagreementengine_tlock.hpp
 scripting/engines/riskparticipationagreementbaseengine.hpp
@@ -849,11 +875,12 @@ utilities/osutils.hpp
 utilities/parsers.hpp
 utilities/progressbar.hpp
 utilities/serializationdaycounter.hpp
+utilities/simmcurrencies.hpp
 utilities/strike.hpp
 utilities/timeperiod.hpp
 utilities/timer.hpp
-utilities/toplevelfixture.hpp
 utilities/to_string.hpp
+utilities/toplevelfixture.hpp
 utilities/vectorutils.hpp
 utilities/wildcard.hpp
 utilities/xmlutils.hpp

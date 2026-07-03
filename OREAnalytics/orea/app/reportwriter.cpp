@@ -32,9 +32,11 @@
 #include <ored/scripting/models/heston.hpp>
 
 #include <qle/currencies/currencycomparator.hpp>
+#include <qle/instruments/pathlevelresult.hpp>
 #include <qle/math/distributioncount.hpp>
 
 #include <ql/cashflows/floatingratecoupon.hpp>
+#include <qle/cashflows/equitycoupon.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/framework/accumulator_set.hpp>
@@ -169,7 +171,9 @@ void ReportWriter::writeCashflow(ore::data::Report& report, const std::string& b
         .addColumn("FloorVolatility", double(), 10)
         .addColumn("CapVolatility", double(), 10)
         .addColumn("EffectiveFloorVolatility", double(), 10)
-        .addColumn("EffectiveCapVolatility", double(), 10);
+        .addColumn("EffectiveCapVolatility", double(), 10)
+        .addColumn("Amount(Base)", double(), 4)
+        .addColumn("DiscountFactor(Base)", double(), 10);
 
     for (auto [tradeId, trade]: portfolio->trades()) {
 
@@ -205,7 +209,9 @@ void ReportWriter::writeCashflow(ore::data::Report& report, const std::string& b
                         .add(d.floorVolatility)
                         .add(d.capVolatility)
                         .add(d.effectiveFloorVolatility)
-                        .add(d.effectiveCapVolatility);
+                        .add(d.effectiveCapVolatility)
+                        .add(d.baseAmount)
+                        .add(d.discountFactorBase);
             }
 
         } catch (std::exception& e) {
@@ -1040,6 +1046,8 @@ void addAnyResults(Report& report, const std::string& tradeId, const std::string
         vector<std::string> tokens;
         string vect = p.second;
         vect.erase(remove(vect.begin(), vect.end(), '\"'), vect.end());
+        if (vect.empty())
+            return;
         boost::split(tokens, vect, boost::is_any_of(","));
         for (Size i = 0; i < tokens.size(); ++i) {
             boost::trim(tokens[i]);
@@ -1122,7 +1130,9 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
                 // Add the multiplier if there are additional results.
                 // Check on 'instMultiplier' already existing is probably unnecessary.
                 if (!thisAddResults.empty() && thisAddResults.count("instMultiplier") == 0) {
-                    thisAddResults["instMultiplier"] = i == 0 ? trade->instrument()->multiplier() : multipliers[i - 1];
+                    thisAddResults["instMultiplier"] =
+                        i == 0 ? trade->instrument()->multiplier() * trade->instrument()->multiplier2()
+                               : multipliers[i - 1];
                 }
 
                 // Write current instrument's additional results.
@@ -1144,16 +1154,14 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
 
             for (Size i = 0; i < trade->legs().size(); ++i) {
                 for (Size j = 0; j < trade->legs()[i].size(); ++j) {
-                    if (auto c = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(trade->legs()[i][j])) {
-                        try {
-                            c->rate(); // ensure the additional results results are available
-                            for (auto const& kv : c->additionalResults()) {
-                                addAnyResults(report, tradeId,
-                                              kv.first + "[" + std::to_string(i) + "][" + std::to_string(j) + "]",
-                                              kv.second, precision);
-                            }
-                        } catch (...) {
+                    auto const& c = trade->legs()[i][j];
+                    try {
+                        for (auto const& kv : c->additionalResults()) {
+                            addAnyResults(report, tradeId,
+                                          kv.first + "[" + std::to_string(i) + "][" + std::to_string(j) + "]",
+                                          kv.second, precision);
                         }
+                    } catch (...) {
                     }
                 }
             }
@@ -1167,6 +1175,43 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
     report.end();
 
     LOG("AdditionalResults report written");
+}
+
+void ReportWriter::writeAdditionalResultsPathLevelReport(ore::data::Report& report,
+                                                         const ext::shared_ptr<Portfolio>& portfolio,
+                                                         const std::size_t precision) {
+    LOG("Write additional results path level report");
+    report.addColumn("TradeId", string())
+        .addColumn("ResultId", string())
+        .addColumn("Index", Size())
+        .addColumn("Date", Date())
+        .addColumn("Time", double(), precision)
+        .addColumn("Path", Size())
+        .addColumn("Value", double(), precision);
+    for (auto const& [tId, trade] : portfolio->trades()) {
+        try {
+            for (auto const& [label, result] : trade->instrument()->additionalResults()) {
+                if (result.type() == typeid(std::vector<PathLevelResult>)) {
+                    for (auto const& p : ext::any_cast<const std::vector<PathLevelResult>&>(result)) {
+                        for (Size i = 0; i < p.values.size(); ++i) {
+                            report.next()
+                                .add(tId)
+                                .add(p.resultId)
+                                .add(p.index)
+                                .add(p.date)
+                                .add(p.time)
+                                .add(i)
+                                .add(p.values[i]);
+                        }
+                    }
+                }
+            }
+        } catch (const std::exception& e) {
+            // any exception is reported in additional results report already
+        }
+    }
+    report.end();
+    LOG("Write additional results path breakdown report written");
 }
 
 void ReportWriter::addMarketDatum(Report& report, const ore::data::MarketDatum& md, const Date& actualDate) {
@@ -2260,7 +2305,7 @@ Real aggregateTradeFlow(const std::string& tradeId, const Date& d0, const Date& 
 
 void ReportWriter::writePnlReport(ore::data::Report& report,
             const ext::shared_ptr<InMemoryReport>& t0NpvReport,
-            const ext::shared_ptr<InMemoryReport>& t0m0p0NpvReport,
+            const ext::shared_ptr<InMemoryReport>& t0m1p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m0p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m1p0NpvReport,
             const ext::shared_ptr<InMemoryReport>& t1m0p1NpvReport,
@@ -2307,7 +2352,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
     Size baseCcyColumn = 7;
     
     // t0 NPV = NPV(t0;m0;p0)
-    QL_REQUIRE(t0NpvReport->rows() == t0m0p0NpvReport->rows(), "different number of rows in npv reports");
+    QL_REQUIRE(t0NpvReport->rows() == t0m1p0NpvReport->rows(), "different number of rows in npv reports");
     QL_REQUIRE(t0NpvReport->rows() == t1m0p0NpvReport->rows(), "different number of rows in npv reports");
 
     QL_REQUIRE(t0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
@@ -2318,12 +2363,12 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
     QL_REQUIRE(t0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
 
     // t0 portfolio as of t0 using the t1 market = NPV(t0;m1;p0)
-    QL_REQUIRE(t0m0p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(tradeTypeColumn) == "TradeType", "incorrect trade type column " << tradeTypeColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(maturityDateColumn) == "Maturity", "incorrect maturity date column " << maturityDateColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(maturityTimeColumn) == "MaturityTime", "incorrect maturity time column " << maturityTimeColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(npvBaseColumn) == "NPV(Base)", "incorrect npv base column " << npvBaseColumn);
-    QL_REQUIRE(t0m0p0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(tradeTypeColumn) == "TradeType", "incorrect trade type column " << tradeTypeColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(maturityDateColumn) == "Maturity", "incorrect maturity date column " << maturityDateColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(maturityTimeColumn) == "MaturityTime", "incorrect maturity time column " << maturityTimeColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(npvBaseColumn) == "NPV(Base)", "incorrect npv base column " << npvBaseColumn);
+    QL_REQUIRE(t0m1p0NpvReport->header(baseCcyColumn) == "BaseCurrency", "incorrect base currency column " << baseCcyColumn);
 
     // t0 portfolio as of t1 using the t0 market = NPV(t1;m0;p0)
     QL_REQUIRE(t1m0p0NpvReport->header(tradeIdColumn) == "TradeId", "incorrect trade id column " << tradeIdColumn);
@@ -2360,7 +2405,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
         try {
             string tradeId = boost::get<string>(t0NpvReport->data(tradeIdColumn, i));
             t0Ids.insert(tradeId);
-            string tradeId2 = boost::get<string>(t0m0p0NpvReport->data(tradeIdColumn, i));
+            string tradeId2 = boost::get<string>(t0m1p0NpvReport->data(tradeIdColumn, i));
             string tradeId3 = boost::get<string>(t1m0p0NpvReport->data(tradeIdColumn, i));
             QL_REQUIRE(tradeId == tradeId2 && tradeId == tradeId3, "inconsistent ordering of NPV reports");
             string tradeType = boost::get<string>(t0NpvReport->data(tradeTypeColumn, i));
@@ -2369,7 +2414,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
             string ccy = boost::get<string>(t0NpvReport->data(baseCcyColumn, i));
             QL_REQUIRE(ccy == baseCurrency, "inconsistent NPV and base currencies");
             Real t0Npv = boost::get<Real>(t0NpvReport->data(npvBaseColumn, i));
-            Real t0m0p0Npv = boost::get<Real>(t0m0p0NpvReport->data(npvBaseColumn, i));
+            Real t0m1p0Npv = boost::get<Real>(t0m1p0NpvReport->data(npvBaseColumn, i));
             Real t1m0p0Npv = boost::get<Real>(t1m0p0NpvReport->data(npvBaseColumn, i));
             Real t1m1p0Npv = boost::get<Real>(t1m1p0NpvReport->data(npvBaseColumn, i));
 
@@ -2378,7 +2423,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
             Real t1m1p1Npv = it == t1IdMap.end() ? 0.0 : boost::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, it->second));
             
             Real tradeChangePnl = t1m1p1Npv - t1m1p0Npv;
-            Real hypotheticalCleanPnl = t0m0p0Npv - t0Npv;
+            Real hypotheticalCleanPnl = t0m1p0Npv - t0Npv;
             Real periodFlow = aggregateTradeFlow(tradeId, startDate, endDate, t0CashFlowReport, market, configuration, baseCurrency);
             Real matured =
                 (maturityDate <= endDate && close_enough(t1m1p0Npv, 0.0) && close_enough(t1m1p1Npv, 0.0)) ? t0Npv : 0.0;
@@ -2397,7 +2442,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
                 .add(startDate)
                 .add(endDate)
                 .add(t0Npv)
-                .add(t0m0p0Npv)
+                .add(t0m1p0Npv)
                 .add(t1m0p0Npv)
                 .add(t1m1p0Npv)
                 .add(t1m0p1Npv)
@@ -3012,40 +3057,6 @@ void ReportWriter::writeModelCalibrationDetailReport(ore::data::Report& report, 
                             .add(helper.marketVol)
                             .add(helper.modelVol)
                             .add(helper.modelVol - helper.marketVol);
-                    }
-                }
-            }
-        } catch (std::exception& e) {
-            ALOG("error getting results for trade " << id << ": " << e.what());
-        }
-    }
-    report.end();
-}
-  
-void ReportWriter::writeModelPathReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio) {
-    report.addColumn("TradeId", string())
-        .addColumn("Index", string())
-        .addColumn("Date", Date())
-        .addColumn("Sample", Size())
-        .addColumn("Value", double(), 6);
-
-    Date today = Settings::instance().evaluationDate();
-    for (const auto& [id, trade] : portfolio->trades()) {
-        try {
-            const auto& additionalResults = trade->instrument()->additionalResults();
-            if (auto r = additionalResults.find("Heston.paths"); r != additionalResults.end()) {
-                DLOG("MultiAssetHestonPaths found for trade " << id);
-                const MultiAssetHestonPaths& paths = QuantLib::ext::any_cast<const MultiAssetHestonPaths&>(r->second);
-                DLOG("MultiAssetHestonPaths copied");
-                for (Size d = 0; d < paths.dates.size(); ++d) {
-                    Date date = paths.dates[d];
-                    if (date == today)
-                        continue;
-                    auto it = paths.data.find(date);
-                    for (Size i = 0; i < paths.indexNames.size(); ++i) {
-                        for (Size j = 0; j < paths.samples; ++j) {
-                            report.next().add(id).add(paths.indexNames[i]).add(date).add(j).add(it->second[i][j]);
-                        }
                     }
                 }
             }

@@ -97,11 +97,11 @@ randomvariable.cpp
 randomvariablelsmbasissystem.cpp
 ratehelpers.cpp
 stabilisedglls.cpp
-staticallycorrectedyieldtermstructure.cpp
 stoplightbounds.cpp
 strippedoptionletadapter.cpp
 strippedoptionletadapter2.cpp
 survivalprobabilitycurve.cpp
+sviparametricvolatility.cpp
 swaptionvolconstantspread.cpp
 testsuite.cpp
 transitionmatrix.cpp)

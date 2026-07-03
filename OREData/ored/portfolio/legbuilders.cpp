@@ -162,6 +162,26 @@ Leg FloatingLegBuilder::buildLeg(
     return result;
 }
 
+Leg RangeAccrualLegBuilder::buildLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+    RequiredFixings& requiredFixings, const string& configuration, const QuantLib::Date& openEndDateReplacement,
+    const bool useXbsCurves, const bool attachPricer,
+    std::set<std::tuple<std::set<std::string>, std::string, std::string>>* productModelEngines) const {
+
+    auto rangeAccrualData = QuantLib::ext::dynamic_pointer_cast<RangeAccrualLegData>(data.concreteLegData());
+    QL_REQUIRE(rangeAccrualData, "Wrong LegType, expected RangeAccrual");
+    auto floatData = rangeAccrualData->underlying();
+    QL_REQUIRE(floatData, "RangeAccrualLegBuilder: no underlying FloatingLegData");
+
+    string indexName = floatData->index();
+    auto index = *engineFactory->market()->iborIndex(indexName, configuration);
+
+    Leg rangeAccrualResult = makeRangeAccrualLeg(data, index, engineFactory, openEndDateReplacement, attachPricer);
+    applyIndexing(rangeAccrualResult, data, engineFactory, requiredFixings, openEndDateReplacement, useXbsCurves);
+    addToRequiredFixings(rangeAccrualResult, QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings));
+
+    return rangeAccrualResult;
+}
+
 Leg CashflowLegBuilder::buildLeg(
     const LegData& data, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
     RequiredFixings& requiredFixings, const string& configuration, const QuantLib::Date& openEndDateReplacement,
