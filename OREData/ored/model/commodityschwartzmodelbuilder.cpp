@@ -30,6 +30,8 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
+#include <ored/utilities/commodity.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -210,7 +212,6 @@ bool CommoditySchwartzModelBuilder::volSurfaceChanged(const bool updateCache) co
 }
 
 void CommoditySchwartzModelBuilder::buildOptionBasket() const {
-
     QL_REQUIRE(data_->optionExpiries().size() == data_->optionStrikes().size(), "Commodity option vector size mismatch");
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
@@ -223,9 +224,20 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
 
     std::vector<Time> expiryTimes;
     optionBasket_.clear();
+    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
+    QuantLib::ext::shared_ptr<CommodityFutureConvention> commFutureConv;
+    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc;
+    auto [found, conv] = conventions->get(data_->name(), Convention::Type::CommodityFuture);
+    if (found) {
+        commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+        expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
+    }
     for (Size j = 0; j < data_->optionExpiries().size(); j++) {
+
         // may wish to calibrate against specific futures expiry dates...
-        Date expiryDate = optionExpiry(j);
+        Date expiryDate = getCommodityOptionExpiry(
+            curve_->referenceDate(), data_->optionExpiries()[j],
+            commFutureConv != nullptr ? commFutureConv->calendar() : QuantLib::NullCalendar(), expCalc, commFutureConv, 0);
 
         // check if we want to keep the helper when a reference calibration grid is given
         auto refCalDate =
