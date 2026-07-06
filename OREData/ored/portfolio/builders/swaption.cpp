@@ -48,9 +48,9 @@ using namespace ore::data;
 namespace {
 
 Handle<CrossAssetModel> convertToCam(const SwaptionModel& model) {
-    if (std::holds_alternative<ext::shared_ptr<QuantExt::LGM>>(model)) {
+    if (std::holds_alternative<QuantLib::Handle<QuantExt::LGM>>(model)) {
         return Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
-            std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, std::get<ext::shared_ptr<QuantExt::LGM>>(model)),
+            std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, *std::get<QuantLib::Handle<QuantExt::LGM>>(model)),
             std::vector<QuantLib::ext::shared_ptr<FxBsParametrization>>()));
     } else if (std::holds_alternative<Handle<CrossAssetModel>>(model)) {
         return std::get<Handle<CrossAssetModel>>(model);
@@ -213,14 +213,15 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
         effExpiries = expiries;
         effMaturities = maturities;
     } else {
-        QL_REQUIRE(expiries.size() == 2,
-                   "LGMBermudanAmericanSwaptionEngineBuilder::model(): expected 2 expiries for exercise "
+        QL_REQUIRE(expiries.size() == 1 || expiries.size() == 2,
+                   "LGMBermudanAmericanSwaptionEngineBuilder::model(): expected 1 or 2 expiries for exercise "
                    "style 'American', got "
                        << expiries.size() << " expiries");
         // keep one calibration instrument per reference grid interval
         DateGrid grid(referenceCalibrationGrid);
-        std::copy_if(grid.dates().begin(), grid.dates().end(), std::back_inserter(effExpiries),
-                     [&expiries](const Date& d) { return d >= expiries[0] && d < expiries[1]; });
+        std::copy_if(
+            grid.dates().begin(), grid.dates().end(), std::back_inserter(effExpiries),
+            [&expiries](const Date& d) { return d >= expiries[0] && (expiries.size() == 1 || d < expiries[1]); });
 
         effMaturities.resize(effExpiries.size(), maturities.back());
     }
@@ -283,13 +284,17 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
             effStrikes = strikes[i];
         } else {
             effStrikes.resize(effExpiries.size(), Null<Real>());
-            if (strikes[i][0] != Null<Real>() && strikes[i][1] != Null<Real>()) {
-                Real t0 = Actual365Fixed().yearFraction(today, expiries[0]);
-                Real t1 = Actual365Fixed().yearFraction(today, expiries[1]);
-                for (Size k = 0; k < effExpiries.size(); ++k) {
-                    Real t = Actual365Fixed().yearFraction(today, effExpiries[k]);
-                    effStrikes[k] = strikes[i][0] + (strikes[i][1] - strikes[i][0]) / (t1 - t0) * (t - t0);
+            if (strikes[i].size() == 2) {
+                if (strikes[i][0] != Null<Real>() && strikes[i][1] != Null<Real>()) {
+                    Real t0 = Actual365Fixed().yearFraction(today, expiries[0]);
+                    Real t1 = Actual365Fixed().yearFraction(today, expiries[1]);
+                    for (Size k = 0; k < effExpiries.size(); ++k) {
+                        Real t = Actual365Fixed().yearFraction(today, effExpiries[k]);
+                        effStrikes[k] = strikes[i][0] + (strikes[i][1] - strikes[i][0]) / (t1 - t0) * (t - t0);
+                    }
                 }
+            } else {
+                effStrikes[0] = strikes[i][0];
             }
         }
 
@@ -418,7 +423,7 @@ SwaptionModel SwaptionEngineBuilder::model(const string& id, const std::vector<s
             BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate);
 
         engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
-        return ext::dynamic_pointer_cast<LGM>(calib->model());
+        return calib->modelAsLgm();
 
     } else {
 
@@ -489,8 +494,8 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImp
     QL_REQUIRE(keys.size() == 1, "LGMGridSwaptionEngineBuilder::engingImpl(): multiple ccys are not supported.");
 
     auto lgm = std::holds_alternative<std::monostate>(modelOverwrite)
-                   ? std::get<ext::shared_ptr<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
-                   : std::get<ext::shared_ptr<LGM>>(modelOverwrite);
+                   ? std::get<Handle<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
+                   : std::get<Handle<LGM>>(modelOverwrite);
 
     DLOG("Get engine data");
     Real sy = parseReal(engineParameter("sy"));
@@ -526,8 +531,8 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
     QL_REQUIRE(keys.size() == 1, "LGMFDSwaptionEngineBuilder::engingImpl(): multiple ccys are not supported.");
 
     auto lgm = std::holds_alternative<std::monostate>(modelOverwrite)
-                   ? std::get<ext::shared_ptr<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
-                   : std::get<ext::shared_ptr<LGM>>(modelOverwrite);
+                   ? std::get<Handle<LGM>>(model(id, keys, dates, maturities, strikes, {}, isAmerican))
+                   : std::get<Handle<LGM>>(modelOverwrite);
 
     QuantLib::FdmSchemeDesc scheme = parseFdmSchemeDesc(engineParameter("Scheme"));
     Size stateGridPoints = parseInteger(engineParameter("StateGridPoints"));

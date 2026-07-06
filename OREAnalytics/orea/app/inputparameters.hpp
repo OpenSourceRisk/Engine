@@ -102,6 +102,7 @@ struct SetupVariables : public InputVariables {
     bool allFixings_ = false;
     bool eomInflationFixings_ = true;
     bool useMarketDataFixings_ = true;
+    Size gzipCompressionLevel_ = 6;
 
     QuantLib::ext::shared_ptr<ore::data::Portfolio> portfolio_;
     QuantLib::ext::shared_ptr<ore::data::BasicReferenceDataManager> refDataManager_;
@@ -724,6 +725,7 @@ public:
     void setDimDistributionGridSize(Size n) { parameters_.set("xva", "dimDistributionGridSize", n); }
     void setDimLocalRegressionEvaluations(Size s) { parameters_.set("xva", "dimLocalRegressionEvaluations", s); }
     void setDimLocalRegressionBandwidth(Real r) { parameters_.set("xva", "dimLocalRegressionBandwidth", r); }
+    void setDimScaling(Real r) { parameters_.set("xva", "dimScaling", r); }
     // capital value adjustment details
     void setKvaCapitalDiscountRate(Real r) { parameters_.set("xva", "kvaCapitalDiscountRate", r); }
     void setKvaAlpha(Real r) { parameters_.set("xva", "kvaAlpha", r); }
@@ -760,7 +762,6 @@ public:
     void setSensitivityStressScenarioDataFromFile(const std::string& s);
     void setSensitivityStressSensitivityScenarioData(const std::string& xml);
     void setSensitivityStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setSensitivityStressCalculateBaseScenario(const bool calcBaseScenario) { sensitivityStressCalcBaseScenario_ = calcBaseScenario; }
 
     // Setters for xvaSensi
     void setXvaSensiSimMarketParams(const std::string& xml);
@@ -941,6 +942,7 @@ public:
   
     QuantLib::Size maxRetries() const { return maxRetries_; }
     QuantLib::Size nThreads() const { return setupVariables_.nThreads_; }
+    Size gzipCompressionLevel() const { return setupVariables_.gzipCompressionLevel_; }
     bool entireMarket() const { return setupVariables_.entireMarket_; }
     bool allFixings() const { return setupVariables_.allFixings_; }
     bool eomInflationFixings() const { return setupVariables_.eomInflationFixings_; }
@@ -1071,7 +1073,6 @@ public:
     sensitivityStressSensitivityScenarioData() const {
         return sensitivityStressSensitivityScenarioData_;
     }
-    bool sensitivityStressCalcBaseScenario() const { return sensitivityStressCalcBaseScenario_; }
     bool xvaStressWriteCubes() const { return xvaStressWriteCubes_; }
 
     // Getters for XVA Explain
@@ -1235,6 +1236,7 @@ protected:
     bool mporForward_ = true;
     bool deriveCounterpartyDefaultCurves_ = false;
     std::string additionalMarketDataInput_;
+    std::string fxDeltaMethodOverride_ = "";
 
     /**************
      * NPV analytic
@@ -1370,7 +1372,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> sensitivityStressSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> sensitivityStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensitivityStressSensitivityScenarioData_;
-    bool sensitivityStressCalcBaseScenario_ = false;
 
     /*****************
      * XVA Sensitivity analytic
