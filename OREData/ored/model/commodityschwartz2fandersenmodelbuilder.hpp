@@ -82,7 +82,9 @@ public:
 private:
     void performCalculations() const override;
     Real optionStrike(const Size j) const;
+    // Returns the future and option expiry
     Date optionExpiry(const Size j) const;
+    Date futureExpiry(const Size j) const;
     void buildOptionBasket() const;
     // checks whether vols have changed compared to cache and updates the cache if requested
     bool volSurfaceChanged(const bool updateCache) const;
