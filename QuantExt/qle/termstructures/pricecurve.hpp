@@ -26,13 +26,17 @@
 #include <boost/algorithm/cxx11/is_sorted.hpp>
 
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 #include <ql/currency.hpp>
 #include <ql/math/comparison.hpp>
 #include <ql/patterns/lazyobject.hpp>
 #include <ql/quote.hpp>
+#include <ql/shared_ptr.hpp>
 #include <ql/termstructures/interpolatedcurve.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
+
+#include <map>
 
 namespace QuantExt {
 
@@ -71,6 +75,17 @@ public:
     InterpolatedPriceCurve(const QuantLib::Date& referenceDate, const std::vector<QuantLib::Date>& dates,
                            const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
                            const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
+                           const Interpolator& interpolator = Interpolator());
+
+    /*! Curve constructed from future continuation indices and quotes. The pillar dates are the future
+        expiries corresponding to the continuation indices relative to the (moving) reference date and are
+        recomputed on update using the given future expiry calculator.
+    */
+    InterpolatedPriceCurve(const std::vector<QuantLib::Natural>& continuationIndices,
+                           const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
+                           const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
+                           const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
+                           const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings = {},
                            const Interpolator& interpolator = Interpolator());
     //@}
 
@@ -122,12 +137,16 @@ private:
     const QuantLib::Currency currency_;
     std::vector<QuantLib::Handle<QuantLib::Quote> > quotes_;
     std::vector<QuantLib::Period> tenors_;
+    std::vector<QuantLib::Natural> continuationIndices_;
+    std::map<QuantLib::Natural, QuantLib::Natural> continuationMappings_;
+    QuantLib::ext::shared_ptr<FutureExpiryCalculator> futureExpiryCalc_;
     std::vector<QuantLib::Handle<PriceTermStructure>> bases_;
     std::vector<double> multiplier_;
     std::vector<std::vector<QuantLib::Real>> basesOffset_;
     
     void initialise();
     void populateDatesFromTenors() const;
+    void populateDatesFromExpiries() const;
     void convertDatesToTimes();
     void getPricesFromQuotes() const;
 };
@@ -160,6 +179,33 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
     QL_REQUIRE(boost::algorithm::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
     populateDatesFromTenors();
+    initialise();
+
+    // Observe the quotes
+    for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
+        registerWith(quotes[i]);
+    }
+}
+
+template <class Interpolator>
+InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
+    const std::vector<QuantLib::Natural>& continuationIndices,
+    const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
+    const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes, const QuantLib::DayCounter& dc,
+    const QuantLib::Currency& currency, const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,
+    const Interpolator& interpolator)
+    : PriceTermStructure(0, QuantLib::NullCalendar(), dc),
+      QuantLib::InterpolatedCurve<Interpolator>(std::vector<QuantLib::Time>(continuationIndices.size()),
+                                                std::vector<QuantLib::Real>(quotes.size()), interpolator),
+      dates_(continuationIndices.size()), currency_(currency), quotes_(quotes),
+      continuationIndices_(continuationIndices), continuationMappings_(continuationMappings),
+      futureExpiryCalc_(expiryCalculator) {
+
+    QL_REQUIRE(boost::algorithm::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
+               "Continuation indices must be sorted");
+    QL_REQUIRE(futureExpiryCalc_,
+               "InterpolatedPriceCurve: a future expiry calculator is required for continuation based pillars.");
+    populateDatesFromExpiries();
     initialise();
 
     // Observe the quotes
@@ -228,6 +274,12 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::perform
         this->interpolation_.update();
     }
 
+    // Calculations need to be performed if the curve is future continuation based
+    if (!continuationIndices_.empty()) {
+        populateDatesFromExpiries();
+        this->interpolation_.update();
+    }
+
     // Calculations need to be performed if the curve depends on quotes
     if (!quotes_.empty()) {
         getPricesFromQuotes();
@@ -280,6 +332,14 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populat
     QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
     for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
         dates_[i] = asof + tenors_[i];
+        this->times_[i] = timeFromReference(dates_[i]);
+    }
+}
+
+template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populateDatesFromExpiries() const {
+    QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
+    for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
+        dates_[i] = getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
         this->times_[i] = timeFromReference(dates_[i]);
     }
 }

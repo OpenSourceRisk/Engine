@@ -23,8 +23,13 @@
 #ifndef quantext_future_expiry_calculator_hpp
 #define quantext_future_expiry_calculator_hpp
 
+#include <ql/errors.hpp>
 #include <ql/settings.hpp>
+#include <ql/shared_ptr.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
 #include <ql/time/date.hpp>
+
+#include <map>
 
 namespace QuantExt {
 
@@ -82,6 +87,47 @@ public:
         if the contract frequency is daily or weekly, the input contract date is not modified */
     virtual QuantLib::Date applyFutureMonthOffset(const QuantLib::Date& contractDate, QuantLib::Integer futureMonthOffset) = 0;
 };
+
+/*! Resolve a future continuation index to an explicit expiry date.
+
+    Given a reference date \p asof and a 1-based future continuation index \p continuationIndex, return the
+    corresponding future (or option, if \p optionExpiry is true) expiry date using \p expCalc. The
+    \p continuationMappings may remap a continuation index to another one. If \p rollDays is positive, the first
+    expiry is rolled forward when its roll date (computed on \p calendar) falls before \p asof.
+*/
+inline QuantLib::Date
+getFutureExpiry(const QuantLib::Date& asof, QuantLib::Natural continuationIndex,
+                const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
+                const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings = {},
+                const QuantLib::Calendar& calendar = QuantLib::NullCalendar(), QuantLib::Natural rollDays = 0,
+                bool optionExpiry = false) {
+
+    QL_REQUIRE(expCalc, "getFutureExpiry: need a future expiry calculator for continuation quotes.");
+
+    QuantLib::Date result = expCalc->nextExpiry(true, asof, 0, optionExpiry);
+
+    // Market quotes may be delivered with a given number of roll days.
+    if (rollDays > 0) {
+        QuantLib::Date roll = calendar.advance(result, -static_cast<QuantLib::Integer>(rollDays), QuantLib::Days);
+        // Take the next expiry if the roll days mean the roll date is before asof.
+        if (roll < asof) {
+            result = expCalc->nextExpiry(true, asof, 1, optionExpiry);
+            roll = calendar.advance(result, -static_cast<QuantLib::Integer>(rollDays), QuantLib::Days);
+            QL_REQUIRE(roll > asof, "getFutureExpiry: expected roll to be greater than asof.");
+        }
+    }
+
+    // The continuation index may be mapped to another one.
+    auto it = continuationMappings.find(continuationIndex);
+    QuantLib::Natural index = it != continuationMappings.end() ? it->second : continuationIndex;
+
+    if (index > 1) {
+        result += 1 * QuantLib::Days;
+        result = expCalc->nextExpiry(true, result, index - 2, optionExpiry);
+    }
+
+    return result;
+}
 
 } // namespace QuantExt
 

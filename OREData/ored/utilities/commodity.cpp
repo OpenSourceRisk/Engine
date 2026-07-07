@@ -43,39 +43,10 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
         QL_REQUIRE(convention, "getCommodityOptionExpiry: need a future convention for continuation quotes.");
         DLOG("Future option continuation expiry is " << *fcExpiry);
 
-        result = expCalc->nextExpiry(true, asof, 0, optionExpiry);
-        TLOG("getCommodityOptionExpiry: next option expiry relative to " << io::iso_date(asof) << " is "
-                                                                         << io::iso_date(result) << ".");
-
-        // Market quotes may be delivered with a given number of roll days.
-        if (rollDays > 0) {
-            Date roll = calendar.advance(result, -static_cast<Integer>(rollDays), Days);
-            TLOG("getCommodityOptionExpiry: roll days is " << rollDays << " giving a roll date " << io::iso_date(roll)
-                                                           << ".");
-            // Take the next option expiry if the roll days means the roll date is before asof.
-            if (roll < asof) {
-                result = expCalc->nextExpiry(true, asof, 1, optionExpiry);
-                roll = calendar.advance(result, -static_cast<Integer>(rollDays), Days);
-                QL_REQUIRE(roll > asof, "getCommodityOptionExpiry: expected roll to be greater than asof.");
-                TLOG("getCommodityOptionExpiry: roll date " << io::iso_date(roll) << " is less than asof "
-                                                            << io::iso_date(asof) << " so take next option expiry "
-                                                            << io::iso_date(result));
-            }
-        }
-
-        TLOG("getCommodityOptionExpiry: first option expiry is " << io::iso_date(result) << ".");
-
-        Natural fcIndex = fcExpiry->expiryIndex();
-
-        // The option continuation expiry may be mapped to another one.
-        const auto& ocm = convention->optionContinuationMappings();
-        auto it = ocm.find(fcIndex);
-        fcIndex = it != ocm.end() ? it->second : fcIndex;
-
-        if (fcIndex > 1) {
-            result += 1 * Days;
-            result = expCalc->nextExpiry(true, result, fcIndex - 2, optionExpiry);
-        }
+        result = QuantExt::getFutureExpiry(asof, fcExpiry->expiryIndex(), expCalc,
+                                           optionExpiry ? convention->optionContinuationMappings()
+                                                        : convention->futureContinuationMappings(),
+                                           calendar, rollDays, optionExpiry);
 
         DLOG("Expiry date corresponding to continuation expiry, " << *fcExpiry << ", is " << io::iso_date(result)
                                                                   << ".");
