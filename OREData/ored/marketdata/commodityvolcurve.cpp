@@ -1379,12 +1379,12 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
             QL_REQUIRE(!pts_.empty(), "CommodityVolCurve: price term structure required for SVI delta surface.");
             QL_REQUIRE(!yts_.empty(), "CommodityVolCurve: yield term structure required for SVI delta surface.");
 
-            Handle<PriceTermStructure> cpts = pts_;
+            correctedPts_ = pts_;
             if (vdsc.futurePriceCorrection() && expCalc_)
-                cpts = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
-            Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(cpts));
+                correctedPts_ = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
+            Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(correctedPts_));
             Handle<YieldTermStructure> pyts =
-                Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*cpts, *yts_));
+                Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*correctedPts_, *yts_));
             pyts->enableExtrapolation();
 
             bool preferOutOfTheMoney = !vc.preferOutOfTheMoney() ? true : *vc.preferOutOfTheMoney();
@@ -1518,15 +1518,15 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
 
     // Apply correction to future price term structure if requested and we have a valid expiry calculator
     QL_REQUIRE(!pts_.empty(), "Expected the price term structure to be populated for a delta surface.");
-    Handle<PriceTermStructure> cpts = pts_;
+    correctedPts_ = pts_;
     if (vdsc.futurePriceCorrection() && expCalc_)
-        cpts = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
+        correctedPts_ = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
 
     // Need to construct a dummy spot and foreign yts such that fwd = spot * DF_for / DF
     QL_REQUIRE(!yts_.empty(), "Expected the yield term structure to be populated for a delta surface.");
-    Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(cpts));
+    Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(correctedPts_));
     Handle<YieldTermStructure> pyts =
-        Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*cpts, *yts_));
+        Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*correctedPts_, *yts_));
     pyts->enableExtrapolation();
 
     DLOG("Creating BlackVolatilitySurfaceDelta object");
@@ -1703,14 +1703,14 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
                  << strikeInterpolation);
             QL_REQUIRE(!pts_.empty(), "CommodityVolCurve: price term structure required for SVI moneyness surface.");
 
-            Handle<PriceTermStructure> cpts = pts_;
+            correctedPts_ = pts_;
             if (vmsc.futurePriceCorrection() && expCalc_)
-                cpts = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
-            Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(cpts));
+                correctedPts_ = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
+            Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(correctedPts_));
             Handle<YieldTermStructure> pyts;
             if (!yts_.empty()) {
                 pyts = Handle<YieldTermStructure>(
-                    QuantLib::ext::make_shared<PriceTermStructureAdapter>(*cpts, *yts_));
+                    QuantLib::ext::make_shared<PriceTermStructureAdapter>(*correctedPts_, *yts_));
                 pyts->enableExtrapolation();
             }
 
@@ -1722,7 +1722,7 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
             vector<vector<Option::Type>> sviOptionTypes;
             for (const auto& row : surfaceData) {
                 const Date& d = row.first;
-                Real atmf = pts_->price(d);
+                Real atmf = correctedPts_->price(d);
                 vector<Real> stks, vls;
                 vector<Option::Type> types;
                 for (Size i = 0; i < moneynessLevels.size(); ++i) {
@@ -1806,12 +1806,12 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
 
     // Apply correction to future price term structure if requested and we have a valid expiry calculator
     QL_REQUIRE(!pts_.empty(), "Expected the price term structure to be populated for a moneyness surface.");
-    Handle<PriceTermStructure> cpts = pts_;
+    correctedPts_ = pts_;
     if (vmsc.futurePriceCorrection() && expCalc_)
-        cpts = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
+        correctedPts_ = correctFuturePriceCurve(asof, vc.futureConventionsId(), *pts_, expiryDates);
 
     // Both moneyness surfaces need a spot quote.
-    Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(cpts));
+    Handle<Quote> spot(QuantLib::ext::make_shared<DerivedPriceQuote>(correctedPts_));
 
     // The choice of false here is important for forward moneyness. It means that we use the cpts and yts in the
     // BlackVarianceSurfaceMoneynessForward to get the forward value at all times and in particular at times that
@@ -1823,7 +1823,7 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
 
         QL_REQUIRE(!yts_.empty(), "Expected yield term structure to be populated for a forward moneyness surface.");
         Handle<YieldTermStructure> pyts =
-            Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*cpts, *yts_));
+            Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*correctedPts_, *yts_));
         pyts->enableExtrapolation();
 
         DLOG("Creating BlackVarianceSurfaceMoneynessForward object");
@@ -2236,7 +2236,7 @@ void CommodityVolCurve::buildVolCalibrationInfo(const Date& asof, QuantLib::ext:
             info->expiryDates.push_back(d);
             times.push_back(volatility_->dayCounter().empty() ? Actual365Fixed().yearFraction(asof, d)
                                                               : volatility_->timeFromReference(d));
-            forwards.push_back(pts_->price(d));
+            forwards.push_back(correctedPts_.empty() ? pts_->price(d) : correctedPts_->price(d));
         }
 
         info->times = times;
@@ -2264,10 +2264,11 @@ void CommodityVolCurve::buildVolCalibrationInfo(const Date& asof, QuantLib::ext:
                     maxTime = volatility_->timeFromReference(maxExpiry_);
             }
 
+            auto pts = correctedPts_.empty() ? pts_ : correctedPts_;
             Handle<YieldTermStructure> pyts =
-                Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*pts_, *yts_));
+                Handle<YieldTermStructure>(QuantLib::ext::make_shared<PriceTermStructureAdapter>(*pts, *yts_));
             pyts->enableExtrapolation();
-
+            
             DeltaVolQuote::AtmType at;
             DeltaVolQuote::DeltaType dt;
             for (Size i = 0; i < times.size(); ++i) {
@@ -2287,13 +2288,13 @@ void CommodityVolCurve::buildVolCalibrationInfo(const Date& asof, QuantLib::ext:
                         
                         Real strike;
                         if (d.isAtm()) {
-                            strike = QuantExt::getAtmStrike(dt, at, pts_->price(asof, true), yts_->discount(t),
+                            strike = QuantExt::getAtmStrike(dt, at, pts->price(asof, true), yts_->discount(t),
                                                             pyts->discount(t), volatility_, t);
                         } else if (d.isCall()) {
-                            strike = QuantExt::getStrikeFromDelta(Option::Call, d.delta(), dt, pts_->price(asof, true),
+                            strike = QuantExt::getStrikeFromDelta(Option::Call, d.delta(), dt, pts->price(asof, true),
                                                                   yts_->discount(t), pyts->discount(t), volatility_, t);
                         } else {
-                            strike = QuantExt::getStrikeFromDelta(Option::Put, d.delta(), dt, pts_->price(asof, true),
+                            strike = QuantExt::getStrikeFromDelta(Option::Put, d.delta(), dt, pts->price(asof, true),
                                                                   yts_->discount(t), pyts->discount(t), volatility_, t);
                         }
                         Real stddev = std::sqrt(volatility_->blackVariance(t, strike));

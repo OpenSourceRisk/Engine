@@ -42,7 +42,8 @@ QuantLib::Date getCommodityOptionExpiry(
     const QuantLib::Calendar& calendar,
     const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
     const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-    QuantLib::Natural rollDays);
+    QuantLib::Natural rollDays,
+    bool optionExpiry = true);
 
 //! Parses strExpiry into an Expiry and convert to an explicit QuantLib::Date.
 QuantLib::Date getCommodityOptionExpiry(
@@ -51,7 +52,8 @@ QuantLib::Date getCommodityOptionExpiry(
     const QuantLib::Calendar& calendar,
     const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
     const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-    QuantLib::Natural rollDays);
+    QuantLib::Natural rollDays,
+    bool optionExpiry = true);
 
 } // namespace data
 } // namespace ore

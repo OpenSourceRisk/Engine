@@ -28,7 +28,7 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
                               const Calendar& calendar,
                               const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
                               const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-                              Natural rollDays) {
+                              Natural rollDays, bool optionExpiry) {
 
     Date result;
 
@@ -43,7 +43,7 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
         QL_REQUIRE(convention, "getCommodityOptionExpiry: need a future convention for continuation quotes.");
         DLOG("Future option continuation expiry is " << *fcExpiry);
 
-        result = expCalc->nextExpiry(true, asof, 0, true);
+        result = expCalc->nextExpiry(true, asof, 0, optionExpiry);
         TLOG("getCommodityOptionExpiry: next option expiry relative to " << io::iso_date(asof) << " is "
                                                                          << io::iso_date(result) << ".");
 
@@ -54,7 +54,7 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
                                                            << ".");
             // Take the next option expiry if the roll days means the roll date is before asof.
             if (roll < asof) {
-                result = expCalc->nextExpiry(true, asof, 1, true);
+                result = expCalc->nextExpiry(true, asof, 1, optionExpiry);
                 roll = calendar.advance(result, -static_cast<Integer>(rollDays), Days);
                 QL_REQUIRE(roll > asof, "getCommodityOptionExpiry: expected roll to be greater than asof.");
                 TLOG("getCommodityOptionExpiry: roll date " << io::iso_date(roll) << " is less than asof "
@@ -74,7 +74,7 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
 
         if (fcIndex > 1) {
             result += 1 * Days;
-            result = expCalc->nextExpiry(true, result, fcIndex - 2, true);
+            result = expCalc->nextExpiry(true, result, fcIndex - 2, optionExpiry);
         }
 
         DLOG("Expiry date corresponding to continuation expiry, " << *fcExpiry << ", is " << io::iso_date(result)
@@ -90,8 +90,8 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
 Date getCommodityOptionExpiry(const Date& asof, const std::string& strExpiry, const Calendar& calendar,
                               const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
                               const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-                              Natural rollDays) {
-    return getCommodityOptionExpiry(asof, parseExpiry(strExpiry), calendar, expCalc, convention, rollDays);
+                              Natural rollDays, bool optionExpiry) {
+    return getCommodityOptionExpiry(asof, parseExpiry(strExpiry), calendar, expCalc, convention, rollDays, optionExpiry);
 }
 
 } // namespace data
