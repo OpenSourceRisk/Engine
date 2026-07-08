@@ -145,6 +145,7 @@ scenario/historicalscenariogenerator.cpp
 scenario/historicalscenarioreturn.cpp
 scenario/lgmscenariogenerator.cpp
 scenario/scenario.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/scenariocurvepillar.cpp
 scenario/filteredscenarioreader.cpp
 scenario/scenariofilereader.cpp
@@ -377,6 +378,7 @@ scenario/historicalscenariogenerator.hpp
 scenario/historicalscenarioreturn.hpp
 scenario/lgmscenariogenerator.hpp
 scenario/scenario.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/scenariocurvepillar.hpp
 scenario/scenariofactory.hpp
 scenario/filteredscenarioreader.hpp

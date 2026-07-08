@@ -268,7 +268,8 @@ vector<string> ScenarioSimMarketParameters::commodityNames() const {
     return paramsLookup(RiskFactorKey::KeyType::CommodityCurve);
 }
 
-const vector<Period>& ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
+const CommodityScenarioCurvePillars&
+ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
     return lookup(commodityCurveTenors_, commodityName);
 }
 
@@ -445,6 +446,11 @@ void ScenarioSimMarketParameters::setCommodityNames(vector<string> names) { setC
 
 void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName, const vector<Period>& p) {
     commodityCurveTenors_[commodityName] = p;
+}
+
+void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName,
+                                                          const CommodityFutureContinuationPillars& e) {
+    commodityCurveTenors_[commodityName] = e;
 }
 
 void ScenarioSimMarketParameters::setCommodityCurveRollDown(const string& r) {
@@ -1522,7 +1528,6 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         // - <Tenors>t_1,...,t_n</Tenors> or <Tenors name="">t_1,...,t_n</Tenors> for a default set of tenors
         // Only need a default tenor set if every commodity name has not been given a tenor set explicitly
         vector<XMLNode*> tenorNodes = XMLUtils::getChildrenNodes(nodeChild, "Tenors");
-        QL_REQUIRE(tenorNodes.size() > 0, "Commodities needs at least one Tenors node");
         set<string> namesCheck = names;
         bool defaultProvided = false;
         for (XMLNode* tenorNode : tenorNodes) {
@@ -1536,15 +1541,59 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             if (!strTenorList.empty()) {
                 tenors = parseListOfValues<Period>(XMLUtils::getNodeValue(tenorNode), &parsePeriod);
             }
-
             QL_REQUIRE(commodityCurveTenors_.insert(make_pair(name, tenors)).second,
                        "Commodities has duplicate expiries for key '" << name << "'");
             namesCheck.erase(name);
             defaultProvided = name == "";
         }
+        // Either tenors or continuation pillars for the same name, if continuation pillars as default, we require to 
+        // have a convention for each commodity name
+        vector<XMLNode*> futureExpiryIndexNodes = XMLUtils::getChildrenNodes(nodeChild, "FutureExpiryIndices");
+        std::vector<QuantLib::Natural> defaultExpiryIndices;
+        for (XMLNode* expiryIndexNode : futureExpiryIndexNodes) {
+            // If there is no "name" attribute, getAttribute returns "" which is what we want in any case
+            string name = XMLUtils::getAttribute(expiryIndexNode, "name");
+            QL_REQUIRE(commodityCurveTenors_.find(name) != commodityCurveTenors_.end(),
+                       "Commodities has duplicate expiries for key '" << name << "'");
+            
+            
+            std::vector<QuantLib::Natural> tenors;
+            string strIndicesList = XMLUtils::getNodeValue(expiryIndexNode);
+            if (!strIndicesList.empty()) {
+                tenors = parseListOfValues<QuantLib::Natural>(strIndicesList, &parseInteger);
+            }
+            defaultProvided = name == "";
+            if (name == "") {
+                defaultExpiryIndices = tenors;
+                continue;
+            }
+            // get conventions
+            auto [found, conv] = InstrumentConventions::instance().conventions()->get(name, Convention::Type::CommodityFuture);
+            QL_REQUIRE(found, "Conventions for commodity future " << name << " not found");
+            auto commodityFutureConvention = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+            QL_REQUIRE(commodityCurveTenors_.insert(make_pair(name, CommodityFutureContinuationPillars(tenors, commodityFutureConvention))).second,
+                       "Commodities has duplicate expiries for key '" << name << "'");
+            namesCheck.erase(name);
+        }
         QL_REQUIRE(defaultProvided || namesCheck.size() == 0, "Commodities has no tenors for "
                                                                   << "names '" << join(namesCheck, ",")
                                                                   << "' and no default tenor set has been given");
+        // Need to insert specific ones for each commodity name if the default is continuation pillar, it requires the
+        // future convention
+        if (defaultProvided && namesCheck.size() > 0 && defaultExpiryIndices.size() > 0) {
+            for (const auto& name : namesCheck) {
+                // get conventions
+                auto [found, conv] =
+                    InstrumentConventions::instance().conventions()->get(name, Convention::Type::CommodityFuture);
+                QL_REQUIRE(found, "Conventions for commodity future " << name << " not found");
+                auto commodityFutureConvention = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+                QL_REQUIRE(commodityCurveTenors_
+                               .insert(make_pair(name, CommodityFutureContinuationPillars(defaultExpiryIndices,
+                                                                                          commodityFutureConvention)))
+                               .second,
+                           "Commodities has duplicate expiries for key '" << name << "'");
+            }
+        }
     }
 
     DLOG("Loading commodity volatility data");
@@ -2007,12 +2056,19 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         XMLUtils::addChildren(doc, commodityPriceNode, "Names", "Name", commodityNames());
 
         // Write out tenors node for each commodity name
-        for (auto kv : commodityCurveTenors_) {
-            // Single bar here is a boost range adaptor. Documented here:
-            // https://www.boost.org/doc/libs/1_71_0/libs/range/doc/html/range/reference/adaptors/introduction.html
-            string nodeValue = join(kv.second | transformed([](Period p) { return ore::data::to_string(p); }), ",");
+        for (const auto& [name, tenors] : commodityCurveTenors_) {
+            string nodeValue;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&tenors)) {
+                nodeValue = join(*periods | transformed([](QuantLib::Period p) { return ore::data::to_string(p); }), ",");
+            } else if (auto expiries = std::get_if<CommodityFutureContinuationPillars>(&tenors)) {
+                nodeValue = join(expiries->continuationIndices() |
+                                transformed([](const auto& i) { return "c" + to_string(i); }),
+                            ",");
+            } else {
+                QL_FAIL("Unexpected type in commodityCurveTenors_ variant");
+            }
             XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
-            XMLUtils::addAttribute(doc, tenorsNode, "name", kv.first);
+            XMLUtils::addAttribute(doc, tenorsNode, "name", name);
             XMLUtils::appendNode(commodityPriceNode, tenorsNode);
         }
     }

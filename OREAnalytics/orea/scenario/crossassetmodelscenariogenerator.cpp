@@ -19,6 +19,8 @@
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
+#include <ored/configuration/conventions.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/osutils.hpp>
@@ -288,10 +290,15 @@ void CrossAssetModelScenarioGenerator::init() {
         for (Size j = 0; j < n_com_; j++) {
             std::string name = model_->com(j)->name();
             ten_com_.push_back(simMarketConfig_->commodityCurveTenors(name));
-            Size n_ten = ten_com_.back().size();
+            Size n_ten = 0;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
+                n_ten = periods->size();
+            } else if (auto contPillars = std::get_if<CommodityFutureContinuationPillars>(&ten_com_.back())) {
+                n_ten = contPillars->continuationIndices().size();
+            }
             for (Size k = 0; k < n_ten; k++) {
-            sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
-            sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
+                sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
+                sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
             }
         }
     }
@@ -716,14 +723,16 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
 
         // Commodity curves
+
         Array comState(2, 0.0); // FIXME: supports single-factor or two-factor. Visit this later.
         for (Size j = 0; j < n_com_; j++) {
             ext::shared_ptr<Parametrization> para = model_->com(j);
             if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, {comState[0]});
-                for (Size k = 0; k < ten_com_[j].size(); k++) {
-                    Date d = dates_[i] + ten_com_[j][k];
+                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i]);
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);
                     Real price = std::max(comCurves_[j]->price(T), 0.00001);
                     scenarios[i]->add(rfKeyCounter++,price);
@@ -733,8 +742,9 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
                 comState[1] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, comState);
-                for (Size k = 0; k < ten_com_[j].size(); k++) {
-                    Date d = dates_[i] + ten_com_[j][k];
+                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i]);
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);
                     Real price = std::max(comCurves_[j]->price(T), 0.00001);
                     scenarios[i]->add(rfKeyCounter++, price);
