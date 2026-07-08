@@ -362,7 +362,7 @@ void DiscountingBondTRSEngine::calculate() const {
     results_.value = mult * (returnLeg + bondPayments - fundingLeg) + aCfLegNpvConvertedAmount;
 
     results_.additionalResults["returnLegNpv"] = mult * (returnLeg + bondPayments);
-    //results_.additionalResults["additionalCashflowLegNpv"] = aCfLegNpvConvertedAmount;
+    results_.additionalResults["additionalCashflowLegNpv"] = aCfLegNpvConvertedAmount;
     results_.additionalResults["returnLegNpvReturnPaymentsContribtion"] = mult * returnLeg;
     results_.additionalResults["returnLegNpvBondPaymentsContribtion"] = mult * bondPayments;
     results_.additionalResults["fundingLegNpv"] = -mult * fundingLeg;
