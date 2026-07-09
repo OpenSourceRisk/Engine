@@ -20,7 +20,6 @@
 #include <ql/pricingengines/blackformula.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 #include <qle/models/futureoptionhelper.hpp>
-
 #include <boost/make_shared.hpp>
 
 namespace QuantExt {
@@ -43,18 +42,31 @@ FutureOptionHelper::FutureOptionHelper(
     registerWith(priceCurve_);
 }
 
+FutureOptionHelper::FutureOptionHelper(
+        const Date& exerciseDate, const Date& futureExpiryDate, const Real strike,
+        const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
+        BlackCalibrationHelper::CalibrationErrorType errorType)
+    : BlackCalibrationHelper(volatility, errorType), priceCurve_(priceCurve), hasMaturity_(false),
+      exerciseDate_(exerciseDate), futureExpiryDate_(futureExpiryDate), strike_(strike) {
+    registerWith(priceCurve_);
+}
+
 void FutureOptionHelper::performCalculations() const {
     if (hasMaturity_)
         exerciseDate_ = calendar_.advance(priceCurve_->referenceDate(), maturity_);
+    Date forwardDate = futureExpiryDate_ == QuantLib::Date() ? exerciseDate_ : futureExpiryDate_;
     tau_ = priceCurve_->timeFromReference(exerciseDate_);
-    atm_ = priceCurve_->price(tau_);
+    atm_ = priceCurve_->price(forwardDate);
+    
     effStrike_ = strike_;
     if (effStrike_ == Null<Real>())
         effStrike_ = atm_;
     type_ = effStrike_ >= atm_ ? Option::Call : Option::Put;
+    std::cout << "FutureOptionHelper::performCalculations() atm = " << atm_ << " effStrike " << effStrike_ << " tau = " << tau_ << std::endl;
     QuantLib::ext::shared_ptr<StrikedTypePayoff> payoff(new PlainVanillaPayoff(type_, effStrike_));
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<EuropeanExercise>(exerciseDate_);
-    option_ = QuantLib::ext::shared_ptr<VanillaOption>(new VanillaOption(payoff, exercise));
+    option_ = QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption>(new QuantExt::VanillaForwardOption(
+        payoff, exercise, forwardDate));
     BlackCalibrationHelper::performCalculations();
 }
 
@@ -67,6 +79,8 @@ Real FutureOptionHelper::modelValue() const {
 Real FutureOptionHelper::blackPrice(Real volatility) const {
     calculate();
     const Real stdDev = volatility * std::sqrt(tau_);
+    std::cout << "FutureOptionHelper::blackPrice() atm = " << atm_ << " effStrike " << effStrike_ << " tau = " << tau_
+              << " stdDev = " << stdDev << " vol = " << volatility << " stdDev " << stdDev << std::endl;
     return blackFormula(type_, effStrike_, atm_, stdDev, 1.0);
 }
 

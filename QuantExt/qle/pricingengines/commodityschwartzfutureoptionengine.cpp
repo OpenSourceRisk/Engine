@@ -42,7 +42,7 @@ void CommoditySchwartzFutureOptionEngine::calculate() const {
         results_.value = 0.0;
         return;
     }
-    Real forward = param->priceCurve()->price(expiry);
+    Real forward = param->priceCurve()->price(arguments_.forwardDate);
     // Var[ln F(T,T)] = Var[X(T)] = V(0,T) - V(T,T)
     Real variance = param->VtT(0,T) - param->VtT(T,T); 
     BlackCalculator black(payoff, forward, std::sqrt(variance), 1.0);

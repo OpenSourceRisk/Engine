@@ -42,7 +42,7 @@ void CommoditySchwartzNfFutureOptionEngine::calculate() const {
         results_.value = 0.0;
         return;
     }
-    Real forward = param->priceCurve()->price(expiry);
+    Real forward = param->priceCurve()->price(arguments_.forwardDate);
 
     QuantLib::Matrix yT = param->y(T);
     QuantLib::Array mT = param->M(T, T);                                            

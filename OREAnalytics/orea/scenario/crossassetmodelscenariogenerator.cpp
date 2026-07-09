@@ -731,19 +731,30 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
             if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, {comState[0]});
-                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i], comExpiryCalculators_.at(j));
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_[j])) {
+                    tenors = commodityCurveExpiriesToPeriod(*contPillars, dates_[i], comExpiryCalculators_.at(j));
+                }
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);
                     Real price = std::max(comCurves_[j]->price(T), 0.00001);
-                    scenarios[i]->add(rfKeyCounter++,price);
+                    scenarios[i]->add(rfKeyCounter++, price);
                 }
             }
             if (ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
-                comState[1] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
+                comState[1] =
+                    sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, comState);
-                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i], comExpiryCalculators_.at(j));
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_[j])) {
+                    tenors = commodityCurveExpiriesToPeriod(*contPillars, dates_[i], comExpiryCalculators_.at(j));
+                }
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);

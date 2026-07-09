@@ -27,6 +27,7 @@
 #include <ql/instruments/vanillaoption.hpp>
 #include <ql/models/calibrationhelper.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <qle/instruments/vanillaforwardoption.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -44,11 +45,15 @@ public:
         const Date& exerciseDate, const Real strike,
         const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
         BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
+    FutureOptionHelper(
+        const Date& exerciseDate, const Date& futureExpiryDate, const Real strike,
+        const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
+        BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
     void addTimesTo(std::list<Time>&) const override {}
     void performCalculations() const override;
     Real modelValue() const override;
     Real blackPrice(Real volatility) const override;
-    QuantLib::ext::shared_ptr<VanillaOption> option() const { return option_; }
+    QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption> option() const { return option_; }
     Real strike() const {
         calculate();
         return effStrike_;
@@ -60,12 +65,13 @@ private:
     const bool hasMaturity_;
     Period maturity_;
     mutable Date exerciseDate_;
+    mutable Date futureExpiryDate_;
     Calendar calendar_;
     const Real strike_;
     mutable Real tau_;
     mutable Real atm_;
     mutable Option::Type type_;
-    mutable QuantLib::ext::shared_ptr<VanillaOption> option_;
+    mutable QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption> option_;
     mutable Real effStrike_;
 };
 

@@ -24,7 +24,7 @@
 #ifndef quantext_com_schwartz_nf_futureoption_engine_hpp
 #define quantext_com_schwartz_nf_futureoption_engine_hpp
 
-#include <ql/instruments/vanillaoption.hpp>
+#include <qle/instruments/vanillaforwardoption.hpp>
 #include <qle/models/crossassetmodel.hpp>
 #include <qle/models/commodityschwartznfmodel.hpp>
 
@@ -33,7 +33,7 @@ namespace QuantExt {
 //! Commodity options on prompt future (with maturity=expiry) priced in the Schwartz model
 /*! \ingroup engines
  */
-class CommoditySchwartzNfFutureOptionEngine : public VanillaOption::engine {
+class CommoditySchwartzNfFutureOptionEngine : public VanillaForwardOption::engine {
 public:
     CommoditySchwartzNfFutureOptionEngine(const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel>& model);
     void calculate() const override;
