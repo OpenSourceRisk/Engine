@@ -69,6 +69,7 @@ struct LgmCalibrationInfo {
 };
 
 std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const LgmCalibrationInfo& info);
+
 // hw
 
 struct HwCalibrationData {
@@ -88,9 +89,33 @@ struct HwCalibrationInfo {
     std::vector<HwCalibrationData> hwCalibrationData;
 };
 
+// qG
+
+struct qGCalibrationData {
+    Real modelTime;
+    Real modelVol;
+    Real marketVol;
+    Real modelValue;
+    Real marketValue;
+    Matrix modelSigma;
+    Array modelKappa;
+};
+
+struct qGCalibrationInfo {
+    bool valid = false;
+    Real rmse = Null<Real>();
+    std::vector<SwaptionData> swaptionData;
+    std::vector<qGCalibrationData> qGCalibrationData;
+    Real modelSigma1;
+    Real modelKappa1;
+    Real modelEta;
+    Real modelOmega;
+};
+
 // utility functions
 
 std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const LgmCalibrationInfo& info);
 std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const HwCalibrationInfo& info);
+std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const qGCalibrationInfo& info);
 
 } // namespace QuantExt

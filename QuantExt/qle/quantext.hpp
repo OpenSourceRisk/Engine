@@ -382,6 +382,8 @@
 #include <qle/models/poollossmodel.hpp>
 #include <qle/models/projectedcrossassetmodel.hpp>
 #include <qle/models/pseudoparameter.hpp>
+#include <qle/models/qgconstantparametrization.hpp>
+#include <qle/models/qgparametrization.hpp>
 #include <qle/models/representativefxoption.hpp>
 #include <qle/models/representativeswaption.hpp>
 #include <qle/models/transitionmatrix.hpp>
