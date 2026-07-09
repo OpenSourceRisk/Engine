@@ -67,7 +67,7 @@ qGConstantParametrization<TS>::qGConstantParametrization(const QuantLib::Currenc
                                                          const QuantLib::Matrix& sigma, const QuantLib::Array& kappa,
                                                          const QuantLib::Real eta, const QuantLib::Real omega,
                                                          const std::string& name)
-    : HwParametrization<TS>(kappa.size(), sigma.rows(), currency, termStructure, name.empty() ? currency.code() : name),
+    : qGParametrization<TS>(kappa.size(), sigma.rows(), currency, termStructure, name.empty() ? currency.code() : name),
       sigma_(QuantLib::ext::make_shared<PseudoParameter>(this->n_ * this->m_)),
       kappa_(QuantLib::ext::make_shared<PseudoParameter>(this->n_)),
       sigma1_(QuantLib::ext::make_shared<PseudoParameter>(1)), kappa1_(QuantLib::ext::make_shared<PseudoParameter>(1)),
