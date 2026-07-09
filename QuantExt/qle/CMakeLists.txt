@@ -865,6 +865,8 @@ models/piecewiseconstanthelper.hpp
 models/poollossmodel.hpp
 models/projectedcrossassetmodel.hpp
 models/pseudoparameter.hpp
+models/qgparametrization.hpp
+models/qgconstantparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp

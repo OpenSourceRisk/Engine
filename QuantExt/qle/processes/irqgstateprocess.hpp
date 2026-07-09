@@ -21,6 +21,8 @@
     \ingroup processes
 */
 
+#pragma once
+
 #include <qle/models/qgmodel.hpp>
 
 #include <ql/processes/eulerdiscretization.hpp>
@@ -79,5 +81,3 @@ private:
 };
 
 } // namespace QuantExt
-
-#endif
