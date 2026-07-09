@@ -161,9 +161,6 @@ Real CommoditySchwartz2fAndersenModelBuilder::optionStrike(const Size j) const {
         strikeValue = curve_->price(futureExpiryDate, true);
         DLOG("ATMF strike for option expiry " << QuantLib::io::iso_date(optionExpiry(j)) << " and future expiry "
                                               << QuantLib::io::iso_date(futureExpiryDate) << " is " << strikeValue);
-        std::cout << "ATMF strike for option expiry " << QuantLib::io::iso_date(optionExpiry(j))
-                  << " and future expiry " << QuantLib::io::iso_date(futureExpiryDate) << " is " << strikeValue << " nDays to future expiry: " << futureExpiryDate - today
-                  << std::endl;
     }
     else if (strike.type == ore::data::Strike::Type::Absolute)
         strikeValue = strike.value;
@@ -244,15 +241,11 @@ void CommoditySchwartz2fAndersenModelBuilder::buildOptionBasket() const {
         // check if we want to keep the helper when a reference calibration grid is given
         auto refCalDate =
             std::lower_bound(referenceCalibrationDates.begin(), referenceCalibrationDates.end(), expiryDate);
-        Date today = Settings::instance().evaluationDate();
         if (refCalDate == referenceCalibrationDates.end() || *refCalDate > lastRefCalDate) {
             optionActive_[j] = true;
             Real strikeValue = optionStrike(j);
             Date futureExpiryDate = futureExpiry(j);
             Handle<Quote> volQuote(QuantLib::ext::make_shared<SimpleQuote>(vol_->blackVol(expiryDate, strikeValue)));
-
-            std::cout << "Adding FutureOptionHelper for " << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " "
-                      << strikeValue << " vol Quote " << volQuote->value() << " " << expiryDate - today << " days to expiry" << std::endl;
             QuantLib::ext::shared_ptr<QuantExt::FutureOptionHelper> helper = QuantLib::ext::make_shared<QuantExt::FutureOptionHelper>(
                 expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
             optionBasket_.push_back(helper);
