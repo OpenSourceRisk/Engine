@@ -1,5 +1,6 @@
 <Portfolio>
-<Trade id="Commodity_Swap">
+<!--
+  <Trade id="Commodity_Swap">
   <TradeType>CommoditySwap</TradeType>
   <Envelope>
     <CounterParty>CPTY_A</CounterParty>
@@ -65,7 +66,7 @@
     </LegData>
   </SwapData>
 </Trade>
-<!--Trade id="Commodity_Swap_flt_flt">
+Trade id="Commodity_Swap_flt_flt">
   <TradeType>CommoditySwap</TradeType>
   <Envelope>
     <CounterParty>CPTY_A</CounterParty>
@@ -142,10 +143,10 @@
     </Envelope>
     <CommodityForwardData>
       <Position>Long</Position>
-      <Maturity>2025-07-30</Maturity>
+      <Maturity>2025-08-27</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.5</Strike>
+      <Strike>4.456</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-08-27</FutureExpiryDate>
@@ -166,12 +167,12 @@
       <Style>European</Style>
       <Settlement>Cash</Settlement>
       <ExerciseDates>
-        <ExerciseDate>2025-07-30</ExerciseDate>
+        <ExerciseDate>2025-08-27</ExerciseDate>
       </ExerciseDates>
       <AutomaticExercise>true</AutomaticExercise>
       <PaymentData>
         <Dates>
-          <Date>2025-07-30</Date>
+          <Date>2025-08-27</Date>
         </Dates>
       </PaymentData>
     </OptionData>
@@ -179,11 +180,11 @@
     <IsFuturePrice>true</IsFuturePrice>
     <FutureExpiryDate>2025-08-27</FutureExpiryDate>
     <Currency>USD</Currency>
-    <Strike>4.5</Strike>
+    <Strike>4.456</Strike>
     <Quantity>100000</Quantity>
   </CommodityOptionData>
 </Trade>
-<Trade id="Commodity_Spread_Option">
+<!--Trade id="Commodity_Spread_Option">
     <TradeType>CommoditySpreadOption</TradeType>
     <Envelope>
       <CounterParty>CPTY_A</CounterParty>
@@ -251,6 +252,7 @@
       <SpreadStrike>-1.3</SpreadStrike>
     </CommoditySpreadOptionData>
   </Trade>
+-->
 <!--Trade id="Commodity_Spread_Option">
     <TradeType>CommoditySpreadOption</TradeType>
     <Envelope>

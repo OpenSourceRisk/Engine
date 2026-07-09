@@ -1,12 +1,12 @@
 <Simulation>
     <Parameters>
-        <Grid>60,1W</Grid>
+        <Grid>125,1D</Grid>
         <Discretization>Euler</Discretization>
         <Calendar>EUR,USD</Calendar>
         <Sequence>SobolBrownianBridge</Sequence>
         <Scenario>Simple</Scenario>
         <Seed>42</Seed>
-        <Samples>1000</Samples>
+        <Samples>10000</Samples>
     </Parameters>
     <CrossAssetModel>
         <DomesticCcy>USD</DomesticCcy> 
@@ -179,4 +179,3 @@
 		</AggregationScenarioDataCreditStates>
 	</Market>
 </Simulation>
-

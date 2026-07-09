@@ -270,5 +270,13 @@
 			<Report/>
 		</CommodityVolatility>
 	</CommodityVolatilities>
+	<ReportConfiguration>
+		<CommodityVolatilities>
+			<Report>
+				<ReportOnDeltaGrid>Y</ReportOnDeltaGrid>
+				<Deltas>ATM, 10P, 15P, 20P, 25P, 10C, 15C, 20C</Deltas>
+				<ContinuationExpiry>c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12</ContinuationExpiry>
+			</Report>
+		</CommodityVolatilities>
+    </ReportConfiguration>
 </CurveConfiguration>
-
