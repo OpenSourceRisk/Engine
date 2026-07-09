@@ -156,7 +156,6 @@ Real CommoditySchwartz2fAndersenModelBuilder::optionStrike(const Size j) const {
     Real strikeValue;
     // TODO: Extend strike type coverage
     if (strike.type == ore::data::Strike::Type::ATMF){
-        Date today = Settings::instance().evaluationDate();
         auto futureExpiryDate = futureExpiry(j);
         strikeValue = curve_->price(futureExpiryDate, true);
         DLOG("ATMF strike for option expiry " << QuantLib::io::iso_date(optionExpiry(j)) << " and future expiry "
