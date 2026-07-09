@@ -106,7 +106,7 @@ template <class TS> QuantLib::Matrix qGParametrization<TS>::g(const QuantLib::Ti
     return res;
 }
 
-template <class TS> QuantLib::Matrix qGConstantParametrization<TS>::gamma(const QuantLib::Time t) const {
+template <class TS> QuantLib::Matrix qGParametrization<TS>::gamma(const QuantLib::Time t) const {
     Matrix res(this->n_ + 1, this->n_ + 1);
     Matrix tmp = eta() * omega() * h(t) * transpose(h(t));
     Array tmp0 = 0.5 * eta() * std::sqrt(1.0 - omega() * omega()) * h(t);
