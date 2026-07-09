@@ -239,6 +239,7 @@ public:
     const std::string& commodityCurveRollDown() const { return commodityCurveRollDown_; }
     std::vector<std::string> commodityNames() const;
     const CommodityScenarioCurvePillars& commodityCurveTenors(const std::string& commodityName) const;
+
     bool hasCommodityCurveTenors(const std::string& commodityName) const;
 
     // Commodity volatility data getters
@@ -418,8 +419,7 @@ public:
     void setCommodityNames(vector<string> names);
     void setCommodityCurves(vector<string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
-    void setCommodityCurveTenors(const std::string& commodityName,
-                                 const CommodityFutureContinuationPillars& e);
+    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<int>& expiries);
 
     // Commodity volatility data setters
     void setCommodityVolSimulate(bool simulate);

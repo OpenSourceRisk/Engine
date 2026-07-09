@@ -58,7 +58,7 @@ StressScenarioGenerator::StressScenarioGenerator(const QuantLib::ext::shared_ptr
                                                                    : stressData_->useSpreadedTermStructures();
 
     QL_REQUIRE(stressData_, "StressScenarioGenerator: stressData is null");
-
+    
     generateScenarios();
 }
 
@@ -258,8 +258,19 @@ void StressScenarioGenerator::addCommodityCurveShifts(StressTestScenarioData::St
         }
         TLOG("Apply stress scenario to commodity curve " << commodity);
         std::vector<Period> simMarketTenors;
-        simMarketTenors =
-            commodityCurveExpiriesToPeriod(simMarketData_->commodityCurveTenors(commodity), asof);
+        if (auto simTenors = std::get_if<std::vector<Period>>(&simMarketData_->commodityCurveTenors(commodity))) {
+            simMarketTenors = *simTenors;
+        } else if (auto futureExpiries =
+                       std::get_if<std::vector<int>>(&simMarketData_->commodityCurveTenors(commodity))) {
+            auto it = commodityFutureExpiryCalculators_.find(commodity);
+            if (it == commodityFutureExpiryCalculators_.end()) {
+                auto [newIt, inserted] =
+                    commodityFutureExpiryCalculators_.insert({commodity, CommodityFutureExpiryCalculator(commodity)});
+                it = newIt;
+            }
+            simMarketTenors = it->second.periods(*futureExpiries, asof);
+        }
+
         Size n_ten = simMarketTenors.size();
         // original curves' buffer
         std::vector<Real> basePrices(n_ten);

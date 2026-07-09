@@ -81,7 +81,7 @@ public:
         expiries corresponding to the continuation indices relative to the (moving) reference date and are
         recomputed on update using the given future expiry calculator.
     */
-    InterpolatedPriceCurve(const std::vector<QuantLib::Natural>& continuationIndices,
+    InterpolatedPriceCurve(const std::vector<int>& continuationIndices,
                            const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
                            const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
                            const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
@@ -137,7 +137,7 @@ private:
     const QuantLib::Currency currency_;
     std::vector<QuantLib::Handle<QuantLib::Quote> > quotes_;
     std::vector<QuantLib::Period> tenors_;
-    std::vector<QuantLib::Natural> continuationIndices_;
+    std::vector<int> continuationIndices_;
     std::map<QuantLib::Natural, QuantLib::Natural> continuationMappings_;
     QuantLib::ext::shared_ptr<FutureExpiryCalculator> futureExpiryCalc_;
     std::vector<QuantLib::Handle<PriceTermStructure>> bases_;
@@ -189,7 +189,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
 template <class Interpolator>
 InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
-    const std::vector<QuantLib::Natural>& continuationIndices,
+    const std::vector<int>& continuationIndices,
     const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
     const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes, const QuantLib::DayCounter& dc,
     const QuantLib::Currency& currency, const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,

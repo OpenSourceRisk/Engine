@@ -2247,7 +2247,14 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
         // Tenors for this name in simulation market
         vector<Period> simMarketTenors;
         try {
-            simMarketTenors = commodityCurveExpiriesToPeriod(simMarketData_->commodityCurveTenors(name), asof);
+            auto tenors = simMarketData_->commodityCurveTenors(name);
+            if (auto periods = std::get_if<vector<Period>>(&tenors)) {
+                simMarketTenors = *periods;
+            } else if (auto futureExpiries = std::get_if<std::vector<int>>(&tenors)){
+                CommodityFutureExpiryCalculator calc(name);
+                simMarketTenors = calc.periods(*futureExpiries, asof);
+            }
+
         } catch (const std::exception& e) {
             ALOG("skip scenario generation for comm curve " << name << ": " << e.what());
             continue;

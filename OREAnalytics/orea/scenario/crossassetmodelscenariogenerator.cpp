@@ -293,8 +293,9 @@ void CrossAssetModelScenarioGenerator::init() {
             Size n_ten = 0;
             if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
                 n_ten = periods->size();
-            } else if (auto contPillars = std::get_if<CommodityFutureContinuationPillars>(&ten_com_.back())) {
-                n_ten = contPillars->continuationIndices().size();
+            } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_.back())) {
+                n_ten = contPillars->size();
+                comExpiryCalculators_.insert({j, CommodityFutureExpiryCalculator(name)});
             }
             for (Size k = 0; k < n_ten; k++) {
                 sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
@@ -730,7 +731,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
             if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, {comState[0]});
-                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i]);
+                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i], comExpiryCalculators_.at(j));
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);
@@ -742,7 +743,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                 comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
                 comState[1] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
                 comCurves_[j]->move(t, comState);
-                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i]);
+                auto tenors = commodityCurveExpiriesToPeriod(ten_com_[j], dates_[i], comExpiryCalculators_.at(j));
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];
                     Time T = dc.yearFraction(dates_[i], d);

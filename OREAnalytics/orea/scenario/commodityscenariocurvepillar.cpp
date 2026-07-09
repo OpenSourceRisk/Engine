@@ -30,54 +30,31 @@ using QuantLib::Period;
 namespace ore {
 namespace analytics {
 
-CommodityFutureContinuationPillars::CommodityFutureContinuationPillars(
-    const std::vector<QuantLib::Natural>& continuationIndices,
-    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> convention)
-    : convention_(convention), continuationIndices_(continuationIndices) {
-    QL_REQUIRE(convention_ != nullptr, "CommodityFutureContinuationPillar   : convention must not be null");
-    expCalc_ = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention_);
-}
-
-CommodityFutureContinuationPillars::CommodityFutureContinuationPillars(
-    const std::string& listOfContinuationIndices,
+CommodityFutureExpiryCalculator::CommodityFutureExpiryCalculator(
     QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> convention)
     : convention_(convention) {
-    QL_REQUIRE(convention_ != nullptr, "CommodityFutureContinuationPillars: convention must not be null");
+    QL_REQUIRE(convention_ != nullptr, "CommodityFutureExpiryCalculator   : convention must not be null");
     expCalc_ = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention_);
-    // Parse the list of continuation indices from the string
-    std::vector<std::string> tokens;
-    boost::split(tokens, listOfContinuationIndices, boost::is_any_of(","));
-    continuationIndices_.reserve(tokens.size());
-    for (const auto& token : tokens) {
-        if (!token.empty() && token.at(0) == 'c') {
-            continuationIndices_.push_back(std::stoul(token.substr(1)));
-        } else {
-            QL_FAIL("CommodityFutureContinuationPillars: invalid continuation index '"
-                    << token << "', need to be of the form cN where N is a non-negative integer");
-        }
-    }
 }
 
-std::string CommodityFutureContinuationPillars::toString() const {
-    std::string str;
-    for (const auto& e : continuationIndices_) {
-        if (!str.empty())
-            str += ",";
-        str += "c" + std::to_string(e);
-    }
-    return str;
+CommodityFutureExpiryCalculator::CommodityFutureExpiryCalculator(const std::string& commodityName) {
+    auto [found, conv] = InstrumentConventions::instance().conventions()->get(
+        commodityName, ore::data::Convention::Type::CommodityFuture);
+    QL_REQUIRE(found, "CommodityFutureExpiryCalculator: no convention found for commodity " << commodityName);
+    convention_ = QuantLib::ext::dynamic_pointer_cast<ore::data::CommodityFutureConvention>(conv);
+    expCalc_ = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention_);
 }
 
 std::vector<QuantLib::Period> commodityCurveExpiriesToPeriod(const CommodityScenarioCurvePillars& expiries,
-                                                             const QuantLib::Date& referenceDate) {
+                                                             const QuantLib::Date& referenceDate,
+                                                             CommodityFutureExpiryCalculator& expiryCalculator) {
     if (auto p = std::get_if<std::vector<Period>>(&expiries)) {
         return *p;
-    } else if (auto f = std::get_if<CommodityFutureContinuationPillars>(&expiries)) {
-        return f->periods(referenceDate);
+    } else if (auto f = std::get_if<std::vector<int>>(&expiries)) {
+        return expiryCalculator.periods(*f, referenceDate);
     } else {
         QL_FAIL("commodityCurveExpiriesToPeriod: unexpected variant type");
     }
 }
-
 } // namespace analytics
 } // namespace ore

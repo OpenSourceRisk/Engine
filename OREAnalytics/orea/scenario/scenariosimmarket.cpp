@@ -2887,7 +2887,16 @@ ScenarioSimMarket::ScenarioSimMarket(
                         // use the pillar date points from the t_0 market PriceTermStructure.
                         const auto& curveExpiries = parameters->commodityCurveTenors(name);
                         DayCounter commodityCurveDayCounter = initialCommodityCurve->dayCounter();
-                        std::vector<Date> pillarDates = commodityCurveExpiriesToPeriod(curveExpiries, asof_);
+                        std::vector<Date> pillarDates;
+                        QuantLib::ext::shared_ptr<CommodityFutureExpiryCalculator> expiryCalculator;
+                        if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&curveExpiries)) {
+                            for (const auto& p : *periods) {
+                                pillarDates.push_back(asof_ + p);
+                            }
+                        } else if (auto expiries = std::get_if<std::vector<int>>(&curveExpiries)) {
+                            expiryCalculator = QuantLib::ext::make_shared<CommodityFutureExpiryCalculator>(name);
+                            pillarDates = expiryCalculator->dates(*expiries, asof_);
+                        }
                         if (pillarDates.empty()) {
                             TLOG("No pillar dates for commodity curve " << name
                                                                        << ", using pillar dates from initial market");
@@ -2947,13 +2956,13 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 initialCommodityCurve, simulationTimes, quotes,
                                 parsePriceCurveRollDown(parameters->commodityCurveRollDown()));
                             priceCurve->setAdjustReferenceDate(false);
-                        } else if (auto pillars = std::get_if<CommodityFutureContinuationPillars>(&curveExpiries)) {
+                        } else if (auto pillars = std::get_if<std::vector<int>>(&curveExpiries)) {
                             priceCurve = QuantLib::ext::make_shared<InterpolatedPriceCurve<LinearFlat>>(
-                                pillars->continuationIndices(), pillars->expiryCalculator(), quotes, commodityCurveDayCounter,
-                                initialCommodityCurve->currency(), pillars->convention()->futureContinuationMappings());
+                                *pillars, expiryCalculator->expiryCalculator(), quotes, commodityCurveDayCounter,
+                                initialCommodityCurve->currency(), expiryCalculator->convention()->futureContinuationMappings());
                         } else if (auto simulationTenors = std::get_if<vector<Period>>(&curveExpiries)) {
                             priceCurve = QuantLib::ext::make_shared<InterpolatedPriceCurve<LinearFlat>>(
-                                simulationTenors, quotes, commodityCurveDayCounter, initialCommodityCurve->currency());
+                                *simulationTenors, quotes, commodityCurveDayCounter, initialCommodityCurve->currency());
                         }
                         
                         auto orgBasisCurve =

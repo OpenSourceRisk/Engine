@@ -99,7 +99,7 @@ private:
 
     //! Commodity curve pillars, given either as tenors or as future continuation expiries.
     std::vector<CommodityScenarioCurvePillars> ten_com_;
-
+    std::map<Size, CommodityFutureExpiryCalculator> comExpiryCalculators_;
     std::vector<bool> modelCcyRelevant_;
     Size n_ccy_, n_fx_, n_eq_, n_inf_, n_cr_, n_indices_, n_curves_, n_com_, n_crstates_, n_survivalweights_, n_states_;
 
