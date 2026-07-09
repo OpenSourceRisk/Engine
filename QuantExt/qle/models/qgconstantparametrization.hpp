@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <qle/models/hwparametrization.hpp>
+#include <qle/models/qgparametrization.hpp>
 
 namespace QuantExt {
 
