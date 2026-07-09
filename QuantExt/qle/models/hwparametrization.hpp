@@ -71,7 +71,7 @@ protected:
     QuantLib::Size n_, m_;
 
 private:
-    const QuantLib::Handle<TS> termStructure_;
+    QuantLib::Handle<TS> termStructure_;
 };
 
 // implementation

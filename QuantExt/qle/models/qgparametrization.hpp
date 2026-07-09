@@ -81,13 +81,13 @@ protected:
     QuantLib::Size n_, m_;
 
 private:
-    const QuantLib::Handle<TS> termStructure_;
+    QuantLib::Handle<TS> termStructure_;
 };
 
 // implementation
 
 template <class TS>
-qGwParametrization<TS>::qGParametrization(const QuantLib::Size n, const QuantLib::Size m,
+qGParametrization<TS>::qGParametrization(const QuantLib::Size n, const QuantLib::Size m,
                                           const QuantLib::Currency& currency, const QuantLib::Handle<TS>& termStructure,
                                           const std::string& name)
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
