@@ -185,15 +185,16 @@ Date CommoditySchwartz2fAndersenModelBuilder::optionExpiry(const Size j) const {
 }
 
 Date CommoditySchwartz2fAndersenModelBuilder::futureExpiry(const Size j) const {
+    auto optionExpiryDate = optionExpiry(j);
     QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
     QuantLib::ext::shared_ptr<CommodityFutureConvention> commFutureConv;
     QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc;
     auto [found, conv] = conventions->get(data_->name(), Convention::Type::CommodityFuture);
-    if (found) {
-        commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
-        expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
+    if (!found) {
+        return optionExpiryDate;    
     }
-    auto optionExpiryDate = optionExpiry(j);
+    commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+    expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
     return expCalc->nextExpiry(true, optionExpiryDate, 0, false);
 }
 

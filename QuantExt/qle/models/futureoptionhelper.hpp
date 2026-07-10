@@ -58,6 +58,15 @@ public:
         calculate();
         return effStrike_;
     }
+    Real atm() const {
+        calculate();
+        return atm_;
+    }
+    Real tau() const {
+        calculate();
+        return tau_;
+    }
+
     const Handle<QuantExt::PriceTermStructure>& priceCurve() const { return priceCurve_; }
     
 private:
