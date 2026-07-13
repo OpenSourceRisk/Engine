@@ -241,6 +241,7 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
         referenceCalibrationDates = DateGrid(referenceCalibrationGrid_).dates();
 
     std::vector<Time> expiryTimes;
+    optionBasket_.clear();
     for (Size j = 0; j < data_->optionExpiries().size(); j++) {
 
         // may wish to calibrate against specific futures expiry dates...
