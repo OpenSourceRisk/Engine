@@ -73,7 +73,7 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const LgmCalib
 std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const HwCalibrationInfo& info) {
     std::map<std::string, QuantLib::ext::any> result;
     if (info.valid) {
-        result["HwCalibrationError"] = info.rmse;
+        result["hwCalibrationError"] = info.rmse;
         std::vector<Real> timeToExpiry, swapLength, strike, atmForward, annuity, vega, vols;
         std::vector<Real> modelTime, modelVol, marketVol, modelValue, marketValue;
         std::vector<Matrix> modelSigma;

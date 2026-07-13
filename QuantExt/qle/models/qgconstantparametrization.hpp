@@ -83,7 +83,7 @@ QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currenc
     for (Size i = 0; i < kappa.size(); ++i)
         kappa_->setParam(i, kappa[i]);
 
-    sigma_->setParam(sigmaIndex(this->n_, this->m_), sigma1);
+    sigma_->setParam(sigmaIndex(this->m_, this->n_), sigma1);
     kappa_->setParam(this->n_, kappa1);
 
     eta_->setParam(0, eta);

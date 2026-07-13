@@ -108,7 +108,7 @@ template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib
         for (Size j = 0; j < this->n_; ++j)
             res(i, j) = tmp(i, j);
     for (Size i = 0; i < this->n_ + 1; ++i)
-        res(i, this->n_ + 1) = res(this->n_ + 1, i) = tmp0[i];
+        res(i, this->n_) = res(this->n_, i) = tmp0[i];
     return res;
 }
 

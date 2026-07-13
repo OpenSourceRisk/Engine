@@ -105,7 +105,7 @@ void QGModel::generateArguments() { update(); }
 Size QGModel::n() const { return parametrization_->n(); }
 Size QGModel::m() const { return parametrization_->m(); }
 Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
-Size QGModel::m_aux() const { return 0.0; }
+Size QGModel::m_aux() const { return 0; }
 
 // void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
 //     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
@@ -229,7 +229,7 @@ void QGModel::extendFunctions(const Real T) const {
 
     QuantLib::AdaptiveRungeKutta<Real> rungeKutta;
 
-    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; ++l) {
+    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; --l) {
 
         Real T = abcGrid_[l];
 
