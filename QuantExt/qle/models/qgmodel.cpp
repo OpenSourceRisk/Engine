@@ -21,13 +21,13 @@
 
 namespace QuantExt {
 
-qGModel::qGModel(const QuantLib::ext::shared_ptr<IrqGParametrization>& parametrization, const Measure measure,
+QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure,
                  const Discretization discretization, const bool evaluateBankAccount)
     : parametrization_(parametrization), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount) {
-    QL_REQUIRE(parametrization_ != nullptr, "qGModel: parametrization is null");
+    QL_REQUIRE(parametrization_ != nullptr, "QGModel: parametrization is null");
     stateProcess_ =
-        QuantLib::ext::make_shared<IrqGStateProcess>(parametrization_, measure_, discretization_, evaluateBankAccount_);
+        QuantLib::ext::make_shared<IrQGStateProcess>(parametrization_, measure_, discretization_, evaluateBankAccount_);
     arguments_.resize(6);
     arguments_[0] = parametrization_->parameter(0);
     arguments_[1] = parametrization_->parameter(1);
@@ -38,49 +38,49 @@ qGModel::qGModel(const QuantLib::ext::shared_ptr<IrqGParametrization>& parametri
     registerWith(parametrization_->termStructure());
 }
 
-QuantLib::Real qGModel::discountBond(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
+QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
                                      const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     if (QuantLib::close_enough(t, T))
         return 1.0;
-    QL_REQUIRE(T >= t && t >= 0.0, "T(" << T << ") >= t(" << t << ") >= 0 required in qGModel::discountBond");
+    QL_REQUIRE(T >= t && t >= 0.0, "T(" << T << ") >= t(" << t << ") >= 0 required in QGModel::discountBond");
 
 
     return 1.0;
 
 }
 
-QuantLib::Real qGModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
+QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    QL_REQUIRE(measure_ == IrModel::Measure::BA, "qGModel::numeraire() supports BA measure only currently.");
+    QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraire() supports BA measure only currently.");
 
 
     return 1.0;
 }
 
-QuantLib::Real qGModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
+QuantLib::Real QGModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
 
     return 1.0;
 
 }
 
-Array qGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const {
+Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const {
     return stateProcess_->evolve(t0, x0, dt, dw);
 }
 
-void qGModel::update() {
+void QGModel::update() {
     parametrization_->update();
     notifyObservers();
 }
 
-void qGModel::generateArguments() { update(); }
+void QGModel::generateArguments() { update(); }
 
-Size qGModel::n() const { return parametrization_->n(); }
-Size qGModel::m() const { return parametrization_->m(); }
-Size qGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? n() : 0; }
-Size qGModel::m_aux() const { return 0.0; }
+Size QGModel::n() const { return parametrization_->n(); }
+Size QGModel::m() const { return parametrization_->m(); }
+Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? n() : 0; }
+Size QGModel::m_aux() const { return 0.0; }
 
-// void qGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+// void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
 //     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
 //     const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
 //     for (Size i = 0; i < helpers.size(); ++i) {
@@ -90,9 +90,9 @@ Size qGModel::m_aux() const { return 0.0; }
 //     update();
 // }
 
-ext::shared_ptr<IrModel> qGModel::clone() const {
+ext::shared_ptr<IrModel> QGModel::clone() const {
     // do not flatten parametrization_
-    auto tmp = ext::make_shared<qGModel>(*this);
+    auto tmp = ext::make_shared<QGModel>(*this);
     tmp->enableCache(false, {});
     return tmp;
 }

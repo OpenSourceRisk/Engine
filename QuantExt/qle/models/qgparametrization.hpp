@@ -17,7 +17,7 @@
 */
 
 /*! \file qgparametrization.hpp
-    \brief qG n factor parametrization
+    \brief QG n factor parametrization
     \ingroup models
 */
 
@@ -34,9 +34,9 @@ namespace QuantExt {
 //! HW nF Parametrization with m driving Brownian motions
 /*! \ingroup models
  */
-template <class TS> class qGParametrization : public Parametrization {
+template <class TS> class QGParametrization : public Parametrization {
 public:
-    qGParametrization(const QuantLib::Size n, const QuantLib::Size m, const QuantLib::Currency& currency,
+    QGParametrization(const QuantLib::Size n, const QuantLib::Size m, const QuantLib::Currency& currency,
                       const QuantLib::Handle<TS>& termStructure, const std::string& name = std::string());
 
     /*! sigma_x, 1.12, this is a m x n matrix */
@@ -87,14 +87,14 @@ private:
 // implementation
 
 template <class TS>
-qGParametrization<TS>::qGParametrization(const QuantLib::Size n, const QuantLib::Size m,
+QGParametrization<TS>::QGParametrization(const QuantLib::Size n, const QuantLib::Size m,
                                           const QuantLib::Currency& currency, const QuantLib::Handle<TS>& termStructure,
                                           const std::string& name)
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
 
-template <class TS> void qGParametrization<TS>::update() const { Parametrization::update(); }
+template <class TS> void QGParametrization<TS>::update() const { Parametrization::update(); }
 
-template <class TS> QuantLib::Matrix qGParametrization<TS>::g(const QuantLib::Time t) const {
+template <class TS> QuantLib::Matrix QGParametrization<TS>::g(const QuantLib::Time t) const {
     Matrix res(m(), n(), 0.0);
     Matrix sigma0 = sigma_x(t);
     Array h0 = h(t);
@@ -106,7 +106,7 @@ template <class TS> QuantLib::Matrix qGParametrization<TS>::g(const QuantLib::Ti
     return res;
 }
 
-template <class TS> QuantLib::Matrix qGParametrization<TS>::gamma(const QuantLib::Time t) const {
+template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib::Time t) const {
     Matrix res(this->n_ + 1, this->n_ + 1);
     Matrix tmp = eta() * omega() * h(t) * transpose(h(t));
     Array tmp0 = 0.5 * eta() * std::sqrt(1.0 - omega() * omega()) * h(t);
@@ -120,6 +120,6 @@ template <class TS> QuantLib::Matrix qGParametrization<TS>::gamma(const QuantLib
 
 // typedef
 
-typedef qGParametrization<YieldTermStructure> IrqGParametrization;
+typedef QGParametrization<YieldTermStructure> IrQGParametrization;
 
 } // namespace QuantExt

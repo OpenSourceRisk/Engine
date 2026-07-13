@@ -31,20 +31,20 @@
 namespace QuantExt {
 using namespace QuantLib;
 
-//! Ir qG State Process
+//! Ir QG State Process
 /*! \ingroup processes
  */
-class IrqGStateProcess : public StochasticProcess {
+class IrQGStateProcess : public StochasticProcess {
 public:
-    IrqGwStateProcess(const QuantLib::ext::shared_ptr<IrqGParametrization>& parametrization, const IrModel::Measure measure,
+    IrQGwStateProcess(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const IrModel::Measure measure,
                      const HwModel::Discretization discretization = HwModel::Discretization::Euler,
                      const bool evaluateBankAccount = true)
         : StochasticProcess(discretization == HwModel::Discretization::Euler ? QuantLib::ext::make_shared<EulerDiscretization>()
                                                                              : nullptr),
           parametrization_(parametrization), measure_(measure), discretization_(discretization),
           evaluateBankAccount_(evaluateBankAccount) {
-        QL_REQUIRE(measure_ == IrModel::Measure::BA, "IrqGStateProcess only supports measure BA");
-        QL_REQUIRE(discretization_ == qGModel::Discretization::Euler,
+        QL_REQUIRE(measure_ == IrModel::Measure::BA, "IrQGStateProcess only supports measure BA");
+        QL_REQUIRE(discretization_ == QGModel::Discretization::Euler,
                    "IrHwStateProcess only supports dicsretization Euler");
     }
     Size size() const override {
@@ -65,9 +65,9 @@ public:
     void resetCache(const Size timeSteps) const;
 
 private:
-    QuantLib::ext::shared_ptr<IrqGParametrization> parametrization_;
+    QuantLib::ext::shared_ptr<IrQGParametrization> parametrization_;
     IrModel::Measure measure_;
-    qGModel::Discretization discretization_;
+    QGModel::Discretization discretization_;
     bool evaluateBankAccount_;
 
     mutable bool cacheNotReady_drift_ = true;

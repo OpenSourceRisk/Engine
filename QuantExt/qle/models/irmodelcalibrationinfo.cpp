@@ -119,10 +119,10 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const HwCalibr
     return result;
 }
 
-std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const qGCalibrationInfo& info) {
+std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const QGCalibrationInfo& info) {
     std::map<std::string, QuantLib::ext::any> result;
     if (info.valid) {
-        result["qGCalibrationError"] = info.rmse;
+        result["QGCalibrationError"] = info.rmse;
         std::vector<Real> timeToExpiry, swapLength, strike, atmForward, annuity, vega, vols;
         std::vector<Real> modelTime, modelVol, marketVol, modelValue, marketValue;
         std::vector<Matrix> modelSigma;
@@ -137,7 +137,7 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const qGCalibr
             vega.push_back(d.vega);
             vols.push_back(d.stdDev / std::sqrt(d.timeToExpiry));
         }
-        for (auto const& d : info.qGCalibrationData) {
+        for (auto const& d : info.QGCalibrationData) {
             modelTime.push_back(d.modelTime);
             modelVol.push_back(d.modelVol);
             marketVol.push_back(d.marketVol);
@@ -148,27 +148,27 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const qGCalibr
             volDiff.push_back(d.modelVol - d.marketVol);
             valueDiff.push_back(d.modelValue - d.marketValue);
         }
-        result["qGCalibrationBasketExpiryTimes"] = timeToExpiry;
-        result["qGCalibrationBasketSwapLengths"] = swapLength;
-        result["qGCalibrationBasketStrikes"] = strike;
-        result["qGCalibrationBasketAtmForwards"] = atmForward;
-        result["qGCalibrationBasketAnnuities"] = annuity;
-        result["qGCalibrationBasketVegas"] = vega;
-        result["qGCalibrationBasketVols"] = vols;
-        result["qGCalibrationTimes"] = modelTime;
-        result["qGCalibrationModelVols"] = modelVol;
-        result["qGCalibrationMarketVols"] = marketVol;
-        result["qGCalibrationModelValues"] = modelValue;
-        result["qGCalibrationMarketValues"] = marketValue;
-        result["qGCalibrationModelSigmas"] = modelSigma;
-        result["qGCalibrationModelKappas"] = modelKappa;
-        result["qGCalibrationModelMarketVolDiffs"] = volDiff;
-        result["qGCalibrationModelMarketValueDiffs"] = valueDiff;
+        result["QGCalibrationBasketExpiryTimes"] = timeToExpiry;
+        result["QGCalibrationBasketSwapLengths"] = swapLength;
+        result["QGCalibrationBasketStrikes"] = strike;
+        result["QGCalibrationBasketAtmForwards"] = atmForward;
+        result["QGCalibrationBasketAnnuities"] = annuity;
+        result["QGCalibrationBasketVegas"] = vega;
+        result["QGCalibrationBasketVols"] = vols;
+        result["QGCalibrationTimes"] = modelTime;
+        result["QGCalibrationModelVols"] = modelVol;
+        result["QGCalibrationMarketVols"] = marketVol;
+        result["QGCalibrationModelValues"] = modelValue;
+        result["QGCalibrationMarketValues"] = marketValue;
+        result["QGCalibrationModelSigmas"] = modelSigma;
+        result["QGCalibrationModelKappas"] = modelKappa;
+        result["QGCalibrationModelMarketVolDiffs"] = volDiff;
+        result["QGCalibrationModelMarketValueDiffs"] = valueDiff;
 
-        result["qGCalibrationModelSigma1"] = info.modelSigma1;
-        result["qGCalibrationModelKappa1"] = info.modelKappa1;
-        result["qGCalibrationModelEta"] = info.modelEta;
-        result["qGCalibrationModelOmega"] = info.modelOmega;
+        result["QGCalibrationModelSigma1"] = info.modelSigma1;
+        result["QGCalibrationModelKappa1"] = info.modelKappa1;
+        result["QGCalibrationModelEta"] = info.modelEta;
+        result["QGCalibrationModelOmega"] = info.modelOmega;
     }
     return result;
 }

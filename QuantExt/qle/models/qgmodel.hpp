@@ -31,11 +31,11 @@
 
 namespace QuantExt {
 
-class qGModel : public IrModel {
+class QGModel : public IrModel {
 public:
     enum class Discretization { Euler };
 
-    qGModel(const QuantLib::ext::shared_ptr<IrqGParametrization>& parametrization, const Measure measure = Measure::BA,
+    QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure = Measure::BA,
             const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true);
 
     // IrModel interface
@@ -67,9 +67,9 @@ public:
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const override;
 
-    // qGModel specific methods
+    // QGModel specific methods
 
-    const QuantLib::ext::shared_ptr<IrqGParametrization> parametrization() const { return parametrization_; }
+    const QuantLib::ext::shared_ptr<IrQGParametrization> parametrization() const { return parametrization_; }
 
     /*! calibrate volatilities to a sequence of ir options with
         expiry times equal to step times in the parametrization
@@ -89,9 +89,9 @@ public:
     // }
 
     /*! set info on how the model was calibrated */
-    void setCalibrationInfo(const qGCalibrationInfo& calibrationInfo) { calibrationInfo_ = calibrationInfo; }
+    void setCalibrationInfo(const QGCalibrationInfo& calibrationInfo) { calibrationInfo_ = calibrationInfo; }
     /*! get info on how the model was calibrated */
-    const qGCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
+    const QGCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
     /*! observer and linked calibrated model interface */
     void update() override;
@@ -100,12 +100,12 @@ public:
     ext::shared_ptr<IrModel> clone() const override;
 
 private:
-    QuantLib::ext::shared_ptr<IrqGParametrization> parametrization_;
+    QuantLib::ext::shared_ptr<IrQGParametrization> parametrization_;
     Measure measure_;
     Discretization discretization_;
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess_;
     bool evaluateBankAccount_;
-    qGCalibrationInfo calibrationInfo_;
+    QGCalibrationInfo calibrationInfo_;
 };
 
 } // namespace QuantExt
