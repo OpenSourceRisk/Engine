@@ -144,6 +144,8 @@ private:
     std::vector<double> multiplier_;
     std::vector<std::vector<QuantLib::Real>> basesOffset_;
     
+    mutable std::map<QuantLib::Date, std::map<int, QuantLib::Date>> expiryCache_;
+
     void initialise();
     void populateDatesFromTenors() const;
     void populateDatesFromExpiries() const;
@@ -339,7 +341,25 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populat
 template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populateDatesFromExpiries() const {
     QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
     for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
-        dates_[i] = getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
+        QuantLib::Date expiry;
+        auto it = expiryCache_.find(asof);
+        if (it != expiryCache_.end()) {
+            auto it2 = it->second.find(continuationIndices_[i]);
+            if (it2 != it->second.end()) {
+                expiry = it2->second;
+                dates_[i] = expiry;
+                this->times_[i] = timeFromReference(dates_[i]);
+                continue;
+            }
+            expiry = QuantExt::getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
+            it->second.insert({continuationIndices_[i], expiry});
+            dates_[i] = expiry;
+            this->times_[i] = timeFromReference(dates_[i]);
+            continue;
+        }
+        expiry = QuantExt::getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
+        expiryCache_[asof].insert({continuationIndices_[i], expiry});
+        dates_[i] = expiry;
         this->times_[i] = timeFromReference(dates_[i]);
     }
 }

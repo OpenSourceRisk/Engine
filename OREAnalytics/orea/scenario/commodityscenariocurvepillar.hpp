@@ -44,7 +44,20 @@ public:
         std::vector<QuantLib::Date> pillarDates;
         std::transform(continuationIndices.begin(), continuationIndices.end(), std::back_inserter(pillarDates),
                        [&referenceDate, this](QuantLib::Natural index) {
-                           return QuantExt::getFutureExpiry(referenceDate, index, expCalc_);
+                           auto it = expiryCache_.find(referenceDate);
+                            if (it != expiryCache_.end()) {
+                                auto it2 = it->second.find(index);
+                                if (it2 != it->second.end()) {
+                                    return it2->second;
+                                }
+                                auto expiry = QuantExt::getFutureExpiry(referenceDate, index, expCalc_);
+                                it->second.insert({index, expiry});
+                                return expiry;
+                            }
+                            QuantLib::Date expiry = QuantExt::getFutureExpiry(referenceDate, index, expCalc_);
+                            std::map<int, QuantLib::Date> indexMap {{index, expiry}};
+                            expiryCache_.insert({referenceDate, indexMap});
+                            return expiry;
                        });
         return pillarDates;
     }
@@ -63,6 +76,7 @@ public:
 private:
     QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> convention_;
     QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc_;
+    mutable std::map<QuantLib::Date, std::map<int, QuantLib::Date>> expiryCache_;
 };
 
 //! A set of commodity curve pillars, given either as tenors or as future continuation expiries.
