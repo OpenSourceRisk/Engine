@@ -20,9 +20,9 @@
 
 namespace QuantExt {
 
-Array IrHwStateProcess::initialValues() const { return Array(size(), 0.0); }
+Array IrQGStateProcess::initialValues() const { return Array(size(), 0.0); }
 
-Array IrHwStateProcess::drift(Time t, const Array& s) const {
+Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
     // todo cache
 
@@ -36,34 +36,34 @@ Array IrHwStateProcess::drift(Time t, const Array& s) const {
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
 
     if (ba) {
-        // ??? check...
-        std::copy drift(x.begin(), x.end(), std::next(result.begin(), parametrization_->n() + 1));
+        result[parametrization_->n()] = std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()), 0.0) +
+                                        DotProduct(s, parametrization_->gamma(t) * s);
     }
-
     return result;
 }
 
-Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
+Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
 
     // todo cache
 
     Matrix result(size(), factors(), 0.0);
 
-    for (Size i = 0; i < parametrization_->n(); ++i) {
+    auto sigma = parametrization_->sigma(t);
+
+    for (Size i = 0; i < result.rows(); ++i) {
         for (Size j = 0; j < result.columns(); ++j) {
-            result(i, j) = parametrization_->sigma_x(t)(j, i);
+            result(i, j) = sigma(j, i);
         }
     }
 
-    result(parametrization_->n(), parametrization_->n()) =
-        parametrization_->sigma1(t) / std::exp(-parametrization_->kappa1(t) * t);
+    result(parametrization_->n(), parametrization_->n()) = sigma(parametrization_->m(), parametrization_->n());
 
     // note: the rest of the diffusion rows (if present for the aux state) is zero
 
     return result;
 }
 
-void IrHwStateProcess::resetCache(const Size timeSteps) const {
+void IrQGStateProcess::resetCache(const Size timeSteps) const {
     cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
     timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
     cache_drift_.clear();

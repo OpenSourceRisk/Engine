@@ -19,23 +19,49 @@
 #include <qle/models/qgmodel.hpp>
 #include <qle/processes/irqgstateprocess.hpp>
 
+#include <ql/math/ode/adaptiverungekutta.hpp>
+
+namespace {
+static constexpr double tiny = 1E-8;
+}
+
 namespace QuantExt {
 
 QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure,
-                 const Discretization discretization, const bool evaluateBankAccount)
+                 const Discretization discretization, const bool evaluateBankAccount, const Real tStepSize)
     : parametrization_(parametrization), measure_(measure), discretization_(discretization),
-      evaluateBankAccount_(evaluateBankAccount) {
+      evaluateBankAccount_(evaluateBankAccount), tStepSize_(tStepSize) {
+
     QL_REQUIRE(parametrization_ != nullptr, "QGModel: parametrization is null");
+
     stateProcess_ =
         QuantLib::ext::make_shared<IrQGStateProcess>(parametrization_, measure_, discretization_, evaluateBankAccount_);
-    arguments_.resize(6);
+
+    arguments_.resize(4);
     arguments_[0] = parametrization_->parameter(0);
     arguments_[1] = parametrization_->parameter(1);
     arguments_[2] = parametrization_->parameter(2);
     arguments_[3] = parametrization_->parameter(3);
-    arguments_[4] = parametrization_->parameter(4);
-    arguments_[5] = parametrization_->parameter(5);
+
     registerWith(parametrization_->termStructure());
+
+    indexOffset_.resize(parametrization_->n());
+    std::iota(indexOffset_.begin(), indexOffset_.end(), 0);
+
+    numberOf2dIndices_ = (parametrization_->n() + 1) * (parametrization_->n() + 2) / 2;
+    Size counter = 0;
+    for (Size i = 0; i < parametrization_->n() + 1; ++i) {
+        for (Size j = 0; j <= i; ++j) {
+            inverseIndices_[counter++] = std::make_pair(i, j);
+        }
+    }
+
+    abcGrid_.push_back(0.0);
+
+    a_.push_back(0.0);
+    C_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(numberOf2dIndices_, 0.0)));
+    B_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(parametrization_->n() + 1, 0.0)));
+    A_.push_back(std::vector<Real>(1, 0.0));
 }
 
 QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
@@ -44,24 +70,25 @@ QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
         return 1.0;
     QL_REQUIRE(T >= t && t >= 0.0, "T(" << T << ") >= t(" << t << ") >= 0 required in QGModel::discountBond");
 
-
-    return 1.0;
-
+    return (discountCurve.empty()
+                ? parametrization_->termStructure()->discount(T) / parametrization_->termStructure()->discount(t)
+                : discountCurve->discount(T) / discountCurve->discount(t)) *
+           std::exp(DotProduct(x, C(t, T) * x) + DotProduct(B(t, T), x) + A(t, T));
 }
 
 QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraire() supports BA measure only currently.");
-
-
-    return 1.0;
+    return std::exp(x[parametrization_->n()] + integral_a(t)) /
+           (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
 QuantLib::Real QGModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
 
-    return 1.0;
-
+    return x[parametrization_->n()] +
+           (discountCurve.empty() ? parametrization_->termStructure()->forwardRate(t, t, Compounding::Continuous)
+                                  : discountCurve->forwardRate(t, t, Compounding::Continuous));
 }
 
 Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const {
@@ -77,7 +104,7 @@ void QGModel::generateArguments() { update(); }
 
 Size QGModel::n() const { return parametrization_->n(); }
 Size QGModel::m() const { return parametrization_->m(); }
-Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? n() : 0; }
+Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size QGModel::m_aux() const { return 0.0; }
 
 // void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
@@ -95,6 +122,239 @@ ext::shared_ptr<IrModel> QGModel::clone() const {
     auto tmp = ext::make_shared<QGModel>(*this);
     tmp->enableCache(false, {});
     return tmp;
+}
+
+Matrix QGModel::C(const Real t, const Real T) const {
+    Matrix res(parametrization_->n() + 1, parametrization()->n() + 1);
+    for (Size i = 0; i < res.rows(); ++i)
+        for (Size j = 0; j < res.columns(); ++j)
+            res(i, j) = C(t, T, i, j);
+    return res;
+}
+
+Array QGModel::B(const Real t, const Real T) const {
+    Array res(parametrization_->n() + 1);
+    for (Size i = 0; i < res.size(); ++i)
+        res[i] = B(t, T, i);
+    return res;
+}
+
+Real QGModel::C(const Real t, const Real T, const Size i, const Size j) const {
+    extendFunctions(T);
+    return interpolate(C_, t, T, i, j);
+}
+
+Real QGModel::B(const Real t, const Real T, const Size i) const {
+    extendFunctions(T);
+    return interpolate(B_, t, T, i);
+}
+
+Real QGModel::A(const Real t, const Real T) const {
+    extendFunctions(T);
+    return interpolate(A_, t, T);
+}
+
+Real QGModel::a(const Real t) const {
+    extendFunctions(t);
+    return interpolate(a_, t);
+}
+
+Real QGModel::integral_a(const Real t) const {
+    extendFunctions(t);
+    Real sum = 0.0;
+    for (Size i = 0; i < a_.size() && abcGrid_[i + 1] < t + tiny; ++i) {
+        sum += a_[i] * (std::min(abcGrid_[i + 1], t) - abcGrid_[i]);
+    }
+    return sum;
+}
+
+Size QGModel::index(const Size i, const Size j) const {
+    if (j == Null<Size>())
+        return i;
+    return j <= i ? indexOffset_[i] + j : indexOffset_[j] + i;
+}
+
+std::tuple<Size, Size, Real> QGModel::getInterpolationWeights(const Real t) const {
+    auto l = std::lower_bound(abcGrid_.begin(), abcGrid_.end(), t);
+    if (l == abcGrid_.end() || l == std::next(abcGrid_.end(), -1))
+        return std::make_tuple(abcGrid_.size() - 1, abcGrid_.size() - 1, 1.0);
+    Size ind = std::distance(abcGrid_.begin(), l);
+    return std::make_tuple(ind, ind + 1, (abcGrid_[ind + 1] - t) / (abcGrid_[ind + 1] - abcGrid_[ind]));
+}
+
+Real QGModel::interpolate(const std::vector<std::vector<std::vector<Real>>>& v, const Real t, const Real T,
+                          const Size i, const Size j) const {
+    if (T < tiny)
+        return 0.0;
+    auto [ind11, ind12, alpha1] = getInterpolationWeights(t);
+    auto [ind21, ind22, alpha2] = getInterpolationWeights(T);
+    return alpha1 * (alpha2 * v[ind21][ind11][index(i, j)] + (1.0 - alpha2) * v[ind22][ind11][index(i, j)]) +
+           (1.0 - alpha1) * (alpha2 * v[ind21][ind12][index(i, j)] + (1.0 - alpha2) * v[ind22][ind12][index(i, j)]);
+}
+
+Real QGModel::interpolate(const std::vector<std::vector<Real>>& v, const Real t, const Real T) const {
+    auto [ind11, ind12, alpha1] = getInterpolationWeights(t);
+    auto [ind21, ind22, alpha2] = getInterpolationWeights(T);
+    return alpha1 * (alpha2 * v[ind21][ind11] + (1.0 - alpha2) * v[ind22][ind11]) +
+           (1.0 - alpha1) * (alpha2 * v[ind21][ind12] + (1.0 - alpha2) * v[ind22][ind12]);
+}
+
+Real QGModel::interpolate(const std::vector<Real>& v, const Real t) const {
+    auto [ind1, ind2, alpha] = getInterpolationWeights(t);
+    return alpha * v[ind1] + (1.0 - alpha) * v[ind2];
+}
+
+void QGModel::extendFunctions(const Real T) const {
+
+    Size originalSize = abcGrid_.size();
+
+    while (T > abcGrid_.back() + tiny) {
+        abcGrid_.push_back(abcGrid_.back() + tStepSize_);
+    }
+
+    if (abcGrid_.size() == originalSize)
+        return;
+
+    // extend containers
+
+    for (Size k = originalSize; k < abcGrid_.size(); ++k) {
+        C_.push_back(std::vector<std::vector<Real>>(k + 1, std::vector<Real>(numberOf2dIndices_, 0.0)));
+        B_.push_back(std::vector<std::vector<Real>>(k + 1, std::vector<Real>(parametrization_->n() + 1, 0.0)));
+        A_.push_back(std::vector<Real>(k + 1, 0.0));
+    }
+
+    a_.resize(abcGrid_.size());
+
+    // loop over newly added T > 0 and populate C, B, A, a
+
+    QuantLib::AdaptiveRungeKutta<Real> rungeKutta;
+
+    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; ++l) {
+
+        Real T = abcGrid_[l];
+
+        // integrate ODE for C, B
+
+        auto odeFctBC = [this, &T](const Real tau, const std::vector<Real>& y) {
+            Real t = T - tau;
+            std::vector<Real> result(numberOf2dIndices_ + parametrization_->n() + 1);
+
+            auto sigma = parametrization_->sigma(t);
+            auto kappa = parametrization_->kappa(t);
+            auto gamma = parametrization_->gamma(t);
+            auto Sigma = transpose(sigma) * sigma;
+
+            for (Size k = 0; k < numberOf2dIndices_; ++k) {
+                auto [i, j] = inverseIndices_[k];
+                Real sum = 0.0;
+                for (Size a = 0; a < parametrization_->n() + 1; ++a) {
+                    for (Size b = 0; b < a; ++b) {
+                        sum += 2.0 * Sigma(a, b) * y[index(a, i)] * y[index(b, j)];
+                    }
+                    sum += Sigma(a, a) * y[index(a, i)] * y[index(a, j)];
+                }
+                result[k] = -2.0 * (kappa[i] + kappa[j]) * y[k] + 2.0 * sum - gamma(i, j);
+            }
+
+            for (Size i = 0; i < parametrization_->n() + 1; ++i) {
+                Real sum = 0.0;
+                for (Size a = 0; a < parametrization_->n() + 1; ++a) {
+                    for (Size b = 0; b < a; ++b) {
+                        sum +=
+                            2.0 * Sigma(a, b) *
+                            (y[numberOf2dIndices_ + a] + y[index(b, i)] + y[numberOf2dIndices_ + b] + y[index(a, i)]);
+                    }
+                    sum += Sigma(a, a) *
+                           (y[numberOf2dIndices_ + a] + y[index(a, i)] + y[numberOf2dIndices_ + a] + y[index(a, i)]);
+                }
+                result[numberOf2dIndices_ + i] =
+                    -kappa[i] * y[numberOf2dIndices_ + i] + sum - (i == parametrization_->n() ? 0.0 : 1.0);
+            }
+
+            return result;
+        };
+
+        std::vector<Real> startValue(numberOf2dIndices_ + parametrization_->n() + 1, 0.0);
+
+        Real startTau = 0.0;
+        for (int k = l - 1; k >= 0; --k) {
+            Real t = abcGrid_[k];
+            startValue = rungeKutta(odeFctBC, startValue, startTau, T - t);
+            startTau = T - t;
+            for (Size m = 0; m < numberOf2dIndices_; ++m) {
+                C_[k + 1][k][m] = startValue[m];
+            }
+            for (Size m = 0; m < parametrization_->n() + 1; ++m) {
+                B_[k + 1][k][m] = startValue[numberOf2dIndices_ + m];
+            }
+        }
+    }
+
+    // determine a from B, C
+
+    Real prevLambda = 0.0;
+    Real prev_T = 0.0;
+    for (Size l = 0; l < abcGrid_.size() - 1; ++l) {
+        Real T = abcGrid_[l + 1];
+        Real intLambda = 0.0;
+        for (Size m = 0; m <= l; ++m) {
+            Real t0 = abcGrid_[m];
+            Real t1 = abcGrid_[m + 1];
+            Real tmid = 0.5 * (t0 + t1);
+            auto sigma = parametrization_->sigma(tmid);
+            auto Sigma = transpose(sigma) * sigma;
+            Real sum = 0.0;
+            for (Size a = 0; a < parametrization_->n() + 1; ++a) {
+                for (Size b = 0; b < a; ++b) {
+                    sum += 2.0 * Sigma(a, b) * (C(tmid, T, a, b) + B(tmid, T, a) * B(tmid, T, b));
+                }
+                sum += Sigma(a, a) * (C(tmid, T, a, a) + B(tmid, T, a) * B(tmid, T, a));
+            }
+            intLambda += (abcGrid_[m + 1] - abcGrid_[m]) * sum;
+        }
+        Real average_a = 1 / (T - prev_T) * (intLambda - prevLambda);
+        prevLambda = intLambda;
+        prev_T = T;
+        a_[l + 1] = a_[l] + (average_a - a_[l]) * 2.0;
+    }
+
+    // integrate ODE for A, using B, C, a
+
+    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; ++l) {
+
+        Real T = abcGrid_[l];
+
+        auto odeFctA = [this, &T](const Real tau, const std::vector<Real>& y) {
+            Real t = T - tau;
+            std::vector<Real> result(1);
+
+            auto sigma = parametrization_->sigma(t);
+            auto kappa = parametrization_->kappa(t);
+            auto gamma = parametrization_->gamma(t);
+            auto Sigma = transpose(sigma) * sigma;
+
+            Real sum = 0.0;
+            for (Size a = 0; a < parametrization_->n() + 1; ++a) {
+                for (Size b = 0; b < a; ++b) {
+                    sum += 2.0 * Sigma(a, b) * (C(t, T, a, b) + B(t, T, a) * B(t, T, b));
+                }
+                sum += Sigma(a, a) * (C(t, T, a, a) + B(t, T, a) * B(t, T, a));
+            }
+
+            result[0] = -a(t) + sum;
+            return result;
+        };
+
+        std::vector<Real> startValue(1, 0.0);
+
+        Real startTau = 0.0;
+        for (int k = l - 1; k >= 0; --k) {
+            Real t = abcGrid_[k];
+            startValue = rungeKutta(odeFctA, startValue, startTau, T - t);
+            startTau = T - t;
+            A_[k + 1][k] = startValue[0];
+        }
+    }
 }
 
 } // namespace QuantExt

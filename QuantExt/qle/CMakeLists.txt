@@ -256,6 +256,7 @@ models/normalsabrsmilesection.cpp
 models/parametrization.cpp
 models/piecewiseconstanthelper.cpp
 models/projectedcrossassetmodel.cpp
+models/qgmodel.cpp
 models/representativefxoption.cpp
 models/representativeswaption.cpp
 models/transitionmatrix.cpp
@@ -361,6 +362,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
 processes/quantohestonprocess.cpp
@@ -865,8 +867,9 @@ models/piecewiseconstanthelper.hpp
 models/poollossmodel.hpp
 models/projectedcrossassetmodel.hpp
 models/pseudoparameter.hpp
-models/qgparametrization.hpp
 models/qgconstantparametrization.hpp
+models/qgmodel.hpp
+models/qgparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp
@@ -975,6 +978,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
 processes/quantohestonprocess.hpp

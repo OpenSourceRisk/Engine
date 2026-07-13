@@ -36,10 +36,10 @@ using namespace QuantLib;
  */
 class IrQGStateProcess : public StochasticProcess {
 public:
-    IrQGwStateProcess(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const IrModel::Measure measure,
-                     const HwModel::Discretization discretization = HwModel::Discretization::Euler,
+    IrQGStateProcess(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const IrModel::Measure measure,
+                     const QGModel::Discretization discretization = QGModel::Discretization::Euler,
                      const bool evaluateBankAccount = true)
-        : StochasticProcess(discretization == HwModel::Discretization::Euler ? QuantLib::ext::make_shared<EulerDiscretization>()
+        : StochasticProcess(discretization == QGModel::Discretization::Euler ? QuantLib::ext::make_shared<EulerDiscretization>()
                                                                              : nullptr),
           parametrization_(parametrization), measure_(measure), discretization_(discretization),
           evaluateBankAccount_(evaluateBankAccount) {
@@ -48,15 +48,9 @@ public:
                    "IrHwStateProcess only supports dicsretization Euler");
     }
     Size size() const override {
-        return parametrization_->n() + 1 +
-               (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? parametrization_->n() : 0);
+        return parametrization_->n() + 1 + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? 1 : 0);
     }
-    Size factors() const override {
-        return parametrization_->m() + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA &&
-                                                discretization_ == HwModel::Discretization::Exact
-                                            ? parametrization_->m()
-                                            : 0);
-    }
+    Size factors() const override { return parametrization_->m() + 1; }
     Array initialValues() const override;
     Array drift(Time t, const Array& s) const override;
     Matrix diffusion(Time t, const Array& s) const override;

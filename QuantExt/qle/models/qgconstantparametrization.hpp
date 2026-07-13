@@ -27,21 +27,20 @@
 
 namespace QuantExt {
 
-//! QG nF Parametrization with m driving Brownian motions and constant reversion, vol
+//! QG nF Parametrization with (m+1) driving Brownian motions and constant reversion, vol
 /*! \ingroup models
  */
 template <class TS> class QGConstantParametrization : public QGParametrization<TS> {
 public:
+    // sigma is m x n, kappa n and sigma1, kappa1 represent the additional vol state
     QGConstantParametrization(const QuantLib::Currency& currency, const QuantLib::Handle<TS>& termStructure,
                               const QuantLib::Matrix& sigma, const QuantLib::Array& kappa, const QuantLib::Real sigma1,
                               const QuantLib::Real kappa1, const QuantLib::Real eta, const QuantLib::Real omega,
                               const std::string& name = std::string());
 
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
-    QuantLib::Matrix sigma_x(const QuantLib::Time t) const override;
+    QuantLib::Matrix sigma(const QuantLib::Time t) const override;
     QuantLib::Array kappa(const QuantLib::Time t) const override;
-    QuantLib::Real sigma1(const QuantLib::Time t) const override;
-    QuantLib::Real kappa1(const QuantLib::Time t) const override;
     QuantLib::Real eta() const override;
     QuantLib::Real omega() const override;
 
@@ -55,7 +54,6 @@ private:
     double kappaComp(const QuantLib::Size i) const;
 
     QuantLib::ext::shared_ptr<PseudoParameter> sigma_, kappa_;
-    QuantLib::ext::shared_ptr<PseudoParameter> sigma1_, kappa1_;
     QuantLib::ext::shared_ptr<PseudoParameter> eta_, omega_;
 };
 
@@ -68,31 +66,32 @@ QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currenc
                                                          const QuantLib::Real eta, const QuantLib::Real omega,
                                                          const std::string& name)
     : QGParametrization<TS>(kappa.size(), sigma.rows(), currency, termStructure, name.empty() ? currency.code() : name),
-      sigma_(QuantLib::ext::make_shared<PseudoParameter>(this->n_ * this->m_)),
-      kappa_(QuantLib::ext::make_shared<PseudoParameter>(this->n_)),
-      sigma1_(QuantLib::ext::make_shared<PseudoParameter>(1)), kappa1_(QuantLib::ext::make_shared<PseudoParameter>(1)),
+      sigma_(QuantLib::ext::make_shared<PseudoParameter>((this->n_ + 1) * (this->m_ + 1))),
+      kappa_(QuantLib::ext::make_shared<PseudoParameter>(this->n_ + 1)),
       eta_(QuantLib::ext::make_shared<PseudoParameter>(1)), omega_(QuantLib::ext::make_shared<PseudoParameter>(1)) {
 
     QL_REQUIRE(sigma.columns() == kappa.size(), "QGConstantParametrization: sigma ("
                                                     << sigma.rows() << "x" << sigma.columns()
                                                     << ") not consistent with kappa (" << kappa.size() << ")");
 
-    for (Size i = 0; i < sigma.rows(); ++i)
-        for (Size j = 0; j < sigma.columns(); ++j)
+    for (Size i = 0; i < m_; ++i)
+        for (Size j = 0; j < n_; ++j)
             sigma_->setParam(sigmaIndex(i, j), sigma(i, j));
+
 
     for (Size i = 0; i < kappa.size(); ++i)
         kappa_->setParam(i, kappa[i]);
 
-    sigma1_->setParam(0, sigma1);
-    kappa1_->setParam(0, kappa1);
+    sigma_->setParam(sigmaIndex(n_,m_), sigma1);
+    kappa_->setParam(n_, kappa1);
+
     eta_->setParam(0, eta);
     omega_->setParam(0, omega);
 }
 
 template <class TS>
 QuantLib::Size QGConstantParametrization<TS>::sigmaIndex(const QuantLib::Size i, const QuantLib::Size j) const {
-    return i * this->n_ + j;
+    return i * (this->n_ + 1) + j;
 }
 
 template <class TS>
@@ -104,10 +103,10 @@ template <class TS> double QGConstantParametrization<TS>::kappaComp(const QuantL
     return kappa_->params()[i];
 }
 
-template <class TS> QuantLib::Matrix QGConstantParametrization<TS>::sigma_x(const QuantLib::Time t) const {
-    Matrix res(this->m_, this->n_);
-    for (Size i = 0; i < this->m_; ++i)
-        for (Size j = 0; j < this->n_; ++j)
+template <class TS> QuantLib::Matrix QGConstantParametrization<TS>::sigma(const QuantLib::Time t) const {
+    Matrix res(this->m_+1, this->n_+1);
+    for (Size i = 0; i < this->m_+1; ++i)
+        for (Size j = 0; j < this->n_+1; ++j)
             res(i, j) = sigmaComp(i, j);
     return res;
 }
@@ -119,21 +118,13 @@ template <class TS> QuantLib::Array QGConstantParametrization<TS>::kappa(const Q
     return res;
 }
 
-template <class TS> QuantLib::Real QGConstantParametrization<TS>::sigma1(const QuantLib::Time t) const {
-    return sigma1_->params()[0]);
-}
-
-template <class TS> QuantLib::Real QGConstantParametrization<TS>::kappa1(const QuantLib::Time t) const {
-    return kappa1_->params()[0]);
-}
-
 template <class TS> QuantLib::Real QGConstantParametrization<TS>::eta() const { return eta_->params()[0]; }
 
 template <class TS> QuantLib::Real QGConstantParametrization<TS>::omega() const { return omega_->params()[0]; }
 
 template <class TS> QuantLib::Array QGConstantParametrization<TS>::h(const QuantLib::Time t) const {
-    Array res(this->n_);
-    for (Size i = 0; i < this->n_; ++i)
+    Array res(this->n_ + 1);
+    for (Size i = 0; i < this->n_ + 1; ++i)
         res[i] = std::exp(-kappaComp(i) * t);
     return res;
 }
@@ -146,15 +137,11 @@ const QuantLib::ext::shared_ptr<Parameter> QGConstantParametrization<TS>::parame
     case 1:
         return kappa_;
     case 2:
-        return sigma1_;
-    case 3:
-        return kappa1_;
-    case 4:
         return eta_;
-    case 5:
+    case 3:
         return omega_;
     default:
-        QL_FAIL("QGConstantParametrization::parameter(" << i << "): parameter index must be in 0...5");
+        QL_FAIL("QGConstantParametrization::parameter(" << i << "): parameter index must be in 0...3");
     }
 }
 

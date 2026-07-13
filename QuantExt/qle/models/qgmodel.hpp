@@ -23,9 +23,9 @@
 
 #pragma once
 
-#include <qle/models/qgparametrization.hpp>
 #include <qle/models/irmodel.hpp>
 #include <qle/models/irmodelcalibrationinfo.hpp>
+#include <qle/models/qgparametrization.hpp>
 
 #include <ql/math/comparison.hpp>
 
@@ -35,8 +35,10 @@ class QGModel : public IrModel {
 public:
     enum class Discretization { Euler };
 
+    // tStepSize is used to discretize functions a, A, B, C entering discount bond calculation
     QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure = Measure::BA,
-            const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true);
+            const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true,
+            const Real tStepSize = 0.01);
 
     // IrModel interface
 
@@ -100,12 +102,47 @@ public:
     ext::shared_ptr<IrModel> clone() const override;
 
 private:
+    Matrix C(const Real t, const Real T) const;
+    Array B(const Real t, const Real T) const;
+
+    Real C(const Real t, const Real T, const Size i, const Size j) const;
+    Real B(const Real t, const Real T, const Size i) const;
+    Real A(const Real t, const Real T) const;
+    Real a(const Real t) const;
+
+    Real integral_a(const Real t) const;
+
+    Size index(const Size i, const Size j) const;
+
+    void extendFunctions(const Real T) const;
+
+    Real interpolate(const std::vector<std::vector<std::vector<Real>>>& v, const Real t, const Real T,
+                     const Size i, const Size j = Null<Size>()) const;
+    Real interpolate(const std::vector<std::vector<Real>>& v, const Real t, const Real T) const;
+    Real interpolate(const std::vector<Real>& v, const Real t) const;
+
+    std::tuple<Size, Size, Real> getInterpolationWeights(const Real t) const;
+
     QuantLib::ext::shared_ptr<IrQGParametrization> parametrization_;
     Measure measure_;
     Discretization discretization_;
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess_;
     bool evaluateBankAccount_;
+    Real tStepSize_;
     QGCalibrationInfo calibrationInfo_;
+
+    // discretization grid for functions A_, B_, C_ and a_
+    mutable std::vector<Real> abcGrid_;
+    // C_{i,j}(t,T), B_i(t,T), A(t,T), i,j = 1, ..., n+1
+    mutable std::vector<std::vector<std::vector<Real>>> C_;
+    mutable std::vector<std::vector<std::vector<Real>>> B_;
+    mutable std::vector<std::vector<Real>> A_;
+    mutable std::vector<Real> a_;
+
+    // helper for index()
+    std::vector<Size> indexOffset_;
+    std::vector<std::pair<Size,Size>> inverseIndices_;
+    Size numberOf2dIndices_;
 };
 
 } // namespace QuantExt
