@@ -55,13 +55,13 @@ QuantLib::Real HwModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
 QuantLib::Real HwModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "HwModel::numeraire() supports BA measure only currently.");
-    return std::exp(std::accumulate(std::next(x.begin(), n()), x.end(), 0.0)) /
+    return std::exp(x[parametrization_->n()]) /
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
 QuantLib::Real HwModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    return std::accumulate(x.begin(), std::next(x.begin(), n()), 0.0) +
+    return x[parametrization_->n()] +
            (discountCurve.empty() ? parametrization_->termStructure()->forwardRate(t, t, Compounding::Continuous)
                                   : discountCurve->forwardRate(t, t, Compounding::Continuous));
 }
@@ -79,7 +79,7 @@ void HwModel::generateArguments() { update(); }
 
 Size HwModel::n() const { return parametrization_->n(); }
 Size HwModel::m() const { return parametrization_->m(); }
-Size HwModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? n() : 0; }
+Size HwModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size HwModel::m_aux() const { return 0.0; }
 
 void HwModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
