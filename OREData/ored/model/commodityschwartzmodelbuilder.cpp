@@ -170,7 +170,7 @@ Real CommoditySchwartzModelBuilder::optionStrike(const Size j) const {
     Real strikeValue;
     // TODO: Extend strike type coverage
     if (strike.type == ore::data::Strike::Type::ATMF)
-        strikeValue = Null<Real>();
+        strikeValue = curve_->price(futureExpiry(j), true); // ATMF strike is the forward price of the underlying future
     else if (strike.type == ore::data::Strike::Type::Absolute)
         strikeValue = strike.value;
     else
@@ -260,9 +260,13 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
                 expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
             optionBasket_.push_back(helper);
             helper->performCalculations();
-            expiryTimes.push_back(curve_->timeFromReference(helper->option()->exercise()->date(0)));
-            DLOG("Added FutureOptionHelper " << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " "
-                                             << volQuote->value() << " strike " << helper->strike() << " atm = " << helper->atm());
+            // Seasonality parameters are at time T (future expiry) and not T' (option expiry) 
+            expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
+            DLOG("Added FutureOptionHelper "
+                 << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " " << volQuote->value()
+                 << "futureExpiry " << QuantLib::io::iso_date(futureExpiryDate) << " strike " << helper->strike()
+                 << " atm = " << helper->atm() << " tau = " << helper->tau()
+                 << " marketPrice = " << helper->blackPrice(volQuote->value()));
             if (refCalDate != referenceCalibrationDates.end())
                 lastRefCalDate = *refCalDate;
         } else {
