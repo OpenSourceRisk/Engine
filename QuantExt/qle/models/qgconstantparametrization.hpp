@@ -63,6 +63,7 @@ template <class TS>
 QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currency& currency,
                                                          const QuantLib::Handle<TS>& termStructure,
                                                          const QuantLib::Matrix& sigma, const QuantLib::Array& kappa,
+                                                         const QuantLib::Real sigma1, const QuantLib::Real kappa1,
                                                          const QuantLib::Real eta, const QuantLib::Real omega,
                                                          const std::string& name)
     : QGParametrization<TS>(kappa.size(), sigma.rows(), currency, termStructure, name.empty() ? currency.code() : name),
@@ -74,16 +75,16 @@ QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currenc
                                                     << sigma.rows() << "x" << sigma.columns()
                                                     << ") not consistent with kappa (" << kappa.size() << ")");
 
-    for (Size i = 0; i < m_; ++i)
-        for (Size j = 0; j < n_; ++j)
+    for (Size i = 0; i < this->m_; ++i)
+        for (Size j = 0; j < this->n_; ++j)
             sigma_->setParam(sigmaIndex(i, j), sigma(i, j));
 
 
     for (Size i = 0; i < kappa.size(); ++i)
         kappa_->setParam(i, kappa[i]);
 
-    sigma_->setParam(sigmaIndex(n_,m_), sigma1);
-    kappa_->setParam(n_, kappa1);
+    sigma_->setParam(sigmaIndex(this->n_, this->m_), sigma1);
+    kappa_->setParam(this->n_, kappa1);
 
     eta_->setParam(0, eta);
     omega_->setParam(0, omega);

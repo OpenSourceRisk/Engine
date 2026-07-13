@@ -90,6 +90,7 @@ piecewiseoptionletcurve.cpp
 piecewiseoptionletstripper.cpp
 pricecurve.cpp
 pricetermstructureadapter.cpp
+qgmodel.cpp
 qle_calendars.cpp
 quadraticinterpolation.cpp
 quantohestonprocess.cpp
