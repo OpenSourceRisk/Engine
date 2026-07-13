@@ -36,6 +36,7 @@ void CommoditySchwartzNfFutureOptionEngine::calculate() const {
     
     Date expiry = arguments_.exercise->lastDate();
     Time T = param->priceCurve()->timeFromReference(expiry);
+    Time T_fut_expiry = param->priceCurve()->timeFromReference(arguments_.forwardDate);
     if (T <= 0.0) {
         // option is expired, we do not value any possibly non settled
         // flows, i.e. set the npv to zero in this case
@@ -45,7 +46,7 @@ void CommoditySchwartzNfFutureOptionEngine::calculate() const {
     Real forward = param->priceCurve()->price(arguments_.forwardDate);
 
     QuantLib::Matrix yT = param->y(T);
-    QuantLib::Array mT = param->M(T, T);                                            
+    QuantLib::Array mT = param->M(T, T_fut_expiry);                                            
     Real variance = QuantLib::DotProduct(mT, yT * mT);
     BlackCalculator black(payoff, forward, std::sqrt(variance), 1.0);
     results_.value = black.value();
