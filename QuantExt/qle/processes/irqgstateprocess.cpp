@@ -28,7 +28,7 @@ Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
     bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
 
-    Array result(parametrization_->n() + 1 + (ba ? parametrization_->n() : 0), 0.0);
+    Array result(parametrization_->n() + 1 + (ba ? 1 : 0), 0.0);
 
     Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
     Array drift_x = -parametrization_->kappa(t) * x;

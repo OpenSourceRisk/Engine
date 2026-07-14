@@ -86,7 +86,7 @@ QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array&
 QuantLib::Real QGModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
 
-    return x[parametrization_->n()] +
+    return std::exp(std::accumulate(std::next(x.begin(), n()), x.end(), 0.0)) +
            (discountCurve.empty() ? parametrization_->termStructure()->forwardRate(t, t, Compounding::Continuous)
                                   : discountCurve->forwardRate(t, t, Compounding::Continuous));
 }
@@ -162,8 +162,8 @@ Real QGModel::a(const Real t) const {
 Real QGModel::integral_a(const Real t) const {
     extendFunctions(t);
     Real sum = 0.0;
-    for (Size i = 0; i < a_.size() && abcGrid_[i + 1] < t + tiny; ++i) {
-        sum += a_[i] * (std::min(abcGrid_[i + 1], t) - abcGrid_[i]);
+    for (Size i = 1; i < a_.size() && abcGrid_[i - 1] < t - tiny; ++i) {
+        sum += 0.5 * (a_[i - 1] + a_[i]) * (std::min(abcGrid_[i], t) - abcGrid_[i - 1]);
     }
     return sum;
 }

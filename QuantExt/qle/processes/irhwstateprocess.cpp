@@ -38,7 +38,7 @@ Array IrHwStateProcess::drift(Time t, const Array& s) const {
     }
 
     bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
-    Array result(parametrization_->n() + 1 + (ba ? parametrization_->n() : 0), 0.0);
+    Array result(parametrization_->n() + (ba ? 1 : 0), 0.0);
 
     Array ones(parametrization_->n(), 1.0);
     Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
