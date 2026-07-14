@@ -188,11 +188,12 @@ Size QGModel::index(const Size i, const Size j) const {
 }
 
 std::tuple<Size, Size, Real> QGModel::getInterpolationWeights(const Real t) const {
-    auto l = std::lower_bound(abcGrid_.begin(), abcGrid_.end(), t);
-    if (l == abcGrid_.end() || l == std::next(abcGrid_.end(), -1))
-        return std::make_tuple(abcGrid_.size() - 1, abcGrid_.size() - 1, 1.0);
-    Size ind = std::distance(abcGrid_.begin(), l);
-    return std::make_tuple(ind, ind + 1, (abcGrid_[ind + 1] - t) / (abcGrid_[ind + 1] - abcGrid_[ind]));
+    Size ind = std::distance(abcGrid_.begin(), std::upper_bound(abcGrid_.begin(), abcGrid_.end(), t));
+    if (ind == abcGrid_.size())
+        return std::make_tuple(ind - 2, ind - 1, 0.0);
+    if (ind == 0)
+        return std::make_tuple(0, 1, 1.0);
+    return std::make_tuple(ind - 1, ind, (abcGrid_[ind] - t) / (abcGrid_[ind] - abcGrid_[ind - 1]));
 }
 
 Real QGModel::interpolate(const std::vector<std::vector<std::vector<Real>>>& v, const Real t, const Real T,
@@ -202,18 +203,19 @@ Real QGModel::interpolate(const std::vector<std::vector<std::vector<Real>>>& v, 
     auto [ind11, ind12, alpha1] = getInterpolationWeights(t);
     auto [ind21, ind22, alpha2] = getInterpolationWeights(T);
     return alpha1 * (alpha2 * v[ind21][ind11][index(i, j)] + (1.0 - alpha2) * v[ind22][ind11][index(i, j)]) +
-           (1.0 - alpha1) * (alpha2 * v[ind21][ind12][index(i, j)] + (1.0 - alpha2) * v[ind22][ind12][index(i, j)]);
+           (1.0 - alpha1) * (alpha2 * v[ind21][std::min(ind12,ind21)][index(i, j)] + (1.0 - alpha2) * v[ind22][ind12][index(i, j)]);
 }
 
 Real QGModel::interpolate(const std::vector<std::vector<Real>>& v, const Real t, const Real T) const {
     auto [ind11, ind12, alpha1] = getInterpolationWeights(t);
     auto [ind21, ind22, alpha2] = getInterpolationWeights(T);
     return alpha1 * (alpha2 * v[ind21][ind11] + (1.0 - alpha2) * v[ind22][ind11]) +
-           (1.0 - alpha1) * (alpha2 * v[ind21][ind12] + (1.0 - alpha2) * v[ind22][ind12]);
+           (1.0 - alpha1) * (alpha2 * v[ind21][std::min(ind12,ind21)] + (1.0 - alpha2) * v[ind22][ind12]);
 }
 
 Real QGModel::interpolate(const std::vector<Real>& v, const Real t) const {
     auto [ind1, ind2, alpha] = getInterpolationWeights(t);
+    QL_REQUIRE(v.size() > ind2, "inerpolate3(" << t << "): internal error: " << ind2);
     return alpha * v[ind1] + (1.0 - alpha) * v[ind2];
 }
 
@@ -228,6 +230,9 @@ void QGModel::extendFunctions(const Real T) const {
     if (abcGrid_.size() == originalSize)
         return;
 
+    // std::cout << "******************* extend function T = " << T << std::endl;
+    // std::cout << "extending from size " << originalSize << " to " << abcGrid_.size() << ", last time in grid is " << abcGrid_.back() << std::endl;
+
     // extend containers
 
     for (Size k = originalSize; k < abcGrid_.size(); ++k) {
@@ -236,15 +241,22 @@ void QGModel::extendFunctions(const Real T) const {
         A_.push_back(std::vector<Real>(k + 1, 0.0));
     }
 
+    // std::cout << "TIdx,T,Csize,Bsize,Asize" << std::endl;
+    // for(Size i=0;i<abcGrid_.size();++i) {
+    //     std::cout << i << "," << abcGrid_[i] << "," << C_[i].size() << "," << B_[i].size() << "," << A_[i].size() << std::endl;
+    // }
+
     a_.resize(abcGrid_.size());
 
     // loop over newly added T > 0 and populate C, B, A, a
 
     QuantLib::AdaptiveRungeKutta<Real> rungeKutta;
 
-    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; --l) {
+    for (Size l = abcGrid_.size() - 1; l >= originalSize; --l) {
 
         Real T = abcGrid_[l];
+
+        // std::cout << "determine C,B,A,a for T = " << T << std::endl;
 
         // integrate ODE for C, B
 
@@ -295,13 +307,23 @@ void QGModel::extendFunctions(const Real T) const {
             startValue = rungeKutta(odeFctBC, startValue, startTau, T - t);
             startTau = T - t;
             for (Size m = 0; m < numberOf2dIndices_; ++m) {
-                C_[k + 1][k][m] = startValue[m];
+                C_[l][k][m] = startValue[m];
             }
             for (Size m = 0; m < parametrization_->n() + 1; ++m) {
-                B_[k + 1][k][m] = startValue[numberOf2dIndices_ + m];
+                B_[l][k][m] = startValue[numberOf2dIndices_ + m];
             }
         }
+
+        // std::cout << "Tidx,T,tidx,t,m,C,B" << std::endl;
+        // for (Size k = 0; k <= l; ++k) {
+        //     for(Size m=0;m<numberOf2dIndices_;++m) {
+        //         std::cout << l << "," << abcGrid_[l] << "," << k << "," << abcGrid_[k] << "," << m << "," << C_[l][k][m]
+        //                   << "," << (m < parametrization_->n() + 1 ? B_[l][k][m] : 0.0) << std::endl;
+        //     }
+        // }
     }
+
+    // std:: cout << "determine a" << std::endl;
 
     // determine a from B, C
 
@@ -323,7 +345,7 @@ void QGModel::extendFunctions(const Real T) const {
                 }
                 sum += Sigma(a, a) * (C(tmid, T, a, a) + B(tmid, T, a) * B(tmid, T, a));
             }
-            intLambda += (abcGrid_[m + 1] - abcGrid_[m]) * sum;
+            intLambda += (t1 - t0) * sum;
         }
         Real average_a = 1 / (T - prev_T) * (intLambda - prevLambda);
         prevLambda = intLambda;
@@ -331,7 +353,15 @@ void QGModel::extendFunctions(const Real T) const {
         a_[l + 1] = a_[l] + (average_a - a_[l]) * 2.0;
     }
 
+    // std::cout << "tIdx,t,a" << std::endl;
+    // for(Size l=0;l<abcGrid_.size();++l) {
+    //     std::cout << l << "," << abcGrid_[l] << "," << a_[l] << std::endl;
+    // }
+
     // integrate ODE for A, using B, C, a
+
+    // std::cout << "determine A" << std::endl;
+    // std::cout << "TIdx,T,tIdx,t,a" << std::endl;
 
     for (Size l = abcGrid_.size() - 1; l > originalSize - 1; --l) {
 
@@ -365,9 +395,20 @@ void QGModel::extendFunctions(const Real T) const {
             Real t = abcGrid_[k];
             startValue = rungeKutta(odeFctA, startValue, startTau, T - t);
             startTau = T - t;
-            A_[k + 1][k] = startValue[0];
+            A_[l][k] = startValue[0];
         }
     }
+
+    // for(Size l = 0;l<abcGrid_.size();++l) {
+    //     for(Size k=0;k<=l;++k) {
+    //         std::cout << l << "," << abcGrid_[l] << "," << k << "," << abcGrid_[k] << "," << A_[l][k] << std::endl;
+    //     }
+    // }
+
+
+    // std::cout << "******************* extend function done." << std::endl;
+
+
 }
 
 } // namespace QuantExt

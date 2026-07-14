@@ -135,10 +135,14 @@ private:
 
     // discretization grid for functions A_, B_, C_ and a_
     mutable std::vector<Real> abcGrid_;
-    // C_{i,j}(t,T), B_i(t,T), A(t,T), i,j = 1, ..., n+1
+    // C_{i,j}(t,T), B_i(t,T), A(t,T), i,j = 1, ..., n + 1
+    // the vector indices correspond to T, t, index(i,j) (in this order)
+    // where T, t are taken from abcGrid_
     mutable std::vector<std::vector<std::vector<Real>>> C_;
     mutable std::vector<std::vector<std::vector<Real>>> B_;
+    // the vector indices correspond to T, t
     mutable std::vector<std::vector<Real>> A_;
+    // the vector index corresponds to t
     mutable std::vector<Real> a_;
 
     // helper for index()
