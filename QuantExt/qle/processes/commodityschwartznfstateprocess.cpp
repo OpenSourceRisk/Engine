@@ -59,9 +59,9 @@ Matrix CommoditySchwartzNfStateProcess::diffusion(Time t, const Array& s) const 
             for (Size j = 0; j < res.columns(); ++j) {
                 res(i, j) = driftFreeState ? 
                     // see (2.5) for the diffusion part
-                    parametrization_->g(t)(i, j) :
+                    parametrization_->g(t)(j, i) :
                     // see (2.21) for the diffusion part
-                    parametrization_->sigma_x(t)(i, j);
+                    parametrization_->sigma_x(t)(j, i);
             }
         }
         // note: the rest of the diffusion rows (if present for the aux state) is zero
