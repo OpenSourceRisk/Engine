@@ -56,8 +56,19 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
         }
     }
 
-    abcGrid_.push_back(0.0);
+    initabc();
 
+}
+
+void QGModel::initabc() const {
+
+    abcGrid_.clear();
+    a_.clear();
+    C_.clear();
+    B_.clear();
+    a_.clear();
+
+    abcGrid_.push_back(0.0);
     a_.push_back(0.0);
     C_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(numberOf2dIndices_, 0.0)));
     B_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(parametrization_->n() + 1, 0.0)));
@@ -98,6 +109,7 @@ Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
 void QGModel::update() {
     parametrization_->update();
     notifyObservers();
+    initabc();
 }
 
 void QGModel::generateArguments() { update(); }

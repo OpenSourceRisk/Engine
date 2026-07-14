@@ -123,6 +123,8 @@ private:
 
     std::tuple<Size, Size, Real> getInterpolationWeights(const Real t) const;
 
+    void initabc() const;
+
     QuantLib::ext::shared_ptr<IrQGParametrization> parametrization_;
     Measure measure_;
     Discretization discretization_;
