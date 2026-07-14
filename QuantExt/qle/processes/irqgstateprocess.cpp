@@ -56,7 +56,7 @@ Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
         }
     }
 
-    result(parametrization_->n(), parametrization_->n()) = sigma(parametrization_->m(), parametrization_->n());
+    result(parametrization_->n(), parametrization_->m()) = sigma(parametrization_->m(), parametrization_->n());
 
     // note: the rest of the diffusion rows (if present for the aux state) is zero
 
