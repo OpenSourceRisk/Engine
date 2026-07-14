@@ -161,6 +161,8 @@ namespace QuantExt {
         results_.additionalResults["riskFreeDiscount"] = riskFreeDiscountForFwdEstimation;
         results_.additionalResults["forward"] = forwardPrice;
         results_.additionalResults["strike"] = payoff->strike();
+        results_.additionalResults["volatilityProcess"] = process_->blackVolatility();
+        results_.additionalResults["variance"] = variance;
         results_.additionalResults["volatility"] = std::sqrt(variance / tte);
         results_.additionalResults["timeToExpiry"] = tte;
         results_.additionalResults["discountFactor"] = df;

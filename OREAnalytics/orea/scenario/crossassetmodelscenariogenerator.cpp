@@ -293,9 +293,9 @@ void CrossAssetModelScenarioGenerator::init() {
             Size n_ten = 0;
             if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
                 n_ten = periods->size();
-            } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_.back())) {
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_.back())) {
                 n_ten = contPillars->size();
-                comExpiryCalculators_.insert({j, CommodityFutureExpiryCalculator(name)});
+                comExpiryCalculators_.insert({j, commodityFutureExpiryCalculatorFromConvention(name)});
             }
             for (Size k = 0; k < n_ten; k++) {
                 sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
@@ -734,8 +734,8 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                 std::vector<Period> tenors;
                 if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
                     tenors = *periods;
-                } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_[j])) {
-                    tenors = commodityCurveExpiriesToPeriod(*contPillars, dates_[i], comExpiryCalculators_.at(j));
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
                 }
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];
@@ -752,8 +752,8 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                 std::vector<Period> tenors;
                 if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
                     tenors = *periods;
-                } else if (auto contPillars = std::get_if<std::vector<int>>(&ten_com_[j])) {
-                    tenors = commodityCurveExpiriesToPeriod(*contPillars, dates_[i], comExpiryCalculators_.at(j));
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
                 }
                 for (Size k = 0; k < tenors.size(); k++) {
                     Date d = dates_[i] + tenors[k];

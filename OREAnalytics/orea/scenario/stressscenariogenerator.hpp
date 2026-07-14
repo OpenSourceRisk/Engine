@@ -109,7 +109,7 @@ private:
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
     bool useSpreadedTermStructures_ = true;
     std::set<RiskFactorKey> missingBaseScenarioKeys_;
-    std::map<std::string, CommodityFutureExpiryCalculator> commodityFutureExpiryCalculators_;
+    std::map<std::string, QuantLib::ext::shared_ptr<CommodityFutureExpiryCalculator>> commodityFutureExpiryCalculators_;
 };
 } // namespace analytics
 } // namespace ore

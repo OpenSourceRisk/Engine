@@ -81,11 +81,10 @@ public:
         expiries corresponding to the continuation indices relative to the (moving) reference date and are
         recomputed on update using the given future expiry calculator.
     */
-    InterpolatedPriceCurve(const std::vector<int>& continuationIndices,
-                           const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
+    InterpolatedPriceCurve(const std::vector<QuantLib::Natural>& continuationIndices,
+                           const QuantLib::ext::shared_ptr<CommodityFutureExpiryCalculator>& expiryCalculator,
                            const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
                            const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
-                           const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings = {},
                            const Interpolator& interpolator = Interpolator());
     //@}
 
@@ -137,14 +136,11 @@ private:
     const QuantLib::Currency currency_;
     std::vector<QuantLib::Handle<QuantLib::Quote> > quotes_;
     std::vector<QuantLib::Period> tenors_;
-    std::vector<int> continuationIndices_;
-    std::map<QuantLib::Natural, QuantLib::Natural> continuationMappings_;
-    QuantLib::ext::shared_ptr<FutureExpiryCalculator> futureExpiryCalc_;
+    std::vector<QuantLib::Natural> continuationIndices_;
+    QuantLib::ext::shared_ptr<CommodityFutureExpiryCalculator> futureExpiryCalc_;
     std::vector<QuantLib::Handle<PriceTermStructure>> bases_;
     std::vector<double> multiplier_;
     std::vector<std::vector<QuantLib::Real>> basesOffset_;
-    
-    mutable std::map<QuantLib::Date, std::map<int, QuantLib::Date>> expiryCache_;
 
     void initialise();
     void populateDatesFromTenors() const;
@@ -185,23 +181,21 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
     // Observe the quotes
     for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
-        registerWith(quotes[i]);
+        registerWith(quotes_[i]);
     }
 }
 
 template <class Interpolator>
 InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
-    const std::vector<int>& continuationIndices,
-    const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expiryCalculator,
-    const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes, const QuantLib::DayCounter& dc,
-    const QuantLib::Currency& currency, const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,
-    const Interpolator& interpolator)
+    const std::vector<QuantLib::Natural>& continuationIndices,
+    const QuantLib::ext::shared_ptr<CommodityFutureExpiryCalculator>& expiryCalculator,
+    const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes, const QuantLib::DayCounter& dc,
+    const QuantLib::Currency& currency, const Interpolator& interpolator)
     : PriceTermStructure(0, QuantLib::NullCalendar(), dc),
       QuantLib::InterpolatedCurve<Interpolator>(std::vector<QuantLib::Time>(continuationIndices.size()),
                                                 std::vector<QuantLib::Real>(quotes.size()), interpolator),
       dates_(continuationIndices.size()), currency_(currency), quotes_(quotes),
-      continuationIndices_(continuationIndices), continuationMappings_(continuationMappings),
-      futureExpiryCalc_(expiryCalculator) {
+      continuationIndices_(continuationIndices), futureExpiryCalc_(expiryCalculator) {
 
     QL_REQUIRE(boost::algorithm::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
                "Continuation indices must be sorted");
@@ -212,7 +206,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
     // Observe the quotes
     for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
-        registerWith(quotes[i]);
+        registerWith(quotes_[i]);
     }
 }
 
@@ -248,7 +242,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
     // Observe the quotes
     for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
-        registerWith(quotes[i]);
+        registerWith(quotes_[i]);
     }
 }
 
@@ -340,26 +334,8 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populat
 
 template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populateDatesFromExpiries() const {
     QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
+    dates_ = futureExpiryCalc_->expiriesFromContinuationIndices(asof, continuationIndices_, false);
     for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
-        QuantLib::Date expiry;
-        auto it = expiryCache_.find(asof);
-        if (it != expiryCache_.end()) {
-            auto it2 = it->second.find(continuationIndices_[i]);
-            if (it2 != it->second.end()) {
-                expiry = it2->second;
-                dates_[i] = expiry;
-                this->times_[i] = timeFromReference(dates_[i]);
-                continue;
-            }
-            expiry = QuantExt::getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
-            it->second.insert({continuationIndices_[i], expiry});
-            dates_[i] = expiry;
-            this->times_[i] = timeFromReference(dates_[i]);
-            continue;
-        }
-        expiry = QuantExt::getFutureExpiry(asof, continuationIndices_[i], futureExpiryCalc_, continuationMappings_);
-        expiryCache_[asof].insert({continuationIndices_[i], expiry});
-        dates_[i] = expiry;
         this->times_[i] = timeFromReference(dates_[i]);
     }
 }

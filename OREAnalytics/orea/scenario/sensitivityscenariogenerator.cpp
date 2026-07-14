@@ -2250,9 +2250,9 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
             auto tenors = simMarketData_->commodityCurveTenors(name);
             if (auto periods = std::get_if<vector<Period>>(&tenors)) {
                 simMarketTenors = *periods;
-            } else if (auto futureExpiries = std::get_if<std::vector<int>>(&tenors)){
-                CommodityFutureExpiryCalculator calc(name);
-                simMarketTenors = calc.periods(*futureExpiries, asof);
+            } else if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&tenors)){
+                auto expCalc = commodityFutureExpiryCalculatorFromConvention(name);
+                simMarketTenors = expCalc->tenorsFromContinuationIndices(asof, *continuationIndices, false);
             }
 
         } catch (const std::exception& e) {

@@ -419,7 +419,7 @@ public:
     void setCommodityNames(vector<string> names);
     void setCommodityCurves(vector<string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
-    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<int>& expiries);
+    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Natural>& expiries);
 
     // Commodity volatility data setters
     void setCommodityVolSimulate(bool simulate);

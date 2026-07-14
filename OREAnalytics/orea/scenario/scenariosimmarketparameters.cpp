@@ -449,7 +449,7 @@ void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodit
 }
 
 void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName,
-                                                          const std::vector<int>& expiries) {
+                                                          const std::vector<QuantLib::Natural>& expiries) {
     commodityCurveTenors_[commodityName] = expiries;
 }
 
@@ -1546,16 +1546,18 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             namesCheck.erase(name);
             defaultProvided = name == "";
         }
-        // Either tenors or continuation pillars for the same name, if continuation pillars as default, we require to
-        // have a convention for each commodity name
         vector<XMLNode*> futureExpiryIndexNodes = XMLUtils::getChildrenNodes(nodeChild, "FutureContinuationIndices");
         for (XMLNode* expiryIndexNode : futureExpiryIndexNodes) {
             // If there is no "name" attribute, getAttribute returns "" which is what we want in any case
             string name = XMLUtils::getAttribute(expiryIndexNode, "name");
-            std::vector<int> expiryIndex;
+            std::vector<QuantLib::Natural> expiryIndex;
             string strIndicesList = XMLUtils::getNodeValue(expiryIndexNode);
             if (!strIndicesList.empty()) {
-                expiryIndex = parseListOfValues<int>(strIndicesList, &parseInteger);
+                auto continuationIndices = parseListOfValues<int>(strIndicesList, &parseInteger);
+                for(const auto& index : continuationIndices) {
+                    QL_REQUIRE(index >= 0, "Commodity future continuation index must be non-negative");
+                    expiryIndex.push_back(static_cast<QuantLib::Natural>(index));
+                }
             }
             // get conventions
             QL_REQUIRE(commodityCurveTenors_.insert({name, expiryIndex}).second,
@@ -2036,7 +2038,7 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
                 XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
                 XMLUtils::addAttribute(doc, tenorsNode, "name", name);
                 XMLUtils::appendNode(commodityPriceNode, tenorsNode);
-            } else if (auto expiries = std::get_if<vector<int>>(&tenors)) {
+            } else if (auto expiries = std::get_if<vector<QuantLib::Natural>>(&tenors)) {
                 nodeValue = join(*expiries | transformed([](const auto& i) { return to_string(i); }), ",");
                 XMLNode* tenorsNode = doc.allocNode("FutureContinuationIndices", nodeValue);
                 XMLUtils::addAttribute(doc, tenorsNode, "name", name);

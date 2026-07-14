@@ -30,31 +30,17 @@ using QuantLib::Period;
 namespace ore {
 namespace analytics {
 
-CommodityFutureExpiryCalculator::CommodityFutureExpiryCalculator(
-    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> convention)
-    : convention_(convention) {
-    QL_REQUIRE(convention_ != nullptr, "CommodityFutureExpiryCalculator   : convention must not be null");
-    expCalc_ = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention_);
+QuantLib::ext::shared_ptr<QuantExt::CommodityFutureExpiryCalculator>
+commodityFutureExpiryCalculatorFromConvention(const std::string& name) {
+    auto [found, conv] =
+        InstrumentConventions::instance().conventions()->get(name, ore::data::Convention::Type::CommodityFuture);
+    QL_REQUIRE(found, "CommodityFutureExpiryCalculator: no convention found for commodity " << name);
+    auto convention = QuantLib::ext::dynamic_pointer_cast<ore::data::CommodityFutureConvention>(conv);
+    auto expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention);
+    return QuantLib::ext::make_shared<QuantExt::CommodityFutureExpiryCalculator>(
+        expCalc, convention->futureContinuationMappings(), convention->optionContinuationMappings(),
+        convention->calendar(), 0);
 }
 
-CommodityFutureExpiryCalculator::CommodityFutureExpiryCalculator(const std::string& commodityName) {
-    auto [found, conv] = InstrumentConventions::instance().conventions()->get(
-        commodityName, ore::data::Convention::Type::CommodityFuture);
-    QL_REQUIRE(found, "CommodityFutureExpiryCalculator: no convention found for commodity " << commodityName);
-    convention_ = QuantLib::ext::dynamic_pointer_cast<ore::data::CommodityFutureConvention>(conv);
-    expCalc_ = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention_);
-}
-
-std::vector<QuantLib::Period> commodityCurveExpiriesToPeriod(const CommodityScenarioCurvePillars& expiries,
-                                                             const QuantLib::Date& referenceDate,
-                                                             CommodityFutureExpiryCalculator& expiryCalculator) {
-    if (auto p = std::get_if<std::vector<Period>>(&expiries)) {
-        return *p;
-    } else if (auto f = std::get_if<std::vector<int>>(&expiries)) {
-        return expiryCalculator.periods(*f, referenceDate);
-    } else {
-        QL_FAIL("commodityCurveExpiriesToPeriod: unexpected variant type");
-    }
-}
 } // namespace analytics
 } // namespace ore

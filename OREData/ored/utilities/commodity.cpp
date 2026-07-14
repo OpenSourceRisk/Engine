@@ -24,11 +24,11 @@ using namespace QuantLib;
 namespace ore {
 namespace data {
 
-Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<Expiry>& expiry,
-                              const Calendar& calendar,
-                              const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
-                              const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-                              Natural rollDays, bool optionExpiry) {
+Date commodityFutureExpiryFromExpiry(const Date& asof, const QuantLib::ext::shared_ptr<Expiry>& expiry,
+                                     const Calendar& calendar,
+                                     const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
+                                     const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
+                                     Natural rollDays, bool optionExpiry) {
 
     Date result;
 
@@ -39,30 +39,31 @@ Date getCommodityOptionExpiry(const Date& asof, const QuantLib::ext::shared_ptr<
         result = calendar.adjust(asof + expiryPeriod->expiryPeriod());
     } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<FutureContinuationExpiry>(expiry)) {
 
-        QL_REQUIRE(expCalc, "getCommodityOptionExpiry: need a future expiry calculator for continuation quotes.");
-        QL_REQUIRE(convention, "getCommodityOptionExpiry: need a future convention for continuation quotes.");
+        QL_REQUIRE(expCalc,
+                   "commodityFutureExpiryFromExpiry: need a future expiry calculator for continuation quotes.");
+        QL_REQUIRE(convention, "commodityFutureExpiryFromExpiry: need a future convention for continuation quotes.");
         DLOG("Future option continuation expiry is " << *fcExpiry);
-
-        result = QuantExt::getFutureExpiry(asof, fcExpiry->expiryIndex(), expCalc,
-                                           optionExpiry ? convention->optionContinuationMappings()
-                                                        : convention->futureContinuationMappings(),
-                                           calendar, rollDays, optionExpiry);
+        result = QuantExt::commodityFutureExpiryFromContinuationIndex(
+            asof, fcExpiry->expiryIndex(), expCalc,
+            optionExpiry ? convention->optionContinuationMappings() : convention->futureContinuationMappings(),
+            calendar, rollDays, optionExpiry);
 
         DLOG("Expiry date corresponding to continuation expiry, " << *fcExpiry << ", is " << io::iso_date(result)
                                                                   << ".");
 
     } else {
-        QL_FAIL("getCommodityOptionExpiry: cannot determine expiry type.");
+        QL_FAIL("commodityFutureExpiryFromExpiry: cannot determine expiry type.");
     }
 
     return result;
 }
 
-Date getCommodityOptionExpiry(const Date& asof, const std::string& strExpiry, const Calendar& calendar,
-                              const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
-                              const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
-                              Natural rollDays, bool optionExpiry) {
-    return getCommodityOptionExpiry(asof, parseExpiry(strExpiry), calendar, expCalc, convention, rollDays, optionExpiry);
+Date commodityFutureExpiryFromExpiryString(const Date& asof, const std::string& strExpiry, const Calendar& calendar,
+                                           const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& expCalc,
+                                           const QuantLib::ext::shared_ptr<CommodityFutureConvention>& convention,
+                                           Natural rollDays, bool optionExpiry) {
+    return commodityFutureExpiryFromExpiry(asof, parseExpiry(strExpiry), calendar, expCalc, convention, rollDays,
+                                           optionExpiry);
 }
 
 } // namespace data

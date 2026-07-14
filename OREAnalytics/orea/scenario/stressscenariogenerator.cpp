@@ -260,15 +260,15 @@ void StressScenarioGenerator::addCommodityCurveShifts(StressTestScenarioData::St
         std::vector<Period> simMarketTenors;
         if (auto simTenors = std::get_if<std::vector<Period>>(&simMarketData_->commodityCurveTenors(commodity))) {
             simMarketTenors = *simTenors;
-        } else if (auto futureExpiries =
-                       std::get_if<std::vector<int>>(&simMarketData_->commodityCurveTenors(commodity))) {
+        } else if (auto continuationIndices =
+                       std::get_if<std::vector<QuantLib::Natural>>(&simMarketData_->commodityCurveTenors(commodity))) {
             auto it = commodityFutureExpiryCalculators_.find(commodity);
             if (it == commodityFutureExpiryCalculators_.end()) {
-                auto [newIt, inserted] =
-                    commodityFutureExpiryCalculators_.insert({commodity, CommodityFutureExpiryCalculator(commodity)});
+                auto [newIt, inserted] = commodityFutureExpiryCalculators_.insert(
+                    {commodity, commodityFutureExpiryCalculatorFromConvention(commodity)});
                 it = newIt;
             }
-            simMarketTenors = it->second.periods(*futureExpiries, asof);
+            simMarketTenors = it->second->tenorsFromContinuationIndices(asof, *continuationIndices, false);
         }
 
         Size n_ten = simMarketTenors.size();

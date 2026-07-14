@@ -179,7 +179,7 @@ Date CommoditySchwartz2fAndersenModelBuilder::optionExpiry(const Size j) const {
         commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
         expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
     }
-    return getCommodityOptionExpiry(
+    return commodityFutureExpiryFromExpiryString(
             today, data_->optionExpiries()[j],
             commFutureConv != nullptr ? commFutureConv->calendar() : QuantLib::NullCalendar(), expCalc, commFutureConv, 0);
 }

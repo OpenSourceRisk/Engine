@@ -36,7 +36,7 @@ namespace ore {
 namespace data {
 
 //! Resolve an commodity option expiry to an explicit QuantLib::Date.
-QuantLib::Date getCommodityOptionExpiry(
+QuantLib::Date commodityFutureExpiryFromExpiry(
     const QuantLib::Date& asof,
     const QuantLib::ext::shared_ptr<Expiry>& expiry,
     const QuantLib::Calendar& calendar,
@@ -46,7 +46,7 @@ QuantLib::Date getCommodityOptionExpiry(
     bool optionExpiry = true);
 
 //! Parses strExpiry into an Expiry and convert to an explicit QuantLib::Date.
-QuantLib::Date getCommodityOptionExpiry(
+QuantLib::Date commodityFutureExpiryFromExpiryString(
     const QuantLib::Date& asof,
     const std::string& strExpiry,
     const QuantLib::Calendar& calendar,
