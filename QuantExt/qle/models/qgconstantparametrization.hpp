@@ -113,7 +113,7 @@ template <class TS> QuantLib::Matrix QGConstantParametrization<TS>::sigma(const 
 }
 
 template <class TS> QuantLib::Array QGConstantParametrization<TS>::kappa(const QuantLib::Time t) const {
-    Array res(this->n_);
+    Array res(this->n_ + 1);
     for (Size i = 0; i < this->n_; ++i)
         res[i] = kappaComp(i);
     return res;

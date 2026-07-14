@@ -30,15 +30,17 @@ Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
     Array result(parametrization_->n() + 1 + (ba ? 1 : 0), 0.0);
 
-    Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
+    Array x(s.begin(), std::next(s.begin(), parametrization_->n() + 1));
     Array drift_x = -parametrization_->kappa(t) * x;
 
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
 
     if (ba) {
-        result[parametrization_->n()] = std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()), 0.0) +
-                                        DotProduct(s, parametrization_->gamma(t) * s);
+        result[parametrization_->n() + 1] =
+            std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()), 0.0) +
+            DotProduct(x, parametrization_->gamma(t) * x);
     }
+
     return result;
 }
 
