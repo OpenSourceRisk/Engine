@@ -1,6 +1,6 @@
 <Simulation>
   <Parameters>
-    <Grid>50,1W</Grid>
+    <Grid>250,1D</Grid>
     <Discretization>Euler</Discretization>
     <Calendar>EUR,USD</Calendar>
     <Sequence>SobolBrownianBridge</Sequence>
