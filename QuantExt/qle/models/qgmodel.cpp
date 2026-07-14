@@ -49,6 +49,7 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
     std::iota(indexOffset_.begin(), indexOffset_.end(), 0);
 
     numberOf2dIndices_ = (parametrization_->n() + 1) * (parametrization_->n() + 2) / 2;
+    inverseIndices_.resize(numberOf2dIndices);
     Size counter = 0;
     for (Size i = 0; i < parametrization_->n() + 1; ++i) {
         for (Size j = 0; j <= i; ++j) {
@@ -97,7 +98,7 @@ QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array&
 QuantLib::Real QGModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
 
-    return std::exp(std::accumulate(std::next(x.begin(), n()), x.end(), 0.0)) +
+    return std::accumulate(x.begin(), std::next(x.begin(), n()), 0.0) + a(t) +
            (discountCurve.empty() ? parametrization_->termStructure()->forwardRate(t, t, Compounding::Continuous)
                                   : discountCurve->forwardRate(t, t, Compounding::Continuous));
 }
@@ -332,7 +333,7 @@ void QGModel::extendFunctions(const Real T) const {
 
     // integrate ODE for A, using B, C, a
 
-    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; ++l) {
+    for (Size l = abcGrid_.size() - 1; l > originalSize - 1; --l) {
 
         Real T = abcGrid_[l];
 
