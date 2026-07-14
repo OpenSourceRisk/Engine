@@ -47,7 +47,7 @@ Array IrHwStateProcess::drift(Time t, const Array& s) const {
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
 
     if (ba) {
-        result[parametrization_->n()] = std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()), 0.0);
+        result[parametrization_->n()] = std::accumulate(x.begin(), x.end(), 0.0);
     }
     return result;
 }
