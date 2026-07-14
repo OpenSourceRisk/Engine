@@ -49,7 +49,7 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
     std::iota(indexOffset_.begin(), indexOffset_.end(), 0);
 
     numberOf2dIndices_ = (parametrization_->n() + 1) * (parametrization_->n() + 2) / 2;
-    inverseIndices_.resize(numberOf2dIndices);
+    inverseIndices_.resize(numberOf2dIndices_);
     Size counter = 0;
     for (Size i = 0; i < parametrization_->n() + 1; ++i) {
         for (Size j = 0; j <= i; ++j) {
