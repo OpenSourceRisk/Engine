@@ -79,7 +79,6 @@ QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currenc
         for (Size j = 0; j < this->n_; ++j)
             sigma_->setParam(sigmaIndex(i, j), sigma(i, j));
 
-
     for (Size i = 0; i < kappa.size(); ++i)
         kappa_->setParam(i, kappa[i]);
 
@@ -105,16 +104,16 @@ template <class TS> double QGConstantParametrization<TS>::kappaComp(const QuantL
 }
 
 template <class TS> QuantLib::Matrix QGConstantParametrization<TS>::sigma(const QuantLib::Time t) const {
-    Matrix res(this->m_+1, this->n_+1);
-    for (Size i = 0; i < this->m_+1; ++i)
-        for (Size j = 0; j < this->n_+1; ++j)
+    Matrix res(this->m_ + 1, this->n_ + 1);
+    for (Size i = 0; i < this->m_ + 1; ++i)
+        for (Size j = 0; j < this->n_ + 1; ++j)
             res(i, j) = sigmaComp(i, j);
     return res;
 }
 
 template <class TS> QuantLib::Array QGConstantParametrization<TS>::kappa(const QuantLib::Time t) const {
     Array res(this->n_ + 1);
-    for (Size i = 0; i < this->n_; ++i)
+    for (Size i = 0; i < this->n_ + 1; ++i)
         res[i] = kappaComp(i);
     return res;
 }
