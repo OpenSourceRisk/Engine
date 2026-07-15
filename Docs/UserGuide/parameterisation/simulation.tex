@@ -576,7 +576,7 @@ The following elements are common for model components:
 \begin{itemize}
 \item {\tt Currency: } Currency of denomination
 \item {\tt CalibrationType:} Choose between {\em BestFit},  {\em Bootstrap},  {\em FirstBestFitThanBootstrap}  and {\em None}.  The choice {\em None} will deactivate calibration as usual. {\em BestFit} will attempt to set the model parameter(s) such that the error in matching calibration instrument prices is minimised.  The option {\em Bootstrap} will iteratively attempt to calibrate the time dependent seasonality factor to the calibration instrument prices. The option {\em FirstBestFitThanBootstrap} will first attempt to fit the model parameters (kappa and sigma) as in {\em BestFit} option. Then, time dependent seasonality parameter is bootstrapped as in {\em Bootstrap} option.
-\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike, strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values). 
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike. Expiry entries can be tenors (e.g. {\tt 1Y}), explicit dates (e.g. {\tt 2027-06-15}) or continuation expiries (e.g. {\tt c1,c2}). Strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
 \item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.        
 \end{itemize}
 %
@@ -634,7 +634,8 @@ On the other hand, CommoditySchwartz2fAndersen model is parametrised with four c
           <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
         </Seasonality>
       <CalibrationOptions>
-           ...
+        <Expiries>c1,c2,c3,c4,c5,c10</Expiries>
+        <Strikes/>
       </CalibrationOptions>
       <DriftFreeState>false</DriftFreeState>
     </CommoditySchwartz>
@@ -664,7 +665,8 @@ On the other hand, CommoditySchwartz2fAndersen model is parametrised with four c
           <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
         </Seasonality>
       <CalibrationOptions>
-           ...
+        <Expiries>c1,c2,c3,c4,c5,c10</Expiries>
+        <Strikes/>
       </CalibrationOptions>
       <DriftFreeState>false</DriftFreeState>
     </CommoditySchwartz2fAndersen>
