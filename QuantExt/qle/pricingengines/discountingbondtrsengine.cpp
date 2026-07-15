@@ -182,9 +182,17 @@ void DiscountingBondTRSEngine::calculate() const {
 
     if (arguments_.additionalCashFlowLeg) {
 
-        QL_REQUIRE(arguments_.additionalCashflowLegPayer, "additional cashflow leg payer flag not set");
+        QL_REQUIRE(arguments_.additionalCashflowLegPayer, 
+                   "additional cashflow leg payer flag not set");
+        QL_REQUIRE(arguments_.additionalCashflowCurrencyDiscountCurve,
+                   "additionalCashflowCurrencyDiscountCurve optional not set");
+        QL_REQUIRE(!arguments_.additionalCashflowCurrencyDiscountCurve->empty(),
+                   "additionalCashflowCurrencyDiscountCurve is empty");
 
         const bool payer = *arguments_.additionalCashflowLegPayer;
+
+        Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
+            *arguments_.additionalCashflowCurrencyDiscountCurve;
 
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
 
@@ -193,14 +201,6 @@ void DiscountingBondTRSEngine::calculate() const {
                     continue;
 
                 Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
-
-                Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
-                    *arguments_.additionalCashflowCurrencyDiscountCurve;
-
-                QL_REQUIRE(
-                    !additionalCashflowCurrencyDiscountCurve.empty(),
-                    "DiscountingBondTRSEngine::calculate(): additionalCashflowCurrencyDiscountCurve is empty, but "
-                    "additional cashflows are present.");
 
                 Real discountFactor = additionalCashflowCurrencyDiscountCurve->discount(c->date());
 
