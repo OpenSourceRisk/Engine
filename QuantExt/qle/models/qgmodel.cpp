@@ -177,11 +177,11 @@ Real QGModel::a(const Real t) const {
 
 Real QGModel::integral_a(const Real t) const {
     extendFunctions(t);
-    Real sum = 0.0;
-    for (Size i = 1; i < a_.size() && abcGrid_[i - 1] < t - tiny; ++i) {
-        sum += 0.5 * (a_[i - 1] + a_[i]) * (std::min(abcGrid_[i], t) - abcGrid_[i - 1]);
-    }
-    return sum;
+    int ind = std::max(
+        0,
+        static_cast<int>(std::distance(abcGrid_.begin(), std::upper_bound(abcGrid_.begin(), abcGrid_.end(), t))) - 1);
+    int indp = std::min<int>(ind + 1, a_.size() - 1);
+    return int_a_[ind] + 0.5 * (a_[ind] + a_[indp]) * (t - abcGrid_[ind]);
 }
 
 Size QGModel::index(const Size i, const Size j) const {
@@ -333,12 +333,10 @@ void QGModel::extendFunctions(const Real T) const {
 
     // determine a from B, C
 
-    Real prevLambda = 0.0;
-    Real prev_T = 0.0;
-    for (Size l = 0; l < abcGrid_.size() - 1; ++l) {
-        Real T = abcGrid_[l + 1];
-        Real intLambda = 0.0;
-        for (Size m = 0; m <= l; ++m) {
+    for (Size l = originalSize; l < abcGrid_.size(); ++l) {
+        Real T0 = abcGrid_[l - 1];
+        Real T = abcGrid_[l];
+        for (Size m = 0; m < l; ++m) {
             Real t0 = abcGrid_[m];
             Real t1 = abcGrid_[m + 1];
             Real tmid = 0.5 * (t0 + t1);
@@ -351,12 +349,10 @@ void QGModel::extendFunctions(const Real T) const {
                 }
                 sum += Sigma(a, a) * (C(tmid, T, a, a) + B(tmid, T, a) * B(tmid, T, a));
             }
-            intLambda += (t1 - t0) * sum;
+            int_a_[l] += (t1 - t0) * sum;
         }
-        Real average_a = 1 / (T - prev_T) * (intLambda - prevLambda);
-        prevLambda = intLambda;
-        prev_T = T;
-        a_[l + 1] = a_[l] + (average_a - a_[l]) * 2.0;
+        Real average_a = 1 / (T - T0) * (int_a_[l] - int_a_[l - 1]);
+        a_[l] = a_[l - 1] + (average_a - a_[l - 1]) * 2.0;
     }
 
     // std::cout << "tIdx,t,a" << std::endl;
