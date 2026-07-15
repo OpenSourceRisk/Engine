@@ -266,7 +266,9 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     if (hasAdditionalCashflowData_) {
         QL_REQUIRE(additionalCashflowLegData_.currency() == bondData_.currency() ||
                        additionalCashflowLegData_.currency() == fundingLegData_.currency(),
-                       "additional cash flow currency is either bond currency or funding leg currency");
+                    "BondTRS: additional cash flow currency (" << additionalCashflowLegData_.currency() 
+                    << ") must be either bond currency (" << bondData_.currency() 
+                    << ") or funding leg currency (" << fundingLegData_.currency() << ")");
 
         Leg aCashFlowLeg =
             legBuilder->buildLeg(additionalCashflowLegData_, engineFactoryOverride, requiredFixings_, configuration);
