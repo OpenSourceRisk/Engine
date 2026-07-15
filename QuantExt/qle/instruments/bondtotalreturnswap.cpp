@@ -86,13 +86,11 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->fxIndex = fxIndex_;
     arguments->bondNotional = bondNotional_;
     arguments->fundingLeg = fundingLeg_;
-    arguments->additionalCashFlowLeg = additionalCashFlowLeg_;
     arguments->returnLeg = returnLeg_;
     arguments->payTotalReturnLeg = payTotalReturnLeg_;
     arguments->payBondCashFlowsImmediately = payBondCashFlowsImmediately_;
     arguments->fundingCurrency = fundingCurrency_;
     arguments->bondCurrency = bondCurrency_;
-    arguments->additionalCFCurrency = additionalCFCurrency_;
     arguments->payLagPeriod = payLagPeriod_;
     arguments->paymentCalendar = paymentCalendar_;
     arguments->valuationDates = valuationDates_;

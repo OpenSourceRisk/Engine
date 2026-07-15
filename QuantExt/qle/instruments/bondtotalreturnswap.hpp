@@ -39,7 +39,7 @@ struct additionalCashFlowInput {
     std::vector<Leg> additionalCashFlowLeg;
     Currency additionalCFCurrency = Currency();
     Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve;
-    bool additionalCashflowLegPayer;
+    bool additionalCashflowLegPayer = false;
     additionalCashFlowInput() = default;
 };
 //! Bond TRS class
