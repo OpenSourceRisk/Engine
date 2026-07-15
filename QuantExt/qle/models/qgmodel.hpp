@@ -101,16 +101,16 @@ public:
 
     ext::shared_ptr<IrModel> clone() const override;
 
-private:
+    // model internals, not directly needed, but useful for debugging / validation
     Matrix C(const Real t, const Real T) const;
     Array B(const Real t, const Real T) const;
-
-    Real C(const Real t, const Real T, const Size i, const Size j) const;
-    Real B(const Real t, const Real T, const Size i) const;
     Real A(const Real t, const Real T) const;
     Real a(const Real t) const;
-
     Real integral_a(const Real t) const;
+
+private:
+    Real C(const Real t, const Real T, const Size i, const Size j) const;
+    Real B(const Real t, const Real T, const Size i) const;
 
     Size index(const Size i, const Size j) const;
 
