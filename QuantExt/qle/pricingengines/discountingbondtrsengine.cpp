@@ -182,11 +182,11 @@ void DiscountingBondTRSEngine::calculate() const {
 
     if (arguments_.additionalCashFlowLeg) {
 
+        QL_REQUIRE(arguments_.additionalCashflowLegPayer, "additional cashflow leg payer flag not set");
+
+        const bool payer = *arguments_.additionalCashflowLegPayer;
+
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
-
-            QL_REQUIRE(arguments_.additionalCashflowLegPayer, "additional cashflow leg payer flag not set");
-
-            const bool payer = *arguments_.additionalCashflowLegPayer;
 
             for (auto const& c : l) {
                 if (c->hasOccurred(today))
