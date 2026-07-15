@@ -192,6 +192,8 @@ void DiscountingBondTRSEngine::calculate() const {
                 if (c->hasOccurred(today))
                     continue;
 
+                Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
+
                 Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
                     *arguments_.additionalCashflowCurrencyDiscountCurve;
 
@@ -200,16 +202,25 @@ void DiscountingBondTRSEngine::calculate() const {
                     "DiscountingBondTRSEngine::calculate(): additionalCashflowCurrencyDiscountCurve is empty, but "
                     "additional cashflows are present.");
 
-                Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
-
                 Real discountFactor = additionalCashflowCurrencyDiscountCurve->discount(c->date());
-                Real additionalCashflowLegNpv = signedAmount * discountFactor;
+
+                Real S = 1.0;
+
+                if (survivalWeightedFundingReturnCashflows_) {
+                    // the additional cashflow leg payments terminate when the underlying bond defaults
+                    S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
+                                                                  discountCurve_->timeFromReference(c->date()))
+                                                            : 1.0) *
+                        bondDefaultCurve->survivalProbability(c->date());
+                }
+                Real additionalCashflowLegNpv = signedAmount * discountFactor * S;
 
                 Real fxRate = 1.0;
 
                 // convert additional cashflow leg npv to funding currency if needed
                 if (ccyStr(*arguments_.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
                     QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
+
                     fxRate = arguments_.fxIndex->forecastFixing(0.0);
                 }
                
