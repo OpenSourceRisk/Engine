@@ -101,8 +101,10 @@ FxDigitalBarrierOptionScriptedEngineBuilder::build(const Trade* trade,
     auto terminalDigitalCondition =
         BarrierData(terminalType, {strike}, 0.0, {TradeBarrier(strike, "")}, "", std::optional<std::string>("1"));
 
-    // Use the post-flip quotation consistently for scripted payoff and barrier evaluation.
-    std::string indexName = "GENERIC-" + foreignCurrency + "-" + domesticCurrency;
+    // Use the trade-specified fixing index when supplied.
+    std::string indexName = fxDigitalBarrierOption->fxIndex().empty()
+                                ? "GENERIC-" + foreignCurrency + "-" + domesticCurrency
+                                : fxDigitalBarrierOption->fxIndex().substr(3);
     auto underlying = QuantLib::ext::make_shared<FXUnderlying>("FX", indexName, 1.0);
     ScheduleData monitoringDates(ScheduleRules(to_string(startDate), to_string(expiryDate), "1D",
                                                fxDigitalBarrierOption->calendar(), "Following", "Unadjusted", "Backward"));

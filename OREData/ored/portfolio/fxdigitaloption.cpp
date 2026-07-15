@@ -187,6 +187,7 @@ void FxDigitalOption::fromXML(XMLNode* node) {
     payoffAmount_ = XMLUtils::getChildValueAsDouble(fxNode, "PayoffAmount", true);
     foreignCurrency_ = XMLUtils::getChildValue(fxNode, "ForeignCurrency", true);
     domesticCurrency_ = XMLUtils::getChildValue(fxNode, "DomesticCurrency", true);
+    fxIndex_ = XMLUtils::getChildValue(fxNode, "FXIndex", false);
 }
 
 XMLNode* FxDigitalOption::toXML(XMLDocument& doc) const {
@@ -199,6 +200,8 @@ XMLNode* FxDigitalOption::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, fxNode, "PayoffAmount", payoffAmount_);
     XMLUtils::addChild(doc, fxNode, "ForeignCurrency", foreignCurrency_);
     XMLUtils::addChild(doc, fxNode, "DomesticCurrency", domesticCurrency_);
+    if (!fxIndex_.empty())
+        XMLUtils::addChild(doc, fxNode, "FXIndex", fxIndex_);
 
     return node;
 }

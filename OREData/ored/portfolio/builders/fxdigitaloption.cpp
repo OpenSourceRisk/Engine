@@ -25,28 +25,6 @@
 namespace ore {
 namespace data {
 
-namespace {
-
-QuantLib::Date calculateOptionPaymentDate(const std::string&, const std::string&, const QuantLib::Date& expiryDate,
-                                          const QuantLib::ext::optional<OptionPaymentData>& opd) {
-    QuantLib::Date paymentDate = expiryDate;
-    if (opd) {
-        if (opd->rulesBased()) {
-            const QuantLib::Calendar& cal = opd->calendar();
-            QL_REQUIRE(cal != QuantLib::Calendar(), "Need a non-empty calendar for rules based payment date.");
-            paymentDate = cal.advance(expiryDate, opd->lag(), QuantLib::Days, opd->convention());
-        } else {
-            const std::vector<QuantLib::Date>& dates = opd->dates();
-            QL_REQUIRE(dates.size() == 1, "Need exactly one payment date for cash settled European option.");
-            paymentDate = dates[0];
-        }
-        QL_REQUIRE(paymentDate >= expiryDate, "Payment date must be greater than or equal to expiry date.");
-    }
-    return paymentDate;
-}
-
-} // namespace
-
 QuantLib::ext::shared_ptr<ore::data::Trade>
 FxDigitalOptionScriptedEngineBuilder::build(const Trade* trade,
                                             const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
@@ -75,17 +53,18 @@ FxDigitalOptionScriptedEngineBuilder::build(const Trade* trade,
                                             << domesticCurrency);
     }
 
-    std::string indexName = "GENERIC-" + foreignCurrency + "-" + domesticCurrency;
+    std::string indexName = fxDigitalOption->fxIndex().empty()
+                                ? "GENERIC-" + foreignCurrency + "-" + domesticCurrency
+                                : fxDigitalOption->fxIndex().substr(3);
     QuantLib::ext::shared_ptr<Underlying> underlying = QuantLib::ext::make_shared<FXUnderlying>("FX", indexName, 1.0);
 
     const std::string exerciseDate = optionData.exerciseDates().front();
     QuantLib::Date expiryDate = parseDate(exerciseDate);
-    QuantLib::Date paymentDate =
-        calculateOptionPaymentDate(fxDigitalOption->id(), fxDigitalOption->tradeType(), expiryDate, optionData.paymentData());
+    QuantLib::Date paymentDate = calculateOptionPaymentDate(expiryDate, optionData.paymentData());
 
     auto scriptedTrade = QuantLib::ext::make_shared<DoubleDigitalOption>(
         fxDigitalOption->envelope(), exerciseDate, to_string(paymentDate), to_string(fxDigitalOption->payoffAmount()),
-        to_string(strike), to_string(-QL_MAX_REAL), optionType == QuantLib::Option::Call ? "Call" : "Put", "Collar",
+        to_string(strike), to_string(QL_MIN_REAL), optionType == QuantLib::Option::Call ? "Call" : "Put", "Collar",
         optionData.longShort(), underlying, underlying, nullptr, nullptr, domesticCurrency, nullptr, "",
         to_string(QL_MAX_REAL));
 

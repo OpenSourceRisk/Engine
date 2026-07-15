@@ -22,12 +22,33 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ql/errors.hpp>
 #include <qle/instruments/rebatedexercise.hpp>
 
 using namespace QuantLib;
 
 namespace ore {
 namespace data {
+
+Date calculateOptionPaymentDate(const Date& expiryDate, const QuantLib::ext::optional<OptionPaymentData>& paymentData,
+                                bool allowMultiplePaymentDates) {
+    Date paymentDate = expiryDate;
+    if (paymentData) {
+        if (paymentData->rulesBased()) {
+            const Calendar& calendar = paymentData->calendar();
+            QL_REQUIRE(calendar != Calendar(), "Need a non-empty calendar for rules based payment date.");
+            paymentDate = calendar.advance(expiryDate, paymentData->lag(), Days, paymentData->convention());
+        } else {
+            const std::vector<Date>& dates = paymentData->dates();
+            QL_REQUIRE(!dates.empty(), "Need at least one payment date.");
+            QL_REQUIRE(allowMultiplePaymentDates || dates.size() == 1,
+                       "Need exactly one payment date for cash settled European option.");
+            paymentDate = dates.front();
+        }
+        QL_REQUIRE(paymentDate >= expiryDate, "Payment date must be greater than or equal to expiry date.");
+    }
+    return paymentDate;
+}
 
 void OptionData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "OptionData");

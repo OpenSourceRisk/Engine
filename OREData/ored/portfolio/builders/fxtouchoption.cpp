@@ -31,28 +31,6 @@
 namespace ore {
 namespace data {
 
-namespace {
-
-QuantLib::Date calculateOptionPaymentDate(const QuantLib::Date& expiryDate,
-                                          const QuantLib::ext::optional<OptionPaymentData>& opd) {
-    QuantLib::Date paymentDate = expiryDate;
-    if (opd) {
-        if (opd->rulesBased()) {
-            const QuantLib::Calendar& cal = opd->calendar();
-            QL_REQUIRE(cal != QuantLib::Calendar(), "Need a non-empty calendar for rules based payment date.");
-            paymentDate = cal.advance(expiryDate, opd->lag(), QuantLib::Days, opd->convention());
-        } else {
-            const std::vector<QuantLib::Date>& dates = opd->dates();
-            QL_REQUIRE(!dates.empty(), "Need at least one payment date.");
-            paymentDate = dates.front();
-        }
-        QL_REQUIRE(paymentDate >= expiryDate, "Payment date must be greater than or equal to expiry date.");
-    }
-    return paymentDate;
-}
-
-} // namespace
-
 QuantLib::ext::shared_ptr<ore::data::Trade>
 FxTouchOptionScriptedEngineBuilder::build(const Trade* trade,
                                           const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
@@ -94,7 +72,7 @@ FxTouchOptionScriptedEngineBuilder::build(const Trade* trade,
                           originalOptionData.cashSettlementFxIndex(), originalOptionData.cashSettlementFixingDate());
 
     QuantLib::Date expiryDate = parseDate(originalOptionData.exerciseDates().front());
-    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData());
+    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData(), true);
 
     const bool oneTouchPayAtHit = (barrierType == "DownAndIn" || barrierType == "UpAndIn") && !originalOptionData.payoffAtExpiry();
     QL_REQUIRE(!oneTouchPayAtHit,
