@@ -202,6 +202,8 @@ QuantLib::Date CommoditySchwartzModelBuilder::optionExpiry(const Size j) const {
         return QuantExt::futureExpiryFromContinuationIndex(today, fcExpiry->expiryIndex(), futureExpiryCalc_,
                                                            futureConvention_->optionContinuationMappings(),
                                                            futureConvention_->calendar(), rollDays, true);
+    } else {
+        QL_FAIL("Expiry type ExpiryPeriod, ExpiryDate or FutureContinuationExpiry expected");
     }
 }
 
