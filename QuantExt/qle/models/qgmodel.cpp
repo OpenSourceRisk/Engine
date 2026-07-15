@@ -85,16 +85,18 @@ QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
         return 1.0;
     QL_REQUIRE(T >= t && t >= 0.0, "T(" << T << ") >= t(" << t << ") >= 0 required in QGModel::discountBond");
 
+    Array s(x.begin(), std::next(x.begin(), parametrization_->n() + 1));
+
     return (discountCurve.empty()
                 ? parametrization_->termStructure()->discount(T) / parametrization_->termStructure()->discount(t)
                 : discountCurve->discount(T) / discountCurve->discount(t)) *
-           std::exp(DotProduct(x, C(t, T) * x) + DotProduct(B(t, T), x) + A(t, T));
+           std::exp(DotProduct(s, C(t, T) * s) + DotProduct(B(t, T), s) + A(t, T));
 }
 
 QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraire() supports BA measure only currently.");
-    return std::exp(x[parametrization_->n()] + integral_a(t)) /
+    return std::exp(x[parametrization_->n() + 1] + integral_a(t)) /
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
@@ -118,8 +120,8 @@ void QGModel::update() {
 
 void QGModel::generateArguments() { update(); }
 
-Size QGModel::n() const { return parametrization_->n(); }
-Size QGModel::m() const { return parametrization_->m(); }
+Size QGModel::n() const { return parametrization_->n() + 1; }
+Size QGModel::m() const { return parametrization_->m() + 1; }
 Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size QGModel::m_aux() const { return 0; }
 
@@ -344,9 +346,9 @@ void QGModel::extendFunctions(const Real T) const {
             Real sum = 0.0;
             for (Size a = 0; a < parametrization_->n() + 1; ++a) {
                 for (Size b = 0; b < a; ++b) {
-                    sum += 2.0 * Sigma(a, b) * (C(tmid, T, a, b) + B(tmid, T, a) * B(tmid, T, b));
+                    sum += 2.0 * Sigma(a, b) * (C(tmid, T, a, b) + 0.5 * B(tmid, T, a) * B(tmid, T, b));
                 }
-                sum += Sigma(a, a) * (C(tmid, T, a, a) + B(tmid, T, a) * B(tmid, T, a));
+                sum += Sigma(a, a) * (C(tmid, T, a, a) + 0.5 * B(tmid, T, a) * B(tmid, T, a));
             }
             int_a_[l] += (t1 - t0) * sum;
         }
@@ -380,9 +382,9 @@ void QGModel::extendFunctions(const Real T) const {
             Real sum = 0.0;
             for (Size a = 0; a < parametrization_->n() + 1; ++a) {
                 for (Size b = 0; b < a; ++b) {
-                    sum += 2.0 * Sigma(a, b) * (C(t, T, a, b) + B(t, T, a) * B(t, T, b));
+                    sum += 2.0 * Sigma(a, b) * (C(t, T, a, b) + 0.5 * B(t, T, a) * B(t, T, b));
                 }
-                sum += Sigma(a, a) * (C(t, T, a, a) + B(t, T, a) * B(t, T, a));
+                sum += Sigma(a, a) * (C(t, T, a, a) + 0.5 * B(t, T, a) * B(t, T, a));
             }
 
             result[0] = -a(t) + sum;
