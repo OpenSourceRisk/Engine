@@ -268,7 +268,7 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
             helper->performCalculations();
             // Need to use future expiry date for the seasonality time grid, as we look the seasonality factor up by
             // future expiry time and not option expiry time
-            expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate);
+            expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
             DLOG("Added FutureOptionHelper "
                  << data_->name() << " with expiry date " << QuantLib::io::iso_date(expiryDate) << " and future expiry date"
                  << QuantLib::io::iso_date(futureExpiryDate) << " at  strike " << helper->strike()
