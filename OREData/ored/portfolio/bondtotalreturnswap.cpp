@@ -409,6 +409,8 @@ void BondTRS::fromXML(XMLNode* node) {
     if (bondTRSAdditionalCashFlowNode) {
         hasAdditionalCashflowData_ = true;
         XMLNode* acfLegNode = XMLUtils::getChildNode(bondTRSAdditionalCashFlowNode, "LegData");
+
+        QL_REQUIRE(acfLegNode, "BondTRS: No LegData node in AdditionalCashflowData");
         additionalCashflowLegData_.fromXML(acfLegNode);
     }
 }
