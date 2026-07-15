@@ -20,8 +20,8 @@
 #include <orea/scenario/simplescenariofactory.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/osutils.hpp>
+#include <ored/utilities/parsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>
@@ -288,10 +288,16 @@ void CrossAssetModelScenarioGenerator::init() {
         for (Size j = 0; j < n_com_; j++) {
             std::string name = model_->com(j)->name();
             ten_com_.push_back(simMarketConfig_->commodityCurveTenors(name));
-            Size n_ten = ten_com_.back().size();
+            Size n_ten = 0;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
+                n_ten = periods->size();
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_.back())) {
+                n_ten = contPillars->size();
+                comExpiryCalculators_.insert({j, commodityFutureExpiryCalculatorFromConvention(name)});
+            }
             for (Size k = 0; k < n_ten; k++) {
-            sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
-            sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
+                sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
+                sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
             }
         }
     }
@@ -720,8 +726,14 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         for (Size j = 0; j < n_com_; j++) {
             comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
             comCurves_[j]->move(t, comState);
-            for (Size k = 0; k < ten_com_[j].size(); k++) {
-                Date d = dates_[i] + ten_com_[j][k];
+            std::vector<Period> tenors;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                tenors = *periods;
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+            }
+            for (Size k = 0; k < tenors.size(); k++) {
+                Date d = dates_[i] + tenors[k];
                 Time T = dc.yearFraction(dates_[i], d);
                 Real price = std::max(comCurves_[j]->price(T), 0.00001);
                 scenarios[i]->add(rfKeyCounter++, price);

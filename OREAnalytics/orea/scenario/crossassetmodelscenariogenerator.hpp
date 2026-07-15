@@ -44,6 +44,7 @@
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
 #include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/modelimpliedpricetermstructure.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 namespace ore {
 namespace analytics {
@@ -95,7 +96,10 @@ private:
     std::vector<QuantLib::ext::shared_ptr<QuantExt::CrossAssetModelImpliedEqVolTermStructure>> eqVols_;
     std::vector<QuantLib::ext::shared_ptr<QuantExt::CrossAssetModelImpliedSwaptionVolTermStructure>> swaptionVols_;
     std::vector<std::vector<std::vector<double>>> time_dsc_, time_idx_, time_yc_;
-    std::vector<std::vector<Period>> ten_efc_, ten_zinf_, ten_yinf_, ten_dfc_, ten_com_;
+    std::vector<std::vector<Period>> ten_efc_, ten_zinf_, ten_yinf_, ten_dfc_;
+    std::vector<CommodityScenarioCurvePillars> ten_com_;
+    // Save the expiry calculators, since those have a cache and we want to avoid to recalc the expiries for each path
+    std::map<Size, QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator>> comExpiryCalculators_;
     std::vector<bool> modelCcyRelevant_;
     Size n_ccy_, n_fx_, n_eq_, n_inf_, n_cr_, n_indices_, n_curves_, n_com_, n_crstates_, n_survivalweights_, n_states_;
 
