@@ -51,9 +51,58 @@ BOOST_FIXTURE_TEST_SUITE(QuantExtTestSuite, qle::test::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(QGnfTest)
 
-BOOST_AUTO_TEST_CASE(testConstantParamaetrization) {
+BOOST_AUTO_TEST_CASE(test1fConstantParametrization) {
 
-    BOOST_TEST_MESSAGE("testing QG constant parametrization ...");
+    BOOST_TEST_MESSAGE("testing 1d QG constant parametrization...");
+
+    Handle<YieldTermStructure> curve(ext::make_shared<FlatForward>(0, NullCalendar(), 0.02, Actual365Fixed()));
+
+    Matrix sigma{{0.0050}};
+    Array kappa{0.03};
+    Real sigma1{0.0050}; // stochvol state
+    Real kappa1{0.0};    // stochvol reversion
+    Real eta{0.0};       // zero volvol
+    Real omega{0.0};     // zero correlation rate / vol
+
+    auto qgParam =
+        ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, sigma1, kappa1, eta, omega);
+
+    QGModel qgModel(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler, true, 0.04, 1e-6);
+
+    BOOST_TEST_MESSAGE("testing P(0,T) market versus model...");
+
+    constexpr double tol = 1E-4;
+
+    Real T = 0.0;
+    Real T1 = 10.0;
+    while (T < T1+tol) {
+        BOOST_CHECK_CLOSE(curve->discount(T), qgModel.discountBond(0, T, Array(2, 0.0)), tol);
+        T += 0.001;
+    }
+
+    // auto qgProcess = qgModel.stateProcess();
+
+
+    // auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
+    // HwModel hwModel(hwParam);
+    // auto hwProcess = hwModel.stateProcess();
+
+    // Size n = 10;
+    // Size seed = 121;
+    // Time T = 5.0;
+    // Size steps = static_cast<Size>(T * 24.0);
+    // TimeGrid grid(T, steps);
+
+    // auto pgQg = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, qgProcess, grid, seed);
+    // auto pgHw = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, hwProcess, grid, seed);
+
+    // for(Size i = 0; i< n; ++i) {
+    //     auto p = pgQg->next().value;
+    //     auto q = pgHw->next().value;
+    //     for(Size j=0;j<grid.size();++j) {
+    //         std::cout << i << "," << j << "," << grid[j] << "," << p[0][j] << "," << p[1][j] << "," << p[2][j] << "," << q[0][j] << "," << q[1][j] << std::endl;
+    //     }
+    // }
 
 }
 

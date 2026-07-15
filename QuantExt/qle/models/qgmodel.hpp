@@ -38,7 +38,7 @@ public:
     // tStepSize is used to discretize functions a, A, B, C entering discount bond calculation
     QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure = Measure::BA,
             const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true,
-            const Real tStepSize = 0.01, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHmin = 0.0);
+            const Real tStepSize = 0.04, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHmin = 0.0);
 
     // IrModel interface
 
