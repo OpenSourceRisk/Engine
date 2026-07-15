@@ -36,11 +36,13 @@ using namespace QuantLib;
  */
 class IrQGStateProcess : public StochasticProcess {
 public:
-    IrQGStateProcess(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const IrModel::Measure measure,
+    IrQGStateProcess(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization,
+                     const IrModel::Measure measure,
                      const QGModel::Discretization discretization = QGModel::Discretization::Euler,
                      const bool evaluateBankAccount = true)
-        : StochasticProcess(discretization == QGModel::Discretization::Euler ? QuantLib::ext::make_shared<EulerDiscretization>()
-                                                                             : nullptr),
+        : StochasticProcess(discretization == QGModel::Discretization::Euler
+                                ? QuantLib::ext::make_shared<EulerDiscretization>()
+                                : nullptr),
           parametrization_(parametrization), measure_(measure), discretization_(discretization),
           evaluateBankAccount_(evaluateBankAccount) {
         QL_REQUIRE(measure_ == IrModel::Measure::BA, "IrQGStateProcess only supports measure BA");

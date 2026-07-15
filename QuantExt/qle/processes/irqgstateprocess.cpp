@@ -28,7 +28,7 @@ Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
     bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
 
-    Array result(parametrization_->n() + 1 + (ba ? 1 : 0), 0.0);
+    Array result(size());
 
     Array x(s.begin(), std::next(s.begin(), parametrization_->n() + 1));
     Array drift_x = -parametrization_->kappa(t) * x;
@@ -52,13 +52,11 @@ Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
 
     auto sigma = parametrization_->sigma(t);
 
-    for (Size i = 0; i < result.rows(); ++i) {
-        for (Size j = 0; j < result.columns(); ++j) {
+    for (Size i = 0; i < parametrization_->n() + 1; ++i) {
+        for (Size j = 0; j < parametrization_->m() + 1; ++j) {
             result(i, j) = sigma(j, i);
         }
     }
-
-    result(parametrization_->n(), parametrization_->m()) = sigma(parametrization_->m(), parametrization_->n());
 
     // note: the rest of the diffusion rows (if present for the aux state) is zero
 
