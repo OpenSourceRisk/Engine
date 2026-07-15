@@ -194,6 +194,8 @@ void DiscountingBondTRSEngine::calculate() const {
         Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
             *arguments_.additionalCashflowCurrencyDiscountCurve;
 
+        int additionalCfLegNo = fundingLegNo; // additional cashflow leg is after the funding legs
+
         for (auto const& l : *arguments_.additionalCashFlowLeg) {
 
             for (auto const& c : l) {
@@ -231,7 +233,7 @@ void DiscountingBondTRSEngine::calculate() const {
                 cfResults.back().payDate = c->date();
                 cfResults.back().discountFactor = discountFactor;
                 cfResults.back().currency = ccyStr(*arguments_.additionalCFCurrency);
-                cfResults.back().legNumber = fundingLegNo;
+                cfResults.back().legNumber = additionalCfLegNo;
                 cfResults.back().type = "AdditionalCashFlow";
                 if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
                     cfResults.back().rate = cpn->rate();
@@ -246,7 +248,7 @@ void DiscountingBondTRSEngine::calculate() const {
                     cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
                 }
             }
-            ++fundingLegNo;
+            ++additionalCfLegNo;
         }
     }
 
