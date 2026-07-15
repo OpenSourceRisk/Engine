@@ -28,9 +28,11 @@ static constexpr double tiny = 1E-8;
 namespace QuantExt {
 
 QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure,
-                 const Discretization discretization, const bool evaluateBankAccount, const Real tStepSize)
+                 const Discretization discretization, const bool evaluateBankAccount, const Real tStepSize,
+                 const Real odeEps, Real odeH1, Real odeHmin)
     : parametrization_(parametrization), measure_(measure), discretization_(discretization),
-      evaluateBankAccount_(evaluateBankAccount), tStepSize_(tStepSize) {
+      evaluateBankAccount_(evaluateBankAccount), tStepSize_(tStepSize), odeEps_(odeEps), odeH1_(odeH1),
+      odeHmin_(odeHmin) {
 
     QL_REQUIRE(parametrization_ != nullptr, "QGModel: parametrization is null");
 
@@ -58,19 +60,20 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
     }
 
     initabc();
-
 }
 
 void QGModel::initabc() const {
 
     abcGrid_.clear();
     a_.clear();
+    int_a_.clear();
     C_.clear();
     B_.clear();
     a_.clear();
 
     abcGrid_.push_back(0.0);
     a_.push_back(0.0);
+    int_a_.push_back(0.0);
     C_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(numberOf2dIndices_, 0.0)));
     B_.push_back(std::vector<std::vector<Real>>(1, std::vector<Real>(parametrization_->n() + 1, 0.0)));
     A_.push_back(std::vector<Real>(1, 0.0));
@@ -247,10 +250,13 @@ void QGModel::extendFunctions(const Real T) const {
     // }
 
     a_.resize(abcGrid_.size());
+    int_a_.resize(abcGrid_.size(), 0.0);
 
     // loop over newly added T > 0 and populate C, B, A, a
 
-    QuantLib::AdaptiveRungeKutta<Real> rungeKutta;
+    // std::cout << "RUNGE KUTTA eps = " << odeEps_ << ", h1 = " << odeH1_ << " odeHMin = " << odeHmin_ << std::endl;
+
+    QuantLib::AdaptiveRungeKutta<Real> rungeKutta(odeEps_, odeH1_, odeHmin_);
 
     for (Size l = abcGrid_.size() - 1; l >= originalSize; --l) {
 

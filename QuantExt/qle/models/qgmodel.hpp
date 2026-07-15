@@ -38,7 +38,7 @@ public:
     // tStepSize is used to discretize functions a, A, B, C entering discount bond calculation
     QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure = Measure::BA,
             const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true,
-            const Real tStepSize = 0.01);
+            const Real tStepSize = 0.01, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHmin = 0.0);
 
     // IrModel interface
 
@@ -131,6 +131,9 @@ private:
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess_;
     bool evaluateBankAccount_;
     Real tStepSize_;
+    Real odeEps_;
+    Real odeH1_;
+    Real odeHmin_;
     QGCalibrationInfo calibrationInfo_;
 
     // discretization grid for functions A_, B_, C_ and a_
@@ -144,6 +147,7 @@ private:
     mutable std::vector<std::vector<Real>> A_;
     // the vector index corresponds to t
     mutable std::vector<Real> a_;
+    mutable std::vector<Real> int_a_;
 
     // helper for index()
     std::vector<Size> indexOffset_;
