@@ -39,16 +39,19 @@ FxDigitalOptionScriptedEngineBuilder::build(const Trade* trade,
     QL_REQUIRE(optionData.style() == "European", "Option Style unknown: " << optionData.style());
 
     QuantLib::Real strike = fxDigitalOption->strike();
+    QL_REQUIRE(strike > 0.0 && !QuantLib::close_enough(strike, 0.0), "Invalid strike " << strike);
     std::string foreignCurrency = fxDigitalOption->foreignCurrency();
     std::string domesticCurrency = fxDigitalOption->domesticCurrency();
     QuantLib::Option::Type optionType = parseOptionType(optionData.callPut());
 
     const std::string& payoffCurrency = fxDigitalOption->payoffCurrency();
-    if (payoffCurrency == foreignCurrency) {
+    if (payoffCurrency.empty() || payoffCurrency == domesticCurrency) {
+        // An omitted payoff currency defaults to the domestic currency.
+    } else if (payoffCurrency == foreignCurrency) {
         strike = 1.0 / strike;
         std::swap(foreignCurrency, domesticCurrency);
         optionType = optionType == QuantLib::Option::Call ? QuantLib::Option::Put : QuantLib::Option::Call;
-    } else if (!payoffCurrency.empty() && payoffCurrency != domesticCurrency) {
+    } else {
         QL_FAIL("Invalid Payoff currency (" << payoffCurrency << ") for FxDigitalOption " << foreignCurrency
                                             << domesticCurrency);
     }
@@ -60,7 +63,8 @@ FxDigitalOptionScriptedEngineBuilder::build(const Trade* trade,
 
     const std::string exerciseDate = optionData.exerciseDates().front();
     QuantLib::Date expiryDate = parseDate(exerciseDate);
-    QuantLib::Date paymentDate = calculateOptionPaymentDate(expiryDate, optionData.paymentData());
+    QuantLib::Date paymentDate =
+        calculateOptionPaymentDate(expiryDate, optionData.paymentData(), fxDigitalOption->id(), fxDigitalOption->tradeType());
 
     auto scriptedTrade = QuantLib::ext::make_shared<DoubleDigitalOption>(
         fxDigitalOption->envelope(), exerciseDate, to_string(paymentDate), to_string(fxDigitalOption->payoffAmount()),

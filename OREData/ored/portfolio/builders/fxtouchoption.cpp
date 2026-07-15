@@ -72,7 +72,8 @@ FxTouchOptionScriptedEngineBuilder::build(const Trade* trade,
                           originalOptionData.cashSettlementFxIndex(), originalOptionData.cashSettlementFixingDate());
 
     QuantLib::Date expiryDate = parseDate(originalOptionData.exerciseDates().front());
-    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData(), true);
+    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData(),
+                                                                fxTouchOption->id(), fxTouchOption->tradeType());
 
     const bool oneTouchPayAtHit = (barrierType == "DownAndIn" || barrierType == "UpAndIn") && !originalOptionData.payoffAtExpiry();
     QL_REQUIRE(!oneTouchPayAtHit,

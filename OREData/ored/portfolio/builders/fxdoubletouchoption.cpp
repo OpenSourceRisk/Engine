@@ -43,7 +43,9 @@ FxDoubleTouchOptionScriptedEngineBuilder::build(const Trade* trade,
 
     QuantLib::Real levelLow = originalBarrierData.levels()[0].value();
     QuantLib::Real levelHigh = originalBarrierData.levels()[1].value();
-    QL_REQUIRE(levelLow < levelHigh, "barrier levels are not in ascending order");
+    QL_REQUIRE(levelLow > 0.0 && !QuantLib::close_enough(levelLow, 0.0) && levelHigh > 0.0 &&
+                   !QuantLib::close_enough(levelHigh, 0.0) && levelLow < levelHigh,
+               "barrier levels must be positive and in ascending order");
 
     std::string foreignCurrency = fxDoubleTouchOption->foreignCurrency();
     std::string domesticCurrency = fxDoubleTouchOption->domesticCurrency();
@@ -72,7 +74,8 @@ FxDoubleTouchOptionScriptedEngineBuilder::build(const Trade* trade,
         originalOptionData.cashSettlementFixingDate());
 
     QuantLib::Date expiryDate = parseDate(originalOptionData.exerciseDates().front());
-    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData(), true);
+    QuantLib::Date settlementDate = calculateOptionPaymentDate(expiryDate, originalOptionData.paymentData(),
+                                                                fxDoubleTouchOption->id(), fxDoubleTouchOption->tradeType());
     QuantLib::Date startDate = parseDate(fxDoubleTouchOption->startDate());
 
     std::string indexName = fxDoubleTouchOption->fxIndex().empty()

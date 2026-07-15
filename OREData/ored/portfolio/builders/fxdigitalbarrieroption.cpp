@@ -48,6 +48,8 @@ FxDigitalBarrierOptionScriptedEngineBuilder::build(const Trade* trade,
 
     QuantLib::Real strike = fxDigitalBarrierOption->strike();
     QuantLib::Real level = originalBarrierData.levels().front().value();
+    QL_REQUIRE(strike > 0.0 && !QuantLib::close_enough(strike, 0.0), "Invalid strike " << strike);
+    QL_REQUIRE(level > 0.0 && !QuantLib::close_enough(level, 0.0), "Invalid barrier level " << level);
     std::string foreignCurrency = fxDigitalBarrierOption->foreignCurrency();
     std::string domesticCurrency = fxDigitalBarrierOption->domesticCurrency();
     std::string barrierType = originalBarrierData.type();

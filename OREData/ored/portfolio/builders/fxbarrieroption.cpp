@@ -80,12 +80,8 @@ GenericBarrierOptionData parseFxBarrierOption(const ore::data::FxOptionWithBarri
     data.transatlanticBarrier = BarrierData();
     data.payCurrency = fxBarrierOption->soldCurrency();
     Date expiryDate = parseDate(exerciseDate);
-    if (data.optionData.paymentData() && !data.optionData.paymentData()->rulesBased() &&
-        data.optionData.paymentData()->dates().size() > 1)
-        ore::data::StructuredTradeWarningMessage(fxBarrierOption->id(), fxBarrierOption->tradeType(), "Trade build",
-                                                 "Found more than 1 payment date. The first one will be used.")
-            .log();
-    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), true);
+    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), fxBarrierOption->id(),
+                                                  fxBarrierOption->tradeType());
     data.settlementDate = to_string(paymentDate);
     data.quantity = to_string(fxBarrierOption->boughtAmount());
     data.strike = to_string(fxBarrierOption->strike());
@@ -118,12 +114,8 @@ GenericBarrierOptionData parseFxKIKOBarrierOptionData(const ore::data::FxKIKOBar
     data.transatlanticBarrier = BarrierData();
     data.payCurrency = fxKiKoBarrierOption->soldCurrency();
     Date expiryDate = parseDate(exerciseDate);
-    if (data.optionData.paymentData() && !data.optionData.paymentData()->rulesBased() &&
-        data.optionData.paymentData()->dates().size() > 1)
-        ore::data::StructuredTradeWarningMessage(fxKiKoBarrierOption->id(), fxKiKoBarrierOption->tradeType(),
-                                                 "Trade build", "Found more than 1 payment date. The first one will be used.")
-            .log();
-    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), true);
+    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), fxKiKoBarrierOption->id(),
+                                                  fxKiKoBarrierOption->tradeType());
     data.settlementDate = to_string(paymentDate);
     data.quantity = to_string(fxKiKoBarrierOption->boughtAmount());
     data.strike = to_string(fxKiKoBarrierOption->strike());

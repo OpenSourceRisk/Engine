@@ -19,6 +19,7 @@
 #include <ored/portfolio/optiondata.hpp>
 
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
@@ -31,7 +32,7 @@ namespace ore {
 namespace data {
 
 Date calculateOptionPaymentDate(const Date& expiryDate, const QuantLib::ext::optional<OptionPaymentData>& paymentData,
-                                bool allowMultiplePaymentDates) {
+                                const std::string& tradeId, const std::string& tradeType) {
     Date paymentDate = expiryDate;
     if (paymentData) {
         if (paymentData->rulesBased()) {
@@ -41,8 +42,10 @@ Date calculateOptionPaymentDate(const Date& expiryDate, const QuantLib::ext::opt
         } else {
             const std::vector<Date>& dates = paymentData->dates();
             QL_REQUIRE(!dates.empty(), "Need at least one payment date.");
-            QL_REQUIRE(allowMultiplePaymentDates || dates.size() == 1,
-                       "Need exactly one payment date for cash settled European option.");
+            if (dates.size() > 1)
+                StructuredTradeWarningMessage(tradeId, tradeType, "Trade build",
+                                              "Found more than 1 payment date. The first one will be used.")
+                    .log();
             paymentDate = dates.front();
         }
         QL_REQUIRE(paymentDate >= expiryDate, "Payment date must be greater than or equal to expiry date.");

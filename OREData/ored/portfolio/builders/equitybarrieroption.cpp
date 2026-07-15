@@ -80,12 +80,8 @@ GenericBarrierOptionData parseEquityBarrierOption(const ore::data::EquityOptionW
     data.transatlanticBarrier = BarrierData();
     data.payCurrency = equityBarrierOption->npvCurrency();
     Date expiryDate = parseDate(exerciseDate);
-    if (data.optionData.paymentData() && !data.optionData.paymentData()->rulesBased() &&
-        data.optionData.paymentData()->dates().size() > 1)
-        ore::data::StructuredTradeWarningMessage(equityBarrierOption->id(), equityBarrierOption->tradeType(),
-                                                 "Trade build", "Found more than 1 payment date. The first one will be used.")
-            .log();
-    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), true);
+    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), equityBarrierOption->id(),
+                                                  equityBarrierOption->tradeType());
     data.settlementDate = to_string(paymentDate);
     data.quantity = to_string(equityBarrierOption->quantity());
     data.strike = to_string(equityBarrierOption->strike());

@@ -130,7 +130,9 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
     Real levelLow = barrier_.levels()[0].value();
     Real levelHigh = barrier_.levels()[1].value();
-    QL_REQUIRE(levelLow < levelHigh, "barrier levels are not in ascending order");
+    QL_REQUIRE(levelLow > 0.0 && !close_enough(levelLow, 0.0) && levelHigh > 0.0 &&
+                   !close_enough(levelHigh, 0.0) && levelLow < levelHigh,
+               "barrier levels must be positive and in ascending order");
 
     // Handle PayoffCurrency, we might have to flip the trade here
     bool flipResults = false;
