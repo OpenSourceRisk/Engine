@@ -23,9 +23,9 @@
 
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/models/hwconstantparametrization.hpp>
-#include <qle/models/qgmodel.hpp>
-#include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/modelimpliedyieldtermstructure.hpp>
+#include <qle/models/qgconstantparametrization.hpp>
+#include <qle/models/qgmodel.hpp>
 #include <qle/pricingengines/analytichwswaptionengine.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
@@ -69,19 +69,60 @@ BOOST_AUTO_TEST_CASE(test1fConstantParametrization) {
 
     QGModel qgModel(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler, true, 0.04, 1e-6);
 
-    BOOST_TEST_MESSAGE("testing P(0,T) market versus model...");
-
     constexpr double tol = 1E-4;
+    constexpr double tol2 = 1E-32;
 
-    Real T = 0.0;
-    Real T1 = 10.0;
-    while (T < T1+tol) {
-        BOOST_CHECK_CLOSE(curve->discount(T), qgModel.discountBond(0, T, Array(2, 0.0)), tol);
-        T += 0.001;
+    {
+        BOOST_TEST_MESSAGE("testing P(0,T) market versus model...");
+
+        Real T = 0.0;
+        Real T1 = 10.0;
+        Real ht = 0.001;
+        while (T < T1 + tol) {
+            BOOST_CHECK_CLOSE(curve->discount(T), qgModel.discountBond(0, T, Array(2, 0.0)), tol);
+            T += ht;
+        }
     }
 
-    // auto qgProcess = qgModel.stateProcess();
+    {
+        BOOST_TEST_MESSAGE("check that C and B[1] is zero for zero volvol...");
 
+        Real T = 0.0;
+        Real T1 = 10.0;
+        Real ht = 0.25;
+
+        while (T < T1 + tol) {
+            Real t = 0.0;
+            while (t <= T) {
+                for (Size i = 0; i < qgParam->n() + 1; ++i)
+                    for (Size j = 0; j < qgParam->n() + 1; ++j)
+                        BOOST_CHECK_SMALL(qgModel.C(t, T)(i, j), tol2);
+                BOOST_CHECK_SMALL(qgModel.B(t, T)[qgParam->n()], tol2);
+                t += ht;
+            }
+            T += ht;
+        }
+    }
+
+    // debug output: a, A, B, C
+
+    // {
+    //     Real T = 0.0;
+    //     Real T1 = 10.0;
+    //     Real ht = 0.25;
+
+    //     while (T < T1) {
+    //         Real t = 0.0;
+    //         while (t <= T) {
+    //             BOOST_TEST_MESSAGE(t << "," << T << "," << qgModel.B(t, T)[0]);
+    //             t += ht;
+    //         }
+    //         BOOST_TEST_MESSAGE("");
+    //         T += ht;
+    //     }
+    // }
+
+    // auto qgProcess = qgModel.stateProcess();
 
     // auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
     // HwModel hwModel(hwParam);
@@ -100,10 +141,10 @@ BOOST_AUTO_TEST_CASE(test1fConstantParametrization) {
     //     auto p = pgQg->next().value;
     //     auto q = pgHw->next().value;
     //     for(Size j=0;j<grid.size();++j) {
-    //         std::cout << i << "," << j << "," << grid[j] << "," << p[0][j] << "," << p[1][j] << "," << p[2][j] << "," << q[0][j] << "," << q[1][j] << std::endl;
+    //         std::cout << i << "," << j << "," << grid[j] << "," << p[0][j] << "," << p[1][j] << "," << p[2][j] << ","
+    //         << q[0][j] << "," << q[1][j] << std::endl;
     //     }
     // }
-
 }
 
 BOOST_AUTO_TEST_SUITE_END()
