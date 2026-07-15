@@ -153,6 +153,7 @@
 #include <orea/scenario/aggregationscenariodata.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
+#include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <orea/scenario/csvscenariogenerator.hpp>
 #include <orea/scenario/cvascenario.hpp>

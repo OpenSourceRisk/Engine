@@ -2930,7 +2930,17 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                         // Get the configured simulation tenors. Simulation tenors being empty at this point means
                         // that we wish to use the pillar date points from the t_0 market PriceTermStructure.
-                        vector<Period> simulationTenors = parameters->commodityCurveTenors(name);
+                        DayCounter commodityCurveDayCounter = initialCommodityCurve->dayCounter();
+                        const auto& curvePillars = parameters->commodityCurveTenors(name);
+                        std::vector<Period> simulationTenors;
+                        QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator> expiryCalculator;
+                        if(auto tenors = std::get_if<std::vector<Period>>(&curvePillars)) {
+                            simulationTenors = *tenors;
+                        } else if(auto indices = std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+                            expiryCalculator = commodityFutureExpiryCalculatorFromConvention(name);
+                            simulationTenors = expiryCalculator->tenorsFromContinuationIndices(asof_, *indices, false);
+                        }
+
                         if (simulationTenors.empty()){
                             DLOG("simulation tenors are empty, use pillar dates from T0 curve to build ssm curve.");
                             simulationTenors = simTenorsFromPriceCurve(initialCommodityCurve, asof_);
@@ -2968,6 +2978,9 @@ ScenarioSimMarket::ScenarioSimMarket(
                         QuantLib::ext::shared_ptr<PriceTermStructure> priceCurve;
 
                         if (param.second.first && useSpreadedTermStructures_) {
+                            QL_REQUIRE(std::holds_alternative<std::vector<Period>>(curvePillars),
+                                       "Simulation of commodity curves with spreaded term structures requires "
+                                       "commodity curve tenors to be specified in the configuration.");
                             vector<Real> simulationTimes;
                             for (auto const& t : simulationTenors) {
                                 simulationTimes.push_back(
@@ -2984,10 +2997,14 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 parsePriceCurveRollDown(parameters->commodityCurveRollDown()),
                                 parameters->commodityCurveInterpolation(name));
                             priceCurve->setAdjustReferenceDate(false);
-                        } else {
-                            priceCurve = makeInterpolatedPriceCurve(
-                                simulationTenors, quotes, initialCommodityCurve->dayCounter(),
-                                initialCommodityCurve->currency(), parameters->commodityCurveInterpolation(name));
+                        } else if (auto continuationIndices =
+                                       std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+                            priceCurve = QuantLib::ext::make_shared<InterpolatedPriceCurve<LinearFlat>>(
+                                *continuationIndices, expiryCalculator, quotes, commodityCurveDayCounter,
+                                initialCommodityCurve->currency());
+                        } else if (auto tenors = std::get_if<vector<Period>>(&curvePillars)) {
+                            priceCurve = QuantLib::ext::make_shared<InterpolatedPriceCurve<LinearFlat>>(
+                                *tenors, quotes, commodityCurveDayCounter, initialCommodityCurve->currency());
                         }
 
                         auto orgBasisCurve =

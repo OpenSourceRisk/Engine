@@ -204,8 +204,14 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
             if (rt == RFType::CommodityCurve){
                 DLOG("PnlAnalytic::run: Using date adjusted risk factors for " << rt);
                 for (const auto& commodityName : mporSimMarketParams->commodityNames()) {
-                    shiftedTenors = getShiftedTenors(mporSimMarketParams->commodityCurveTenors(commodityName), inputs_->asof(), pnlVars->pnlDate_);
-                    mporSimMarketParams->setCommodityCurveTenors(commodityName, shiftedTenors);
+                    auto tenors = mporSimMarketParams->commodityCurveTenors(commodityName);
+                    if (auto periods = std::get_if<std::vector<Period>>(&tenors)) {
+                        shiftedTenors = getShiftedTenors(*periods, inputs_->asof(), pnlVars->pnlDate_);
+                        mporSimMarketParams->setCommodityCurveTenors(commodityName, shiftedTenors);
+                    } else {
+                        // We are using continuation expiries, no adjustment needed
+                        continue;
+                    }
                 }
             }
             else 

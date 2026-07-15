@@ -270,7 +270,7 @@ vector<string> ScenarioSimMarketParameters::commodityNames() const {
     return paramsLookup(RiskFactorKey::KeyType::CommodityCurve);
 }
 
-const vector<Period>& ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
+const CommodityScenarioCurvePillars& ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
     return lookup(commodityCurveTenors_, commodityName);
 }
 
@@ -468,6 +468,12 @@ void ScenarioSimMarketParameters::setCommodityNames(vector<string> names) { setC
 void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName, const vector<Period>& p) {
     commodityCurveTenors_[commodityName] = p;
 }
+
+void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName,
+                                                          const std::vector<QuantLib::Natural>& expiries) {
+    commodityCurveTenors_[commodityName] = expiries;
+}
+
 
 void ScenarioSimMarketParameters::setCommodityCurveRollDown(const string& r) {
     commodityCurveRollDown_ = r;
@@ -1579,7 +1585,6 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         // - <Tenors>t_1,...,t_n</Tenors> or <Tenors name="">t_1,...,t_n</Tenors> for a default set of tenors
         // Only need a default tenor set if every commodity name has not been given a tenor set explicitly
         vector<XMLNode*> tenorNodes = XMLUtils::getChildrenNodes(nodeChild, "Tenors");
-        QL_REQUIRE(tenorNodes.size() > 0, "Commodities needs at least one Tenors node");
         set<string> namesCheck = names;
         bool defaultProvided = false;
         for (XMLNode* tenorNode : tenorNodes) {
@@ -1599,6 +1604,26 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             namesCheck.erase(name);
             defaultProvided = name == "";
         }
+        vector<XMLNode*> futureExpiryIndexNodes = XMLUtils::getChildrenNodes(nodeChild, "FutureContinuationIndices");
+        for (XMLNode* expiryIndexNode : futureExpiryIndexNodes) {
+            // If there is no "name" attribute, getAttribute returns "" which is what we want in any case
+            string name = XMLUtils::getAttribute(expiryIndexNode, "name");
+            std::vector<QuantLib::Natural> expiryIndex;
+            string strIndicesList = XMLUtils::getNodeValue(expiryIndexNode);
+            if (!strIndicesList.empty()) {
+                auto continuationIndices = parseListOfValues<int>(strIndicesList, &parseInteger);
+                for (const auto& index : continuationIndices) {
+                    QL_REQUIRE(index >= 0, "Commodity future continuation index must be non-negative");
+                    expiryIndex.push_back(static_cast<QuantLib::Natural>(index));
+                }
+            }
+            // get conventions
+            QL_REQUIRE(commodityCurveTenors_.insert({name, expiryIndex}).second,
+                       "Commodities has duplicate expiries for key '" << name << "'");
+            namesCheck.erase(name);
+            defaultProvided = name == "";
+        }
+
         QL_REQUIRE(defaultProvided || namesCheck.size() == 0, "Commodities has no tenors for "
                                                                   << "names '" << join(namesCheck, ",")
                                                                   << "' and no default tenor set has been given");
@@ -2112,14 +2137,22 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
             XMLUtils::appendNode(commodityPriceNode, interpolationNode);
         }
 
-        // Write out tenors node for each commodity name
-        for (auto kv : commodityCurveTenors_) {
-            // Single bar here is a boost range adaptor. Documented here:
-            // https://www.boost.org/doc/libs/1_71_0/libs/range/doc/html/range/reference/adaptors/introduction.html
-            string nodeValue = join(kv.second | transformed([](Period p) { return ore::data::to_string(p); }), ",");
-            XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
-            XMLUtils::addAttribute(doc, tenorsNode, "name", kv.first);
-            XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+        for (const auto& [name, tenors] : commodityCurveTenors_) {
+            string nodeValue;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&tenors)) {
+                nodeValue =
+                    join(*periods | transformed([](QuantLib::Period p) { return ore::data::to_string(p); }), ",");
+                XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
+                XMLUtils::addAttribute(doc, tenorsNode, "name", name);
+                XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+            } else if (auto expiries = std::get_if<vector<QuantLib::Natural>>(&tenors)) {
+                nodeValue = join(*expiries | transformed([](const auto& i) { return to_string(i); }), ",");
+                XMLNode* tenorsNode = doc.allocNode("FutureContinuationIndices", nodeValue);
+                XMLUtils::addAttribute(doc, tenorsNode, "name", name);
+                XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+            } else {
+                QL_FAIL("Unexpected type in commodityCurveTenors_ variant");
+            }
         }
     }
 

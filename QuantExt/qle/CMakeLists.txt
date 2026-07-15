@@ -471,6 +471,7 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/futureexpirycalculator.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp
 utilities/barrier.cpp

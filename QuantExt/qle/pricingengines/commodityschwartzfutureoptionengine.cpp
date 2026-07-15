@@ -16,35 +16,38 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ql/pricingengines/blackcalculator.hpp>
 #include <qle/models/crossassetanalytics.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
-#include <ql/pricingengines/blackcalculator.hpp>
 
 namespace QuantExt {
 
 CommoditySchwartzFutureOptionEngine::CommoditySchwartzFutureOptionEngine(
-    const QuantLib::ext::shared_ptr<CommoditySchwartzModel>& model) : model_(model) {}
+    const QuantLib::ext::shared_ptr<CommoditySchwartzModel>& model)
+    : model_(model) {}
 
 void CommoditySchwartzFutureOptionEngine::calculate() const {
 
     QL_REQUIRE(arguments_.exercise->type() == Exercise::European, "only European options are allowed");
 
-    QuantLib::ext::shared_ptr<StrikedTypePayoff> payoff = QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(arguments_.payoff);
+    QuantLib::ext::shared_ptr<StrikedTypePayoff> payoff =
+        QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(arguments_.payoff);
     QL_REQUIRE(payoff != NULL, "only striked payoff is allowed");
 
     QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> param = model_->parametrization();
-    
+
     Date expiry = arguments_.exercise->lastDate();
-    Time T = param->priceCurve()->timeFromReference(expiry);
-    if (T <= 0.0) {
+    Time T_opt_exp = param->priceCurve()->timeFromReference(expiry);
+    Time T_fut_exp = param->priceCurve()->timeFromReference(arguments_.forwardDate);
+    if (T_opt_exp <= 0.0) {
         // option is expired, we do not value any possibly non settled
         // flows, i.e. set the npv to zero in this case
         results_.value = 0.0;
         return;
     }
-    Real forward = param->priceCurve()->price(expiry);
+    Real forward = param->priceCurve()->price(arguments_.forwardDate);
     // Var[ln F(T,T)] = Var[X(T)] = V(0,T) - V(T,T)
-    Real variance = param->VtT(0,T) - param->VtT(T,T); 
+    Real variance = param->VtT(0, T_fut_exp) - param->VtT(T_opt_exp, T_fut_exp);
     BlackCalculator black(payoff, forward, std::sqrt(variance), 1.0);
     results_.value = black.value();
 
