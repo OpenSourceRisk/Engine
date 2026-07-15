@@ -221,7 +221,7 @@ void DiscountingBondTRSEngine::calculate() const {
                 if (ccyStr(*arguments_.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
                     QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
 
-                    fxRate = arguments_.fxIndex->forecastFixing(c->date());
+                    fxRate = arguments_.fxIndex->fixing(today); //spot
                 }
                
                 aCfLegNpvConvertedAmount += fxRate * additionalCashflowLegNpv;
