@@ -2139,54 +2139,12 @@ Date CommodityVolCurve::getExpiry(const Date& asof, const QuantLib::ext::shared_
         // We may need more conventions here eventually.
         result = calendar_.adjust(asof + expiryPeriod->expiryPeriod());
     } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<FutureContinuationExpiry>(expiry)) {
-
         QL_REQUIRE(expCalc_, "CommodityVolCurve::getExpiry: need a future expiry calculator for continuation quotes.");
         QL_REQUIRE(convention_, "CommodityVolCurve::getExpiry: need a future convention for continuation quotes.");
         DLOG("Future option continuation expiry is " << *fcExpiry);
-
-        // Firstly, get the next option expiry on or after the asof date
-        result = expCalc_->nextExpiry(true, asof, 0, true);
-        TLOG("CommodityVolCurve::getExpiry: next option expiry relative to " << io::iso_date(asof) << " is "
-                                                                             << io::iso_date(result) << ".");
-
-        // Market quotes may be delivered with a given number of roll days.
-        if (rollDays > 0) {
-            Date roll;
-            roll = calendar_.advance(result, -static_cast<Integer>(rollDays), Days);
-            TLOG("CommodityVolCurve::getExpiry: roll days is " << rollDays << " giving a roll date "
-                                                               << io::iso_date(roll) << ".");
-            // Take the next option expiry if the roll days means the roll date is before asof.
-            if (roll < asof) {
-                result = expCalc_->nextExpiry(true, asof, 1, true);
-                roll = calendar_.advance(result, -static_cast<Integer>(rollDays), Days);
-                QL_REQUIRE(roll > asof, "CommodityVolCurve::getExpiry: expected roll to be greater than asof.");
-                TLOG("CommodityVolCurve::getExpiry: roll date " << io::iso_date(roll) << " is less than asof "
-                                                                << io::iso_date(asof) << " so take next option expiry "
-                                                                << io::iso_date(result));
-            }
-        }
-
-        // At this stage, 'result' should hold the next option expiry on or after the asof date accounting for roll 
-        // days.
-        TLOG("CommodityVolCurve::getExpiry: first option expiry is " << io::iso_date(result) << ".");
-
-        // If the continuation index is greater than 1 get the corresponding expiry.
-        Natural fcIndex = fcExpiry->expiryIndex();
-
-        // The option continuation expiry may be mapped to another one.
-        const auto& ocm = convention_->optionContinuationMappings();
-        auto it = ocm.find(fcIndex);
-        if (it != ocm.end())
-            fcIndex = it->second;
-
-        if (fcIndex > 1) {
-            result += 1 * Days;
-            result = expCalc_->nextExpiry(true, result, fcIndex - 2, true);
-        }
-
-        DLOG("Expiry date corresponding to continuation expiry, " << *fcExpiry <<
-            ", is " << io::iso_date(result) << ".");
-
+        return QuantExt::futureExpiryFromContinuationIndex(asof, fcExpiry->expiryIndex(), expCalc_,
+                                                           convention_->optionContinuationMappings(), calendar_,
+                                                           rollDays, true);
     } else {
         QL_FAIL("CommodityVolCurve::getExpiry: cannot determine expiry type.");
     }

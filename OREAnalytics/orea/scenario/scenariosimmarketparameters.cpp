@@ -1613,7 +1613,7 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             if (!strIndicesList.empty()) {
                 auto continuationIndices = parseListOfValues<int>(strIndicesList, &parseInteger);
                 for (const auto& index : continuationIndices) {
-                    QL_REQUIRE(index >= 0, "Commodity future continuation index must be non-negative");
+                    QL_REQUIRE(index > 0, "Commodity future continuation index must be non-negative");
                     expiryIndex.push_back(static_cast<QuantLib::Natural>(index));
                 }
             }

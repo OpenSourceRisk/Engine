@@ -41,10 +41,8 @@ QuantLib::Date futureExpiryFromContinuationIndex(
     auto it = continuationMappings.find(continuationIndex);
     QuantLib::Natural index = (it != continuationMappings.end()) ? it->second : continuationIndex;
     if (index > 1) {
-        result += 1 * QuantLib::Days;
-        result = expCalc->nextExpiry(true, result, index - 2, optionExpiry);
+        result = expCalc->nextExpiry(false, result, index - 1, optionExpiry);
     }
-
     return result;
 }
 

@@ -270,11 +270,10 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
             // future expiry time and not option expiry time
             expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
             DLOG("Added FutureOptionHelper "
-                 << data_->name() << " with expiry date " << QuantLib::io::iso_date(expiryDate) << " and future expiry date"
-                 << QuantLib::io::iso_date(futureExpiryDate) << " at  strike " << helper->strike()
-                 << " atm = " << helper->atm() << " tau = " << helper->tau() 
-                 << " vol = " << volQuote->value()
-                 << " marketPrice = " << helper->blackPrice(volQuote->value()));
+                 << data_->name() << " with expiry date " << QuantLib::io::iso_date(expiryDate)
+                 << " and future expiry date " << QuantLib::io::iso_date(futureExpiryDate) << " at strike "
+                 << helper->strike() << " atm = " << helper->atm() << " tau = " << helper->tau()
+                 << " vol = " << volQuote->value() << " marketPrice = " << helper->blackPrice(volQuote->value()));
 
             if (refCalDate != referenceCalibrationDates.end())
                 lastRefCalDate = *refCalDate;
