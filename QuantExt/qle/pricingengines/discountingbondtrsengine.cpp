@@ -210,7 +210,7 @@ void DiscountingBondTRSEngine::calculate() const {
             if (ccyStr(acf.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
                 QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
 
-                fxRate = arguments_.fxIndex->forecastFixing(c->date()); //payment date FX forward
+                fxRate = arguments_.fxIndex->fixing(today);
             }
 
             Real amountInFunding = signedAmount * fxRate;
