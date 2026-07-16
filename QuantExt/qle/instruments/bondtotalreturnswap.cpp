@@ -31,7 +31,7 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
                  const Currency& fundingCurrency, const Currency& bondCurrency,
                  const bool applyFXIndexFixingDays,
                  const Period& payLagPeriod, const Calendar& paymentCalendar,
-                 std::optional<additionalCashFlowInput> additional)
+                 std::optional<AdditionalCashFlowInput> additional)
     : bondIndex_(bondIndex), bondNotional_(bondNotional), initialPrice_(initialPrice), fundingLeg_(fundingLeg),
       payTotalReturnLeg_(payTotalReturnLeg), fxIndex_(fxIndex),
       payBondCashFlowsImmediately_(payBondCashFlowsImmediately), fundingCurrency_(fundingCurrency),
@@ -70,10 +70,7 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
                      .withApplyFXIndexFixingDays(applyFXIndexFixingDays_);
 
     if (additional) {
-        additionalCashFlowLeg_ = additional->additionalCashFlowLeg;
-        additionalCFCurrency_ = additional->additionalCFCurrency;
-        additionalCashflowCurrencyDiscountCurve_ = additional->additionalCashflowCurrencyDiscountCurve;
-        additionalCashflowLegPayer_ = additional->additionalCashflowLegPayer;
+        additional_ = *additional;
     }
 }
 
@@ -97,11 +94,8 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->paymentDates = paymentDates_;
     arguments->paymentLag = paymentLag_;
 
-    if (additionalCashFlowLeg_) {
-        arguments->additionalCashFlowLeg = additionalCashFlowLeg_;
-        arguments->additionalCFCurrency = additionalCFCurrency_;
-        arguments->additionalCashflowCurrencyDiscountCurve = additionalCashflowCurrencyDiscountCurve_;
-        arguments->additionalCashflowLegPayer = additionalCashflowLegPayer_;
+    if (additional_) {
+        arguments->additional = additional_;
     }
 }
 

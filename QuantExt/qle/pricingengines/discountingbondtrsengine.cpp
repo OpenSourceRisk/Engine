@@ -180,74 +180,66 @@ void DiscountingBondTRSEngine::calculate() const {
     //possibly going through the additional cashflow leg and update return leg results if needed
     Real aCfLegNpvConvertedAmount = 0.0;
 
-    if (arguments_.additionalCashFlowLeg) {
+    if (arguments_.additional) {
 
-        QL_REQUIRE(arguments_.additionalCashflowLegPayer, 
-                   "additional cashflow leg payer flag not set");
-        QL_REQUIRE(arguments_.additionalCashflowCurrencyDiscountCurve,
-                   "additionalCashflowCurrencyDiscountCurve optional not set");
-        QL_REQUIRE(!arguments_.additionalCashflowCurrencyDiscountCurve->empty(),
-                   "additionalCashflowCurrencyDiscountCurve is empty");
+        const auto& acf = *arguments_.additional;
 
-        const bool payer = *arguments_.additionalCashflowLegPayer;
-
-        Handle<YieldTermStructure> additionalCashflowCurrencyDiscountCurve =
-            *arguments_.additionalCashflowCurrencyDiscountCurve;
+        const bool payer = acf.additionalCashflowLegPayer;
 
         int additionalCfLegNo = fundingLegNo; // additional cashflow leg is after the funding legs
 
-        for (auto const& l : *arguments_.additionalCashFlowLeg) {
+        for (auto const& c : acf.additionalCashFlowLeg) {
 
-            for (auto const& c : l) {
-                if (c->hasOccurred(today))
-                    continue;
+            if (c->hasOccurred(today))
+                continue;
 
-                Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
+            Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
 
-                Real discountFactor = additionalCashflowCurrencyDiscountCurve->discount(c->date());
+            Real S = 1.0;
 
-                Real S = 1.0;
-
-                if (survivalWeightedFundingReturnCashflows_) {
-                    // the additional cashflow leg payments terminate when the underlying bond defaults
-                    S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
-                                                                  discountCurve_->timeFromReference(c->date()))
-                                                            : 1.0) *
-                        bondDefaultCurve->survivalProbability(c->date());
-                }
-                Real additionalCashflowLegNpv = signedAmount * discountFactor * S;
-
-                Real fxRate = 1.0;
-
-                // convert additional cashflow leg npv to funding currency if needed
-                if (ccyStr(*arguments_.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
-                    QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
-
-                    fxRate = arguments_.fxIndex->fixing(today); //spot
-                }
-               
-                aCfLegNpvConvertedAmount += fxRate * additionalCashflowLegNpv;
-
-                cfResults.emplace_back();
-                cfResults.back().amount = signedAmount;
-                cfResults.back().payDate = c->date();
-                cfResults.back().discountFactor = discountFactor;
-                cfResults.back().currency = ccyStr(*arguments_.additionalCFCurrency);
-                cfResults.back().legNumber = additionalCfLegNo;
-                cfResults.back().type = "AdditionalCashFlow";
-                if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
-                    cfResults.back().rate = cpn->rate();
-                    cfResults.back().accrualPeriod = cpn->accrualPeriod();
-                    cfResults.back().accrualStartDate = cpn->accrualStartDate();
-                    cfResults.back().accrualEndDate = cpn->accrualEndDate();
-                    cfResults.back().accruedAmount = cpn->accruedAmount(today);
-                    cfResults.back().notional = cpn->nominal();
-                }
-                if (auto cpn = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(c)) {
-                    cfResults.back().fixingDate = cpn->fixingDate();
-                    cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
-                }
+            if (survivalWeightedFundingReturnCashflows_) {
+                // the additional cashflow leg payments terminate when the underlying bond defaults
+                S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
+                                                                discountCurve_->timeFromReference(c->date()))
+                                                        : 1.0) *
+                    bondDefaultCurve->survivalProbability(c->date());
             }
+            Real fxRate = 1.0;
+
+            // convert additional cashflow amount to funding currency if needed
+            if (ccyStr(acf.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
+                QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
+
+                fxRate = arguments_.fxIndex->forecastFixing(c->date()); //payment date FX forward
+            }
+
+            Real amountInFunding = signedAmount * fxRate;
+            Real df = discountCurve_->discount(c->date());
+
+            Real additionalCashflowLegNpv = amountInFunding * df * S;
+
+            aCfLegNpvConvertedAmount += additionalCashflowLegNpv;
+
+            cfResults.emplace_back();
+            cfResults.back().amount = signedAmount;
+            cfResults.back().payDate = c->date();
+            cfResults.back().discountFactor = df * S;
+            cfResults.back().currency = ccyStr(acf.additionalCFCurrency);
+            cfResults.back().legNumber = additionalCfLegNo;
+            cfResults.back().type = "AdditionalCashFlow";
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
+                cfResults.back().rate = cpn->rate();
+                cfResults.back().accrualPeriod = cpn->accrualPeriod();
+                cfResults.back().accrualStartDate = cpn->accrualStartDate();
+                cfResults.back().accrualEndDate = cpn->accrualEndDate();
+                cfResults.back().accruedAmount = cpn->accruedAmount(today);
+                cfResults.back().notional = cpn->nominal();
+            }
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(c)) {
+                cfResults.back().fixingDate = cpn->fixingDate();
+                cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
+            }
+
             ++additionalCfLegNo;
         }
     }
