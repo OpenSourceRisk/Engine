@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <ORE>
   <Setup>
-    <Parameter name="asofDate">2025-03-05</Parameter>
+    <Parameter name="asofDate">2025-03-03</Parameter>
     <Parameter name="inputPath">Input/commodity</Parameter>
     <Parameter name="outputPath">Output/commodity</Parameter>
     <Parameter name="logFile">log.txt</Parameter>

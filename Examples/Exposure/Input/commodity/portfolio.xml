@@ -13,7 +13,7 @@
       <Maturity>2025-03-26</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.0995</Strike>
+      <Strike>4.1859</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-03-27</FutureExpiryDate>
@@ -35,7 +35,7 @@
       <Maturity>2025-04-25</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.1483</Strike>
+      <Strike>4.2399</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-04-28</FutureExpiryDate>
@@ -57,7 +57,7 @@
       <Maturity>2025-05-27</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.3326</Strike>
+      <Strike>4.3729</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-05-28</FutureExpiryDate>
@@ -79,7 +79,7 @@
       <Maturity>2025-06-25</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.4807</Strike>
+      <Strike>4.5269</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-06-26</FutureExpiryDate>
@@ -101,7 +101,7 @@
       <Maturity>2025-07-28</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.5352</Strike>
+      <Strike>4.5599</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-07-29</FutureExpiryDate>
@@ -123,7 +123,7 @@
       <Maturity>2025-08-26</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.4147</Strike>
+      <Strike>4.5199</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-08-27</FutureExpiryDate>
@@ -145,7 +145,7 @@
       <Maturity>2025-09-25</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.4872</Strike>
+      <Strike>4.5589</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-09-26</FutureExpiryDate>
@@ -167,7 +167,7 @@
       <Maturity>2025-10-28</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.6530</Strike>
+      <Strike>4.7639</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-10-29</FutureExpiryDate>
@@ -189,7 +189,7 @@
       <Maturity>2025-11-24</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>5.0309</Strike>
+      <Strike>5.1229</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-11-25</FutureExpiryDate>
@@ -211,7 +211,7 @@
       <Maturity>2025-12-26</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>5.2915</Strike>
+      <Strike>5.3549</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-12-29</FutureExpiryDate>
@@ -233,7 +233,7 @@
       <Maturity>2026-01-27</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.8117</Strike>
+      <Strike>4.9229</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2026-01-28</FutureExpiryDate>
@@ -255,7 +255,7 @@
       <Maturity>2026-02-24</Maturity>
       <Name>NYMEX:NG</Name>
       <Currency>USD</Currency>
-      <Strike>4.1849</Strike>
+      <Strike>4.2789</Strike>
       <Quantity>100000.0</Quantity>
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2026-02-25</FutureExpiryDate>
@@ -291,7 +291,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-03-27</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.0995</Strike>
+      <Strike>4.1859</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -323,7 +323,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-04-28</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.1483</Strike>
+      <Strike>4.2399</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -355,7 +355,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-05-28</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.3326</Strike>
+      <Strike>4.3729</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -387,7 +387,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-06-26</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.4807</Strike>
+      <Strike>4.5269</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -419,7 +419,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-07-29</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.5352</Strike>
+      <Strike>4.5599</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -451,7 +451,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-08-27</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.4147</Strike>
+      <Strike>4.5199</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -483,7 +483,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-09-26</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.4872</Strike>
+      <Strike>4.5589</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -515,7 +515,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-10-29</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.6530</Strike>
+      <Strike>4.7639</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -547,7 +547,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-11-25</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>5.0309</Strike>
+      <Strike>5.1229</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -579,7 +579,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2025-12-29</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>5.2915</Strike>
+      <Strike>5.3549</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -611,7 +611,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2026-01-28</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.8117</Strike>
+      <Strike>4.9229</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -643,7 +643,7 @@
       <IsFuturePrice>true</IsFuturePrice>
       <FutureExpiryDate>2026-02-25</FutureExpiryDate>
       <Currency>USD</Currency>
-      <Strike>4.1849</Strike>
+      <Strike>4.2789</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
@@ -733,7 +733,7 @@
         <PaymentCalendar>US-NYSE</PaymentCalendar>
         <CommodityFixedLegData>
           <Prices>
-            <Price>4.265275</Price>
+            <Price>4.1</Price>
           </Prices>
         </CommodityFixedLegData>
         <ScheduleData>
