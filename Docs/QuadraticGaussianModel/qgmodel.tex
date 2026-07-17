@@ -151,7 +151,7 @@ Comparing \ref{shortrate2} with (12.82) in \cite{Andersen_Piterbarg_2010} we see
 We aim to derive a formula for the conditional zero bond price. We normalize the conditional zero bond price to an
 initial curve with constant discount factor $1$ by subtracting $f(0,t)$ in the integral over the short rate:
 
-\begin{equation}
+\begin{equation}\label{zeroBondFormula}
 P(t,T,x) = E\left( e^{-\int_t^T (r(u)-f(0,u)) du}  \mid  x(t) = x \right)
 \end{equation}
 
@@ -259,6 +259,39 @@ which will reproduce the correct average of $a(t)$ over each interval of the gri
 
 \subsection{Swaption Pricing}
 
+$A(t,T)$ can be computed from $B(t,T)$, $C(t,T)$ 
+
+\begin{equation}
+A(t,T) = -\ln E^t \left(e^{x^(t)C(t,T)x(t) + B(t,T)^T x(t)}\right)
+\end{equation}
+
+with the expectation is taken in the $t$ forward measure. This compares to \cite{Andersen_Piterbarg_2010}, (12.69). From
+\ref{zeroBondFormula} we get
+
+\begin{equation}
+\frac{dP(t,T)}{P(t,T)} = (2x(t)^TC(t,T) + B(t,T))\sigma(t)^T dW + (...) dt
+\end{equation}
+
+and from that and the Girsanov theorem
+
+\begin{equation}
+dW^T(t) = dW(t) + \sigma(2C(t,T)x(t) + B(t,T)) dt
+\end{equation}
+
+(which compares to 12.70 in \cite{Andersen_Piterbarg_2010}). Moreoever,
+
+\begin{equation}
+dx(t) = (m^T(t) - k^T(t) x(t)) dt + \sigma(t)^T dW^T(t)
+\end{equation}
+
+with
+
+\begin{eqnarray}
+k^T(t) &=& 2\sigma(t)^T\sigma(t)C(t,T) + \kappa \\
+m^T(t) &=& -\sigma(t)^T\sigma(t)B(t,T)
+\end{eqnarray}
+
+which compares to proposition 12.3.3 in \cite{Andersen_Piterbarg_2010}.
 
 \begin{thebibliography}{1}
 
