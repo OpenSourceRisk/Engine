@@ -210,7 +210,7 @@ void DiscountingBondTRSEngine::calculate() const {
             if (ccyStr(acf.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
                 QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
 
-                fxRate = arguments_.fxIndex->fixing(today);
+                fxRate = arguments_.fxIndex->forecastFixing(c->date());
             }
 
             Real amountInFunding = signedAmount * fxRate;
@@ -239,9 +239,8 @@ void DiscountingBondTRSEngine::calculate() const {
                 cfResults.back().fixingDate = cpn->fixingDate();
                 cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
             }
-
-            ++additionalCfLegNo;
         }
+        ++additionalCfLegNo;
     }
 
     // 5 handle bond cashflows (leg #1)
