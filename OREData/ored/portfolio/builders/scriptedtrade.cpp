@@ -157,7 +157,7 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
     // 4 set up context
 
     auto context = makeContext(modelSize_, gridCoarsening_, script.schedulesEligibleForCoarsening(), referenceData,
-                               events, numbers, indices, currencies, daycounters);
+                               events, numbers, script.optionalVariables(), indices, currencies, daycounters);
     addAmcGridToContext(context);
     addNewSchedulesToContext(context, script.newSchedules());
 

@@ -550,8 +550,15 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Script");
     code_ = XMLUtils::getChildValue(node, "Code", true);
     formatCode();
-    npv_ = XMLUtils::getChildValue(node, "NPV", true);
     std::vector<std::string> attributes;
+    std::vector<std::string> variables =
+        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", "name", attributes);
+    for (Size i = 0; i < variables.size(); ++i) {
+        // variable name is taken from the attribute, default vale is the text field
+        optionalVariables_.push_back(std::make_pair(attributes[i], variables[i]));
+    }
+    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    //std::vector<std::string> attributes;
     std::vector<std::string> values =
         XMLUtils::getChildrenValuesWithAttributes(node, "Results", "Result", "rename", attributes);
     for (Size i = 0; i < values.size(); ++i) {

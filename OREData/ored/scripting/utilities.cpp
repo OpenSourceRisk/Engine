@@ -164,6 +164,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
                                        const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                                        const std::vector<ScriptedTradeEventData>& events,
                                        const std::vector<ScriptedTradeValueTypeData>& numbers,
+                                       const std::vector<std::pair<std::string, std::string>>& optionalVariables,
                                        const std::vector<ScriptedTradeValueTypeData>& indices,
                                        const std::vector<ScriptedTradeValueTypeData>& currencies,
                                        const std::vector<ScriptedTradeValueTypeData>& daycounters) {
@@ -348,6 +349,15 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
             QL_REQUIRE(!tmp.empty(), "empty number array '" << x.name() << "' not allowed");
         }
         context->constants.insert(x.name());
+    }
+
+    for (auto const& x : optionalVariables) {
+        TLOG("adding number " << x.first);
+        if (context->scalars.find(x.first) == context->scalars.end()) {
+            double d = parseReal(x.second);
+            context->scalars[x.first] = RandomVariable(nPaths, d);
+            context->constants.insert(x.first);
+        }
     }
 
     for (auto const& x : indices) {

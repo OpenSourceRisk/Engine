@@ -130,13 +130,13 @@ void DoubleDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
     script_ = {
         {"",    ScriptedTradeScriptData(pvScript,
-                                        "Option",
+                                        "Option", {},
                                         {{"ExerciseProbability", "ExerciseProbability"},
                                          {"currentNotional", "BinaryPayout"},
                                          {"notionalCurrency", "PayCcy"}},
                                         {})},
         {"AMC", ScriptedTradeScriptData(amcScript,
-                                        "Option",
+                                        "Option", {{}},
                                         {{"ExerciseProbability", "ExerciseProbability"},
                                          {"currentNotional", "BinaryPayout"},
                                          {"notionalCurrency", "PayCcy"}},

@@ -336,6 +336,8 @@ void WorstOfBasketSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& fa
                  "END;\n",
              //
              "Option",
+             {{}},
+             {{}},
              {{"currentNotional", "Quantity"},
               {"notionalCurrency", "Currency"}},
              {})},
@@ -495,6 +497,7 @@ void WorstOfBasketSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& fa
                  "  END;\n"
                  "END;\n"),
              "Option",
+             {{}},
              {{"currentNotional", "Quantity"},
               {"notionalCurrency", "Currency"}},
              {},

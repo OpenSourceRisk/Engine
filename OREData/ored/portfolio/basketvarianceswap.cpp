@@ -216,6 +216,7 @@ void BasketVarianceSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& f
                 "Swap = PAY(payoff, ValuationSchedule[SIZE(ValuationSchedule)],\n"
                 "           SettlementDate, PayCcy);\n",
              "Swap",
+             {{}},
              {{"RealisedVariance", "realisedVariance"},
               {"currentNotional", "currentNotional"},
               {"notionalCurrency", "PayCcy"}},
@@ -223,6 +224,7 @@ void BasketVarianceSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& f
         {"AMC", ScriptedTradeScriptData(
                 basket_variance_swap_amc_script,
                 "Swap",
+                {{}},
                 {{"RealisedVariance", "realisedVariance"},
                  {"currentNotional", "currentNotional"},
                  {"notionalCurrency", "PayCcy"}},

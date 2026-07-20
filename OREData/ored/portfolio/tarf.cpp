@@ -408,7 +408,7 @@ void TaRF::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory) {
 
     script_.clear();
 
-    script_[""] = ScriptedTradeScriptData(scriptToUse, "value",
+    script_[""] = ScriptedTradeScriptData(scriptToUse, "value", {{}},
                                           {{"currentNotional", "currentNotional"},
                                            {"notionalCurrency", "PayCcy"},
                                            {"FixingAmount", "FixingAmount"},
@@ -417,7 +417,7 @@ void TaRF::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory) {
                                           {});
 
     script_["AMC"] = ScriptedTradeScriptData(
-        amcScriptToUse, "value",
+        amcScriptToUse, "value", {{}},
         {{"currentNotional", "currentNotional"},
          {"notionalCurrency", "PayCcy"},
          {"FixingAmount", "FixingAmount"},

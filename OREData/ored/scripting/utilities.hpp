@@ -74,6 +74,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(const Size nPaths, const std::str
                                        const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                                        const std::vector<ScriptedTradeEventData>& events,
                                        const std::vector<ScriptedTradeValueTypeData>& numbers,
+                                       const std::vector<std::pair<std::string, std::string>>& optionalVariables,
                                        const std::vector<ScriptedTradeValueTypeData>& indices,
                                        const std::vector<ScriptedTradeValueTypeData>& currencies,
                                        const std::vector<ScriptedTradeValueTypeData>& daycounters);
