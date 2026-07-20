@@ -51,6 +51,9 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     QL_REQUIRE(tradeActions().empty(), "TradeActions not supported for FxDigitalOption");
     QL_REQUIRE(strike_ > 0.0 && strike_ != Null<Real>(), "Invalid strike " << strike_);
 
+    notional_ = payoffAmount_;
+    notionalCurrency_ = payoffCurrency_ != "" ? payoffCurrency_ : domesticCurrency_; // see logic below
+
     if (auto scriptedBuilder =
             QuantLib::ext::dynamic_pointer_cast<FxDigitalOptionScriptedEngineBuilder>(engineFactory->builder(tradeType_))) {
         auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
@@ -88,8 +91,6 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     DLOG("Setting up FxDigitalOption with strike " << strike << " foreign " << forCcy << " domestic " << domCcy);
 
     npvCurrency_ = domCcy.code(); // don't use domesticCurrency_ as it might be flipped
-    notional_ = payoffAmount_;
-    notionalCurrency_ = payoffCurrency_ != "" ? payoffCurrency_ : domesticCurrency_; // see logic above
 
     // Exercise
     Date expiryDate = parseDate(option_.exerciseDates().front());
