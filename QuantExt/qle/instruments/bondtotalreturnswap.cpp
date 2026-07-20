@@ -92,7 +92,7 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->paymentCalendar = paymentCalendar_;
     arguments->valuationDates = valuationDates_;
     arguments->paymentDates = paymentDates_;
-    arguments->paymentLag = paymentLag_;
+    arguments->payLagPeriod = payLagPeriod_;
 
     if (additional_) {
         arguments->additional = additional_;

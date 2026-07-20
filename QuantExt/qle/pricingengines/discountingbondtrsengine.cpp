@@ -279,7 +279,7 @@ void DiscountingBondTRSEngine::calculate() const {
         bool paymentAfterMaturityButWithinBondSettlement =
             expectedCashflows[i]->date() > arguments_.valuationDates.back() && expectedCashflows[i]->date() <= end;
         if (arguments_.payBondCashFlowsImmediately || paymentAfterMaturityButWithinBondSettlement) {
-            bondFlowPayDate = bd->calendar().advance(expectedCashflows[i]->date(), arguments_.paymentLag);
+            bondFlowPayDate = bd->calendar().advance(expectedCashflows[i]->date(), arguments_.payLagPeriod);
             bondFlowValuationDate = expectedCashflows[i]->date();
         } else {
             const auto& payDates = arguments_.paymentDates;
