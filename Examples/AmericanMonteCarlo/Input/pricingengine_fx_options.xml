@@ -93,12 +93,6 @@
     <Engine>ScriptedTrade</Engine>
     <EngineParameters/>
   </Product>
-  <Product type="FxDigitalOptionEuropeanCS">
-    <Model>ScriptedTrade</Model>
-    <ModelParameters/>
-    <Engine>ScriptedTrade</Engine>
-    <EngineParameters/>
-  </Product>
   <Product type="FxDigitalBarrierOption">
     <Model>ScriptedTrade</Model>
     <ModelParameters/>
