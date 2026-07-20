@@ -76,7 +76,7 @@ public:
     bool payBondCashFlowsImmediately() const { return payBondCashFlowsImmediately_; }
     const std::vector<Date>& valuationDates() const { return valuationDates_; }
     const std::vector<Date>& paymentDates() const { return paymentDates_; }
-    Period paymentLag() const { return paymentLag_; }
+    Period payLagPeriod() const { return payLagPeriod_; }
     //@}
 
 private:
@@ -95,7 +95,6 @@ private:
     Calendar paymentCalendar_;
     std::vector<Date> valuationDates_;
     std::vector<Date> paymentDates_;
-    Period paymentLag_;
     //
     Leg returnLeg_;
     std::optional<AdditionalCashFlowInput> additional_;
@@ -117,7 +116,6 @@ public:
     void validate() const override {}
     std::vector<Date> paymentDates;
     std::vector<Date> valuationDates;
-    Period paymentLag;
     std::optional<AdditionalCashFlowInput> additional;
 };
 
