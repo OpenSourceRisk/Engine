@@ -262,20 +262,20 @@ which will reproduce the correct average of $a(t)$ over each interval of the gri
 $A(t,T)$ can be computed from $B(t,T)$, $C(t,T)$ 
 
 \begin{equation}
-A(t,T) = -\ln E^t \left(e^{x^(t)C(t,T)x(t) + B(t,T)^T x(t)}\right)
+A(t,T) = -\ln E^t \left(e^{x(t)^T C(t,T)x(t) + B(t,T)^T x(t)}\right)
 \end{equation}
 
 with the expectation is taken in the $t$ forward measure. This compares to \cite{Andersen_Piterbarg_2010}, (12.69). From
-\ref{zeroBondFormula} we get
+\ref{ansatz} we get
 
 \begin{equation}
-\frac{dP(t,T)}{P(t,T)} = (2x(t)^TC(t,T) + B(t,T))\sigma(t)^T dW + (...) dt
+\frac{dP(t,T)}{P(t,T)} = (...) dt + (2x(t)^TC(t,T) + B(t,T))\sigma(t)^T dW 
 \end{equation}
 
 and from that and the Girsanov theorem
 
 \begin{equation}
-dW^T(t) = dW(t) + \sigma(2C(t,T)x(t) + B(t,T)) dt
+dW^T(t) = dW(t) + \sigma(t)(2C(t,T)x(t) + B(t,T)) dt
 \end{equation}
 
 (which compares to 12.70 in \cite{Andersen_Piterbarg_2010}). Moreoever,
