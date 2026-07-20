@@ -1554,9 +1554,9 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                                     optionlet = QuantLib::ext::make_shared<QuantExt::StrippedOptionlet>(
                                         settleDays, wrapper->calendar(), wrapper->businessDayConvention(), iborIndex,
-                                        optionDates, strikeVec, hCapletVol, optionletQuotes,
-                                        dc, wrapper->volatilityType(),
-                                        wrapper->displacement());
+                                        optionDates, strikeVec, hCapletVol, optionletQuotes, dc,
+                                        wrapper->volatilityType(), wrapper->displacement(),
+                                        wrapper->useEffectiveVolatility());
                                 }
                             } else {
                                 // FIXME: Works as of today only, i.e. for sensitivity/scenario analysis.
@@ -1571,7 +1571,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 optionlet = QuantLib::ext::make_shared<QuantLib::StrippedOptionlet>(
                                     settleDays, wrapper->calendar(), wrapper->businessDayConvention(), iborIndex,
                                     optionDates, strikesProxyAdjusted, quotes, dc, wrapper->volatilityType(),
-                                    wrapper->displacement());
+                                    wrapper->displacement(), wrapper->useEffectiveVolatility());
                                 if (!stickySabr) {
                                     hCapletVol = Handle<OptionletVolatilityStructure>(
                                         QuantLib::ext::make_shared<QuantExt::StrippedOptionletAdapter<LinearFlat, LinearFlat>>(
@@ -3169,7 +3169,8 @@ ScenarioSimMarket::ScenarioSimMarket(
                                 DLOG("Ssm comm vol for " << name << " uses BlackVarianceSurfaceMoneynessSpot.");
 
                                 bool flatExtrapMoneyness = true;
-                                Handle<Quote> spot(QuantLib::ext::make_shared<SimpleQuote>(priceCurve->price(0)));
+                                Handle<Quote> spot(
+                                    QuantLib::ext::make_shared<DerivedPriceQuote>(Handle<PriceTermStructure>(priceCurve)));
                                 if (useSpreadedTermStructures_) {
                                     // get init market curves to populate sticky ts in vol surface ctor
                                     Handle<YieldTermStructure> initMarketYts =
