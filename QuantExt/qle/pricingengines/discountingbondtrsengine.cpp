@@ -186,8 +186,6 @@ void DiscountingBondTRSEngine::calculate() const {
 
         const bool payer = acf.additionalCashflowLegPayer;
 
-        int additionalCfLegNo = fundingLegNo; // additional cashflow leg is after the funding legs
-
         for (auto const& c : acf.additionalCashFlowLeg) {
 
             if (c->hasOccurred(today))
@@ -225,7 +223,7 @@ void DiscountingBondTRSEngine::calculate() const {
             cfResults.back().payDate = c->date();
             cfResults.back().discountFactor = df * S;
             cfResults.back().currency = ccyStr(acf.additionalCFCurrency);
-            cfResults.back().legNumber = additionalCfLegNo;
+            cfResults.back().legNumber = fundingLegNo;
             cfResults.back().type = "AdditionalCashFlow";
             if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
                 cfResults.back().rate = cpn->rate();
@@ -240,7 +238,6 @@ void DiscountingBondTRSEngine::calculate() const {
                 cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
             }
         }
-        ++additionalCfLegNo;
     }
 
     // 5 handle bond cashflows (leg #1)
