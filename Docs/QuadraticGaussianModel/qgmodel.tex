@@ -291,7 +291,51 @@ k^T(t) &=& 2\sigma(t)^T\sigma(t)C(t,T) + \kappa \\
 m^T(t) &=& -\sigma(t)^T\sigma(t)B(t,T)
 \end{eqnarray}
 
-which compares to proposition 12.3.3 in \cite{Andersen_Piterbarg_2010}.
+which compares to proposition 12.3.3 in \cite{Andersen_Piterbarg_2010}. The conditional expectation of $x(s)$ given
+$x(t)=x$ under the $T-$ forward measure, cf. \cite{Andersen_Piterbarg_2010}, 12.3.4, becomes
+
+\begin{equation}
+m^T(t,s,x)   = J_{k^T}(s)J_{k^T}(t)^{-1}x - J_{k^T}(s)\int_t^s J_{k^T}(u)^{-1}\sigma(u)^T\sigma(u)B(u,T)du \\
+\end{equation}
+
+and the conditional variance
+
+\begin{equation}
+\nu^T(t,s,x) = J_{k^T}(s) \left( \int_t^s J_{k^T}(u)^{-1} \sigma^T(u)\sigma(u) \left(J_{k^T}(u)^{-1}\right)^T du \right)
+\end{equation}
+
+with $J_{k^T}(t)$ defined by $J_{k^T}(0) = I$ and then matrix valued ODE
+
+\begin{equation}
+\frac{d}{dt} J_{k^T}(t) = -k^T(t) J_{k^T}(t)
+\end{equation}
+
+in our notation. Lemma 12.3.6 in \cite{Andersen_Piterbarg_2010} carries over unchanged, i.e. the density $\psi(x)$ of
+$x(T_0)$ in the annuity measure is given by
+
+\begin{equation}
+\psi^A(x) = \sum_{i=0}^{N-1} w_i^A \phi\left( x,  m^{T_{i+1}}(0,T_0,0), \nu^{T_{i+1}}(0,T_0,0) \right)
+\end{equation}
+
+with
+
+\begin{equation}
+w_i^A = \frac{\tau_iP(0,T_{i+1})}{A(0)}
+\end{equation}
+
+where we assume $N$ payments on the fixed leg of the underlying swap with accrual fractions $\tau_i$, $i=0,\ldots,N-1$
+and payment times $T_1,\ldots,T_N$. $T_0$ denotes the accrual start date of the underlying swap. As shown in
+\cite{Andersen_Piterbarg_2010}, 12.89, a measure change from $T_{i+1}$ forward to $T_0$ forward
+measure can be applied to calculate $m^{T_{i+1}}$ from $m^{T_0}$:
+
+\begin{equation}\label{m_t_ip1}
+m^{T_{i+1}} = E^{T^{i+1}}(x(T_0)) = \frac{E^{T_0}(x(T_0)P(0,T_{i+1})}{E^{T_0}(P(0,T_{i+1}))}
+\end{equation}
+
+12.A.3 in \cite{Andersen_Piterbarg_2010} allows to compute the rhs of \ref{m_t_ip1} and 12.3.4.2 describes a resulting
+one-step MC pricing for swaptions.
+
+
 
 \begin{thebibliography}{1}
 
