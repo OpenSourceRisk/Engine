@@ -162,7 +162,7 @@ void BestEntryOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& fact
 
     // set script
     
-    script_[""] = ScriptedTradeScriptData(script, "Option", {{}},
+    script_[""] = ScriptedTradeScriptData(script, "Option", {},
         {{"initialIndex", "initialIndex"}, {"strikeIndexLevel", "strikeIndexLevel"}, 
         {"payoffAmount", "payoff"}, {"resetMinimumValue", "resetMinValue"},
                                            {"lowestStrikeObs", "strikeIndexObs"},
@@ -171,7 +171,7 @@ void BestEntryOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& fact
         {});
 
     script_["AMC"] =
-        ScriptedTradeScriptData(amc_script, "Option", {{}},
+        ScriptedTradeScriptData(amc_script, "Option", {},
         {{"initialIndex", "initialIndex"}, {"strikeIndexLevel", "strikeIndexLevel"},
          {"payoffAmount", "payoff"}, {"resetMinimumValue", "resetMinValue"},
          {"lowestStrikeObs", "strikeIndexObs"},

@@ -88,7 +88,7 @@ QuantLib::ext::shared_ptr<ore::data::Trade>
     std::map<std::string, ScriptedTradeScriptData> script = {
         {"",
          ScriptedTradeScriptData(
-             commodity_american_fd_script, "Option", {{}},
+             commodity_american_fd_script, "Option", {},
                                      {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {}, {},
                                      calibrationSpec)}};
 

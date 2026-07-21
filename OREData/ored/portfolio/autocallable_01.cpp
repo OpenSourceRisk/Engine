@@ -103,11 +103,11 @@ void Autocallable_01::build(const QuantLib::ext::shared_ptr<EngineFactory>& fact
         "                     FixingDates[i], SettlementDates[i], PayCcy);\n"
         "  END;\n"
         "END;\n",
-        "Option", {{}}, {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}}, {});
+        "Option", {}, {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}}, {});
 
     script_["AMC"] = ScriptedTradeScriptData(
         autocallable_01_amc_script,
-        "Option", {{}},
+        "Option", {},
         {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}},
         {},
         {ScriptedTradeScriptData::NewScheduleData("SettlementAndSimDates", "Join", {"_AMC_SimDates", "SettlementDates"})},

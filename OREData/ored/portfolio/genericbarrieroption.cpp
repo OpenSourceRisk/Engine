@@ -762,7 +762,7 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     // set script
 
     script_[""] = ScriptedTradeScriptData(
-        mcscript, "value", {{}},
+        mcscript, "value", {},
         {{"currentNotional", "currentNotional"},
          {"notionalCurrency", "PayCurrency"},
          {"Active", "Active"},
@@ -772,10 +772,10 @@ void GenericBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>&
          {"TransatlanticTriggered", "TransatlanticTriggered"}},
         {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});
     script_["FD"] = ScriptedTradeScriptData(
-        fdscript, "value", {{}}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {}, {},
+        fdscript, "value", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {}, {},
         {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});
     script_["AMC"] = ScriptedTradeScriptData(
-        amcscript, "value", {{}}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {},
+        amcscript, "value", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCurrency"}}, {},
         {ScriptedTradeScriptData::NewScheduleData("MonitorAndSimDates", "Join",
                                                   {"_AMC_SimDates", "BarrierMonitoringDates"})},
         {ScriptedTradeScriptData::CalibrationData("Underlyings", {"Strike", "BarrierLevels"})});

@@ -145,8 +145,8 @@ public:
     ScriptedTradeScriptData() {}
     // ctor taking data
     ScriptedTradeScriptData(const std::string& code, const std::string& npv,
-                            const std::vector<std::pair<std::string, std::string>>& results,
                             const std::vector<std::pair<std::string, std::string>>& optionalVariables,
+                            const std::vector<std::pair<std::string, std::string>>& results,
                             const std::vector<std::string>& schedulesEligibleForCoarsening,
                             const std::vector<NewScheduleData>& newSchedules = {},
                             const std::vector<CalibrationData>& calibrationSpec = {},

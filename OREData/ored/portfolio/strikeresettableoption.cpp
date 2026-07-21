@@ -105,7 +105,7 @@ void StrikeResettableOption::build(const QuantLib::ext::shared_ptr<EngineFactory
 
     // set script
     
-    script_[""] = ScriptedTradeScriptData(script, "Option", {{}},
+    script_[""] = ScriptedTradeScriptData(script, "Option", {},
                                           {{"strike", "InitialStrike"},
                                            {"quantity", "Quantity"},
                                            {"underlyingSecurityId", "Underlying"},

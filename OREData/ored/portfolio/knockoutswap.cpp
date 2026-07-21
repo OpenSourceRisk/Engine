@@ -195,7 +195,7 @@ void KnockOutSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // clang-format on
 
     script_[""] = ScriptedTradeScriptData(
-	mc_script, "value", {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
+	mc_script, "value", {{}}, {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
 	{}, {}, {}, {});
 
     // AMC variant: backward induction keyed on coupon payment dates (FixedSchedule ∪ FloatSchedule).
@@ -273,7 +273,7 @@ void KnockOutSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // clang-format on
 
     script_["AMC"] = ScriptedTradeScriptData(
-        amc_script, "value", {{}}, 
+        amc_script, "value", {}, 
 	{{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
 	{},
 	{ScriptedTradeScriptData::NewScheduleData("AllPayAndSimDates", "Join", {"_AMC_SimDates", "FixedSchedule", "FloatSchedule"})},

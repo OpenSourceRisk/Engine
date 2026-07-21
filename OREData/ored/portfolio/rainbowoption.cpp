@@ -251,12 +251,12 @@ void RainbowOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& factor
 
     // set script
 
-    script_ = {{"",    ScriptedTradeScriptData(scriptToUse, "Option", {{}},
+    script_ = {{"",    ScriptedTradeScriptData(scriptToUse, "Option", {},
                                                {{"currentNotional", "currentNotional"},
                                                 {"notionalCurrency", "PayCcy"},
                                                 {"expectedUnderlyingValue", "expUnderValue"}},
                                                {})},
-               {"AMC", ScriptedTradeScriptData(amcScriptToUse, "Option", {{}},
+               {"AMC", ScriptedTradeScriptData(amcScriptToUse, "Option", {},
                                                {{"currentNotional", "currentNotional"},
                                                 {"notionalCurrency", "PayCcy"},
                                                 {"expectedUnderlyingValue", "expUnderValue"}},
