@@ -352,8 +352,8 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
     }
 
     for (auto const& x : optionalVariables) {
-        TLOG("adding number " << x.first);
         if (context->scalars.find(x.first) == context->scalars.end()) {
+            TLOG("adding default number " << x.first << " with value " << x.second);
             double d = parseReal(x.second);
             context->scalars[x.first] = RandomVariable(nPaths, d);
             context->constants.insert(x.first);

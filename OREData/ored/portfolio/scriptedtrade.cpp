@@ -558,7 +558,6 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
         optionalVariables_.push_back(std::make_pair(attributes[i], variables[i]));
     }
     npv_ = XMLUtils::getChildValue(node, "NPV", true);
-    //std::vector<std::string> attributes;
     std::vector<std::string> values =
         XMLUtils::getChildrenValuesWithAttributes(node, "Results", "Result", "rename", attributes);
     for (Size i = 0; i < values.size(); ++i) {
