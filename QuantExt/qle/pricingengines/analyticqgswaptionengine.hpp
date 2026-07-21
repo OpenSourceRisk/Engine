@@ -15,7 +15,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file analyticgqswaptionengine.hpp
+/*! \file analyticqgswaptionengine.hpp
     \brief Analytic QG swaption engine
 */
 
