@@ -40,6 +40,11 @@ public:
             const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true,
             const Real tStepSize = 0.04, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHmin = 0.0);
 
+    // observer and linked calibrated model interface
+
+    void update() override;
+    void generateArguments() override;
+
     // IrModel interface
 
     Measure measure() const override { return measure_; }
@@ -69,6 +74,8 @@ public:
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const override;
 
+    ext::shared_ptr<IrModel> clone() const override;
+
     // QGModel specific methods
 
     const QuantLib::ext::shared_ptr<IrQGParametrization> parametrization() const { return parametrization_; }
@@ -90,23 +97,22 @@ public:
     //     return res;
     // }
 
-    /*! set info on how the model was calibrated */
+    //! set info on how the model was calibrated
     void setCalibrationInfo(const QGCalibrationInfo& calibrationInfo) { calibrationInfo_ = calibrationInfo; }
-    /*! get info on how the model was calibrated */
+
+    //! get info on how the model was calibrated */
     const QGCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
-    void generateArguments() override;
-
-    ext::shared_ptr<IrModel> clone() const override;
-
-    // model internals, not directly needed, but useful for debugging / validation
     Matrix C(const Real t, const Real T) const;
     Array B(const Real t, const Real T) const;
     Real A(const Real t, const Real T) const;
     Real a(const Real t) const;
     Real integral_a(const Real t) const;
+
+    Real tStepSize() const { return tStepSize_; }
+    Real odeEps() const { return odeEps_; }
+    Real odeH1() const { return odeH1_; }
+    Real odeHmin() const { return odeHmin_; }
 
 private:
     Real C(const Real t, const Real T, const Size i, const Size j) const;
@@ -116,8 +122,8 @@ private:
 
     void extendFunctions(const Real T) const;
 
-    Real interpolate(const std::vector<std::vector<std::vector<Real>>>& v, const Real t, const Real T,
-                     const Size i, const Size j = Null<Size>()) const;
+    Real interpolate(const std::vector<std::vector<std::vector<Real>>>& v, const Real t, const Real T, const Size i,
+                     const Size j = Null<Size>()) const;
     Real interpolate(const std::vector<std::vector<Real>>& v, const Real t, const Real T) const;
     Real interpolate(const std::vector<Real>& v, const Real t) const;
 
@@ -151,7 +157,7 @@ private:
 
     // helper for index()
     std::vector<Size> indexOffset_;
-    std::vector<std::pair<Size,Size>> inverseIndices_;
+    std::vector<std::pair<Size, Size>> inverseIndices_;
     Size numberOf2dIndices_;
 };
 
