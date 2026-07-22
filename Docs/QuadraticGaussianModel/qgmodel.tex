@@ -302,7 +302,7 @@ m^T(t,s,x)   = J_{k^T}(s)J_{k^T}(t)^{-1}x - J_{k^T}(s)\int_t^s J_{k^T}(u)^{-1}\s
 and the conditional variance
 
 \begin{equation}
-\nu^T(t,s,x) = J_{k^T}(s) \left( \int_t^s J_{k^T}(u)^{-1} \sigma^T(u)\sigma(u) \left(J_{k^T}(u)^{-1}\right)^T du \right)
+\nu^T(t,s,x) = J_{k^T}(s) \left( \int_t^s J_{k^T}(u)^{-1} \sigma^T(u)\sigma(u) \left(J_{k^T}(u)^{-1}\right)^T du \right) J_{k^T}(s)^T
 \end{equation}
 
 with $J_{k^T}(t)$ defined by $J_{k^T}(0) = I$ and then matrix valued ODE
