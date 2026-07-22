@@ -621,6 +621,15 @@ XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
         values.push_back(r.second);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
+    
+    std::vector<std::string> variables;
+    attributes.clear();
+    for (auto const& r : optionalVariables_) {
+        attributes.push_back(r.first);
+        values.push_back(r.second);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", variables, "name", attributes);
+
     XMLUtils::addChildren(doc, n, "ScheduleCoarsening", "EligibleSchedule", schedulesEligibleForCoarsening_);
     XMLNode* newSchedules = doc.allocNode("NewSchedules");
     XMLUtils::appendNode(n, newSchedules);
