@@ -19,9 +19,9 @@
 #include <qle/pricingengines/analyticqgswaptionengine.hpp>
 
 #include <ql/exercise.hpp>
+#include <ql/math/matrixutilities/choleskydecomposition.hpp>
 #include <ql/math/matrixutilities/expm.hpp>
 #include <ql/math/randomnumbers/sobolrsg.hpp>
-#include <ql/math/matrixutilities/choleskydecomposition.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/error_of_mean.hpp>
@@ -32,19 +32,19 @@ using namespace boost::accumulators;
 
 namespace QuantExt {
 
-AnalyticMcQGSwaptionEngine::AnalyticMcQGSwaptionEngine(const Handle<QGModel>& model, const Size mcSamples,
-                                                       const Handle<YieldTermStructure>& discountCurve)
+AnalyticQGSwaptionEngine::AnalyticQGSwaptionEngine(const Handle<QGModel>& model, const Size mcSamples,
+                                                   const Handle<YieldTermStructure>& discountCurve)
     : GenericEngine<Swaption::arguments, Swaption::results>(), model_(model), mcSamples_(mcSamples),
       p_(model->parametrization()), c_(discountCurve.empty() ? p_->termStructure() : discountCurve) {
     registerWith(model_);
     registerWith(c_);
 }
 
-double AnalyticMcQGSwaptionEngine::time(const QuantLib::Date& d) const {
+double AnalyticQGSwaptionEngine::time(const QuantLib::Date& d) const {
     return p_->termStructure()->timeFromReference(d);
 }
 
-void AnalyticMcQGSwaptionEngine::calculate() const {
+void AnalyticQGSwaptionEngine::calculate() const {
 
     const Size n = p_->n();
 
@@ -62,7 +62,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
         return;
     }
 
-    // Option::Type type = arguments_.type == VanillaSwap::Payer ? Option::Call : Option::Put;
+    Real multiplier = arguments_.type == VanillaSwap::Payer ? 1.0 : -1.0;
 
     QL_REQUIRE(arguments_.swap != nullptr,
                "AnalyticalLgmSwaptionEngine::calculate(): internal error, expected swap to be set.");
@@ -109,7 +109,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
         fixedPaymentTimes.push_back(time(fixedLeg[j]->date()));
     }
 
-    const Size N = fixedAccrualTimes.size();
+    const Size N = fixedPaymentTimes.size();
 
     // 3 calculate today's fixed leg annuity
 
@@ -120,7 +120,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
 
     annuity *= arguments_.swap->nominal();
 
-    // 3 calculate the flat (single-curve, no float spread) and actual float lev npv
+    // 4 calculate the flat (single-curve, no float spread) and actual float lev npv
 
     Real floatLegNpv = 0.0;
     Real flatFloatLegNpv = 0.0;
@@ -131,7 +131,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
         floatLegNpv += floatingLeg[k]->amount() * c_->discount(floatingLeg[k]->date());
     }
 
-    // 4 calculate an effective, today's fixed rate corrected by the actual / flat float leg npv
+    // 5 calculate an effective, today's fixed rate corrected by the actual / flat float leg npv
 
     Real fixedLegNpv = 0.0;
     for (Size j = j1; j < fixedLeg.size(); ++j) {
@@ -139,10 +139,6 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
     }
 
     Real effectiveFixedRate = (fixedLegNpv - (floatLegNpv - flatFloatLegNpv)) / annuity;
-
-    // 5 calculate the effective fair swap rate
-
-    // Real effectiveFairSwapRate = flatFloatLegNpv / annuity;
 
     // 6 calculate the approximate swaption npv as in Piterbarg, 12.3.4.2
 
@@ -189,7 +185,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
     Array mT0(n + 1, 0.0);
     Matrix nuT0(n + 1, n + 1, 0.0);
 
-    for (Size i = 0; i < Jtimes.size(); ++i) {
+    for (Size i = 0; i < Jtimes.size() - 1; ++i) {
         Real t = 0.5 * (Jtimes[i] + Jtimes[i + 1]);
         Real dt = Jtimes[i + 1] - Jtimes[i];
         auto j1 = 0.5 * (JkTinv[i + 1] + JkTinv[i]);
@@ -198,8 +194,8 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
         nuT0 += j1sts * transpose(j1) * dt;
     }
 
-    mT0 = J * mT0;
-    nuT0 = J * nuT0;
+    mT0 = -J * mT0;
+    nuT0 = J * nuT0 * transpose(J);
 
     // 6.3 calculate mT, nuT for T=T_1, ..., T_N using 1.39
 
@@ -222,7 +218,7 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
 
     // 6.5 MC integration of swaption payoff over density 1.37
 
-    QuantLib::SobolRsg rsg(p_->n() + 1, 42, SobolRsg::DirectionIntegers::JoeKuoD7);
+    QuantLib::SobolRsg rsg(n + 1, 42, SobolRsg::DirectionIntegers::JoeKuoD7);
 
     CumulativeNormalDistribution cnd;
 
@@ -235,18 +231,18 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
 
     boost::accumulators::accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> acc;
 
-    for(Size sample = 0; sample < mcSamples_; ++sample) {
+    for (Size sample = 0; sample < mcSamples_; ++sample) {
 
         const auto& rv = rsg.nextSequence().value;
 
         // determine the component i = 0, ..., N - 1 of mixed Gaussian to draw from
 
-        Size i = std::min<Size>(N - 1, std::distance(aw.begin(), std::lower_bound(aw.begin(), aw.end(), rv[0])));
+        Size i = std::min<Size>(N - 1, std::distance(aw.begin(), std::lower_bound(aw.begin(), aw.end(), rv[n])));
 
         // draw a sample from the ith Gaussian with mean, variance = mT[i], nuT[i]
 
         for (Size j = 0; j < n + 1; ++j) {
-            nrv[j] = cnd(rv[j + 1]);
+            nrv[j] = cnd(rv[j]);
         }
 
         x0 = sqrtCov[i] * nrv + mT[i];
@@ -259,23 +255,24 @@ void AnalyticMcQGSwaptionEngine::calculate() const {
         }
         Real S = (1.0 - model_->discountBond(T0, fixedPaymentTimes[N - 1], x0, c_)) / A;
 
-        acc(std::max(0.0, S - effectiveFixedRate));
+        acc(std::max(0.0, multiplier * (S - effectiveFixedRate)));
     }
 
     results_.value = annuity * mean(acc);
     results_.errorEstimate = annuity * error_of<tag::mean>(acc);
 }
 
-std::pair<Array, Matrix> AnalyticMcQGSwaptionEngine::calculateTForwardMoments(const Real T0, const Real T,
-                                                                              const Array& mT0,
-                                                                              const Matrix& nuT0) const {
+std::pair<Array, Matrix> AnalyticQGSwaptionEngine::calculateTForwardMoments(const Real T0, const Real T,
+                                                                            const Array& mT0,
+                                                                            const Matrix& nuT0) const {
     // Piterbarg, 12.A.3
     Matrix I(nuT0.rows(), nuT0.columns());
     for (Size i = 0; i < I.rows(); ++i)
         I(i, i) = 1.0;
     Matrix Q = -model_->C(T0, T);
     Array u = -model_->B(T0, T);
-    return std::make_pair(mT0 - nuT0 * inverse(I + 2.0 * Q) * (2.0 * Q * mT0 + u), nuT0 * (I + 2 * Q * nuT0));
+    return std::make_pair(mT0 - nuT0 * inverse(I + 2.0 * Q * nuT0) * (2.0 * Q * mT0 + u),
+                          nuT0 * inverse(I + 2 * Q * nuT0));
 }
 
 } // namespace QuantExt

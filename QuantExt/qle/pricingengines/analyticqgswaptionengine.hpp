@@ -28,11 +28,11 @@
 
 namespace QuantExt {
 
-class AnalyticMcQGSwaptionEngine : public GenericEngine<Swaption::arguments, Swaption::results> {
+class AnalyticQGSwaptionEngine : public GenericEngine<Swaption::arguments, Swaption::results> {
 
 public:
-    AnalyticMcQGSwaptionEngine(const QuantLib::Handle<QGModel>& model, const Size mcSamples = 2 << 13,
-                               const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>());
+    AnalyticQGSwaptionEngine(const QuantLib::Handle<QGModel>& model, const Size mcSamples = 2 << 13,
+                             const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>());
 
     void calculate() const;
 
