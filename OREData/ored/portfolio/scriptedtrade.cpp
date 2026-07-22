@@ -626,7 +626,7 @@ XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     attributes.clear();
     for (auto const& r : optionalVariables_) {
         attributes.push_back(r.first);
-        values.push_back(r.second);
+        variables.push_back(r.second);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", variables, "name", attributes);
 
