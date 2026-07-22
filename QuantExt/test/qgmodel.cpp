@@ -22,27 +22,29 @@
 #include <boost/test/unit_test.hpp>
 
 #include <qle/methods/multipathgeneratorbase.hpp>
-#include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgmodel.hpp>
-#include <qle/pricingengines/analytichwswaptionengine.hpp>
-#include <qle/pricingengines/analyticlgmswaptionengine.hpp>
-#include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
+#include <qle/pricingengines/analyticqgswaptionengine.hpp>
 
 #include <ql/currencies/america.hpp>
 #include <ql/exercise.hpp>
 #include <ql/indexes/ibor/sofr.hpp>
-#include <ql/indexes/ibor/usdlibor.hpp>
 #include <ql/instruments/swaption.hpp>
 #include <ql/pricingengines/swap/discountingswapengine.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
+#include <ql/time/calendars/unitedstates.hpp>
 #include <ql/time/daycounters/thirty360.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/error_of_mean.hpp>
 #include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
+
+
+#include <qle/models/hwconstantparametrization.hpp>
+#include <qle/models/hwmodel.hpp>
+#include <qle/pricingengines/analytichwswaptionengine.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -52,11 +54,47 @@ BOOST_FIXTURE_TEST_SUITE(QuantExtTestSuite, qle::test::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(QGnfTest)
 
+namespace {
+struct TestData {
+    TestData()
+        : evalDate(22, July, 2026), yts(ext::make_shared<FlatForward>(evalDate, 0.02, Actual365Fixed())),
+          usdSofr(ext::make_shared<Sofr>(yts)), cal(usdSofr->fixingCalendar()),
+          effectiveDate(cal.advance(evalDate, 2 * Days)), startDate(cal.advance(effectiveDate, 1 * Years)),
+          maturityDate(cal.advance(startDate, 9 * Years)),
+          fixedSchedule(startDate, maturityDate, 1 * Years, cal, ModifiedFollowing, ModifiedFollowing,
+                        DateGeneration::Forward, false),
+          floatingSchedule(startDate, maturityDate, 6 * Months, cal, ModifiedFollowing, ModifiedFollowing,
+                           DateGeneration::Forward, false),
+          underlying(ext::make_shared<OvernightIndexedSwap>(Swap::Type::Payer, 1.0, fixedSchedule, 0.02,
+                                                            Thirty360(Thirty360::BondBasis), usdSofr)) {
+        Settings::instance().evaluationDate() = evalDate;
+        for (Size i = 0; i < 1; ++i) {
+            exerciseDates.push_back(cal.advance(fixedSchedule[i], -2 * Days));
+        }
+        exercise = ext::make_shared<BermudanExercise>(exerciseDates, false);
+        swaption = ext::make_shared<Swaption>(underlying, exercise);
+    }
+    SavedSettings backup;
+    Date evalDate;
+    Handle<YieldTermStructure> yts;
+    ext::shared_ptr<OvernightIndex> usdSofr;
+    Calendar cal;
+    Date effectiveDate, startDate, maturityDate;
+    Schedule fixedSchedule, floatingSchedule;
+    ext::shared_ptr<FixedVsFloatingSwap> underlying;
+    std::vector<Date> exerciseDates;
+    ext::shared_ptr<Exercise> exercise;
+    ext::shared_ptr<Swaption> swaption;
+}; // TestData
+} // namespace
+
 BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
     BOOST_TEST_MESSAGE("testing 1f QG zero bond pricing with constant parametrization...");
 
-    Handle<YieldTermStructure> curve(ext::make_shared<FlatForward>(0, NullCalendar(), 0.02, Actual365Fixed()));
+    TestData testData;
+
+    const auto& curve = testData.yts;
 
     struct TestParam {
         double sigma;
@@ -83,10 +121,7 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
         auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, sigma1, kappa1,
                                                                      eta, omega);
-        auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
-
         QGModel qgModel(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler, true, 0.04, 1e-6);
-        HwModel hwModel(hwParam, IrModel::Measure::BA, HwModel::Discretization::Euler, true);
 
         constexpr double tol = 1E-4;
         constexpr double tol2 = 1E-32;
@@ -201,6 +236,123 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
             BOOST_CHECK_SMALL(std::abs(mean(s1) - curve->discount(T)), error_of<tag::mean>(s1));
             BOOST_CHECK_SMALL(std::abs(mean(s2) - curve->discount(t)), error_of<tag::mean>(s2));
+        }
+    } // loop over tests
+}
+
+BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
+
+    BOOST_TEST_MESSAGE("testing 1f QG swaption pricing with constant parametrization...");
+
+    TestData testData;
+
+    const auto& curve = testData.yts;
+
+    struct TestParam {
+        double sigma;
+        double kappa;
+        double sigma1;
+        double kappa1;
+        double eta;
+        double omega;
+    };
+
+    //                               sigma   kappa sigma1 kappa1 eta omega
+    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
+                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.0},
+                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.5}};
+
+    for (auto const& test : tests) {
+
+        Matrix sigma{{test.sigma}};
+        Array kappa{test.kappa};
+        Real sigma1{test.sigma1};
+        Real kappa1{test.kappa1};
+        Real eta{test.eta};
+        Real omega{test.omega};
+
+        auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, sigma1, kappa1,
+                                                                     eta, omega);
+
+        Handle<QGModel> qgModel(
+            ext::make_shared<QGModel>(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler, true, 0.04, 1e-6));
+
+        BOOST_TEST_MESSAGE("   sigma = " << sigma(0, 0) << ", kappa = " << kappa[0] << ", sigma1 = " << sigma1
+                                         << ", kappa1 = " << kappa1 << ", eta = " << eta << ", omega = " << omega);
+
+        {
+            BOOST_TEST_MESSAGE("   check one-step mc swaption pricing against simulated swaption value");
+
+            auto& swaption = testData.swaption;
+
+            // analyical pricing
+            auto analyticMcEngine = ext::make_shared<AnalyticQGSwaptionEngine>(qgModel, 1 << 13, curve);
+            swaption->setPricingEngine(analyticMcEngine);
+            Real analyticNpv = swaption->NPV();
+
+            BOOST_TEST_MESSAGE("   analytic npv = " << analyticNpv);
+
+            // alternative hw pricing
+            auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
+            Handle<HwModel> hwModel(
+                ext::make_shared<HwModel>(hwParam, IrModel::Measure::BA, HwModel::Discretization::Euler, true));
+            auto analyticMcEngineHw = ext::make_shared<AnalyticHwSwaptionEngine>(hwModel, curve);
+            swaption->setPricingEngine(analyticMcEngineHw);
+            Real analyticNpvHw = swaption->NPV();
+
+            BOOST_TEST_MESSAGE("   analytic npv hw = " << analyticNpvHw);
+
+            // extract swaption data for mc pricing below
+            Real effectiveFixedRate = testData.underlying->fixedRate();
+            Real T0 = curve->timeFromReference(testData.fixedSchedule[0]);
+            std::vector<Real> fixedPaymentTimes, fixedAccrualFractions;
+            Real annuity = 0.0;
+            for (auto const& c : testData.underlying->fixedLeg()) {
+                if (auto cpn = ext::dynamic_pointer_cast<Coupon>(c)) {
+                    fixedPaymentTimes.push_back(curve->timeFromReference(c->date()));
+                    fixedAccrualFractions.push_back(cpn->accrualPeriod());
+                    annuity += fixedAccrualFractions.back() * curve->discount(fixedPaymentTimes.back());
+                }
+            }
+            Size N = fixedPaymentTimes.size();
+
+            auto qgProcess = qgModel->stateProcess();
+
+            Size n = 2 << 14;
+            Size seed = 23;
+            Time t = curve->timeFromReference(testData.exerciseDates.front());
+            Size steps = static_cast<Size>(t * 24.0);
+            TimeGrid grid(t, steps);
+
+            auto pgQg = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, qgProcess, grid, seed);
+
+            accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1;
+
+            for (Size i = 0; i < n; ++i) {
+
+                auto p = pgQg->next().value;
+
+                Array x(3);
+                x[0] = p[0].back();
+                x[1] = p[1].back();
+                x[2] = p[2].back();
+
+                Real A = 0.0;
+                for (Size k = 0; k < N; ++k) {
+                    A += fixedAccrualFractions[k] * qgModel->discountBond(T0, fixedPaymentTimes[k], x, curve);
+                }
+
+                Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
+
+                s1(std::max(0.0, S - effectiveFixedRate));
+            }
+
+            Real mcNpv = annuity * mean(s1);
+            Real mcErr = annuity * error_of<tag::mean>(s1);
+
+            BOOST_TEST_MESSAGE("     mc  npv  : " << mcNpv << " +- " << mcErr);
+
+            BOOST_CHECK_SMALL(std::abs(analyticNpv - mcNpv), mcErr);
         }
     } // loop over tests
 }
