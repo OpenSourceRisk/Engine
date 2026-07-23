@@ -31,7 +31,7 @@ namespace QuantExt {
 class AnalyticQGSwaptionEngine : public GenericEngine<Swaption::arguments, Swaption::results> {
 
 public:
-    AnalyticQGSwaptionEngine(const QuantLib::Handle<QGModel>& model, const Size mcSamples = 2 << 13,
+    AnalyticQGSwaptionEngine(const QuantLib::Handle<QGModel>& model, const Size mcSamples = 1 << 13,
                              const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>());
 
     void calculate() const;

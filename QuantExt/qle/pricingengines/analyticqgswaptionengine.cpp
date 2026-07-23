@@ -220,7 +220,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
 
     QuantLib::SobolRsg rsg(n + 1, 42, SobolRsg::DirectionIntegers::JoeKuoD7);
 
-    CumulativeNormalDistribution cnd;
+    InverseCumulativeNormal icn;
 
     Array nrv(n + 1), x0;
 
@@ -242,7 +242,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
         // draw a sample from the ith Gaussian with mean, variance = mT[i], nuT[i]
 
         for (Size j = 0; j < n + 1; ++j) {
-            nrv[j] = cnd(rv[j]);
+            nrv[j] = icn(rv[j]);
         }
 
         x0 = sqrtCov[i] * nrv + mT[i];

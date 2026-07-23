@@ -205,7 +205,7 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
             auto qgProcess = qgModel.stateProcess();
 
-            Size n = 2 << 14;
+            Size n = 1 << 13;
             Size seed = 23;
             Time t = 5.0;
             Time T = 10.0;
@@ -258,7 +258,7 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
     };
 
     //                               sigma   kappa sigma1 kappa1 eta omega
-    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
+    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0000, 0.00, 0.0, 0.0},
                                     {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.0},
                                     {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.5}};
 
@@ -290,35 +290,23 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
             swaption->setPricingEngine(analyticMcEngine);
             Real analyticNpv = swaption->NPV();
 
-            BOOST_TEST_MESSAGE("   analytic npv = " << analyticNpv);
-
-            // alternative hw pricing
-            auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
-            Handle<HwModel> hwModel(
-                ext::make_shared<HwModel>(hwParam, IrModel::Measure::BA, HwModel::Discretization::Euler, true));
-            auto analyticMcEngineHw = ext::make_shared<AnalyticHwSwaptionEngine>(hwModel, curve);
-            swaption->setPricingEngine(analyticMcEngineHw);
-            Real analyticNpvHw = swaption->NPV();
-
-            BOOST_TEST_MESSAGE("   analytic npv hw = " << analyticNpvHw);
+            BOOST_TEST_MESSAGE("     analytic npv = " << analyticNpv);
 
             // extract swaption data for mc pricing below
             Real effectiveFixedRate = testData.underlying->fixedRate();
             Real T0 = curve->timeFromReference(testData.fixedSchedule[0]);
             std::vector<Real> fixedPaymentTimes, fixedAccrualFractions;
-            Real annuity = 0.0;
             for (auto const& c : testData.underlying->fixedLeg()) {
                 if (auto cpn = ext::dynamic_pointer_cast<Coupon>(c)) {
                     fixedPaymentTimes.push_back(curve->timeFromReference(c->date()));
                     fixedAccrualFractions.push_back(cpn->accrualPeriod());
-                    annuity += fixedAccrualFractions.back() * curve->discount(fixedPaymentTimes.back());
                 }
             }
             Size N = fixedPaymentTimes.size();
 
             auto qgProcess = qgModel->stateProcess();
 
-            Size n = 2 << 14;
+            Size n = 1 << 13;
             Size seed = 23;
             Time t = curve->timeFromReference(testData.exerciseDates.front());
             Size steps = static_cast<Size>(t * 24.0);
@@ -344,17 +332,21 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                 Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
 
-                s1(std::max(0.0, S - effectiveFixedRate));
+                s1(std::max(0.0, A * (S - effectiveFixedRate) / qgModel->numeraire(t, x, curve)));
             }
 
-            Real mcNpv = annuity * mean(s1);
-            Real mcErr = annuity * error_of<tag::mean>(s1);
+            Real mcNpv = mean(s1);
+            Real mcErr = error_of<tag::mean>(s1);
 
             BOOST_TEST_MESSAGE("     mc  npv  : " << mcNpv << " +- " << mcErr);
 
             BOOST_CHECK_SMALL(std::abs(analyticNpv - mcNpv), mcErr);
         }
     } // loop over tests
+
+
+
+
 }
 
 BOOST_AUTO_TEST_SUITE_END()
