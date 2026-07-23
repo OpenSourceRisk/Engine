@@ -47,7 +47,7 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
 
     registerWith(parametrization_->termStructure());
 
-    indexOffset_.resize(parametrization_->n());
+    indexOffset_.resize(parametrization_->n() + 1);
     std::iota(indexOffset_.begin(), indexOffset_.end(), 0);
 
     numberOf2dIndices_ = (parametrization_->n() + 1) * (parametrization_->n() + 2) / 2;
@@ -269,6 +269,7 @@ void QGModel::extendFunctions(const Real T) const {
         // integrate ODE for C, B
 
         auto odeFctBC = [this, &T](const Real tau, const std::vector<Real>& y) {
+
             Real t = T - tau;
             std::vector<Real> result(numberOf2dIndices_ + parametrization_->n() + 1);
 

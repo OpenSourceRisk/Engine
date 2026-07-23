@@ -102,13 +102,12 @@ template <class TS> QuantLib::Matrix QGParametrization<TS>::g(const QuantLib::Ti
 
 template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib::Time t) const {
     Matrix res(this->n_ + 1, this->n_ + 1);
-    Matrix tmp = eta() * omega() * outerProduct(h(t), h(t));
-    Array tmp0 = 0.5 * eta() * std::sqrt(1.0 - omega() * omega()) * h(t);
     for (Size i = 0; i < this->n_; ++i)
         for (Size j = 0; j < this->n_; ++j)
-            res(i, j) = tmp(i, j);
-    for (Size i = 0; i < this->n_ + 1; ++i)
-        res(i, this->n_) = res(this->n_, i) = tmp0[i];
+            res(i, j) = eta() * omega();
+    for (Size i = 0; i < this->n_; ++i)
+        res(i, this->n_) = res(this->n_, i) = 0.5 * eta() * std::sqrt(1.0 - omega() * omega());
+    res(this->n_, this->n_) = 0.0;
     return res;
 }
 
