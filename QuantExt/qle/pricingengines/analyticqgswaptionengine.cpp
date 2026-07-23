@@ -266,7 +266,7 @@ std::pair<Array, Matrix> AnalyticQGSwaptionEngine::calculateTForwardMoments(cons
                                                                             const Array& mT0,
                                                                             const Matrix& nuT0) const {
     // Piterbarg, 12.A.3
-    Matrix I(nuT0.rows(), nuT0.columns());
+    Matrix I(nuT0.rows(), nuT0.columns(), 0.0);
     for (Size i = 0; i < I.rows(); ++i)
         I(i, i) = 1.0;
     Matrix Q = -model_->C(T0, T);
