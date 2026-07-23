@@ -164,18 +164,18 @@ Real EquityCoupon::accruedAmount(const Date& d) const {
 }
 
 void EquityCoupon::performCalculations() const {
-    CashFlow::performCalculations();
-    // QL_REQUIRE(pricer_, "pricer not set");
-    // pricer_->initialize(*this);
-    // rate_ = pricer_->swapletRate();
+    //CashFlow::performCalculations();
+    QL_REQUIRE(pricer_, "pricer not set");
+    pricer_->initialize(*this);
+    rate_ = pricer_->swapletRate();
 }
 
 Rate EquityCoupon::rate() const {
     // FIXME: laziness does not work for this coupon
-    // calculate();
-    QL_REQUIRE(pricer_, "pricer not set");
-    pricer_->initialize(*this);
-    rate_ = pricer_->swapletRate();
+    calculate();
+    //QL_REQUIRE(pricer_, "pricer not set");
+    //pricer_->initialize(*this);
+    //rate_ = pricer_->swapletRate();
     return rate_;
 }
 
