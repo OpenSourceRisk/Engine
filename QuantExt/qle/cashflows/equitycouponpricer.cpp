@@ -20,33 +20,18 @@
 
 namespace QuantExt {
 
-void EquityCouponPricer::AdditionalResultCache::clear() {
-    currentPeriodStartPrice = Null<Real>();
-    startFixingTotal = Null<Real>();
-    startFixing = Null<Real>();
-    currentPeriodStartFxFixing = Null<Real>();
-    endFixingTotal = Null<Real>();
-    endFixing = Null<Real>();
-    currentPeriodEndFxFixing = Null<Real>();
-    pastDividends = Null<Real>();
-    forecastDividends = Null<Real>();
-    dividendFactor = Null<Real>();
-}
-
 Rate EquityCouponPricer::swapletRate() {
-    additionalResultCache_.clear();
+    //additionalResultCache_.clear();
 
     // Start fixing shouldn't include dividends as the assumption of continuous dividends means they will have been paid
     // as they accrued in the previous period (or at least at the end when performance is measured).
-    additionalResultCache_.currentPeriodStartPrice = coupon_->initialPrice();
-    additionalResultCache_.endFixing = equityCurve_->fixing(coupon_->fixingEndDate(), false, false);
+    Real currentPeriodStartPrice = coupon_->initialPrice();
+    Real endFixing = equityCurve_->fixing(coupon_->fixingEndDate(), false, false);
     
     // fx rates at start and end, at start we only convert if the initial price is not already in target ccy
-    additionalResultCache_.currentPeriodStartFxFixing =
+    Real currentPeriodStartFxFixing =
         fxIndex_ && !coupon_->initialPriceIsInTargetCcy() ? fxIndex_->fixing(coupon_->fixingStartDate()) : 1.0;
-    additionalResultCache_.currentPeriodEndFxFixing = fxIndex_ ? fxIndex_->fixing(coupon_->fixingEndDate()) : 1.0;
-
-    additionalResultCache_.dividendFactor = coupon_->dividendFactor();
+    Real currentPeriodEndFxFixing = fxIndex_ ? fxIndex_->fixing(coupon_->fixingEndDate()) : 1.0;
 
     Real dividends = 0.0;
 
@@ -54,19 +39,24 @@ Rate EquityCouponPricer::swapletRate() {
     // yield accrued = Forward without dividend yield - Forward with dividend yield
     if (returnType_ == EquityReturnType::Total || returnType_ == EquityReturnType::Dividend) {
         // projected dividends from today until the fixing end date
-        additionalResultCache_.endFixingTotal = equityCurve_->fixing(coupon_->fixingEndDate(), false, true);
-        dividends = additionalResultCache_.endFixingTotal - additionalResultCache_.endFixing;
+        Real endFixingTotal = equityCurve_->fixing(coupon_->fixingEndDate(), false, true);
+        dividends = endFixingTotal - endFixing;
         // subtract projected dividends from today until the fixing start date
         if (coupon_->fixingStartDate() > Settings::instance().evaluationDate()) {
-            additionalResultCache_.startFixingTotal = equityCurve_->fixing(coupon_->fixingStartDate(), false, true);
-            additionalResultCache_.startFixing = equityCurve_->fixing(coupon_->fixingStartDate(), false, false);
-            dividends -= (additionalResultCache_.startFixingTotal - additionalResultCache_.startFixing);
+            Real startEquityFixingTotal = equityCurve_->fixing(coupon_->fixingStartDate(), false, true);
+            Real startEquityFixing = equityCurve_->fixing(coupon_->fixingStartDate(), false, false);
+            coupon_->additionalResults()["startEquityFixingTotal"] = startEquityFixingTotal;
+            coupon_->additionalResults()["startEquityFixing"] = startEquityFixing;
+            dividends -= (startEquityFixingTotal - startEquityFixing);
         }
-        additionalResultCache_.forecastDividends = dividends;
+        coupon_->additionalResults()["endFixingTotal"] = endFixingTotal;
+        Real forecastDividends = dividends;
         // add historical dividends
-        additionalResultCache_.pastDividends =
+        Real pastDividends =
             equityCurve_->dividendsBetweenDates(coupon_->fixingStartDate(), coupon_->fixingEndDate());
-        dividends += additionalResultCache_.pastDividends;
+        dividends += pastDividends;
+        coupon_->additionalResults()["pastDividends"] = pastDividends;
+        coupon_->additionalResults()["forecastDividends"] = forecastDividends;
     }
 
     if (coupon_->fixingEndDate() > Settings::instance().evaluationDate() && !equityVolatility_.empty() &&
@@ -75,21 +65,21 @@ Rate EquityCouponPricer::swapletRate() {
         // Quanto Convexity adjustment for start price
         if (coupon_->fixingStartDate() > Settings::instance().evaluationDate()) {
             Real sigmaEqStart =
-                equityVolatility_->blackVol(coupon_->fixingStartDate(), additionalResultCache_.currentPeriodStartPrice);
+                equityVolatility_->blackVol(coupon_->fixingStartDate(), currentPeriodStartPrice);
             Real sigmaFxStart =
-                fxVolatility_->blackVol(coupon_->fixingStartDate(), additionalResultCache_.currentPeriodStartFxFixing);
+                fxVolatility_->blackVol(coupon_->fixingStartDate(), currentPeriodStartFxFixing);
             Real rhoStart = correlation_->correlation(coupon_->fixingStartDate());
             Real startConvexityAdjustment =
                 std::exp(sigmaEqStart * sigmaFxStart * rhoStart *
                          equityCurve_->equityForecastCurve()->dayCounter().yearFraction(
                              Settings::instance().evaluationDate(), coupon_->fixingStartDate()));
-            additionalResultCache_.currentPeriodStartPrice *= startConvexityAdjustment;
+            currentPeriodStartPrice *= startConvexityAdjustment;
         }
 
         // Quanto Convexity adjustment for end price
-        Real sigmaEq = equityVolatility_->blackVol(coupon_->fixingEndDate(), additionalResultCache_.endFixing);
+        Real sigmaEq = equityVolatility_->blackVol(coupon_->fixingEndDate(), endFixing);
         Real sigmaFx =
-            fxVolatility_->blackVol(coupon_->fixingEndDate(), additionalResultCache_.currentPeriodEndFxFixing);
+            fxVolatility_->blackVol(coupon_->fixingEndDate(), currentPeriodEndFxFixing);
         Real rho = correlation_->correlation(coupon_->fixingEndDate());
         Real convexityAdjustment = std::exp(sigmaEq * sigmaFx * rho *
                                             equityCurve_->equityForecastCurve()->dayCounter().yearFraction(
@@ -98,23 +88,26 @@ Rate EquityCouponPricer::swapletRate() {
         coupon_->additionalResults()["fxVolatility"] = sigmaFx;
         coupon_->additionalResults()["equityFxCorrelation"] = rho;
         coupon_->additionalResults()["convexityAdjustment"] = convexityAdjustment;
-        additionalResultCache_.endFixing *= convexityAdjustment;
+        endFixing *= convexityAdjustment;
     }
 
+    coupon_->additionalResults()["currentPeriodStartPrice"] = currentPeriodStartPrice;
+    coupon_->additionalResults()["endEquityFixing"] = endFixing;
+    coupon_->additionalResults()["currentPeriodStartFxFixing"] = currentPeriodStartFxFixing;
+    coupon_->additionalResults()["currentPeriodEndFxFixing"] = currentPeriodEndFxFixing;
+    coupon_->additionalResults()["dividendFactor"] = dividendFactor_;
+
     if (returnType_ == EquityReturnType::Dividend)
-        return dividends; 
-    else if (additionalResultCache_.currentPeriodStartPrice == 0)
-        return (additionalResultCache_.endFixing + dividends * dividendFactor_) *
-               additionalResultCache_.currentPeriodEndFxFixing;
+        return dividends;
+    else if (currentPeriodStartPrice == 0)
+        return (endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing;
     else if (returnType_ == EquityReturnType::Absolute)
-        return ((additionalResultCache_.endFixing + dividends * dividendFactor_) *
-                    additionalResultCache_.currentPeriodEndFxFixing -
-                additionalResultCache_.currentPeriodStartPrice * additionalResultCache_.currentPeriodStartFxFixing);
+        return ((endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing -
+                currentPeriodStartPrice * currentPeriodStartFxFixing);
     else
-        return ((additionalResultCache_.endFixing + dividends * dividendFactor_) *
-                    additionalResultCache_.currentPeriodEndFxFixing -
-                additionalResultCache_.currentPeriodStartPrice * additionalResultCache_.currentPeriodStartFxFixing) /
-               (additionalResultCache_.currentPeriodStartPrice * additionalResultCache_.currentPeriodStartFxFixing);
+        return ((endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing -
+                currentPeriodStartPrice * currentPeriodStartFxFixing) /
+               (currentPeriodStartPrice * currentPeriodStartFxFixing);
 }
 
 void EquityCouponPricer::initialize(const EquityCoupon& coupon) {

@@ -166,6 +166,7 @@ Real EquityCoupon::accruedAmount(const Date& d) const {
 void EquityCoupon::performCalculations() const {
     //CashFlow::performCalculations();
     QL_REQUIRE(pricer_, "pricer not set");
+    additionalResults_.clear();
     pricer_->initialize(*this);
     rate_ = pricer_->swapletRate();
 }
