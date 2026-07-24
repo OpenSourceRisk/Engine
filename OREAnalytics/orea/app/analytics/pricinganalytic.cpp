@@ -51,16 +51,8 @@ namespace analytics {
 
 void PricingAnalyticImpl::overwriteResultCurrency(const std::string& ccy) { overwriteResultCurrency_ = ccy; }
 
-<<<<<<< HEAD
-void PricingAnalyticImpl::releaseMemory() {
-    sensiAnalysis_.reset();
-    parAnalysis_.reset();
-}
 
 void PricingAnalyticImpl::setUpConfigurations() {    
-=======
-void PricingAnalyticImpl::setUpConfigurations() {
->>>>>>> Add Base Currency column to scenario reports
     if (find(begin(analytic()->analyticTypes()), end(analytic()->analyticTypes()), "SENSITIVITY") !=
         end(analytic()->analyticTypes())) {
         analytic()->configurations().simulationConfigRequired = true;
