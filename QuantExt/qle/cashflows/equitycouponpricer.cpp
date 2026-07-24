@@ -21,8 +21,6 @@
 namespace QuantExt {
 
 Rate EquityCouponPricer::swapletRate() {
-    //additionalResultCache_.clear();
-
     // Start fixing shouldn't include dividends as the assumption of continuous dividends means they will have been paid
     // as they accrued in the previous period (or at least at the end when performance is measured).
     Real currentPeriodStartPrice = coupon_->initialPrice();
