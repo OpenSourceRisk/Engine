@@ -24,8 +24,9 @@ Rate EquityCouponPricer::swapletRate() {
     // Start fixing shouldn't include dividends as the assumption of continuous dividends means they will have been paid
     // as they accrued in the previous period (or at least at the end when performance is measured).
     Real currentPeriodStartPrice = coupon_->initialPrice();
-    Real endFixing = equityCurve_->fixing(coupon_->fixingEndDate(), false, false);
-    
+    Real endEquityFixing = equityCurve_->fixing(coupon_->fixingEndDate(), false, false);
+    Real currentPeriodEndPrice = endEquityFixing;
+
     // fx rates at start and end, at start we only convert if the initial price is not already in target ccy
     Real currentPeriodStartFxFixing =
         fxIndex_ && !coupon_->initialPriceIsInTargetCcy() ? fxIndex_->fixing(coupon_->fixingStartDate()) : 1.0;
@@ -37,22 +38,24 @@ Rate EquityCouponPricer::swapletRate() {
     // yield accrued = Forward without dividend yield - Forward with dividend yield
     if (returnType_ == EquityReturnType::Total || returnType_ == EquityReturnType::Dividend) {
         // projected dividends from today until the fixing end date
-        Real endFixingTotal = equityCurve_->fixing(coupon_->fixingEndDate(), false, true);
-        dividends = endFixingTotal - endFixing;
+        Real endEquityFixingWithDividend = equityCurve_->fixing(coupon_->fixingEndDate(), false, true);
+        dividends = endEquityFixingWithDividend - endEquityFixing;
         // subtract projected dividends from today until the fixing start date
         if (coupon_->fixingStartDate() > Settings::instance().evaluationDate()) {
-            Real startEquityFixingTotal = equityCurve_->fixing(coupon_->fixingStartDate(), false, true);
+            Real startEquityFixingWithDividend = equityCurve_->fixing(coupon_->fixingStartDate(), false, true);
             Real startEquityFixing = equityCurve_->fixing(coupon_->fixingStartDate(), false, false);
-            coupon_->additionalResults()["startEquityFixingTotal"] = startEquityFixingTotal;
             coupon_->additionalResults()["startEquityFixing"] = startEquityFixing;
-            dividends -= (startEquityFixingTotal - startEquityFixing);
+            coupon_->additionalResults()["startEquityFixingWithDividend"] = startEquityFixingWithDividend;
+            dividends -= (startEquityFixingWithDividend - startEquityFixing);
         }
-        coupon_->additionalResults()["endFixingTotal"] = endFixingTotal;
+        coupon_->additionalResults()["endEquityFixing"] = endEquityFixing;
+        coupon_->additionalResults()["endEquityFixingWithDividend"] = endEquityFixingWithDividend;
         Real forecastDividends = dividends;
         // add historical dividends
         Real pastDividends =
             equityCurve_->dividendsBetweenDates(coupon_->fixingStartDate(), coupon_->fixingEndDate());
         dividends += pastDividends;
+        coupon_->additionalResults()["dividendFactor"] = dividendFactor_;
         coupon_->additionalResults()["pastDividends"] = pastDividends;
         coupon_->additionalResults()["forecastDividends"] = forecastDividends;
     }
@@ -72,38 +75,41 @@ Rate EquityCouponPricer::swapletRate() {
                          equityCurve_->equityForecastCurve()->dayCounter().yearFraction(
                              Settings::instance().evaluationDate(), coupon_->fixingStartDate()));
             currentPeriodStartPrice *= startConvexityAdjustment;
+            coupon_->additionalResults()["startEquityVolatility"] = sigmaEqStart;
+            coupon_->additionalResults()["startFxVolatility"] = sigmaFxStart;
+            coupon_->additionalResults()["startEquityFxCorrelation"] = rhoStart;
+            coupon_->additionalResults()["startConvexityAdjustment"] = startConvexityAdjustment;
         }
 
         // Quanto Convexity adjustment for end price
-        Real sigmaEq = equityVolatility_->blackVol(coupon_->fixingEndDate(), endFixing);
+        Real sigmaEq = equityVolatility_->blackVol(coupon_->fixingEndDate(), endEquityFixing);
         Real sigmaFx =
             fxVolatility_->blackVol(coupon_->fixingEndDate(), currentPeriodEndFxFixing);
         Real rho = correlation_->correlation(coupon_->fixingEndDate());
         Real convexityAdjustment = std::exp(sigmaEq * sigmaFx * rho *
                                             equityCurve_->equityForecastCurve()->dayCounter().yearFraction(
                                                 Settings::instance().evaluationDate(), coupon_->fixingEndDate()));
-        coupon_->additionalResults()["equityVolatility"] = sigmaEq;
-        coupon_->additionalResults()["fxVolatility"] = sigmaFx;
-        coupon_->additionalResults()["equityFxCorrelation"] = rho;
-        coupon_->additionalResults()["convexityAdjustment"] = convexityAdjustment;
-        endFixing *= convexityAdjustment;
+        coupon_->additionalResults()["endEquityVolatility"] = sigmaEq;
+        coupon_->additionalResults()["endFxVolatility"] = sigmaFx;
+        coupon_->additionalResults()["endEquityFxCorrelation"] = rho;
+        coupon_->additionalResults()["endConvexityAdjustment"] = convexityAdjustment;
+        currentPeriodEndPrice *= convexityAdjustment;
     }
 
     coupon_->additionalResults()["currentPeriodStartPrice"] = currentPeriodStartPrice;
-    coupon_->additionalResults()["endEquityFixing"] = endFixing;
+    coupon_->additionalResults()["currentPeriodEndPrice"] = currentPeriodEndPrice;
     coupon_->additionalResults()["currentPeriodStartFxFixing"] = currentPeriodStartFxFixing;
     coupon_->additionalResults()["currentPeriodEndFxFixing"] = currentPeriodEndFxFixing;
-    coupon_->additionalResults()["dividendFactor"] = dividendFactor_;
 
     if (returnType_ == EquityReturnType::Dividend)
         return dividends;
     else if (currentPeriodStartPrice == 0)
-        return (endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing;
+        return (currentPeriodEndPrice + dividends * dividendFactor_) * currentPeriodEndFxFixing;
     else if (returnType_ == EquityReturnType::Absolute)
-        return ((endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing -
+        return ((currentPeriodEndPrice + dividends * dividendFactor_) * currentPeriodEndFxFixing -
                 currentPeriodStartPrice * currentPeriodStartFxFixing);
     else
-        return ((endFixing + dividends * dividendFactor_) * currentPeriodEndFxFixing -
+        return ((currentPeriodEndPrice + dividends * dividendFactor_) * currentPeriodEndFxFixing -
                 currentPeriodStartPrice * currentPeriodStartFxFixing) /
                (currentPeriodStartPrice * currentPeriodStartFxFixing);
 }
