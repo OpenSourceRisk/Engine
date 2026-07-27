@@ -17,6 +17,7 @@
 */
 
 #include <ored/model/crcirbuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <qle/models/cirppconstantfellerparametrization.hpp>
 #include <qle/models/cirppconstantparametrization.hpp>

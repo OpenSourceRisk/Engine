@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 #include <ored/configuration/conventions.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
 
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/currencyparser.hpp>

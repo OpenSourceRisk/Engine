@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/dependencymarket.hpp>
+#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
 
 #include <orea/scenario/scenariosimmarket.hpp>
 

@@ -17,6 +17,7 @@
 */
 
 #include <orea/simm/crifrecordgenerator.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/simm/simmbucketmapper.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/utilities.hpp>

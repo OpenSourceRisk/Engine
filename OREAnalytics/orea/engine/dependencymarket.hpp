@@ -30,6 +30,10 @@
 #include <ored/marketdata/todaysmarketparameters.hpp>
 #include <qle/indexes/fxindex.hpp>
 
+namespace QuantLib {
+class CPICapFloorTermPriceSurface;
+} // namespace QuantLib
+
 namespace ore {
 namespace analytics {
 

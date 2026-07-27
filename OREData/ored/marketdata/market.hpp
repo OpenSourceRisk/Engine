@@ -24,33 +24,51 @@
 #pragma once
 
 
-#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
-#include <ql/experimental/inflation/yoycapfloortermpricesurface.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <ql/quote.hpp>
-#include <ql/termstructures/defaulttermstructure.hpp>
-#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
-#include <ql/termstructures/volatility/inflation/cpivolatilitystructure.hpp>
-#include <ql/termstructures/volatility/optionlet/optionletvolatilitystructure.hpp>
-#include <ql/termstructures/volatility/swaption/swaptionvolstructure.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
+#include <ql/handle.hpp>
+#include <ql/patterns/singleton.hpp>
 #include <ql/time/date.hpp>
-#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
-
-#include <qle/indexes/commodityindex.hpp>
-#include <qle/indexes/equityindex.hpp>
-#include <qle/indexes/fxindex.hpp>
-#include <qle/indexes/intradaypowerindex.hpp>
-#include <qle/termstructures/correlationtermstructure.hpp>
-#include <qle/termstructures/credit/basecorrelationstructure.hpp>
-#include <qle/termstructures/creditcurve.hpp>
-#include <qle/termstructures/creditvolcurve.hpp>
-#include <qle/termstructures/pricetermstructure.hpp>
+#include <ql/types.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/locks.hpp>
+
+#include <iosfwd>
+#include <map>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+namespace QuantLib {
+class Quote;
+class YieldTermStructure;
+class IborIndex;
+class SwapIndex;
+class ZeroInflationIndex;
+class YoYInflationIndex;
+class BlackVolTermStructure;
+class YoYOptionletVolatilitySurface;
+class CPIVolatilitySurface;
+class OptionletVolatilityStructure;
+class SwaptionVolatilityStructure;
+} // namespace QuantLib
+
+namespace QuantExt {
+using namespace QuantLib;
+// YoYOptionletVolatilitySurface lives in QuantLib but is referenced below via the
+// QuantExt:: qualifier; a using-declaration (not just the using-directive above) is
+// required so the qualified name resolves under MSVC when only forward-declared.
+using QuantLib::YoYOptionletVolatilitySurface;
+class CreditCurve;
+class CreditVolCurve;
+class BaseCorrelationTermStructure;
+class CorrelationTermStructure;
+class EquityIndex2;
+class FxIndex;
+class CommodityIndex;
+class IntradayPowerIndex;
+class IntradayPowerPriceTermStructure;
+class PriceTermStructure;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {

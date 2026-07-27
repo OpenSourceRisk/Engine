@@ -23,16 +23,16 @@
 
 #pragma once
 
-#include <map>
-#include <ostream>
-#include <vector>
-
 #include <ored/marketdata/market.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
 #include <qle/models/marketobserver.hpp>
 #include <qle/models/modelbuilder.hpp>
 
 #include <qle/models/crossassetmodel.hpp>
+
+#include <map>
+#include <ostream>
+#include <vector>
 
 namespace ore {
 namespace data {

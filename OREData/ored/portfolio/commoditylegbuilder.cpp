@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/legdata.hpp>
+#include <ql/utilities/dataformatters.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>

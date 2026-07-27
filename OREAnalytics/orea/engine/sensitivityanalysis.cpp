@@ -17,6 +17,8 @@
 */
 
 #include <orea/cube/jointnpvsensicube.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/cube/sensicube.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/sensitivityanalysis.hpp>

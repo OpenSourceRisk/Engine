@@ -17,6 +17,7 @@
 */
 
 #include <boost/make_shared.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 
 #include <ql/errors.hpp> 
 #include <ql/exercise.hpp>
