@@ -3544,6 +3544,7 @@
   <xs:complexType name="conditionalVarianceSwap03Data">
     <xs:all>
       <xs:element type="stFreeStyleLongShort" name="LongShort"/>
+      <xs:element type="stFreeStyleNumber" name="ExpectedN"/>
       <xs:element type="stFreeStyleNumber" name="VegaNotional"/>
       <xs:element type="stFreeStyleIndex" name="Underlying"/>
       <xs:element type="stFreeStyleNumber" name="LaggedInterval"/>
