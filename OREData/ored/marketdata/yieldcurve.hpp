@@ -85,6 +85,7 @@ public:
         MonotonicLogMixedLinearCubic,
         KrugerLogMixedLinearCubic,
         LogMixedLinearCubicNaturalSpline,
+        LogMixedLinearHermite,
         BackwardFlat,       // backward-flat interpolation
         ExponentialSplines, // fitted bond curves only
         NelsonSiegel,       // fitted bond curves only
