@@ -199,10 +199,32 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="fxSettlementRuleType">
+    <xs:all>
+      <xs:element type="currencyCode" name="Currency" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:nonNegativeInteger" name="Lag" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:string" name="Calendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="bool" name="DelaysIfIntervening" minOccurs="0" maxOccurs="1"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="fxSettlementDataType">
+    <xs:sequence>
+      <xs:element type="xs:string" name="SettlementCalendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="SettlementRule" type="fxSettlementRuleType" minOccurs="1" maxOccurs="2"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="fxDateGenerationType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Standard"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:complexType name="fxType">
     <xs:all>
       <xs:element type="xs:string" name="Id" minOccurs="1" maxOccurs="1"/>
-      <xs:element type="xs:integer" name="SpotDays" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:integer" name="SpotDays" minOccurs="0" maxOccurs="1"/>
       <xs:element type="currencyCode" name="SourceCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="currencyCode" name="TargetCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="xs:decimal" name="PointsFactor" minOccurs="1" maxOccurs="1"/>
@@ -210,6 +232,8 @@
       <xs:element type="bool" name="SpotRelative" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="EOM" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="Convention" minOccurs="0"/>
+      <xs:element type="fxSettlementDataType" name="SettlementData" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="fxDateGenerationType" name="DateGeneration" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 

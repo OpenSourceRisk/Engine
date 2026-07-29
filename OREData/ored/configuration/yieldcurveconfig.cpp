@@ -589,10 +589,11 @@ CrossCcyYieldCurveSegment::CrossCcyYieldCurveSegment(const string& type, const s
                                                      const vector<string>& quotes, const string& spotRateID,
                                                      const string& foreignDiscountCurveID,
                                                      const string& domesticProjectionCurveID,
-                                                     const string& foreignProjectionCurveID)
+                                                     const string& foreignProjectionCurveID,
+                                                     ext::optional<bool> preferTnOverSn)
     : YieldCurveSegment(type, conventionsID, quotes), spotRateID_(spotRateID),
       foreignDiscountCurveID_(foreignDiscountCurveID), domesticProjectionCurveID_(domesticProjectionCurveID),
-      foreignProjectionCurveID_(foreignProjectionCurveID) {}
+      foreignProjectionCurveID_(foreignProjectionCurveID), preferTnOverSn_(std::move(preferTnOverSn)) {}
 
 void CrossCcyYieldCurveSegment::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "CrossCurrency");
@@ -601,6 +602,8 @@ void CrossCcyYieldCurveSegment::fromXML(XMLNode* node) {
     spotRateID_ = XMLUtils::getChildValue(node, "SpotRate", true);
     domesticProjectionCurveID_ = XMLUtils::getChildValue(node, "ProjectionCurveDomestic", false);
     foreignProjectionCurveID_ = XMLUtils::getChildValue(node, "ProjectionCurveForeign", false);
+    if (auto n = XMLUtils::getChildNode(node, "PreferTNOverSN"))
+        preferTnOverSn_ = parseBool(XMLUtils::getNodeValue(n));
 }
 
 XMLNode* CrossCcyYieldCurveSegment::toXML(XMLDocument& doc) const {
@@ -612,6 +615,8 @@ XMLNode* CrossCcyYieldCurveSegment::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ProjectionCurveDomestic", domesticProjectionCurveID_);
     if (!foreignProjectionCurveID_.empty())
         XMLUtils::addChild(doc, node, "ProjectionCurveForeign", foreignProjectionCurveID_);
+    if (preferTnOverSn_)
+        XMLUtils::addChild(doc, node, "PreferTNOverSN", to_string(preferTnOverSn_.value()));
     return node;
 }
 

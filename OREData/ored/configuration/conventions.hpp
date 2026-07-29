@@ -37,6 +37,7 @@
 #include <qle/cashflows/subperiodscoupon.hpp> // SubPeriodsCouponType
 #include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/indexes/commodityindex.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
@@ -853,14 +854,90 @@ private:
  */
 class FXConvention : public Convention {
 public:
+    /*! Class giving settlement rule data for a given currency.
+     *
+     *  This data is stored in the `FXConvention` class such that FX settlement dates can be calculated in line with 
+     *  the EBS value date rules outlined in the document:
+     *  https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf.
+     */
+    class SettlementRule : public XMLSerializable {
+    public:
+        SettlementRule() = default;
+        SettlementRule(std::string currency, QuantLib::Natural lag, std::string calendar,
+            bool delaysIfIntervening = true);
+
+        //! \name Inspectors
+        //@{
+        const std::string& currency() const;
+        QuantLib::Natural lag() const;
+        const std::string& calendar() const;
+        bool delaysIfIntervening() const;
+        bool isValid() const;
+        //@}
+
+        //! \name Serialisation
+        //@{
+        void fromXML(XMLNode* node) override;
+        ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+        //@}
+
+        // Build the corresponding QuantExt FX currency settlement rule.
+        QuantExt::FxCurrencySettlementRule buildRule() const;
+    private:
+        std::string currency_;
+        QuantLib::Natural lag_ = 0;
+        std::string calendar_;
+        QuantLib::ext::optional<bool> delaysIfIntervening_;
+        bool isValid_ = false;
+    };
+
+    /*! Simple class wrapping a collection of `SettlementRule` values.
+     *
+     *  In general, an `FXConvention` instance will store an instance of this class with either one or two settlement 
+     *  rules. It will generally be one rule when one of the currencies in the pair is USD, the implicit reference 
+     *  currency for FX settlement. It will be two rules if neither currency is USD.
+     */
+    class SettlementData : public XMLSerializable {
+    public:
+        SettlementData() = default;
+        SettlementData(std::string settlementCalendar, std::vector<SettlementRule> rules);
+        //! \name Inspectors
+        //@{
+        const QuantLib::Calendar& settlementCalendar() const;
+        const std::vector<SettlementRule>& rules() const;
+        // Return the number of rules.
+        QuantLib::Size size() const;
+        // Is the settlement data valid i.e. has at least one rule that is valid.
+        bool isValid() const;
+        //@}
+
+        //! \name Serialisation
+        //@{
+        void fromXML(XMLNode* node) override;
+        ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+        //@}
+    private:
+        void validate();
+
+        std::string strSettlementCalendar_;
+        std::vector<SettlementRule> rules_;
+        QuantLib::Calendar settlementCalendar_;
+        bool isValid_ = false;
+    };
+
     //! \name Constructors
     //@{
     //! Default constructor
     FXConvention() {}
-    //! Detailed constructor
+    //! Constructor taking a `SettlementData` instance to specify settlement rules for the currencies in the pair.
+    FXConvention(const std::string& id, SettlementData settlementData, std::string spotDays, std::string sourceCurrency,
+        std::string targetCurrency, std::string pointsFactor, std::string dateGeneration = "Standard",
+        std::string spotRelative = "", std::string endOfMonth = "", std::string convention = "");
+    //! \deprecated Use the constructor taking SettlementData instead.
+    [[deprecated("Use the constructor taking SettlementData instead")]]
     FXConvention(const string& id, const string& spotDays, const string& sourceCurrency, const string& targetCurrency,
-                 const string& pointsFactor, const string& advanceCalendar = "", const string& spotRelative = "",
-                 const string& endOfMonth = "", const string& convention = "");
+        const string& pointsFactor, const string& advanceCalendar = "", const string& spotRelative = "",
+        const string& endOfMonth = "", const string& convention = "");
     //@}
 
     //! \name Inspectors
@@ -873,24 +950,36 @@ public:
     bool spotRelative() const { return spotRelative_; }
     bool endOfMonth() const { return endOfMonth_; }
     BusinessDayConvention convention() const { return convention_; }
+    const QuantLib::ext::optional<SettlementData>& settlementData() const { return settlementData_; }
+    // Contains a `QuantExt::FxSettlementConvention` built from `SettlementData` if the `SettlementData` ctor is used.
+    const QuantLib::ext::optional<QuantExt::FxSettlementConvention>& settlementConvention() const {
+        return settlementConvention_;
+    }
     //@}
 
     //! \name Serialisation
-    //
+    //@{
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     virtual void build() override;
     //@}
 
 private:
-    Natural spotDays_;
+    // Old style build before SettlementData constructor was added. This is kept for backward compatibility.
+    void buildLegacy();
+    // New style build using SettlementData constructor. This is the preferred way to build an FXConvention.
+    void buildWithSettlementData();
+
+    Natural spotDays_ = 0;
     Currency sourceCurrency_;
     Currency targetCurrency_;
-    Real pointsFactor_;
+    Real pointsFactor_ = 1.0;
     Calendar advanceCalendar_;
-    bool spotRelative_;
-    bool endOfMonth_;
-    BusinessDayConvention convention_;
+    QuantLib::ext::optional<SettlementData> settlementData_;
+    QuantExt::FxSettlementConvention::DateRule dateGeneration_ = QuantExt::FxSettlementConvention::DateRule::Standard;
+    bool spotRelative_ = true;
+    bool endOfMonth_ = true;
+    BusinessDayConvention convention_ = ModifiedFollowing;
 
     // Strings to store the inputs
     string strSpotDays_;
@@ -898,10 +987,18 @@ private:
     string strTargetCurrency_;
     string strPointsFactor_;
     string strAdvanceCalendar_;
+    string strDateGeneration_;
     string strSpotRelative_;
     string strEndOfMonth_;
     string strConvention_;
+
+    // Created if this convention is built using SettlementData.
+    QuantLib::ext::optional<QuantExt::FxSettlementConvention> settlementConvention_;
 };
+
+// Given an FXConvention instance and a `date`, return the short FX swap date periods.
+QuantExt::ShortFxSwapDates generateShortFxDates(const FXConvention& fxConvention,
+    QuantLib::ext::optional<QuantLib::Date> date = QuantLib::ext::nullopt);
 
 //! Container for storing Cross Currency Basis Swap quote conventions
 /*!
