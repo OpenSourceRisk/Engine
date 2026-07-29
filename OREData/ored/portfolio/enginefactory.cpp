@@ -233,8 +233,8 @@ QuantLib::ext::shared_ptr<EngineBuilder> EngineFactory::builder(const string& tr
     if (auto db = QuantLib::ext::dynamic_pointer_cast<DelegatingEngineBuilder>(builder))
         effectiveTradeType = db->effectiveTradeType();
 
-    auto modelParams = engineData_->modelParameters(effectiveTradeType);
-    auto engineParams = engineData_->engineParameters(effectiveTradeType);
+    auto modelParams = ed.modelParameters(effectiveTradeType);
+    auto engineParams = ed.engineParameters(effectiveTradeType);
 
     for (auto const& p : modelParameterOverrides_) {
         if (p.applies(effectiveTradeType)) {
