@@ -326,7 +326,8 @@ public:
                               const string& spotRateID, const string& foreignDiscountCurveID,
                               const string& domesticProjectionCurveID = string(),
                               const string& foreignProjectionCurveID = string(),
-                              QuantLib::ext::optional<bool> preferTnOverSn = QuantLib::ext::nullopt);
+                              QuantLib::ext::optional<bool> preferTnOverSn = QuantLib::ext::nullopt,
+                              QuantLib::ext::optional<bool> preferOnOverSn = QuantLib::ext::nullopt);
     //! Default destructor
     virtual ~CrossCcyYieldCurveSegment() {}
     //@}
@@ -344,6 +345,7 @@ public:
     const string& domesticProjectionCurveID() const { return domesticProjectionCurveID_; }
     const string& foreignProjectionCurveID() const { return foreignProjectionCurveID_; }
     bool preferTnOverSn() const { return preferTnOverSn_.value_or(false); }
+    bool preferOnOverSn() const { return preferOnOverSn_.value_or(false); }
     //@}
 
     //! \name Visitability
@@ -357,6 +359,7 @@ private:
     string domesticProjectionCurveID_;
     string foreignProjectionCurveID_;
     QuantLib::ext::optional<bool> preferTnOverSn_;
+    QuantLib::ext::optional<bool> preferOnOverSn_;
 };
 
 //! Zero Spreaded yield curve segment

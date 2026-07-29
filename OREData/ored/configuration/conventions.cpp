@@ -1111,6 +1111,13 @@ void FXConvention::buildWithSettlementData() {
         endOfMonth_ = parseBool(strEndOfMonth_);
     if (!strConvention_.empty())
         convention_ = parseBusinessDayConvention(strConvention_);
+
+    // Some code relies on advanceCalendar_ and spotDays_ being populated. We derive them here from the settlement
+    // convention. However, using them will in some cases, around holidays, give the incorrect spot date.
+    advanceCalendar_ = settlementConvention_->settlementCalendar();
+    for (const auto& rule : settlementConvention_->rules()) {
+        spotDays_ = std::max(spotDays_, rule.lag());
+    }
 }
 
 void FXConvention::fromXML(XMLNode* node) {
@@ -1120,7 +1127,7 @@ void FXConvention::fromXML(XMLNode* node) {
     id_ = XMLUtils::getChildValue(node, "Id", true);
 
     // Get string values from xml
-    strSpotDays_ = XMLUtils::getChildValue(node, "SpotDays", true);
+    strSpotDays_ = XMLUtils::getChildValue(node, "SpotDays", false);
     strSourceCurrency_ = XMLUtils::getChildValue(node, "SourceCurrency", true);
     strTargetCurrency_ = XMLUtils::getChildValue(node, "TargetCurrency", true);
     strPointsFactor_ = XMLUtils::getChildValue(node, "PointsFactor", true);
@@ -1129,6 +1136,12 @@ void FXConvention::fromXML(XMLNode* node) {
     strEndOfMonth_ = XMLUtils::getChildValue(node, "EOM", false);
     strConvention_ = XMLUtils::getChildValue(node, "Convention", false);
 
+    if (auto n = XMLUtils::getChildNode(node, "SettlementData")) {
+        settlementData_.emplace();
+        settlementData_->fromXML(n);
+    }
+    strDateGeneration_ = XMLUtils::getChildValue(node, "DateGeneration", false);
+
     build();
 }
 
@@ -1136,7 +1149,8 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
 
     XMLNode* node = doc.allocNode("FX");
     XMLUtils::addChild(doc, node, "Id", id_);
-    XMLUtils::addChild(doc, node, "SpotDays", strSpotDays_);
+    if (!strSpotDays_.empty())
+        XMLUtils::addChild(doc, node, "SpotDays", strSpotDays_);
     XMLUtils::addChild(doc, node, "SourceCurrency", strSourceCurrency_);
     XMLUtils::addChild(doc, node, "TargetCurrency", strTargetCurrency_);
     XMLUtils::addChild(doc, node, "PointsFactor", strPointsFactor_);
@@ -1149,6 +1163,13 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "EOM", strEndOfMonth_);
     if (!strConvention_.empty())
         XMLUtils::addChild(doc, node, "Convention", strConvention_);
+
+    if (settlementData_) {
+        XMLNode* sdNode = settlementData_->toXML(doc);
+        XMLUtils::appendNode(node, sdNode);
+    }
+    if (!strDateGeneration_.empty())
+        XMLUtils::addChild(doc, node, "DateGeneration", strDateGeneration_);
 
     return node;
 }

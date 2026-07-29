@@ -13,7 +13,8 @@ cases = [
     "run_prime.py",            # 30
     "run_bondyieldshifted.py", # 49
     "run_centralbank.py",      # 53
-    "run_sabr.py"              # 59
+    "run_sabr.py",             # 59
+    "run_fx_forward_swap.py"
 ]
 
 sys.exit(run_scripts(cases))

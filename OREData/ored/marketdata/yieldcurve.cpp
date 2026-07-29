@@ -81,6 +81,7 @@
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/utilities/null_deleter.hpp>
+#include <set>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -3211,17 +3212,30 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         }
     }
 
-    // If we have both a TN and a SN quote and their dates are the same, remove one of them.
-    ext::optional<Size> idxToSkip;
+    // If we have both a TN and a SN quote and their dates are the same, mark one of them to be skipped.
+    set<Size> indicesToSkip;
     if (fxSwapDates.tnDates == fxSwapDates.snDates) {
         auto tnIt = shortFxCache.find(FXTenor::TN);
         auto snIt = shortFxCache.find(FXTenor::SN);
         if (tnIt != shortFxCache.end() && snIt != shortFxCache.end()) {
             bool preferTn = fxForwardSegment->preferTnOverSn();
             WLOG("YieldCurve:: TN and SN dates (" << io::iso_date(tnStartDate) << ", " << io::iso_date(tnEndDate)
-                << ") are the same. Removing " << (preferTn ? "SN" : "TN") << " because 'preferTnOverSn' is "
+                << ") are the same. Will skip " << (preferTn ? "SN" : "TN") << " because 'preferTnOverSn' is "
                 << std::boolalpha << preferTn << ".");
-            idxToSkip = preferTn ? snIt->second.first : tnIt->second.first;
+            indicesToSkip.insert(preferTn ? snIt->second.first : tnIt->second.first);
+        }
+    }
+
+    // If we have both an ON and a SN quote and their dates are the same, mark one of them to be skipped.
+    if (onDates && *onDates == fxSwapDates.snDates) {
+        auto onIt = shortFxCache.find(FXTenor::ON);
+        auto snIt = shortFxCache.find(FXTenor::SN);
+        if (onIt != shortFxCache.end() && snIt != shortFxCache.end()) {
+            bool preferOn = fxForwardSegment->preferOnOverSn();
+            WLOG("YieldCurve:: ON and SN dates (" << io::iso_date(snStartDate) << ", " << io::iso_date(snEndDate)
+                << ") are the same. Will skip " << (preferOn ? "SN" : "ON") << " because 'preferOnOverSn' is "
+                << std::boolalpha << preferOn << ".");
+            indicesToSkip.insert(preferOn ? snIt->second.first : onIt->second.first);
         }
     }
 
@@ -3234,18 +3248,26 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
     };
 
     // Helper to make an FX swap quote used in the loop below.
+    // Use when fxForwardQuote has a maturity > spot.
     Real spotValue = fxSpotQuote->quote()->value();
     Real pointsFactor = fxConvention->pointsFactor();
     auto makeFxPointsQuote = [spotValue, pointsFactor](
-        const ext::shared_ptr<FXForwardQuote>& fxForwardQuote) -> Handle<Quote>
+        const ext::shared_ptr<FXForwardQuote>& fxForwardQuote, bool reverse = false) -> Handle<Quote>
     {
         if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
-            // ACADIAQPR-14238 TODO: check whether the sign needs to be reversed
-            // for ON quotes and TN quotes where TOM < spot.
-            auto subtractSpot = [spotValue](Real fwdValue) { return fwdValue - spotValue; };
+            auto subtractSpot = [spotValue, reverse](Real fwdValue) {
+                return reverse ? spotValue - fwdValue : fwdValue - spotValue;
+            };
             return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), subtractSpot));
         }
 
+        auto scalePoints = [pointsFactor](Real fwdValue) { return fwdValue / pointsFactor; };
+        return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), scalePoints));
+    };
+
+    // Used to scale an fxForwardQuote that we know is in points.
+    auto scaleFxPointsQuote = [pointsFactor](const ext::shared_ptr<FXForwardQuote>& fxForwardQuote) -> Handle<Quote>
+    {
         auto scalePoints = [pointsFactor](Real fwdValue) { return fwdValue / pointsFactor; };
         return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), scalePoints));
     };
@@ -3256,8 +3278,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
     for (Size i = 0; i < fxForwardQuoteIDs.size(); i++) {
 
-        // If this `i` was marked to skip above due to TN and SN dates being equal, skip it.
-        if (idxToSkip && *idxToSkip == i)
+        // If this `i` was marked to skip above due to TN and SN or ON and SN dates being equal, skip it.
+        if (indicesToSkip.contains(i))
             continue;
 
         ext::shared_ptr<MarketDatum> marketQuote = loader_.get(fxForwardQuoteIDs[i], asofDate_);
@@ -3274,7 +3296,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
             "Currency mismatch between spot \"" << spotRateID << "\" and fwd \"" << fxForwardQuoteIDs[i].first << "\"");
 
         // The FX swap helper that we create below expects forward points. Create the points quote using the helper.
-        Handle<Quote> fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+        // Handle<Quote> fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
 
         // For proper control of the dates, we populate them here and use the FX swap date based helper.
         Date fxSwapStartDate;
@@ -3289,45 +3311,111 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         // rate helper i.e. the near leg outright. We do this by using the true spot quote and the short FX swap 
         // (i.e ON if it exists & possibly TN) points.
         Handle<Quote> nearLegOutright;
+        Handle<Quote> fxPointsQuote;
+
         if (matchesIdx(FXTenor::ON, i)) {
             // Deal with the ON quote. Note `onIndex` not being Null<Size>() implies that `onDates` is populated.
             const Date& onStartDate = onDates->startDate;
             const Date& onEndDate = onDates->endDate;
-            if (spotDate == onStartDate) {
-                // This should only happen when spot days is 0. Unlikely case in practice.
-                nearLegOutright = fxSpotQuote->quote();
-            } else if (spotDate == onEndDate) {
-                // Create a near leg outright FX rate, i.e. FX rate for settlement today, by subtracting the ON points 
-                // quote from the FX spot quote.
-                auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
-                nearLegOutright = Handle<Quote>(quotePtr);
-            } else if (spotDate == tnEndDate) {
-                // Create a near leg outright FX rate, i.e. FX rate for settlement today, by subtracting the ON points 
-                // quote and TN points quote from the FX spot quote. We need a TN quote to do this.
-                auto itTn = shortFxCache.find(FXTenor::TN);
-                if (itTn == shortFxCache.end()) {
-                    WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
-                        ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote.");
+
+            // Two paths, the ON quote is an outright price quote else it is treated as a points quote.
+            if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+
+                // We know in this branch that the ON quote is an outright FX rate for settlement today.
+                nearLegOutright = fxForwardQuote->quote();
+
+                if (spotDate == onStartDate) {
+                    // This should only happen when spot days is 0. Unlikely case in practice.
+                    // In this case the ON outright and the spot are the FX rate for settlement today => skip ON.
+                    WLOG("YieldCurve: will not use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                        ", equals the ON start date, " << io::iso_date(onStartDate) << " and the ON is outright.");
+                    continue;
+                } else if (spotDate == onEndDate) {
+                    // Points is spot quote - ON outright quote i.e. reverse set to true in `makeFxPointsQuote` call.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote, true);
+                } else if (spotDate == tnEndDate) {
+                    // We need a TN quote to create the FX points i.e. via TN quote outright - this ON quote outright.
+                    auto itTn = shortFxCache.find(FXTenor::TN);
+                    if (itTn == shortFxCache.end()) {
+                        WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote.");
+                        continue;
+                    }
+                    const auto& tnQuote = itTn->second.second;
+
+                    if (tnQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+                        // Points is TN outright quote - ON outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tnQuote->quote(), nearLegOutright, std::minus<>{});
+                        fxPointsQuote = Handle<Quote>(quotePtr);
+                    } else {
+                        // If the TN quote is a points quote.
+                        Handle<Quote> tnPointsQuote = scaleFxPointsQuote(tnQuote);
+
+                        // TOM outright is spot quote - TN points quote.
+                        auto tomQuotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), tnPointsQuote, std::minus<>{});
+                        Handle<Quote> tomQuoteH(tomQuotePtr);
+
+                        // Points is TN outright quote - ON outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tomQuoteH, nearLegOutright, std::minus<>{});
+                        fxPointsQuote = Handle<Quote>(quotePtr);
+                    }
+                } else {
+                    WLOG("YieldCurve:: cannot use ON outright quote because cannot generate ON points "
+                        "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
+                        << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
+                        << ", " << io::iso_date(onEndDate) << ")");
                     continue;
                 }
 
-                // Get the TN quote in points.
-                const auto& tnQuote = itTn->second.second;
-                Handle<Quote> tnPointsQuote = makeFxPointsQuote(tnQuote);
-
-                // Create composite quote which is the sum of the ON points and TN points quote.
-                auto sumQuotePtr = makeCompositeQuotePtr(fxPointsQuote, tnPointsQuote, std::plus<>{});
-                Handle<Quote> sumQuoteH(sumQuotePtr);
-
-                // Now create the near leg outright = spot quote - [ON + TN] quote.
-                auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), sumQuoteH, std::minus<>{});
-                nearLegOutright = Handle<Quote>(quotePtr);
             } else {
-                WLOG("YieldCurve:: cannot use ON quote because cannot generate an FX rate for settlement today from "
-                    "spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
-                    << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
-                    << ", " << io::iso_date(onEndDate) << ")");
-                continue;
+
+                // We know in this branch that the ON quote is in points.
+                fxPointsQuote = scaleFxPointsQuote(fxForwardQuote);
+
+                if (spotDate == onStartDate) {
+                    // This should only happen when spot days is 0. Unlikely case in practice.
+                    nearLegOutright = fxSpotQuote->quote();
+                } else if (spotDate == onEndDate) {
+                    // Create a near leg outright FX rate, i.e. FX rate for settlement today, by subtracting the ON 
+                    // points quote from the FX spot quote.
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    nearLegOutright = Handle<Quote>(quotePtr);
+                } else if (spotDate == tnEndDate) {
+                    // We need a TN quote to create a near leg FX rate.
+                    auto itTn = shortFxCache.find(FXTenor::TN);
+                    if (itTn == shortFxCache.end()) {
+                        WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote.");
+                        continue;
+                    }
+                    const auto& tnQuote = itTn->second.second;
+
+                    if (tnQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+                        // If the TN quote is an outright FX rate quote for settlment TOM.
+                        // Near leg outright, i.e. for settlement today, is created by subtracting the ON points quote 
+                        // from the TOM outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tnQuote->quote(), fxPointsQuote, std::minus<>{});
+                        nearLegOutright = Handle<Quote>(quotePtr);
+                    } else {
+                        // If the TN quote is a points quote.
+                        Handle<Quote> tnPointsQuote = scaleFxPointsQuote(tnQuote);
+
+                        // Create composite quote which is the sum of the ON points and TN points quote.
+                        auto sumQuotePtr = makeCompositeQuotePtr(fxPointsQuote, tnPointsQuote, std::plus<>{});
+                        Handle<Quote> sumQuoteH(sumQuotePtr);
+
+                        // Now create the near leg outright = spot quote - [ON + TN] quote.
+                        auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), sumQuoteH, std::minus<>{});
+                        nearLegOutright = Handle<Quote>(quotePtr);
+                    }
+                } else {
+                    WLOG("YieldCurve:: cannot use ON quote because cannot generate an FX rate for settlement today "
+                        "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
+                        << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
+                        << ", " << io::iso_date(onEndDate) << ")");
+                    continue;
+                }
+
             }
 
             // Populate the FX swap helper dates.
@@ -3336,22 +3424,46 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
         } else if (matchesIdx(FXTenor::TN, i)) {
             // Deal with the TN quote.
-            if (tnEndDate == spotDate) {
-                // If a TN quote is provided, it is generally from TOM to spot. Deal with this case here.
-                // Create a near leg outright FX rate, i.e. FX rate for settlement TOM (next available settlement date 
-                // for the pair after today) by subtracting the TN points quote from the FX spot quote.
-                auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
-                nearLegOutright = Handle<Quote>(quotePtr);
-            } else if (tnEndDate < spotDate) {
-                WLOG("YieldCurve: cannot add TN quote because its end date, " << io::iso_date(tnEndDate) <<
-                    ", is before the spot date, " << io::iso_date(spotDate) << ".");
-                continue;
+
+            // Two paths, the ON quote is an outright price quote else it is treated as a points quote.
+            if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+
+                // We know in this branch that the TN quote is an outright FX rate for settlement TOM.
+                if (tnEndDate == spotDate) {
+                    nearLegOutright = fxForwardQuote->quote();
+                    // Points is spot quote - TN outright quote i.e. reverse set to true in `makeFxPointsQuote` call.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote, true);
+                } else if (tnEndDate < spotDate) {
+                    WLOG("YieldCurve: cannot add TN outright quote because its end date, " << io::iso_date(tnEndDate) <<
+                        ", is before the spot date, " << io::iso_date(spotDate) << ".");
+                    continue;
+                } else {
+                    // If TN end date is after spot, we use the FX spot quote as the near leg outright.
+                    nearLegOutright = fxSpotQuote->quote();
+                    // Points is TN outright quote - spot quote.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+                }
+
             } else {
-                // If TN end date is after spot, we use the FX spot quote as the near leg outright.
-                // We are allowing TN dates == SN dates above in `generateShortFxDates` so we may discard this below 
-                // depending on the value of the `preferTnOverSn` setting. Otherwise, this case shouldn't happen in
-                // practice.
-                nearLegOutright = fxSpotQuote->quote();
+
+                // We know in this branch that the TN quote is in points.
+                fxPointsQuote = scaleFxPointsQuote(fxForwardQuote);
+
+                if (tnEndDate == spotDate) {
+                    // If a TN points quote is provided, it is generally from TOM to spot. Deal with this case here.
+                    // Create a near leg outright FX rate, i.e. FX rate for settlement TOM (next available settlement 
+                    // date for the pair after today) by subtracting the TN points quote from the FX spot quote.
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    nearLegOutright = Handle<Quote>(quotePtr);
+                } else if (tnEndDate < spotDate) {
+                    WLOG("YieldCurve: cannot add TN quote because its end date, " << io::iso_date(tnEndDate) <<
+                        ", is before the spot date, " << io::iso_date(spotDate) << ".");
+                    continue;
+                } else {
+                    // If TN end date is after spot, we use the FX spot quote as the near leg outright.
+                    nearLegOutright = fxSpotQuote->quote();
+                }
+
             }
 
             // Populate the FX swap helper dates.
@@ -3361,6 +3473,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         } else if (matchesIdx(FXTenor::SN, i)) {
 
             nearLegOutright = fxSpotQuote->quote();
+            fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
 
             // Populate the FX swap helper dates using the known SN dates.
             fxSwapStartDate = snStartDate;
@@ -3368,7 +3481,9 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
         } else {
 
+            // "Standard" FX swap or forward i.e. not an ON, TN or SN.
             nearLegOutright = fxSpotQuote->quote();
+            fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
 
             // Calculate the FX swap helper dates.
             // As noted above, referenceDate will in general be spot since FX forwards are generally spot relative.
@@ -3378,7 +3493,6 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                 // If an explicit maturity date is supplied for the FX forward quote.
                 fxSwapEndDate = fxFwdQuoteDate(fxFwdTerm);
             } else {
-                // Should be a "standard" FX forward tenor since we have checked the "special" ones above.
                 Period fxFwdTenor = fxFwdQuoteTenor(fxFwdTerm);
                 fxSwapEndDate = settlementCalendar.advance(referenceDate, fxFwdTenor,
                     fxConvention->convention(), fxConvention->endOfMonth());
@@ -3391,9 +3505,11 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         QL_REQUIRE(fxSwapEndDate != Date(), "YieldCurve: unexpected empty FX swap end date while "
             "adding FX forward quotes.");
 
-        // The near leg outright FX rate should be populated also.
+        // The quote handles should be populated also.
         QL_REQUIRE(!nearLegOutright.empty(), "YieldCurve: unexpected empty FX swap near leg outright FX "
             "quote while adding FX forward quotes.");
+        QL_REQUIRE(!fxPointsQuote.empty(), "YieldCurve: unexpected empty FX swap points quote "
+            "while adding FX forward quotes.");
 
         // Populate the FX swap helper.
         ext::shared_ptr<RateHelper> fxSwapHelper = ext::make_shared<FxSwapRateHelper>(fxPointsQuote, nearLegOutright,
@@ -3481,9 +3597,6 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     /* Determine FX spot date */
     auto [fxSettlDays, fxCal, fxBdc] = getFxIndexConventions(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
     Date fxSpotSettlementDate = fxCal.advance(fxCal.adjust(asofDate_), fxSettlDays * Days, fxBdc);
-
-    QuantLib::ext::shared_ptr<FXConvention> fxConvention = QuantLib::ext::dynamic_pointer_cast<FXConvention>(
-        conventions->getFxConvention(fxSpotSourceCcy.code(), fxSpotTargetCcy.code()));
 
     /* Need to retrieve the discount curve in the other (foreign) currency. */
     string foreignDiscountID = basisSwapSegment->foreignDiscountCurveID();
