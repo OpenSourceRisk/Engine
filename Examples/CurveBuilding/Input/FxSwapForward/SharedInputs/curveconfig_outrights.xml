@@ -106,23 +106,23 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/USD/AED/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/TN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/1Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/18M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/2Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/3Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/4Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/AED/5Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/TN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/1Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/18M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/2Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/3Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/4Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/AED/5Y</Quote>
           </Quotes>
           <Conventions>USD-AED-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
@@ -236,22 +236,22 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/2W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/3W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/7M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/8M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/10M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CAD/11M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/2W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/3W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/7M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/8M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/10M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CAD/11M</Quote>
           </Quotes>
           <Conventions>USD-CAD-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
@@ -318,27 +318,27 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/TN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/2W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/3W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/7M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/8M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/10M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/11M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/1Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/15M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/18M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/CHF/21M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/TN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/2W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/3W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/7M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/8M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/10M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/11M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/1Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/15M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/18M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/CHF/21M</Quote>
           </Quotes>
           <Conventions>USD-CHF-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
@@ -563,27 +563,27 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/TN</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/2W</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/3W</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/7M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/8M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/10M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/11M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/1Y</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/15M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/18M</Quote>
-            <Quote optional="true">FXFWD/RATE/EUR/USD/21M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/TN</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/2W</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/3W</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/7M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/8M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/10M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/11M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/1Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/15M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/18M</Quote>
+            <Quote optional="true">FXFWD/PRICE/EUR/USD/21M</Quote>
           </Quotes>
           <Conventions>EUR-USD-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
@@ -652,26 +652,26 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/TN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/2W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/3W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/7M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/8M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/10M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/11M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/1Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/2Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/ILS/3Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/TN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/2W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/3W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/7M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/8M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/10M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/11M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/1Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/2Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/ILS/3Y</Quote>
           </Quotes>
           <Conventions>USD-ILS-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
@@ -867,26 +867,26 @@
         <CrossCurrency>
           <Type>FX Forward</Type>
           <Quotes>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/ON</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/TN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/SN</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/1W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/2W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/3W</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/1M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/2M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/3M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/4M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/5M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/6M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/7M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/8M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/9M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/10M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/11M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/1Y</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/15M</Quote>
-            <Quote optional="true">FXFWD/RATE/USD/MXN/18M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/ON</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/TN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/SN</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/1W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/2W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/3W</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/1M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/2M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/3M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/4M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/5M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/6M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/7M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/8M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/9M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/10M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/11M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/1Y</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/15M</Quote>
+            <Quote optional="true">FXFWD/PRICE/USD/MXN/18M</Quote>
           </Quotes>
           <Conventions>USD-MXN-FX</Conventions>
           <PillarChoice>LastRelevantDate</PillarChoice>
