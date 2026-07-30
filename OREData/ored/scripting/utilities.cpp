@@ -351,16 +351,6 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
         context->constants.insert(x.name());
     }
 
-    for (auto const& [name, value] : optionalVariables) {
-        if (context->scalars.find(name) == context->scalars.end() &&
-            context->arrays.find(name) == context->arrays.end()) {
-            TLOG("adding default number " << name << " with value " << value);
-            double d = parseReal(value);
-            context->scalars[name] = RandomVariable(nPaths, d);
-            context->constants.insert(name);
-        }
-    }
-
     for (auto const& x : indices) {
         TLOG("adding index " << x.name());
         checkDuplicateName(context, x.name());
@@ -389,6 +379,24 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
             QL_REQUIRE(!tmp.empty(), "empty currency array '" << x.name() << "' not allowed");
         }
         context->constants.insert(x.name());
+    }
+
+    for (auto const& [name, value] : optionalVariables) {
+        if (context->scalars.find(name) == context->scalars.end() &&
+            context->arrays.find(name) == context->arrays.end()) {
+            TLOG("adding default value for " << name << " with value " << value);
+            double d;
+            TLOG("parsing " << name << " as double...");
+            if (tryParseReal(value, d)) {
+                context->scalars[name] = RandomVariable(nPaths, d);
+                context->constants.insert(name);
+            } else {
+                
+                bool d = parseBool(value);
+                context->scalars[name] = RandomVariable(nPaths, d ? 1 : -1);
+                context->constants.insert(name);
+            }
+        }
     }
 
     for (auto const& x : daycounters) {
