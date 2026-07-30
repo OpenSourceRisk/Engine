@@ -1137,7 +1137,9 @@ void FXConvention::fromXML(XMLNode* node) {
     strConvention_ = XMLUtils::getChildValue(node, "Convention", false);
 
     if (auto n = XMLUtils::getChildNode(node, "SettlementData")) {
-        settlementData_.emplace();
+        // Using emplace() fails on clang due to bug: https://github.com/llvm/llvm-project/issues/50248
+        // settlementData_.emplace();
+        settlementData_ = SettlementData{};
         settlementData_->fromXML(n);
     }
     strDateGeneration_ = XMLUtils::getChildValue(node, "DateGeneration", false);
