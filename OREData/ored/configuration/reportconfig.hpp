@@ -53,6 +53,7 @@ public:
     const QuantLib::ext::optional<bool> reportOnMoneynessGrid() const { return reportOnMoneynessGrid_; }
     const QuantLib::ext::optional<bool> reportOnStrikeGrid() const { return reportOnStrikeGrid_; }
     const QuantLib::ext::optional<bool> reportOnStrikeSpreadGrid() const { return reportOnStrikeSpreadGrid_; }
+    const QuantLib::ext::optional<bool> reportOnMarketStrikeGrid() const { return reportOnMarketStrikeGrid_; }
     const QuantLib::ext::optional<std::vector<std::string>>& deltas() const { return deltas_; }
     const QuantLib::ext::optional<std::vector<Real>>& moneyness() const { return moneyness_; }
     const QuantLib::ext::optional<std::vector<Real>>& strikes() const { return strikes_; }
@@ -69,6 +70,7 @@ private:
     QuantLib::ext::optional<bool> reportOnMoneynessGrid_;
     QuantLib::ext::optional<bool> reportOnStrikeGrid_;
     QuantLib::ext::optional<bool> reportOnStrikeSpreadGrid_;
+    QuantLib::ext::optional<bool> reportOnMarketStrikeGrid_;
 
     QuantLib::ext::optional<std::vector<std::string>> deltas_;
     QuantLib::ext::optional<std::vector<Real>> moneyness_;

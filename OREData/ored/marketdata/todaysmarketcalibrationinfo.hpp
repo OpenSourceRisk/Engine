@@ -177,6 +177,26 @@ struct IrVolCalibrationInfo {
     std::vector<std::vector<std::vector<bool>>> strikeGridCallSpreadArbitrage;
     std::vector<std::vector<std::vector<bool>>> strikeGridButterflyArbitrage;
     std::vector<std::string> messages;
+    std::string calibrationStrikeSource;
+
+    //!SABR (or other parametric smile) calibration results, empty if no parametric smile was used
+    struct ParametricSmileInfo {
+        std::string modelVariant;
+        std::vector<double> expiryTimes;
+        std::vector<double> underlyingLengths;
+
+        //row idx: underlying length, col idx: expiry
+        std::vector<std::vector<double>> alpha;
+        std::vector<std::vector<double>> beta;
+        std::vector<std::vector<double>> nu;
+        std::vector<std::vector<double>> rho;
+        std::vector<std::vector<double>> logNormalShift;
+        std::vector<std::vector<double>> calibrationError;
+        std::vector<std::vector<double>> numberOfCalibrationAttempts;
+        std::vector<std::vector<bool>> isInterpolated;
+    };
+
+    QuantLib::ext::shared_ptr<ParametricSmileInfo> parametricSmileInfo;
 };
 
 // cpi vols

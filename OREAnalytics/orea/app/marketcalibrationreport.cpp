@@ -594,8 +594,8 @@ void MarketCalibrationReportBase::addCommVol(const QuantLib::Date& refdate,
 
 
 void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
-                                       QuantLib::ext::shared_ptr<ore::data::IrVolCalibrationInfo> info,
-                                       const std::string& id, const std::string& label, const std::string& type) {
+                                           QuantLib::ext::shared_ptr<ore::data::IrVolCalibrationInfo> info,
+                                           const std::string& id, const std::string& label, const std::string& type) {
     addRowReport(type, id, "dayCounter", "", "", "", info->dayCounter);
     addRowReport(type, id, "calendar", "", "", "", info->calendar);
     addRowReport(type, id, "isArbitrageFree", "", "", "", info->isArbitrageFree);
@@ -648,7 +648,32 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
             }
         }
     }
-}
+
+    if (info->parametricSmileInfo) {
+        const auto& p = info->parametricSmileInfo;
+        
+        //some parameters carry dummy rows for interpolation puposes, only the relevant grid points are reported
+        const Size nRows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
+        const Size nCols = p->expiryTimes.size();
+
+        auto addMatrix = [&](const std::string& name, vector<vector<double>> m) {
+            for (int i = 0; i < std::min(nRows, m.size()); ++i) {
+                for (int j = 0; j < std::min(nCols, m[i].size()); ++j) {
+                    addRowReport(type, id, "parametricSmile." + name, std::to_string(p->expiryTimes[j]),
+                                 p->underlyingLengths.empty() ? "" : ore::data::to_string(p->underlyingLengths[i]), "", m[i][j]);
+                }
+            }
+        };
+
+        addMatrix("alpha", p->alpha);
+        addMatrix("beta", p->beta);
+        addMatrix("nu", p->nu);
+        addMatrix("rho", p->rho);
+        addMatrix("logNormalShift", p->logNormalShift);
+        addMatrix("calibrationError", p->calibrationError);
+        addMatrix("numberOfCalibrationAttempts", p->numberOfCalibrationAttempts);
+    }
+}        
 
 // Add ir vol curve data to array
 void MarketCalibrationReportBase::addIrVol(const QuantLib::Date& refdate,

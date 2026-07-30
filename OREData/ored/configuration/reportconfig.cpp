@@ -52,6 +52,12 @@ void ReportConfig::fromXML(XMLNode* node) {
         reportOnStrikeGrid_ = ext::nullopt;
     }
 
+    if (auto tmp = XMLUtils::getChildNode(node, "ReportOnMarketStrikeGrid")) {
+        reportOnMarketStrikeGrid_ = parseBool(XMLUtils::getNodeValue(tmp));
+    } else {
+        reportOnStrikeGrid_ = ext::nullopt;
+    }
+
     if (auto tmp = XMLUtils::getChildNode(node, "Deltas")) {
         deltas_ = parseListOfValues(XMLUtils::getNodeValue(tmp));
     } else {

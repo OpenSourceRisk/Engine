@@ -124,6 +124,8 @@ CapFloorVolCurve::CapFloorVolCurve(
 
         if (buildCalibrationInfo) {
             this->buildCalibrationInfo(asof, curveConfigs, config, iborIndex);
+            addSabrParameters();
+
         }
 
         logSABRParameters();
@@ -1301,7 +1303,19 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     ReportConfig rc = effectiveReportConfig(curveConfigs.reportConfigIrCapFloorVols(), config->reportConfig());
     bool reportOnStrikeGrid = *rc.reportOnStrikeGrid();
     bool reportOnStrikeSpreadGrid = *rc.reportOnStrikeSpreadGrid();
-    std::vector<Real> strikes = *rc.strikes();
+    bool reportOnMarketStrikeGrid = *rc.reportOnMarketStrikeGrid();
+
+    std::vector<Real> strikes;
+    if (reportOnMarketStrikeGrid) {
+        for (const auto& s : config->strikes()) {
+            strikes.push_back(parseReal(s));
+        }
+    } else {
+        strikes = *rc.strikes();
+    }
+    DLOG("cap/floor calibration info using: " << strikes.size() << (reportOnMarketStrikeGrid ? "market"
+                                                                                            : "config") << "strikes");
+
     std::vector<Real> strikeSpreads = *rc.strikeSpreads();
     std::vector<Period> expiries = *rc.expiries();
     std::vector<Period> underlyingTenorsReport(1, index->tenor());
@@ -1312,6 +1326,7 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     calibrationInfo_->calendar = config->calendar().empty() ? "na" : config->calendar().name();
     calibrationInfo_->volatilityType = ore::data::to_string(capletVol_->volatilityType());
     calibrationInfo_->underlyingTenors = underlyingTenorsReport;
+    calibrationInfo_->calibrationStrikeSource = reportOnMarketStrikeGrid ? "market" : "config";
 
     bool isOis = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(index) != nullptr;
 
@@ -1360,7 +1375,7 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
 
     calibrationInfo_->isArbitrageFree = true;
 
-    if (reportOnStrikeGrid) {
+    if (reportOnStrikeGrid || reportOnMarketStrikeGrid) {
         calibrationInfo_->strikes = strikes;
         calibrationInfo_->strikeGridStrikes = std::vector<std::vector<std::vector<Real>>>(
             times.size(),
@@ -1390,8 +1405,7 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
                         if (capletVol_->volatilityType() == ShiftedLognormal) {
                             if ((strikes[j] > -shift || close_enough(strikes[j], -shift)) &&
                                 (forwards[i][u] > -shift || close_enough(forwards[i][u], -shift))) {
-                                stddev =
-                                    std::sqrt(capletVol_->blackVariance(t, strikes[j]));
+                                stddev = std::sqrt(capletVol_->blackVariance(t, strikes[j]));
                                 callPricesStrike[i][u][j] =
                                     blackFormula(Option::Type::Call, strikes[j], forwards[i][u], stddev);
                             }
@@ -1502,24 +1516,86 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
         }
         TLOG("Strike Spread cube arbitrage analysis completed.");
     }
+
     DLOG("Building calibration info cap floor vols completed.");
+}
+
+namespace {
+std::vector<std::vector<double>> toVectors(const QuantLib::Matrix& m) {
+    std::vector<std::vector<double>> res(m.rows(), std::vector<double>(m.columns(), 0));
+
+    for (int i = 0; i < m.rows(); ++i) {
+        for (int j = 0; j < m.columns(); ++j) {
+            res[i][j] = m[i][j];
+        }
+    }
+
+    return res;
+}
+
+std::vector<std::vector<bool>> toBoolVectors(const QuantLib::Matrix& m) {
+    std::vector<std::vector<bool>> res(m.rows(), std::vector<bool>(m.columns(), false));
+
+    for (int i = 0; i < m.rows(); ++i) {
+        for (int j = 0; j < m.columns(); ++j) {
+            res[i][j] = m[i][j];
+        }
+    }
+
+    return res;
+}
+} // namespace
+
+QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> CapFloorVolCurve::sabrParametricVol() const {
+    QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> p;
+
+    if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Linear>>(capletVol_))
+        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+
+    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<LinearFlat>>(capletVol_))
+        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+
+    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Cubic>>(capletVol_))
+        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+
+    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<CubicFlat>>(capletVol_))
+        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+
+    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<BackwardFlat>>(capletVol_))
+        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+
+    return p;
+}
+
+void CapFloorVolCurve::addSabrParameters() { 
+    auto p = sabrParametricVol();
+    if (!p || !calibrationInfo_)
+        return;
+
+    auto info = QuantLib::ext::make_shared<IrVolCalibrationInfo::ParametricSmileInfo>();
+    info->alpha  = toVectors(p->alpha());
+    info->beta = toVectors(p->beta());
+    info->rho = toVectors(p->rho());
+    info->nu = toVectors(p->nu());
+
+    info->logNormalShift = toVectors(p->lognormalShift());
+    info->calibrationError = toVectors(p->calibrationError());
+    info->numberOfCalibrationAttempts = toVectors(p->numberOfCalibrationAttempts());
+    info->isInterpolated = toBoolVectors(p->isInterpolated());
+
+    for (const auto& c : p->calibrationResults()) {
+        info->expiryTimes.push_back(c.timeToExpiry);
+    }
+
+    info->underlyingLengths = std::vector<double>(info->alpha.size(), 0);
+
+    calibrationInfo_->parametricSmileInfo = info;
 }
 
 void CapFloorVolCurve::logSABRParameters() const {
 
     // output SABR calibration to log, if SABR was used
-
-    QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> p;
-    if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Linear>>(capletVol_))
-        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
-    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<LinearFlat>>(capletVol_))
-        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
-    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<Cubic>>(capletVol_))
-        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
-    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<CubicFlat>>(capletVol_))
-        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
-    else if (auto s = QuantLib::ext::dynamic_pointer_cast<SabrStrippedOptionletAdapter<BackwardFlat>>(capletVol_))
-        p = QuantExt::ext::dynamic_pointer_cast<SabrParametricVolatility>(s->parametricVolatility());
+    QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> p = sabrParametricVol();
 
     if (p) {
         DLOG("SABR parameters:");
