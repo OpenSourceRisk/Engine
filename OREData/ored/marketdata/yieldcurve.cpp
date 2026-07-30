@@ -244,6 +244,13 @@ buildYieldCurve(YieldCurve::InterpolationMethod interpolationMethod,
                                 CubicInterpolation::SecondDerivative, 0.0, CubicInterpolation::SecondDerivative, 0.0),
             extrapolation, excludeT0));
         break;
+    case YieldCurve::InterpolationMethod::LogMixedLinearHermite:
+        yieldts.reset(new CurveType<LogMixedLinearCubic>(
+            dates, data, dayCounter,
+            LogMixedLinearCubic(n, MixedInterpolation::ShareRanges, CubicInterpolation::Parabolic, false,
+                                CubicInterpolation::SecondDerivative, 0.0, CubicInterpolation::SecondDerivative, 0.0),
+            extrapolation, excludeT0));
+        break;
     case YieldCurve::InterpolationMethod::LogNaturalCubic:
         yieldts.reset(new CurveType<LogCubic>(dates, data, dayCounter, LogCubic(CubicInterpolation::Kruger, true),
                                               extrapolation, excludeT0));
@@ -343,6 +350,8 @@ YieldCurve::InterpolationMethod parseYieldCurveInterpolationMethod(const string&
         return YieldCurve::InterpolationMethod::KrugerLogMixedLinearCubic;
     else if (s == "LogMixedLinearCubicNaturalSpline")
         return YieldCurve::InterpolationMethod::LogMixedLinearCubicNaturalSpline;
+    else if (s == "LogMixedLinearHermite")
+        return YieldCurve::InterpolationMethod::LogMixedLinearHermite;
     else if (s == "BackwardFlat")
         return YieldCurve::InterpolationMethod::BackwardFlat;
     else if (s == "NelsonSiegel")
@@ -401,6 +410,8 @@ std::ostream& operator<<(std::ostream& out, const YieldCurve::InterpolationMetho
         return out << "KrugerLogMixedLinearCubic";
     else if (m == YieldCurve::InterpolationMethod::LogMixedLinearCubicNaturalSpline)
         return out << "LogMixedLinearCubicNaturalSpline";
+    else if (m == YieldCurve::InterpolationMethod::LogMixedLinearHermite)
+        return out << "LogMixedLinearHermite";
     else if (m == YieldCurve::InterpolationMethod::BackwardFlat)
         return out << "BackwardFlat";
     else if (m == YieldCurve::InterpolationMethod::NelsonSiegel)
@@ -910,6 +921,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(ZeroYield, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
         case InterpolationMethod::BackwardFlat:
             PWYC(ZeroYield, BackwardFlat, BackwardFlat())
             break;
@@ -981,6 +998,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(Discount, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
         case InterpolationMethod::BackwardFlat:
             PWYC(Discount, BackwardFlat, BackwardFlat())
             break;
@@ -1050,6 +1073,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
             PWYC(ForwardRate, LogMixedLinearCubic,
                  LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(ForwardRate, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
         case InterpolationMethod::BackwardFlat:
@@ -1921,9 +1950,9 @@ void YieldCurve::buildFittedBondCurve(const std::size_t index) {
     // the pricing engine here is _not_ used during the curve fitting, for this a local engine is
     // set up within FittedBondDiscountCurve
     auto engineData = QuantLib::ext::make_shared<EngineData>();
-    engineData->model("Bond") = "DiscountedCashflows";
-    engineData->engine("Bond") = "DiscountingRiskyBondEngine";
-    engineData->engineParameters("Bond") = {{"TimestepPeriod", "6M"}};
+    engineData->setModel("Bond", "DiscountedCashflows");
+    engineData->setEngine("Bond", "DiscountingRiskyBondEngine");
+    engineData->setEngineParameters("Bond", {{"TimestepPeriod", "6M"}});
 
     std::map<std::string, Handle<YieldTermStructure>> iborCurveMapping;
     for (auto const& c : curveSegment->indexCurves()) {

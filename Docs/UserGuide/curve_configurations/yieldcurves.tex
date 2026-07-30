@@ -137,6 +137,7 @@ usually recommended to use as summarized in table \ref{tab:recommende_interp_var
     MonotonicLogMixedLinearCubic & Mixed interpolation, first linear, then monotonic natural cubic spline \\ \hline
     KrugerLogMixedLinearCubic & Mixed interpolation, first linear, then non-monotonic Kruger cubic spline \\ \hline
     LogMixedLinearCubicNaturalSpline & Mixed interpolation, first linear, then non-monotonic natural cubic spline \\ \hline
+    LogMixedLinearHermite & Mixed interpolation, first linear, then non-monotonic Hermite cubic spline \\ \hline
     BackwardFlat & Backward-flat interpolation (piecewise constant, right-continuous) \\ \hline
     ExponentialSplines & Exponential Spline curve fitting, for Fitted Bond Curves only \\ \hline
     NelsonSiegel & Nelson-Siegel curve fitting, for Fitted Bond Curves only \\ \hline
@@ -176,7 +177,8 @@ usually recommended to use as summarized in table \ref{tab:recommende_interp_var
                 & DefaultLogMixedLinearCubic \\
                 & MonotonicLogMixedLinearCubic \\
                 & KrugerLogMixedLinearCubic \\
-                & LogMixedLinearCubicNaturalSpline \\ \hline
+                & LogMixedLinearCubicNaturalSpline \\
+                & LogMixedLinearHermite \\ \hline
   \end{tabular}
   \caption{Recommended combinations of interpolation variable and method.}
   \label{tab:recommende_interp_var_methods}

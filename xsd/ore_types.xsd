@@ -500,6 +500,7 @@
       <xs:enumeration value="MonotonicLogMixedLinearCubic"/>
       <xs:enumeration value="KrugerLogMixedLinearCubic"/>
       <xs:enumeration value="LogMixedLinearCubicNaturalSpline"/>
+      <xs:enumeration value="LogMixedLinearHermite"/>
       <xs:enumeration value="ExponentialSplines"/>
       <xs:enumeration value="NelsonSiegel"/>
       <xs:enumeration value="Svensson"/>
