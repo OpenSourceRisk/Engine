@@ -147,11 +147,18 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real dv01 = dv01_.empty() ? Null<Real>() : parseReal(dv01_);
     DayCounter lockRateDayCounter = lockRateDayCounter_.empty() ? Actual360() : parseDayCounter(lockRateDayCounter_);
     bool settlementDirty = settlementDirty_.empty() ? true : parseBool(settlementDirty_);
+    Currency currency = parseCurrency(currency_);
+    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : parseCurrency(settlementCurrency_);
     Real compensationPayment = parseReal(compensationPayment_);
     Date compensationPaymentDate = parseDate(compensationPaymentDate_);
     bool longInForward = parseBool(longInForward_);
     bool knockOut = knockOut_.empty() ? !lockRate_.empty() : parseBool(knockOut_);
 
+    bool isNonDeliverable = currency != settlementCurrency;
+    
+    if (isNonDeliverable) {
+        isPhysicallySettled = false;
+    }
     QL_REQUIRE((amount == Null<Real>() && lockRate != Null<Real>()) ||
                    (amount != Null<Real>() && lockRate == Null<Real>()),
                "ForwardBond: exactly one of Amount of LockRate must be given");
@@ -174,7 +181,6 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     legs_ = {};
     legCurrencies_ = {npvCurrency_};
     legPayers_ = {firstLegIsPayer};
-    Currency currency = parseCurrency(currency_);
     maturity_ = bond->cashflows().back()->date();
     maturityType_ = "Bond Cashflow Date";
     notional_ = currentNotional(bond->cashflows()) * bondNotional;
@@ -187,17 +193,17 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
         amount != Null<Real>()
             ? QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, amount, fwdMaturityDate, fwdSettlementDate, isPhysicallySettled, knockOut, settlementDirty,
-                  compensationPayment, compensationPaymentDate, longInForward, bondNotional)
+                compensationPayment, compensationPaymentDate, longInForward, bondNotional, settlementCurrency)
             : QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, lockRate, lockRateDayCounter, longInForward, fwdMaturityDate, fwdSettlementDate,
                   isPhysicallySettled, knockOut, settlementDirty, compensationPayment, compensationPaymentDate,
-                  longInForward, bondNotional, dv01);
+                longInForward, bondNotional, dv01, settlementCurrency);
 
     // contractId as input for the spread on the contract discount is empty
     fwdBond->setPricingEngine(fwdBondBuilder->engine(
         id(), currency, bondData_.securityId(), envelope().additionalField("discount_curve", false, std::string()),
         bondData_.creditCurveId(), bondData_.securityId(), bondData_.referenceCurveId(), bondData_.incomeCurveId(),
-        settlementDirty, Real()));
+        settlementDirty, Real(), settlementCurrency));
 
     setSensitivityTemplate(*fwdBondBuilder);
     addProductModelEngine(*fwdBondBuilder);
@@ -205,6 +211,12 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
 
     additionalData_["currentNotional"] = currentNotional(bond->cashflows()) * bondNotional;
     additionalData_["originalNotional"] = originalNotional(bond->cashflows()) * bondNotional;
+
+    if (isNonDeliverable) {
+        additionalData_["isNonDeliverable"] = "true";
+        additionalData_["bondCurrency"] = currency.code();
+        additionalData_["settlementCurrency"] = settlementCurrency.code();
+    }
 
     engineFactory->modelBuilders().insert(engineFactoryOverride->modelBuilders().begin(),
                                           engineFactoryOverride->modelBuilders().end());
@@ -226,6 +238,7 @@ void ForwardBond::fromXML(XMLNode* node) {
     amount_ = XMLUtils::getChildValue(fwdSettlementNode, "Amount", false);
     lockRate_ = XMLUtils::getChildValue(fwdSettlementNode, "LockRate", false);
     lockRateDayCounter_ = XMLUtils::getChildValue(fwdSettlementNode, "LockRateDayCounter", false);
+    settlementCurrency_ = XMLUtils::getChildValue(fwdSettlementNode, "SettlementCurrency", false);
     settlementDirty_ = XMLUtils::getChildValue(fwdSettlementNode, "SettlementDirty", false);
     dv01_ = XMLUtils::getChildValue(fwdSettlementNode, "dv01", false);
 
@@ -263,6 +276,8 @@ XMLNode* ForwardBond::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, fwdSettlementNode, "dv01", dv01_);
     if (!lockRateDayCounter_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "LockRateDayCounter", lockRateDayCounter_);
+    if (!settlementCurrency_.empty())
+        XMLUtils::addChild(doc, fwdSettlementNode, "SettlementCurrency", settlementCurrency_);
     if (!settlementDirty_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "SettlementDirty", settlementDirty_);
 

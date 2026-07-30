@@ -33,7 +33,8 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
                                                              const std::string& discountCurveName,
                                                              const string& creditCurveId, const string& securityId,
                                                              const string& referenceCurveId,
-                                                             const string& incomeCurveId, const bool dirty, const double cf) {
+                                                             const string& incomeCurveId, const bool dirty,
+                                                             const double cf, const Currency& settlementCcy) {
     FwdBondEngineBuilder::Curves curves;
     // for discounting underlying bond make use of reference curve
     curves.referenceCurve_ = referenceCurveId.empty()
@@ -100,6 +101,16 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
         if (!creditCurveId.empty())
             curves.recovery_ = market_->recoveryRate(creditCurveId, configuration(MarketContext::pricing));
     }
+
+    // Add cross-currency curves if settlement currency is not base currency
+    if (!settlementCcy.empty() && settlementCcy != ccy) {
+        // TODO; review how to fetch the correct curve
+        curves.settlementDiscountCurve_ = market_->discountCurve(
+            settlementCcy.code(), configuration(MarketContext::pricing));
+        curves.fxForwardCurve_ = market_->fxIndex(settlementCcy.code() + ccy.code(), configuration(MarketContext::pricing));
+        DLOG("Non-Deliverable Forward Bond quotes in " << ccy.code() << " but settling in " << settlementCcy.code())
+
+    }
     return curves;
 };
 
@@ -134,7 +145,8 @@ QuantLib::ext::shared_ptr<PricingEngine>
 CamAmcFwdBondEngineBuilder::engineImpl(const string& id, const Currency& ccy, const string& contractId,
                                        const string& discountCurveName, const string& creditCurveId,
                                        const string& securityId, const string& referenceCurveId,
-                                       const string& incomeCurveId, const bool dirty, const double cf) {
+                                       const string& incomeCurveId, const bool dirty, const double cf,
+                                       const Currency& settlementCcy) {
 
     DLOG("Building AMC Fwd Bond engine for ccy " << ccy << " (from externally given CAM)");
 
@@ -143,7 +155,7 @@ CamAmcFwdBondEngineBuilder::engineImpl(const string& id, const Currency& ccy, co
         cam_, {std::make_pair(CrossAssetModel::AssetType::IR, cam_->ccyIndex(ccy))}, externalModelIndices));
 
     auto curves = getCurves(id, ccy, contractId, discountCurveName, creditCurveId, securityId, referenceCurveId,
-                            incomeCurveId, dirty, cf);
+                            incomeCurveId, dirty, cf, settlementCcy);
 
     return buildMcEngine(model->lgm(0), curves.spreadedReferenceCurve_, simulationDates_, externalModelIndices,
                          curves.incomeCurve_, curves.discountCurve_, curves.conversionFactor_);

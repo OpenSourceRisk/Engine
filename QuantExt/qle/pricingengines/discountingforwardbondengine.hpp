@@ -29,6 +29,7 @@
 
 #include <ql/termstructures/defaulttermstructure.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
+#include <qle/indexes/fxindex.hpp>
 #include <ql/time/period.hpp>
 
 #include <qle/instruments/forwardbond.hpp>
@@ -48,7 +49,9 @@ public:
     //! conversion factor is only used for deprecated representation of bond futures as bond forwards
     DiscountingForwardBondEngine(const Handle<YieldTermStructure>& discountCurve,
                                  const Handle<DefaultProbabilityTermStructure>& creditCurve,
-                                 const Handle<Quote>& conversionFactor);
+                                 const Handle<Quote>& conversionFactor,
+                                 const Handle<YieldTermStructure>& settlementDiscountCurve = Handle<YieldTermStructure>(),
+                                 const Handle<FxIndex>& fxIndexCurve = Handle<FxIndex>());
 
     void calculate() const override;
 
@@ -64,6 +67,8 @@ private:
     Handle<YieldTermStructure> discountCurve_;
     Handle<DefaultProbabilityTermStructure> creditCurve_;
     Handle<Quote> conversionFactor_;
+    Handle<YieldTermStructure> settlementDiscountCurve_;
+    Handle<FxIndex> fxIndexCurve_;
 };
 } // namespace QuantExt
 
