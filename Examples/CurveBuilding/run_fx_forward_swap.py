@@ -20,6 +20,7 @@ oreex.print_headline("Run ORE FX Swap Forward examples")
 # USD/MXN: T+2, USD intervening holidays delay value date which is the case for all South American pairs
 # USD/ILS: T+2, ILS intervening holidays do not delay the value date (generally non-USD holidays do delay it)
 # USD/AED: T+2, AED is one of the currencies that used to have Friday Saturday weekend. Check this here also.
+# Legacy and new are identical for 2026-06-16 and 2026-06-17.
 oreex.run("Input/FxSwapForward/2026-06-16/ore_legacy_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-06-16/ore_new_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-06-16/ore_legacy_fx_conv_outrights.xml")
@@ -28,10 +29,17 @@ oreex.run("Input/FxSwapForward/2026-06-16/ore_legacy_fx_conv_mixed.xml")
 oreex.run("Input/FxSwapForward/2026-06-16/ore_new_fx_conv_mixed.xml")
 oreex.run("Input/FxSwapForward/2026-06-17/ore_legacy_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-06-17/ore_new_fx_conv.xml")
+# Holidays mean that legacy FX conventions give incorrect dates and results whereas new FX conventions are correct.
 oreex.run("Input/FxSwapForward/2026-06-18/ore_legacy_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-06-18/ore_new_fx_conv.xml")
+# Holidays mean that legacy FX conventions give incorrect dates and results whereas new FX conventions are correct.
 oreex.run("Input/FxSwapForward/2026-06-19/ore_legacy_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-06-19/ore_new_fx_conv.xml")
 # 21 May 2026: to test USD/ILS. Fri 22 May 2026 is ILS holiday and Mon 25 May 2026 is USD holiday.
+# Legacy FX conventions give incorrect dates whereas new FX conventions give correct dates.
 oreex.run("Input/FxSwapForward/2026-05-21/ore_legacy_fx_conv.xml")
 oreex.run("Input/FxSwapForward/2026-05-21/ore_new_fx_conv.xml")
+# 30 Jun 2026: to test EUR/CAD, 1 Jul 2026 is a CAD holiday.
+# Legacy FX conventions give incorrect dates whereas new FX conventions give correct dates.
+oreex.run("Input/FxSwapForward/2026-06-30/ore_legacy_fx_conv.xml")
+oreex.run("Input/FxSwapForward/2026-06-30/ore_new_fx_conv.xml")
