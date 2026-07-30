@@ -615,23 +615,24 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
-    XMLUtils::addChildAsCdata(doc, n, "Code", code_);
-    XMLUtils::addChild(doc, n, "NPV", npv_);
-    std::vector<std::string> values, attributes;
-    for (auto const& r : results_) {
-        attributes.push_back(r.first);
-        values.push_back(r.second);
-    }
-    XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
-    
-    std::vector<std::string> variables;
-    attributes.clear();
+    std::vector<std::string> attributes, variables;
     for (auto const& [name, value] : optionalVariables_) {
         attributes.push_back(name);
         variables.push_back(value);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", variables, "name", attributes);
 
+    XMLUtils::addChildAsCdata(doc, n, "Code", code_);
+    XMLUtils::addChild(doc, n, "NPV", npv_);
+    std::vector<std::string> values;
+    attributes.clear();
+    for (auto const& r : results_) {
+        attributes.push_back(r.first);
+        values.push_back(r.second);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
+    
+    
     XMLUtils::addChildren(doc, n, "ScheduleCoarsening", "EligibleSchedule", schedulesEligibleForCoarsening_);
     XMLNode* newSchedules = doc.allocNode("NewSchedules");
     XMLUtils::appendNode(n, newSchedules);
