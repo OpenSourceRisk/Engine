@@ -1000,6 +1000,10 @@ private:
 QuantExt::ShortFxSwapDates generateShortFxDates(const FXConvention& fxConvention,
     QuantLib::ext::optional<QuantLib::Date> date = QuantLib::ext::nullopt);
 
+// Given an FXConvention instance and a `date`, return the spot date.
+QuantLib::Date spotDate(const FXConvention& fxConvention,
+    QuantLib::ext::optional<QuantLib::Date> date = QuantLib::ext::nullopt);
+
 //! Container for storing Cross Currency Basis Swap quote conventions
 /*!
   \ingroup marketdata

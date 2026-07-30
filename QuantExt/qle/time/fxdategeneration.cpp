@@ -89,6 +89,21 @@ ShortFxSwapDates generateShortFxDates(const FxSettlementConvention& fxSettlement
         result.onDates.emplace(d, result.tomDate);
     }
 
+    // Finally, populate the SN dates.
+    result.spotDate = spotDate(fxSettlementConvention, d);
+    result.snDates = { result.spotDate, settleCal.advance(result.spotDate, 1, Days) };
+
+    return result;
+}
+
+Date spotDate(const FxSettlementConvention& fxSettlementConvention, const ext::optional<Date>& date) {
+
+    // If date is empty, use evaluation date as reference date.
+    Date d = date.value_or(Settings::instance().evaluationDate());
+
+    // Result to be populated.
+    Date spotDate;
+
     // Calculate the spot date. Logic here is based on the logic in the document:
     // https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf
     WeekendsOnly woCal;
@@ -106,17 +121,16 @@ ShortFxSwapDates generateShortFxDates(const FxSettlementConvention& fxSettlement
         else
             tmp = ruleCal.adjust(woCal.advance(d, ruleLag, Days));
 
-        if (result.spotDate == Date())
-            result.spotDate = tmp;
+        if (spotDate == Date())
+            spotDate = tmp;
         else
-            result.spotDate = std::max(result.spotDate, tmp);
+            spotDate = std::max(spotDate, tmp);
     }
-    result.spotDate = settleCal.adjust(result.spotDate);
 
-    // Finally, populate the SN dates.
-    result.snDates = { result.spotDate, settleCal.advance(result.spotDate, 1, Days) };
+    // Spot date may still need adjustment according to the settlement calendar.
+    spotDate = fxSettlementConvention.settlementCalendar().adjust(spotDate);
 
-    return result;
+    return spotDate;
 }
 
 ShortFxSwapDates generateShortFxDatesLegacy(const Calendar& cal, Natural spotDays,
@@ -136,6 +150,15 @@ ShortFxSwapDates generateShortFxDatesLegacy(const Calendar& cal, Natural spotDay
     result.snDates = { result.spotDate, cal.advance(result.spotDate, 1, Days) };
 
     return result;
+}
+
+Date spotDateLegacy(const Calendar& cal, Natural spotDays, const ext::optional<Date>& date) {
+    // If date is empty, use evaluation date as reference date.
+    Date d = date.value_or(Settings::instance().evaluationDate());
+
+    // This is legacy logic and is incorrect around holidays.
+    // Should use `spotDate(const FxSettlementConvention& ...)` instead.
+    return cal.advance(cal.adjust(d), spotDays, Days);
 }
 
 } // namespace QuantExt

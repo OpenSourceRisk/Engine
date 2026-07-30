@@ -109,6 +109,17 @@ ShortFxSwapDates generateShortFxDates(const FxSettlementConvention& fxSettlement
     const QuantLib::ext::optional<QuantLib::Date>& date = QuantLib::ext::nullopt);
 
 /*!
+ * Get spot date using a currency pair's `FxSettlementConvention`.
+ *
+ * The logic in this function follows the general rules outlined in the document:
+ * https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf
+ *
+ * If `date` is not supplied, it defaults to the current evaluation date.
+ */
+QuantLib::Date spotDate(const FxSettlementConvention& fxSettlementConvention,
+    const QuantLib::ext::optional<QuantLib::Date>& date = QuantLib::ext::nullopt);
+
+/*!
  * Generate short FX swap date periods using a calendar for the currency pair and a number of spot days.
  * 
  * \deprecated Use `generateShortFxDates(const FxSettlementConvention&, ...)` instead. This function cannot generate 
@@ -118,6 +129,18 @@ ShortFxSwapDates generateShortFxDates(const FxSettlementConvention& fxSettlement
  */
 [[deprecated("Use generateShortFxDates(const FxSettlementConvention&, ...) instead")]]
 ShortFxSwapDates generateShortFxDatesLegacy(const QuantLib::Calendar& cal, QuantLib::Natural spotDays,
+    const QuantLib::ext::optional<QuantLib::Date>& date = QuantLib::ext::nullopt);
+
+/*!
+ * Generate spot date using a calendar for the currency pair and a number of spot days.
+ *
+ * \deprecated Use `spotDate(const FxSettlementConvention&, ...)` instead. This function cannot generate
+ * an accurate spot date for the FX pair around dates that are holidays for one of the pair's currencies or for USD.
+ *
+ * If `date` is not supplied, it defaults to the current evaluation date.
+ */
+[[deprecated("Use spotDate(const FxSettlementConvention&, ...) instead")]]
+QuantLib::Date spotDateLegacy(const QuantLib::Calendar& cal, QuantLib::Natural spotDays,
     const QuantLib::ext::optional<QuantLib::Date>& date = QuantLib::ext::nullopt);
 
 } // namespace QuantExt

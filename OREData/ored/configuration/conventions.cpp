@@ -1178,9 +1178,16 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
 
 ShortFxSwapDates generateShortFxDates(const FXConvention& fxConvention, ext::optional<Date> date) {
     if (fxConvention.settlementConvention())
-        return QuantExt::generateShortFxDates(fxConvention.settlementConvention().value(), date);
+        return QuantExt::generateShortFxDates(*fxConvention.settlementConvention(), date);
     else
         return QuantExt::generateShortFxDatesLegacy(fxConvention.advanceCalendar(), fxConvention.spotDays(), date);
+}
+
+Date spotDate(const FXConvention& fxConvention, ext::optional<Date> date) {
+    if (fxConvention.settlementConvention())
+        return QuantExt::spotDate(*fxConvention.settlementConvention(), date);
+    else
+        return QuantExt::spotDateLegacy(fxConvention.advanceCalendar(), fxConvention.spotDays(), date);
 }
 
 CrossCcyBasisSwapConvention::CrossCcyBasisSwapConvention(
