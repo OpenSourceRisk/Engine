@@ -393,7 +393,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
             } else {
                 
                 bool b = parseBool(value);
-                context->scalars[name] = RandomVariable(nPaths, d ? 1 : -1);
+                context->scalars[name] = RandomVariable(nPaths, b ? 1 : -1);
                 context->constants.insert(name);
             }
         }
