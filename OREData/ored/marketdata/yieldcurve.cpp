@@ -3122,6 +3122,9 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
     DLOG("YieldCurve::addFXForwards(), create FX forward quotes and helpers");
 
+    // Store yield curve name for warning messages below.
+    string curveName = curveSpec_[index]->name();
+
     const ext::shared_ptr<Conventions>& conventions = InstrumentConventions::instance().conventions();
     ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
     QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
@@ -3150,13 +3153,13 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
             knownDiscountCurve = it->second;
         } else {
             QL_FAIL("YieldCurve: the foreign discount curve, " << knownDiscountID << ", required in the building "
-                "of the curve, " << curveSpec_[index]->name() << ", was not found.");
+                "of the curve, " << curveName << ", was not found.");
         }
     } else {
         // Fall back on the foreign discount curve if no index given.
         // Look up the inccy discount curve. This falls back to default if no inccy curve found.
         DLOG("YieldCurve: while adding FX forwards, no discount curve provided for building curve "
-             << curveSpec_[index]->name() << ". Looking up the inccy curve in the market.")
+             << curveName << ". Looking up the inccy curve in the market.")
         knownDiscountCurve = market_->discountCurve(knownCurrency.code(), Market::inCcyConfiguration);
     }
 
@@ -3219,9 +3222,9 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         auto snIt = shortFxCache.find(FXTenor::SN);
         if (tnIt != shortFxCache.end() && snIt != shortFxCache.end()) {
             bool preferTn = fxForwardSegment->preferTnOverSn();
-            WLOG("YieldCurve:: TN and SN dates (" << io::iso_date(tnStartDate) << ", " << io::iso_date(tnEndDate)
+            WLOG("YieldCurve: TN and SN dates (" << io::iso_date(tnStartDate) << ", " << io::iso_date(tnEndDate)
                 << ") are the same. Will skip " << (preferTn ? "SN" : "TN") << " because 'preferTnOverSn' is "
-                << std::boolalpha << preferTn << ".");
+                << std::boolalpha << preferTn << " for yield curve " << curveName << ".");
             indicesToSkip.insert(preferTn ? snIt->second.first : tnIt->second.first);
         }
     }
@@ -3232,11 +3235,18 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         auto snIt = shortFxCache.find(FXTenor::SN);
         if (onIt != shortFxCache.end() && snIt != shortFxCache.end()) {
             bool preferOn = fxForwardSegment->preferOnOverSn();
-            WLOG("YieldCurve:: ON and SN dates (" << io::iso_date(snStartDate) << ", " << io::iso_date(snEndDate)
+            WLOG("YieldCurve: ON and SN dates (" << io::iso_date(snStartDate) << ", " << io::iso_date(snEndDate)
                 << ") are the same. Will skip " << (preferOn ? "SN" : "ON") << " because 'preferOnOverSn' is "
-                << std::boolalpha << preferOn << ".");
+                << std::boolalpha << preferOn << " for yield curve " << curveName << ".");
             indicesToSkip.insert(preferOn ? snIt->second.first : onIt->second.first);
         }
+    }
+
+    // If the market provides an overnight FX forward quote but we have disallowed it via null ON dates, skip it.
+    if (auto onIt = shortFxCache.find(FXTenor::ON); onIt != shortFxCache.end() && !onDates) {
+        indicesToSkip.insert(onIt->second.first);
+        WLOG("YieldCurve: an ON quote is given in the market data but we will skip it as no ON instrument "
+            "should exist on this date for yield curve " << curveName << ".");
     }
 
     // Small helper for the check in the loop below.
@@ -3328,7 +3338,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     // This should only happen when spot days is 0. Unlikely case in practice.
                     // In this case the ON outright and the spot are the FX rate for settlement today => skip ON.
                     WLOG("YieldCurve: will not use ON quote, because the spot date, " << io::iso_date(spotDate) <<
-                        ", equals the ON start date, " << io::iso_date(onStartDate) << " and the ON is outright.");
+                        ", equals the ON start date, " << io::iso_date(onStartDate) << " and the ON is outright "
+                        "for yield curve " << curveName << " .");
                     continue;
                 } else if (spotDate == onEndDate) {
                     // Points is spot quote - ON outright quote i.e. reverse set to true in `makeFxPointsQuote` call.
@@ -3338,7 +3349,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     auto itTn = shortFxCache.find(FXTenor::TN);
                     if (itTn == shortFxCache.end()) {
                         WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
-                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote.");
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote "
+                            "for yield curve " << curveName << ".");
                         continue;
                     }
                     const auto& tnQuote = itTn->second.second;
@@ -3360,10 +3372,10 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                         fxPointsQuote = Handle<Quote>(quotePtr);
                     }
                 } else {
-                    WLOG("YieldCurve:: cannot use ON outright quote because cannot generate ON points "
+                    WLOG("YieldCurve: cannot use ON outright quote because cannot generate ON points "
                         "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
                         << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
-                        << ", " << io::iso_date(onEndDate) << ")");
+                        << ", " << io::iso_date(onEndDate) << ") for yield curve " << curveName << ".");
                     continue;
                 }
 
@@ -3385,7 +3397,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     auto itTn = shortFxCache.find(FXTenor::TN);
                     if (itTn == shortFxCache.end()) {
                         WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
-                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote.");
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote "
+                            "for yield curve " << curveName << ".");
                         continue;
                     }
                     const auto& tnQuote = itTn->second.second;
@@ -3409,10 +3422,10 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                         nearLegOutright = Handle<Quote>(quotePtr);
                     }
                 } else {
-                    WLOG("YieldCurve:: cannot use ON quote because cannot generate an FX rate for settlement today "
+                    WLOG("YieldCurve: cannot use ON quote because cannot generate an FX rate for settlement today "
                         "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
                         << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
-                        << ", " << io::iso_date(onEndDate) << ")");
+                        << ", " << io::iso_date(onEndDate) << ") for yield curve " << curveName << ".");
                     continue;
                 }
 
@@ -3435,7 +3448,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     fxPointsQuote = makeFxPointsQuote(fxForwardQuote, true);
                 } else if (tnEndDate < spotDate) {
                     WLOG("YieldCurve: cannot add TN outright quote because its end date, " << io::iso_date(tnEndDate) <<
-                        ", is before the spot date, " << io::iso_date(spotDate) << ".");
+                        ", is before the spot date, " << io::iso_date(spotDate) <<
+                        " for yield curve " << curveName << ".");
                     continue;
                 } else {
                     // If TN end date is after spot, we use the FX spot quote as the near leg outright.
@@ -3457,7 +3471,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     nearLegOutright = Handle<Quote>(quotePtr);
                 } else if (tnEndDate < spotDate) {
                     WLOG("YieldCurve: cannot add TN quote because its end date, " << io::iso_date(tnEndDate) <<
-                        ", is before the spot date, " << io::iso_date(spotDate) << ".");
+                        ", is before the spot date, " << io::iso_date(spotDate) <<
+                        " for yield curve " << curveName << ".");
                     continue;
                 } else {
                     // If TN end date is after spot, we use the FX spot quote as the near leg outright.

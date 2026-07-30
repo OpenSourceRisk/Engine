@@ -2,7 +2,7 @@
   <Setup>
     <Parameter name="asofDate">2026-06-16</Parameter>
     <Parameter name="inputPath">Input/FxSwapForward</Parameter>
-    <Parameter name="outputPath">Output/fx_swap_forward/2026-06-16_usd_legacy</Parameter>
+    <Parameter name="outputPath">Output/fx_swap_forward/2026-06-16_legacy</Parameter>
     <Parameter name="logFile">log.txt</Parameter>
     <Parameter name="logMask">31</Parameter>
     <Parameter name="marketDataFile">2026-06-16/market.txt</Parameter>
@@ -12,8 +12,8 @@
     <Parameter name="curveConfigFile">SharedInputs/curveconfig.xml</Parameter>
     <Parameter name="conventionsFile">SharedInputs/conventions_legacy_fx_conv.xml</Parameter>
     <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
-    <Parameter name="marketConfigFile">2026-06-16/todaysmarket.xml</Parameter>
-    <Parameter name="portfolioFile">2026-06-16/portfolio.xml</Parameter>
+    <Parameter name="marketConfigFile">SharedInputs/todaysmarket.xml</Parameter>
+    <Parameter name="portfolioFile">SharedInputs/portfolio.xml</Parameter>
   </Setup>
   <Analytics>
     <Analytic type="npv">

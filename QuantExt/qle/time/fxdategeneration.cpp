@@ -17,6 +17,7 @@
 */
 #include <qle/time/fxdategeneration.hpp>
 #include <ql/settings.hpp>
+#include <ql/time/calendars/weekendsonly.hpp>
 
 namespace QuantExt {
 
@@ -90,15 +91,20 @@ ShortFxSwapDates generateShortFxDates(const FxSettlementConvention& fxSettlement
 
     // Calculate the spot date. Logic here is based on the logic in the document:
     // https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf
+    WeekendsOnly woCal;
     for (const auto& rule : fxSettlementConvention.rules()) {
         const Calendar& ruleCal = rule.calendar();
         Natural ruleLag = rule.lag();
 
+        // For some currencies, e.g. ILS, a holiday between trade and value date does not postpone the value date. We 
+        // use the WeekendsOnly calendar to advance the date by the settlement lag in those cases.
+        // Otherwise, a holiday between trade and value date does postpone the value date and we use the relevant 
+        // calendar to advance the date by the settlement lag.
         Date tmp;
         if (rule.delaysIfIntervening())
             tmp = ruleCal.advance(d, ruleLag, Days);
         else
-            tmp = ruleCal.adjust(d + ruleLag * Days);
+            tmp = ruleCal.adjust(woCal.advance(d, ruleLag, Days));
 
         if (result.spotDate == Date())
             result.spotDate = tmp;
