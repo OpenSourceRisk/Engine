@@ -3172,6 +3172,8 @@ QuantLib::ext::shared_ptr<Convention> Conventions::get(const string& id) const {
         convention = QuantLib::ext::make_shared<BondYieldConvention>();
     } else if (type == "IntradayPowerLoad") {
         convention = QuantLib::ext::make_shared<IntradayPowerLoadConvention>();
+    } else if (type == "FX") {
+        convention = ext::make_shared<FXConvention>();
     } else {
         QL_FAIL("Convention '" << id << "' has unknown type '" + type + "' not recognized.");
     }
@@ -3342,7 +3344,7 @@ std::ostream& operator<<(std::ostream& out, Convention::Type type) {
     case Convention::Type::FxOption:
         return out << "FxOption";
     case Convention::Type::FxOptionTimeWeighting:
-        return out << "FxOptionTimeWeighting";        
+        return out << "FxOptionTimeWeighting";
     case Convention::Type::BondYield:
         return out << "BondYield";
     case Convention::Type::IntradayPowerLoad:
