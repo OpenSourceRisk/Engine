@@ -1,0 +1,154 @@
+<ConfigurationSettings>
+	<Settings>
+		<RunType>SHARED</RunType>
+		<Parameters>
+			<Parameter name="capFloorVolExpiries" key="">2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="capFloorVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="capFloorVolStrikes" key=""/>
+			<Parameter name="cdsParInstruments" key="">CDS,CDS,CDS,CDS,CDS</Parameter>
+			<Parameter name="cdsSimulateATMOnly" key="">false</Parameter>
+			<Parameter name="cdsVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="commodityTenors" key="">2D,2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="commodityVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="cpiCapFloorVolExpiries" key="">2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="cpiCapFloorVolStrikes" key=""/>
+			<Parameter name="creditTenors" key="">1Y,2Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="defaultCurveExtrapolation" key="">FlatZero</Parameter>
+			<Parameter name="detachmentPoints" key="">0.03,0.06,0.09,0.12,0.22,1.0</Parameter>
+			<Parameter name="equitySimulateATMOnly" key="">false</Parameter>
+			<Parameter name="equityVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="equityVolStdDevs" key="">-3,-2,-1,-0.5,-0.25,-0.1,-0.05,0.0,0.05,0.1,0.25,0.5,1,2,3</Parameter>
+			<Parameter name="fxSimulateATMOnly" key="">false</Parameter>
+			<Parameter name="fxVolMoneyness" key="">0.950,0.955,0.960,0.965,0.970,0.975,0.980,0.985,0.990,0.995,1.000,1.005,1.010,1.015,1.020,1.025,1.030,1.035,1.040,1.045,1.050</Parameter>
+			<Parameter name="fxVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="fxVolStdDevs" key="">-7.0,-6.0,-5.0,-4.0,-3.0,-2.0,-1.0,-0.5,-0.25,-0.1,-0.05,0.0,0.05,0.1,0.25,0.5,1.0,2.0,3.0,4.0,5.0,6.0,7.0</Parameter>
+			<Parameter name="inflationTenors" key="">6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="irsParInstruments" key="">DEP,DEP,DEP,DEP,IRS,IRS,IRS,IRS,IRS,IRS,IRS,IRS</Parameter>
+			<Parameter name="nonCreditTenors" key="">2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="oisParInstruments" key="">DEP,DEP,DEP,DEP,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS</Parameter>
+			<Parameter name="parConversionExcludes" key="">OptionletVolatility</Parameter>
+			<Parameter name="parSensiRemoveFixing" key="">.*</Parameter>
+			<Parameter name="rateCurveExtrapolation" key="">FlatZero</Parameter>
+			<Parameter name="rateCurveInterpolation" key="">LogLinear</Parameter>
+			<Parameter name="sensiShiftConfig" key="BaseCorrelation">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="CDSVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="CommodityCurve">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="CommodityVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="Correlation">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="DiscountCurve">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="DividendYield">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="EquitySpot">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="EquityVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="FXSpot">Relative,1E-3,Central</Parameter>
+			<Parameter name="sensiShiftConfig" key="FXVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="IndexCurve">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Lognormal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Normal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SecuritySpread">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SurvivalProbability">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Lognormal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Normal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YieldCurve">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YieldVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Lognormal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Normal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCurve">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Lognormal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Normal">Relative,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCurve">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="swapVolSmileDynamics" key="">StickyMoneyness</Parameter>
+			<Parameter name="swaptionExpiries" key="">2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="swaptionSimulateATMOnly" key="">true</Parameter>
+			<Parameter name="swaptionSimulationTerms" key="">1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="swaptionStrikeSpreads" key="">0.0</Parameter>
+			<Parameter name="useSensiSpreadedTermStructures" key="">true</Parameter>
+			<Parameter name="xccyBasisParInstruments" key="">XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS</Parameter>
+			<Parameter name="yieldTerms" key="">1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="yieldVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="yoyInfCapFloorVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="yoyInflationParInstruments" key="">YYS,YYS,YYS,YYS,YYS,YYS,YYS,YYS,YYS</Parameter>
+			<Parameter name="yyCapFloorVolExpiries" key="">2W,1M,3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="yyCapFloorVolStrikes" key=""/>
+			<Parameter name="zcInfCapFloorVolSmileDynamics" key="">StickyStrike</Parameter>
+			<Parameter name="zcInflationParInstruments" key="">ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS</Parameter>
+		</Parameters>
+	</Settings>
+	<Settings>
+		<RunType>FRTB</RunType>
+		<Parameters>
+			<Parameter name="capFloorVolExpiries" key="">6M,1Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="commodityTenors" key="">0D,3M,6M,1Y,2Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="creditTenors" key="">6M,1Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="equitySimulateATMOnly" key="">false</Parameter>
+			<Parameter name="fxSimulateATMOnly" key="">false</Parameter>
+			<Parameter name="inflationTenors" key="">3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="irsParInstruments" key="">DEP,DEP,IRS,IRS,IRS,IRS,IRS,IRS,IRS,IRS</Parameter>
+			<Parameter name="nonCreditTenors" key="">3M,6M,1Y,2Y,3Y,5Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="nonCreditVolExpiries" key="">6M,1Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="oisParInstruments" key="">DEP,DEP,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS</Parameter>
+			<Parameter name="parConversionExcludes" key="">OptionletVolatility</Parameter>
+			<Parameter name="sensiShiftConfig" key="CDSVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="CommodityVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="EquityVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="FXVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Lognormal">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Lognormal">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Lognormal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Lognormal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="swaptionExpiries" key="">6M,1Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="swaptionSimulateATMOnly" key="">false</Parameter>
+			<Parameter name="swaptionSimulationTerms" key="">6M,1Y,3Y,5Y,10Y</Parameter>
+			<Parameter name="xccyBasisParInstruments" key="">XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS,XBS</Parameter>
+			<Parameter name="yieldTerms" key="">1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,30Y</Parameter>
+			<Parameter name="zcInflationParInstruments" key="">ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS,ZIS</Parameter>
+		</Parameters>
+	</Settings>
+	<Settings>
+		<RunType>SIMM_BACKTEST</RunType>
+		<Parameters>
+			<Parameter name="cdsSimulateATMOnly" key="">true</Parameter>
+			<Parameter name="commodityTenors" key="">2D,2W,1M,2M,3M,4M,5M,6M,7M,8M,9M,10M,11M,12M,13M,14M,15M,16M,17M,18M,19M,20M,21M,22M,23M,24M,25M,26M,27M,28M,29M,30M,31M,32M,33M,34M,35M,36M,37M,38M,39M,40M,41M,42M,43M,44M,45M,46M,47M,48M,49M,50M,51M,52M,53M,54M,55M,56M,57M,58M,59M,60M,61M,62M,63M,64M,65M,66M,67M,68M,69M,70M,71M,72M,73M,74M,75M,76M,77M,78M,79M,80M,81M,82M,83M,84M,85M,86M,87M,88M,89M,90M,91M,92M,93M,94M,95M,96M,97M,98M,99M,100M,101M,102M,103M,104M,105M,106M,107M,108M,109M,110M,111M,112M,113M,114M,115M,116M,117M,118M,119M,120M,121M,122M,123M,124M,125M,126M,127M,128M,129M,130M,131M,132M,133M,134M,135M,136M,137M,138M,139M,140M,141M,142M,143M,144M,145M,146M,147M,148M,149M,150M,151M,152M,153M,154M,155M,156M,15Y,20Y,30Y</Parameter>
+			<Parameter name="equitySimulateATMOnly" key="">true</Parameter>
+			<Parameter name="fxSimulateATMOnly" key="">true</Parameter>
+			<Parameter name="swaptionSimulateATMOnly" key="">true</Parameter>
+		</Parameters>
+	</Settings>
+	<Settings>
+		<RunType>CRIF</RunType>
+		<Parameters>
+			<Parameter name="equitySimulateATMOnly" key="">false</Parameter>
+			<Parameter name="fxSimulateATMOnly" key="">false</Parameter>
+			<Parameter name="parConversionExcludes" key="">OptionletVolatility</Parameter>
+			<Parameter name="sensiShiftConfig" key="CDSVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="CommodityVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="EquityVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="FXVolatility">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Lognormal">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="OptionletVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Lognormal">Absolute,1E-2,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="SwaptionVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Lognormal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="YoYInflationCapFloorVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Lognormal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="sensiShiftConfig" key="ZeroInflationCapFloorVolatility_Normal">Absolute,1E-4,Forward</Parameter>
+			<Parameter name="swaptionSimulateATMOnly" key="">true</Parameter>
+		</Parameters>
+	</Settings>
+</ConfigurationSettings>
+

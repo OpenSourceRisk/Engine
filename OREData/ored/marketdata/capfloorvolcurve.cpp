@@ -1587,7 +1587,9 @@ void CapFloorVolCurve::addSabrParameters() {
         info->expiryTimes.push_back(c.timeToExpiry);
     }
 
-    info->underlyingLengths = std::vector<double>(info->alpha.size(), 0);
+    // caplets/floorlets have no underlying length; leaving empty so 
+    // the reporter treats matrices as single row
+    info->underlyingLengths.clear();
 
     calibrationInfo_->parametricSmileInfo = info;
 }
