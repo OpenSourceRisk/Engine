@@ -62,11 +62,16 @@ public:
     const QuantLib::Calendar& settlementCalendar() const;
     const std::vector<FxCurrencySettlementRule>& rules() const;
     DateRule dateRule() const;
+    // Gives maximum lag over all rules. Should not be used directly for spot date generation but can be used in some 
+    // circumstances to bypass spot generation if it returns 0. This is rare though. Also used in places for backwards
+    // compatibility with legacy code that used a single lag for the FX pair.
+    QuantLib::Natural maxLag() const;
 
 private:
     QuantLib::Calendar settlementCalendar_;
     std::vector<FxCurrencySettlementRule> rules_;
     DateRule dateRule_;
+    QuantLib::Natural maxLag_;
 };
 
 FxSettlementConvention::DateRule parseFxDateGenerationRule(const std::string& s);

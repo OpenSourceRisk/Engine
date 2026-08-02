@@ -1115,9 +1115,7 @@ void FXConvention::buildWithSettlementData() {
     // Some code relies on advanceCalendar_ and spotDays_ being populated. We derive them here from the settlement
     // convention. However, using them will in some cases, around holidays, give the incorrect spot date.
     advanceCalendar_ = settlementConvention_->settlementCalendar();
-    for (const auto& rule : settlementConvention_->rules()) {
-        spotDays_ = std::max(spotDays_, rule.lag());
-    }
+    spotDays_ = settlementConvention_->maxLag();
 }
 
 void FXConvention::fromXML(XMLNode* node) {

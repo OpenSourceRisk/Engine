@@ -40,8 +40,11 @@ bool FxCurrencySettlementRule::delaysIfIntervening() const { return delaysIfInte
 // FxSettlementConvention
 FxSettlementConvention::FxSettlementConvention(Calendar settlementCalendar, vector<FxCurrencySettlementRule> rules,
     DateRule dateRule)
-    : settlementCalendar_(std::move(settlementCalendar)), rules_(std::move(rules)), dateRule_(dateRule) {
+    : settlementCalendar_(std::move(settlementCalendar)), rules_(std::move(rules)), dateRule_(dateRule), maxLag_(0) {
     QL_REQUIRE(rules_.size() == 1 || rules_.size() == 2, "FxSettlementConvention: expected 1 or 2 rules.");
+    for (const auto& rule : rules_) {
+        maxLag_ = std::max(maxLag_, rule.lag());
+    }
 }
 
 const Calendar& FxSettlementConvention::settlementCalendar() const { return settlementCalendar_; }
@@ -49,6 +52,8 @@ const Calendar& FxSettlementConvention::settlementCalendar() const { return sett
 const std::vector<FxCurrencySettlementRule>& FxSettlementConvention::rules() const { return rules_; }
 
 FxSettlementConvention::DateRule FxSettlementConvention::dateRule() const { return dateRule_; }
+
+QuantLib::Natural FxSettlementConvention::maxLag() const { return maxLag_; }
 
 FxSettlementConvention::DateRule parseFxDateGenerationRule(const string& s) {
     if (s == "Standard") {

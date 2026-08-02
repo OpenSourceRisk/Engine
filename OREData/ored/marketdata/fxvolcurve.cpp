@@ -511,10 +511,6 @@ void FXVolCurve::buildSmileBfRrCurve(Date asof, FXVolatilityCurveSpec spec, cons
     QuantExt::SviParametricVolatility::ModelVariant sviModelVariant;
     bool useSvi = tryParse<QuantExt::SviParametricVolatility::ModelVariant>(config->smileInterpolationStr(), sviModelVariant, parseSviParametricVolatilityModelVariant);
 
-    QuantLib::ext::optional<QuantExt::FxSettlementConvention> fxSettlementConvention;
-    if (fxConvention_)
-        fxSettlementConvention = fxConvention_->settlementConvention();
-
     // Build the BFRR surface — used directly (non-SVI) or as intermediate for strike conversion (SVI)
     auto fxSettlementConvention = fxConvention_ ? fxConvention_->settlementConvention() : ext::nullopt;
     DayCounter dc = config->dayCounter();
