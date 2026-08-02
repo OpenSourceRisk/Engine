@@ -142,12 +142,13 @@ FxIndex::FxIndex(const std::string& familyName, Natural fixingDays, const Curren
 }
 
 FxIndex::FxIndex(const std::string& familyName, Natural fixingDays, const Currency& source, const Currency& target,
-                 const Calendar& fixingCalendar, const Handle<Quote> fxSpot,
+                 const Calendar& fixingCalendar, Handle<Quote> fxSpot,
                  const Handle<YieldTermStructure>& sourceYts, const Handle<YieldTermStructure>& targetYts,
                  bool fixingTriangulation, ext::optional<FxSettlementConvention> settlementConvention)
     : familyName_(familyName), fixingDays_(fixingDays), sourceCurrency_(source), targetCurrency_(target),
-      sourceYts_(sourceYts), targetYts_(targetYts), fxSpot_(fxSpot), useQuote_(true), fixingCalendar_(fixingCalendar),
-      fixingTriangulation_(fixingTriangulation), settlementConvention_(std::move(settlementConvention)) {
+      sourceYts_(sourceYts), targetYts_(targetYts), fxSpot_(std::move(fxSpot)), useQuote_(true),
+      fixingCalendar_(fixingCalendar), fixingTriangulation_(fixingTriangulation),
+      settlementConvention_(std::move(settlementConvention)) {
 
     initialise();
 }
@@ -197,7 +198,7 @@ std::tuple<Date, Date, Real> FxIndex::refAndSpot() const {
     return { refDate, spotDate, rate };
 }
 
-const Handle<Quote> FxIndex::fxQuote(bool withSettlementLag) const {
+const Handle<Quote>& FxIndex::fxQuote(bool withSettlementLag) const {
 
     bool hasNoSettlementLag = settlementConvention_ ? settlementConvention_->maxLag() == 0 : fixingDays_ == 0;
     if (withSettlementLag || hasNoSettlementLag)

@@ -143,33 +143,77 @@ public:
 };
 
 /*!
- * FX Index
- * 
  * Class for an index that gives a published FX rate for a currency pair on a given date.
  * 
- * The old version of the index did not have 
+ * In earlier versions of FxIndex, there was no `settlementConvention_` member. The `fixingCalendar_` and `fixingDays_`
+ * in this case are used to determine the spot date for a given reference date. The `fixingCalendar_` in this case is 
+ * also used to give the business days on which the FX rate is published.
+ * 
+ * In later versions of FxIndex, an optional `settlementConvention_` member was added. When this is provided, it is 
+ * used to determine the spot date for a given reference date. The `fixingCalendar_` is used only to give the
+ * business days on which the FX rate is published. The `fixingDays_` serves no purpose in this case.
+ * 
  * \ingroup indexes
  */
 class FxIndex : public EqFxIndexBase {
 public:
-    /*! familyName may be e.g. ECB
-        fixingDays determine the spot date of the currency pair
-        source is the asset or foreign currency
-        target is the numeraire or domestic currency
-        fixingCalendar is the calendar defining good days for the pair
-        this class uses the exchange rate manager to retrieve spot values
-        fxSpot is the fx rate settled at today + fixingDays */
-    FxIndex(const std::string& familyName, Natural fixingDays, const Currency& source, const Currency& target,
-            const Calendar& fixingCalendar, const Handle<YieldTermStructure>& sourceYts = Handle<YieldTermStructure>(),
-            const Handle<YieldTermStructure>& targetYts = Handle<YieldTermStructure>(),
-            bool fixingTriangulation = false,
-            ext::optional<FxSettlementConvention> settlementConvention = ext::nullopt);
-    FxIndex(const std::string& familyName, Natural fixingDays, const Currency& source, const Currency& target,
-            const Calendar& fixingCalendar, const Handle<Quote> fxSpot,
-            const Handle<YieldTermStructure>& sourceYts = Handle<YieldTermStructure>(),
-            const Handle<YieldTermStructure>& targetYts = Handle<YieldTermStructure>(),
-            bool fixingTriangulation = true,
-            ext::optional<FxSettlementConvention> settlementConvention = ext::nullopt);
+    /*! FxIndex constructor that does not take an FX spot quote.
+
+        The FX rate when needed is lookup up internally using the `ExchangeRateManager`.
+
+        \param familyName The name of the FX index family e.g. `ECB`, `RBA`, `WMR`, etc.
+        \param fixingDays In older versions of the code, used in conjunction with \p fixingCalendar to determine the 
+                          spot date, or value date, from a given fixing reference date.
+        \param source The source, i.e. foreign, currency.
+        \param target The target, i.e. domestic, currency.
+        \param fixingCalendar The calendar giving the business days on which the FX index publishes a value. Also, in 
+                              older versions of the code, used in conjunction with \p fixingDays to determine the 
+                              spot date, or value date, from a given fixing reference date.
+        \param sourceYts The yield curve associated with the source currency.
+        \param targetYts The yield curve associated with the target currency.
+        \param fixingTriangulation A flag indicating if triangulation, among FX indices of the same family, is allowed 
+                                   when determining a past FX fixing.
+        \param settlementConvention Optional FX settlement convention for more accurate spot date calculations.
+                                    If provided, it will be preferred over the \p fixingDays and \p fixingCalendar.
+    */
+    FxIndex(const std::string& familyName,
+        Natural fixingDays,
+        const Currency& source,
+        const Currency& target,
+        const Calendar& fixingCalendar,
+        const Handle<YieldTermStructure>& sourceYts = Handle<YieldTermStructure>(),
+        const Handle<YieldTermStructure>& targetYts = Handle<YieldTermStructure>(),
+        bool fixingTriangulation = false,
+        ext::optional<FxSettlementConvention> settlementConvention = ext::nullopt);
+
+    /*! FxIndex constructor that takes an FX spot quote.
+
+        \param familyName The name of the FX index family e.g. `ECB`, `RBA`, `WMR`, etc.
+        \param fixingDays In older versions of the code, used in conjunction with \p fixingCalendar to determine the
+                          spot date, or value date, from a given fixing reference date.
+        \param source The source, i.e. foreign, currency.
+        \param target The target, i.e. domestic, currency.
+        \param fixingCalendar The calendar giving the business days on which the FX index publishes a value. Also, in
+                              older versions of the code, used in conjunction with \p fixingDays to determine the
+                              spot date, or value date, from a given fixing reference date.
+        \param fxSpot A quote giving the spot FX rate for the FX index currency pair.
+        \param sourceYts The yield curve associated with the source currency.
+        \param targetYts The yield curve associated with the target currency.
+        \param fixingTriangulation A flag indicating if triangulation, among FX indices of the same family, is allowed
+                                   when determining a past FX fixing.
+        \param settlementConvention Optional FX settlement convention for more accurate spot date calculations.
+                                    If provided, it will be preferred over the \p fixingDays and \p fixingCalendar.
+    */
+    FxIndex(const std::string& familyName,
+        Natural fixingDays,
+        const Currency& source,
+        const Currency& target,
+        const Calendar& fixingCalendar,
+        Handle<Quote> fxSpot,
+        const Handle<YieldTermStructure>& sourceYts = Handle<YieldTermStructure>(),
+        const Handle<YieldTermStructure>& targetYts = Handle<YieldTermStructure>(),
+        bool fixingTriangulation = true,
+        ext::optional<FxSettlementConvention> settlementConvention = ext::nullopt);
 
     //! \name Index interface
     //@{
@@ -186,16 +230,16 @@ public:
 
     //! \name Inspectors
     //@{
-    std::string familyName() const { return familyName_; }
+    const std::string& familyName() const { return familyName_; }
     Natural fixingDays() const { return fixingDays_; }
     Date fixingDate(const Date& valueDate) const;
     const Currency& sourceCurrency() const { return sourceCurrency_; }
     const Currency& targetCurrency() const { return targetCurrency_; }
     const Handle<YieldTermStructure>& sourceCurve() const { return sourceYts_; }
     const Handle<YieldTermStructure>& targetCurve() const { return targetYts_; }
-    //! fxQuote returns instantaneous Quote by default, otherwise settlement after fixingDays
-    const Handle<Quote> fxQuote(bool withSettlementLag = false) const;
-    const bool useQuote() const { return useQuote_; }
+    //! `fxQuote` returns quote for immediate settlement by default, otherwise for spot settlement.
+    const Handle<Quote>& fxQuote(bool withSettlementLag = false) const;
+    bool useQuote() const { return useQuote_; }
     const ext::optional<FxSettlementConvention>& settlementConvention() const { return settlementConvention_; }
     //@}
 
@@ -219,12 +263,14 @@ public:
 protected:
     std::string familyName_;
     Natural fixingDays_;
-    Currency sourceCurrency_, targetCurrency_;
-    const Handle<YieldTermStructure> sourceYts_, targetYts_;
+    Currency sourceCurrency_;
+    Currency targetCurrency_;
+    Handle<YieldTermStructure> sourceYts_;
+    Handle<YieldTermStructure> targetYts_;
     std::string name_;
     // Spot as quoted in market
-    const Handle<Quote> fxSpot_;
-    // instantaneous fx rate
+    Handle<Quote> fxSpot_;
+    // FX rate for immediate settlement i.e. settlement as of today.
     mutable Handle<Quote> fxRate_;
     bool useQuote_;
 
