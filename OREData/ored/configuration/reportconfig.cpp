@@ -55,7 +55,7 @@ void ReportConfig::fromXML(XMLNode* node) {
     if (auto tmp = XMLUtils::getChildNode(node, "ReportOnMarketStrikeGrid")) {
         reportOnMarketStrikeGrid_ = parseBool(XMLUtils::getNodeValue(tmp));
     } else {
-        reportOnStrikeGrid_ = ext::nullopt;
+        reportOnMarketStrikeGrid_ = ext::nullopt;
     }
 
     if (auto tmp = XMLUtils::getChildNode(node, "Deltas")) {
@@ -117,6 +117,8 @@ XMLNode* ReportConfig::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ReportOnStrikeGrid", *reportOnStrikeGrid_);
     if (reportOnStrikeSpreadGrid_)
         XMLUtils::addChild(doc, node, "ReportOnStrikeSpreadGrid", *reportOnStrikeSpreadGrid_);
+    if (reportOnMarketStrikeGrid_)
+        XMLUtils::addChild(doc, node, "ReportOnMarketStrikeGrid", *reportOnMarketStrikeGrid_);
     if (deltas_)
         XMLUtils::addGenericChildAsList(doc, node, "Deltas", *deltas_);
     if (moneyness_)

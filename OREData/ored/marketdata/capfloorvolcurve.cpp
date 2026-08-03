@@ -1303,7 +1303,7 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     ReportConfig rc = effectiveReportConfig(curveConfigs.reportConfigIrCapFloorVols(), config->reportConfig());
     bool reportOnStrikeGrid = *rc.reportOnStrikeGrid();
     bool reportOnStrikeSpreadGrid = *rc.reportOnStrikeSpreadGrid();
-    bool reportOnMarketStrikeGrid = *rc.reportOnMarketStrikeGrid();
+    bool reportOnMarketStrikeGrid = rc.reportOnMarketStrikeGrid() ? *rc.reportOnMarketStrikeGrid() : false;
 
     std::vector<Real> strikes;
     if (reportOnMarketStrikeGrid) {
@@ -1313,8 +1313,8 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     } else {
         strikes = *rc.strikes();
     }
-    DLOG("cap/floor calibration info using: " << strikes.size() << (reportOnMarketStrikeGrid ? "market"
-                                                                                            : "config") << "strikes");
+    DLOG("cap/floor calibration info using: " << strikes.size() << " " << (reportOnMarketStrikeGrid ? "market"
+                                                                                            : "config") << " strikes");
 
     std::vector<Real> strikeSpreads = *rc.strikeSpreads();
     std::vector<Period> expiries = *rc.expiries();
@@ -1520,32 +1520,6 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     DLOG("Building calibration info cap floor vols completed.");
 }
 
-namespace {
-std::vector<std::vector<double>> toVectors(const QuantLib::Matrix& m) {
-    std::vector<std::vector<double>> res(m.rows(), std::vector<double>(m.columns(), 0));
-
-    for (int i = 0; i < m.rows(); ++i) {
-        for (int j = 0; j < m.columns(); ++j) {
-            res[i][j] = m[i][j];
-        }
-    }
-
-    return res;
-}
-
-std::vector<std::vector<bool>> toBoolVectors(const QuantLib::Matrix& m) {
-    std::vector<std::vector<bool>> res(m.rows(), std::vector<bool>(m.columns(), false));
-
-    for (int i = 0; i < m.rows(); ++i) {
-        for (int j = 0; j < m.columns(); ++j) {
-            res[i][j] = m[i][j];
-        }
-    }
-
-    return res;
-}
-} // namespace
-
 QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> CapFloorVolCurve::sabrParametricVol() const {
     QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> p;
 
@@ -1573,15 +1547,14 @@ void CapFloorVolCurve::addSabrParameters() {
         return;
 
     auto info = QuantLib::ext::make_shared<IrVolCalibrationInfo::ParametricSmileInfo>();
-    info->alpha  = toVectors(p->alpha());
-    info->beta = toVectors(p->beta());
-    info->rho = toVectors(p->rho());
-    info->nu = toVectors(p->nu());
-
-    info->logNormalShift = toVectors(p->lognormalShift());
-    info->calibrationError = toVectors(p->calibrationError());
-    info->numberOfCalibrationAttempts = toVectors(p->numberOfCalibrationAttempts());
-    info->isInterpolated = toBoolVectors(p->isInterpolated());
+    info->alpha  = p->alpha();
+    info->beta = p->beta();
+    info->rho = p->rho();
+    info->nu = p->nu();
+    info->logNormalShift = p->lognormalShift();
+    info->calibrationError = p->calibrationError();
+    info->numberOfCalibrationAttempts = p->numberOfCalibrationAttempts();
+    info->isInterpolated = p->isInterpolated();
 
     for (const auto& c : p->calibrationResults()) {
         info->expiryTimes.push_back(c.timeToExpiry);

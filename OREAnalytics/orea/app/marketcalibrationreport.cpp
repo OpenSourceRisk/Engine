@@ -653,14 +653,14 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
         const auto& p = info->parametricSmileInfo;
         
         //some parameters carry dummy rows for interpolation puposes, only the relevant grid points are reported
-        const Size nRows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
-        const Size nCols = p->expiryTimes.size();
+        const int nRows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
+        const int nCols = p->expiryTimes.size();
 
-        auto addMatrix = [&](const std::string& name, const vector<vector<double>>& m) {
-            for (int i = 0; i < std::min<Size>(nRows, m.size()); ++i) {
-                for (int j = 0; j < std::min<Size>(nCols, m[i].size()); ++j) {
+        auto addMatrix = [&](const std::string& name, const QuantLib::Matrix & m) {
+            for (int i = 0; i < std::min(nRows, (int)m.rows()); ++i) {
+                for (int j = 0; j < std::min(nCols, (int)m.columns()); ++j) {
                     addRowReport(type, id, "parametricSmile." + name, std::to_string(p->expiryTimes[j]),
-                                 p->underlyingLengths.empty() ? "" : ore::data::to_string(p->underlyingLengths[i]), "", m[i][j]);
+                                 p->underlyingLengths.empty() ? "" : std::to_string(p->underlyingLengths[i]), "", m[i][j]);
                 }
             }
         };
