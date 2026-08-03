@@ -12,7 +12,6 @@
     <Parameter name="conventionsFile">conventions.xml</Parameter>
     <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
     <Parameter name="portfolioFile">trade.xml</Parameter>
-    <Parameter name="configurationSettingsFile">configuration_settings.xml</Parameter>
     <Parameter name="writeCrifPlus">Y</Parameter>
   </Setup>
   <Markets>
