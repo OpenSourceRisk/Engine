@@ -35,9 +35,32 @@
 #include <qle/math/stabilisedglls.hpp>
 #include <qle/math/nadarayawatson.hpp>
 #include <qle/math/trace.hpp>
+#include <ql/math/interpolations/loginterpolation.hpp>
 #include <cmath>
 #include <functional>
 #include <sstream>
+
+// LogMixedLinearCubicFlat: a QuantExt-local convenience wrapper around
+// QuantLib::LogMixedLinearCubic providing a default constructor (as required by the
+// interpolate_from_vectors pattern below). This mirrors the make_mixed_linear_cubic macro
+// in QuantLib-SWIG's interpolation.i, but is declared separately here (under a
+// distinct name) so that its interpolate_from_vectors extend, added further below, can see
+// the SafeInterpolationWrapper helper declared in this same file.
+class LogMixedLinearCubicFlat : public QuantLib::LogMixedLinearCubic {
+public:
+    LogMixedLinearCubicFlat(QuantLib::Size n = 0,
+                            QuantLib::MixedInterpolation::Behavior behavior = QuantLib::MixedInterpolation::ShareRanges,
+                            QuantLib::CubicInterpolation::DerivativeApprox da = QuantLib::CubicInterpolation::Spline,
+                            bool monotonic = true,
+                            QuantLib::CubicInterpolation::BoundaryCondition leftCondition
+                                = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real leftConditionValue = 0.0,
+                            QuantLib::CubicInterpolation::BoundaryCondition rightCondition
+                                = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real rightConditionValue = 0.0)
+    : QuantLib::LogMixedLinearCubic(n, behavior, da, monotonic, leftCondition, leftConditionValue, rightCondition,
+                                    rightConditionValue) {}
+};
 
 struct SafeInterpolationHelper : public QuantLib::Interpolation {
     static QuantLib::ext::shared_ptr<Impl> get_impl(const QuantLib::Interpolation& interp) {
@@ -336,6 +359,30 @@ public:
 };
 
 %extend QuantExt::CubicFlat {
+    ext::shared_ptr<QuantLib::Interpolation> interpolate_from_vectors(const std::vector<QuantLib::Real>& x,
+                                                                      const std::vector<QuantLib::Real>& y) {
+        return QuantLib::ext::make_shared<SafeInterpolationWrapper>(x, y, [self](const std::vector<QuantLib::Real>& x_vec, const std::vector<QuantLib::Real>& y_vec) {
+            return self->interpolate(x_vec.begin(), x_vec.end(), y_vec.begin());
+        });
+    }
+}
+
+// LogMixedLinearCubicFlat factory: creates log-linear/log-Hermite (or other log-cubic)
+// mixed interpolations, following the HermiteFlat/CubicFlat pattern above.
+class LogMixedLinearCubicFlat {
+public:
+    LogMixedLinearCubicFlat(QuantLib::Size n = 0,
+                            QuantLib::MixedInterpolation::Behavior behavior = QuantLib::MixedInterpolation::ShareRanges,
+                            QuantLib::CubicInterpolation::DerivativeApprox da = QuantLib::CubicInterpolation::Spline,
+                            bool monotonic = true,
+                            QuantLib::CubicInterpolation::BoundaryCondition leftCondition = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real leftConditionValue = 0.0,
+                            QuantLib::CubicInterpolation::BoundaryCondition rightCondition = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real rightConditionValue = 0.0);
+    static const QuantLib::Size requiredPoints = 2;
+};
+
+%extend LogMixedLinearCubicFlat {
     ext::shared_ptr<QuantLib::Interpolation> interpolate_from_vectors(const std::vector<QuantLib::Real>& x,
                                                                       const std::vector<QuantLib::Real>& y) {
         return QuantLib::ext::make_shared<SafeInterpolationWrapper>(x, y, [self](const std::vector<QuantLib::Real>& x_vec, const std::vector<QuantLib::Real>& y_vec) {
@@ -924,6 +971,16 @@ def abs(x):
     if isinstance(x, RandomVariable):
         return _ORE.abs(x)
     return _ore_builtins.abs(x)
+%}
+
+// Python-side convenience factory matching the LogMixedLinearHermite curve config
+// interpolation method: log-linear up to the cutoff, then log-Hermite (parabolic
+// derivative, non-monotonic, natural boundary conditions) beyond it.
+%pythoncode %{
+def LogMixedLinearHermite(n):
+    return LogMixedLinearCubicFlat(n, MixedInterpolation.ShareRanges, CubicInterpolation.Parabolic, False,
+                                    CubicInterpolation.SecondDerivative, 0.0,
+                                    CubicInterpolation.SecondDerivative, 0.0)
 %}
 
 #endif
