@@ -88,6 +88,7 @@ payment.cpp
 piecewiseatmoptionletcurve.cpp
 piecewiseoptionletcurve.cpp
 piecewiseoptionletstripper.cpp
+partialbermudanreplication.cpp
 pricecurve.cpp
 pricetermstructureadapter.cpp
 qle_calendars.cpp

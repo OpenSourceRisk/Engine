@@ -153,6 +153,7 @@ instruments/moneymarketfuture.cpp
 instruments/multiccycompositeinstrument.cpp
 instruments/multilegoption.cpp
 instruments/outperformanceoption.cpp
+instruments/partialbermudanreplication.cpp
 instruments/pairwisevarianceswap.cpp
 instruments/payment.cpp
 instruments/rebatedexercise.cpp
@@ -712,6 +713,7 @@ instruments/outperformanceoption.hpp
 instruments/pairwisevarianceswap.hpp
 instruments/pathlevelresult.hpp
 instruments/payment.hpp
+instruments/partialbermudanreplication.hpp
 instruments/rebatedexercise.hpp
 instruments/riskparticipationagreement.hpp
 instruments/riskparticipationagreement_tlock.hpp
