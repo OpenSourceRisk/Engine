@@ -3610,8 +3610,8 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
 
     /* Determine FX spot date */
-    auto [fxSettlDays, fxCal, fxBdc] = getFxIndexConventions(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = fxCal.advance(fxCal.adjust(asofDate_), fxSettlDays * Days, fxBdc);
+    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
+    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
     /* Need to retrieve the discount curve in the other (foreign) currency. */
     string foreignDiscountID = basisSwapSegment->foreignDiscountCurveID();
@@ -3922,8 +3922,8 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     }
 
     /* Determine FX spot date */
-    auto [fxSettlDays, fxCal, fxBdc] = getFxIndexConventions(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = fxCal.advance(fxCal.adjust(asofDate_), fxSettlDays * Days, fxBdc);
+    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
+    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
     // Create the helpers
     auto quoteIds = swapSegment->quotes();
