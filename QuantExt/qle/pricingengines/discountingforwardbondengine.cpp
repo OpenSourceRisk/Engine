@@ -111,11 +111,10 @@ void DiscountingForwardBondEngine::calculate() const {
     Real effDiscount;
     Real fxRate = 1.0;
     bool isNonDeliverable = !settlementDiscountCurve_.empty() && !fxIndexCurve_.empty();
-    //int settlementTimeDelta = effSettlementDate - arguments_.fwdMaturityDate;
     if (isNonDeliverable) {
         // FIXME: this pricing is probably incorrect
         fxRate = fxIndexCurve_->forecastFixing(arguments_.fwdMaturityDate);
-        effDiscount = discountCurve_->discount(arguments_.fwdMaturityDate);
+        effDiscount = settlementDiscountCurve_->discount(arguments_.fwdMaturityDate);
     } else {
         // standard single-currency discounting
         effDiscount = discountCurve_->discount(effSettlementDate);
