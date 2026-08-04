@@ -1045,7 +1045,7 @@ XMLNode* FXConvention::SettlementData::toXML(XMLDocument& doc) const {
 
 void FXConvention::SettlementData::validate() {
     settlementCalendar_ = strSettlementCalendar_.empty() ? NullCalendar() : parseCalendar(strSettlementCalendar_);
-    QL_REQUIRE(rules_.size() == 1 || rules_.size() == 2, "SettlementData: expected 1 or 2 rules.");
+    QL_REQUIRE(rules_.size() < 3, "SettlementData: expected 0, 1 or 2 rules.");
     for (const auto& rule : rules_) {
         QL_REQUIRE(rule.isValid(), "SettlementData: expected each rule to be valid.");
     }
@@ -1061,10 +1061,10 @@ FXConvention::FXConvention(const string& id, const string& spotDays, const strin
     build();
 }
 
-FXConvention::FXConvention(const string& id, SettlementData settlementData, string spotDays, string sourceCurrency,
+FXConvention::FXConvention(const string& id, SettlementData settlementData, string sourceCurrency,
     string targetCurrency, string pointsFactor, string spotRelative, string dateGeneration, string endOfMonth,
     string convention)
-    : Convention(id, Type::FX), settlementData_(std::move(settlementData)), strSpotDays_(std::move(spotDays)),
+    : Convention(id, Type::FX), settlementData_(std::move(settlementData)),
       strSourceCurrency_(std::move(sourceCurrency)), strTargetCurrency_(std::move(targetCurrency)),
       strPointsFactor_(std::move(pointsFactor)), strDateGeneration_(std::move(dateGeneration)),
       strSpotRelative_(std::move(spotRelative)), strEndOfMonth_(std::move(endOfMonth)),
@@ -3189,11 +3189,16 @@ QuantLib::ext::shared_ptr<Convention> Conventions::get(const string& id) const {
     return convention;
 }
 
-QuantLib::ext::shared_ptr<Convention> Conventions::getFxConvention(const string& ccy1, const string& ccy2) const {
+ext::shared_ptr<Convention> Conventions::getFxConvention(const string& ccy1, const string& ccy2) const {
+    auto fxCon = getFxConventionSafe(ccy1, ccy2);
+    QL_REQUIRE(fxCon, "FX convention for ccys '" << ccy1 << "' and '" << ccy2 << "' not found.");
+    return fxCon;
+}
+
+ext::shared_ptr<FXConvention> Conventions::getFxConventionSafe(const string& ccy1, const string& ccy2) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
-    for (auto c : data_) {
-        auto fxCon = QuantLib::ext::dynamic_pointer_cast<FXConvention>(c.second);
-        if (fxCon) {
+    for (const auto& c : data_) {
+        if (auto fxCon = ext::dynamic_pointer_cast<FXConvention>(c.second)) {
             string source = fxCon->sourceCurrency().code();
             string target = fxCon->targetCurrency().code();
             if ((source == ccy1 && target == ccy2) || (target == ccy1 && source == ccy2)) {
@@ -3202,7 +3207,7 @@ QuantLib::ext::shared_ptr<Convention> Conventions::getFxConvention(const string&
             }
         }
     }
-    QL_FAIL("FX convention for ccys '" << ccy1 << "' and '" << ccy2 << "' not found.");
+    return nullptr;
 }
 
 pair<bool, QuantLib::ext::shared_ptr<Convention>> Conventions::get(const string& id, const Convention::Type& type) const {

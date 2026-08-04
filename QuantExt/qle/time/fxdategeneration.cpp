@@ -41,7 +41,7 @@ bool FxCurrencySettlementRule::delaysIfIntervening() const { return delaysIfInte
 FxSettlementConvention::FxSettlementConvention(Calendar settlementCalendar, vector<FxCurrencySettlementRule> rules,
     DateRule dateRule)
     : settlementCalendar_(std::move(settlementCalendar)), rules_(std::move(rules)), dateRule_(dateRule), maxLag_(0) {
-    QL_REQUIRE(rules_.size() == 1 || rules_.size() == 2, "FxSettlementConvention: expected 1 or 2 rules.");
+    QL_REQUIRE(rules_.size() < 3, "FxSettlementConvention: expected 0, 1 or 2 rules.");
     for (const auto& rule : rules_) {
         maxLag_ = std::max(maxLag_, rule.lag());
     }
@@ -106,8 +106,9 @@ Date spotDate(const FxSettlementConvention& fxSettlementConvention, const ext::o
     // If date is empty, use evaluation date as reference date.
     Date d = date.value_or(Settings::instance().evaluationDate());
 
-    // Result to be populated.
-    Date spotDate;
+    // Result to be updated below. In general, there should be rules but we allow for a degenerate 
+    // `FxSettlementConvention` with no rules => spotDate is just d adjusted.
+    Date spotDate = d;
 
     // Calculate the spot date. Logic here is based on the logic in the document:
     // https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf
@@ -126,10 +127,7 @@ Date spotDate(const FxSettlementConvention& fxSettlementConvention, const ext::o
         else
             tmp = ruleCal.adjust(woCal.advance(d, ruleLag, Days));
 
-        if (spotDate == Date())
-            spotDate = tmp;
-        else
-            spotDate = std::max(spotDate, tmp);
+        spotDate = std::max(spotDate, tmp);
     }
 
     // Spot date may still need adjustment according to the settlement calendar.

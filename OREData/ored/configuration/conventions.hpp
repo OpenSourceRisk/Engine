@@ -51,6 +51,9 @@ using std::string;
 using QuantExt::SubPeriodsCoupon1;
 using namespace QuantLib;
 
+// Forward declaration needed because FXConvention is used in Conventions::getFxConventionSafe().
+class FXConvention;
+
 //! Abstract base class for convention objects
 /*!
   \ingroup configuration
@@ -141,6 +144,9 @@ public:
 
     /*! Find a convention for an FX pair */
     QuantLib::ext::shared_ptr<Convention> getFxConvention(const string& ccy1, const string& ccy2) const;
+
+    //! Find a convention for an FX pair. If not found, return a nullptr instead of throwing an exception.
+    QuantLib::ext::shared_ptr<FXConvention> getFxConventionSafe(const string& ccy1, const string& ccy2) const;
 
     //! Checks if we have a convention with the given \p id
     bool has(const std::string& id) const;
@@ -930,7 +936,7 @@ public:
     //! Default constructor
     FXConvention() {}
     //! Constructor taking a `SettlementData` instance to specify settlement rules for the currencies in the pair.
-    FXConvention(const std::string& id, SettlementData settlementData, std::string spotDays, std::string sourceCurrency,
+    FXConvention(const std::string& id, SettlementData settlementData, std::string sourceCurrency,
         std::string targetCurrency, std::string pointsFactor, std::string dateGeneration = "Standard",
         std::string spotRelative = "", std::string endOfMonth = "", std::string convention = "");
     //! \deprecated Use the constructor taking SettlementData instead.
