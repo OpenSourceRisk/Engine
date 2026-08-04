@@ -42,7 +42,5 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
 </Conventions>

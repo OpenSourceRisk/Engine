@@ -51,17 +51,10 @@ private:
 
 class FxSettlementConvention {
 public:
-    //! Enum allowing for non-standard date generation rules.
-    enum class DateRule {
-        Standard
-    };
-
-    FxSettlementConvention(QuantLib::Calendar settlementCalendar, std::vector<FxCurrencySettlementRule> rules,
-        DateRule dateRule = DateRule::Standard);
+    FxSettlementConvention(QuantLib::Calendar settlementCalendar, std::vector<FxCurrencySettlementRule> rules);
 
     const QuantLib::Calendar& settlementCalendar() const;
     const std::vector<FxCurrencySettlementRule>& rules() const;
-    DateRule dateRule() const;
     // Gives maximum lag over all rules. Should not be used directly for spot date generation but can be used in some 
     // circumstances to bypass spot generation if it returns 0. This is rare though. Also used in places for backwards
     // compatibility with legacy code that used a single lag for the FX pair.
@@ -70,12 +63,8 @@ public:
 private:
     QuantLib::Calendar settlementCalendar_;
     std::vector<FxCurrencySettlementRule> rules_;
-    DateRule dateRule_;
     QuantLib::Natural maxLag_;
 };
-
-FxSettlementConvention::DateRule parseFxDateGenerationRule(const std::string& s);
-std::ostream& operator<<(std::ostream& out, FxSettlementConvention::DateRule dateRule);
 
 //! Simple struct to hold start and end date in the `ShortFxSwapDates` below.
 struct FxDateStartEnd {

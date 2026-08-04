@@ -221,12 +221,6 @@
     </xs:all>
   </xs:complexType>
 
-  <xs:simpleType name="fxDateGenerationType">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="Standard"/>
-    </xs:restriction>
-  </xs:simpleType>
-
   <xs:complexType name="fxType">
     <xs:all>
       <xs:element type="xs:string" name="Id" minOccurs="1" maxOccurs="1"/>
@@ -239,7 +233,6 @@
       <xs:element type="bool" name="EOM" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="Convention" minOccurs="0"/>
       <xs:element type="fxSettlementDataType" name="SettlementData" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="fxDateGenerationType" name="DateGeneration" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 

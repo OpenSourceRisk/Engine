@@ -37,7 +37,6 @@ using namespace QuantLib;
 using namespace std;
 using QuantExt::FxCurrencySettlementRule;
 using QuantExt::FxSettlementConvention;
-using QuantExt::parseFxDateGenerationRule;
 using QuantExt::ShortFxSwapDates;
 using QuantExt::SubPeriodsCoupon1;
 
@@ -1062,13 +1061,11 @@ FXConvention::FXConvention(const string& id, const string& spotDays, const strin
 }
 
 FXConvention::FXConvention(const string& id, SettlementData settlementData, string sourceCurrency,
-    string targetCurrency, string pointsFactor, string spotRelative, string dateGeneration, string endOfMonth,
-    string convention)
+    string targetCurrency, string pointsFactor, string spotRelative, string endOfMonth, string convention)
     : Convention(id, Type::FX), settlementData_(std::move(settlementData)),
       strSourceCurrency_(std::move(sourceCurrency)), strTargetCurrency_(std::move(targetCurrency)),
-      strPointsFactor_(std::move(pointsFactor)), strDateGeneration_(std::move(dateGeneration)),
-      strSpotRelative_(std::move(spotRelative)), strEndOfMonth_(std::move(endOfMonth)),
-      strConvention_(std::move(convention)) {
+      strPointsFactor_(std::move(pointsFactor)), strSpotRelative_(std::move(spotRelative)),
+      strEndOfMonth_(std::move(endOfMonth)), strConvention_(std::move(convention)) {
     build();
 }
 
@@ -1099,10 +1096,7 @@ void FXConvention::buildWithSettlementData() {
         rules.push_back(rule.buildRule());
     }
 
-    if (!strDateGeneration_.empty())
-        dateGeneration_ = parseFxDateGenerationRule(strDateGeneration_);
-
-    settlementConvention_.emplace(settlementData_->settlementCalendar(), std::move(rules), dateGeneration_);
+    settlementConvention_.emplace(settlementData_->settlementCalendar(), std::move(rules));
 
     // Maintain the defaults if strings not provided.
     if (!strSpotRelative_.empty())
@@ -1140,7 +1134,6 @@ void FXConvention::fromXML(XMLNode* node) {
         settlementData_ = SettlementData{};
         settlementData_->fromXML(n);
     }
-    strDateGeneration_ = XMLUtils::getChildValue(node, "DateGeneration", false);
 
     build();
 }
@@ -1168,8 +1161,6 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
         XMLNode* sdNode = settlementData_->toXML(doc);
         XMLUtils::appendNode(node, sdNode);
     }
-    if (!strDateGeneration_.empty())
-        XMLUtils::addChild(doc, node, "DateGeneration", strDateGeneration_);
 
     return node;
 }

@@ -270,10 +270,9 @@ ext::shared_ptr<FXConvention> convertToFxConvention(const ext::shared_ptr<Commod
     // convention. May want to update this later if needed.
     FXConvention::SettlementData sd{commFwdConv->strAdvanceCalendar(), {}};
 
-    string strSpotRelative = commFwdConv->spotRelative() ? "true" : "false";
-    string strBdc = to_string(commFwdConv->bdc());
-    return ext::make_shared<FXConvention>(commFwdConv->id(), sd, sourceCcy, targetCcy, "1",
-        "Standard", strSpotRelative, "", strBdc);
+    string spotRelative = commFwdConv->spotRelative() ? "true" : "false";
+    string bdc = to_string(commFwdConv->bdc());
+    return ext::make_shared<FXConvention>(commFwdConv->id(), sd, sourceCcy, targetCcy, "1", spotRelative, "", bdc);
 }
 
 void addToRules(vector<FXConvention::SettlementRule>& rules, const string& ccy) {
@@ -372,8 +371,10 @@ ext::shared_ptr<FXConvention> getFxConvention(const string& indexOrPair) {
 tuple<Natural, Calendar, BusinessDayConvention> getFxIndexConventions(const string& indexOrPair) {
     auto fxConv = getFxConvention(indexOrPair);
     const auto& settleConv = fxConv->settlementConvention();
-    QL_REQUIRE(settleConv, "getFxIndexConventions: expected settlement convention to be populated for " << indexOrPair);
-    return { settleConv->maxLag(), settleConv->settlementCalendar(), fxConv->convention() };
+    if (settleConv)
+        return { settleConv->maxLag(), settleConv->settlementCalendar(), fxConv->convention() };
+    else
+        return { fxConv->spotDays(), fxConv->advanceCalendar(), fxConv->convention()};
 }
 
 std::pair<std::string, QuantLib::Period> splitCurveIdWithTenor(const std::string& creditCurveId) {

@@ -937,8 +937,8 @@ public:
     FXConvention() {}
     //! Constructor taking a `SettlementData` instance to specify settlement rules for the currencies in the pair.
     FXConvention(const std::string& id, SettlementData settlementData, std::string sourceCurrency,
-        std::string targetCurrency, std::string pointsFactor, std::string dateGeneration = "Standard",
-        std::string spotRelative = "", std::string endOfMonth = "", std::string convention = "");
+        std::string targetCurrency, std::string pointsFactor, std::string spotRelative = "",
+        std::string endOfMonth = "", std::string convention = "");
     //! \deprecated Use the constructor taking SettlementData instead.
     [[deprecated("Use the constructor taking SettlementData instead")]]
     FXConvention(const string& id, const string& spotDays, const string& sourceCurrency, const string& targetCurrency,
@@ -982,7 +982,6 @@ private:
     Real pointsFactor_ = 1.0;
     Calendar advanceCalendar_;
     QuantLib::ext::optional<SettlementData> settlementData_;
-    QuantExt::FxSettlementConvention::DateRule dateGeneration_ = QuantExt::FxSettlementConvention::DateRule::Standard;
     bool spotRelative_ = true;
     bool endOfMonth_ = true;
     BusinessDayConvention convention_ = ModifiedFollowing;
@@ -993,7 +992,6 @@ private:
     string strTargetCurrency_;
     string strPointsFactor_;
     string strAdvanceCalendar_;
-    string strDateGeneration_;
     string strSpotRelative_;
     string strEndOfMonth_;
     string strConvention_;

@@ -112,8 +112,6 @@
         </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <OIS>
     <Id>EUR-ESTER-OIS</Id>
@@ -168,8 +166,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>EUR-USD-ON-XCCY-BASIS</Id>
@@ -316,8 +312,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>USD-AED-XCCY-BASIS</Id>
@@ -348,8 +342,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>USD-CAD-ON-XCCY-BASIS</Id>
@@ -394,8 +386,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>USD-CHF-ON-XCCY-BASIS</Id>
@@ -453,8 +443,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>USD-ILS-XCCY-BASIS</Id>
@@ -496,8 +484,6 @@
       </SettlementRule>
       </SettlementRules>
     </SettlementData>
-    <!-- Defaults to Standard if not explicit. Only option available for now. -->
-    <DateGeneration>Standard</DateGeneration>
   </FX>
   <CrossCurrencyBasis>
     <Id>USD-MXN-ON-XCCY-BASIS</Id>
