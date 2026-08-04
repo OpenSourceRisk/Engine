@@ -905,7 +905,7 @@ public:
      */
     class SettlementData : public XMLSerializable {
     public:
-        SettlementData() = default;
+        SettlementData();
         SettlementData(std::string settlementCalendar, std::vector<SettlementRule> rules);
         //! \name Inspectors
         //@{
@@ -913,8 +913,6 @@ public:
         const std::vector<SettlementRule>& rules() const;
         // Return the number of rules.
         QuantLib::Size size() const;
-        // Is the settlement data valid i.e. has at least one rule that is valid.
-        bool isValid() const;
         //@}
 
         //! \name Serialisation
@@ -928,7 +926,6 @@ public:
         std::string strSettlementCalendar_;
         std::vector<SettlementRule> rules_;
         QuantLib::Calendar settlementCalendar_;
-        bool isValid_ = false;
     };
 
     //! \name Constructors

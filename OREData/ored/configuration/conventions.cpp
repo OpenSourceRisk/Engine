@@ -1000,6 +1000,10 @@ FxCurrencySettlementRule FXConvention::SettlementRule::buildRule() const {
     return FxCurrencySettlementRule(parseCurrency(currency_), lag_, parseCalendar(calendar_), delaysIfIntervening());
 }
 
+FXConvention::SettlementData::SettlementData() {
+    validate();
+}
+
 FXConvention::SettlementData::SettlementData(string settlementCalendar, vector<FXConvention::SettlementRule> rules)
     : strSettlementCalendar_(std::move(settlementCalendar)), rules_(std::move(rules)) {
     validate();
@@ -1010,8 +1014,6 @@ const Calendar& FXConvention::SettlementData::settlementCalendar() const { retur
 const vector<FXConvention::SettlementRule>& FXConvention::SettlementData::rules() const { return rules_; }
 
 Size FXConvention::SettlementData::size() const { return rules_.size(); }
-
-bool FXConvention::SettlementData::isValid() const { return isValid_; }
 
 void FXConvention::SettlementData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "SettlementData");
@@ -1048,7 +1050,6 @@ void FXConvention::SettlementData::validate() {
     for (const auto& rule : rules_) {
         QL_REQUIRE(rule.isValid(), "SettlementData: expected each rule to be valid.");
     }
-    isValid_ = true;
 }
 
 FXConvention::FXConvention(const string& id, const string& spotDays, const string& sourceCurrency,
