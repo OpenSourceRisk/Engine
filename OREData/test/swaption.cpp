@@ -261,6 +261,18 @@ BOOST_AUTO_TEST_CASE(testPartialBermudanSwaptionRoundTripAndPrice) {
     QuantLib::ext::shared_ptr<EngineFactory> engineFactory =
         QuantLib::ext::make_shared<EngineFactory>(engineData, market);
 
+    NotionalBoundSchedules invalidBounds;
+    invalidBounds["EUR"] = NotionalBoundSchedule{{6000.0}, {startDate}};
+    ore::data::Swaption invalidPartialBermudan(env, optionData, legs(10000.0), invalidBounds);
+    invalidPartialBermudan.setId("InvalidPartialBermudan");
+    XMLDocument invalidOutDoc;
+    invalidOutDoc.appendNode(invalidPartialBermudan.toXML(invalidOutDoc));
+    XMLDocument invalidInDoc;
+    invalidInDoc.fromXMLString(invalidOutDoc.toString());
+    ore::data::Swaption parsedInvalidPartialBermudan;
+    parsedInvalidPartialBermudan.fromXML(invalidInDoc.getFirstNode(""));
+    BOOST_CHECK_THROW(parsedInvalidPartialBermudan.build(engineFactory), QuantLib::Error);
+
     parsedPartialBermudan.build(engineFactory);
     replication0.build(engineFactory);
     replication1.build(engineFactory);

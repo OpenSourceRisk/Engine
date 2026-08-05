@@ -639,7 +639,7 @@ void Swaption::buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineF
 QuantLib::ext::shared_ptr<SwaptionEngineBuilder>
 Swaption::resolveEngineBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                const std::string& builderType, const std::string& builderTypeFallback,
-                               QuantExt::MultiLegOption& instrument) const {
+                               const QuantExt::MultiLegOption& instrument) const {
 
     auto logPrecheck = [](const std::string& type, const bool handled, const std::vector<std::string>& messages) {
         DLOG("Getting builder for '" << type << "', handles instrument: " << std::boolalpha << handled << ", got "
@@ -705,6 +705,8 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     const auto& lowerBoundDateStrings = boundsIt->second.startDates;
     QL_REQUIRE(!lowerBounds.empty(),
                "Swaption " << id() << ": lower notional bounds for currency '" << currency << "' are empty");
+    QL_REQUIRE(lowerBoundDateStrings.empty() || lowerBoundDateStrings.front().empty(),
+               "Swaption " << id() << ": the first lower bound start date must be empty");
 
     Date firstCouponAccrualStart = Date::maxDate();
     for (const auto& leg : underlying_->legs()) {

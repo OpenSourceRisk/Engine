@@ -42,6 +42,10 @@ class SwaptionEngineBuilder;
 
 //! Lower notional bound schedule, i.e. the minimum notional outstanding from each start date onwards
 struct NotionalBoundSchedule {
+    NotionalBoundSchedule() = default;
+    NotionalBoundSchedule(const std::vector<double>& bounds, const std::vector<std::string>& startDates)
+        : bounds(bounds), startDates(startDates) {}
+
     std::vector<double> bounds;
     std::vector<std::string> startDates;
 };
@@ -109,7 +113,7 @@ private:
     //! get the builder for builderType, falling back to builderTypeFallback if it does not handle the instrument
     QuantLib::ext::shared_ptr<SwaptionEngineBuilder>
     resolveEngineBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory, const std::string& builderType,
-                         const std::string& builderTypeFallback, QuantExt::MultiLegOption& instrument) const;
+                         const std::string& builderTypeFallback, const QuantExt::MultiLegOption& instrument) const;
 
     QuantLib::ext::shared_ptr<ore::data::Swap> underlying_;
     QuantLib::ext::shared_ptr<ExerciseBuilder> exerciseBuilder_;
