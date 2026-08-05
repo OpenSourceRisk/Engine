@@ -43,7 +43,8 @@ QuantLib::ext::shared_ptr<QuantLib::BlackVolTermStructure> buildSviSurface(
     const QuantLib::ext::optional<ParametricSmileConfiguration>& parametricSmileConfiguration,
     const std::string& interpolationModel,
     QuantExt::ParametricVolatility::MarketQuoteType inputMarketQuoteType,
-    bool logPerStrikeFit) {
+    bool logPerStrikeFit,
+    QuantLib::ext::optional<QuantExt::FxSettlementConvention> fxSettlementConvention) {
 
     std::map<std::pair<QuantLib::Real, QuantLib::Real>,
              std::vector<std::pair<QuantLib::Real, QuantExt::ParametricVolatility::ParameterCalibration>>>
@@ -83,7 +84,7 @@ QuantLib::ext::shared_ptr<QuantLib::BlackVolTermStructure> buildSviSurface(
     auto result = QuantLib::ext::make_shared<QuantExt::BlackVolatilitySurfaceSvi>(
         asof, dates, strikes, quotes, dayCounter, calendar, spot, spotDays, spotCalendar, curve1, curve2,
         sviModelVariant, inputMarketQuoteType, optionTypes, modelParameters,
-        maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError);
+        maxCalibrationAttempts, exitEarlyErrorThreshold, maxAcceptableError, std::move(fxSettlementConvention));
 
     // Force calibration by triggering one evaluation, then log calibration RMSE
     try {
