@@ -31,8 +31,14 @@
 
 #include <map>
 
+namespace QuantExt {
+class MultiLegOption;
+}
+
 namespace ore {
 namespace data {
+
+class SwaptionEngineBuilder;
 
 //! Lower notional bound schedule, i.e. the minimum notional outstanding from each start date onwards
 struct NotionalBoundSchedule {
@@ -91,6 +97,19 @@ private:
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>>
     buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                  const std::string& qualifier);
+
+    //! build a zero cashflow plus any unconditional premiums, used when no exercise date is alive
+    void buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                                   const std::string& discountCurve, const QuantLib::Date& today);
+
+    //! build as a partial Bermudan swaption, i.e. as the basket of Bermudans replicating the notional bounds
+    void buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy);
+
+    //! get the builder for builderType, falling back to builderTypeFallback if it does not handle the instrument
+    QuantLib::ext::shared_ptr<SwaptionEngineBuilder>
+    resolveEngineBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory, const std::string& builderType,
+                         const std::string& builderTypeFallback, QuantExt::MultiLegOption& instrument) const;
 
     QuantLib::ext::shared_ptr<ore::data::Swap> underlying_;
     QuantLib::ext::shared_ptr<ExerciseBuilder> exerciseBuilder_;
