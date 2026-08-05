@@ -179,26 +179,6 @@
     <FlatTenor>3M</FlatTenor>
     <SpreadTenor>3M</SpreadTenor>
   </CrossCurrencyBasis>
-  <FX>
-    <Id>FX-BOE-USD-CAD</Id>
-    <SpotDays>1</SpotDays>
-    <SourceCurrency>USD</SourceCurrency>
-    <TargetCurrency>CAD</TargetCurrency>
-    <PointsFactor>10000</PointsFactor>
-    <AdvanceCalendar>UK,USD,CAD</AdvanceCalendar>
-    <SpotRelative>true</SpotRelative>
-    <Convention>MF</Convention>
-  </FX>
-  <FX>
-    <Id>FX-BOE-USD-ILS</Id>
-    <SpotDays>2</SpotDays>
-    <SourceCurrency>USD</SourceCurrency>
-    <TargetCurrency>ILS</TargetCurrency>
-    <PointsFactor>10000</PointsFactor>
-    <AdvanceCalendar>UK,USD,ILS</AdvanceCalendar>
-    <SpotRelative>true</SpotRelative>
-    <Convention>MF</Convention>
-  </FX>
   <OIS>
     <Id>ILS-OIS</Id>
     <SpotLag>1</SpotLag>
