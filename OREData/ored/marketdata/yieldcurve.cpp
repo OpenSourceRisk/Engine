@@ -3642,10 +3642,6 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
     Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
-    // Following are used below in helper creation but FX settlement convention should be used.
-    auto fxSettlDays = fxConv->spotDays();
-    const auto& fxCal = fxConv->advanceCalendar();
-
     /* Need to retrieve the discount curve in the other (foreign) currency. */
     string foreignDiscountID = basisSwapSegment->foreignDiscountCurveID();
     Currency foreignCcy = fxSpotSourceCcy == currency_[index] ? fxSpotTargetCcy : fxSpotSourceCcy;
@@ -3737,7 +3733,7 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     Period flatTenor = basisSwapConvention->flatTenor();
     Period spreadTenor = basisSwapConvention->spreadTenor();
 
-    auto basisSwapQuoteIDs = basisSwapSegment->quotes();
+    const auto& basisSwapQuoteIDs = basisSwapSegment->quotes();
     for (Size i = 0; i < basisSwapQuoteIDs.size(); i++) {
         QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(basisSwapQuoteIDs[i], asofDate_);
 
@@ -3760,7 +3756,8 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     flatIndex, spreadIndex, flatDiscountCurve, spreadDiscountCurve, true, true, flatDiscountCurveGiven,
                     spreadDiscountCurveGiven, basisSwapConvention->eom(),
                     flatIndex->currency().code() != fxSpotQuote->unitCcy(), flatTenor, spreadTenor, 0.0, 1.0, 1.0,
-                    Calendar(), Calendar(), std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal},
+                    Calendar(), Calendar(), std::vector<Natural>{fxConv->spotDays()},
+                    std::vector<Calendar>{fxConv->advanceCalendar()},
                     basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
                     basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
                     basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
@@ -3768,7 +3765,7 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
                     basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
                     pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift());
+                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
 
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
@@ -3836,14 +3833,14 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     domesticCurveGiven, Handle<YieldTermStructure>(), Handle<YieldTermStructure>(),
                     basisSwapConvention->eom(), spreadOnForeignCcy, foreignTenor, domesticTenor,
                     basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
-                    std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal},
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
                     basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
                     basisSwapConvention->isAveraged(), basisSwapConvention->flatIncludeSpread(),
                     basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
                     basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
                     pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift());
+                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
 
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
@@ -3958,10 +3955,6 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
     Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
-    // Following are used below in helper creation but FX settlement convention should be used.
-    auto fxSettlDays = fxConv->spotDays();
-    const auto& fxCal = fxConv->advanceCalendar();
-
     // Create the helpers
     const auto& quoteIds = swapSegment->quotes();
     for (Size i = 0; i < quoteIds.size(); i++) {
@@ -3981,10 +3974,11 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     swapConvention->settlementCalendar(), swapConvention->settlementConvention(), swapQuote->maturity(),
                     currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
                     swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
-                    true, pillarChoice(segment->pillarChoice()), QuantLib::Date(), std::vector<Natural>{fxSettlDays},
-                    std::vector<Calendar>{fxCal}, swapConvention->includeSpread(), swapConvention->lookback(),
+                    true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
+                    swapConvention->includeSpread(), swapConvention->lookback(),
                     swapConvention->fixingDays(), swapConvention->rateCutoff(), swapConvention->isAveraged(),
-                    swapConvention->observationShift());
+                    swapConvention->observationShift(), fxConv->settlementConvention());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Fix-Float Swap",
@@ -4014,9 +4008,10 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
                     swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
                     resetsOnFloatLeg, true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
-                    std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal}, swapConvention->includeSpread(),
-                    swapConvention->lookback(), swapConvention->fixingDays(), swapConvention->rateCutoff(),
-                    swapConvention->isAveraged(), swapConvention->observationShift());
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
+                    swapConvention->includeSpread(), swapConvention->lookback(), swapConvention->fixingDays(),
+                    swapConvention->rateCutoff(), swapConvention->isAveraged(), swapConvention->observationShift(),
+                    fxConv->settlementConvention());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),
