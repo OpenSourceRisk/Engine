@@ -29,8 +29,19 @@
 
 #include <ql/instruments/swaption.hpp>
 
+#include <map>
+
 namespace ore {
 namespace data {
+
+//! Lower notional bound schedule, i.e. the minimum notional outstanding from each start date onwards
+struct NotionalBoundSchedule {
+    std::vector<double> bounds;
+    std::vector<std::string> startDates;
+};
+
+//! Notional bound schedules keyed by currency, the empty key applying to a single currency trade
+using NotionalBoundSchedules = std::map<std::string, NotionalBoundSchedule>;
 
 //! Serializable Swaption
 /*!
@@ -39,8 +50,10 @@ namespace data {
 class Swaption : public Trade {
 public:
     Swaption() : Trade("Swaption") {}
-    Swaption(const Envelope& env, const OptionData& optionData, const vector<LegData>& legData)
-        : Trade("Swaption", env), optionData_(optionData), legData_(legData) {}
+    Swaption(const Envelope& env, const OptionData& optionData, const vector<LegData>& legData,
+             const NotionalBoundSchedules& lowerNotionalBounds = {})
+        : Trade("Swaption", env), optionData_(optionData), legData_(legData),
+          lowerNotionalBounds_(lowerNotionalBounds) {}
 
     void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
 
@@ -48,6 +61,7 @@ public:
     //@{
     const OptionData& optionData() const { return optionData_; }
     const vector<LegData>& legData() { return legData_; }
+    const NotionalBoundSchedules& lowerNotionalBounds() const { return lowerNotionalBounds_; }
     //@}
 
     //! \name Serialisation
@@ -67,6 +81,7 @@ public:
 private:
     OptionData optionData_;
     vector<LegData> legData_;
+    NotionalBoundSchedules lowerNotionalBounds_;
 
     //! build underlying swaps for exposure simulation
     std::vector<QuantLib::ext::shared_ptr<Instrument>>

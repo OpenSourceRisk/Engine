@@ -273,15 +273,32 @@
     </xs:sequence>
   </xs:complexType>
 
+  <xs:complexType name="lowerNotionalBounds">
+    <xs:sequence>
+      <xs:element name="Notional" maxOccurs="unbounded" minOccurs="1">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:float">
+              <xs:attribute name="startDate" type="xs:string"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="currency" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="swaptionData">
     <xs:choice>
       <xs:sequence>
         <xs:element type="optionData" name="OptionData"/>
+        <xs:element type="lowerNotionalBounds" name="LowerNotionalBounds" maxOccurs="unbounded" minOccurs="0"/>
         <xs:element type="legData" name="LegData" maxOccurs="unbounded" minOccurs="1"/>
       </xs:sequence>
       <xs:sequence>
         <xs:element type="legData" name="LegData" maxOccurs="unbounded" minOccurs="1"/>
         <xs:element type="optionData" name="OptionData"/>
+        <xs:element type="lowerNotionalBounds" name="LowerNotionalBounds" maxOccurs="unbounded" minOccurs="0"/>
       </xs:sequence>
     </xs:choice>
   </xs:complexType>
@@ -1741,22 +1758,7 @@
 
   <xs:complexType name="flexiSwapData">
     <xs:sequence>
-      <xs:element name="LowerNotionalBounds" maxOccurs="unbounded" minOccurs="0">
-        <xs:complexType>
-          <xs:sequence>
-            <xs:element name="Notional" maxOccurs="unbounded" minOccurs="1">
-              <xs:complexType>
-                <xs:simpleContent>
-                  <xs:extension base="xs:float">
-                    <xs:attribute name="startDate" type="xs:string" />
-                  </xs:extension>
-                </xs:simpleContent>
-              </xs:complexType>
-            </xs:element>
-          </xs:sequence>
-          <xs:attribute name="currency" type="xs:string" />
-        </xs:complexType>
-      </xs:element>
+      <xs:element type="lowerNotionalBounds" name="LowerNotionalBounds" maxOccurs="unbounded" minOccurs="0"/>
       <xs:element type="longShort" name="OptionLongShort"/>
       <xs:element type="legData" name="LegData"  maxOccurs="2" minOccurs="2"/>
     </xs:sequence>
