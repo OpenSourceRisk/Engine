@@ -1213,10 +1213,10 @@
         ],
         "use_cols": [
           "Base NPV",
-          "Base Currency",
           "ShiftSize_1",
           "Scenario NPV",
-          "Difference"
+          "Difference",
+          "Base Currency"
         ],
         "drop_rows": {
           "cols": [
@@ -1252,9 +1252,9 @@
         ],
         "use_cols": [
           "Base NPV",
-          "Base Currency",
           "Scenario NPV",
-          "Difference"
+          "Difference",
+          "Base Currency"
         ],
         "optional_cols": [
           "ShiftSize_1",

@@ -111,7 +111,7 @@ void ReportWriter::writeScenarioReport(ore::data::Report& report,
                     report.add(shift2);
                     report.add(scenarioNpv);
                     report.add(difference);
-                    // baseCurrency is constant across all rows � NPVs in the cube are in the simulation base currency
+                    // baseCurrency is constant across all rows: NPVs in the cube are in the simulation base currency
                     report.add(baseCurrency);
                 } else if (!std::isfinite(difference)) {
                     // TODO: is this needed?
