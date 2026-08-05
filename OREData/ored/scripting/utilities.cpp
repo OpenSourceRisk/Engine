@@ -32,6 +32,8 @@
 
 #include <boost/algorithm/string.hpp>
 #include <set>
+#include <regex>
+#include <string>
 
 namespace ore {
 namespace data {
@@ -380,24 +382,40 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
         }
         context->constants.insert(x.name());
     }
-
+    vector<pair<string, string>> pointerVariables = {};
+    std::regex pattern(R"(\$\{([^}]*)\})");
     for (auto const& [name, value] : optionalVariables) {
+        
         if (context->scalars.find(name) == context->scalars.end() &&
             context->arrays.find(name) == context->arrays.end()) {
-            TLOG("adding default value for " << name << " with value " << value);
-            double d;
-            TLOG("parsing " << name << " as double...");
-            if (tryParseReal(value, d)) {
-                context->scalars[name] = RandomVariable(nPaths, d);
-                context->constants.insert(name);
-            } else {
+            std::smatch match;
+            string pointer;
+            if (std::regex_match(value, match, pattern)) {
+                pointerVariables.push_back({name, match[1]});
                 
-                bool b = parseBool(value);
-                context->scalars[name] = RandomVariable(nPaths, b ? 1 : -1);
-                context->constants.insert(name);
+            }
+            if (value.starts_with("$")) {
+                
+            }
+            else
+            {
+                TLOG("adding default value for " << name << " with value " << value);
+                double d;
+                TLOG("parsing " << name << " as double...");
+                if (tryParseReal(value, d)) {
+                    context->scalars[name] = RandomVariable(nPaths, d);
+                    context->constants.insert(name);
+                } else {
+                
+                    bool b = parseBool(value);
+                    context->scalars[name] = RandomVariable(nPaths, b ? 1 : -1);
+                    context->constants.insert(name);
+                }
             }
         }
     }
+
+    
 
     for (auto const& x : daycounters) {
         TLOG("adding daycounter " << x.name());
@@ -412,6 +430,18 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
             QL_REQUIRE(!tmp.empty(), "empty currency array '" << x.name() << "' not allowed");
         }
         context->constants.insert(x.name());
+    }
+
+    for (auto const& [name, pointer] : pointerVariables)
+    {
+        //string pointer = value.substr(1);
+        if (context->scalars.find(pointer) != context->scalars.end()) {
+
+            auto pointer_value = context->scalars[pointer];
+            TLOG("adding default value for " << name << " with value " << pointer_value << " taken from " << pointer);
+            context->scalars[name] = pointer_value;
+            context->constants.insert(name);
+        }
     }
 
     DLOG("context built with " << context->scalars.size() << " scalars and " << context->arrays.size() << " arrays.");
