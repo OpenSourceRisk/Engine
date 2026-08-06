@@ -298,7 +298,7 @@ BaseCorrelationCurve::adjustForLosses(const vector<Real>& detachPoints) const {
         Real newBelow = std::max(below - lost, 0.0);
         Real newTranche = tranche - std::max(std::min(recovered - above, tranche), 0.0) -
                           std::max(std::min(lost - below, tranche), 0.0);
-        Real newDetach = (newBelow + newTranche) / totalRemainingWeight;
+        Real newDetach = std::min((newBelow + newTranche) / totalRemainingWeight, 1.0);
 
         TLOG("Quoted detachment point " << detachPoints[i] << " adjusted to " << newDetach << ".");
 
