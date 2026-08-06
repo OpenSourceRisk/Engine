@@ -441,7 +441,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
                 }
                 else if (value == "last")
                 {
-                    auto pointerValue = my_array[my_array.size() - 1];
+                    pointerValue = my_array[my_array.size() - 1];
                 }
                 else {
                     continue;
