@@ -49,7 +49,7 @@ void ReportConfig::fromXML(XMLNode* node) {
     if (auto tmp = XMLUtils::getChildNode(node, "ReportOnStrikeSpreadGrid")) {
         reportOnStrikeSpreadGrid_ = parseBool(XMLUtils::getNodeValue(tmp));
     } else {
-        reportOnStrikeGrid_ = ext::nullopt;
+        reportOnStrikeSpreadGrid_ = ext::nullopt;
     }
 
     if (auto tmp = XMLUtils::getChildNode(node, "ReportOnMarketStrikeGrid")) {
@@ -143,6 +143,7 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
     bool reportOnMoneynessGrid = false;
     bool reportOnStrikeGrid = false;
     bool reportOnStrikeSpreadGrid = false;
+    bool reportOnMarketStrikeGrid = false;
     std::vector<Real> moneyness;
     std::vector<std::string> deltas;
     std::vector<Real> strikes;
@@ -171,6 +172,11 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
         reportOnStrikeSpreadGrid = *localConfig.reportOnStrikeSpreadGrid();
     else if (globalConfig.reportOnStrikeSpreadGrid())
         reportOnStrikeSpreadGrid = *globalConfig.reportOnStrikeSpreadGrid();
+
+    if (localConfig.reportOnMarketStrikeGrid())
+        reportOnMarketStrikeGrid = *localConfig.reportOnMarketStrikeGrid();
+    else if (globalConfig.reportOnMarketStrikeGrid())
+        reportOnMarketStrikeGrid = *globalConfig.reportOnMarketStrikeGrid();
 
     if (localConfig.moneyness())
         moneyness = *localConfig.moneyness();

@@ -1305,8 +1305,15 @@ void CapFloorVolCurve::buildCalibrationInfo(const Date& asof, const CurveConfigu
     bool reportOnStrikeSpreadGrid = *rc.reportOnStrikeSpreadGrid();
     bool reportOnMarketStrikeGrid = rc.reportOnMarketStrikeGrid() ? *rc.reportOnMarketStrikeGrid() : false;
 
+    QL_REQUIRE(!(reportOnStrikeGrid && reportOnMarketStrikeGrid),
+               "CapFloorVolCurve::buildCalibrationInfo(): reportOnStrikeGrid and reportOnMarketStrikeGrid cannot both "
+               "be true");
+                
     std::vector<Real> strikes;
     if (reportOnMarketStrikeGrid) {
+        QL_REQUIRE(!config->strikes().empty(),
+                   "capFloorCurveConfig::buildCalibrationInfo(): config strikes must be provided");
+
         for (const auto& s : config->strikes()) {
             strikes.push_back(parseReal(s));
         }
@@ -1557,7 +1564,9 @@ void CapFloorVolCurve::addSabrParameters() {
     info->isInterpolated = p->isInterpolated();
 
     for (const auto& c : p->calibrationResults()) {
-        info->expiryTimes.push_back(c.timeToExpiry);
+        if (c.accepted) {
+            info->expiryTimes.push_back(c.timeToExpiry);
+        }
     }
 
     // caplets/floorlets have no underlying length; leaving empty so 
