@@ -37,6 +37,7 @@ public:
     ReportConfig() {}
     ReportConfig(const QuantLib::ext::optional<bool>& reportOnDeltaGrid, const QuantLib::ext::optional<bool>& reportOnMoneynessGrid,
                  const QuantLib::ext::optional<bool>& reportOnStrikeGrid, const QuantLib::ext::optional<bool>& reportOnStrikeSpreadGrid,
+                 const QuantLib::ext::optional<bool>& reportOnMarketStrikeGrid,
                  const QuantLib::ext::optional<std::vector<std::string>>& deltas,
                  const QuantLib::ext::optional<std::vector<Real>>& moneyness, const QuantLib::ext::optional<std::vector<Real>>& strikes,
                  const QuantLib::ext::optional<std::vector<Real>>& strikeSpreads,
@@ -45,7 +46,8 @@ public:
                  const QuantLib::ext::optional<std::vector<Period>>& underlyingTenors,
                  const QuantLib::ext::optional<std::vector<QuantLib::ext::shared_ptr<Expiry>>>& continuationExpiries)
         : reportOnDeltaGrid_(reportOnDeltaGrid), reportOnMoneynessGrid_(reportOnMoneynessGrid),
-          reportOnStrikeGrid_(reportOnStrikeGrid), reportOnStrikeSpreadGrid_(reportOnStrikeSpreadGrid), deltas_(deltas),
+          reportOnStrikeGrid_(reportOnStrikeGrid), reportOnStrikeSpreadGrid_(reportOnStrikeSpreadGrid),
+          reportOnMarketStrikeGrid_(reportOnMarketStrikeGrid), deltas_(deltas),
           moneyness_(moneyness), strikes_(strikes), strikeSpreads_(strikeSpreads), expiries_(expiries),
           pillarDates_(pillarDates), underlyingTenors_(underlyingTenors), continuationExpiries_(continuationExpiries) {}
 

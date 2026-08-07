@@ -156,6 +156,17 @@ struct FxEqCommVolCalibrationInfo {
 
 struct IrVolCalibrationInfo {
     virtual ~IrVolCalibrationInfo() {}
+
+    struct Grid {
+        std::string source;
+        std::vector<double> strikes;
+        std::vector<std::vector<std::vector<double>>> gridStrikes;
+        std::vector<std::vector<std::vector<double>>> gridProb;
+        std::vector<std::vector<std::vector<double>>> gridImpliedVolatility;
+        std::vector<std::vector<std::vector<bool>>> gridCallSpreadArbitrage;
+        std::vector<std::vector<std::vector<bool>>> gridButterflyArbitrage;
+    };
+
     std::string dayCounter;
     std::string calendar;
     bool isArbitrageFree;
@@ -163,19 +174,17 @@ struct IrVolCalibrationInfo {
     std::vector<QuantLib::Period> underlyingTenors;
     std::string volatilityType;
     std::vector<double> times;
-    std::vector<double> strikeSpreads;
-    std::vector<double> strikes;
     std::vector<std::vector<double>> forwards;
+
+    std::vector<Grid> strikeGrids;
+
+    std::vector<double> strikeSpreads;
     std::vector<std::vector<std::vector<double>>> strikeSpreadGridStrikes;
     std::vector<std::vector<std::vector<double>>> strikeSpreadGridProb;
     std::vector<std::vector<std::vector<double>>> strikeSpreadGridImpliedVolatility;
-    std::vector<std::vector<std::vector<double>>> strikeGridStrikes;
-    std::vector<std::vector<std::vector<double>>> strikeGridProb;
-    std::vector<std::vector<std::vector<double>>> strikeGridImpliedVolatility;
     std::vector<std::vector<std::vector<bool>>> strikeSpreadGridCallSpreadArbitrage;
     std::vector<std::vector<std::vector<bool>>> strikeSpreadGridButterflyArbitrage;
-    std::vector<std::vector<std::vector<bool>>> strikeGridCallSpreadArbitrage;
-    std::vector<std::vector<std::vector<bool>>> strikeGridButterflyArbitrage;
+
     std::vector<std::string> messages;
     std::string calibrationStrikeSource;
 

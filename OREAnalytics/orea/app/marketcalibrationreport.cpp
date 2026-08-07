@@ -612,22 +612,25 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
         addRowReport(type, id, "tenor", std::to_string(i), "", "", ore::data::to_string(info->underlyingTenors.at(i)));
     }
 
-    for (Size i = 0; i < info->times.size(); ++i) {
-        std::string tStr = std::to_string(info->times.at(i));
-        for (Size u = 0; u < info->underlyingTenors.size(); ++u) {
-            std::string uStr = ore::data::to_string(info->underlyingTenors[u]);
-            for (Size j = 0; j < info->strikes.size(); ++j) {
-                std::string kStr = std::to_string(info->strikes.at(j));
-                addRowReport(type, id, "forward", tStr, kStr, uStr, info->forwards.at(i).at(u));
-                addRowReport(type, id, "strike", tStr, kStr, uStr, info->strikeGridStrikes.at(i).at(u).at(j));
-                addRowReport(type, id, "vol", tStr, kStr, uStr, info->strikeGridImpliedVolatility.at(i).at(u).at(j));
-                addRowReport(type, id, "prob", tStr, kStr, uStr, info->strikeGridProb.at(i).at(u).at(j));
-                addRowReport(type, id, "callSpreadArb", tStr, kStr, uStr,
-                             static_cast<bool>(info->strikeGridCallSpreadArbitrage.at(i).at(u).at(j)));
-                addRowReport(type, id, "butterflyArb", tStr, kStr, uStr,
-                             static_cast<bool>(info->strikeGridButterflyArbitrage.at(i).at(u).at(j)));
+    for (const auto& g : info->strikeGrids) {
+        for (Size i = 0; i < info->times.size(); ++i) {
+            std::string tStr = std::to_string(info->times.at(i));
+            for (Size u = 0; u < info->underlyingTenors.size(); ++u) {
+                std::string uStr = ore::data::to_string(info->underlyingTenors[u]);
+                    for (Size j = 0; j < g.strikes.size(); ++j) {
+                        std::string kStr = std::to_string(g.strikes.at(j));
+                        addRowReport(type, id, "forward", tStr, kStr, uStr, info->forwards.at(i).at(u));
+                        addRowReport(type, id, g.source + ".strike", tStr, kStr, uStr, g.gridStrikes.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".vol", tStr, kStr, uStr,
+                                     g.gridImpliedVolatility.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".prob", tStr, kStr, uStr, g.gridProb.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".callSpreadArb", tStr, kStr, uStr,
+                                     static_cast<bool>(g.gridCallSpreadArbitrage.at(i).at(u).at(j)));
+                        addRowReport(type, id, g.source + ".butterflyArb", tStr, kStr, uStr,
+                                     static_cast<bool>(g.gridButterflyArbitrage.at(i).at(u).at(j)));
+                    }
+                }
             }
-        }
     }
 
     for (Size i = 0; i < info->times.size(); ++i) {

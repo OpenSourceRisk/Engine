@@ -218,8 +218,9 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
     else if (globalConfig.underlyingTenors())
         underlyingTenors = *globalConfig.underlyingTenors();
 
-    return ReportConfig(reportOnDeltaGrid, reportOnMoneynessGrid, reportOnStrikeGrid, reportOnStrikeSpreadGrid, deltas,
-                        moneyness, strikes, strikeSpreads, expiries, pillarDates, underlyingTenors, continuationExpiries);
+    return ReportConfig(reportOnDeltaGrid, reportOnMoneynessGrid, reportOnStrikeGrid, reportOnStrikeSpreadGrid,
+                        reportOnMarketStrikeGrid, deltas, moneyness, strikes, strikeSpreads, expiries, pillarDates, 
+                        underlyingTenors, continuationExpiries);
 }
 
 } // namespace data
