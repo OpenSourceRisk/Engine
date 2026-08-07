@@ -101,8 +101,8 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     const std::string& configuration,
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketData,
     const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
-    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun, const std::string& context,
-    bool useSpreadedTermStructures)
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun, bool useSpreadedTermStructures,
+    const std::string& context)
     : useSingleThreadedEngine_(false), portfolio_(portfolio), hisScenGen_(hisScenGen), engineData_(engineData),
       nThreads_(nThreads), today_(today), loader_(loader), curveConfigs_(curveConfigs),
       todaysMarketParams_(todaysMarketParams), configuration_(configuration), simMarketData_(simMarketData),
@@ -130,7 +130,8 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
         simMarket_->filter() = filter;
         simMarket_->reset();
         simMarket_->scenarioGenerator() = hisScenGen_;
-        hisScenGen_->baseScenario() = simMarket_->baseScenario();
+        // anchor returns to absolute levels; the sim market converts to spreads when useSpreadedTermStructures is set
+        hisScenGen_->baseScenario() = simMarket_->baseScenarioAbsolute();
         if(hisScenGen_->isRiskFactorBreakdown() && runRiskFactorBreakdown){
             //Run for RiskFactor PnL Breakdown
             ext::shared_ptr<Scenario> sc = hisScenGen_->baseScenario();
@@ -268,7 +269,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                                 simMkt->filter() = filter;
 
                             // Set base scenario from sim market
-                            localHisScenGen->baseScenario() = simMkt->baseScenario();
+                            localHisScenGen->baseScenario() = simMkt->baseScenarioAbsolute();
 
                             // Build portfolio (once per thread)
                             auto threadPortfolio = QuantLib::ext::make_shared<ore::data::Portfolio>();

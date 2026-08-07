@@ -280,7 +280,8 @@ void HistoricalSimulationVarAnalyticImpl::setVarReport(
         *analytic()->configurations().curveConfig, *analytic()->configurations().todaysMarketParams, true,
         varVars->useSpreadedTermStructures_, allowPartialScenarios_, true, inputs_->iborFallbackConfig());
     simMarket->scenarioGenerator() = scenarios;
-    scenarios->baseScenario() = simMarket->baseScenario();
+    // anchor returns to absolute levels; the sim market converts to spreads when useSpreadedTermStructures is set
+    scenarios->baseScenario() = simMarket->baseScenarioAbsolute();
 
     if (sensiBased_) {
         LOG("HISTSIM_VAR: sensi-based historical simulation VaR");

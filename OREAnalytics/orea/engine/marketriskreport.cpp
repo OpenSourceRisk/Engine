@@ -134,7 +134,7 @@ void MarketRiskReport::initialise() {
                 timePeriods(), hisScenGen_);
 
         if (fullRevalArgs_ && fullRevalArgs_->simMarket_)
-            hisScenGen_->baseScenario() = fullRevalArgs_->simMarket_->baseScenario();
+            hisScenGen_->baseScenario() = fullRevalArgs_->simMarket_->baseScenarioAbsolute();
     }
 
     if (sensiArgs_ && hisScenGen_)
@@ -168,8 +168,8 @@ void MarketRiskReport::initialise() {
                 multiThreadArgs_->nThreads_, multiThreadArgs_->today_, multiThreadArgs_->loader_,
                 multiThreadArgs_->curveConfigs_, multiThreadArgs_->todaysMarketParams_,
                 multiThreadArgs_->configuration_, multiThreadArgs_->simMarketData_, fullRevalArgs_->referenceData_,
-                fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, multiThreadArgs_->context_,
-                useSpreadedTermStructures_);
+                fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, useSpreadedTermStructures_,
+                multiThreadArgs_->context_);
         }
     }
 
