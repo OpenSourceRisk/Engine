@@ -888,12 +888,12 @@ public:
         QuoteType quoteType,
         std::string contractName,
         std::string expiry,
-        QuantLib::ext::shared_ptr<BaseStrike> strike,
+        ext::shared_ptr<BaseStrike> strike,
         bool isCall = true);
 
     const std::string& contractName() const;
     const std::string& expiry() const;
-    const QuantLib::ext::shared_ptr<BaseStrike>& strike() const;
+    const ext::shared_ptr<BaseStrike>& strike() const;
     bool isCall();
 
     // Not sure if we still need this type of explicit method to expose downcasting but keep it for consistency.

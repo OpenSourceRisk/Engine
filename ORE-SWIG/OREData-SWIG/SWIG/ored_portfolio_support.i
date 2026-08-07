@@ -236,7 +236,7 @@ public:
     const std::string& nettingSetId() const;
     const NettingSetDetails nettingSetDetails() const;
     bool activeCsaFlag() const;
-    const QuantLib::ext::shared_ptr<CSA>& csaDetails();
+    const ext::shared_ptr<CSA>& csaDetails();
 };
 
 class NettingSetManager : public XMLSerializable {
@@ -248,9 +248,9 @@ public:
     const std::set<NettingSetDetails> calculateIMNettingSets() const;
     bool has(const std::string& id) const;
     bool has(const NettingSetDetails& nettingSetDetails) const;
-    void add(const QuantLib::ext::shared_ptr<NettingSetDefinition>& nettingSet) const;
-    QuantLib::ext::shared_ptr<NettingSetDefinition> get(const std::string& id) const;
-    QuantLib::ext::shared_ptr<NettingSetDefinition> get(const NettingSetDetails& nettingSetDetails) const;
+    void add(const ext::shared_ptr<NettingSetDefinition>& nettingSet) const;
+    ext::shared_ptr<NettingSetDefinition> get(const std::string& id) const;
+    ext::shared_ptr<NettingSetDefinition> get(const NettingSetDetails& nettingSetDetails) const;
     std::vector<NettingSetDetails> uniqueKeys() const;
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
@@ -311,9 +311,9 @@ public:
     const bool empty();
     bool has(const std::string& nettingSetId) const;
     bool has(const NettingSetDetails& nettingSetDetails) const;
-    void add(const QuantLib::ext::shared_ptr<CollateralBalance>& cb, const bool overwrite = false);
-    const QuantLib::ext::shared_ptr<CollateralBalance>& get(const std::string& nettingSetId) const;
-    const QuantLib::ext::shared_ptr<CollateralBalance>& get(const NettingSetDetails& nettingSetDetails) const;
+    void add(const ext::shared_ptr<CollateralBalance>& cb, const bool overwrite = false);
+    const ext::shared_ptr<CollateralBalance>& get(const std::string& nettingSetId) const;
+    const ext::shared_ptr<CollateralBalance>& get(const NettingSetDetails& nettingSetDetails) const;
     void currentIM(const std::string& baseCurrency, std::map<std::string, QuantLib::Real>& currentIM);
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
@@ -356,12 +356,12 @@ public:
     void reset();
     const bool empty();
     bool has(std::string id) const;
-    void add(const QuantLib::ext::shared_ptr<CounterpartyInformation>& nettingSet);
+    void add(const ext::shared_ptr<CounterpartyInformation>& nettingSet);
     void addCorrelation(const std::string& cpty1, const std::string& cpty2,
                         QuantLib::Real correlation);
-    QuantLib::ext::shared_ptr<CounterpartyInformation> get(std::string id) const;
+    ext::shared_ptr<CounterpartyInformation> get(std::string id) const;
     std::vector<std::string> uniqueKeys() const;
-    const QuantLib::ext::shared_ptr<CounterpartyCorrelationMatrix>& counterpartyCorrelations() const;
+    const ext::shared_ptr<CounterpartyCorrelationMatrix>& counterpartyCorrelations() const;
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
 };
@@ -404,11 +404,11 @@ public:
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
     std::map<AssetClass, std::set<std::string>>
-    underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceDataManager = nullptr) const;
+    underlyingIndices(const ext::shared_ptr<ReferenceDataManager>& referenceDataManager = nullptr) const;
     bool empty();
     void clear();
-    QuantLib::ext::shared_ptr<QuantExt::BondBasket>
-    build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+    ext::shared_ptr<QuantExt::BondBasket>
+    build(const ext::shared_ptr<EngineFactory>& engineFactory,
           const QuantLib::Currency& ccy, const std::string& reinvestmentEndDate);
 };
 
@@ -420,7 +420,7 @@ public:
     const std::vector<BondUnderlying>& underlyings() const;
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
-    void populateFromBondBasketReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& ref);
+    void populateFromBondBasketReferenceData(const ext::shared_ptr<ReferenceDataManager>& ref);
 
     %extend {
         BondPositionData(const QuantLib::Real quantity,
@@ -521,12 +521,12 @@ class TrancheData : public XMLSerializable {
 public:
     TrancheData();
     TrancheData(const std::string& name, double icRatio, double ocRatio,
-                const QuantLib::ext::shared_ptr<LegAdditionalData>& concreteLegData);
+                const ext::shared_ptr<LegAdditionalData>& concreteLegData);
     const std::string name() const;
     double faceAmount();
     double icRatio();
     double ocRatio();
-    const QuantLib::ext::shared_ptr<LegAdditionalData> concreteLegData();
+    const ext::shared_ptr<LegAdditionalData> concreteLegData();
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
 };

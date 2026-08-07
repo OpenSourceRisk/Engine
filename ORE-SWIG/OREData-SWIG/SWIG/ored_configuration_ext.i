@@ -58,7 +58,7 @@ public:
     CommodityVolatilityConfig();
     CommodityVolatilityConfig(const std::string& curveId, const std::string& curveDescription,
                               const std::string& currency,
-                              const std::vector<QuantLib::ext::shared_ptr<ore::data::VolatilityConfig>>& volatilityConfig,
+                              const std::vector<ext::shared_ptr<ore::data::VolatilityConfig>>& volatilityConfig,
                               const std::string& dayCounter = "A365", const std::string& calendar = "NullCalendar",
                               const std::string& futureConventionsId = "", QuantLib::Natural optionExpiryRollDays = 0,
                               const std::string& priceCurveId = "", const std::string& yieldCurveId = "",

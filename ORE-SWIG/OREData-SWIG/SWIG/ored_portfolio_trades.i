@@ -715,15 +715,15 @@ public:
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
     virtual void checkBarriers() = 0;
-    virtual QuantLib::ext::shared_ptr<QuantLib::Index> getIndex() const = 0;
+    virtual ext::shared_ptr<QuantLib::Index> getIndex() const = 0;
     virtual const QuantLib::Real strike() const = 0;
     virtual QuantLib::Real tradeMultiplier() = 0;
     virtual Currency tradeCurrency() = 0;
-    virtual QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    vanillaPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    virtual ext::shared_ptr<QuantLib::PricingEngine>
+    vanillaPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate) = 0;
-    virtual QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    barrierPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    virtual ext::shared_ptr<QuantLib::PricingEngine>
+    barrierPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate) = 0;
     virtual const QuantLib::Handle<QuantLib::Quote>& spotQuote() = 0;
     virtual void additionalFromXml(ore::data::XMLNode* node) = 0;
@@ -740,7 +740,7 @@ class FxOptionWithBarrier : public BarrierOption {
 public:
     void additionalFromXml(ore::data::XMLNode* node) override;
     void additionalToXml(ore::data::XMLDocument& doc, ore::data::XMLNode* node) const override;
-    QuantLib::ext::shared_ptr<QuantLib::Index> getIndex() const override;
+    ext::shared_ptr<QuantLib::Index> getIndex() const override;
     const QuantLib::Real strike() const override;
     QuantLib::Real tradeMultiplier() override;
     Currency tradeCurrency() override;
@@ -755,7 +755,7 @@ class EquityOptionWithBarrier : public BarrierOption {
 public:
     void additionalFromXml(ore::data::XMLNode* node) override;
     void additionalToXml(ore::data::XMLDocument& doc, ore::data::XMLNode* node) const override;
-    QuantLib::ext::shared_ptr<QuantLib::Index> getIndex() const override;
+    ext::shared_ptr<QuantLib::Index> getIndex() const override;
     const QuantLib::Real strike() const override;
     QuantLib::Real tradeMultiplier() override;
     Currency tradeCurrency() override;
@@ -777,11 +777,11 @@ public:
         QuantLib::Date startDate, std::string calendar, std::string boughtCurrency, QuantLib::Real boughtAmount,
         std::string soldCurrency, QuantLib::Real soldAmount, std::string fxIndex = "");
     void checkBarriers() override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    vanillaPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    vanillaPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    barrierPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    barrierPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
@@ -796,11 +796,11 @@ public:
                     std::string calendar, std::string boughtCurrency, double boughtAmount,
                     std::string soldCurrency, double soldAmount, std::string fxIndex = "");
     void checkBarriers() override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    vanillaPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    vanillaPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    barrierPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    barrierPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
     void build(const ext::shared_ptr<EngineFactory>&) override;
     void fromXML(XMLNode* node) override;
@@ -1168,11 +1168,11 @@ public:
                         std::string calendar, ore::data::EquityUnderlying equityUnderlying, QuantLib::Currency currency,
                         QuantLib::Real quantity, ore::data::TradeStrike strike);
     void checkBarriers() override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    vanillaPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    vanillaPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    barrierPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    barrierPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
 };
 
@@ -1201,11 +1201,11 @@ public:
                               std::string calendar, ore::data::EquityUnderlying equityUnderlying, QuantLib::Currency currency,
                               QuantLib::Real quantity, ore::data::TradeStrike strike);
     void checkBarriers() override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    vanillaPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    vanillaPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine>
-    barrierPricingEngine(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
+    ext::shared_ptr<QuantLib::PricingEngine>
+    barrierPricingEngine(const ext::shared_ptr<EngineFactory>& ef, const QuantLib::Date& expiryDate,
                            const QuantLib::Date& paymentDate = QuantLib::Date()) override;
     void build(const ext::shared_ptr<EngineFactory>&) override;
     void fromXML(XMLNode* node) override;

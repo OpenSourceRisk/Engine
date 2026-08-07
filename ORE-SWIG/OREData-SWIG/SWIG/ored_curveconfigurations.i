@@ -806,7 +806,7 @@ public:
     const std::string& strikeInterpolation() const;
     bool quoteIncludesIndexName() const;
     const std::vector<std::string>& atmTenors() const;
-    const BootstrapConfig& bootstrapConfig() const;
+    const ore::data::BootstrapConfig& bootstrapConfig() const;
     Type type() const;
     const std::string& currency() const;
     std::string indexTenor() const;
@@ -863,7 +863,7 @@ public:
         const std::string& curveId,
         const std::string& curveDescription,
         std::string contractName,
-        std::vector<QuantLib::ext::shared_ptr<VolatilityConfig>> volatilityConfig,
+        std::vector<ext::shared_ptr<VolatilityConfig>> volatilityConfig,
         std::string dayCounter = "A365",
         std::string calendar = "NullCalendar",
         std::string yieldCurveId = "",
@@ -878,7 +878,7 @@ public:
     ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 
     const std::string& contractName() const;
-    const std::vector<QuantLib::ext::shared_ptr<VolatilityConfig>>& volatilityConfig() const;
+    const std::vector<ext::shared_ptr<VolatilityConfig>>& volatilityConfig() const;
     const std::string& dayCounter() const;
     const std::string& calendar() const;
     const std::string& yieldCurveId() const;
@@ -1126,7 +1126,7 @@ class CurveConfigurations  : public XMLSerializable  {
     ext::shared_ptr<CorrelationCurveConfig> correlationCurveConfig(const std::string& curveID) const;
 
     bool hasBondFutureVolatilityConfig(const std::string& curveID) const;
-    QuantLib::ext::shared_ptr<BondFutureVolatilityConfig> bondFutureVolatilityConfig(const std::string& curveID) const;
+    ext::shared_ptr<BondFutureVolatilityConfig> bondFutureVolatilityConfig(const std::string& curveID) const;
 
     ext::shared_ptr<CurveConfigurations> minimalCurveConfig(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
                        const std::set<std::string>& configurations = {""}) const;
