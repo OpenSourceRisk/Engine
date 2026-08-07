@@ -233,13 +233,13 @@ public:
                      std::unique_ptr<MultiThreadArgs> multiThreadArgs = nullptr, const bool breakdown = false,
                      const bool requireTradePnl = false, const bool requireRiskFactorPnl = false,
                      const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
-                     const bool riskClassBreakdown = true)
+                     const bool riskClassBreakdown = true, const bool useSpreadedTermStructures = false)
         : calculationCurrency_(calculationCurrency), portfolio_(portfolio), portfolioFilter_(portfolioFilter),
           period_(period), hisScenGen_(hisScenGen), sensiArgs_(std::move(sensiArgs)),
           fullRevalArgs_(std::move(fullRevalArgs)), multiThreadArgs_(std::move(multiThreadArgs)), breakdown_(breakdown),
           requireTradePnl_(requireTradePnl), requireRiskFactorPnl_(requireRiskFactorPnl),
           useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades),
-          riskClassBreakdown_(riskClassBreakdown) {}
+          riskClassBreakdown_(riskClassBreakdown), useSpreadedTermStructures_(useSpreadedTermStructures) {}
     virtual ~MarketRiskReport() {}
 
     virtual void initialise();
@@ -283,6 +283,7 @@ protected:
     bool useAtParCouponsCurves_ = true;
     bool useAtParCouponsTrades_ = true;
     bool riskClassBreakdown_ = true;
+    bool useSpreadedTermStructures_ = false;
 
     QuantLib::ext::shared_ptr<MarketRiskGroupBaseContainer> riskGroups_;
     QuantLib::ext::shared_ptr<TradeGroupBaseContainer> tradeGroups_;

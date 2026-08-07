@@ -257,6 +257,7 @@ public:
     void setTradePnl(bool b);
     void setRiskFactorBreakdown(bool b);
     void setIncludeExpectedShortfall(bool b);
+    void setUseSpreadedTermStructures(bool b);
     void setHistVarReturnConfiguration(const QuantLib::ext::shared_ptr<ore::analytics::ReturnConfiguration>& rc);
     // Setters for Correlation
     void setCorrelationMethod(const std::string& s);
