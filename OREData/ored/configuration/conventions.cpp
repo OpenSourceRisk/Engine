@@ -1108,8 +1108,16 @@ void FXConvention::buildWithSettlementData() {
         convention_ = parseBusinessDayConvention(strConvention_);
 
     // Some code relies on advanceCalendar_ and spotDays_ being populated. We derive them here from the settlement
-    // convention. However, using them will in some cases, around holidays, give the incorrect spot date.
-    advanceCalendar_ = settlementConvention_->settlementCalendar();
+    // convention. However, using them will in some cases, around holidays, give the incorrect spot date. When used 
+    // while parsing an FX index, they are used to populate the FX index's fixing calendar (calendar used to determine 
+    // if the date is a date on which an FX rate is published for the index) and fixing days (not used by the FX index).
+    // This allows a separate calendar to be provided for FX publication dates vs. FX spot settlement. So, for example, 
+    // for FX-BOE-USD-JPY, we may have advance calendar of `UK` for the dates on which an FX rate is published and 
+    // `JP,US-FED` as settlement calendar for calculating spot date from reference date.
+    if (strAdvanceCalendar_.empty())
+        advanceCalendar_ = settlementConvention_->settlementCalendar();
+    else
+        advanceCalendar_ = parseCalendar(strAdvanceCalendar_);
     spotDays_ = settlementConvention_->maxLag();
 }
 
