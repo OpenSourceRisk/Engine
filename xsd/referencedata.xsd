@@ -212,7 +212,8 @@
   </xs:complexType>
   
   <xs:complexType name="portfolioBasketReferenceDatum">
-    <xs:sequence>
+    <xs:all>
+
       <xs:element name="Components">
         <xs:complexType>
           <xs:sequence>
@@ -229,7 +230,16 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-    </xs:sequence>
+
+      <xs:element name="FXTerms" minOccurs="0" maxOccurs="1">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="FXIndex" type="xs:string" minOccurs="1" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+    </xs:all>
   </xs:complexType>
 
 </xs:schema>
