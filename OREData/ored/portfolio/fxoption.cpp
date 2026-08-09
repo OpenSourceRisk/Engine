@@ -53,30 +53,27 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         QL_REQUIRE(fxOptConv, "unable to cast convention '" << conventionName << "' into FxOptionConvention");
         Period switchTenor = fxOptConv->switchTenor();
 
-        
         std::string fxConvId = fxOptConv->fxConventionID();
         auto fxConv = QuantLib::ext::dynamic_pointer_cast<FXConvention>(conventions->get(fxConvId));
         QL_REQUIRE(fxConv, "unable to cast convention '" << fxConvId << "' into FxConvention");
-        
+
         std::string engineConfiguration = engineFactory->configuration(MarketContext::pricing);
         Handle<Quote> pairSpot = market->fxSpot(assetName_ + currency_, engineConfiguration);
-        auto domYts = market->discountCurve(assetName_, engineConfiguration).currentLink();
-        auto forYts = market->discountCurve(currency_, engineConfiguration).currentLink();
-        auto volSurface = market->fxVol(assetName_ + currency_, engineConfiguration).currentLink();
-
+        const auto& domYts = market->discountCurve(assetName_, engineConfiguration).currentLink();
+        const auto& forYts = market->discountCurve(currency_, engineConfiguration).currentLink();
+        const auto& volSurface = market->fxVol(assetName_ + currency_, engineConfiguration).currentLink();
 
         Time t = volSurface->timeFromReference(parseDate(option_.exerciseDates().front()));
-        
-        Calendar spotCalendar_ = fxConv->advanceCalendar();
+        Calendar spotCalendar = fxConv->advanceCalendar();
         QuantLib::BusinessDayConvention bDayConvention=fxConv->convention();
         Date maturity = parseDate(option_.exerciseDates().front());
-        Natural spotDays_ = fxConv->spotDays();
-        Date switchDate = spotCalendar_.advance(Settings::instance().evaluationDate(), switchTenor, bDayConvention);
+        Date refDate = Settings::instance().evaluationDate();
+        Date switchDate = spotCalendar.advance(refDate, switchTenor, bDayConvention);
 
         DeltaVolQuote::DeltaType dt = maturity < switchDate ? fxOptConv->deltaType() : fxOptConv->longTermDeltaType();
 
-        Date settl = spotCalendar_.advance(Settings::instance().evaluationDate(), spotDays_ * Days);
-        Date settlFwd = spotCalendar_.advance(maturity, spotDays_ * Days);
+        Date settl = spotDate(*fxConv, refDate);
+        Date settlFwd = spotDate(*fxConv, maturity);
         double domDisc = domYts->discount(settlFwd) / domYts->discount(settl);
         double forDisc = forYts->discount(settlFwd) / forYts->discount(settl);
 

@@ -2594,7 +2594,11 @@ ScenarioSimMarket::ScenarioSimMarket(
                         Handle<PriceTermStructure> initialCommodityCurve =
                             initMarket->commodityPriceCurve(name, configuration);
 
-                        bool allowsExtrapolation = initialCommodityCurve->allowsExtrapolation();
+                        // Default preserves current behaviour of inheriting the T0 curve's own extrapolation
+                        // setting; an explicit sim market <Extrapolation> override takes precedence when given.
+                        bool allowsExtrapolation = parameters->commodityCurveExtrapolation()
+                                                        ? *parameters->commodityCurveExtrapolation()
+                                                        : initialCommodityCurve->allowsExtrapolation();
 
                         // Get the configured simulation tenors. Simulation tenors being empty at this point means
                         // that we wish to use the pillar date points from the t_0 market PriceTermStructure.
@@ -2853,6 +2857,7 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     }
                                     Handle<YieldTermStructure> initMarketPriceYts(
                                         QuantLib::ext::make_shared<PriceTermStructureAdapter>(initMarketPriceCurve, *initMarketYts));
+                                    initMarketPriceYts->enableExtrapolation();
                                     // create vol surface
                                     newVol = Handle<BlackVolTermStructure>(
                                         QuantLib::ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(

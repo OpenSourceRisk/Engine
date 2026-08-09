@@ -228,14 +228,14 @@ BlackVolatilitySurfaceBFRR::BlackVolatilitySurfaceBFRR(
     const DeltaVolQuote::DeltaType ltdt, const DeltaVolQuote::AtmType ltat, const Option::Type riskReversalInFavorOf,
     const bool butterflyIsBrokerStyle, const SmileInterpolation smileInterpolation,
     const TimeInterpolation timeInterpolation, const FxVolatilityTimeWeighting timeWeighting,
-    const Real butterflyErrorTolerance)
+    const Real butterflyErrorTolerance, ext::optional<FxSettlementConvention> fxSettlementConvention)
     : BlackVolatilityTermStructure(referenceDate, calendar, Following, dayCounter), dates_(dates), deltas_(deltas),
       bfQuotes_(bfQuotes), rrQuotes_(rrQuotes), atmQuotes_(atmQuotes), spot_(spot), spotDays_(spotDays),
       spotCalendar_(spotCalendar), domesticTS_(domesticTS), foreignTS_(foreignTS), dt_(dt), at_(at),
       switchTenor_(switchTenor), ltdt_(ltdt), ltat_(ltat), riskReversalInFavorOf_(riskReversalInFavorOf),
       butterflyIsBrokerStyle_(butterflyIsBrokerStyle), smileInterpolation_(smileInterpolation),
       timeInterpolation_(timeInterpolation), timeWeighting_(timeWeighting),
-      butterflyErrorTolerance_(butterflyErrorTolerance) {
+      butterflyErrorTolerance_(butterflyErrorTolerance), fxSettlementConvention_(std::move(fxSettlementConvention)) {
 
     // checks
 
@@ -506,10 +506,14 @@ void BlackVolatilitySurfaceBFRR::performCalculations() const {
     // calculate times associated to expiry dates
 
     expiryTimes_.clear();
+    expiryTimes_.reserve(dates_.size());
     settlementDates_.clear();
+    settlementDates_.reserve(dates_.size());
     for (auto const& d : dates_) {
         expiryTimes_.push_back(timeFromReference(d));
-        settlementDates_.push_back(spotCalendar_.advance(d, spotDays_ * Days));
+        Date settleDate = fxSettlementConvention_ ? spotDate(*fxSettlementConvention_, d)
+            : spotCalendar_.advance(d, spotDays_, Days);
+        settlementDates_.push_back(settleDate);
     }
 
     // resize cache for smiles on expiry dates
@@ -520,10 +524,11 @@ void BlackVolatilitySurfaceBFRR::performCalculations() const {
     smileMessages_.resize(expiryTimes_.size());
 
     // calculate discount factors for spot settlement date and the settlement lag
-
-    Date settlDate = spotCalendar_.advance(referenceDate(), spotDays_ * Days);
-    settlDomDisc_ = domesticTS_->discount(settlDate);
-    settlForDisc_ = foreignTS_->discount(settlDate);
+    const Date& refDate = referenceDate();
+    Date settleDate = fxSettlementConvention_ ? spotDate(*fxSettlementConvention_, refDate)
+        : spotCalendar_.advance(refDate, spotDays_, Days);
+    settlDomDisc_ = domesticTS_->discount(settleDate);
+    settlForDisc_ = foreignTS_->discount(settleDate);
 
     // clear caches
 
@@ -744,7 +749,8 @@ Volatility BlackVolatilitySurfaceBFRR::blackVolImpl(Time t, Real strike) const {
     QuantLib::ext::shared_ptr<detail::SimpleDeltaInterpolatedSmile> smile;
 
     Date optionDate = lowerDate(t, referenceDate(), dayCounter());
-    Date settlDate = spotCalendar_.advance(optionDate, spotDays_ * Days);
+    Date settlDate = fxSettlementConvention_ ? spotDate(*fxSettlementConvention_, optionDate)
+        : spotCalendar_.advance(optionDate, spotDays_, Days);
 
     SmileInterpolation minimalSmileInterpolation = SmileInterpolation::Cubic;
     if(index_p != Null<Size>()) {

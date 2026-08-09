@@ -245,29 +245,6 @@ void Trade::setLegBasedAdditionalData(const Size i, Size resultLegId) const {
                     additionalData_["spread[" + legID + "]"] = frc->spread();
                 }
 
-                if (auto eqc = QuantLib::ext::dynamic_pointer_cast<QuantExt::EquityCoupon>(flow)) {
-                    auto arc = eqc->pricer()->additionalResultCache();
-                    additionalData_["currentPeriodStartPrice[" + legID + "]"] = arc.currentPeriodStartPrice;
-                    additionalData_["endEquityFixing[" + legID + "]"] = arc.endFixing;
-                    if (arc.startFixing != Null<Real>())
-                        additionalData_["startEquityFixing[" + legID + "]"] = arc.startFixing;
-                    if (arc.dividendFactor != Null<Real>())
-                        additionalData_["dividendFactor[" + legID + "]"] = arc.dividendFactor;
-                    if (arc.startFixingTotal != Null<Real>())
-                        additionalData_["startEquityFixingTotal[" + legID + "]"] =
-                            arc.startFixingTotal;
-                    if (arc.endFixingTotal != Null<Real>())
-                        additionalData_["endEquityFixingTotal[" + legID + "]"] = arc.endFixingTotal;
-                    if (arc.currentPeriodStartFxFixing != Null<Real>())
-                        additionalData_["currentPeriodStartFxFixing[" + legID + "]"] = arc.currentPeriodStartFxFixing;
-                    if (arc.currentPeriodEndFxFixing != Null<Real>())
-                        additionalData_["currentPeriodEndFxFixing[" + legID + "]"] = arc.currentPeriodEndFxFixing;
-                    if (arc.pastDividends != Null<Real>())
-                        additionalData_["pastDividends[" + legID + "]"] = arc.pastDividends;
-                    if (arc.forecastDividends != Null<Real>())
-                        additionalData_["forecastDividends[" + legID + "]"] = arc.forecastDividends;
-                }
-
                 if (auto cpic = QuantLib::ext::dynamic_pointer_cast<QuantExt::CPICoupon>(flow)) {
                     Real baseCPI;
                     baseCPI = cpic->baseCPI();

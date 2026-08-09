@@ -789,6 +789,7 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
         baseCorrelationDetachmentPoints_ != rhs.baseCorrelationDetachmentPoints_ ||
         zeroInflationTenors_ != rhs.zeroInflationTenors_ || yoyInflationTenors_ != rhs.yoyInflationTenors_ ||
         commodityCurveTenors_ != rhs.commodityCurveTenors_ || commodityVolDecayMode_ != rhs.commodityVolDecayMode_ ||
+        commodityCurveExtrapolation_ != rhs.commodityCurveExtrapolation_ ||
         commodityVolExpiries_ != rhs.commodityVolExpiries_ || commodityVolMoneyness_ != rhs.commodityVolMoneyness_ ||
         commodityVolSimulateATMOnly_ != rhs.commodityVolSimulateATMOnly_ ||
         bondFutureVolSmileDynamics_ != rhs.bondFutureVolSmileDynamics_ ||
@@ -1586,6 +1587,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         XMLNode* commoditySimNode = XMLUtils::getChildNode(nodeChild, "Simulate");
         setCommodityCurveSimulate(commoditySimNode ? parseBool(XMLUtils::getNodeValue(commoditySimNode)) : false);
         commodityCurveRollDown_ = XMLUtils::getChildValue(nodeChild, "RollDown", false, "Forward");
+        if (auto n = XMLUtils::getChildNode(nodeChild, "Extrapolation")) {
+            commodityCurveExtrapolation_ = parseBool(XMLUtils::getNodeValue(n));
+        }
         // Interpolation can be specified per commodity name via the optional name attribute:
         // - <Interpolation name="NAME">method</Interpolation> for a commodity specific interpolation
         // - <Interpolation>method</Interpolation> or <Interpolation name="">method</Interpolation> as the default
@@ -2132,6 +2136,9 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         XMLNode* commodityPriceNode = XMLUtils::addChild(doc, marketNode, "Commodities");
         XMLUtils::addChild(doc, commodityPriceNode, "Simulate", commodityCurveSimulate());
         XMLUtils::addChild(doc, commodityPriceNode, "RollDown", commodityCurveRollDown());
+        if (commodityCurveExtrapolation_) {
+            XMLUtils::addChild(doc, commodityPriceNode, "Extrapolation", *commodityCurveExtrapolation_);
+        }
         XMLUtils::addChildren(doc, commodityPriceNode, "Names", "Name", commodityNames());
 
         // Write out interpolation node for each commodity name (key "" is the default for all names)
