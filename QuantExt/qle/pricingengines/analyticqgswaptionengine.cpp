@@ -154,9 +154,9 @@ void AnalyticQGSwaptionEngine::calculate() const {
     std::vector<Matrix> JkTinv{J};
     std::vector<Real> Jtimes{0.0};
 
-    Real sgn = 1.0;
+    Real sgn = 1.0; // state for lambda that determines the sign of the result
     auto jode_fct = [&T0, &sgn, this](const Real t) {
-        auto K = 2.0 * transpose(p_->sigma(t)) * p_->sigma(t) * model_->C(t, T0);
+        auto K = -2.0 * transpose(p_->sigma(t)) * p_->sigma(t) * model_->C(t, T0);
         auto kappa = p_->kappa(t);
         for (Size i = 0; i < K.rows(); ++i)
             K(i, i) += kappa[i];
@@ -194,7 +194,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
         nuT0 += j1sts * transpose(j1) * dt;
     }
 
-    mT0 = -J * mT0;
+    mT0 = J * mT0;
     nuT0 = J * nuT0 * transpose(J);
 
     // 6.3 calculate mT, nuT for T=T_1, ..., T_N using 1.39
