@@ -472,6 +472,7 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/fxdategeneration.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp
 utilities/barrier.cpp
@@ -1140,6 +1141,7 @@ termstructures/yoypricesurfacefromvols.hpp
 termstructures/zeroinflationcurveobservermoving.hpp
 time/dateutilities.hpp
 time/futureexpirycalculator.hpp
+time/fxdategeneration.hpp
 time/monthcounter.hpp
 time/yearcounter.hpp
 utilities/barrier.hpp

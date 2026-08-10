@@ -639,9 +639,9 @@ std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>>
 Swaption::buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                        const std::string& qualifier) {
     auto market = QuantLib::ext::dynamic_pointer_cast<Market>(engineFactory->market());
-    auto configuration = engineFactory->configuration(MarketContext::irCalibration);
-    Handle<YieldTermStructure> discountCurve = market->discountCurve(npvCurrency_, configuration);
+    auto configuration = engineFactory->configuration(MarketContext::pricing);
     Handle<SwapIndex> swapIndex = market->swapIndex(market->swapIndexBase(qualifier, configuration), configuration);
+    Handle<YieldTermStructure> discountCurve = swapIndex->discountingTermStructure();
     QuantExt::RepresentativeSwaptionMatcher matcher(underlying_->legs(), underlying_->legPayers(), *swapIndex, true,
                                                     discountCurve, 0.0);
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>> swaptions;

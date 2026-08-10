@@ -657,6 +657,7 @@
 #include <qle/termstructures/zeroinflationcurveobservermoving.hpp>
 #include <qle/time/dateutilities.hpp>
 #include <qle/time/futureexpirycalculator.hpp>
+#include <qle/time/fxdategeneration.hpp>
 #include <qle/time/monthcounter.hpp>
 #include <qle/time/yearcounter.hpp>
 #include <qle/utilities/barrier.hpp>

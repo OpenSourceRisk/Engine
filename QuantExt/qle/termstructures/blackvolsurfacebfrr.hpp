@@ -23,6 +23,7 @@
 #pragma once
 
 #include <qle/termstructures/fxvoltimeweighting.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 #include <ql/quotes/deltavolquote.hpp>
 #include <ql/math/interpolation.hpp>
@@ -59,7 +60,8 @@ public:
         const SmileInterpolation smileInterpolation = SmileInterpolation::Cubic,
         const TimeInterpolation timeInterpolation = TimeInterpolation::V,
         const FxVolatilityTimeWeighting timeWeighting = FxVolatilityTimeWeighting(),
-        const Real butterflyErrorTolerance = 0.01);
+        const Real butterflyErrorTolerance = 0.01,
+        QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention = QuantLib::ext::nullopt);
 
     Date maxDate() const override { return Date::maxDate(); }
     Real minStrike() const override { return 0; }
@@ -130,6 +132,7 @@ private:
     TimeInterpolation timeInterpolation_;
     FxVolatilityTimeWeighting timeWeighting_;
     Real butterflyErrorTolerance_;
+    QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention_;
 
     mutable Real switchTime_, settlDomDisc_, settlForDisc_;
     mutable std::vector<Real> expiryTimes_;
