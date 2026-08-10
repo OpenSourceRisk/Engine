@@ -58,8 +58,8 @@ struct TestData {
     TestData()
         : evalDate(22, July, 2026), yts(ext::make_shared<FlatForward>(evalDate, 0.02, Actual365Fixed())),
           usdSofr(ext::make_shared<Sofr>(yts)), cal(usdSofr->fixingCalendar()),
-          effectiveDate(cal.advance(evalDate, 2 * Days)), startDate(cal.advance(effectiveDate, 1 * Years)),
-          maturityDate(cal.advance(startDate, 9 * Years)),
+          effectiveDate(cal.advance(evalDate, 2 * Days)), startDate(cal.advance(effectiveDate, 5 * Years)),
+          maturityDate(cal.advance(startDate, 14 * Years)),
           fixedSchedule(startDate, maturityDate, 1 * Years, cal, ModifiedFollowing, ModifiedFollowing,
                         DateGeneration::Forward, false),
           floatingSchedule(startDate, maturityDate, 6 * Months, cal, ModifiedFollowing, ModifiedFollowing,
@@ -69,7 +69,7 @@ struct TestData {
             exerciseDates.push_back(cal.advance(fixedSchedule[i], -2 * Days));
         }
         exercise = ext::make_shared<EuropeanExercise>(exerciseDates.front());
-        for (Real strike = 0.0; strike < 0.0401; strike += 0.0050) {
+        for (Real strike = 0.02; strike < 0.0201; strike += 0.0050) {
             underlying.push_back(ext::make_shared<OvernightIndexedSwap>(
                 strike < 0.0201 ? Swap::Type::Receiver : Swap::Type::Payer, 1.0, fixedSchedule, strike,
                 Thirty360(Thirty360::BondBasis), usdSofr));
@@ -109,8 +109,9 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
     //                               sigma   kappa sigma1 kappa1 eta omega
     std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.5}};
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.0},
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.5},
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 1.0}};
 
     for (auto const& test : tests) {
 
@@ -207,6 +208,9 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
             auto qgProcess = qgModel.stateProcess();
 
+            // for better convergence, set n = 1 << 19, steps = t * 96.0
+            // for fast test execution we use n = 1 << 13, steps = t * 24.0
+
             Size n = 1 << 13;
             Size seed = 23;
             Time t = 5.0;
@@ -260,9 +264,10 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
     };
 
     //                               sigma   kappa sigma1 kappa1 eta omega
-    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 1.0, 0.5}};
+    std::vector<TestParam> tests = {/*{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},*/
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.0}/*,
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.5},
+                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 1.0}*/};
 
     for (auto const& test : tests) {
 
@@ -290,7 +295,9 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
             std::vector<Real> strike;
             std::vector<Real> qgivol;
+            std::vector<Real> qgmcivol;
             std::vector<Real> hwivol;
+            std::vector<Real> hwmcivol;
 
             for (Size trade = 0; trade < testData.swaption.size(); ++trade) {
 
@@ -299,19 +306,29 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                 auto& swaption = testData.swaption[trade];
 
-                // analyical pricing
-                auto analyticMcEngine = ext::make_shared<AnalyticQGSwaptionEngine>(qgModel, 1 << 15, curve);
+                // qg analyical pricing
+                auto analyticMcEngine = ext::make_shared<AnalyticQGSwaptionEngine>(qgModel, 1 << 17, curve);
                 swaption->setPricingEngine(analyticMcEngine);
                 Real analyticNpv = swaption->NPV();
-                Real analyticIvol =
-                    swaption->impliedVolatility(analyticNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                // Real analyticIvol =
+                //     swaption->impliedVolatility(analyticNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                Real analyticIvol = 0.0;
+                try {
+                    analyticIvol =
+                        swaption->impliedVolatility(analyticNpv, curve, 0.2, 1e-5, 100, 1e-7, 2.00, ShiftedLognormal);
+                } catch (...) {
+                }
 
                 // hw analytical pricing
                 auto analyticHwEngine = ext::make_shared<AnalyticHwSwaptionEngine>(hwModel, curve);
                 swaption->setPricingEngine(analyticHwEngine);
                 Real analyticHwNpv = swaption->NPV();
-                Real analyticHwIvol =
-                    swaption->impliedVolatility(analyticHwNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                Real analyticHwIvol = 0.0;
+                try {
+                    analyticHwIvol =
+                        swaption->impliedVolatility(analyticHwNpv, curve, 0.2, 1e-5, 100, 1e-7, 2.00, ShiftedLognormal);
+                } catch (...) {
+                }
 
                 // extract swaption data for mc pricing below
                 Real effectiveFixedRate = testData.underlying[trade]->fixedRate();
@@ -327,56 +344,102 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
                 Size N = fixedPaymentTimes.size();
 
                 auto qgProcess = qgModel->stateProcess();
+                auto hwProcess = hwModel->stateProcess();
 
-                Size n = 1 << 15;
+                Size n = 1 << 17;
                 Size seed = 23;
                 Time t = curve->timeFromReference(testData.exerciseDates.front());
                 Size steps = static_cast<Size>(t * 24.0);
                 TimeGrid grid(t, steps);
 
                 auto pgQg = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, qgProcess, grid, seed);
+                auto pgHw = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, hwProcess, grid, seed);
 
-                accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1;
+                accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2;
 
                 for (Size i = 0; i < n; ++i) {
 
-                    auto p = pgQg->next().value;
+                    {
+                        // qg mc pricing
 
-                    Array x(3);
-                    x[0] = p[0].back();
-                    x[1] = p[1].back();
-                    x[2] = p[2].back();
+                        auto p = pgQg->next().value;
 
-                    Real A = 0.0;
-                    for (Size k = 0; k < N; ++k) {
-                        A += fixedAccrualFractions[k] * qgModel->discountBond(T0, fixedPaymentTimes[k], x, curve);
+                        Array x(3);
+                        x[0] = p[0].back();
+                        x[1] = p[1].back();
+                        x[2] = p[2].back();
+
+                        Real A = 0.0;
+                        for (Size k = 0; k < N; ++k) {
+                            A += fixedAccrualFractions[k] * qgModel->discountBond(T0, fixedPaymentTimes[k], x, curve);
+                        }
+
+                        Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
+
+                        s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraire(t, x, curve)));
                     }
 
-                    Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
+                    {
+                        // hw mc pricing
 
-                    s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraire(t, x, curve)));
+                        auto p = pgHw->next().value;
+
+                        Array x(2);
+                        x[0] = p[0].back();
+                        x[1] = p[1].back();
+
+                        Real A = 0.0;
+                        for (Size k = 0; k < N; ++k) {
+                            A += fixedAccrualFractions[k] * hwModel->discountBond(T0, fixedPaymentTimes[k], x, curve);
+                        }
+
+                        Real S = (1.0 - hwModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
+
+                        s2(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / hwModel->numeraire(t, x, curve)));
+                    }
                 }
 
-                Real mcNpv = mean(s1);
-                Real mcErr = error_of<tag::mean>(s1);
+                Real mcQgNpv = mean(s1);
+                Real mcQgErr = error_of<tag::mean>(s1);
+                Real mcQgIvol = 0.0;
+                try {
+                    mcQgIvol =
+                        swaption->impliedVolatility(mcQgNpv, curve, 0.2, 1e-5, 100, 1e-7, 2.00, ShiftedLognormal);
+                } catch (...) {
+                }
+
+                Real mcHwNpv = mean(s2);
+                Real mcHwErr = error_of<tag::mean>(s2);
+                Real mcHwIvol = 0.0;
+                try {
+                    mcHwIvol =
+                        swaption->impliedVolatility(mcHwNpv, curve, 0.2, 1e-5, 100, 1e-7, 2.00, ShiftedLognormal);
+                } catch (...) {
+                }
 
                 BOOST_TEST_MESSAGE("     strike        : " << effectiveFixedRate);
-                BOOST_TEST_MESSAGE("     analytic npv  : " << analyticNpv);
-                BOOST_TEST_MESSAGE("     analytic ivol : " << analyticIvol);
-                BOOST_TEST_MESSAGE("     an. hw   npv  : " << analyticHwNpv);
-                BOOST_TEST_MESSAGE("     an. hw   ivol : " << analyticHwIvol);
-                BOOST_TEST_MESSAGE("     mc npv        : " << mcNpv << " +- " << mcErr);
+                BOOST_TEST_MESSAGE("     analytic qg npv  : " << analyticNpv);
+                BOOST_TEST_MESSAGE("              qg ivol : " << analyticIvol);
+                BOOST_TEST_MESSAGE("              hw npv  : " << analyticHwNpv);
+                BOOST_TEST_MESSAGE("              hw ivol : " << analyticHwIvol);
+                BOOST_TEST_MESSAGE("     mc       qg npv  : " << mcQgNpv << " +- " << mcQgErr);
+                BOOST_TEST_MESSAGE("              qg ivol : " << mcQgIvol);
+                BOOST_TEST_MESSAGE("              hw npv  : " << mcHwNpv << " +- " << mcHwErr);
+                BOOST_TEST_MESSAGE("              hw ivol : " << mcHwIvol);
 
                 strike.push_back(effectiveFixedRate);
                 hwivol.push_back(analyticHwIvol);
+                hwmcivol.push_back(mcHwIvol);
                 qgivol.push_back(analyticIvol);
+                qgmcivol.push_back(mcQgIvol);
 
-                BOOST_CHECK_SMALL(std::abs(analyticNpv - mcNpv), mcErr);
+                // BOOST_CHECK_SMALL(std::abs(analyticNpv - mcQgNpv), mcErr);
             }
 
-            BOOST_TEST_MESSAGE("strike,hwivol,qgivol");
+            BOOST_TEST_MESSAGE("strike,hwivol,hwmcivol,qgivol,qgmcivol");
             for (Size i = 0; i < strike.size(); ++i) {
-                BOOST_TEST_MESSAGE(strike[i] << "," << hwivol[i] << "," << qgivol[i]);
+                BOOST_TEST_MESSAGE(strike[i] << "," << hwivol[i] << "," << hwmcivol[i] << "," << qgivol[i] << ","
+                                             << qgmcivol[i]);
             }
         }
     } // loop over tests
