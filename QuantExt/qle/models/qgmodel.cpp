@@ -287,16 +287,14 @@ void QGModel::extendFunctions(const Real T) const {
                     }
                     sum += Sigma(a, a) * y[index(a, i)] * y[index(a, j)];
                 }
-                result[k] = -2.0 * (kappa[i] + kappa[j]) * y[k] + 2.0 * sum - gamma(i, j);
+                result[k] = -(kappa[i] + kappa[j]) * y[k] + 2.0 * sum - gamma(i, j);
             }
 
             for (Size i = 0; i < parametrization_->n() + 1; ++i) {
                 Real sum = 0.0;
                 for (Size a = 0; a < parametrization_->n() + 1; ++a) {
                     for (Size b = 0; b < a; ++b) {
-                        sum +=
-                            2.0 * Sigma(a, b) *
-                            (y[numberOf2dIndices_ + a] * y[index(b, i)] + y[numberOf2dIndices_ + b] * y[index(a, i)]);
+                        sum += 4.0 * Sigma(a, b) * y[numberOf2dIndices_ + a] * y[index(b, i)];
                     }
                     sum += 2.0 * Sigma(a, a) * y[numberOf2dIndices_ + a] * y[index(a, i)];
                 }
