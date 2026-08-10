@@ -218,7 +218,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
 
     // 6.5 MC integration of swaption payoff over density 1.37
 
-    QuantLib::SobolRsg rsg(n + 1, 42, SobolRsg::DirectionIntegers::JoeKuoD7);
+    QuantLib::SobolRsg rsg(n + 2, 42, SobolRsg::DirectionIntegers::JoeKuoD7);
 
     InverseCumulativeNormal icn;
 
@@ -237,7 +237,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
 
         // determine the component i = 0, ..., N - 1 of mixed Gaussian to draw from
 
-        Size i = std::min<Size>(N - 1, std::distance(aw.begin(), std::lower_bound(aw.begin(), aw.end(), rv[n])));
+        Size i = std::min<Size>(N - 1, std::distance(aw.begin(), std::lower_bound(aw.begin(), aw.end(), rv[n + 1])));
 
         // draw a sample from the ith Gaussian with mean, variance = mT[i], nuT[i]
 
