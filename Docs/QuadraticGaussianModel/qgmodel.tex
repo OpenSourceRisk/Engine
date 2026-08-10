@@ -276,7 +276,7 @@ We now derive the drift of the measure change from bank account to $T$ forward. 
 and from that and the Girsanov theorem
 
 \begin{equation}
-dW^T(t) = dW(t) + \sigma(t)(2C(t,T)x(t) + B(t,T)) dt
+dW^T(t) = dW(t) - \sigma(t)(2C(t,T)x(t) + B(t,T)) dt
 \end{equation}
 
 (which compares to 12.70 in \cite{Andersen_Piterbarg_2010}). The state process in the $T$ forward measure evolves as follows:
@@ -288,15 +288,15 @@ dx(t) = (m^T(t) - k^T(t) x(t)) dt + \sigma(t)^T dW^T(t)
 with
 
 \begin{eqnarray}
-k^T(t) &=& 2\sigma(t)^T\sigma(t)C(t,T) + \kappa \\
-m^T(t) &=& -\sigma(t)^T\sigma(t)B(t,T)
+k^T(t) &=& -2\sigma(t)^T\sigma(t)C(t,T) + \kappa \\
+m^T(t) &=& \sigma(t)^T\sigma(t)B(t,T)
 \end{eqnarray}
 
 which compares to proposition 12.3.3 in \cite{Andersen_Piterbarg_2010}. The conditional expectation of $x(s)$ given
 $x(t)=x$ under the $T-$ forward measure, cf. \cite{Andersen_Piterbarg_2010}, 12.3.4, becomes
 
 \begin{equation}
-m^T(t,s,x)   = J_{k^T}(s)J_{k^T}(t)^{-1}x - J_{k^T}(s)\int_t^s J_{k^T}(u)^{-1}\sigma(u)^T\sigma(u)B(u,T)du \\
+m^T(t,s,x)   = J_{k^T}(s)J_{k^T}(t)^{-1}x + J_{k^T}(s)\int_t^s J_{k^T}(u)^{-1}\sigma(u)^T\sigma(u)B(u,T)du \\
 \end{equation}
 
 and the conditional variance
