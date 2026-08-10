@@ -174,7 +174,8 @@ P(t,T,x) = e^{ x^T C(t,T) x + B(t,T)^T x + A(t,T)}
 \end{equation}
 
 with unknown functions $C: \mathbb{R}^2 \rightarrow \mathbb{R}^{n+1,n+1}$,
-$B: \mathbb{R}^2 \rightarrow \mathbb{R}^{n+1}$, $A:\mathbb{R}^2 \rightarrow \mathbb{R}$.
+$B: \mathbb{R}^2 \rightarrow \mathbb{R}^{n+1}$, $A:\mathbb{R}^2 \rightarrow \mathbb{R}$. Note that $C(t,T)$ can always
+be chosen as a symmetric matrix, which we assume from here on out.
 
 The partial derivatives of $P = P(t,T,x)$ are calculated as follows. The time derivative is
 
@@ -198,11 +199,11 @@ Inserting \ref{partialP_t}, \ref{partialP_x}, \ref{partialP_xx} and \ref{shortra
   the coefficients of $x_ix_j$, $x_i$ and $1$, we get an ODE system:
 
 \begin{eqnarray}\label{ricatti1}
-\frac{\partial}{\partial t} C_{i,j} - 2 (\kappa_i + \kappa_j) C_{i,j} + 2 \sum_{a,b=1}^{n+1} \Sigma_{a,b} C_{a,i} C_{b,j}         &=& \gamma_{i,j}(t)  \\
+\frac{\partial}{\partial t} C_{i,j} - (\kappa_i + \kappa_j) C_{i,j} + 2 \sum_{a,b=1}^{n+1} \Sigma_{a,b} C_{a,i} C_{b,j}       &=& \gamma_{i,j}(t)  \\
 \label{ricatti2}
-\frac{\partial}{\partial t} B_i - \kappa_i B_i + \sum_{a,b=1}^{n+1} \Sigma_{a,b} (B_a C_{b,i} + B_b C_{a,i})                     &=& 1_{i\leq n} \\
+\frac{\partial}{\partial t} B_i - \kappa_i B_i + 2 \sum_{a,b=1}^{n+1} \Sigma_{a,b} B_a C_{b,i}                                &=& 1_{i\leq n} \\
 \label{ricatti3}
-\frac{\partial}{\partial t} A   + \sum_{a,b=1}^{n+1} \Sigma_{a,b} (C_{a,b}+ \frac{1}{2} B_aB_b)                                 &=& a(t)
+\frac{\partial}{\partial t} A   + \sum_{a,b=1}^{n+1} \Sigma_{a,b} (C_{a,b}+ \frac{1}{2} B_aB_b)                               &=& a(t)
 \end{eqnarray}
 
 for $i,j = 1, \ldots, n+1$. The initial condition for the ODE at $t=T$ is $C(T,T) = B(T,T) = A(T,T) = 0$.
