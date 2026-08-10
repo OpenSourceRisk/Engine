@@ -818,13 +818,7 @@ public:
                const vector<double>& caps = vector<double>(), const vector<string>& capDates = vector<string>(),
                const vector<double>& floors = vector<double>(), const vector<string>& floorDates = vector<string>(),
                const vector<double>& gearings = vector<double>(), const vector<string>& gearingDates = vector<string>(),
-               bool nakedOption = false)
-        : LegAdditionalData(LegType::CMB), genericBond_(genericBond), hasCreditRisk_(hasCreditRisk),
-          fixingDays_(fixingDays), isInArrears_(isInArrears), spreads_(spreads), spreadDates_(spreadDates), caps_(caps),
-          capDates_(capDates), floors_(floors), floorDates_(floorDates), gearings_(gearings),
-          gearingDates_(gearingDates), nakedOption_(nakedOption) {
-        // indices_.insert(swapIndex_);
-    }
+               bool nakedOption = false);
 
     //! \name Inspectors
     //@{
@@ -1346,7 +1340,8 @@ Leg buildNotionalLeg(const LegData& data, const Leg& leg, RequiredFixings& requi
 void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, const std::string& longIndexStr,
                             const std::string& roundingTypeStr, const std::string& roundingPrecisionStr,
                             const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                            const bool useOriginalIndexCurve, const Size accrualDays = Null<Size>());
+                            const bool useOriginalIndexCurve, const Size accrualDays = Null<Size>(),
+                            const Size fixingDays = Null<Size>());
 
 } // namespace data
 } // namespace ore

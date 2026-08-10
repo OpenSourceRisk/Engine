@@ -150,6 +150,14 @@ Integer parseInteger(const string& s) {
     }
 }
 
+Natural parseNatural(const string& s) {
+    try {
+        return boost::lexical_cast<Natural>(s.c_str());
+    } catch (std::exception& ex) {
+        QL_FAIL("Failed to parseNatural(\"" << s << "\") " << ex.what());
+    }
+}
+
 bool parseBool(const string& s) {
     static map<string, bool> b = {{"Y", true},      {"YES", true},    {"TRUE", true},   {"True", true},
                                   {"true", true},   {"1", true},      {"N", false},     {"NO", false},

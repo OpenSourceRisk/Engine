@@ -128,7 +128,7 @@ public:
 
     //! \name Observer interface
     //@{
-    void update() override { notifyObservers(); }
+    void update() override { LazyObject::update(); }
     //@}
 
     //! \name Visitability

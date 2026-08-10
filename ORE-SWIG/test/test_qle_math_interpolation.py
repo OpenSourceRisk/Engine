@@ -111,6 +111,31 @@ class TestCubicFlatInterpolation(unittest.TestCase):
         self.assertAlmostEqual(interp(3.0), 9.0, places=5)
 
 
+class TestLogMixedLinearHermiteInterpolation(unittest.TestCase):
+    """Test the LogMixedLinearHermite Python helper factory."""
+
+    def test_log_mixed_linear_hermite_construction(self):
+        """Construct LogMixedLinearHermite and verify log-linear/log-Hermite behaviour."""
+        x = DoubleVector([1.0, 2.0, 3.0, 4.0, 5.0])
+        y = DoubleVector([1.0, 2.0, 3.0, 2.0, 4.0])
+
+        cutoff = 2
+        factory = LogMixedLinearHermite(cutoff)
+        interp = factory.interpolate_from_vectors(x, y)
+        self.assertIsNotNone(interp)
+        interp.enableExtrapolation()
+
+        # Verify values at nodes
+        for xi, yi in zip(x, y):
+            self.assertAlmostEqual(interp(xi), yi, places=5)
+
+        # Below the cutoff, the curve must match a plain log-linear interpolation.
+        log_linear = LogLinearFlat().interpolate_from_vectors(x, y)
+        log_linear.enableExtrapolation()
+        for xi in [1.25, 1.5, 1.75]:
+            self.assertAlmostEqual(interp(xi), log_linear(xi), places=5)
+
+
 class TestConstantInterpolation(unittest.TestCase):
     """Test ConstantInterpolation class."""
 

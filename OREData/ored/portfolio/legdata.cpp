@@ -618,6 +618,19 @@ void CMSLegData::fromXML(XMLNode* node) {
         nakedOption_ = false;
 }
 
+CMBLegData::CMBLegData(const string& genericBond, bool hasCreditRisk, Size fixingDays, bool isInArrears,
+                       const vector<double>& spreads, const vector<string>& spreadDates, const vector<double>& caps,
+                       const vector<string>& capDates, const vector<double>& floors, const vector<string>& floorDates,
+                       const vector<double>& gearings, const vector<string>& gearingDates, bool nakedOption)
+    : LegAdditionalData(LegType::CMB), genericBond_(genericBond), hasCreditRisk_(hasCreditRisk),
+      fixingDays_(fixingDays), isInArrears_(isInArrears), spreads_(spreads), spreadDates_(spreadDates), caps_(caps),
+      capDates_(capDates), floors_(floors), floorDates_(floorDates), gearings_(gearings), gearingDates_(gearingDates),
+      nakedOption_(nakedOption) {
+    if (!genericBond_.empty())
+        indices_.insert("BOND-" + getSecurityFamilyAndSuffix(genericBond_).first);
+}
+
+
 XMLNode* CMBLegData::toXML(XMLDocument& doc) const {
     XMLNode* node = doc.allocNode(legNodeName());
     XMLUtils::addChild(doc, node, "Index", genericBond_);
@@ -636,7 +649,8 @@ XMLNode* CMBLegData::toXML(XMLDocument& doc) const {
 void CMBLegData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, legNodeName());
     genericBond_ = XMLUtils::getChildValue(node, "Index", true);
-    //indices_.insert(swapIndex_);
+    if (!genericBond_.empty())
+        indices_.insert("BOND-" + getSecurityFamilyAndSuffix(genericBond_).first);
     // These are all optional
     spreads_ = XMLUtils::getChildrenValuesWithAttributes<Real>(node, "Spreads", "Spread", "startDate", spreadDates_,
                                                                &parseReal);
@@ -1346,7 +1360,7 @@ Leg makeZCFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplace
 void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, const std::string& longIndexStr,
                             const std::string& roundingTypeStr, const std::string& roundingPrecisionStr,
                             const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                            const bool useOriginalIndexCurve, const Size accrualDays) {
+                            const bool useOriginalIndexCurve, const Size accrualDays, const Size fixingDays) {
     if (shortIndexStr.empty() && longIndexStr.empty()) {
         return;
     }
@@ -1368,6 +1382,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
         iborCpn = QuantLib::ext::dynamic_pointer_cast<IborCoupon>(*c);
     }
     QL_REQUIRE(iborCpn, "applyStubInterpolation(): unable to unpack coupon to ibor coupon");
+    Size fDays = fixingDays == Null<Size>() ? iborCpn->fixingDays() : fixingDays;
     // ... replace it with an interpolated Ibor Coupon ...
     QuantLib::ext::shared_ptr<IborIndex> idx1, idx2;
     if (!shortIndexStr.empty())
@@ -1384,7 +1399,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
         // actually no interpolation, only one index is given effectively, so we can use an Ibor Coupon
         tmp = QuantLib::ext::make_shared<IborCoupon>(
             iborCpn->date(), iborCpn->nominal(), iborCpn->accrualStartDate(), iborCpn->accrualEndDate(),
-            iborCpn->fixingDays(),
+            fDays,
             useOriginalIndexCurve ? idx1->clone(iborCpn->iborIndex()->forwardingTermStructure()) : idx1,
             iborCpn->gearing(), iborCpn->spread(), iborCpn->referencePeriodStart(), iborCpn->referencePeriodEnd(),
             iborCpn->dayCounter(), iborCpn->isInArrears(), iborCpn->exCouponDate());
@@ -1402,7 +1417,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
             useOriginalIndexCurve ? iborCpn->iborIndex()->forwardingTermStructure() : Handle<YieldTermStructure>());
         tmp = QuantLib::ext::make_shared<InterpolatedIborCoupon>(
             iborCpn->date(), iborCpn->nominal(), iborCpn->accrualStartDate(), iborCpn->accrualEndDate(),
-            iborCpn->fixingDays(), interpolatedIndex, iborCpn->gearing(), iborCpn->spread(),
+            fDays, interpolatedIndex, iborCpn->gearing(), iborCpn->spread(),
             iborCpn->referencePeriodStart(), iborCpn->referencePeriodEnd(), iborCpn->dayCounter(),
             iborCpn->isInArrears(), iborCpn->exCouponDate(), iborCpn->iborIndex());
         DLOG("created InterpolatedIborIndex for accrual period "
@@ -1562,7 +1577,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
             // front / back stub interpolation
             applyStubInterpolation(leg.begin(), floatData->frontStubShortIndex(), floatData->frontStubLongIndex(),
                                    floatData->frontStubRoundingType(), floatData->frontStubRoundingPrecision(), engineFactory,
-                                   floatData->stubUseOriginalCurve());
+                                   floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
             if (leg.size() == 1
                 && !floatData->frontStubShortIndex().empty() && !floatData->frontStubLongIndex().empty()
                 && !floatData->backStubShortIndex().empty() && !floatData->backStubLongIndex().empty()) {
@@ -1571,7 +1586,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
             } else {
                 applyStubInterpolation(leg.end() - 1, floatData->backStubShortIndex(), floatData->backStubLongIndex(),
                                        floatData->backStubRoundingType(), floatData->backStubRoundingPrecision(), engineFactory,
-                                       floatData->stubUseOriginalCurve());
+                                       floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
             }
             return leg;
         }
@@ -1680,7 +1695,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
     // front / back stub interpolation
     applyStubInterpolation(tmpLeg.begin(), floatData->frontStubShortIndex(), floatData->frontStubLongIndex(),
                            floatData->frontStubRoundingType(), floatData->frontStubRoundingPrecision(), engineFactory,
-                           floatData->stubUseOriginalCurve());
+                           floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
     if (tmpLeg.size() == 1
         && !floatData->frontStubShortIndex().empty() && !floatData->frontStubLongIndex().empty()
         && !floatData->backStubShortIndex().empty() && !floatData->backStubLongIndex().empty()) {
@@ -1689,7 +1704,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
     } else {
         applyStubInterpolation(tmpLeg.end() - 1, floatData->backStubShortIndex(), floatData->backStubLongIndex(),
                                floatData->backStubRoundingType(), floatData->backStubRoundingPrecision(), engineFactory,
-                               floatData->stubUseOriginalCurve());
+                               floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
     }
 
     // return the leg
@@ -2623,14 +2638,7 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
     std::string bondIndexName = cmbData->genericBond();
     // Expected bondIndexName structure with at least two tokens, separated by "-", of the form FAMILY-TERM or
     // FAMILY-MUN, for example: US-CMT-5Y, US-TIPS-10Y, UK-GILT-5Y, DE-BUND-10Y
-    std::vector<string> tokens;
-    split(tokens, bondIndexName, boost::is_any_of("-"));
-    QL_REQUIRE(tokens.size() >= 2,
-               "Generic Bond Index with at least two tokens separated by - expected, found " << bondIndexName);
-    std::string securityFamily = tokens[0];
-    for (Size i = 1; i < tokens.size() - 1; ++i)
-        securityFamily = securityFamily + "-" + tokens[i];
-    string underlyingTerm = tokens.back();
+    auto [securityFamily, underlyingTerm] = getSecurityFamilyAndSuffix(bondIndexName);
     Period underlyingPeriod = parsePeriod(underlyingTerm);
     LOG("Generic bond id " << bondIndexName << " has family " << securityFamily << " and term " << underlyingPeriod);
 
