@@ -104,10 +104,8 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
 
     // Add cross-currency curves if settlement currency is not base currency
     if (!settlementCcy.empty() && settlementCcy != ccy) {
-        // TODO; review how to fetch the correct curve
         curves.settlementDiscountCurve_ = market_->discountCurve(
             settlementCcy.code(), configuration(MarketContext::pricing));
-        curves.fxForwardCurve_ = market_->fxIndex(settlementCcy.code() + ccy.code(), configuration(MarketContext::pricing));
         DLOG("Non-Deliverable Forward Bond quotes in " << ccy.code() << " but settling in " << settlementCcy.code())
 
     }

@@ -104,7 +104,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond1) { // test if bond and forwardbond comp co
     Real strikePrice = 103.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, true, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                                  compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -180,7 +180,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond2) { // same testcase as above, but differen
     Real strikePrice = 98.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, true, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                                  compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -256,7 +256,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond3) { // now true forward bond, but coupon pa
     Real strikePrice = 98.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, false, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                                  compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -337,7 +337,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond4) { // now true forward bond, one coupon be
     Real strikePrice = 98.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, false, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                                  compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -440,7 +440,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond5) { // now true forward bond, one coupon be
     Real strikePrice = 98.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, false, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                                  compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -524,7 +524,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond6) { // now true forward bond, but coupon pa
     Real strikePrice = 98.0;
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond_sh(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, false, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, true));
+                              compensationPayment, compensationPaymentDate, true, Currency()));
 
     auto conversionFactor = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
 
@@ -537,7 +537,7 @@ BOOST_AUTO_TEST_CASE(testForwardBond6) { // now true forward bond, but coupon pa
     Real fwdBondNPV = fwdBond_sh->NPV(); // save result of long computation.
     QuantLib::ext::shared_ptr<QuantExt::ForwardBond> fwdBond(
         new QuantExt::ForwardBond(bond, strikePrice, fwdMaturityDate, fwdMaturityDate, true, false, settlementDirty,
-                                  compensationPayment, compensationPaymentDate, false));
+                                  compensationPayment, compensationPaymentDate, false, Currency()));
 
     fwdBond->setPricingEngine(fwdBondEngine);
 

@@ -79,7 +79,6 @@ protected:
 
         // Handle cross-currency settlement
         Handle<YieldTermStructure> settlementDiscountCurve_;
-        Handle<QuantExt::FxIndex> fxForwardCurve_;
 
     };
 
@@ -106,8 +105,7 @@ protected:
                                 incomeCurveId, dirty, cf, settlementCcy);
 
         return QuantLib::ext::make_shared<QuantExt::DiscountingForwardBondEngine>(curves.discountCurve_, curves.dpts_,
-                                                                                  curves.conversionFactor_, curves.settlementDiscountCurve_,
-                                                                                  curves.fxForwardCurve_);
+                                                                                  curves.conversionFactor_, curves.settlementDiscountCurve_);
     }
 };
 

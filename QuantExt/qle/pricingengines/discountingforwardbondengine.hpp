@@ -50,8 +50,7 @@ public:
     DiscountingForwardBondEngine(const Handle<YieldTermStructure>& discountCurve,
                                  const Handle<DefaultProbabilityTermStructure>& creditCurve,
                                  const Handle<Quote>& conversionFactor,
-                                 const Handle<YieldTermStructure>& settlementDiscountCurve = Handle<YieldTermStructure>(),
-                                 const Handle<FxIndex>& fxIndexCurve = Handle<FxIndex>());
+                                 const Handle<YieldTermStructure>& settlementDiscountCurve = Handle<YieldTermStructure>());
 
     void calculate() const override;
 
@@ -68,7 +67,6 @@ private:
     Handle<DefaultProbabilityTermStructure> creditCurve_;
     Handle<Quote> conversionFactor_;
     Handle<YieldTermStructure> settlementDiscountCurve_;
-    Handle<FxIndex> fxIndexCurve_;
 };
 } // namespace QuantExt
 
