@@ -100,38 +100,38 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
     const auto& curve = testData.yts;
 
     struct TestParam {
-        double sigma;
-        double kappa;
+        Matrix sigma;
+        Array kappa;
         double sigma1;
         double kappa1;
         double eta;
         double omega;
     };
 
-    //                               sigma   kappa sigma1 kappa1 eta omega
-    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.5},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 1.0}};
+    //                               sigma        kappa  sigma1 kappa1 eta omega
+    std::vector<TestParam> tests = {
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 0.0, 0.0},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 0.0},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 0.5},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 1.0},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 0.0, 0.0},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 0.0},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 0.5},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 1.0}
+    };
 
     for (auto const& test : tests) {
 
-        Matrix sigma{{test.sigma}};
-        Array kappa{test.kappa};
-        Real sigma1{test.sigma1};
-        Real kappa1{test.kappa1};
-        Real eta{test.eta};
-        Real omega{test.omega};
-
-        auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, sigma1, kappa1,
-                                                                     eta, omega);
+        auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, test.sigma, test.kappa, test.sigma1, test.kappa1,
+                                                                     test.eta, test.omega);
         QGModel qgModel(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler, true, 0.04, 1e-6);
 
         constexpr double tol = 1E-4;
         constexpr double tol2 = 1E-32;
 
-        BOOST_TEST_MESSAGE("   sigma = " << sigma(0, 0) << ", kappa = " << kappa[0] << ", sigma1 = " << sigma1
-                                         << ", kappa1 = " << kappa1 << ", eta = " << eta << ", omega = " << omega);
+        BOOST_TEST_MESSAGE("   sigma = " << test.sigma << "   kappa = " << test.kappa << ", sigma1 = " << test.sigma1
+                                         << ", kappa1 = " << test.kappa1 << ", eta = " << test.eta
+                                         << ", omega = " << test.omega);
 
         {
             BOOST_TEST_MESSAGE("   compare P(0,T) market versus model...");
@@ -140,14 +140,15 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
             Real T1 = 10.0;
             Real ht = 0.001;
             while (T < T1 + tol) {
-                BOOST_CHECK_CLOSE(curve->discount(T), qgModel.discountBond(0, T, Array(2, 0.0)), tol);
+                BOOST_CHECK_CLOSE(curve->discount(T),
+                                  qgModel.discountBond(0, T, Array(qgModel.n() + qgModel.n_aux(), 0.0)), tol);
                 T += ht;
             }
         }
 
         {
 
-            if (eta == 0.0) {
+            if (test.eta == 0.0) {
 
                 BOOST_TEST_MESSAGE("   check that C and B[1] is zero for eta = 0...");
 
@@ -223,14 +224,15 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
 
             accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2, s3, s4;
 
+            Array x(qgModel.n() + qgModel.n_aux());
+
             for (Size i = 0; i < n; ++i) {
 
                 auto p = pgQg->next().value;
 
-                Array x(3);
-                x[0] = p[0].back();
-                x[1] = p[1].back();
-                x[2] = p[2].back();
+                for (Size k = 0; k < x.size(); ++k) {
+                    x[k] = p[k].back();
+                }
 
                 s1(qgModel.discountBond(t, T, x) / qgModel.numeraire(t, x));
                 s2(1.0 / qgModel.numeraire(t, x));
