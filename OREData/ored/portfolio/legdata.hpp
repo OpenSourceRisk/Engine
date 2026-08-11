@@ -287,7 +287,7 @@ public:
     bool stubUseOriginalCurve() const { return stubUseOriginalCurve_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
     const string& roundingPrecision() const { return roundingPrecision_; }
-    ScheduleData rateComputationSchedule() const { return rateComputationSchedule_; }
+    const ScheduleData& rateComputationSchedule() const { return rateComputationSchedule_; }
     //@}
 
     //! \name Modifiers

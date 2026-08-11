@@ -162,6 +162,16 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
         outPmtCal, outPmtConv, outPmtLag, outPmtDates, pmtLagDaysUnused, false);
 }
 
+Period getRateComputationPeriod(const ScheduleData& sd) {
+    // Try to get the rate computation period based on the schedule tenor
+    if (!sd.rules().empty() && !sd.rules().front().tenor().empty())
+        return parsePeriod(sd.rules().front().tenor());
+    else if (!sd.dates().empty() && !sd.dates().front().tenor().empty())
+        return parsePeriod(sd.dates().front().tenor());
+    else
+        return 0 * Days;
+}
+
 } // namespace
 
 bool lessThan(const string& s1, const string& s2) { return s1 < s2; }
@@ -1770,13 +1780,6 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
     populatePaymentData(data, schedule, paymentSchedule, openEndDateReplacement,
         paymentCalendar, paymentConvention, paymentLag, paymentDates, paymentLagDays);
 
-    // try to set the rate computation period based on the schedule tenor
-    Period rateComputationPeriod = 0 * Days;
-    if (!tmp.rules().empty() && !tmp.rules().front().tenor().empty())
-        rateComputationPeriod = parsePeriod(tmp.rules().front().tenor());
-    else if (!tmp.dates().empty() && !tmp.dates().front().tenor().empty())
-        rateComputationPeriod = parsePeriod(tmp.dates().front().tenor());
-
     vector<double> notionals = buildScheduledVectorNormalised(data.notionals(), data.notionalDates(), schedule, 0.0);
     vector<double> spreads =
         buildScheduledVectorNormalised(floatData->spreads(), floatData->spreadDates(), schedule, 0.0);
@@ -1790,6 +1793,11 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
 
     applyAmortization(notionals, data, schedule, false);
 
+    if (!rateComputationSchedule.empty() && floatData->lastRecentPeriod()) {
+        WLOG("makeOISLeg: a non-empty rate computation schedule and a last recent period has been provided."
+            " The rate computation schedule will be used and last recent period will be ignored.");
+    }
+
     if (floatData->isAveraged()) {
 
         QuantLib::ext::shared_ptr<QuantExt::AverageONIndexedCouponPricer> couponPricer =
@@ -1801,7 +1809,7 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 engineFactory->builder("CapFlooredAverageONIndexedCouponLeg"));
             QL_REQUIRE(builder, "No builder found for CapFlooredAverageONIndexedCouponLeg");
             cfCouponPricer = QuantLib::ext::dynamic_pointer_cast<CapFlooredAverageONIndexedCouponPricer>(
-                builder->engine(IndexNameTranslator::instance().oreName(index->name()), rateComputationPeriod));
+                builder->engine(IndexNameTranslator::instance().oreName(index->name()), getRateComputationPeriod(tmp)));
             QL_REQUIRE(cfCouponPricer, "internal error, could not cast to CapFlooredAverageONIndexedCouponPricer");
             if (productModelEngines)
                 productModelEngines->insert(
@@ -1853,7 +1861,7 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 engineFactory->builder("CapFlooredOvernightIndexedCouponLeg"));
             QL_REQUIRE(builder, "No builder found for CapFlooredOvernightIndexedCouponLeg");
             cfCouponPricer = QuantLib::ext::dynamic_pointer_cast<QuantExt::CappedFlooredOvernightIndexedCouponPricer>(
-                builder->engine(IndexNameTranslator::instance().oreName(index->name()), rateComputationPeriod));
+                builder->engine(IndexNameTranslator::instance().oreName(index->name()), getRateComputationPeriod(tmp)));
             QL_REQUIRE(cfCouponPricer, "internal error, could not cast to CapFlooredAverageONIndexedCouponPricer");
             if (productModelEngines)
                 productModelEngines->insert(
