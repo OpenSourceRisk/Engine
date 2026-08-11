@@ -343,6 +343,10 @@ void FloatingLegData::fromXML(XMLNode* node) {
     if (XMLNode* obsShiftNode = XMLUtils::getChildNode(node, "ObservationShift"))
         observationShift_ = parseBool(XMLUtils::getNodeValue(obsShiftNode));
     roundingPrecision_ = XMLUtils::getChildValue(node, "RoundingPrecision", false);
+
+    if (auto tmp = XMLUtils::getChildNode(node, "RateComputationSchedule")) {
+        rateComputationSchedule_.fromXML(tmp);
+    }
 }
 
 XMLNode* FloatingLegData::toXML(XMLDocument& doc) const {
@@ -409,6 +413,13 @@ XMLNode* FloatingLegData::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ObservationShift", *observationShift_);
     if (!roundingPrecision_.empty())
         XMLUtils::addChild(doc, node, "RoundingPrecision", roundingPrecision_);
+
+    if (rateComputationSchedule_.hasData()) {
+        auto tmp = rateComputationSchedule_.toXML(doc);
+        XMLUtils::setNodeName(doc, tmp, "RateComputationSchedule");
+        XMLUtils::appendNode(node, tmp);
+    }
+
     return node;
 }
 
@@ -1719,13 +1730,12 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
     QuantLib::ext::shared_ptr<FloatingLegData> floatData = QuantLib::ext::dynamic_pointer_cast<FloatingLegData>(data.concreteLegData());
     QL_REQUIRE(floatData, "Wrong LegType, expected Floating, got " << data.legType());
 
-    auto tmp = data.schedule();
-
     /* For schedules with 1D tenor, this ensures that the index calendar supersedes the calendar provided
      in the trade XML and using "following" rolling conventions to avoid differing calendars and subsequent
      "degenerate schedule" errors in the building of the overnight coupon value date schedules.
      Generally, "1D" is an unusual tenor to use (and often just an error in the input data), but we want to
      make sure that this edge case works technically. */
+    ScheduleData tmp = data.schedule();
     for (auto& r : tmp.modifyRules()) {
         if (r.tenor() == "1D") {
             r.modifyCalendar() = to_string(index->fixingCalendar());
@@ -1736,11 +1746,13 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
 
     Schedule paymentSchedule;
     Schedule schedule;
+    Schedule rateComputationSchedule;
     ScheduleBuilder scheduleBuilder;
     scheduleBuilder.add(schedule, tmp);
     scheduleBuilder.add(paymentSchedule, data.paymentSchedule());
+    scheduleBuilder.add(rateComputationSchedule, floatData->rateComputationSchedule());
     scheduleBuilder.makeSchedules(openEndDateReplacement);
-    
+
     auto n = schedule.size();
     QL_REQUIRE(n >= 2, "Floating (OIS) leg must have 2 or more dates, found " << n << ".");
     DayCounter dc = parseDayCounter(data.dayCounter());
@@ -1826,7 +1838,8 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 .withTelescopicValueDates(floatData->telescopicValueDates())
                 .withPaymentDates(paymentDates)
                 .withObservationShift(floatData->observationShift() ? *floatData->observationShift() : true)
-                .withRounding(rounding);
+                .withRounding(rounding)
+                .withRateComputationSchedule(rateComputationSchedule);
         return leg;
 
     } else {
@@ -1876,7 +1889,8 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                       .withTelescopicValueDates(floatData->telescopicValueDates())
                       .withPaymentDates(paymentDates)
                       .withObservationShift(floatData->observationShift() ? *floatData->observationShift() : true)
-                      .withRounding(rounding);
+                      .withRounding(rounding)
+                      .withRateComputationSchedule(rateComputationSchedule);
 
         // If the overnight index is BRL CDI, we need a special coupon pricer
         QuantLib::ext::shared_ptr<BRLCdi> brlCdiIndex = QuantLib::ext::dynamic_pointer_cast<BRLCdi>(index);
