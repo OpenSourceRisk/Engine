@@ -570,6 +570,12 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
     }
     Size europeanOptionCounter = optionTimes.size() - 1;
 
+    /* contingent exercise fee pv, i.e. the exercise fee weighted by the probability that the exercise it
+       attaches to occurs, selected on the same comparison that drives the exercise decision */
+
+    bool generateExerciseFeeNpv = generateAdditionalResults_ && rebatedExercise != nullptr;
+    RandomVariable exerciseFeeNpv(solver_->gridSize(), 0.0);
+
     std::vector<RandomVariable> cache(cashflows.size());
 
     for (auto it = timeGrid.rbegin(); it != timeGrid.rend(); ++it) {
@@ -622,10 +628,13 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             auto rebateNpv =
                 getRebatePv(lgm, t_from, state, discountCurve_, rebatedExercise,
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
-            optionNpv = max(optionNpv, underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv);
+            auto exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv;
+            if (generateExerciseFeeNpv) {
+                exerciseFeeNpv = conditionalResult(exerciseValue > optionNpv, -rebateNpv, exerciseFeeNpv);
+            }
+            optionNpv = max(optionNpv, exerciseValue);
             if(generateAdditionalResults_) {
-                europeanOptionNpv[europeanOptionCounter--] =
-                    max(0.0, underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv);
+                europeanOptionNpv[europeanOptionCounter--] = max(0.0, exerciseValue);
             }
         }
 
@@ -637,6 +646,9 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             if (generateAdditionalResults_) {
                 for (auto& e : europeanOptionNpv)
                     e = solver_->rollback(e, t_from, t_to);
+            }
+            if (generateExerciseFeeNpv) {
+                exerciseFeeNpv = solver_->rollback(exerciseFeeNpv, t_from, t_to);
             }
             for (auto& c : cache) {
                 if (!c.initialised())
@@ -669,6 +681,7 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 d << QuantLib::io::iso_date(rebatedExercise->dates()[i]);
                 additionalResults_["exerciseFee_" + d.str()] = -rebatedExercise->rebate(i);
             }
+            additionalResults_["exerciseFeeNpv"] = exerciseFeeNpv.at(0);
         }
 
         Real maxEuropeanNpv = 0.0;

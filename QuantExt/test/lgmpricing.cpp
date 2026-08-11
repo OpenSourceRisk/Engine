@@ -26,6 +26,7 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/target.hpp>
 #include <ql/time/daycounters/actual360.hpp>
+#include <qle/instruments/rebatedexercise.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/mcmultilegoptionengine.hpp>
 #include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
@@ -610,6 +611,155 @@ BOOST_AUTO_TEST_CASE(testBermudanEnginesEdgeCase) {
     }
 }
 
+namespace {
+
+struct BermudanFeeResult {
+    Real npv;
+    std::map<std::string, QuantLib::ext::any> additionalResults;
+    std::vector<Date> feePaymentDates;
+    Handle<YieldTermStructure> yts;
+};
+
+// Prices a Bermudan receiver swaption with the Grid (FD) Lgm engine, optionally carrying a constant
+// exercise fee on every exercise date, and returns the engine's additional results.
+BermudanFeeResult priceBermudanWithFee(const Real lgmVol, const Real strike, const Real fee, const bool withFee) {
+
+    Calendar calendar = TARGET();
+    Date refDate(15, July, 2015);
+    Settings::instance().evaluationDate() = refDate;
+
+    Date startDate(15, July, 2017);
+    Date maturityDate = calendar.advance(refDate, 5, Years);
+
+    auto eurYts =
+        QuantLib::ext::make_shared<FlatForward>(refDate, 0.02, Actual365Fixed(), Compounded, Semiannual);
+    Handle<YieldTermStructure> eurYtsHandle(eurYts);
+
+    std::vector<Date> volstepdates = {Date(15, July, 2016), Date(15, July, 2017), Date(15, July, 2018),
+                                      Date(15, July, 2019), Date(15, July, 2020)};
+    Array volsteptimes_a(volstepdates.size());
+    for (Size i = 0; i < volstepdates.size(); ++i)
+        volsteptimes_a[i] = eurYts->timeFromReference(volstepdates[i]);
+    Array eurVols_a(volstepdates.size() + 1, lgmVol);
+    Array notimes_a(0), eurKappa_a(1, 0.0);
+
+    auto parametrization = QuantLib::ext::make_shared<IrLgm1fPiecewiseConstantParametrization>(
+        EURCurrency(), eurYtsHandle, volsteptimes_a, eurVols_a, notimes_a, eurKappa_a);
+    auto inte = QuantLib::ext::make_shared<SimpsonIntegral>(1.0E-8, 100);
+    auto lgm = Handle<LinearGaussMarkovModel>(QuantLib::ext::make_shared<LinearGaussMarkovModel>(
+        parametrization, QuantExt::HwModel::Measure::LGM, LinearGaussMarkovModel::Discretization::Euler, true,
+        inte));
+
+    Schedule schedule(startDate, maturityDate, Period(Semiannual), calendar, Unadjusted, Unadjusted,
+                      DateGeneration::Backward, false);
+    Leg fixedLeg = FixedRateLeg(schedule)
+                       .withNotionals(1.0)
+                       .withCouponRates(strike, Actual365Fixed())
+                       .withPaymentAdjustment(ModifiedFollowing)
+                       .withPaymentLag(2)
+                       .withPaymentCalendar(TARGET());
+    auto liborIndex = ext::make_shared<Euribor>(Period(6, Months), eurYtsHandle);
+    Leg floatLeg = QuantLib::IborLeg(schedule, liborIndex)
+                       .withNotionals(1.0)
+                       .withPaymentAdjustment(ModifiedFollowing)
+                       .withPaymentLag(2)
+                       .withPaymentCalendar(TARGET());
+
+    // receiver swap: pay float, receive fixed
+    std::vector<Leg> legs = {floatLeg, fixedLeg};
+    std::vector<bool> payer = {true, false};
+    std::vector<Currency> currency{EURCurrency(), EURCurrency()};
+
+    std::vector<Date> exDates{Date(10, July, 2017), Date(10, July, 2018), Date(10, July, 2019)};
+    QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<BermudanExercise>(exDates, false);
+
+    BermudanFeeResult result;
+    result.yts = eurYtsHandle;
+
+    if (withFee) {
+        // the engine takes a rebate, i.e. the negated fee
+        std::vector<std::vector<Real>> rebates(exDates.size(), std::vector<Real>{-fee});
+        auto rebatedExercise = QuantLib::ext::make_shared<QuantExt::RebatedExercise>(
+            *exercise, exDates, rebates, std::vector<Currency>{EURCurrency()}, Period(2, Days), TARGET(),
+            Following);
+        for (Size i = 0; i < exDates.size(); ++i)
+            result.feePaymentDates.push_back(rebatedExercise->rebatePaymentDate(i));
+        exercise = rebatedExercise;
+    }
+
+    auto instrument = ext::make_shared<MultiLegOption>(legs, payer, currency, exercise);
+    instrument->setPricingEngine(QuantLib::ext::make_shared<NumericLgmMultiLegOptionEngine>(
+        lgm, 50.0, QuantLib::FdmSchemeDesc::Douglas(), 64, 24, 1e-4, eurYtsHandle, 24, true));
+
+    result.npv = instrument->NPV();
+    result.additionalResults = instrument->additionalResults();
+    return result;
+}
+
+Real exerciseFeeNpv(const BermudanFeeResult& r) {
+    BOOST_REQUIRE(r.additionalResults.count("exerciseFeeNpv") == 1);
+    return QuantLib::ext::any_cast<Real>(r.additionalResults.at("exerciseFeeNpv"));
+}
+
+} // namespace
+
+BOOST_AUTO_TEST_CASE(testBermudanExerciseFeeNpv) {
+
+    // The Grid Bermudan engine publishes the contingent exercise fee pv, i.e. the exercise fee weighted
+    // by the probability that the exercise it attaches to occurs, discounted to today.
+
+    BOOST_TEST_MESSAGE("Testing Bermudan exercise fee npv ...");
+
+    const Real fee = 0.01;
+
+    // 1 a Bermudan that is certain to exercise at its first opportunity reports exactly that date's fee
+    //   discounted to its settlement date
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.20, fee, true);
+        Real expected = fee * r.yts->discount(r.feePaymentDates.front());
+        BOOST_CHECK_CLOSE(exerciseFeeNpv(r), expected, 0.01);
+    }
+
+    // 2 a Bermudan that is never worth exercising reports exactly zero
+
+    {
+        auto r = priceBermudanWithFee(0.0001, 0.0001, fee, true);
+        BOOST_CHECK_EQUAL(exerciseFeeNpv(r), 0.0);
+    }
+
+    // 3 the value never exceeds the largest single discounted fee, since it is a probability weighted
+    //   average of them
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.02, fee, true);
+        Real bound = 0.0;
+        for (auto const& d : r.feePaymentDates)
+            bound = std::max(bound, fee * r.yts->discount(d));
+        BOOST_TEST_MESSAGE("    exerciseFeeNpv: " << exerciseFeeNpv(r) << ", bound: " << bound);
+        BOOST_CHECK_GT(exerciseFeeNpv(r), 0.0);
+        BOOST_CHECK_LE(exerciseFeeNpv(r), bound);
+    }
+
+    // 4 for a small fee the reduction in the trade value caused by introducing the fee approaches the
+    //   reported value, since the shift of the exercise boundary is second order
+
+    {
+        const Real smallFee = 1.0E-4;
+        auto withFee = priceBermudanWithFee(0.02, 0.02, smallFee, true);
+        auto withoutFee = priceBermudanWithFee(0.02, 0.02, smallFee, false);
+        BOOST_TEST_MESSAGE("    npv without fee: " << withoutFee.npv << ", npv with fee: " << withFee.npv
+                                                   << ", exerciseFeeNpv: " << exerciseFeeNpv(withFee));
+        BOOST_CHECK_CLOSE(withoutFee.npv - withFee.npv, exerciseFeeNpv(withFee), 0.1);
+    }
+
+    // 5 a Bermudan without exercise fees publishes no exerciseFeeNpv at all
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.02, 0.0, false);
+        BOOST_CHECK(r.additionalResults.count("exerciseFeeNpv") == 0);
+    }
+}
 
 BOOST_AUTO_TEST_SUITE_END()
 

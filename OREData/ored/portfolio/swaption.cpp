@@ -475,6 +475,16 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     std::vector<QuantLib::Currency> ccys;
     for (auto const& c : underlying_->legCurrencies())
         ccys.push_back(parseCurrency(c));
+    if (auto rebatedExercise =
+            QuantLib::ext::dynamic_pointer_cast<QuantExt::RebatedExercise>(exerciseBuilder_->exercise())) {
+        auto const& feeCcys = rebatedExercise->rebateCurrencies();
+        if (feeCcys.size() != 1 || !(feeCcys.front().empty() || feeCcys.front() == parseCurrency(npvCurrency_))) {
+            WLOG("Swaption (id = " << id() << ") has exercise fee currencies that are not a single entry matching the "
+                                   << "trade currency " << npvCurrency_
+                                   << ". The Lgm engine reads the first fee currency only and performs no conversion, "
+                                   << "so the price and the reported exerciseFeeNpv carry this limitation.");
+        }
+    }
     auto swaption = QuantLib::ext::make_shared<QuantExt::MultiLegOption>(
         underlying_->legs(), underlying_->legPayers(), ccys, exerciseBuilder_->exercise(), settlementType_,
         settlementMethod_, exerciseBuilder_->settlementDates(), optionData_.midCouponExercise(),
