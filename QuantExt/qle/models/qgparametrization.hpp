@@ -54,9 +54,6 @@ public:
     /* h(t), 1.3, 1.4, this is an (n+1)-vector */
     virtual QuantLib::Array h(const QuantLib::Time t) const = 0;
 
-    /*! g(t) from 1.1, i.e. g(t) = sigma(t) H^{-1}(t), this is an (m+1) x (n+1) matrix with blocks m x n, 1 x 1 */
-    virtual QuantLib::Matrix g(const QuantLib::Time t) const;
-
     /*! gamma(t), this is an (n + 1) x (n + 1) matrix */
     virtual QuantLib::Matrix gamma(const QuantLib::Time t) const;
 
@@ -87,18 +84,6 @@ QGParametrization<TS>::QGParametrization(const QuantLib::Size n, const QuantLib:
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
 
 template <class TS> void QGParametrization<TS>::update() const { Parametrization::update(); }
-
-template <class TS> QuantLib::Matrix QGParametrization<TS>::g(const QuantLib::Time t) const {
-    Matrix res(m() + 1, n() + 1, 0.0);
-    Matrix sigma0 = sigma(t);
-    Array h0 = h(t);
-    for (QuantLib::Size i = 0; i < m() + 1; ++i) {
-        for (QuantLib::Size j = 0; j < n() + 1; ++j) {
-            res(i, j) = sigma0(i, j) / h0[j];
-        }
-    }
-    return res;
-}
 
 template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib::Time t) const {
     Matrix res(this->n_ + 1, this->n_ + 1);
