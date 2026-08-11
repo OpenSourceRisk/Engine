@@ -21,7 +21,6 @@
 
 %include ored_curveconfigurations.i
 
-%shared_ptr(ore::data::BootstrapConfig)
 %shared_ptr(ore::data::SecurityConfig)
 %shared_ptr(ore::data::CommodityVolatilityConfig)
 %shared_ptr(ore::data::InflationCapFloorVolatilityCurveConfig)
@@ -32,16 +31,6 @@
 
 namespace ore {
 namespace data {
-class BootstrapConfig : public ore::data::XMLSerializable {
-public:
-    BootstrapConfig(QuantLib::Real accuracy = 1.0e-12,
-                    QuantLib::Real globalAccuracy = QuantLib::Null<QuantLib::Real>(),
-                    bool dontThrow = false, QuantLib::Size maxAttempts = 5, QuantLib::Real maxFactor = 2.0,
-                    QuantLib::Real minFactor = 2.0, QuantLib::Size dontThrowSteps = 10, bool global = false,
-                    Real smoothnessLambda = 0.0);
-    void fromXML(ore::data::XMLNode* node) override;
-    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
-};
 
 class SecurityConfig : public ore::data::CurveConfig {
 public:
