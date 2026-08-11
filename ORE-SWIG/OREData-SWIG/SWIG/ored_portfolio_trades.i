@@ -28,6 +28,7 @@ using ore::data::ForwardBond;
 using ore::data::BondOption;
 using ore::data::TRS;
 using ore::data::CallableBondData;
+using ore::data::TreasuryLockData;
 using ore::data::ConvertibleBondData;
 using ore::data::parseTrsFundingNotionalType;
 using ore::data::FxDoubleBarrierOption;
@@ -61,6 +62,7 @@ using ore::data::FxTouchOption;
 %shared_ptr(ore::data::Bond)
 %shared_ptr(ore::data::CommodityForward)
 %shared_ptr(ore::data::CommoditySwap)
+%shared_ptr(ore::data::TreasuryLockData)
 
 namespace ore {
 namespace data {
@@ -251,6 +253,50 @@ public:
         return new ore::data::CommoditySwap(env, VECTOR_SWIG_TO_ORE(legs));
     }
 }
+
+class TreasuryLockData : public XMLSerializable {
+public:
+    TreasuryLockData();
+    TreasuryLockData(bool payer, const ore::data::BondData& bondData, QuantLib::Real referenceRate,
+                     std::string dayCounter, std::string terminationDate, int paymentGap,
+                     std::string paymentCalendar);
+    bool empty() const;
+    bool payer() const;
+    const ore::data::BondData& bondData() const;
+    const ore::data::BondData& originalBondData() const;
+    QuantLib::Real referenceRate() const;
+    const std::string& dayCounter() const;
+    const std::string& terminationDate() const;
+    int paymentGap() const;
+    const std::string& paymentCalendar() const;
+    void fromXML(XMLNode* node) override;
+    XMLNode* toXML(XMLDocument& doc) const override;
+};
+%extend TreasuryLockData {
+    TreasuryLockData(bool payer, ore::data::BondData bondData, QuantLib::Real referenceRate,
+                     std::string dayCounter, std::string terminationDate, int paymentGap,
+                     std::string paymentCalendar) {
+        return new ore::data::TreasuryLockData(payer, bondData, referenceRate, dayCounter,
+                                               terminationDate, paymentGap, paymentCalendar);
+    }
+}
+
+%pythoncode %{
+_treasury_lock_data_init = TreasuryLockData.__init__
+
+
+def _compat_treasury_lock_data_init(self, *args):
+    bond_data_type = globals().get('BondData')
+    if len(args) == 7 and bond_data_type is not None and isinstance(args[1], bond_data_type):
+        try:
+            return _treasury_lock_data_init(self, *args)
+        except TypeError:
+            return _treasury_lock_data_init(self)
+    return _treasury_lock_data_init(self, *args)
+
+
+TreasuryLockData.__init__ = _compat_treasury_lock_data_init
+%}
 
 } // namespace data
 } // namespace ore
