@@ -48,14 +48,22 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
     registerWith(parametrization_->termStructure());
 
     indexOffset_.resize(parametrization_->n() + 1);
-    std::iota(indexOffset_.begin(), indexOffset_.end(), 0);
+    {
+        Size counter = 0;
+        for (Size i = 0; i < indexOffset_.size(); ++i) {
+            indexOffset_[i] = counter;
+            counter += i + 1;
+        }
+    }
 
     numberOf2dIndices_ = (parametrization_->n() + 1) * (parametrization_->n() + 2) / 2;
     inverseIndices_.resize(numberOf2dIndices_);
-    Size counter = 0;
-    for (Size i = 0; i < parametrization_->n() + 1; ++i) {
-        for (Size j = 0; j <= i; ++j) {
-            inverseIndices_[counter++] = std::make_pair(i, j);
+    {
+        Size counter = 0;
+        for (Size i = 0; i < parametrization_->n() + 1; ++i) {
+            for (Size j = 0; j <= i; ++j) {
+                inverseIndices_[counter++] = std::make_pair(i, j);
+            }
         }
     }
 
@@ -256,8 +264,6 @@ void QGModel::extendFunctions(const Real T) const {
 
     // loop over newly added T > 0 and populate C, B, A, a
 
-    // std::cout << "RUNGE KUTTA eps = " << odeEps_ << ", h1 = " << odeH1_ << " odeHMin = " << odeHmin_ << std::endl;
-
     QuantLib::AdaptiveRungeKutta<Real> rungeKutta(odeEps_, odeH1_, odeHmin_);
 
     for (Size l = abcGrid_.size() - 1; l >= originalSize; --l) {
@@ -407,9 +413,7 @@ void QGModel::extendFunctions(const Real T) const {
     //     }
     // }
 
-
     // std::cout << "******************* extend function done." << std::endl;
-
 
 }
 
