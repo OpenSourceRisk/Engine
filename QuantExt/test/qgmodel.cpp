@@ -91,7 +91,7 @@ struct TestData {
 }; // TestData
 } // namespace
 
-BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
+BOOST_AUTO_TEST_CASE(testQqZeroBondPricingConstantParameters) {
 
     BOOST_TEST_MESSAGE("testing 1f QG zero bond pricing with constant parametrization...");
 
@@ -108,7 +108,7 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
         double omega;
     };
 
-    //                               sigma        kappa  sigma1 kappa1 eta omega
+    //  sigma        kappa  sigma1 kappa1 eta omega
     std::vector<TestParam> tests = {
         {{{0.0050}}, {0.03}, 0.0050, 0.01, 0.0, 0.0},
         {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 0.0},
@@ -249,7 +249,7 @@ BOOST_AUTO_TEST_CASE(test1fQqZeroBondPricingConstantParameters) {
     } // loop over tests
 }
 
-BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
+BOOST_AUTO_TEST_CASE(testQqSwaptionPricingConstantParameters) {
 
     BOOST_TEST_MESSAGE("testing 1f QG swaption pricing with constant parametrization...");
 
@@ -258,19 +258,25 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
     const auto& curve = testData.yts;
 
     struct TestParam {
-        double sigma;
-        double kappa;
+        Matrix sigma;
+        Array kappa;
         double sigma1;
         double kappa1;
         double eta;
         double omega;
     };
 
-    //                               sigma   kappa sigma1 kappa1 eta omega
-    std::vector<TestParam> tests = {{0.0050, 0.03, 0.0050, 0.01, 0.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.0},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 0.5},
-                                    {0.0050, 0.03, 0.0050, 0.01, 50.0, 1.0}};
+    //    sigma        kappa  sigma1 kappa1 eta omega
+    std::vector<TestParam> tests = {
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 0.0, 0.0},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 0.0},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 0.5},
+        {{{0.0050}}, {0.03}, 0.0050, 0.01, 50.0, 1.0},
+        {{{0.0050, 0.0000}, {0.0000, 0.0000}}, {0.03, 0.02}, 0.0050, 0.01, 0.0, 0.0},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 0.0},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 0.5},
+        {{{0.0030, 0.0020}, {0.0020, 0.0010}}, {0.03, 0.02}, 0.0050, 0.01, 50.0, 1.0}
+    };
 
     constexpr double tol = 1E-3;
 
@@ -281,16 +287,9 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
     for (auto const& test : tests) {
 
-        Matrix sigma{{test.sigma}};
-        Array kappa{test.kappa};
-        Real sigma1{test.sigma1};
-        Real kappa1{test.kappa1};
-        Real eta{test.eta};
-        Real omega{test.omega};
-
-        auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, sigma1, kappa1,
-                                                                     eta, omega);
-        auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa);
+        auto qgParam = ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, test.sigma, test.kappa, test.sigma1, test.kappa1,
+                                                                     test.eta, test.omega);
+        auto hwParam = ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, test.sigma, test.kappa);
 
         Handle<QGModel> qgModel(ext::make_shared<QGModel>(qgParam, IrModel::Measure::BA, QGModel::Discretization::Euler,
                                                           true, tStepSize, 1e-6));
@@ -298,8 +297,9 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
         Handle<HwModel> hwModel(
             ext::make_shared<HwModel>(hwParam, IrModel::Measure::BA, HwModel::Discretization::Euler, true));
 
-        BOOST_TEST_MESSAGE("   sigma = " << sigma(0, 0) << ", kappa = " << kappa[0] << ", sigma1 = " << sigma1
-                                         << ", kappa1 = " << kappa1 << ", eta = " << eta << ", omega = " << omega);
+        BOOST_TEST_MESSAGE("   sigma = " << test.sigma << "   kappa = " << test.kappa << ", sigma1 = " << test.sigma1
+                                         << ", kappa1 = " << test.kappa1 << ", eta = " << test.eta
+                                         << ", omega = " << test.omega);
 
         {
 
@@ -321,7 +321,7 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
                 swaption->setPricingEngine(analyticMcEngine);
                 Real analyticQgNpv = swaption->NPV();
                 Real analyticQgIvol =
-                    swaption->impliedVolatility(analyticQgNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                    swaption->impliedVolatility(analyticQgNpv, curve, 0.0050, 1e-5, 100, 1e-7, 0.02, Normal);
                 // Real analyticQgIvol = 0.0;
                 // try {
                 //     analyticQgIvol =
@@ -335,7 +335,7 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
                 swaption->setPricingEngine(analyticHwEngine);
                 Real analyticHwNpv = swaption->NPV();
                 Real analyticHwIvol =
-                    swaption->impliedVolatility(analyticHwNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                    swaption->impliedVolatility(analyticHwNpv, curve, 0.0050, 1e-5, 100, 1e-7, 0.02, Normal);
                 // Real analyticHwIvol = 0.0;
                 // try {
                 //     analyticHwIvol =
@@ -370,6 +370,8 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                 accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2;
 
+                Array x(qgModel->n() + qgModel->n_aux());
+
                 for (Size i = 0; i < n; ++i) {
 
                     {
@@ -377,10 +379,9 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                         auto p = pgQg->next().value;
 
-                        Array x(3);
-                        x[0] = p[0].back();
-                        x[1] = p[1].back();
-                        x[2] = p[2].back();
+                        for (Size k = 0; k < x.size(); ++k) {
+                            x[k] = p[k].back();
+                        }
 
                         Real A = 0.0;
                         for (Size k = 0; k < N; ++k) {
@@ -416,7 +417,7 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                 Real mcQgNpv = mean(s1);
                 Real mcQgErr = error_of<tag::mean>(s1);
-                Real mcQgIvol = swaption->impliedVolatility(mcQgNpv, curve, test.sigma, 1e-5, 100, 1e-7, 0.02, Normal);
+                Real mcQgIvol = swaption->impliedVolatility(mcQgNpv, curve, 0.0050, 1e-5, 100, 1e-7, 0.02, Normal);
                 // Real mcQgIvol = 0.0;
                 // try {
                 //     mcQgIvol =
@@ -455,7 +456,7 @@ BOOST_AUTO_TEST_CASE(test1fQqSwaptionPricingConstantParameters) {
 
                 // if eta is zero, check analytic qg vs analytic hw npv
 
-                if (QuantLib::close_enough(eta, 0.0)) {
+                if (QuantLib::close_enough(test.eta, 0.0)) {
                     BOOST_CHECK_SMALL(std::abs(analyticQgNpv - analyticHwNpv), tol);
                 }
             }
