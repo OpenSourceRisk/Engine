@@ -31,7 +31,7 @@
 
 namespace QuantExt {
 
-//! HW nF Parametrization with m driving Brownian motions
+//! QG nF Parametrization with m driving Brownian motions
 /*! \ingroup models
  */
 template <class TS> class QGParametrization : public Parametrization {
@@ -46,10 +46,10 @@ public:
     virtual QuantLib::Array kappa(const QuantLib::Time t) const = 0;
 
     /* eta, 1.9 */
-    virtual QuantLib::Real eta() const = 0;
+    virtual QuantLib::Real eta(const QuantLib::Time t) const = 0;
 
     /* omega, 1.9 */
-    virtual QuantLib::Real omega() const = 0;
+    virtual QuantLib::Real omega(const QuantLib::Time t) const = 0;
 
     /* h(t), 1.3, 1.4, this is an (n+1)-vector */
     virtual QuantLib::Array h(const QuantLib::Time t) const = 0;
@@ -63,7 +63,7 @@ public:
     /*! the underlying term structure */
     const QuantLib::Handle<TS> termStructure() const { return termStructure_; }
 
-    /*! we have 6 parameters sigma, kappa, eta, omega */
+    /*! we have 4 parameters sigma, kappa, eta, omega */
     QuantLib::Size numberOfParameters() const override { return 4; }
 
     QuantLib::Size n() const { return n_; }
@@ -104,9 +104,9 @@ template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib
     Matrix res(this->n_ + 1, this->n_ + 1);
     for (Size i = 0; i < this->n_; ++i)
         for (Size j = 0; j < this->n_; ++j)
-            res(i, j) = eta() * omega();
+            res(i, j) = eta(t) * omega(t);
     for (Size i = 0; i < this->n_; ++i)
-        res(i, this->n_) = res(this->n_, i) = 0.5 * eta() * std::sqrt(1.0 - omega() * omega());
+        res(i, this->n_) = res(this->n_, i) = 0.5 * eta(t) * std::sqrt(1.0 - omega(t) * omega(t));
     res(this->n_, this->n_) = 0.0;
     return res;
 }

@@ -41,8 +41,8 @@ public:
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
     QuantLib::Matrix sigma(const QuantLib::Time t) const override;
     QuantLib::Array kappa(const QuantLib::Time t) const override;
-    QuantLib::Real eta() const override;
-    QuantLib::Real omega() const override;
+    QuantLib::Real eta(const QuantLib::Time t) const override;
+    QuantLib::Real omega(const QuantLib::Time t) const override;
 
     QuantLib::Array h(const QuantLib::Time t) const override;
 
@@ -118,9 +118,13 @@ template <class TS> QuantLib::Array QGConstantParametrization<TS>::kappa(const Q
     return res;
 }
 
-template <class TS> QuantLib::Real QGConstantParametrization<TS>::eta() const { return eta_->params()[0]; }
+template <class TS> QuantLib::Real QGConstantParametrization<TS>::eta(const QuantLib::Time t) const {
+    return eta_->params()[0];
+}
 
-template <class TS> QuantLib::Real QGConstantParametrization<TS>::omega() const { return omega_->params()[0]; }
+template <class TS> QuantLib::Real QGConstantParametrization<TS>::omega(const QuantLib::Time t) const {
+    return omega_->params()[0];
+}
 
 template <class TS> QuantLib::Array QGConstantParametrization<TS>::h(const QuantLib::Time t) const {
     Array res(this->n_ + 1);
