@@ -385,6 +385,8 @@
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgmodel.hpp>
 #include <qle/models/qgparametrization.hpp>
+#include <qle/models/qgpiecewiseparametrization.hpp>
+#include <qle/models/qgpiecewisestatisticalparametrization.hpp>
 #include <qle/models/representativefxoption.hpp>
 #include <qle/models/representativeswaption.hpp>
 #include <qle/models/transitionmatrix.hpp>

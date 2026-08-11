@@ -22,9 +22,14 @@
 #include <boost/test/unit_test.hpp>
 
 #include <qle/methods/multipathgeneratorbase.hpp>
+#include <qle/models/hwconstantparametrization.hpp>
+#include <qle/models/hwmodel.hpp>
 #include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgmodel.hpp>
+#include <qle/models/qgpiecewiseparametrization.hpp>
+#include <qle/models/qgpiecewisestatisticalparametrization.hpp>
+#include <qle/pricingengines/analytichwswaptionengine.hpp>
 #include <qle/pricingengines/analyticqgswaptionengine.hpp>
 
 #include <ql/currencies/america.hpp>
@@ -40,10 +45,6 @@
 #include <boost/accumulators/statistics/error_of_mean.hpp>
 #include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
-
-#include <qle/models/hwconstantparametrization.hpp>
-#include <qle/models/hwmodel.hpp>
-#include <qle/pricingengines/analytichwswaptionengine.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;

@@ -75,8 +75,8 @@ QGConstantParametrization<TS>::QGConstantParametrization(const QuantLib::Currenc
                                                     << sigma.rows() << "x" << sigma.columns()
                                                     << ") not consistent with kappa (" << kappa.size() << ")");
 
-    for (Size i = 0; i < this->m_+1; ++i)
-        for (Size j = 0; j < this->n_+1; ++j)
+    for (Size i = 0; i < this->m_ + 1; ++i)
+        for (Size j = 0; j < this->n_ + 1; ++j)
             sigma_->setParam(sigmaIndex(i, j), i < this->m_ && j < this->n_ ? sigma(i, j) : 0.0);
 
     for (Size i = 0; i < kappa.size(); ++i)

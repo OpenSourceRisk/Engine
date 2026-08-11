@@ -872,6 +872,8 @@ models/pseudoparameter.hpp
 models/qgconstantparametrization.hpp
 models/qgmodel.hpp
 models/qgparametrization.hpp
+models/qgpiecewiseparametrization.hpp
+models/qgpiecewisestatisticalparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp
