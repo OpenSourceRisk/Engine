@@ -424,7 +424,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
                                                                << maturities.size() << ") mismatch.");
     }
 
-    // read som model parameters
+    // read some model parameters
 
     auto calibration = parseCalibrationType(builder->modelParameter("Calibration"));
     auto calibrationStrategy = parseCalibrationStrategy(builder->modelParameter("CalibrationStrategy"));
