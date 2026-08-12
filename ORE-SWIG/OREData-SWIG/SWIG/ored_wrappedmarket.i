@@ -150,7 +150,6 @@ struct FxEqCommVolCalibrationInfo {
 };
 
 struct IrVolCalibrationInfo {
-    /*
 	struct Grid {
 		std::string source;
 		std::vector<double> strikes;
@@ -160,7 +159,6 @@ struct IrVolCalibrationInfo {
 		std::vector<std::vector<std::vector<bool>>> gridCallSpreadArbitrage;
 		std::vector<std::vector<std::vector<bool>>> gridButterflyArbitrage;
 	};
-    */
 	std::string dayCounter;
 	std::string calendar;
 	bool isArbitrageFree;
@@ -178,7 +176,6 @@ struct IrVolCalibrationInfo {
 	std::vector<std::vector<std::vector<bool>>> strikeSpreadGridButterflyArbitrage;
 	std::vector<std::string> messages;
 	std::string calibrationStrikeSource;
-    /*
 	struct ParametricSmileInfo {
 		std::string modelVariant;
 		std::vector<double> expiryTimes;
@@ -193,7 +190,6 @@ struct IrVolCalibrationInfo {
 		QuantLib::Matrix isInterpolated;
 	};
 	QuantLib::ext::shared_ptr<ParametricSmileInfo> parametricSmileInfo;
-    */
 };
 
 struct CpiVolCalibrationInfo {
