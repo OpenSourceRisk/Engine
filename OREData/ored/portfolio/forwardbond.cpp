@@ -155,7 +155,7 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     bool knockOut = knockOut_.empty() ? !lockRate_.empty() : parseBool(knockOut_);
     Handle<FxIndex> fxIndex;
 
-    bool isNonDeliverable = currency != settlementCurrency;
+    bool isNonDeliverable = !settlementCurrency.empty() && currency != settlementCurrency;
     QL_REQUIRE(!isNonDeliverable || settlement_ != "Physical",
                "ForwardBond: Non-deliverable forwards must be cash settled");
     if (isNonDeliverable) {
@@ -271,7 +271,11 @@ XMLNode* ForwardBond::toXML(XMLDocument& doc) const {
     XMLNode* fwdSettlementNode = doc.allocNode("SettlementData");
     XMLNode* fwdCashSettlementNode = doc.allocNode("CashSettlementData");
     XMLUtils::appendNode(fwdBondNode, fwdSettlementNode);
-    XMLUtils::appendNode(fwdSettlementNode, fwdCashSettlementNode);
+
+    if (!settlementCurrency_.empty() || !fxIndex_.empty()) {
+        XMLUtils::appendNode(fwdSettlementNode, fwdCashSettlementNode);
+    }
+    
     XMLUtils::addChild(doc, fwdSettlementNode, "ForwardMaturityDate", fwdMaturityDate_);
     if (!fwdSettlementDate_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "ForwardSettlementDate", fwdSettlementDate_);
