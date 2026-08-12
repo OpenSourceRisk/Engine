@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2016-2022 Quaternion Risk Management Ltd
+ Copyright (C) 2016 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -34,10 +34,12 @@
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsmodel.hpp>
 #include <qle/models/fxbsparametrization.hpp>
+#include <qle/models/fxlvmodel.hpp>
 #include <qle/models/hwmodel.hpp>
 #include <qle/models/infdkparametrization.hpp>
 #include <qle/models/infjyparameterization.hpp>
 #include <qle/models/lgm.hpp>
+#include <qle/models/qgmodel.hpp>
 
 #include <qle/processes/crossassetstateprocess.hpp>
 
@@ -59,7 +61,7 @@ using namespace QuantLib;
 class CrossAssetModel : public LinkableCalibratedModel, public QuantLib::ext::enable_shared_from_this<CrossAssetModel> {
 public:
     enum class AssetType : Size { IR = 0, FX = 1, INF = 2, CR = 3, EQ = 4, COM = 5, CrState = 6 };
-    enum class ModelType { LGM1F, HW, BS, LV, DK, CIRPP, JY, GENERIC };
+    enum class ModelType { LGM1F, HW, QG, BS, LV, DK, CIRPP, JY, GENERIC };
     enum class Discretization { Euler, Exact, BestMarginalDiscretization };
 
     static constexpr Size numberOfAssetTypes = 7;
@@ -177,6 +179,10 @@ public:
     const QuantLib::ext::shared_ptr<HwModel> hw(const Size ccy) const;
     const QuantLib::ext::shared_ptr<IrHwParametrization> irhw(const Size ccy) const;
 
+    /*! QG components, ccy=0 refers to the domestic currency */
+    const QuantLib::ext::shared_ptr<QGModel> QG(const Size ccy) const;
+    const QuantLib::ext::shared_ptr<IrQGParametrization> irQG(const Size ccy) const;
+
     /*! LGM1F components, ccy=0 refers to the domestic currency */
     const QuantLib::ext::shared_ptr<LinearGaussMarkovModel> lgm(const Size ccy) const;
     const QuantLib::ext::shared_ptr<IrLgm1fParametrization> irlgm1f(const Size ccy) const;
@@ -209,6 +215,9 @@ public:
         so it corresponds to ccy+1 if you want to get the corresponding
         irmgl1f component */
     const QuantLib::ext::shared_ptr<FxBsParametrization> fxbs(const Size ccy) const;
+
+    /*! FXLV component */
+    const QuantLib::ext::shared_ptr<FxLvParametrization> fxlv(const Size ccy) const;
 
     /*! INF DK components */
     const QuantLib::ext::shared_ptr<InfDkParametrization> infdk(const Size i) const;
@@ -331,6 +340,14 @@ public:
         expiry times equal to step times in the parametrization
         and following the procedure in HwPiecewiseStatisticalParametrization */
     void calibrateIrHwVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+        const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
+
+    /*! calibrate irQG volatilities to a sequence of ir options with
+        expiry times equal to step times in the parametrization
+        and following the procedure in QGPiecewiseStatisticalParametrization */
+    void calibrateIrQGVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
         const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
         OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
         const std::vector<Real>& weights = std::vector<Real>());
@@ -596,6 +613,16 @@ inline const QuantLib::ext::shared_ptr<IrHwParametrization> CrossAssetModel::irh
     return hw(ccy)->parametrization();
 }
 
+inline const QuantLib::ext::shared_ptr<QGModel> CrossAssetModel::QG(const Size ccy) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<QGModel>(irModels_[idx(CrossAssetModel::AssetType::IR, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not IR-QG");
+    return tmp;
+}
+
+inline const QuantLib::ext::shared_ptr<IrQGParametrization> CrossAssetModel::irQG(const Size ccy) const {
+    return QG(ccy)->parametrization();
+}
+
 inline const QuantLib::ext::shared_ptr<LinearGaussMarkovModel> CrossAssetModel::lgm(const Size ccy) const {
     auto tmp = QuantLib::ext::dynamic_pointer_cast<LinearGaussMarkovModel>(irModels_[idx(CrossAssetModel::AssetType::IR, ccy)]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not IR-LGM1F");
@@ -693,6 +720,13 @@ inline const QuantLib::ext::shared_ptr<FxBsParametrization> CrossAssetModel::fxb
     QuantLib::ext::shared_ptr<FxBsParametrization> tmp =
         QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-BS");
+    return tmp;
+}
+
+inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxlv(const Size ccy) const {
+    QuantLib::ext::shared_ptr<FxLvParametrization> tmp =
+        QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-LV");
     return tmp;
 }
 
