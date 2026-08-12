@@ -133,15 +133,15 @@ Size QGModel::m() const { return parametrization_->m() + 1; }
 Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size QGModel::m_aux() const { return 0; }
 
-// void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
-//     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
-//     const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
-//     for (Size i = 0; i < helpers.size(); ++i) {
-//         std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
-//         calibrate(h, method, endCriteria, constraint, weights, MoveVolatilityRaw(i));
-//     }
-//     update();
-// }
+void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+    const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+    const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MoveVolatilityRaw(i));
+    }
+    update();
+}
 
 ext::shared_ptr<IrModel> QGModel::clone() const {
     // do not flatten parametrization_

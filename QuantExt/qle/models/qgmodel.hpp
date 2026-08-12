@@ -83,19 +83,19 @@ public:
     /*! calibrate volatilities to a sequence of ir options with
         expiry times equal to step times in the parametrization
         and following the procedure in HwPiecewiseStatisticalParametrization */
-    // void calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
-    //     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
-    //     const EndCriteria& endCriteria, const Constraint& constraint = {}, const std::vector<Real>& weights = {});
+    void calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = {}, const std::vector<Real>& weights = {});
 
     /*! calibration constraints, these can be used directly, or
         through the customized calibrate methods above */
-    // std::vector<bool> MoveVolatilityRaw(const Size i) {
-    //     QL_REQUIRE(i < parametrization_->parameter(0)->size(),
-    //                "volatility index (" << i << ") out of range 0..." << parametrization_->parameter(0)->size() - 1);
-    //     std::vector<bool> res(parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size(), true);
-    //     res[i] = false;
-    //     return res;
-    // }
+    std::vector<bool> MoveVolatilityRaw(const Size i) {
+        QL_REQUIRE(i < parametrization_->parameter(0)->size(),
+                   "volatility index (" << i << ") out of range 0..." << parametrization_->parameter(0)->size() - 1);
+        std::vector<bool> res(parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size(), true);
+        res[i] = false;
+        return res;
+    }
 
     //! set info on how the model was calibrated
     void setCalibrationInfo(const QGCalibrationInfo& calibrationInfo) { calibrationInfo_ = calibrationInfo; }
