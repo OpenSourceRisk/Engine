@@ -616,7 +616,7 @@ BOOST_AUTO_TEST_CASE(testBermudanEnginesEdgeCase) {
 namespace {
 
 struct BermudanFeeResult {
-    Real npv;
+    Real npv = 0.0;
     std::map<std::string, QuantLib::ext::any> additionalResults;
     std::vector<Date> feePaymentDates;
     std::vector<Date> exerciseDates;
