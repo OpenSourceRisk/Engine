@@ -500,7 +500,10 @@ Leg _AverageONLeg(
     const ext::optional<Period>& lastRecentPeriod = ext::nullopt,
     const Calendar& lastRecentPeriodCalendar = Calendar(),
     const std::vector<Date>& paymentDates = {},
-    bool observationShift = true)
+    bool observationShift = true,
+    bool staleDatesCheck = true,
+    const ext::optional<Rounding>& rounding = ext::nullopt,
+    Schedule rateComputationSchedule = Schedule())
 {
     return QuantExt::AverageONLeg(schedule, index)
         .withNotionals(nominals)
@@ -523,7 +526,10 @@ Leg _AverageONLeg(
         .withLastRecentPeriod(lastRecentPeriod)
         .withLastRecentPeriodCalendar(lastRecentPeriodCalendar)
         .withPaymentDates(paymentDates)
-        .withObservationShift(observationShift);
+        .withObservationShift(observationShift)
+        .withStaleDatesCheck(staleDatesCheck)
+        .withRounding(rounding)
+        .withRateComputationSchedule(std::move(rateComputationSchedule));
 }
 %}
 
@@ -554,7 +560,10 @@ Leg _AverageONLeg(
     const ext::optional<Period>& lastRecentPeriod = ext::nullopt,
     const Calendar& lastRecentPeriodCalendar = Calendar(),
     const std::vector<Date>& paymentDates = {},
-    bool observationShift = true);
+    bool observationShift = true,
+    bool staleDatesCheck = true,
+    const ext::optional<Rounding>& rounding = ext::nullopt,
+    Schedule rateComputationSchedule = Schedule());
 
 // QuantExt::OvernightLeg
 %{
@@ -581,7 +590,10 @@ Leg _QLEOvernightLeg(
     const ext::optional<Period>& lastRecentPeriod = ext::nullopt,
     const Calendar& lastRecentPeriodCalendar = Calendar(),
     bool observationShift = true,
-    const std::vector<Date>& paymentDates = {})
+    const std::vector<Date>& paymentDates = {},
+    bool staleDatesCheck = true,
+    const ext::optional<Rounding>& rounding = ext::nullopt,
+    Schedule rateComputationSchedule = Schedule())
 {
     return QuantExt::OvernightLeg(schedule, index)
         .withNotionals(nominals)
@@ -604,7 +616,10 @@ Leg _QLEOvernightLeg(
         .withLastRecentPeriod(lastRecentPeriod)
         .withLastRecentPeriodCalendar(lastRecentPeriodCalendar)
         .withPaymentDates(paymentDates)
-        .withObservationShift(observationShift);
+        .withObservationShift(observationShift)
+        .withStaleDatesCheck(staleDatesCheck)
+        .withRounding(rounding)
+        .withRateComputationSchedule(std::move(rateComputationSchedule));
 }
 %}
 
@@ -635,6 +650,9 @@ Leg _QLEOvernightLeg(
     const ext::optional<Period>& lastRecentPeriod = ext::nullopt,
     const Calendar& lastRecentPeriodCalendar = Calendar(),
     bool observationShift = true,
-    const std::vector<Date>& paymentDates = {});
+    const std::vector<Date>& paymentDates = {},
+    bool staleDatesCheck = true,
+    const ext::optional<Rounding>& rounding = ext::nullopt,
+    Schedule rateComputationSchedule = Schedule());
 
 #endif

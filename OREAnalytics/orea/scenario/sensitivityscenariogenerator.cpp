@@ -2381,6 +2381,42 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
 
         // Generate one scenario per fixing-calendar bucket
         for (const auto& members : buckets) {
+            if (data.fixingCalendar && fixingDates[members.front()] <= asof) {
+                bool settled = fixingDates[members.front()] < asof;
+                if (!settled) {
+                    try {
+                        auto s = simMarket_.lock();
+                        QL_REQUIRE(s, "could not lock simulation market");
+                        auto commodityIndex = s->commodityIndex(name);
+                        QL_REQUIRE(!commodityIndex.empty() && commodityIndex.currentLink(),
+                                   "commodity index is empty");
+                        settled = commodityIndex->hasHistoricalFixing(fixingDates[members.front()]);
+                        DLOG("Commodity fixing-calendar bucket settlement check for commodity '"
+                             << name << "': resolved index '" << commodityIndex->name() << "', fixing date "
+                             << io::iso_date(fixingDates[members.front()]) << ", hasHistoricalFixing "
+                             << (settled ? "true" : "false"));
+                    } catch (const std::exception& e) {
+                        if (unresolvedCommodityIndexWarnings_.insert(name).second) {
+                            WLOG("Could not resolve commodity index for commodity '"
+                                 << name << "' while checking fixing-calendar bucket settlement: " << e.what()
+                                 << "; treating it as having no stored fixing");
+                        }
+                    }
+                }
+
+                if (settled) {
+                    if (settledCommodityBuckets_.insert({name, fixingDates[members.front()]}).second) {
+                        ostringstream droppedTenors;
+                        for (Size k = 0; k < members.size(); ++k)
+                            droppedTenors << (k > 0 ? ", " : "") << data.shiftTenors[members[k]];
+                        WLOG("Discarding settled commodity fixing-calendar bucket for commodity '"
+                             << name << "' with fixing date " << fixingDates[members.front()]
+                             << "; dropped tenors: " << droppedTenors.str());
+                    }
+                    continue;
+                }
+            }
+
             Size fixingTenorIndex = members.front();
             if (data.fixingCalendar) {
                 fixingTenorIndex = Null<Size>();
