@@ -576,6 +576,16 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
     bool generateExerciseFeeNpv = generateAdditionalResults_ && rebatedExercise != nullptr;
     RandomVariable exerciseFeeNpv(solver_->gridSize(), 0.0);
 
+    /* the same quantity broken down by the exercise date the fee attaches to, so that the parts sum to the
+       scalar above. An American exercise is priced on a synthetic lattice with no named date per step, so
+       the breakdown is produced for Bermudan and European exercises only. */
+
+    bool generateExerciseFeeNpvByDate = generateExerciseFeeNpv && exercise_->type() != Exercise::American;
+    std::vector<RandomVariable> exerciseFeeNpvByDate;
+    if (generateExerciseFeeNpvByDate) {
+        exerciseFeeNpvByDate.resize(optionTimes.size(), RandomVariable(solver_->gridSize(), 0.0));
+    }
+
     std::vector<RandomVariable> cache(cashflows.size());
 
     for (auto it = timeGrid.rbegin(); it != timeGrid.rend(); ++it) {
@@ -630,7 +640,13 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
             auto exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv;
             if (generateExerciseFeeNpv) {
-                exerciseFeeNpv = conditionalResult(exerciseValue > optionNpv, -rebateNpv, exerciseFeeNpv);
+                auto exerciseNow = exerciseValue > optionNpv;
+                exerciseFeeNpv = conditionalResult(exerciseNow, -rebateNpv, exerciseFeeNpv);
+                if (generateExerciseFeeNpvByDate) {
+                    for (Size i = europeanOptionCounter + 1; i < exerciseFeeNpvByDate.size(); ++i)
+                        exerciseFeeNpvByDate[i] = applyInverseFilter(exerciseFeeNpvByDate[i], exerciseNow);
+                    exerciseFeeNpvByDate[europeanOptionCounter] = applyFilter(-rebateNpv, exerciseNow);
+                }
             }
             optionNpv = max(optionNpv, exerciseValue);
             if(generateAdditionalResults_) {
@@ -649,6 +665,8 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             }
             if (generateExerciseFeeNpv) {
                 exerciseFeeNpv = solver_->rollback(exerciseFeeNpv, t_from, t_to);
+                for (auto& e : exerciseFeeNpvByDate)
+                    e = solver_->rollback(e, t_from, t_to);
             }
             for (auto& c : cache) {
                 if (!c.initialised())
@@ -682,6 +700,19 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 additionalResults_["exerciseFee_" + d.str()] = -rebatedExercise->rebate(i);
             }
             additionalResults_["exerciseFeeNpv"] = exerciseFeeNpv.at(0);
+            if (generateExerciseFeeNpvByDate) {
+                for (Size i = 0; i < rebatedExercise->dates().size(); ++i) {
+                    std::ostringstream d;
+                    d << QuantLib::io::iso_date(rebatedExercise->dates()[i]);
+                    additionalResults_["exerciseFeeNpv_" + d.str()] = 0.0;
+                }
+                Size i = 0;
+                for (auto const& t : optionTimes) {
+                    std::ostringstream d;
+                    d << QuantLib::io::iso_date(optionDates.at(t));
+                    additionalResults_["exerciseFeeNpv_" + d.str()] = exerciseFeeNpvByDate[i++].at(0);
+                }
+            }
         }
 
         Real maxEuropeanNpv = 0.0;

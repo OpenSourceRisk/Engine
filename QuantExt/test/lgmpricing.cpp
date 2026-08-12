@@ -31,6 +31,8 @@
 #include <qle/pricingengines/mcmultilegoptionengine.hpp>
 #include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
 
+#include <numeric>
+
 using namespace QuantExt;
 
 BOOST_FIXTURE_TEST_SUITE(QuantExtTestSuite, qle::test::TopLevelFixture)
@@ -617,6 +619,7 @@ struct BermudanFeeResult {
     Real npv;
     std::map<std::string, QuantLib::ext::any> additionalResults;
     std::vector<Date> feePaymentDates;
+    std::vector<Date> exerciseDates;
     Handle<YieldTermStructure> yts;
 };
 
@@ -675,6 +678,7 @@ BermudanFeeResult priceBermudanWithFee(const Real lgmVol, const Real strike, con
 
     BermudanFeeResult result;
     result.yts = eurYtsHandle;
+    result.exerciseDates = exDates;
 
     if (withFee) {
         // the engine takes a rebate, i.e. the negated fee
@@ -699,6 +703,22 @@ BermudanFeeResult priceBermudanWithFee(const Real lgmVol, const Real strike, con
 Real exerciseFeeNpv(const BermudanFeeResult& r) {
     BOOST_REQUIRE(r.additionalResults.count("exerciseFeeNpv") == 1);
     return QuantLib::ext::any_cast<Real>(r.additionalResults.at("exerciseFeeNpv"));
+}
+
+std::string exerciseFeeNpvKey(const Date& d) {
+    std::ostringstream s;
+    s << "exerciseFeeNpv_" << QuantLib::io::iso_date(d);
+    return s.str();
+}
+
+// the contingent fee pv attributed to each exercise date, in exercise date order
+std::vector<Real> exerciseFeeNpvByDate(const BermudanFeeResult& r) {
+    std::vector<Real> values;
+    for (auto const& d : r.exerciseDates) {
+        BOOST_REQUIRE(r.additionalResults.count(exerciseFeeNpvKey(d)) == 1);
+        values.push_back(QuantLib::ext::any_cast<Real>(r.additionalResults.at(exerciseFeeNpvKey(d))));
+    }
+    return values;
 }
 
 } // namespace
@@ -758,6 +778,69 @@ BOOST_AUTO_TEST_CASE(testBermudanExerciseFeeNpv) {
     {
         auto r = priceBermudanWithFee(0.02, 0.02, 0.0, false);
         BOOST_CHECK(r.additionalResults.count("exerciseFeeNpv") == 0);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testBermudanExerciseFeeNpvByDate) {
+
+    // The contingent exercise fee pv is also published broken down by the exercise date the fee attaches
+    // to, as exerciseFeeNpv_<ISO date>. Each is the fee weighted by the probability that the first
+    // exercise taken is the one on that date, discounted to today, so the parts sum to the scalar.
+
+    BOOST_TEST_MESSAGE("Testing Bermudan exercise fee npv by exercise date ...");
+
+    const Real fee = 0.01;
+
+    // 1 the parts sum to the scalar. This is what fails if an exercise at an earlier date does not clear
+    //   the value already attributed to a later one, which would count the same state's fee twice.
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.02, fee, true);
+        auto byDate = exerciseFeeNpvByDate(r);
+        Real sum = std::accumulate(byDate.begin(), byDate.end(), 0.0);
+        BOOST_TEST_MESSAGE("    sum by date: " << sum << ", scalar: " << exerciseFeeNpv(r));
+        BOOST_CHECK_CLOSE(sum, exerciseFeeNpv(r), 1.0E-8);
+    }
+
+    // 2 a Bermudan certain to exercise at its first opportunity attributes everything to that date and
+    //   next to nothing to every later one. It is not exactly nothing: a handful of extreme states on the
+    //   finite difference grid still prefer to wait even this deep in the money.
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.20, fee, true);
+        auto byDate = exerciseFeeNpvByDate(r);
+        BOOST_CHECK_CLOSE(byDate.front(), fee * r.yts->discount(r.feePaymentDates.front()), 0.01);
+        for (Size i = 1; i < byDate.size(); ++i)
+            BOOST_CHECK_SMALL(byDate[i], 1.0E-8);
+    }
+
+    // 3 a Bermudan that is never worth exercising attributes exactly zero to every date
+
+    {
+        auto r = priceBermudanWithFee(0.0001, 0.0001, fee, true);
+        for (auto const v : exerciseFeeNpvByDate(r))
+            BOOST_CHECK_EQUAL(v, 0.0);
+    }
+
+    // 4 each date's value lies between zero and that date's own fee discounted to today, since it is that
+    //   fee weighted by a probability. A value that has picked up another date's fee breaks this.
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.02, fee, true);
+        auto byDate = exerciseFeeNpvByDate(r);
+        BOOST_REQUIRE_EQUAL(byDate.size(), r.feePaymentDates.size());
+        for (Size i = 0; i < byDate.size(); ++i) {
+            BOOST_CHECK_GE(byDate[i], 0.0);
+            BOOST_CHECK_LE(byDate[i], fee * r.yts->discount(r.feePaymentDates[i]));
+        }
+    }
+
+    // 5 a Bermudan without exercise fees publishes no per date values at all
+
+    {
+        auto r = priceBermudanWithFee(0.02, 0.02, 0.0, false);
+        for (auto const& d : r.exerciseDates)
+            BOOST_CHECK(r.additionalResults.count(exerciseFeeNpvKey(d)) == 0);
     }
 }
 
