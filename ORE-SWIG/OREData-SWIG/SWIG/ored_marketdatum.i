@@ -121,8 +121,19 @@ using ore::data::BondFutureOptionQuote;
 namespace ore {
 namespace data {
 
-class BaseStrike;
-class Expiry;
+class BaseStrike {
+public:
+    virtual ~BaseStrike() {}
+    virtual void fromString(const std::string& strStrike) = 0;
+    virtual std::string toString() const = 0;
+};
+
+class Expiry {
+public:
+    virtual ~Expiry() {}
+    virtual void fromString(const std::string& strExpiry) = 0;
+    virtual std::string toString() const = 0;
+};
 
 ext::shared_ptr<ore::data::MarketDatum> parseMarketDatum(const Date&, const std::string&, const Real&);
 

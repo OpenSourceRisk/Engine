@@ -342,7 +342,7 @@ public:
     class ReturnData : public XMLSerializable {
     public:
         ReturnData();
-        ReturnData(const bool payer, const std::string& currency, const ScheduleData& scheduleData,
+        ReturnData(const bool payer, const std::string& currency, const ore::data::ScheduleData& scheduleData,
                    const std::string& observationLag, const std::string& observationConvention,
                    const std::string& observationCalendar, const std::string& paymentLag,
                    const std::string& paymentConvention, const std::string& paymentCalendar,
@@ -354,7 +354,7 @@ public:
                    QuantLib::ext::optional<QuantExt::DateDeltaAnchor> paymentLagAnchor = QuantLib::ext::nullopt);
         bool payer() const;
         const std::string& currency() const;
-        const ScheduleData& scheduleData() const;
+        const ore::data::ScheduleData& scheduleData() const;
         void fromXML(XMLNode* node) override;
         XMLNode* toXML(XMLDocument& doc) const override;
     };
@@ -447,7 +447,7 @@ public:
     public:
         explicit CallabilityData(const std::string& nodeName);
         bool initialised() const;
-        const ScheduleData& dates() const;
+        const ore::data::ScheduleData& dates() const;
         const std::vector<std::string>& styles() const;
         const std::vector<std::string>& styleDates() const;
         const std::vector<double>& prices() const;
@@ -554,7 +554,6 @@ public:
 
         explicit CallabilityData(const std::string& nodeName);
         bool initialised() const;
-        const ScheduleData& dates() const;
         const std::vector<std::string>& styles() const;
         const std::vector<std::string>& styleDates() const;
         const std::vector<double>& prices() const;
@@ -570,6 +569,7 @@ public:
         const std::vector<std::string>& nOfMTriggers() const;
         const std::vector<std::string>& nOfMTriggerDates() const;
         const MakeWholeData& makeWholeData() const;
+        const ore::data::ScheduleData& dates() const;
         void fromXML(XMLNode* node) override;
         XMLNode* toXML(XMLDocument& doc) const override;
     };
@@ -615,7 +615,7 @@ public:
         public:
             ConversionResetData();
             bool initialised() const;
-            const ScheduleData& dates() const;
+            const ore::data::ScheduleData& dates() const;
             const std::vector<std::string>& references() const;
             const std::vector<std::string>& referenceDates() const;
             const std::vector<double>& thresholds() const;
@@ -654,7 +654,7 @@ public:
 
         ConversionData();
         bool initialised() const;
-        const ScheduleData& dates() const;
+        const ore::data::ScheduleData& dates() const;
         const std::vector<std::string>& styles() const;
         const std::vector<std::string>& styleDates() const;
         const std::vector<double>& conversionRatios() const;
@@ -662,7 +662,7 @@ public:
         const ContingentConversionData& contingentConversionData() const;
         const MandatoryConversionData& mandatoryConversionData() const;
         const ConversionResetData& conversionResetData() const;
-        const EquityUnderlying equityUnderlying() const;
+        const ore::data::EquityUnderlying equityUnderlying() const;
         const std::string fxIndex() const;
         const ExchangeableData& exchangeableData() const;
         const FixedAmountConversionData& fixedAmountConversionData() const;
@@ -674,7 +674,7 @@ public:
     public:
         DividendProtectionData();
         bool initialised() const;
-        const ScheduleData& dates() const;
+        const ore::data::ScheduleData& dates() const;
         const std::vector<std::string>& adjustmentStyles() const;
         const std::vector<std::string>& adjustmentStyleDates() const;
         const std::vector<std::string>& dividendTypes() const;

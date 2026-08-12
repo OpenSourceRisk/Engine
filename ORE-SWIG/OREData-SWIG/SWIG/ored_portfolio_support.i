@@ -70,7 +70,6 @@ using ore::data::StructuredTradeErrorMessage;
 using ore::data::StructuredTradeWarningMessage;
 %}
 
-%template(NettingSetDetailsVector) std::vector<ore::data::NettingSetDetails>;
 %template(TradeActionVector) std::vector<ext::shared_ptr<ore::data::TradeAction>>;
 %template(BondUnderlyingVector) std::vector<ext::shared_ptr<ore::data::BondUnderlying>>;
 %template(CommodityUnderlyingVector) std::vector<ext::shared_ptr<ore::data::CommodityUnderlying>>;
@@ -126,6 +125,8 @@ using ore::data::StructuredTradeWarningMessage;
 %shared_ptr(ore::data::StructuredConfigurationWarningMessage)
 %shared_ptr(ore::data::StructuredTradeErrorMessage)
 %shared_ptr(ore::data::StructuredTradeWarningMessage)
+
+%template(NettingSetDetailsVector) std::vector<ore::data::NettingSetDetails>;
 
 namespace ore {
 namespace data {
