@@ -752,6 +752,12 @@ multipliers $1$ and $-2$, respectively.
 For intraday power use cases, CurveAlgebra can also be used to map an intraday power curve key to the underlying
 commodity curve key, e.g. for consolidated sensitivity reporting.
 
+For yield curves, a base curve is applied at the time being requested on the target curve, so that a shift of a base
+curve pillar lying strictly between two target curve pillars is reflected in the target curve. This requires spreaded
+term structures to be enabled in the scenario sim market. When spreaded term structures are disabled, the target curve
+has no reference curve to divide by and the base curve is instead resampled onto the target curve's own pillar grid, in
+which case a base curve shift between two target curve pillars is interpolated away.
+
 
 \begin{longlisting}
 %\hrule\medskip
