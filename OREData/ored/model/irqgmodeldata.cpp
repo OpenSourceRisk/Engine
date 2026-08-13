@@ -18,6 +18,8 @@
 
 #include <ored/model/irqgmodeldata.hpp>
 
+#include <ored/utilities/log.hpp>
+
 namespace ore {
 namespace data {
 
