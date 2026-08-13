@@ -595,6 +595,10 @@ public:
         parameters_.set("pnl", "mporDate", d);
         parameters_.set("var", "mporDate", d);
     }
+    void setUseSpreadedTermStructures(bool b) {
+        useSpreadedTermStructures_ = b;
+        parameters_.set("historicalSimulationVar", "useSpreadedTermStructures", b);
+    }
     void setMporCalendar(const std::string& s); 
     void setMporForward(bool b) { mporForward_ = b; }
     void setMarketDataLoaderOutput(const std::string& s) { setupVariables_.marketDataLoaderOutput_ = s; }
@@ -698,7 +702,6 @@ public:
     void setTradePnl(bool b) { parameters_.set("historicalSimulationVar", "tradePnl", b); }
     void setRiskFactorBreakdown(bool b) { parameters_.set("historicalSimulationVar", "riskFactorBreakdown", b); }
     void setIncludeExpectedShortfall(bool b) { parameters_.set("historicalSimulationVar", "includeExpectedShortfall", b); }
-    void setUseSpreadedTermStructures(bool b) { parameters_.set("historicalSimulationVar", "useSpreadedTermStructures", b); }
     void setHistVarReturnConfiguration(const QuantLib::ext::shared_ptr<ReturnConfiguration>& rc) { parameters_.set("historicalSimulationVar", "returnConfigFile", rc); }
 
     // Setters for Correlation
@@ -1133,6 +1136,7 @@ public:
      ****************************/
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const { return scenarioSimMarketParams_; }
     const std::string& scenarioOutputFile() const { return scenarioOutputFile_; }
+    bool useSpreadedTermStructures() const {return useSpreadedTermStructures_; }
 
     /****************************
      * Getters for stress testing
@@ -1396,6 +1400,7 @@ protected:
      **********************/
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> scenarioSimMarketParams_;
     std::string scenarioOutputFile_;
+    bool useSpreadedTermStructures_ = false;
 
     /*****************
      * STRESS analytic

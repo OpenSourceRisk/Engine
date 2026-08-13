@@ -258,6 +258,9 @@ public:
     */
     void enableCubeWrite(const std::string& cubeDir, const std::string& cubeFilename);
 
+    //! Use spreaded term structures in the full-reval sim market(s); must be set before calculate().
+    void setUseSpreadedTermStructures(const bool b) { useSpreadedTermStructures_ = b; }
+
 protected:
     //! Method for shared initialisation
     virtual void initialiseRiskGroups();
