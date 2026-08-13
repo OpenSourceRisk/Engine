@@ -792,7 +792,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     /* With GlobalModel the whole basket shares one model calibrated to the union of the exercise dates, otherwise
        each element gets its own model calibrated to its own dates, see ADR-0012. */
 
-    bool useGlobalModel = parseBool(swaptionBuilder->modelParameter("GlobalModel", {}, false, "false"));
+    bool useGlobalModel = parseBool(swaptionBuilder->modelParameter("GlobalModel", {}, false, "true"));
     CamOrLgmModel globalModel;
     if (useGlobalModel) {
         globalModel = model(swaptionBuilder.get(), id() + "_0", qualifiers, modelDates, modelMaturities, strikes,

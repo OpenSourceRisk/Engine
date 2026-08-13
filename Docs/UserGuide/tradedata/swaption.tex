@@ -343,9 +343,10 @@ Partial Bermudan swaptions are currently supported only for single-currency,
 Bermudan, physically settled swaptions without exercise fees or rebates.
 \lstinline!MidCouponExercise! is supported. The optional \lstinline!GlobalModel!
 parameter belongs in the \lstinline!BermudanSwaption! pricing-engine
-\lstinline!ModelParameters!. It defaults to \emph{false}; with the default,
-each replicating Bermudan is calibrated independently. Setting it to
-\emph{true} calibrates one model over the whole basket.
+\lstinline!ModelParameters!. It defaults to \emph{true}; with the default, one
+model is calibrated over the whole basket. Setting it to \emph{false} calibrates
+each replicating Bermudan independently, reproducing the price of the
+equivalent explicitly booked basket.
 
 \subsubsection{Swaption Straddle}
 \label{ss:swaption_straddle}

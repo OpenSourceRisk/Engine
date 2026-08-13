@@ -255,7 +255,8 @@ BOOST_AUTO_TEST_CASE(testPartialBermudanSwaptionRoundTripAndPrice) {
                                                        {"ReversionType", "HullWhite"},
                                                        {"Volatility", "0.01"},
                                                        {"VolatilityType", "Hagan"},
-                                                       {"Tolerance", "0.0001"}};
+                                                       {"Tolerance", "0.0001"},
+                                                       {"GlobalModel", "false"}};
     engineData->engine("BermudanSwaption") = "Grid";
     engineData->engineParameters("BermudanSwaption") = {{"sy", "3.0"}, {"ny", "10"}, {"sx", "3.0"}, {"nx", "10"}};
     QuantLib::ext::shared_ptr<EngineFactory> engineFactory =
