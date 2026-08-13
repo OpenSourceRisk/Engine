@@ -532,8 +532,6 @@ void CrossAssetModel::initializeParametrizations() {
     bool genericCtor = irModels_.empty();
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::IR) {
-        QL_REQUIRE(j == 0 || getComponentType(i).second == getComponentType(0).second,
-                   "All IR models must be of the same type (HW, QG, LGM can not be mixed)");
         // initialize ir model, if generic constructor was used, evaluate bank account for j = 0 (domestic process
         if (genericCtor) {
             if (getComponentType(i).second == ModelType::LGM1F) {
