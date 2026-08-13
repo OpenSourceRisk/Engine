@@ -719,10 +719,18 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
         Real maxEuropeanTime;
         Date maxEuropeanDate;
         for(Size i=0;i<europeanOptionNpv.size();++i) {
-            additionalResults_["europeanOptionNpv_" + std::to_string(i)] = europeanOptionNpv[i].at(0);
-            if(europeanOptionNpv[i].at(0) > maxEuropeanNpv) {
-                maxEuropeanNpv = europeanOptionNpv[i].at(0);
-                maxEuropeanTime = *std::next(optionTimes.begin(), i);
+            Real europeanNpv = europeanOptionNpv[i].at(0);
+            auto const optionTime = *std::next(optionTimes.begin(), i);
+            if (exercise_->type() == Exercise::American) {
+                additionalResults_["europeanOptionNpv_" + std::to_string(i)] = europeanNpv;
+            } else {
+                std::ostringstream d;
+                d << QuantLib::io::iso_date(optionDates.at(optionTime));
+                additionalResults_["europeanOptionNpv_" + d.str()] = europeanNpv;
+            }
+            if(europeanNpv > maxEuropeanNpv) {
+                maxEuropeanNpv = europeanNpv;
+                maxEuropeanTime = optionTime;
                 if (auto f = optionDates.find(maxEuropeanTime); f != optionDates.end()) {
                     maxEuropeanDate = f->second;
                 }
