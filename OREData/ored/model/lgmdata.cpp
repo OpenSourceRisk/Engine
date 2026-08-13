@@ -112,6 +112,8 @@ void LgmData::reset() {
 }
 
 void LgmData::fromXML(XMLNode* node) {
+    IrModelData::fromXML(node);
+
     XMLNode* volNode = XMLUtils::getChildNode(node, "Volatility");
 
     calibrateA_ = XMLUtils::getChildValueAsBool(volNode, "Calibrate", true);
@@ -156,8 +158,6 @@ void LgmData::fromXML(XMLNode* node) {
 
     floatSpreadMapping_ =
         parseFloatSpreadMapping(XMLUtils::getChildValue(node, "FloatSpreadMapping", false, "proRata"));
-
-    IrModelData::fromXML(node);
 
     DLOG("LgmData done");
 }

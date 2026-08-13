@@ -24,6 +24,8 @@ namespace ore {
 namespace data {
 
 void CrLgmData::fromXML(XMLNode* node) {
+    LgmData::fromXML(node);
+
     name_ = XMLUtils::getAttribute(node, "name");
     LOG("LGM with attribute (name) = " << name_);
 
@@ -51,8 +53,6 @@ void CrLgmData::fromXML(XMLNode* node) {
     }
     
     currencyStr_ = XMLUtils::getChildValue(node, "Currency", false, "");
-
-    LgmData::fromXML(node);
 }
 
 XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
