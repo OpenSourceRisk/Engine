@@ -477,6 +477,17 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     std::vector<QuantLib::Currency> ccys;
     for (auto const& c : underlying_->legCurrencies())
         ccys.push_back(parseCurrency(c));
+    if (auto rebatedExercise =
+            QuantLib::ext::dynamic_pointer_cast<QuantExt::RebatedExercise>(exerciseBuilder_->exercise())) {
+        auto const& feeCcys = rebatedExercise->rebateCurrencies();
+        for (auto const& feeCcy : feeCcys) {
+            QL_REQUIRE(
+                feeCcy.empty() || std::find(ccys.begin(), ccys.end(), feeCcy) != ccys.end(),
+                "Swaption (id = " << id() << ") has exercise fee currency "
+                                   << (feeCcy.empty() ? "<default>" : feeCcy.code())
+                                   << " that is not included in the underlying leg currencies.");
+        }
+    }
     auto swaption = QuantLib::ext::make_shared<QuantExt::MultiLegOption>(
         underlying_->legs(), underlying_->legPayers(), ccys, exerciseBuilder_->exercise(), settlementType_,
         settlementMethod_, exerciseBuilder_->settlementDates(), optionData_.midCouponExercise(),
@@ -850,9 +861,9 @@ std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>>
 Swaption::buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                        const std::string& qualifier) {
     auto market = QuantLib::ext::dynamic_pointer_cast<Market>(engineFactory->market());
-    auto configuration = engineFactory->configuration(MarketContext::irCalibration);
-    Handle<YieldTermStructure> discountCurve = market->discountCurve(npvCurrency_, configuration);
+    auto configuration = engineFactory->configuration(MarketContext::pricing);
     Handle<SwapIndex> swapIndex = market->swapIndex(market->swapIndexBase(qualifier, configuration), configuration);
+    Handle<YieldTermStructure> discountCurve = swapIndex->discountingTermStructure();
     QuantExt::RepresentativeSwaptionMatcher matcher(underlying_->legs(), underlying_->legPayers(), *swapIndex, true,
                                                     discountCurve, 0.0);
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>> swaptions;

@@ -44,9 +44,10 @@ public:
         // valuation date
         asof_ = Date(22, Aug, 2016);
 
-        QuantLib::ext::shared_ptr<ore::data::Conventions> conventions = QuantLib::ext::make_shared<Conventions>();
-        conventions->add(QuantLib::ext::make_shared<ore::data::FXConvention>("EUR-USD-FX", "0", "EUR", "USD", "10000",
-                                                                     "USD,EUR", "true"));
+        auto conventions = ext::make_shared<Conventions>();
+        FXConvention::SettlementData usdEurSd{ "USD,EUR", {} };
+        auto usdEurConv = ext::make_shared<FXConvention>("EUR-USD-FX", usdEurSd, "EUR", "USD", "10000");
+        conventions->add(usdEurConv);
         InstrumentConventions::instance().setConventions(conventions);
 
         // build vectors with dates and discount factors

@@ -21,6 +21,12 @@ For example, under \lstinline!WeekendsOnly! and \lstinline!Preceding!, Friday \l
 \lstinline!2D! and \lstinline!3D! form one bucket reported as \lstinline!1D!; Monday \lstinline!4D!
 remains separate.
 
+A fixing-calendar bucket is discarded when its fixing date is before the
+as-of date, or when it equals the as-of date and the commodity index has a
+stored fixing for that date. Such a settled bucket produces no scenario and no
+sensitivity row, including for its absorbed tenors. If the as-of fixing is not
+stored, the bucket remains live and is generated normally.
+
 \begin{longlisting}
 \begin{minted}[fontsize=\scriptsize]{xml}
 <CommodityCurves>
