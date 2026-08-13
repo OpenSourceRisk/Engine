@@ -72,7 +72,6 @@ XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
 
 void CrLgmData::reset() {
     LgmData::reset();
-    name_.clear();
     ccy_.clear();
 }
 

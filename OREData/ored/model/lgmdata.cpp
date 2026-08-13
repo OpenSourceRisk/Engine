@@ -190,7 +190,7 @@ XMLNode* LgmData::toXML(XMLDocument& doc) const {
     XMLUtils::addGenericChildAsList(doc, reversionNode, "InitialValue", hValues_);
 
     // parameter transformation
-    XMLUtils::addChild(doc, parameterTransformation_.toXML(doc), "ParameterTransformation");
+    XMLUtils::appendNode(lgmNode, parameterTransformation_.toXML(doc));
 
     XMLUtils::addChild(doc, lgmNode, "FloatSpreadMapping", to_string(floatSpreadMapping_));
 
