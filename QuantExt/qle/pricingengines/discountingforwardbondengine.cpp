@@ -39,9 +39,8 @@ DiscountingForwardBondEngine::DiscountingForwardBondEngine(const Handle<YieldTer
       settlementDiscountCurve_(settlementDiscountCurve) {
     registerWith(discountCurve_);
     registerWith(conversionFactor_);
-    if (!settlementDiscountCurve_.empty() && !arguments_.fxIndex.empty()) {
+    if (!settlementDiscountCurve_.empty()) {
         registerWith(settlementDiscountCurve_);
-        registerWith(arguments_.fxIndex);
     }
 }
 
@@ -52,7 +51,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
     Date bondSettlementDate = arguments_.underlying->settlementDate(arguments_.fwdMaturityDate);
     Real accruedAmount = arguments_.underlying->accruedAmount(bondSettlementDate) / 100.0;
-    Real accruedAmountDollar = //  TODO: fix naming
+    Real accruedAmountCash =
         accruedAmount * arguments_.underlying->notional(bondSettlementDate) * arguments_.bondNotional;
 
     std::vector<CashFlowResults> cfResults;
@@ -63,7 +62,7 @@ void DiscountingForwardBondEngine::calculate() const {
                         arguments_.bondNotional;
 
     if (!conversionFactor_.empty()) {
-        forwardPrice = (forwardPrice - accruedAmountDollar) / conversionFactor_->value() + accruedAmountDollar;
+        forwardPrice = (forwardPrice - accruedAmountCash) / conversionFactor_->value() + accruedAmountCash;
     }
 
     Real strikeAmount;
@@ -72,7 +71,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
         // plain vanilla payoff
 
-        strikeAmount = arguments_.strikeAmount + (arguments_.settlementDirty ? 0.0 : accruedAmountDollar);
+        strikeAmount = arguments_.strikeAmount + (arguments_.settlementDirty ? 0.0 : accruedAmountCash);
 
     } else {
 
@@ -147,7 +146,6 @@ void DiscountingForwardBondEngine::calculate() const {
         results_.additionalResults["compensationPaymentDiscount"] =
             isNonDeliverable ? settlementDiscountCurve_->discount(effCmpPaymentDate)
                              : discountCurve_->discount(effCmpPaymentDate);
-        ;
     }
 
     // relabel cashflow results from underlying bond, scale with bond notional
@@ -187,7 +185,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
     results_.additionalResults["forwardPrice"] = forwardPrice;
     results_.additionalResults["strikeAmount"] = strikeAmount;
-    results_.additionalResults["accruedAmount"] = accruedAmountDollar;
+    results_.additionalResults["accruedAmount"] = accruedAmountCash;
     results_.additionalResults["position"] = (std::string)(arguments_.isLong ? "long" : "short");
     results_.additionalResults["settlement"] = (std::string)(arguments_.isPhysicallySettled ? "physical" : "cash");
     results_.additionalResults["forwardContractDiscountFactor"] =

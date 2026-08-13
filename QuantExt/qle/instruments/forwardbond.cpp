@@ -34,6 +34,7 @@ ForwardBond::ForwardBond(const QuantLib::ext::shared_ptr<Bond>& underlying, cons
       compensationPaymentDate_(compensationPaymentDate), isLong_(isLong), bondCurrency_(bondCurrency), bondNotional_(bondNotional),
       dv01_(Null<Real>()), settlementCurrency_(settlementCurrency), fxIndex_(fxIndex) {
     registerWith(underlying);
+    registerWith(fxIndex);
 }
 
 ForwardBond::ForwardBond(const QuantLib::ext::shared_ptr<Bond>& underlying, const Real lockRate,
@@ -48,6 +49,7 @@ ForwardBond::ForwardBond(const QuantLib::ext::shared_ptr<Bond>& underlying, cons
       compensationPayment_(compensationPayment), compensationPaymentDate_(compensationPaymentDate), isLong_(isLong),
       bondCurrency_(bondCurrency), bondNotional_(bondNotional), dv01_(dv01), settlementCurrency_(settlementCurrency), fxIndex_(fxIndex) {
     registerWith(underlying);
+    registerWith(fxIndex);
 }
 
 bool ForwardBond::isExpired() const {
