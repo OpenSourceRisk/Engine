@@ -519,7 +519,7 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < config_->crLgmConfigs().size(); ++i) {
         LOG("CR LGM Parametrization " << i);
         QuantLib::ext::shared_ptr<CrLgmData> cr = config_->crLgmConfigs()[i];
-        string crName = cr->name();
+        string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
                 QuantLib::ext::make_shared<CrLgmBuilder>(market_.value(), cr, configurationCrCalibration_);
@@ -537,7 +537,7 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < config_->crCirConfigs().size(); ++i) {
         LOG("CR CIR Parametrization " << i);
         QuantLib::ext::shared_ptr<CrCirData> cr = config_->crCirConfigs()[i];
-        string crName = cr->name();
+        string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
                 QuantLib::ext::make_shared<CrCirBuilder>(market_.value(), cr, configurationCrCalibration_);

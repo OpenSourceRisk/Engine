@@ -504,13 +504,13 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
             config->fromXML(child);
 
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("LGM calibration cds option " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
+                DLOG("LGM calibration cds option " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
                                                   << " " << config->optionStrikes()[i]);
             }
 
-            crLgmDataMap[config->name()] = config;
+            crLgmDataMap[config->qualifier()] = config;
 
-            LOG("CrossAssetModelData: CR LGM config built for key " << config->name());
+            LOG("CrossAssetModelData: CR LGM config built for key " << config->qualifier());
 
         } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "LGM"); child;
         for (XMLNode* child = XMLUtils::getChildNode(crNode, "CIR"); child;
@@ -524,9 +524,9 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
                                                   << " " << config->optionStrikes()[i]);
             }
 
-            crCirDataMap[config->name()] = config;
+            crCirDataMap[config->qualifier()] = config;
 
-            LOG("CrossAssetModelData: CR CIR config built for key " << config->name());
+            LOG("CrossAssetModelData: CR CIR config built for key " << config->qualifier());
 
         } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "CIR"); child;
     }     // end of if (irNode)
@@ -537,9 +537,9 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
     buildCrConfigs(crLgmDataMap, crCirDataMap);
 
     for (Size i = 0; i < crLgmConfigs_.size(); i++)
-        LOG("CrossAssetModelData: CR LGM config name " << i << " = " << crLgmConfigs_[i]->name());
+        LOG("CrossAssetModelData: CR LGM config name " << i << " = " << crLgmConfigs_[i]->qualifier());
     for (Size i = 0; i < crCirConfigs_.size(); i++)
-        LOG("CrossAssetModelData: CR CIR config name " << i << " = " << crCirConfigs_[i]->name());
+        LOG("CrossAssetModelData: CR CIR config name " << i << " = " << crCirConfigs_[i]->qualifier());
 
     // Configure COM model components
 

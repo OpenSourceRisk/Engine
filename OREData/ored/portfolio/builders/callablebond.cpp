@@ -285,7 +285,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
                                                                                          << creditSigmaTimes.size() << ")");
         auto creditLgmData = ext::make_shared<CrLgmData>();
         creditLgmData->reset();
-        creditLgmData->name() = creditCurveId;
+        creditLgmData->qualifier() = creditCurveId;
         creditLgmData->ccy() = ccy;
         creditLgmData->calibrationType() = CalibrationType::None;
         creditLgmData->hParamType() = ParamType::Constant;

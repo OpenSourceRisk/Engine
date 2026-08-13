@@ -24,10 +24,10 @@ namespace ore {
 namespace data {
 
 void CrLgmData::fromXML(XMLNode* node) {
+
     LgmData::fromXML(node);
 
-    name_ = XMLUtils::getAttribute(node, "name");
-    LOG("LGM with attribute (name) = " << name_);
+    qualifier_ = XMLUtils::getAttribute(node, "name");
 
     // Calibration Swaptions
 
@@ -52,20 +52,20 @@ void CrLgmData::fromXML(XMLNode* node) {
         }
     }
     
-    currencyStr_ = XMLUtils::getChildValue(node, "Currency", false, "");
+    ccy_ = XMLUtils::getChildValue(node, "Currency", false, "");
 }
 
 XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
     XMLNode* node = LgmData::toXML(doc);
-    XMLUtils::addAttribute(doc, node, "name", name_);
+    XMLUtils::addAttribute(doc, node, "name", qualifier_);
 
     // swaption calibration
     XMLNode* calibrationSwaptionsNode = XMLUtils::addChild(doc, node, "CalibrationCdsOptions");
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Expiries", optionExpiries());
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Terms", optionTerms());
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Strikes", optionStrikes());
-    if (!currencyStr_.empty()) {
-        XMLUtils::addChild(doc, node, "Currency", currencyStr_);
+    if (!ccy_.empty()) {
+        XMLUtils::addChild(doc, node, "Currency", ccy_);
     }
     return node;
 }
@@ -73,7 +73,7 @@ XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
 void CrLgmData::reset() {
     LgmData::reset();
     name_.clear();
-    currencyStr_.clear();
+    ccy_.clear();
 }
 
 } // namespace data

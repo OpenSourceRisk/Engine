@@ -154,7 +154,8 @@ void LgmData::fromXML(XMLNode* node) {
     hValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(revNode, "InitialValue", true);
     DLOG("LGM Reversion initial values size = " << hValues_.size());
 
-    parameterTransformation_.fromXML(XMLUtils::getChildNode(node, "ParameterTransformation"));
+    if(auto p = XMLUtils::getChildNode(node, "ParameterTransformation"))
+        parameterTransformation_.fromXML(p);
 
     floatSpreadMapping_ =
         parseFloatSpreadMapping(XMLUtils::getChildValue(node, "FloatSpreadMapping", false, "proRata"));
@@ -232,3 +233,4 @@ XMLNode* LgmReversionTransformation::toXML(XMLDocument& doc) const {
 
 } // namespace data
 } // namespace ore
+

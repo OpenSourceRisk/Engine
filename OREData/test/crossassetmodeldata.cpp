@@ -227,7 +227,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrLgmData>>> crLgmCon
     // Create three instances
     QuantLib::ext::shared_ptr<CrLgmData> lgmData(new data::CrLgmData());
 
-    lgmData->name() = "ItraxxEuropeS9V1";
+    lgmData->qualifier() = "ItraxxEuropeS9V1";
 
     lgmData->calibrationType() = parseCalibrationType("BOOTSTRAP");
     lgmData->reversionType() = parseReversionType("HULLWHITE");
@@ -262,7 +262,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrCirData>>> crCirCon
     // Create three instances
     QuantLib::ext::shared_ptr<CrCirData> cirData(new data::CrCirData());
 
-    cirData->name() = "CDX.NA.S33v1";
+    cirData->qualifier() = "CDX.NA.S33v1";
 
     cirData->currency() = "USD";
     cirData->calibrationType() = parseCalibrationType("None");
