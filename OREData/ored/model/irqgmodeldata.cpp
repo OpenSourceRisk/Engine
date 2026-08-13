@@ -94,6 +94,14 @@ void QGModelData::fromXML(XMLNode* node) {
         omegaTimes_ = XMLUtils::getChildrenValuesAsDoublesCompact(omegaNode, "TimeGrid", true);
         omegaValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(omegaNode, "InitialValue", true);
     }
+
+    // numerical parameters
+
+    tStepSize_ = XMLUtils::getChildValueAsDouble(node, "TStepSize", false, 0.04);
+    odeEps_ = XMLUtils::getChildValueAsDouble(node, "OdeEps", false, 1E-6);
+    odeH1_ = XMLUtils::getChildValueAsDouble(node, "OdeH1", false, 1E-4);
+    odeHMin_ = XMLUtils::getChildValueAsDouble(node, "OdeHMin", false, 0.0);
+    swaptionEngineMcSamples_ = XMLUtils::getChildValueAsInt(node, "SwaptionEngineMcSamples", false, 1 << 13);
 }
 
 XMLNode* QGModelData::toXML(XMLDocument& doc) const {
@@ -131,6 +139,12 @@ XMLNode* QGModelData::toXML(XMLDocument& doc) const {
         XMLUtils::addGenericChildAsList(doc, node1, "TimeGrid", omegaTimes_);
         XMLUtils::addGenericChildAsList(doc, node1, "InitialValue", omegaValues_);
     }
+
+    XMLUtils::addChild(doc, node, "TStepSize", tStepSize_);
+    XMLUtils::addChild(doc, node, "OdeEps", odeEps_);
+    XMLUtils::addChild(doc, node, "OdeH1", odeH1_);
+    XMLUtils::addChild(doc, node, "OdeHMin", odeHMin_);
+    XMLUtils::addChild(doc, node, "SwaptionEngineMcSamples", static_cast<int>(swaptionEngineMcSamples_));
 
     return node;
 }
