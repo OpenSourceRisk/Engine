@@ -69,5 +69,12 @@ XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
     }
     return node;
 }
+
+void CrLgmData::reset() {
+    LgmData::reset();
+    name_.clear();
+    currencyStr_.clear();
+}
+
 } // namespace data
 } // namespace ore

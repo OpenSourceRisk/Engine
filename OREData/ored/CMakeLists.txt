@@ -107,6 +107,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -545,6 +546,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp

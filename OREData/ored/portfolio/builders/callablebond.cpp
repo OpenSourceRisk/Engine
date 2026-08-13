@@ -91,7 +91,7 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
     data->aTimes() = sigmaTimes;
     data->volatilityType() = volatilityType;
     data->calibrationType() = calibration;
-    data->shiftHorizon() = shiftHorizon;
+    data->setShiftHorizon(shiftHorizon);
     data->floatSpreadMapping() = floatSpreadMapping;
 
     std::vector<Date> effExpiries;
@@ -219,7 +219,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
     data->aTimes() = sigmaTimes;
     data->volatilityType() = volatilityType;
     data->calibrationType() = calibration;
-    data->shiftHorizon() = shiftHorizon;
+    data->setShiftHorizon(shiftHorizon);
     data->floatSpreadMapping() = floatSpreadMapping;
 
     std::vector<Date> effExpiries;

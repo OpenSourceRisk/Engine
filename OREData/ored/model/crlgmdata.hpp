@@ -73,11 +73,9 @@ public:
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
     //@}
-    void clear() override { LgmData::clear(); }
-    void reset() override {
-        LgmData::reset();
-        name_ = "";
-    }
+    void reset() override;
+
+    bool operator==(const CrLgmData& rhs) const = default;
 
 private:
     std::string name_;

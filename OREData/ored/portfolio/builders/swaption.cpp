@@ -536,7 +536,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
         data->aTimes() = sigmaTimes;
         data->volatilityType() = volatilityType;
         data->calibrationType() = calibration;
-        data->shiftHorizon() = shiftHorizon;
+        data->setShiftHorizon(shiftHorizon);
         data->floatSpreadMapping() = floatSpreadMapping;
 
         std::vector<Real> effStrikes;
