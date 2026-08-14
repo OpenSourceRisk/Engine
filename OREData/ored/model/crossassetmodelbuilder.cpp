@@ -30,13 +30,14 @@
 #include <ored/model/irhwmodeldata.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/localvolmodelbuilder.hpp>
+#include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
+#include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
-#include <ored/utilities/dategrid.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
@@ -313,6 +314,7 @@ void CrossAssetModelBuilder::buildModel() const {
     std::vector<std::string> currencies, regions, crNames, eqNames, infIndices, comNames;
     std::vector<QuantLib::ext::shared_ptr<LgmBuilder>> lgmBuilder;
     std::vector<QuantLib::ext::shared_ptr<HwBuilder>> hwBuilder;
+    std::vector<QuantLib::ext::shared_ptr<QGBuilder>> qgBuilder;
     std::vector<QuantLib::ext::shared_ptr<ModelBuilder>> fxBuilder;
     std::vector<QuantLib::RelinkableHandle<QuantLib::LocalVolTermStructure>> fxLocalVolHandle;
     std::vector<QuantLib::ext::shared_ptr<EqBsBuilder>> eqBuilder;
@@ -359,6 +361,30 @@ void CrossAssetModelBuilder::buildModel() const {
             if (builder->requiresRecalibration())
                 recalibratedCurrencies.insert(builder->parametrization()->currency().code());
             auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(builder->parametrization());
+            swaptionBaskets_[i] = builder->swaptionBasket();
+            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
+                           currencies.end(),
+                       "Duplicate IR parameterization for currency "
+                           << parametrization->currency().code()
+                           << " - are there maybe two indices with the same currency in CrossAssetModelData?");
+            currencies.push_back(parametrization->currency().code());
+            irParametrizations.push_back(parametrization);
+            irDiscountCurves.push_back(builder->discountCurve());
+            processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), parametrization->m());
+        } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfig)) {
+            if (!buildersAreInitialized) {
+                subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<QGBuilder>(
+                    market_.value(), ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
+                    config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
+                    BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
+                    allowModelFallbacks_, dontCalibrate_);
+            }
+            auto builder =
+                QuantLib::ext::dynamic_pointer_cast<QGBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
+            qgBuilder.push_back(builder);
+            if (builder->requiresRecalibration())
+                recalibratedCurrencies.insert(builder->parametrization()->currency().code());
+            auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(builder->parametrization());
             swaptionBaskets_[i] = builder->swaptionBasket();
             QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
                            currencies.end(),
@@ -644,13 +670,18 @@ void CrossAssetModelBuilder::buildModel() const {
      */
 
     for (Size i = 0; i < lgmBuilder.size(); i++) {
-        DLOG("IR Calibration " << i);
+        DLOG("IR Calibration LGM " << i);
         swaptionCalibrationErrors_[i] = lgmBuilder[i]->error();
     }
 
     for (Size i = 0; i < hwBuilder.size(); i++) {
-        DLOG("IR Calibration " << i);
+        DLOG("IR Calibration HW " << i);
         swaptionCalibrationErrors_[i] = hwBuilder[i]->error();
+    }
+
+    for (Size i = 0; i < qgBuilder.size(); i++) {
+        DLOG("IR Calibration QG " << i);
+        swaptionCalibrationErrors_[i] = qgBuilder[i]->error();
     }
 
     /*************************
