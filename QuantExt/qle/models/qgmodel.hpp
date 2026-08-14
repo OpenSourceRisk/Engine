@@ -38,7 +38,7 @@ public:
     // tStepSize is used to discretize functions a, A, B, C entering discount bond calculation
     QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure = Measure::BA,
             const Discretization discretization = Discretization::Euler, const bool evaluateBankAccount = true,
-            const Real tStepSize = 0.04, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHmin = 0.0);
+            const Real tStepSize = 0.04, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHMin = 0.0);
 
     // observer and linked calibrated model interface
 
@@ -112,7 +112,7 @@ public:
     Real tStepSize() const { return tStepSize_; }
     Real odeEps() const { return odeEps_; }
     Real odeH1() const { return odeH1_; }
-    Real odeHmin() const { return odeHmin_; }
+    Real odeHMin() const { return odeHMin_; }
 
 private:
     Real C(const Real t, const Real T, const Size i, const Size j) const;
@@ -139,7 +139,7 @@ private:
     Real tStepSize_;
     Real odeEps_;
     Real odeH1_;
-    Real odeHmin_;
+    Real odeHMin_;
     QGCalibrationInfo calibrationInfo_;
 
     // discretization grid for functions A_, B_, C_ and a_

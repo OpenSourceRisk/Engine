@@ -29,10 +29,10 @@ namespace QuantExt {
 
 QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization, const Measure measure,
                  const Discretization discretization, const bool evaluateBankAccount, const Real tStepSize,
-                 const Real odeEps, Real odeH1, Real odeHmin)
+                 const Real odeEps, Real odeH1, Real odeHMin)
     : parametrization_(parametrization), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount), tStepSize_(tStepSize), odeEps_(odeEps), odeH1_(odeH1),
-      odeHmin_(odeHmin) {
+      odeHMin_(odeHMin) {
 
     QL_REQUIRE(parametrization_ != nullptr, "QGModel: parametrization is null");
 
@@ -264,7 +264,7 @@ void QGModel::extendFunctions(const Real T) const {
 
     // loop over newly added T > 0 and populate C, B, A, a
 
-    QuantLib::AdaptiveRungeKutta<Real> rungeKutta(odeEps_, odeH1_, odeHmin_);
+    QuantLib::AdaptiveRungeKutta<Real> rungeKutta(odeEps_, odeH1_, odeHMin_);
 
     for (Size l = abcGrid_.size() - 1; l >= originalSize; --l) {
 
