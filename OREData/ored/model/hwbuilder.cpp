@@ -104,7 +104,7 @@ void HwBuilder::initParametrization() const {
         DLOG("HwBuilder: building a HwPiecewiseParametrization.");
 
         QL_REQUIRE(hwData->sigmaTimes() == hwData->kappaTimes() || hwData->kappaTimes().empty(),
-                   "HwBuilder: sigma and kapp time grid must be identical or kappa must be constant");
+                   "HwBuilder: sigma and kappa time grid must be identical or kappa must be constant");
 
         Array times(hwData->sigmaTimes().begin(), hwData->sigmaTimes().end());
 
