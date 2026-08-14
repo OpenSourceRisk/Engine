@@ -127,6 +127,7 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const QGCalibr
         std::vector<Real> modelTime, modelVol, marketVol, modelValue, marketValue;
         std::vector<Matrix> modelSigma;
         std::vector<Array> modelKappa;
+        std::vector<Real> modelSigma1, modelKappa1, modelEta, modelOmega;
         std::vector<Real> volDiff, valueDiff;
         for (auto const& d : info.swaptionData) {
             timeToExpiry.push_back(d.timeToExpiry);
@@ -137,7 +138,7 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const QGCalibr
             vega.push_back(d.vega);
             vols.push_back(d.stdDev / std::sqrt(d.timeToExpiry));
         }
-        for (auto const& d : info.QGCalibrationData) {
+        for (auto const& d : info.qgCalibrationData) {
             modelTime.push_back(d.modelTime);
             modelVol.push_back(d.modelVol);
             marketVol.push_back(d.marketVol);
@@ -145,6 +146,10 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const QGCalibr
             marketValue.push_back(d.marketValue);
             modelSigma.push_back(d.modelSigma);
             modelKappa.push_back(d.modelKappa);
+            modelSigma1.push_back(d.modelSigma1);
+            modelKappa1.push_back(d.modelKappa1);
+            modelEta.push_back(d.modelEta);
+            modelOmega.push_back(d.modelOmega);
             volDiff.push_back(d.modelVol - d.marketVol);
             valueDiff.push_back(d.modelValue - d.marketValue);
         }
@@ -162,13 +167,12 @@ std::map<std::string, QuantLib::ext::any> getAdditionalResultsMap(const QGCalibr
         result["QGCalibrationMarketValues"] = marketValue;
         result["QGCalibrationModelSigmas"] = modelSigma;
         result["QGCalibrationModelKappas"] = modelKappa;
+        result["QGCalibrationModelSigma1"] = modelSigma1;
+        result["QGCalibrationModelKappa1"] = modelKappa1;
+        result["QGCalibrationModelEtas"] = modelEta;
+        result["QGCalibrationModelOmegas"] = modelOmega;
         result["QGCalibrationModelMarketVolDiffs"] = volDiff;
         result["QGCalibrationModelMarketValueDiffs"] = valueDiff;
-
-        result["QGCalibrationModelSigma1"] = info.modelSigma1;
-        result["QGCalibrationModelKappa1"] = info.modelKappa1;
-        result["QGCalibrationModelEta"] = info.modelEta;
-        result["QGCalibrationModelOmega"] = info.modelOmega;
     }
     return result;
 }

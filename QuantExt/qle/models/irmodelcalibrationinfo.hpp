@@ -99,17 +99,17 @@ struct QGCalibrationData {
     Real marketValue;
     Matrix modelSigma;
     Array modelKappa;
+    Real modelSigma1;
+    Real modelKappa1;
+    Real modelEta;
+    Real modelOmega;
 };
 
 struct QGCalibrationInfo {
     bool valid = false;
     Real rmse = Null<Real>();
     std::vector<SwaptionData> swaptionData;
-    std::vector<QGCalibrationData> QGCalibrationData;
-    Real modelSigma1;
-    Real modelKappa1;
-    Real modelEta;
-    Real modelOmega;
+    std::vector<QGCalibrationData> qgCalibrationData;
 };
 
 // utility functions
