@@ -36,22 +36,15 @@
 #include <qle/utilities/scenarioinformation.hpp>
 
 #include <map>
+#include <set>
+#include <string>
 
 namespace ore {
 namespace analytics {
 
-using namespace QuantLib;
-
-using std::map;
-using std::string;
-using std::vector;
-
-//! Map a yield curve type to a risk factor key type
-RiskFactorKey::KeyType yieldCurveRiskFactor(const ore::data::YieldCurveType y);
-
-//! A scenario filter can exclude certain key from updating the scenario
-/*! Override this class with to provide custom filtering, by default all keys
- *  are allowed.
+/*!
+ * A scenario filter can exclude certain key from updating the scenario.
+ * Override this class to provide custom filtering. By default, all keys are allowed.
  */
 class ScenarioFilter {
 public:
@@ -62,31 +55,35 @@ public:
     virtual bool allow(const RiskFactorKey& key) const { return true; }
 };
 
-//! Simulation Market updated with discrete scenarios
-/*! If useSpreadedTermStructures is true, spreaded term structures over the initMarket for supported risk factors will
-  be generated. This is used by the SensitivityScenarioGenerator.
-
-  If cacheSimData is true, the scenario application is optimised. This requires that all scenarios are SimpleScenario
-  instances with identical key structure in their data.
-
-  If allowPartialScenarios is true, the check that all simData_ is touched by a scenario is disabled.
+/*!
+ * Simulation Market updated with discrete scenarios
+ * 
+ * If useSpreadedTermStructures is true, spreaded term structures over the initMarket for supported risk factors will
+ * be generated. This is used by the SensitivityScenarioGenerator.
+ * 
+ * If cacheSimData is true, the scenario application is optimised. This requires that all scenarios are SimpleScenario
+ * instances with identical key structure in their data.
+ *
+ * If allowPartialScenarios is true, the check that all simData_ is touched by a scenario is disabled.
  */
 class ScenarioSimMarket : public analytics::SimMarket {
 public:
     //! Constructor
-    explicit ScenarioSimMarket(const bool handlePseudoCurrencies) : SimMarket(handlePseudoCurrencies) {}
+    explicit ScenarioSimMarket(const bool handlePseudoCurrencies);
 
     ScenarioSimMarket(const QuantLib::ext::shared_ptr<Market>& initMarket,
-                      const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& parameters,
-                      const std::string& configuration = Market::defaultConfiguration,
-                      const ore::data::CurveConfigurations& curveConfigs = ore::data::CurveConfigurations(),
-                      const ore::data::TodaysMarketParameters& todaysMarketParams = ore::data::TodaysMarketParameters(),
-                      const bool continueOnError = false, const bool useSpreadedTermStructures = false,
-                      const bool cacheSimData = false, const bool allowPartialScenarios = false,
-                      const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
-                          QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
-                      const bool handlePseudoCurrencies = true,
-                      const QuantLib::ext::shared_ptr<Scenario>& offSetScenario = nullptr);
+        const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& parameters,
+        const std::string& configuration = Market::defaultConfiguration,
+        const ore::data::CurveConfigurations& curveConfigs = ore::data::CurveConfigurations(),
+        const ore::data::TodaysMarketParameters& todaysMarketParams = ore::data::TodaysMarketParameters(),
+        const bool continueOnError = false,
+        const bool useSpreadedTermStructures = false,
+        const bool cacheSimData = false,
+        const bool allowPartialScenarios = false,
+        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
+            QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
+        const bool handlePseudoCurrencies = true,
+        const QuantLib::ext::shared_ptr<Scenario>& offSetScenario = nullptr);
 
     //! Set scenario generator
     virtual QuantLib::ext::shared_ptr<ScenarioGenerator>& scenarioGenerator() { return scenarioGenerator_; }
@@ -138,15 +135,10 @@ public:
     void applyScenario(const QuantLib::ext::shared_ptr<Scenario>& scenario);
 
 protected:
-    
 
     void writeSimData(std::map<RiskFactorKey, QuantLib::ext::shared_ptr<SimpleQuote>>& simDataTmp,
-                      std::map<RiskFactorKey, Real>& absoluteSimDataTmp, const RiskFactorKey::KeyType keyType,
-                      const std::string& name, const std::vector<std::vector<Real>>& coordinates);
-
-    void addYieldCurve(const QuantLib::ext::shared_ptr<Market>& initMarket, const std::string& configuration,
-                       const RiskFactorKey::KeyType rf, const string& key, const vector<Period>& tenors,
-                       bool& simDataWritten, bool simulate = true, bool spreaded = false);
+        std::map<RiskFactorKey, Real>& absoluteSimDataTmp, const RiskFactorKey::KeyType keyType,
+        const std::string& name, const std::vector<std::vector<Real>>& coordinates);
 
     QuantLib::Handle<QuantLib::YieldTermStructure> getYieldCurve(const std::string& key) const;
 
@@ -156,20 +148,20 @@ protected:
     void applyCurveAlgebraIntradayPowerPriceCurve(const ScenarioSimMarketParameters::CurveAlgebraData::Curve& a);
 
     /*! Given a yield curve spec ID, \p yieldSpecId, return the corresponding yield term structure
-    from the \p market. If \p market is `nullptr`, then the yield term structure is taken from
-    this ScenarioSimMarket instance.
+        from the \p market. If \p market is `nullptr`, then the yield term structure is taken from
+        this ScenarioSimMarket instance.
     */
-    QuantLib::Handle<QuantLib::YieldTermStructure>
-    getYieldCurve(const std::string& yieldSpecId, const ore::data::TodaysMarketParameters& todaysMarketParams,
-                  const std::string& configuration, const QuantLib::ext::shared_ptr<ore::data::Market>& market = nullptr) const;
+    QuantLib::Handle<QuantLib::YieldTermStructure> getYieldCurve(const std::string& yieldSpecId,
+        const ore::data::TodaysMarketParameters& todaysMarketParams, const std::string& configuration,
+        const QuantLib::ext::shared_ptr<ore::data::Market>& market = nullptr) const;
 
-    /*! add a single swap index to the market */
+    //! Add a single swap index to the market
     void addSwapIndexToSsm(const std::string& indexName);
 
-    /*! helper method used in updateAsd() */
+    //! Helper method used in updateAsd()
     void setAsd(Size cacheCounter);
 
-    const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> parameters_;
+    QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> parameters_;
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator_;
     QuantLib::ext::shared_ptr<AggregationScenarioData> asd_;
     QuantLib::ext::shared_ptr<ScenarioFilter> filter_;
@@ -227,6 +219,9 @@ protected:
 
 private:
 
+    // Validate the SSM parameters.
+    void validateParameters() const;
+
     // A private struct to pass parameters from the ctor to helper methods.
     struct BuildContext {
         const QuantLib::ext::shared_ptr<ore::data::Market>& initMarket;
@@ -236,8 +231,37 @@ private:
         bool continueOnError;
     };
 
+    // Main market object creation methods.
+    void createFxSpot(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context,
+        std::map<std::string, QuantLib::Handle<QuantLib::Quote>>& outFxQuotes);
+    void createYieldCurve(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createIndexCurve(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createEquitySpot(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createEquityIndex(const std::string& name, bool simulate, bool& simDataWritten, const BuildContext& context);
+    void createSecuritySpread(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        const BuildContext& context);
+    void createRecoveryRate(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createSecurityConversionFactor(const std::string& name, const BuildContext& context);
+    void createSecurityPrice(const std::string& name, const BuildContext& context);
+    void createOptionletVol(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createSurvivalProbability(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
+    void createCdsVol(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
+        bool& simDataWritten, const BuildContext& context);
     void createBondFutureVol(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
         bool& simDataWritten, const BuildContext& context);
+
+    // Helpers for yield curve creation.
+    QuantLib::Handle<QuantLib::YieldTermStructure> createYts(const std::string& name,
+        QuantExt::RiskFactorKey::KeyType rfKeyType, bool simulate, bool& simDataWritten,
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& initYts, const QuantLib::Calendar& ytsCal,
+        const std::vector<QuantLib::Period>& tenors);
 
     // Helpers for creating optionlet volatilities.
     struct CapFloorConventions {
@@ -260,8 +284,6 @@ private:
     std::vector<QuantLib::Real> getProxyAdjustments(const std::vector<QuantLib::Period>& optionTenors,
         const std::vector<QuantLib::Date>& optionDates,
         const QuantLib::ext::shared_ptr<QuantExt::ProxyOptionletVolatility>& proxy) const;
-    void createOptionletVol(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::string& name, bool simulate,
-        bool& simDataWritten, const BuildContext& context);
     QuantLib::Handle<QuantLib::OptionletVolatilityStructure> createNonSimulatedOptionletVol(
         const QuantLib::ext::shared_ptr<QuantLib::OptionletVolatilityStructure>& baseOvs, const std::string& name);
     QuantLib::Handle<QuantLib::OptionletVolatilityStructure> createOptionletVol(
@@ -287,5 +309,6 @@ private:
         const QuantLib::Handle<QuantLib::YieldTermStructure>& initMktYts,
         const QuantLib::Calendar& calendar = {}) const;
 };
+
 } // namespace analytics
 } // namespace ore

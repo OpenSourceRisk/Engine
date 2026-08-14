@@ -16,11 +16,6 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file scenario/scenariosimmarket.cpp
-    \brief A Market class that can be updated by Scenarios
-    \ingroup
-*/
-
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/deltascenario.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
@@ -45,6 +40,7 @@
 #include <qle/indexes/inflationindexwrapper.hpp>
 #include <qle/instruments/makeoiscapfloor.hpp>
 #include <qle/quotes/derivedquote.hpp>
+#include <qle/quotes/compositevectorquote.hpp>
 #include <qle/termstructures/blackinvertedvoltermstructure.hpp>
 #include <qle/termstructures/blackvariancecurve3.hpp>
 #include <qle/termstructures/blackvariancesurfacestddevs.hpp>
@@ -122,26 +118,30 @@ using namespace std;
 
 namespace {
 
+using namespace ore::analytics;
+
 // Utility function that is in catch blocks below
-void processException(const std::exception& e, const std::string& curveId = "",
-                      ore::analytics::RiskFactorKey::KeyType keyType = ore::analytics::RiskFactorKey::KeyType::None,
-                      const bool simDataWritten = false) {
+void processException(const std::exception& e, const string& curveId = "",
+    RiskFactorKey::KeyType keyType = RiskFactorKey::KeyType::None, const bool simDataWritten = false) {
+
     string curve;
-    if (keyType != ore::analytics::RiskFactorKey::KeyType::None)
+    if (keyType != RiskFactorKey::KeyType::None)
         curve = to_string(keyType) + "/";
     curve += curveId;
 
-    std::string message = "skipping this object in scenario sim market";
+    string message = "skipping this object in scenario sim market";
     if (!curve.empty()) {
         message += " (scenario data was ";
         if (!simDataWritten)
             message += "not ";
         message += "written for this object.)";
     }
-    std::string exceptionMessage = e.what();
-    /* We do not log a structured curve error message, if the exception message indicates that the problem
-       already occurred in the initial market. In this case we have already logged a structured error there. */
-    if (boost::starts_with(exceptionMessage, "did not find object ")) {
+
+    string exceptionMessage = e.what();
+
+    // We do not log a structured curve error message, if the exception message indicates that the problem
+    // already occurred in the initial market. In this case we have already logged a structured error there.
+    if (exceptionMessage.starts_with("did not find object ")) {
         ALOG("CurveID: " << curve << ": " << message << ": " << exceptionMessage);
     } else {
         StructuredCurveErrorMessage(curve, message, exceptionMessage).log();
@@ -249,141 +249,134 @@ void sortCheckUnique(vector<T>& values, const std::string& msgPrefix, const std:
 }
 
 //! Helper function to extract tenors from curve if no sim tenors are given
-std::vector<QuantLib::Period>
-simTenorsFromPriceCurve(const QuantLib::Handle<QuantExt::PriceTermStructure>& initialCurve,
-                        const QuantLib::Date& asof) {
-    std::vector<QuantLib::Period> simulationTenors;
-    simulationTenors.reserve(initialCurve->pillarDates().size());
-    for (const Date& d : initialCurve->pillarDates()) {
-        QL_REQUIRE(d >= asof,
-                   "Curve pillar date (" << io::iso_date(d) << ") must be after as of (" << io::iso_date(asof) << ").");
-        simulationTenors.push_back(Period(d - asof, Days));
+vector<Period> simTenorsFromPriceCurve(const Handle<PriceTermStructure>& initialCurve, const Date& asof) {
+
+    vector<Period> simulationTenors;
+    const vector<Date> pillarDates = initialCurve->pillarDates();
+    simulationTenors.reserve(pillarDates.size());
+    for (const Date& pillarDate : pillarDates) {
+        QL_REQUIRE(pillarDate >= asof, "Curve pillar date (" << io::iso_date(pillarDate)
+            << ") must be after as of (" << io::iso_date(asof) << ").");
+        simulationTenors.emplace_back(pillarDate - asof, Days);
     }
     return simulationTenors;
 }
 
-QuantLib::ext::shared_ptr<QuantExt::PriceTermStructure> makeInterpolatedPriceCurve(
-    const std::vector<QuantLib::Period>& tenors, const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes,
-    const QuantLib::DayCounter& dayCounter, const QuantLib::Currency& currency, const std::string& interpolation) {
-    if (interpolation == "Linear")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LinearFlat>>(tenors, quotes,
-                                                                                                  dayCounter, currency);
-    else if (interpolation == "Cubic")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::CubicFlat>>(tenors, quotes,
-                                                                                                 dayCounter, currency);
+template <class Interpolator>
+ext::shared_ptr<PriceTermStructure> makePriceCurve(const vector<Period>& tenors, const vector<Handle<Quote>>& quotes,
+    const DayCounter& dayCounter, const Currency& currency) {
+    return ext::make_shared<QuantExt::InterpolatedPriceCurve<Interpolator>>(tenors, quotes, dayCounter, currency);
+}
+
+ext::shared_ptr<PriceTermStructure> makeInterpolatedPriceCurve(const vector<Period>& tenors,
+    const vector<Handle<Quote>>& quotes, const DayCounter& dayCounter, const Currency& currency,
+    const string& interpolation) {
+
+    if (interpolation == "Linear" || interpolation == "LinearFlat")
+        return makePriceCurve<QuantExt::LinearFlat>(tenors, quotes, dayCounter, currency);
+    else if (interpolation == "Cubic" || interpolation == "CubicFlat")
+        return makePriceCurve<QuantExt::CubicFlat>(tenors, quotes, dayCounter, currency);
     else if (interpolation == "BackwardFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::BackwardFlat>>(
-            tenors, quotes, dayCounter, currency);
+        return makePriceCurve<QuantLib::BackwardFlat>(tenors, quotes, dayCounter, currency);
     else if (interpolation == "ForwardFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::ForwardFlat>>(
-            tenors, quotes, dayCounter, currency);
-    else if (interpolation == "LinearFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LinearFlat>>(tenors, quotes,
-                                                                                                  dayCounter, currency);
-    else if (interpolation == "CubicFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::CubicFlat>>(tenors, quotes,
-                                                                                                 dayCounter, currency);
+        return makePriceCurve<QuantLib::ForwardFlat>(tenors, quotes, dayCounter, currency);
     else if (interpolation == "LogLinear")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::LogLinear>>(tenors, quotes,
-                                                                                                 dayCounter, currency);
+        return makePriceCurve<QuantLib::LogLinear>(tenors, quotes, dayCounter, currency);
     else if (interpolation == "LogLinearFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LogLinearFlat>>(
-            tenors, quotes, dayCounter, currency);
+        return makePriceCurve<QuantExt::LogLinearFlat>(tenors, quotes, dayCounter, currency);
     else
         QL_FAIL("makeInterpolatedPriceCurve: interpolation '" << interpolation << "' not recognised.");
 }
+
+void checkDayCounterConsistency(const string& curveId, const DayCounter& initDc, const DayCounter& ssmDc) {
+    if (initDc != ssmDc) {
+        string initDcName = initDc.empty() ? "(empty)" : initDc.name();
+        string ssmDcName = ssmDc.empty() ? "(empty)" : ssmDc.name();
+        ALOG("inconsistent day counters: when using spreaded curves in scenario sim market, the init curve day counter"
+            "(" + initDcName + ") should be equal to the ssm day counter (" + ssmDcName + "), continuing anyway, "
+            "please consider fixing this in either the initial market or ssm configuration");
+    }
+}
+
+// Helpers for makeYieldCurve below.
+template <class Curve>
+typename Curve::Interpolation parseInterpolation(const string& interpolation) {
+    if (interpolation == "LogLinear")
+        return Curve::Interpolation::logLinear;
+    if (interpolation == "LogCubic")
+        return Curve::Interpolation::logCubic;
+    if (interpolation == "LinearZero")
+        return Curve::Interpolation::linearZero;
+    QL_FAIL("ScenarioSimMarket: curve interpolation '" << interpolation << "' not recognised.");
+}
+
+template <class Curve>
+typename Curve::Extrapolation parseExtrapolation(const string& extrapolation) {
+    if (extrapolation == "FlatZero")
+        return Curve::Extrapolation::flatZero;
+    if (extrapolation == "FlatFwd")
+        return Curve::Extrapolation::flatFwd;
+    QL_FAIL("ScenarioSimMarket: curve extrapolation '" << extrapolation << "' not recognised.");
+}
+
+ext::shared_ptr<YieldTermStructure> makeYieldCurve(const string& curveId, bool spreaded,
+    const Handle<YieldTermStructure>& initMarketTs, const vector<Real>& yieldCurveTimes,
+    const vector<Handle<Quote>>& quotes, const DayCounter& dc, const Calendar& cal, const string& interpolation,
+    const string& extrapolation, YieldCurveRollDown yieldCurveRollDown, bool allowExtrapolation = false) {
+
+    ext::shared_ptr<YieldTermStructure> yts;
+
+    if (ObservationMode::instance().mode() == ObservationMode::Mode::Unregister && !spreaded) {
+        using Curve = QuantExt::InterpolatedDiscountCurve;
+        yts = ext::make_shared<Curve>(yieldCurveTimes, quotes, 0, cal, dc, parseInterpolation<Curve>(interpolation),
+            parseExtrapolation<Curve>(extrapolation));
+    } else if (spreaded) {
+        using Curve = QuantExt::SpreadedDiscountCurve;
+        checkDayCounterConsistency(curveId, initMarketTs->dayCounter(), dc);
+        yts = ext::make_shared<Curve>(initMarketTs, yieldCurveTimes, quotes,
+            parseInterpolation<Curve>(interpolation), parseExtrapolation<Curve>(extrapolation), yieldCurveRollDown);
+        yts->setAdjustReferenceDate(false);
+    } else {
+        using Curve = QuantExt::InterpolatedDiscountCurve2;
+        yts = ext::make_shared<Curve>(yieldCurveTimes, quotes, dc, parseInterpolation<Curve>(interpolation),
+            parseExtrapolation<Curve>(extrapolation));
+        yts->setAdjustReferenceDate(false);
+    }
+
+    if (allowExtrapolation)
+        yts->enableExtrapolation();
+
+    return yts;
+}
+
+// Helper that given a set of index names, `names`, returns a vector where the overnight index names are first.
+vector<string> orderOvernightIndicesFirst(const set<string>& names, const ext::shared_ptr<Market>& initMarket,
+    const string& configuration) {
+
+    auto isOvernightIndex = [&initMarket, &configuration](const string& name) {
+        try {
+            const auto iborIndex = initMarket->iborIndex(name, configuration);
+            return ext::dynamic_pointer_cast<OvernightIndex>(*iborIndex) != nullptr;
+        } catch (...) {
+            return false;
+        }
+    };
+
+    vector<string> indexNames(names.begin(), names.end());
+    std::stable_partition(indexNames.begin(), indexNames.end(), isOvernightIndex);
+    return indexNames;
+}
+
 
 } // namespace
 
 namespace ore {
 namespace analytics {
 
-RiskFactorKey::KeyType yieldCurveRiskFactor(const ore::data::YieldCurveType y) {
+void ScenarioSimMarket::writeSimData(map<RiskFactorKey, ext::shared_ptr<SimpleQuote>>& simDataTmp,
+    map<RiskFactorKey, Real>& absoluteSimDataTmp, RiskFactorKey::KeyType keyType, const string& name,
+    const vector<vector<Real>>& coordinates) {
 
-    if (y == ore::data::YieldCurveType::Discount) {
-        return RiskFactorKey::KeyType::DiscountCurve;
-    } else if (y == ore::data::YieldCurveType::Yield) {
-        return RiskFactorKey::KeyType::YieldCurve;
-    } else if (y == ore::data::YieldCurveType::EquityDividend) {
-        return RiskFactorKey::KeyType::DividendYield;
-    } else {
-        QL_FAIL("yieldCurveType not supported");
-    }
-}
-
-ore::data::YieldCurveType riskFactorYieldCurve(const RiskFactorKey::KeyType rf) {
-
-    if (rf == RiskFactorKey::KeyType::DiscountCurve) {
-        return ore::data::YieldCurveType::Discount;
-    } else if (rf == RiskFactorKey::KeyType::YieldCurve) {
-        return ore::data::YieldCurveType::Yield;
-    } else if (rf == RiskFactorKey::KeyType::DividendYield) {
-        return ore::data::YieldCurveType::EquityDividend;
-    } else {
-        QL_FAIL("RiskFactorKey::KeyType not supported");
-    }
-}
-
-namespace {
-void checkDayCounterConsistency(const std::string& curveId, const DayCounter& initCurveDayCounter,
-                                const DayCounter& simCurveDayCounter) {
-    if (initCurveDayCounter != simCurveDayCounter) {
-        std::string initDcName = initCurveDayCounter.empty() ? "(empty)" : initCurveDayCounter.name();
-        std::string ssmDcName = simCurveDayCounter.empty() ? "(empty)" : simCurveDayCounter.name();
-        ALOG("inconsistent day counters: when using spreaded curves in scenario sim market, the init curve day counter"
-             "(" +
-             initDcName + ") should be equal to the ssm day counter (" + ssmDcName +
-             "), continuing anyway, please consider fixing this in either the initial market or ssm "
-             "configuration");
-    }
-}
-
-QuantLib::ext::shared_ptr<YieldTermStructure>
-makeYieldCurve(const std::string& curveId, const bool spreaded, const Handle<YieldTermStructure>& initMarketTs,
-               const std::vector<Real>& yieldCurveTimes, const std::vector<Handle<Quote>>& quotes, const DayCounter& dc,
-               const Calendar& cal, const std::string& interpolation, const std::string& extrapolation,
-               const YieldCurveRollDown yieldCurveRollDown) {
-    if (ObservationMode::instance().mode() == ObservationMode::Mode::Unregister && !spreaded) {
-        return QuantLib::ext::shared_ptr<YieldTermStructure>(QuantLib::ext::make_shared<QuantExt::InterpolatedDiscountCurve>(
-            yieldCurveTimes, quotes, 0, cal, dc,
-            interpolation == "LogLinear"   ? QuantExt::InterpolatedDiscountCurve::Interpolation::logLinear
-            : interpolation == "LogCubic" ? QuantExt::InterpolatedDiscountCurve::Interpolation::logCubic
-                                          : QuantExt::InterpolatedDiscountCurve::Interpolation::linearZero,
-            extrapolation == "FlatZero" ? QuantExt::InterpolatedDiscountCurve::Extrapolation::flatZero
-                                        : QuantExt::InterpolatedDiscountCurve::Extrapolation::flatFwd));
-    } else {
-        if (spreaded) {
-            checkDayCounterConsistency(curveId, initMarketTs->dayCounter(), dc);
-            auto sdc = QuantLib::ext::make_shared<QuantExt::SpreadedDiscountCurve>(
-                initMarketTs, yieldCurveTimes, quotes,
-                interpolation == "LogLinear"   ? QuantExt::SpreadedDiscountCurve::Interpolation::logLinear
-                : interpolation == "LogCubic" ? QuantExt::SpreadedDiscountCurve::Interpolation::logCubic
-                                              : QuantExt::SpreadedDiscountCurve::Interpolation::linearZero,
-                extrapolation == "FlatZero" ? SpreadedDiscountCurve::Extrapolation::flatZero
-                                            : SpreadedDiscountCurve::Extrapolation::flatFwd,
-                yieldCurveRollDown);
-            sdc->setAdjustReferenceDate(false);
-            return sdc;
-        } else {
-            auto idc = QuantLib::ext::make_shared<QuantExt::InterpolatedDiscountCurve2>(
-                yieldCurveTimes, quotes, dc,
-                interpolation == "LogLinear"   ? QuantExt::InterpolatedDiscountCurve2::Interpolation::logLinear
-                : interpolation == "LogCubic" ? QuantExt::InterpolatedDiscountCurve2::Interpolation::logCubic
-                                              : QuantExt::InterpolatedDiscountCurve2::Interpolation::linearZero,
-                extrapolation == "FlatZero" ? InterpolatedDiscountCurve2::Extrapolation::flatZero
-                                            : InterpolatedDiscountCurve2::Extrapolation::flatFwd);
-            idc->setAdjustReferenceDate(false);
-            return idc;
-        }
-    }
-}
-
-} // namespace
-
-void ScenarioSimMarket::writeSimData(std::map<RiskFactorKey, QuantLib::ext::shared_ptr<SimpleQuote>>& simDataTmp,
-                                     std::map<RiskFactorKey, Real>& absoluteSimDataTmp,
-                                     const RiskFactorKey::KeyType keyType, const std::string& name,
-                                     const std::vector<std::vector<Real>>& coordinates) {
     simData_.insert(simDataTmp.begin(), simDataTmp.end());
     absoluteSimData_.insert(absoluteSimDataTmp.begin(), absoluteSimDataTmp.end());
     coordinatesData_.insert(std::make_tuple(keyType, name, coordinates));
@@ -391,291 +384,99 @@ void ScenarioSimMarket::writeSimData(std::map<RiskFactorKey, QuantLib::ext::shar
     absoluteSimDataTmp.clear();
 }
 
-void ScenarioSimMarket::addYieldCurve(const QuantLib::ext::shared_ptr<Market>& initMarket, const std::string& configuration,
-                                      const RiskFactorKey::KeyType rf, const string& key, const vector<Period>& tenors,
-                                      bool& simDataWritten, bool simulate, bool spreaded) {
-    Handle<YieldTermStructure> wrapper = (riskFactorYieldCurve(rf) == ore::data::YieldCurveType::Discount)
-                                             ? initMarket->discountCurve(key, configuration)
-                                             : initMarket->yieldCurve(riskFactorYieldCurve(rf), key, configuration);
-    QL_REQUIRE(!wrapper.empty(), "yield curve not provided for " << key);
-    QL_REQUIRE(!tenors.empty(), "yield curve tenors must not be empty");
-    QL_REQUIRE(tenors.front() > 0 * Days, "yield curve tenors must not include t=0");
-    // include today
+void ScenarioSimMarket::validateParameters() const {
+    const string& interp = parameters_->interpolation();
+    QL_REQUIRE(interp == "LogLinear" || interp == "LinearZero" || interp == "LogCubic", "ScenarioSimMarket: "
+        "Interpolation (" << interp << ") must be set to 'LogLinear', 'LinearZero' or 'LogCubic'");
 
-    // constructing yield curves
-    DayCounter dc = wrapper->dayCounter();
-    vector<Time> yieldCurveTimes(1, 0.0);                   // include today
-    vector<Date> yieldCurveDates(1, asof_);
-    for (auto& tenor : tenors) {
-        yieldCurveTimes.push_back(dc.yearFraction(asof_, asof_ + tenor));
-        yieldCurveDates.push_back(asof_ + tenor);
-    }
+    const string& extrap = parameters_->extrapolation();
+    QL_REQUIRE(extrap == "FlatZero" || extrap == "FlatFwd", "ScenarioSimMarket: YieldCurves / Extrapolation ('"
+        << extrap << "') must be set to 'FlatZero' or 'FlatFwd'");
 
-    vector<Handle<Quote>> quotes;
-    QuantLib::ext::shared_ptr<SimpleQuote> q(new SimpleQuote(1.0));
-    quotes.push_back(Handle<Quote>(q));
-    vector<Real> discounts(yieldCurveTimes.size());
-    std::map<RiskFactorKey, QuantLib::ext::shared_ptr<SimpleQuote>> simDataTmp;
-    std::map<RiskFactorKey, Real> absoluteSimDataTmp;
-    for (Size i = 0; i < yieldCurveTimes.size() - 1; i++) {
-        Real val = wrapper->discount(yieldCurveDates[i + 1]);
-        DLOG("ScenarioSimMarket yield curve " << rf << " " << key << " discount[" << i << "]=" << val);
-        QuantLib::ext::shared_ptr<SimpleQuote> q(new SimpleQuote(spreaded ? 1.0 : val));
-        Handle<Quote> qh(q);
-        quotes.push_back(qh);
-
-        // Check if the risk factor is simulated before adding it
-        if (simulate) {
-            simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(rf, key, i), std::forward_as_tuple(q));
-            // if generating spreaded scenarios, add the absolute value as well
-            if (spreaded) {
-                absoluteSimDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(rf, key, i),
-                                           std::forward_as_tuple(val));
-            }
-        }
-    }
-
-    writeSimData(simDataTmp, absoluteSimDataTmp, rf, key,
-                 {std::vector<Real>(std::next(yieldCurveTimes.begin(), 1), yieldCurveTimes.end())});
-    simDataWritten = true;
-
-    QuantLib::ext::shared_ptr<YieldTermStructure> yieldCurve =
-        makeYieldCurve(key, spreaded, wrapper, yieldCurveTimes, quotes, dc, TARGET(), parameters_->interpolation(),
-                       parameters_->extrapolation(), parseYieldCurveRollDown(parameters_->yieldCurveRollDown()));
-
-    Handle<YieldTermStructure> ych(yieldCurve);
-    if (wrapper->allowsExtrapolation())
-        ych->enableExtrapolation();
-    yieldCurves_.insert(make_pair(make_tuple(Market::defaultConfiguration, riskFactorYieldCurve(rf), key), ych));
+    const string& dcExtrap = parameters_->defaultCurveExtrapolation();
+    QL_REQUIRE(dcExtrap == "FlatZero" || dcExtrap == "FlatFwd", "ScenarioSimMarket: DefaultCurves / Extrapolation ('"
+        << dcExtrap << "') must be set to 'FlatZero' or 'FlatFwd'");
 }
 
-ScenarioSimMarket::ScenarioSimMarket(
-    const QuantLib::ext::shared_ptr<Market>& initMarket,
-    const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& parameters, const std::string& configuration,
-    const ore::data::CurveConfigurations& curveConfigs, const ore::data::TodaysMarketParameters& todaysMarketParams,
+ScenarioSimMarket::ScenarioSimMarket(const bool handlePseudoCurrencies)
+    : SimMarket(handlePseudoCurrencies), useSpreadedTermStructures_(false), cacheSimData_(false),
+      allowPartialScenarios_(false) {}
+
+ScenarioSimMarket::ScenarioSimMarket(const ext::shared_ptr<Market>& initMarket,
+    const ext::shared_ptr<ScenarioSimMarketParameters>& parameters, const string& configuration,
+    const CurveConfigurations& curveConfigs, const TodaysMarketParameters& todaysMarketParams,
     const bool continueOnError, const bool useSpreadedTermStructures, const bool cacheSimData,
-    const bool allowPartialScenarios, const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-    const bool handlePseudoCurrencies, const QuantLib::ext::shared_ptr<Scenario>& offSetScenario)
-    : SimMarket(handlePseudoCurrencies), parameters_(parameters), filter_(QuantLib::ext::make_shared<ScenarioFilter>()),
+    const bool allowPartialScenarios, const ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
+    const bool handlePseudoCurrencies, const ext::shared_ptr<Scenario>& offSetScenario)
+    : SimMarket(handlePseudoCurrencies), parameters_(parameters), filter_(ext::make_shared<ScenarioFilter>()),
       useSpreadedTermStructures_(useSpreadedTermStructures), cacheSimData_(cacheSimData),
       allowPartialScenarios_(allowPartialScenarios), iborFallbackConfig_(iborFallbackConfig),
       offsetScenario_(offSetScenario) {
 
-    LOG("building ScenarioSimMarket...");
     asof_ = initMarket->asofDate();
-    DLOG("AsOf " << QuantLib::io::iso_date(asof_));
+    LOG("Building ScenarioSimMarket with as of " << io::iso_date(asof_));
 
     // Create the build context in case we want to move logic out of the case statements e.g. createBondFutureVol.
-    BuildContext bc {
-        initMarket,
-        configuration,
-        curveConfigs,
-        todaysMarketParams,
-        continueOnError
-    };
+    BuildContext bc{ initMarket, configuration, curveConfigs, todaysMarketParams, continueOnError };
 
-    // check ssm parameters
-    QL_REQUIRE(parameters_->interpolation() == "LogLinear" || parameters_->interpolation() == "LinearZero" ||
-                   parameters_->interpolation() == "LogCubic",
-               "ScenarioSimMarket: Interpolation (" << parameters_->interpolation()
-                                                    << ") must be set to 'LogLinear', 'LinearZero' or 'LogCubic'");
-    QL_REQUIRE(parameters_->extrapolation() == "FlatZero" || parameters_->extrapolation() == "FlatFwd",
-               "ScenarioSimMarket: YieldCurves / Extrapolation ('" << parameters_->extrapolation()
-                                                                   << "') must be set to 'FlatZero' or 'FlatFwd'");
-    QL_REQUIRE(parameters_->defaultCurveExtrapolation() == "FlatZero" ||
-                   parameters_->defaultCurveExtrapolation() == "FlatFwd",
-               "ScenarioSimMarket: DefaultCurves / Extrapolation ('" << parameters_->extrapolation()
-                                                                     << "') must be set to 'FlatZero' or 'FlatFwd'");
+    // Check SSM parameters
+    validateParameters();
 
     bool gotException = false;
     for (const auto& param : parameters->parameters()) {
         try {
             // we populate the temp containers for each curve and write the result to the global
             // containers only if the set of data points is complete for this curve
-            std::map<RiskFactorKey, QuantLib::ext::shared_ptr<SimpleQuote>> simDataTmp;
-            std::map<RiskFactorKey, Real> absoluteSimDataTmp;
+            map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+            map<RiskFactorKey, Real> absoluteSimDataTmp;
 
             boost::timer::cpu_timer timer;
 
-            switch (param.first) {
+            // Name the parameters for readability in the case statements below.
+            const RiskFactorKey::KeyType rfKeyType = param.first;
+            const bool simulate = param.second.first;
+            const set<string>& names = param.second.second;
+
+            // Build the risk factors for each risk factor type.
+            switch (rfKeyType) {
+
             case RiskFactorKey::KeyType::FXSpot: {
-                std::map<std::string, Handle<Quote>> fxQuotes;
-                for (const auto& name : param.second.second) {
+                map<string, Handle<Quote>> fxQuotes;
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        // constructing fxSpots_
-                        DLOG("adding " << name << " FX rates");
-                        Real v = initMarket->fxSpot(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x * v; };
-                            fxQuotes[name] = Handle<Quote>(
-                                QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(Handle<Quote>(q), m));
-                        } else {
-                            fxQuotes[name] = Handle<Quote>(q);
-                        }
-                        // Check if the risk factor is simulated before adding it
-                        if (param.second.first) {
-                            simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(param.first, name),
-                                               std::forward_as_tuple(q));
-                            if(useSpreadedTermStructures_) {
-                                absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                           std::forward_as_tuple(param.first, name),
-                                                           std::forward_as_tuple(v));
-                            }
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {});
-                        simDataWritten = true;
+                        createFxSpot(rfKeyType, name, simulate, simDataWritten, bc, fxQuotes);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
-                fx_ = QuantLib::ext::make_shared<FXTriangulation>(fxQuotes);
+                fx_ = ext::make_shared<FXTriangulation>(fxQuotes);
                 break;
             }
 
             case RiskFactorKey::KeyType::DiscountCurve:
             case RiskFactorKey::KeyType::YieldCurve:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        DLOG("building " << name << " yield curve..");
-                        vector<Period> tenors = parameters->yieldCurveTenors(name);
-                        addYieldCurve(initMarket, configuration, param.first, name, tenors, simDataWritten,
-                                      param.second.first, useSpreadedTermStructures_);
-                        DLOG("building " << name << " yield curve done");
+                        createYieldCurve(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::IndexCurve: {
-                // make sure we built overnight indices first, so that we can build ibor fallback indices
-                // that depend on them
-                std::vector<std::string> indices;
-                for (auto const& i : param.second.second) {
-                    bool isOn = false;
-                    try {
-                        isOn = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(*initMarket->iborIndex(i, configuration)) !=
-                               nullptr;
-                    } catch (...) {
-                    }
-                    if (isOn)
-                        indices.insert(indices.begin(), i);
-                    else
-                        indices.push_back(i);
-                }
-                // loop over sorted indices and build them
-                for (const auto& name : indices) {
+                // Make sure we build overnight indices first, so that we can build dependent ibor fallback indices.
+                vector<string> orderedIndexNames = orderOvernightIndicesFirst(names, initMarket, configuration);
+                for (const auto& name : orderedIndexNames) {
                     bool simDataWritten = false;
                     try {
-                        DLOG("building " << name << " index curve");
-                        std::vector<string> indexTokens;
-                        split(indexTokens, name, boost::is_any_of("-"));
-                        Handle<IborIndex> index;
-                        if (indexTokens[1] == "GENERIC") {
-                            // If we have a generic curve build the index using the index currency's discount curve
-                            // no need to check for a convention based ibor index in this case
-                            index = Handle<IborIndex>(
-                                parseIborIndex(name, initMarket->discountCurve(indexTokens[0], configuration)));
-                        } else {
-                            index = initMarket->iborIndex(name, configuration);
-                        }
-                        QL_REQUIRE(!index.empty(), "index object for " << name << " not provided");
-                        Handle<YieldTermStructure> wrapperIndex = index->forwardingTermStructure();
-                        QL_REQUIRE(!wrapperIndex.empty(), "no termstructure for index " << name);
-                        vector<string> keys(parameters->yieldCurveTenors(name).size());
-
-                        DayCounter dc = wrapperIndex->dayCounter();
-                        vector<Time> yieldCurveTimes(1, 0.0);        // include today
-                        vector<Date> yieldCurveDates(1, asof_);
-                        QL_REQUIRE(!parameters->yieldCurveTenors(name).empty(),
-                                   "yield curve tenors must not be empty");
-                        QL_REQUIRE(parameters->yieldCurveTenors(name).front() > 0 * Days,
-                                   "yield curve tenors must not include t=0");
-                        for (auto& tenor : parameters->yieldCurveTenors(name)) {
-                            yieldCurveTimes.push_back(dc.yearFraction(asof_, asof_ + tenor));
-                            yieldCurveDates.push_back(asof_ + tenor);
-                        }
-
-                        // include today
-                        vector<Handle<Quote>> quotes;
-                        QuantLib::ext::shared_ptr<SimpleQuote> q(new SimpleQuote(1.0));
-                        quotes.push_back(Handle<Quote>(q));
-
-                        for (Size i = 0; i < yieldCurveTimes.size() - 1; i++) {
-                            Real val = wrapperIndex->discount(yieldCurveDates[i + 1]);
-                            QuantLib::ext::shared_ptr<SimpleQuote> q(new SimpleQuote(useSpreadedTermStructures_ ? 1.0 : val));
-                            Handle<Quote> qh(q);
-                            quotes.push_back(qh);
-
-                            simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(param.first, name, i),
-                                               std::forward_as_tuple(q));
-                            if (useSpreadedTermStructures_) {
-                                absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                           std::forward_as_tuple(param.first, name, i),
-                                                           std::forward_as_tuple(val));
-                            }
-                            // FIXME where do we check whether the risk factor is simulated?
-                            DLOG("ScenarioSimMarket index curve " << name << " discount[" << i << "]=" << val);
-                        }
-
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name,
-                                     {std::vector<Real>(std::next(yieldCurveTimes.begin(), 1), yieldCurveTimes.end())});
-                        simDataWritten = true;
-
-                        QuantLib::ext::shared_ptr<YieldTermStructure> indexCurve = makeYieldCurve(
-                            name, useSpreadedTermStructures_, wrapperIndex, yieldCurveTimes, quotes, dc,
-                            index->fixingCalendar(), parameters_->interpolation(), parameters_->extrapolation(),
-                            parseYieldCurveRollDown(parameters_->yieldCurveRollDown()));
-
-                        Handle<YieldTermStructure> ich(indexCurve);
-                        if (wrapperIndex->allowsExtrapolation())
-                            ich->enableExtrapolation();
-
-                        // unpack original index, if i is a fallback index itself
-                        if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackOvernightIndex>(*index))
-                            index = Handle<IborIndex>(f->originalIndex());
-                        else if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(*index))
-                            index = Handle<IborIndex>(f->originalIndex());
-
-                        QuantLib::ext::shared_ptr<IborIndex> i = index->clone(ich);
-
-                        if (iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_)) {
-                            // handle ibor fallback indices
-                            auto fallbackData = iborFallbackConfig_->fallbackData(name);
-                            auto f = iborIndices_.find(make_pair(Market::defaultConfiguration, fallbackData.rfrIndex));
-                            QL_REQUIRE(f != iborIndices_.end(),
-                                       "Could not build ibor fallback index '"
-                                           << name << "', because rfr index '" << fallbackData.rfrIndex
-                                           << "' is not present in scenario sim market, is the rfr index in the "
-                                              "scenario sim market parameters?");
-                            auto rfrInd = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(*f->second);
-                            QL_REQUIRE(rfrInd != nullptr,
-                                       "Could not cast '"
-                                           << fallbackData.rfrIndex
-                                           << "' to overnight index when building the ibor fallback index '" << name
-                                           << "'");
-                            if (auto on = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(i))
-                                i = QuantLib::ext::make_shared<QuantExt::FallbackOvernightIndex>(
-                                    on, rfrInd, fallbackData.spread, fallbackData.switchDate,
-                                    iborFallbackConfig_->useRfrCurveInSimulationMarket());
-                            else
-                                i = QuantLib::ext::make_shared<QuantExt::FallbackIborIndex>(
-                                                i, rfrInd, fallbackData.spread, fallbackData.switchDate,
-                                                iborFallbackConfig_->useRfrCurveInSimulationMarket());
-                            DLOG("built ibor fall back index '"
-                                 << name << "' with rfr index '" << fallbackData.rfrIndex << "', spread "
-                                 << fallbackData.spread << ", use rfr curve in scen sim market: " << std::boolalpha << iborFallbackConfig_->useRfrCurveInSimulationMarket());
-                        }
-                        iborIndices_.insert(
-                            make_pair(make_pair(Market::defaultConfiguration, name), Handle<IborIndex>(i)));
-                        DLOG("building " << name << " index curve done");
+                        createIndexCurve(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
@@ -683,212 +484,68 @@ ScenarioSimMarket::ScenarioSimMarket(
             }
 
             case RiskFactorKey::KeyType::EquitySpot:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        // building equity spots
-                        DLOG("adding " << name << " equity spot...");
-                        Real spotVal = initMarket->equitySpot(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : spotVal);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [spotVal](Real x) { return x * spotVal; };
-                            equitySpots_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            equitySpots_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
-                        simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(param.first, name),
-                                           std::forward_as_tuple(q));
-                        if(useSpreadedTermStructures_) {
-                            absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                       std::forward_as_tuple(param.first, name),
-                                                       std::forward_as_tuple(spotVal));
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {});
-                        simDataWritten = true;
-                        DLOG("adding " << name << " equity spot done");
+                        createEquitySpot(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::DividendYield:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        DLOG("building " << name << " equity dividend yield curve..");
-                        vector<Period> tenors = parameters->equityDividendTenors(name);
-                        addYieldCurve(initMarket, configuration, param.first, name, tenors, simDataWritten,
-                                      param.second.first, useSpreadedTermStructures_);
-                        DLOG("building " << name << " equity dividend yield curve done");
-
-                        // Equity spots and Yield/Index curves added first so we can now build equity index
-                        // First get Forecast Curve
-                        string forecastCurve;
-                        if (curveConfigs.hasEquityCurveConfig(name)) {
-                            // From the equity config, get the currency and forecast curve of the equity
-                            auto eqConfig = curveConfigs.equityCurveConfig(name);
-                            string forecastName = eqConfig->forecastingCurve();
-                            string eqCcy = eqConfig->currency();
-                            // Build a YieldCurveSpec and extract the yieldCurveSpec name
-                            YieldCurveSpec ycspec(eqCcy, forecastName);
-                            forecastCurve = ycspec.name();
-                            TLOG("Got forecast curve '" << forecastCurve << "' from equity curve config for " << name);
-                        }
-
-                        // Get the nominal term structure from this scenario simulation market
-                        Handle<YieldTermStructure> forecastTs =
-                            getYieldCurve(forecastCurve, todaysMarketParams, Market::defaultConfiguration);
-                        Handle<EquityIndex2> curve = initMarket->equityCurve(name, configuration);
-
-                        // If forecast term structure is empty, fall back on this scenario simulation market's discount
-                        // curve
-                        if (forecastTs.empty()) {
-                            string ccy = curve->currency().code();
-                            TLOG("Falling back on the discount curve for currency '"
-                                 << ccy << "' for equity forecast curve '" << name << "'");
-                            forecastTs = discountCurve(ccy);
-                        }
-                        QuantLib::ext::shared_ptr<EquityIndex2> ei(
-                            curve->clone(equitySpot(name, configuration), forecastTs,
-                                         yieldCurve(YieldCurveType::EquityDividend, name, configuration), curve->announcedDividendCurve()));
-                        Handle<EquityIndex2> eh(ei);
-                        equityCurves_.insert(make_pair(make_pair(Market::defaultConfiguration, name), eh));
+                        createYieldCurve(rfKeyType, name, simulate, simDataWritten, bc);
+                        // Equity spots and index and yield curves have been added to SSM. Now can create equity index.
+                        createEquityIndex(name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::SecuritySpread:
-                for (const auto& name : param.second.second) {
-                    // security spreads and recovery rates are optional
+                for (const auto& name : names) {
+                    // The types under SecuritySpread are optional and only emit a debug log if not added.
                     try {
-                        DLOG("Adding security spread " << name << " from configuration " << configuration);
-                        Real v = initMarket->securitySpread(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x + v; };
-                            securitySpreads_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            securitySpreads_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
-                        if (param.second.first) {
-                            simDataTmp.emplace(std::piecewise_construct, std::forward_as_tuple(param.first, name),
-                                               std::forward_as_tuple(q));
-                            if(useSpreadedTermStructures_) {
-                                absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                           std::forward_as_tuple(param.first, name),
-                                                           std::forward_as_tuple(v));
-                            }
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {});
-
+                        createSecuritySpread(rfKeyType, name, simulate, bc);
                     } catch (const std::exception& e) {
-                        DLOG("skipping this object: " << e.what());
+                        DLOG("ScenarioSimMarket: adding security spread for " << name << " failed: " << e.what());
                     }
 
                     try {
-                        DLOG("Adding security recovery rate " << name << " from configuration " << configuration);
-                        Real v = initMarket->recoveryRate(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x * v; };
-                            recoveryRates_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            recoveryRates_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
-
-                        // TODO this comes from the default curves section in the parameters,
-                        // do we want to specify the simulation of security recovery rates separately?
-                        if (parameters->simulateRecoveryRates()) {
-                            simDataTmp.emplace(std::piecewise_construct,
-                                               std::forward_as_tuple(RiskFactorKey::KeyType::RecoveryRate, name),
-                                               std::forward_as_tuple(q));
-                            if (useSpreadedTermStructures_) {
-                                absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                           std::forward_as_tuple(param.first, name),
-                                                           std::forward_as_tuple(v));
-                            }
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, RiskFactorKey::KeyType::RecoveryRate, name, {});
+                        // Whether to simulate is determined by the default curves section in the parameters.
+                        // Do we want to specify the simulation of security recovery rates separately?
+                        bool simulateSecurityRr = parameters_->simulateRecoveryRates();
+                        auto rfKeyType = RiskFactorKey::KeyType::RecoveryRate;
+                        bool simDataWrittenUnused = false;
+                        createRecoveryRate(rfKeyType, name, simulateSecurityRr, simDataWrittenUnused, bc);
                     } catch (const std::exception& e) {
-                        DLOG("skipping this object: " << e.what());
+                        DLOG("ScenarioSimMarket: adding security recovery for " << name << " failed: " << e.what());
                     }
 
                     try {
-                        DLOG("Adding security conversion factor " << name << " from configuration " << configuration);
-                        Real v = initMarket->conversionFactor(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x * v; };
-                            conversionFactors_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            conversionFactors_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
-
-                        // Add the future price also here.
-                        StructuredSecurityId ssid{ name };
-                        string futureContract = ssid.futureContract();
-                        auto futurePriceKey = std::pair{ Market::defaultConfiguration, futureContract };
-                        if (!securityPrices_.contains(futurePriceKey)) {
-                            Real futurePx = initMarket->securityPrice(futureContract, configuration)->value();
-                            auto futureQt = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : futurePx);
-                            if (useSpreadedTermStructures_) {
-                                auto m = [futurePx](Real x) { return x * futurePx; };
-                                auto derQt = ext::make_shared<DerivedQuote<decltype(m)>>(Handle<Quote>(futureQt), m);
-                                securityPrices_[futurePriceKey] = Handle<Quote>(derQt);
-                            } else {
-                                securityPrices_[futurePriceKey] = Handle<Quote>(futureQt);
-                            }
-                        }
-
+                        createSecurityConversionFactor(name, bc);
                     } catch (const std::exception& e) {
-                        DLOG("skipping this object: " << e.what());
+                        DLOG("ScenarioSimMarket: adding conversion factor for " << name << " failed: " << e.what());
                     }
 
                     try {
-                        DLOG("Adding security price " << name << " from configuration " << configuration);
-                        Real v = initMarket->securityPrice(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x * v; };
-                            securityPrices_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            securityPrices_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
+                        createSecurityPrice(name, bc);
                     } catch (const std::exception& e) {
-                        DLOG("skipping this object: " << e.what());
+                        DLOG("ScenarioSimMarket: adding security price for " << name << " failed: " << e.what());
                     }
-
                 }
                 break;
 
             case RiskFactorKey::KeyType::SwaptionVolatility:
             case RiskFactorKey::KeyType::YieldVolatility:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
                         // set parameters for swaption resp. yield vols
@@ -1283,234 +940,48 @@ ScenarioSimMarket::ScenarioSimMarket(
                 break;
 
             case RiskFactorKey::KeyType::OptionletVolatility:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        createOptionletVol(param.first, name, param.second.first, simDataWritten, bc);
+                        createOptionletVol(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::SurvivalProbability:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        LOG("building " << name << " default curve..");
-                        auto wrapper = initMarket->defaultCurve(name, configuration);
-                        vector<Handle<Quote>> quotes;
-
-                        QL_REQUIRE(!parameters->defaultTenors(name).empty(),
-                                   "default curve tenors must not be empty");
-                        QL_REQUIRE(parameters->defaultTenors(name).front() > 0 * Days,
-                                   "default curve tenors must not include t=0");
-
-                        vector<Date> dates(1, asof_);
-                        vector<Real> times(1, 0.0);
-
-                        DayCounter dc = wrapper->curve()->dayCounter();
-            
-                        for (Size i = 0; i < parameters->defaultTenors(name).size(); i++) {
-                            dates.push_back(asof_ + parameters->defaultTenors(name)[i]);
-                            times.push_back(dc.yearFraction(asof_, dates.back()));
-                        }
-
-                        QuantLib::ext::shared_ptr<SimpleQuote> q(new SimpleQuote(1.0));
-                        quotes.push_back(Handle<Quote>(q));
-                        for (Size i = 0; i < dates.size() - 1; i++) {
-                            Probability prob = wrapper->curve()->survivalProbability(dates[i + 1], true);
-                            QuantLib::ext::shared_ptr<SimpleQuote> q =
-                                QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : prob);
-                            // Check if the risk factor is simulated before adding it
-                            if (param.second.first) {
-                                simDataTmp.emplace(std::piecewise_construct,
-                                                   std::forward_as_tuple(param.first, name, i),
-                                                   std::forward_as_tuple(q));
-                                DLOG("ScenarioSimMarket default curve " << name << " survival[" << i << "]=" << prob);
-                                if (useSpreadedTermStructures_) {
-                                    absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                               std::forward_as_tuple(param.first, name, i),
-                                                               std::forward_as_tuple(prob));
-                                }
-                            }
-                            Handle<Quote> qh(q);
-                            quotes.push_back(qh);
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name,
-                                     {std::vector<Real>(std::next(times.begin(), 1), times.end())});
-                        simDataWritten = true;
-                        Calendar cal = ore::data::parseCalendar(parameters->defaultCurveCalendar(name));
-                        Handle<DefaultProbabilityTermStructure> defaultCurve;
-                        if (useSpreadedTermStructures_) {
-                            defaultCurve = Handle<DefaultProbabilityTermStructure>(
-                                QuantLib::ext::make_shared<QuantExt::SpreadedSurvivalProbabilityTermStructure>(
-                                    wrapper->curve(), times, quotes,
-                                    parameters->defaultCurveExtrapolation() == "FlatZero"
-                                        ? QuantExt::SpreadedSurvivalProbabilityTermStructure::Extrapolation::flatZero
-                                        : QuantExt::SpreadedSurvivalProbabilityTermStructure::Extrapolation::flatFwd,
-                                    parseYieldCurveRollDown(parameters_->yieldCurveRollDown())));
-                            defaultCurve->setAdjustReferenceDate(false);
-                        } else {
-                            defaultCurve = Handle<DefaultProbabilityTermStructure>(
-                                QuantLib::ext::make_shared<QuantExt::SurvivalProbabilityCurve<LogLinear>>(
-                                    dates, quotes, dc, cal, std::vector<Handle<Quote>>(), std::vector<Date>(),
-                                    LogLinear(),
-                                    parameters->defaultCurveExtrapolation() == "FlatZero"
-                                        ? QuantExt::SurvivalProbabilityCurve<LogLinear>::Extrapolation::flatZero
-                                        : QuantExt::SurvivalProbabilityCurve<LogLinear>::Extrapolation::flatFwd));
-                        }
-                        defaultCurve->setAdjustReferenceDate(false);
-                        defaultCurve->enableExtrapolation();
-                        defaultCurves_.insert(make_pair(
-                            make_pair(Market::defaultConfiguration, name),
-                            Handle<CreditCurve>(QuantLib::ext::make_shared<CreditCurve>(
-                                defaultCurve, wrapper->rateCurve(), wrapper->recovery(), wrapper->refData()))));
+                        createSurvivalProbability(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::RecoveryRate:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        DLOG("Adding recovery rate " << name << " from configuration " << configuration);
-                        Real v = initMarket->recoveryRate(name, configuration)->value();
-                        auto q = QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
-                        if(useSpreadedTermStructures_) {
-                            auto m = [v](Real x) { return x * v; };
-                            recoveryRates_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name),
-                                          Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(
-                                              Handle<Quote>(q), m))));
-                        } else {
-                            recoveryRates_.insert(
-                                make_pair(make_pair(Market::defaultConfiguration, name), Handle<Quote>(q)));
-                        }
-                        // Check if the risk factor is simulated before adding it
-                        if (param.second.first) {
-                            simDataTmp.emplace(std::piecewise_construct,
-                                               std::forward_as_tuple(RiskFactorKey::KeyType::RecoveryRate, name),
-                                               std::forward_as_tuple(q));
-                            if(useSpreadedTermStructures_) {
-                                absoluteSimDataTmp.emplace(
-                                    std::piecewise_construct,
-                                    std::forward_as_tuple(RiskFactorKey::KeyType::RecoveryRate, name),
-                                    std::forward_as_tuple(v));
-                            }
-                        }
-                        writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {});
-                        simDataWritten = true;
+                        createRecoveryRate(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
                 break;
 
             case RiskFactorKey::KeyType::CDSVolatility:
-                for (const auto& name : param.second.second) {
+                for (const auto& name : names) {
                     bool simDataWritten = false;
                     try {
-                        DLOG("building " << name << "  cds vols..");
-                        Handle<QuantExt::CreditVolCurve> wrapper = initMarket->cdsVol(name, configuration);
-                        Handle<QuantExt::CreditVolCurve> cvh;
-                        bool stickyStrike =
-                            parseStickyness(parameters_->cdsVolSmileDynamics(name)) == Stickyness::StickyStrike;
-                        if (param.second.first) {
-                            DLOG("Simulating CDS Vols for " << name);
-                            vector<Handle<Quote>> quotes;
-                            vector<Volatility> vols;
-                            vector<Time> times;
-                            vector<Date> expiryDates;
-                            DayCounter dc = wrapper->dayCounter();
-                            for (Size i = 0; i < parameters->cdsVolExpiries().size(); i++) {
-                                Date date = asof_ + parameters->cdsVolExpiries()[i];
-                                expiryDates.push_back(date);
-                                // hardcoded, single term 5y
-                                Volatility vol = wrapper->volatility(date, 5.0, Null<Real>(), wrapper->type());
-                                vols.push_back(vol);
-                                times.push_back(dc.yearFraction(asof_, date));
-                                QuantLib::ext::shared_ptr<SimpleQuote> q =
-                                    QuantLib::ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : vol);
-                                if (parameters->simulateCdsVols()) {
-                                    simDataTmp.emplace(std::piecewise_construct,
-                                                       std::forward_as_tuple(param.first, name, i),
-                                                       std::forward_as_tuple(q));
-                                    if (useSpreadedTermStructures_) {
-                                        absoluteSimDataTmp.emplace(std::piecewise_construct,
-                                                                   std::forward_as_tuple(param.first, name, i),
-                                                                   std::forward_as_tuple(vol));
-                                    }
-                                }
-                                quotes.emplace_back(q);
-                            }
-                            writeSimData(simDataTmp, absoluteSimDataTmp, param.first, name, {times});
-                            simDataWritten = true;
-                            if (useSpreadedTermStructures_ ||
-                                (!useSpreadedTermStructures_ && parameters->simulateCdsVolATMOnly())) {
-                                std::vector<Handle<Quote>> spreads;
-                                if (parameters_->simulateCdsVolATMOnly()) {
-                                    for (size_t i = 0; i < quotes.size(); i++) {
-                                        Handle<Quote> atmVol(QuantLib::ext::make_shared<SimpleQuote>(quotes[i]->value()));
-                                        Handle<Quote> quote(QuantLib::ext::make_shared <
-                                                            CompositeQuote<std::minus<double>>>(quotes[i], atmVol,
-                                                                                               std::minus<double>()));
-                                        spreads.push_back(quote);
-                                    }
-                                } else {
-                                    spreads = quotes;
-                                }
-                                std::vector<QuantLib::Period> simTerms;
-                                std::vector<Handle<CreditCurve>> simTermCurves;
-                                if (curveConfigs.hasCdsVolCurveConfig(name)) {
-                                    // get the term curves from the curve config if possible
-                                    auto cc = curveConfigs.cdsVolCurveConfig(name);
-                                    simTerms = cc->terms();
-                                    for (auto const& c : cc->termCurves())
-                                        simTermCurves.push_back(defaultCurve(parseCurveSpec(c)->curveConfigID()));
-                                } else {
-                                    // assume the default curve names follow the naming convention volName_5Y
-                                    simTerms = wrapper->terms();
-                                    for (auto const& t : simTerms) {
-                                        simTermCurves.push_back(defaultCurve(name + "_" + ore::data::to_string(t)));
-                                    }
-                                }
-                                cvh = Handle<CreditVolCurve>(QuantLib::ext::make_shared<SpreadedCreditVolCurve>(
-                                    wrapper, expiryDates, spreads, !stickyStrike, simTerms, simTermCurves,
-                                    parseDecayMode(parameters->cdsVolDecayMode())));
-                                cvh->setAdjustReferenceDate(false);
-                            } else {
-                                // TODO support strike and term dependence
-                                cvh = Handle<CreditVolCurve>(QuantLib::ext::make_shared<CreditVolCurveWrapper>(
-                                    Handle<BlackVolTermStructure>(QuantLib::ext::make_shared<BlackVarianceCurve3>(
-                                        0, NullCalendar(), wrapper->businessDayConvention(), dc, times, quotes,
-                                        false))));
-                            }
-                        } else {
-                            string decayModeString = parameters->cdsVolDecayMode();
-                            DLOG("Deterministic CDS Vols with decay mode " << decayModeString << " for " << name);
-                            ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
-
-                            // TODO support strike and term dependence, hardcoded term 5y
-                            cvh = Handle<CreditVolCurve>(
-                                QuantLib::ext::make_shared<CreditVolCurveWrapper>(Handle<BlackVolTermStructure>(
-                                    QuantLib::ext::make_shared<QuantExt::DynamicBlackVolTermStructure<tag::curve>>(
-                                        Handle<BlackVolTermStructure>(
-                                            QuantLib::ext::make_shared<BlackVolFromCreditVolWrapper>(wrapper, 5.0)),
-                                        0, NullCalendar(), decayMode,
-                                        stickyStrike ? StickyStrike : StickyMoneyness))));
-                        }
-                        cvh->setAdjustReferenceDate(false);
-                        if (wrapper->allowsExtrapolation())
-                            cvh->enableExtrapolation();
-                        cdsVols_.insert(make_pair(make_pair(Market::defaultConfiguration, name), cvh));
+                        createCdsVol(rfKeyType, name, simulate, simDataWritten, bc);
                     } catch (const std::exception& e) {
-                        processException(e, name, param.first, simDataWritten);
+                        processException(e, name, rfKeyType, simDataWritten);
                         gotException = true;
                     }
                 }
@@ -3141,18 +2612,18 @@ ScenarioSimMarket::ScenarioSimMarket(
                 break;
             }
 
-            if (!param.second.second.empty()) {
-                DLOG("built " << std::left << std::setw(25) << param.first << std::right << std::setw(10)
-                             << param.second.second.size() << std::setprecision(3) << std::setw(15)
-                             << static_cast<double>(timer.elapsed().wall) / 1E6 << " ms");
+            // Log the number of risk factors built for this type and the time taken.
+            if (!names.empty()) {
+                DLOG("built " << std::left << std::setw(25) << rfKeyType << std::right << std::setw(10)
+                    << names.size() << std::setprecision(3) << std::setw(15)
+                    << static_cast<double>(timer.elapsed().wall) / 1E6 << " ms");
             }
 
         } catch (const std::exception& e) {
-            StructuredMessage(ore::data::StructuredMessage::Category::Error,
-                                   ore::data::StructuredMessage::Group::Curve, e.what(),
-                                   {{"exceptionType", "ScenarioSimMarket top level catch - this should never happen, "
-                                                 "contact dev. Results are likely wrong or incomplete."}})
-                .log();
+            string errMsg = "ScenarioSimMarket top level catch - this should never happen, contact dev. "
+                "Results are likely wrong or incomplete.";
+            StructuredMessage(StructuredMessage::Category::Error, StructuredMessage::Group::Curve,
+                e.what(), {{"exceptionType", errMsg}}).log();
             processException(e);
             gotException = true;
         }
@@ -3170,7 +2641,7 @@ ScenarioSimMarket::ScenarioSimMarket(
     }
 
     QL_REQUIRE(continueOnError || !gotException, "Got at least one exception during SSM build. Aborting since "
-                                                 "continueOnError is false. Check structured messages for details.");
+        "continueOnError is false. Check structured messages for details.");
 
     // if specified, modify curves following the curve algebra specs
     applyCurveAlgebra();
@@ -3823,6 +3294,509 @@ void ScenarioSimMarket::applyCurveAlgebraIntradayPowerPriceCurve(const ScenarioS
     makeCommodityPriceCurveSpreaded(avgDayPriceCurve, bases, multiplier);
 }
 
+void ScenarioSimMarket::createFxSpot(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc, map<string, Handle<Quote>>& outFxQuotes) {
+
+    DLOG("ScenarioSimMarket: start adding FX spot for " << name);
+
+    // Get the initial base FX quote value.
+    Real v = bc.initMarket->fxSpot(name, bc.configuration)->value();
+    auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
+    Handle<Quote> qh(q);
+
+    // Add to FX quotes map.
+    if (useSpreadedTermStructures_)
+        outFxQuotes.try_emplace(name, makeDerivedQuotePtr(qh, [v](Real x) { return x * v; }));
+    else
+        outFxQuotes.try_emplace(name, qh);
+
+    // Add to SSM simulation data if simulated.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+    if (simulate) {
+        RiskFactorKey riskFactorKey(rfKeyType, name);
+        simDataTmp.try_emplace(riskFactorKey, q);
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, v);
+    }
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, {});
+    simDataWritten = true;
+
+    DLOG("ScenarioSimMarket: finished adding FX spot for " << name);
+}
+
+void ScenarioSimMarket::createYieldCurve(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding yield curve for " << name);
+
+    auto yct = riskFactorYieldCurve(rfKeyType);
+    Handle<YieldTermStructure> initYts = yct == YieldCurveType::Discount ?
+        bc.initMarket->discountCurve(name, bc.configuration) : bc.initMarket->yieldCurve(yct, name, bc.configuration);
+    const vector<Period>& tenors = yct == YieldCurveType::EquityDividend ?
+        parameters_->equityDividendTenors(name) : parameters_->yieldCurveTenors(name);
+    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initYts, TARGET(), tenors);
+    yieldCurves_.try_emplace(std::tuple{ Market::defaultConfiguration, yct, name }, ych);
+
+    DLOG("ScenarioSimMarket: finished adding yield curve for " << name);
+}
+
+void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding index curve for " << name);
+
+    // Get the index handle.
+    vector<string> indexTokens;
+    split(indexTokens, name, boost::is_any_of("-"));
+    Handle<IborIndex> index;
+    if (indexTokens[1] == "GENERIC") {
+        // If we have a generic curve build the index using the index currency's discount curve.
+        index = Handle<IborIndex>(parseIborIndex(name, bc.initMarket->discountCurve(indexTokens[0], bc.configuration)));
+    } else {
+        index = bc.initMarket->iborIndex(name, bc.configuration);
+    }
+    QL_REQUIRE(!index.empty(), "ScenarioSimMarket: Ibor index handle for " << name << " is empty");
+
+    // Create the new SSM yield term structure handle.
+    Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
+    const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
+    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts,
+        index->fixingCalendar(), tenors);
+
+    // Get the original index if `index` is a fallback index.
+    if (auto fallbackIndex = ext::dynamic_pointer_cast<FallbackOvernightIndex>(*index))
+        index = Handle<IborIndex>(fallbackIndex->originalIndex());
+    else if (auto fallbackIndex = ext::dynamic_pointer_cast<FallbackIborIndex>(*index))
+        index = Handle<IborIndex>(fallbackIndex->originalIndex());
+
+    // Clone the index linked to the new SSM yield term structure handle as forwarding term structure.
+    ext::shared_ptr<IborIndex> ssmIndex = index->clone(ych);
+
+    // Handle Ibor fallback indices.
+    if (iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_)) {
+
+        const auto& fallbackData = iborFallbackConfig_->fallbackData(name);
+        auto ssmRfrIndexIt = iborIndices_.find(std::pair{Market::defaultConfiguration, fallbackData.rfrIndex});
+        QL_REQUIRE(ssmRfrIndexIt != iborIndices_.end(), "Could not build ibor fallback index '" << name
+            << "', because rfr index '" << fallbackData.rfrIndex << "' is not present in scenario sim market. "
+            "Check if the rfr index is in the scenario sim market parameters.");
+
+        auto ssmRfrIndex = ext::dynamic_pointer_cast<OvernightIndex>(*ssmRfrIndexIt->second);
+        QL_REQUIRE(ssmRfrIndex, "Could not cast '" << fallbackData.rfrIndex << "' to overnight index when "
+            "building the ibor fallback index '" << name << "'");
+
+        bool useRfr = iborFallbackConfig_->useRfrCurveInSimulationMarket();
+        if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(ssmIndex))
+            ssmIndex = ext::make_shared<QuantExt::FallbackOvernightIndex>(onIndex, ssmRfrIndex, fallbackData.spread,
+                fallbackData.switchDate, useRfr);
+        else
+            ssmIndex = ext::make_shared<QuantExt::FallbackIborIndex>(ssmIndex, ssmRfrIndex, fallbackData.spread,
+                fallbackData.switchDate, useRfr);
+
+        DLOG("ScenarioSimMarket: built ibor fall back index '" << name << "' with rfr index '" << fallbackData.rfrIndex
+            << "', spread " << fallbackData.spread << " and use rfr curve in SSM " << std::boolalpha << useRfr);
+    }
+
+    // Add the new SSM index to the market's ibor indices map.
+    iborIndices_.try_emplace(std::pair{ Market::defaultConfiguration, name }, ssmIndex);
+
+    DLOG("ScenarioSimMarket: finished adding index curve for " << name);
+}
+
+void ScenarioSimMarket::createEquitySpot(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding equity spot for " << name);
+
+    // Get the initial base equity spot quote value.
+    Real v = bc.initMarket->equitySpot(name, bc.configuration)->value();
+    auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
+    Handle<Quote> qh(q);
+
+    // Add to market's equity spots map.
+    auto eqSpotKey = std::pair{Market::defaultConfiguration, name};
+    if (useSpreadedTermStructures_)
+        equitySpots_.try_emplace(eqSpotKey, makeDerivedQuotePtr(qh, [v](Real x) { return x * v; }));
+    else
+        equitySpots_.try_emplace(eqSpotKey, qh);
+
+    // Add to SSM simulation data if simulated.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+    if (simulate) {
+        RiskFactorKey riskFactorKey(rfKeyType, name);
+        simDataTmp.try_emplace(riskFactorKey, q);
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, v);
+    }
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, {});
+    simDataWritten = true;
+
+    DLOG("ScenarioSimMarket: finished adding equity spot for " << name);
+}
+
+void ScenarioSimMarket::createEquityIndex(const string& name, bool simulate, bool& simDataWritten,
+    const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding equity index for " << name);
+
+    // First get Forecast Curve
+    string forecastCurve;
+    if (bc.curveConfigs.hasEquityCurveConfig(name)) {
+        // From the equity config, get the currency and forecast curve of the equity
+        auto eqConfig = bc.curveConfigs.equityCurveConfig(name);
+        string forecastName = eqConfig->forecastingCurve();
+        string eqCcy = eqConfig->currency();
+        // Build a YieldCurveSpec and extract the yieldCurveSpec name
+        YieldCurveSpec ycspec(eqCcy, forecastName);
+        forecastCurve = ycspec.name();
+        TLOG("Got forecast curve '" << forecastCurve << "' from equity curve config for " << name);
+    }
+
+    // Get the forecast term structure from this SSM.
+    Handle<YieldTermStructure> forecastTs = getYieldCurve(forecastCurve,
+        bc.todaysMarketParams, Market::defaultConfiguration);
+    Handle<EquityIndex2> eqIndex = bc.initMarket->equityCurve(name, bc.configuration);
+
+    // If forecast term structure is empty, fall back on this SSM's discount curve.
+    if (forecastTs.empty()) {
+        string ccy = eqIndex->currency().code();
+        TLOG("Falling back on discount curve for currency '" << ccy << "' for equity forecast curve '" << name << "'");
+        forecastTs = discountCurve(ccy);
+    }
+
+    // Handle to equity spot quote and dividend yield term structure from this SSM.
+    auto eqSpot = equitySpot(name, bc.configuration);
+    auto divYts = yieldCurve(YieldCurveType::EquityDividend, name, bc.configuration);
+
+    // Store the new SSM equity index in the market's equity indices map.
+    auto ssmEqIndex = eqIndex->clone(eqSpot, forecastTs, divYts, eqIndex->announcedDividendCurve());
+    equityCurves_.try_emplace(std::pair{ Market::defaultConfiguration, name }, ssmEqIndex);
+
+    DLOG("ScenarioSimMarket: finished adding equity index for " << name);
+}
+
+void ScenarioSimMarket::createSecuritySpread(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding security spread for " << name);
+
+    // Get the initial base security spread quote value.
+    Real v = bc.initMarket->securitySpread(name, bc.configuration)->value();
+    auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : v);
+    Handle<Quote> qh(q);
+
+    // Add to market's security spreads map.
+    auto secSpreadKey = std::pair{ Market::defaultConfiguration, name };
+    if (useSpreadedTermStructures_)
+        securitySpreads_.try_emplace(secSpreadKey, makeDerivedQuotePtr(qh, [v](Real x) { return x + v; }));
+    else
+        securitySpreads_.try_emplace(secSpreadKey, qh);
+
+    // Add to SSM simulation data if simulated.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+    if (simulate) {
+        RiskFactorKey riskFactorKey(rfKeyType, name);
+        simDataTmp.try_emplace(riskFactorKey, q);
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, v);
+    }
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, {});
+
+    DLOG("ScenarioSimMarket: finished adding security spread for " << name);
+}
+
+void ScenarioSimMarket::createRecoveryRate(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding recovery rate for " << name);
+
+    // Get the initial base recovery rate quote value.
+    Real v = bc.initMarket->recoveryRate(name, bc.configuration)->value();
+    auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v);
+    Handle<Quote> qh(q);
+
+    // Add to market's recovery rates map.
+    auto rrKey = std::pair{ Market::defaultConfiguration, name };
+    if (useSpreadedTermStructures_)
+        recoveryRates_.try_emplace(rrKey, makeDerivedQuotePtr(qh, [v](Real x) { return x * v; }));
+    else
+        recoveryRates_.try_emplace(rrKey, qh);
+
+    // Add to SSM simulation data if simulated.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+    if (simulate) {
+        RiskFactorKey riskFactorKey(rfKeyType, name);
+        simDataTmp.try_emplace(riskFactorKey, q);
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, v);
+    }
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, {});
+
+    DLOG("ScenarioSimMarket: finished adding recovery rate for " << name);
+}
+
+void ScenarioSimMarket::createSecurityConversionFactor(const string& name, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding security conversion factor for " << name);
+
+    // Get the initial base conversion factor quote value.
+    Real v = bc.initMarket->conversionFactor(name, bc.configuration)->value();
+    Handle<Quote> qh(ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v));
+
+    // Add to market's conversion factors map.
+    auto cfKey = std::pair{ Market::defaultConfiguration, name };
+    if (useSpreadedTermStructures_)
+        conversionFactors_.try_emplace(cfKey, makeDerivedQuotePtr(qh, [v](Real x) { return x * v; }));
+    else
+        conversionFactors_.try_emplace(cfKey, qh);
+
+    // Add the future price here also if it has not been added.
+    StructuredSecurityId ssid{ name };
+    string futureContract = ssid.futureContract();
+    auto futurePriceKey = std::pair{ Market::defaultConfiguration, futureContract };
+    if (!securityPrices_.contains(futurePriceKey)) {
+        Real futurePx = bc.initMarket->securityPrice(futureContract, bc.configuration)->value();
+        Handle<Quote> futureQh(ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : futurePx));
+        if (useSpreadedTermStructures_)
+            securityPrices_.try_emplace(futurePriceKey, makeDerivedQuotePtr(futureQh,
+                [futurePx](Real x) { return x * futurePx; }));
+        else
+            securityPrices_.try_emplace(futurePriceKey, futureQh);
+
+        DLOG("ScenarioSimMarket: added future price for " << futureContract);
+    }
+
+    DLOG("ScenarioSimMarket: finished adding security conversion factor for " << name);
+}
+
+void ScenarioSimMarket::createSecurityPrice(const string& name, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding security price for " << name);
+
+    // Get the initial security price quote value.
+    Real v = bc.initMarket->securityPrice(name, bc.configuration)->value();
+    Handle<Quote> qh(ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : v));
+
+    // Add to market's security prices map.
+    auto spKey = std::pair{ Market::defaultConfiguration, name };
+    if (useSpreadedTermStructures_)
+        securityPrices_.try_emplace(spKey, makeDerivedQuotePtr(qh, [v](Real x) { return x * v; }));
+    else
+        securityPrices_.try_emplace(spKey, qh);
+
+    DLOG("ScenarioSimMarket: finished adding security price for " << name);
+}
+
+void ScenarioSimMarket::createSurvivalProbability(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding survival probability for " << name);
+
+    // Check the SSM configured tenors for the default curve.
+    const vector<Period>& tenors = parameters_->defaultTenors(name);
+    QL_REQUIRE(!tenors.empty(), "ScenarioSimMarket: default curve tenors are empty for " << name);
+    QL_REQUIRE(tenors.front() > 0 * Days, "ScenarioSimMarket: default curve tenors must not include t=0 for " << name);
+
+    // Get the initial base market credit curve, its default probability term structure and day counter.
+    auto initCreditCurve = bc.initMarket->defaultCurve(name, bc.configuration);
+    const auto& initDpts = initCreditCurve->curve();
+    DayCounter dc = initDpts->dayCounter();
+
+    // Curve times and dates for the SSM survival curve. The first element is always t=0 and asof_.
+    vector<Date> dates(1, asof_);
+    dates.reserve(1 + tenors.size());
+    vector<Real> times(1, 0.0);
+    times.reserve(1 + tenors.size());
+    for (const auto& tenor : tenors) {
+        dates.push_back(asof_ + tenor);
+        times.push_back(dc.yearFraction(asof_, dates.back()));
+    }
+
+    // To hold the survival probability quotes for the SSM survival curve.
+    vector<Handle<Quote>> quotes;
+    quotes.reserve(dates.size());
+
+    // The first element is always 1.0 for t = 0.
+    quotes.emplace_back(ext::make_shared<SimpleQuote>(1.0));
+
+    // Containers to store the simulation data, i.e., survival probability quote and value for each tenor.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // Populate quotes. Also, populate the simulation data containers if the risk factor is simulated.
+    for (Size i = 0; i < dates.size() - 1; ++i) {
+        Probability sp = initDpts->survivalProbability(dates[i + 1]);
+        DLOG("ScenarioSimMarket default curve " << name << " survival[" << i << "]=" << sp);
+        auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : sp);
+        quotes.emplace_back(q);
+        if (simulate) {
+            RiskFactorKey riskFactorKey(rfKeyType, name, i);
+            simDataTmp.try_emplace(riskFactorKey, q);
+            if (useSpreadedTermStructures_)
+                absoluteSimDataTmp.try_emplace(riskFactorKey, sp);
+        }
+    }
+
+    // Write the simulation data for the survival probability curve to the global containers.
+    vector<Real> dpSsmTimes(std::next(times.begin()), times.end());
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { dpSsmTimes });
+    simDataWritten = true;
+
+    // Create the SSM default probability term structure.
+    Handle<DefaultProbabilityTermStructure> ssmDpts;
+    const string& extrapolation = parameters_->defaultCurveExtrapolation();
+    if (useSpreadedTermStructures_) {
+        using Curve = QuantExt::SpreadedSurvivalProbabilityTermStructure;
+        auto ycrd = parseYieldCurveRollDown(parameters_->yieldCurveRollDown());
+        ssmDpts = Handle<DefaultProbabilityTermStructure>(ext::make_shared<Curve>(initDpts, times, quotes,
+            ::parseExtrapolation<Curve>(extrapolation), ycrd));
+    } else {
+        using Curve = QuantExt::SurvivalProbabilityCurve<LogLinear>;
+        Calendar cal = parseCalendar(parameters_->defaultCurveCalendar(name));
+        ssmDpts = Handle<DefaultProbabilityTermStructure>(ext::make_shared<Curve>(dates, quotes, dc, cal,
+            vector<Handle<Quote>>{}, vector<Date>{}, LogLinear(), ::parseExtrapolation<Curve>(extrapolation)));
+    }
+    ssmDpts->setAdjustReferenceDate(false);
+    ssmDpts->enableExtrapolation();
+
+    // Create the wrapping CreditCurve and store it in the market's defaultCurves_ container.
+    Handle<CreditCurve> hcc(ext::make_shared<CreditCurve>(ssmDpts, initCreditCurve->rateCurve(),
+        initCreditCurve->recovery(), initCreditCurve->refData()));
+    defaultCurves_.try_emplace(std::pair{ Market::defaultConfiguration, name }, hcc);
+
+    DLOG("ScenarioSimMarket: finished adding survival probability for " << name);
+}
+
+void ScenarioSimMarket::createCdsVol(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
+    bool& simDataWritten, const BuildContext& bc) {
+
+    DLOG("ScenarioSimMarket: start adding CDS volatility for " << name);
+
+    // Be clear about what CDS volatility smile dynamics are supported.
+    const string& smileDynamics = parameters_->cdsVolSmileDynamics(name);
+    auto stickyness = parseStickyness(smileDynamics);
+    QL_REQUIRE(stickyness == Stickyness::StickyStrike || stickyness == Stickyness::StickyMoneyness,
+        "ScenarioSimMarket: smile dynamics should be StickyStrike or StickyMoneyness for " << name
+        << " but got " << smileDynamics);
+
+    // Get the initial base market credit volatility curve.
+    Handle<QuantExt::CreditVolCurve> initCvch = bc.initMarket->cdsVol(name, bc.configuration);
+
+    // We use this hardcoded CDS term a few places below.
+    Real cdsTermYrs = 5.0;
+
+    // Deal with case of non-simulated credit volatility and return early.
+    if (!simulate) {
+        const string& decayModeStr = parameters_->cdsVolDecayMode();
+        DLOG("Deterministic CDS Vols with decay mode " << decayModeStr << " for " << name);
+        ReactionToTimeDecay decayMode = parseDecayMode(decayModeStr);
+
+        // TODO: support strike and term dependence, hardcoded term 5y.
+        Handle<BlackVolTermStructure> baseBvtsh(ext::make_shared<BlackVolFromCreditVolWrapper>(initCvch, cdsTermYrs));
+        Handle<BlackVolTermStructure> bvtsh(ext::make_shared<QuantExt::DynamicBlackVolTermStructure<tag::curve>>(
+            baseBvtsh, 0, NullCalendar(), decayMode, stickyness));
+        Handle<CreditVolCurve> ssmCvch(ext::make_shared<CreditVolCurveWrapper>(bvtsh));
+
+        // Add to the market's cdsVols_ and return early.
+        ssmCvch->setAdjustReferenceDate(false);
+        if (initCvch->allowsExtrapolation())
+            ssmCvch->enableExtrapolation();
+        cdsVols_.try_emplace(std::pair{ Market::defaultConfiguration, name }, ssmCvch);
+
+        return;
+    }
+
+    // Deal with the case of simulated credit volatility.
+
+    // Containers to store the simulation data, i.e., CDS volatility quote and value for each tenor.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // Store the quotes for the SSM credit volatility curve i.e. ATM vols or vol spreads for each configured tenor.
+    vector<Handle<Quote>> quotes;
+    vector<Date> expiryDates;
+    vector<Time> expiryTimes;
+    const vector<Period>& expiryTenors = parameters_->cdsVolExpiries();
+    DayCounter dc = initCvch->dayCounter();
+    quotes.reserve(expiryTenors.size());
+    expiryDates.reserve(expiryTenors.size());
+    expiryTimes.reserve(expiryTenors.size());
+
+    for (Size i = 0; i < expiryTenors.size(); ++i) {
+        Date expiryDate = asof_ + expiryTenors[i];
+        expiryDates.push_back(expiryDate);
+        expiryTimes.push_back(dc.yearFraction(asof_, expiryDate));
+        Volatility vol = initCvch->volatility(expiryDate, cdsTermYrs, Null<Real>(), initCvch->type());
+        auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : vol);
+        quotes.emplace_back(q);
+        if (simulate) {
+            RiskFactorKey riskFactorKey(rfKeyType, name, i);
+            simDataTmp.try_emplace(riskFactorKey, q);
+            if (useSpreadedTermStructures_)
+                absoluteSimDataTmp.try_emplace(riskFactorKey, vol);
+        }
+    }
+
+    // Write the simulation data for the CDS volatility curve to the SSM containers.
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { expiryTimes });
+    simDataWritten = true;
+
+    // Create the SSM credit volatility structure.
+    Handle<QuantExt::CreditVolCurve> ssmCvch;
+    if (useSpreadedTermStructures_ || parameters_->simulateCdsVolATMOnly()) {
+
+        // Create the quotes for the SpreadedCreditVolCurve that we use below.
+        vector<Handle<Quote>> spreads = quotes;
+        if (parameters_->simulateCdsVolATMOnly()) {
+            for (Size i = 0; i < quotes.size(); i++) {
+                spreads[i] = Handle<Quote>(makeDerivedQuotePtr(quotes[i],
+                    [atmVol = quotes[i]->value()](Real x) { return x - atmVol; }));
+            }
+        }
+
+        // Want the CDS terms and their SSM credit curves, if any.
+        vector<Period> simTerms;
+        vector<Handle<CreditCurve>> simTermCurves;
+        if (bc.curveConfigs.hasCdsVolCurveConfig(name)) {
+            // Get the term curves from the curve config if possible
+            auto cc = bc.curveConfigs.cdsVolCurveConfig(name);
+            simTerms = cc->terms();
+            for (const string& termCurveSpecName : cc->termCurves())
+                simTermCurves.push_back(defaultCurve(parseCurveSpec(termCurveSpecName)->curveConfigID()));
+        } else {
+            // Get terms from initial market's CreditVolCurve and assume that the default curve names follow 
+            // the naming convention <credit_vol_curve_name>_<term> e.g. CDXNAHYS24V1_5Y
+            simTerms = initCvch->terms();
+            for (const Period& simTerm : simTerms)
+                simTermCurves.push_back(defaultCurve(name + "_" + to_string(t)));
+        }
+
+        // Create the structure.
+        bool stickyMoneyness = stickyness == Stickyness::StickyMoneyness;
+        auto cdsVolDecay = parseDecayMode(parameters_->cdsVolDecayMode());
+        ssmCvch = Handle<CreditVolCurve>(ext::make_shared<SpreadedCreditVolCurve>(initCvch, expiryDates, spreads,
+            stickyMoneyness, simTerms, simTermCurves, cdsVolDecay));
+
+    } else {
+        // TODO: support strike and term dependence.
+        Handle<BlackVolTermStructure> bvts(ext::make_shared<BlackVarianceCurve3>(0, NullCalendar(),
+            initCvch->businessDayConvention(), dc, expiryTimes, quotes, false));
+        ssmCvch = Handle<CreditVolCurve>(ext::make_shared<CreditVolCurveWrapper>(bvts));
+    }
+
+    // Update attributes and add to the market's cdsVols_ container.
+    ssmCvch->setAdjustReferenceDate(false);
+    if (initCvch->allowsExtrapolation())
+        ssmCvch->enableExtrapolation();
+    cdsVols_.try_emplace(std::pair{ Market::defaultConfiguration, name }, ssmCvch);
+
+    DLOG("ScenarioSimMarket: finished adding CDS volatility for " << name);
+}
+
 void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
     bool& simDataWritten, const BuildContext& bc) {
 
@@ -3839,11 +3813,18 @@ void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, co
 
     // Get initial base volatility structure
     Handle<BlackVolTermStructure> baseVol = bc.initMarket->bondFutureVol(name, bc.configuration);
-    bool stickyStrike = parseStickyness(parameters_->commodityVolSmileDynamics(name)) == Stickyness::StickyStrike;
+
+    // Be clear about what bond future volatility smile dynamics are supported.
+    const string& smileDynamics = parameters_->bondFutureVolSmileDynamics(name);
+    auto stickyness = parseStickyness(smileDynamics);
+    QL_REQUIRE(stickyness == Stickyness::StickyStrike || stickyness == Stickyness::StickyMoneyness,
+        "ScenarioSimMarket: smile dynamics should be StickyStrike or StickyMoneyness for " << name
+        << " but got " << smileDynamics);
+    bool stickyStrike = stickyness == Stickyness::StickyStrike;
 
     if (simulate) {
-        DLOG("ScenarioSimMarket: simulating bond future volatilities for " << name << " with smile dynamics " <<
-            parameters_->commodityVolSmileDynamics(name));
+        DLOG("ScenarioSimMarket: simulating bond future volatilities for " << name
+            << " with smile dynamics " << smileDynamics);
         vector<Real> moneyness = parameters_->bondFutureVolMoneyness(name);
         sortCheckUnique(moneyness, "Bond future volatility moneyness ", name,
             [](Real x, Real y) { return close(x, y); });
@@ -3908,11 +3889,10 @@ void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, co
     } else {
         // This is a straight copy from other volatility structures. It will likely never be used for bond future 
         // volatilities but if it is needed, it will need to be reviewed.
-        string decayModeString = parameters_->commodityVolDecayMode();
+        string decayModeString = parameters_->bondFutureVolDecayMode();
         DLOG("ScenarioSimMarket: deterministic bond future volatilities with decay mode " <<
             decayModeString << " for " << name);
         ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
-        auto stickyness = stickyStrike ? StickyStrike : StickyMoneyness;
         auto volPtr = QuantLib::ext::make_shared<QuantExt::DynamicBlackVolTermStructure<tag::curve>>(
             baseVol, 0, NullCalendar(), decayMode, stickyness);
         newVol = Handle<BlackVolTermStructure>(volPtr);
@@ -3925,10 +3905,67 @@ void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, co
     DLOG("ScenarioSimMarket: bond future volatility built for " << name);
 }
 
+Handle<YieldTermStructure> ScenarioSimMarket::createYts(const string& name, RiskFactorKey::KeyType rfKeyType,
+    bool simulate, bool& simDataWritten, const Handle<YieldTermStructure>& initYts, const Calendar& ytsCal,
+    const vector<Period>& tenors) {
+
+    QL_REQUIRE(!initYts.empty(), "ScenarioSimMarket: initial market does not provide a yield curve " << name);
+    QL_REQUIRE(!tenors.empty(), "ScenarioSimMarket: yield curve tenors were empty for " << name);
+    QL_REQUIRE(tenors.front() > 0 * Days, "ScenarioSimMarket: yield curve tenors must not include t=0 for " << name);
+
+    // Yield curve times and dates for the SSM yield curve. The first element is always t=0 and asof_.
+    DayCounter dc = initYts->dayCounter();
+    vector<Time> yieldCurveTimes(1, 0.0);
+    yieldCurveTimes.reserve(1 + tenors.size());
+    vector<Date> yieldCurveDates(1, asof_);
+    yieldCurveDates.reserve(1 + tenors.size());
+    for (const auto& tenor : tenors) {
+        yieldCurveDates.push_back(asof_ + tenor);
+        yieldCurveTimes.push_back(dc.yearFraction(asof_, yieldCurveDates.back()));
+    }
+
+    // Create the discount factor quotes for the SSM yield curve.
+    vector<Handle<Quote>> quotes;
+    quotes.reserve(yieldCurveTimes.size());
+
+    // The first element is always 1.0 for t = 0.
+    quotes.emplace_back(ext::make_shared<SimpleQuote>(1.0));
+
+    // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // Populate quotes. Also, populate the simulation data containers if the risk factor is simulated.
+    for (Size i = 0; i < yieldCurveTimes.size() - 1; ++i) {
+        Real val = initYts->discount(yieldCurveDates[i + 1]);
+        DLOG("ScenarioSimMarket yield curve " << rfKeyType << " " << name << " discount[" << i << "]=" << val);
+        auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 1.0 : val);
+        quotes.emplace_back(q);
+        if (simulate) {
+            RiskFactorKey riskFactorKey(rfKeyType, name, i);
+            simDataTmp.try_emplace(riskFactorKey, q);
+            if (useSpreadedTermStructures_)
+                absoluteSimDataTmp.try_emplace(riskFactorKey, val);
+        }
+    }
+
+    // Write the simulation data for the yield curve to the global containers.
+    vector<Real> ycSsmTimes(std::next(yieldCurveTimes.begin()), yieldCurveTimes.end());
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { ycSsmTimes });
+    simDataWritten = true;
+
+    // Create the SSM yield curve and store it in the global yieldCurves_ container.
+    auto ycrd = parseYieldCurveRollDown(parameters_->yieldCurveRollDown());
+    Handle<YieldTermStructure> ych(makeYieldCurve(name, useSpreadedTermStructures_, initYts, yieldCurveTimes, quotes,
+        dc, ytsCal, parameters_->interpolation(), parameters_->extrapolation(), ycrd, initYts->allowsExtrapolation()));
+
+    return ych;
+}
+
 void ScenarioSimMarket::createOptionletVol(RiskFactorKey::KeyType rfKeyType, const string& name, bool simulate,
     bool& simDataWritten, const BuildContext& bc) {
 
-    DLOG("ScenarioSimMarket: building cap floor volatility for " << name);
+    DLOG("ScenarioSimMarket: start adding cap floor volatiliity for " << name);
 
     auto stickyness = parseStickyness(parameters_->capFloorVolSmileDynamics(name));
 
@@ -3968,7 +4005,7 @@ void ScenarioSimMarket::createOptionletVol(RiskFactorKey::KeyType rfKeyType, con
     capFloorCurves_.emplace(std::pair{ Market::defaultConfiguration, name }, ssmOvs);
     capFloorIndexBase_.emplace(std::pair{ Market::defaultConfiguration, name }, indexNameRateCompPeriod);
 
-    DLOG("ScenarioSimMarket: cap floor volatility built for " << name);
+    DLOG("ScenarioSimMarket: finished adding cap floor volatiliity for " << name);
 }
 
 ScenarioSimMarket::CapFloorConventions ScenarioSimMarket::getCapFloorConventions(const string& name,
