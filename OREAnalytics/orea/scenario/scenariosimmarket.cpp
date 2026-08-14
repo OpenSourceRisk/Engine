@@ -3839,11 +3839,11 @@ void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, co
 
     // Get initial base volatility structure
     Handle<BlackVolTermStructure> baseVol = bc.initMarket->bondFutureVol(name, bc.configuration);
-    bool stickyStrike = parseStickyness(parameters_->commodityVolSmileDynamics(name)) == Stickyness::StickyStrike;
+    bool stickyStrike = parseStickyness(parameters_->bondFutureVolSmileDynamics(name)) == Stickyness::StickyStrike;
 
     if (simulate) {
         DLOG("ScenarioSimMarket: simulating bond future volatilities for " << name << " with smile dynamics " <<
-            parameters_->commodityVolSmileDynamics(name));
+            parameters_->bondFutureVolSmileDynamics(name));
         vector<Real> moneyness = parameters_->bondFutureVolMoneyness(name);
         sortCheckUnique(moneyness, "Bond future volatility moneyness ", name,
             [](Real x, Real y) { return close(x, y); });
@@ -3908,7 +3908,7 @@ void ScenarioSimMarket::createBondFutureVol(RiskFactorKey::KeyType rfKeyType, co
     } else {
         // This is a straight copy from other volatility structures. It will likely never be used for bond future 
         // volatilities but if it is needed, it will need to be reviewed.
-        string decayModeString = parameters_->commodityVolDecayMode();
+        string decayModeString = parameters_->bondFutureVolDecayMode();
         DLOG("ScenarioSimMarket: deterministic bond future volatilities with decay mode " <<
             decayModeString << " for " << name);
         ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
