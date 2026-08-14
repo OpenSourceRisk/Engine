@@ -677,7 +677,12 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     bool recognised = true;
                     string instType;
                     try {
-                        instType = data.parInstruments[j];
+                        QL_REQUIRE(data.parInstruments.size() == 1 || data.parInstruments.size() == n_strikes,
+                                   "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par "
+                                   "instruments for index " << indexName << " expected 1 or " << n_strikes
+                                   << " entries, got " << data.parInstruments.size());
+                        instType = data.parInstruments.size() == 1 ? data.parInstruments.front()
+                                                                   : data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
                         QL_REQUIRE(conventionsMap.find(instType) != conventionsMap.end(),
                                    "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for "
