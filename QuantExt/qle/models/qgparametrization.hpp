@@ -54,8 +54,14 @@ public:
     /* h(t), 1.3, 1.4, this is an (n+1)-vector */
     virtual QuantLib::Array h(const QuantLib::Time t) const = 0;
 
-    /*! gamma(t), this is an (n + 1) x (n + 1) matrix */
+    /*! gamma(t), this is an (n + 1) x (n + 1) matrix derived from eta, omega */
     virtual QuantLib::Matrix gamma(const QuantLib::Time t) const;
+
+    /*! sigma1, this is the lower 1 x 1 block in sigma */
+    QuantLib::Real sigma1(const QuantLib::Time t) const;
+
+    /*! kappa1, this is the last component of kappa */
+    QuantLib::Real kappa1(const QuantLib::Time t) const;
 
     /*! the underlying term structure */
     const QuantLib::Handle<TS> termStructure() const { return termStructure_; }
@@ -94,6 +100,14 @@ template <class TS> QuantLib::Matrix QGParametrization<TS>::gamma(const QuantLib
         res(i, this->n_) = res(this->n_, i) = 0.5 * eta(t) * std::sqrt(1.0 - omega(t) * omega(t));
     res(this->n_, this->n_) = 0.0;
     return res;
+}
+
+template <class TS> QuantLib::Real QGParametrization<TS>::sigma1(const QuantLib::Time t) const {
+    return sigma(t)(this->n_, this->n_);
+}
+
+template <class TS> QuantLib::Real QGParametrization<TS>::kappa1(const QuantLib::Time t) const {
+    return kappa(t)[this->n_];
 }
 
 // typedef
