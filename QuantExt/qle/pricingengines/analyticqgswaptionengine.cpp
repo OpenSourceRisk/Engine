@@ -169,9 +169,9 @@ void AnalyticQGSwaptionEngine::calculate() const {
         t1 = std::min(T0, t0 + model_->tStepSize());
 
         sgn = -1.0;
-        J = QuantLib::Expm(jode_fct, t0, t1, J, model_->odeEps(), model_->odeH1(), model_->odeHmin());
+        J = QuantLib::Expm(jode_fct, t0, t1, J, model_->odeEps(), model_->odeH1(), model_->odeHMin());
         sgn = 1.0;
-        Jinv = QuantLib::Expm_t(jode_fct, t0, t1, Jinv, model_->odeEps(), model_->odeH1(), model_->odeHmin());
+        Jinv = QuantLib::Expm_t(jode_fct, t0, t1, Jinv, model_->odeEps(), model_->odeH1(), model_->odeHMin());
 
         JkTinv.push_back(Jinv);
         Jtimes.push_back(t1);
