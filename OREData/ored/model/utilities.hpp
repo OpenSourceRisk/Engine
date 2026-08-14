@@ -73,6 +73,11 @@ std::string getCalibrationDetails(HwCalibrationInfo& info,
                                   const QuantLib::ext::shared_ptr<IrHwParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<IrHwParametrization>());
 
+std::string getCalibrationDetails(QGCalibrationInfo& info,
+                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization =
+                                      QuantLib::ext::shared_ptr<IrQGParametrization>());
+
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<FxBsParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<FxBsParametrization>(),
