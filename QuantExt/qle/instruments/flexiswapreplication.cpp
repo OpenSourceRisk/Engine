@@ -15,16 +15,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <qle/cashflows/floatingratefxlinkednotionalcoupon.hpp>
-#include <qle/cashflows/scaledcoupon.hpp>
-#include <qle/cashflows/indexedcoupon.hpp>
 #include <qle/instruments/flexiswapreplication.hpp>
+#include <qle/instruments/replicationhelpers.hpp>
 #include <qle/instruments/rebatedexercise.hpp>
 
-#include <ql/cashflows/couponpricer.hpp>
-#include <ql/cashflows/floatingratecoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
-#include <ql/experimental/coupons/strippedcapflooredcoupon.hpp>
 
 using namespace QuantLib;
 
@@ -73,47 +68,6 @@ Leg filterLeg(const Leg& l, Size start, Size end, const std::vector<Size>& refIn
             result.push_back(l[i]);
     }
     return result;
-}
-
-void rescaleLeg(Leg& l, Real amount) {
-    std::for_each(l.begin(), l.end(), [amount](ext::shared_ptr<CashFlow>& c) {
-        if (auto cpn = ext::dynamic_pointer_cast<Coupon>(c))
-            c = ext::make_shared<ScaledCoupon>(amount / cpn->nominal(), cpn);
-    });
-}
-
-void unregisterWithCouponPricers(Leg& l) {
-    std::for_each(l.begin(), l.end(), [](ext::shared_ptr<CashFlow> c) {
-        bool foundWrapper;
-        do {
-            foundWrapper = false;
-            if (auto cpn = ext::dynamic_pointer_cast<ScaledCoupon>(c)) {
-                c = cpn->underlyingCoupon();
-                foundWrapper = true;
-            }
-            if (auto cpn = ext::dynamic_pointer_cast<FloatingRateFXLinkedNotionalCoupon>(c)) {
-                c = cpn->underlying();
-                foundWrapper = true;
-            }
-            if (auto cpn = ext::dynamic_pointer_cast<IndexedCoupon>(c)) {
-                c = cpn->underlying();
-                foundWrapper = true;
-            }
-            if (auto cpn = ext::dynamic_pointer_cast<StrippedCappedFlooredCoupon>(c)) {
-                cpn->unregisterWith(cpn->pricer());
-                c = cpn->underlying();
-                foundWrapper = true;
-            }
-            if (auto cpn = ext::dynamic_pointer_cast<CappedFlooredCoupon>(c)) {
-                cpn->unregisterWith(cpn->pricer());
-                c = cpn->underlying();
-                foundWrapper = true;
-            }
-        } while (foundWrapper);
-        if (auto cpn = ext::dynamic_pointer_cast<QuantLib::FloatingRateCoupon>(c)) {
-            cpn->unregisterWith(cpn->pricer());
-        }
-    });
 }
 
 } // namespace
@@ -309,8 +263,8 @@ generateFlexiSwapReplication(const Date& referenceDate, const std::vector<Leg>& 
             auto tmp = filterLeg(legs[legNo], replicationData[legNo][i].start, replicationData[legNo][i].end,
                                  legCouponRefScheduleIndices[legNo]);
 
-            unregisterWithCouponPricers(tmp);
-            rescaleLeg(tmp, replicationData[legNo][i].amount);
+            detail::unregisterWithCouponPricers(tmp);
+            detail::rescaleLeg(tmp, replicationData[legNo][i].amount);
 
             if (generateFinalNotionalExchange) {
                 tmp.push_back(ext::make_shared<SimpleCashFlow>(replicationData[legNo][i].amount, tmp.back()->date()));
