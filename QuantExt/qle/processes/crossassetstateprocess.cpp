@@ -514,14 +514,23 @@ namespace {
 void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i,
                             Time t0, Time dt) {
 
+    QL_REQUIRE(model->measure() == IrModel::Measure::BA, "CrossAssetStateProcess::applyFxDriftAdjustment(): measure ("
+                                                             << static_cast<int>(model->measure())
+                                                             << ") must be bank account");
+    QL_REQUIRE(model->modelType(CrossAssetModel::AssetType::IR, 0) ==
+                   model->modelType(CrossAssetModel::AssetType::IR, i),
+               "CrossAssetStateProcess::applyFxDriftAdjustment(): model type ir #0 ("
+                   << model->modelType(CrossAssetModel::AssetType::IR, 0) << ") and ir #" << i << " ("
+                   << model->modelType(CrossAssetModel::AssetType::IR, i) << ") must match.");
+
     // the specifics depend on the ir and fx model types and their discretizations
 
     if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
-
-        QL_REQUIRE(model->discretization() != CrossAssetModel::Discretization::Exact,
-                   "applyFxDrifAdjustment(): can not handle exact discretization.");
-        Matrix corrTmp(model->irModel(i)->m(), 1);
-        for (Size k = 0; k < model->irModel(i)->m(); ++k) {
+        auto m = model->hw(i);
+        QL_REQUIRE(m->discretization() == HwModel::Discretization::Euler,
+                   "applyFxDrifAdjustment(): hw model must use Euler discretization");
+        Matrix corrTmp(m->m(), 1);
+        for (Size k = 0; k < m->m(); ++k) {
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
@@ -529,14 +538,19 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
                           model->fxModel(i - 1)->volatility(
                               t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
                                                     model->fxModel(i - 1)->n())) *
-                          (transpose(model->irhw(i)->sigma_x(t0)) * corrTmp);
+                          (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
             *s += *c;
         }
+    } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::QG) {
+
+        QL_FAIL("CrossAssetStateProcess::applyFxDriftAdjustment(): model type QG not yet supported.");
+
+        // TODO derive the full QG drift adjustment, this is just the HW - Adjustment
 
     } else {
-        QL_FAIL("applyFxDriftAdjustment(): can only handle ir model type HW currently.");
+        QL_FAIL("applyFxDriftAdjustment(): ir model type not handled, expected HW or QG.");
     }
 }
 } // namespace
