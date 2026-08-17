@@ -139,6 +139,10 @@ template <class I2D, class I1D> void InterpolatedYoYCapFloorTermPriceSurface<I2D
 template <class I2D, class I1D> void InterpolatedYoYCapFloorTermPriceSurface<I2D, I1D>::performCalculations() const {
 
     cfMaturityTimes_.clear();
+    atmYoYSwapTimeRates_.first.clear();
+    atmYoYSwapTimeRates_.second.clear();
+    atmYoYSwapDateRates_.first.clear();
+    atmYoYSwapDateRates_.second.clear();
     for (Size i = 0; i < cfMaturities_.size(); i++) {
         cfMaturityTimes_.push_back(timeFromReference(yoyOptionDateFromTenor(cfMaturities_[i])));
     }
@@ -219,7 +223,31 @@ template <class I2D, class I1D> void InterpolatedYoYCapFloorTermPriceSurface<I2D
 
     } else {
         yoy_ = yoyIndex_->yoyInflationTermStructure().currentLink();
+        QL_REQUIRE(yoy_, "yoycapfloortermpricesurface " << yoyIndex_->name() << ": null yoy term structure");
+
+        // the atm yoy swap rates are implied from the market yoy curve, ignoring convexity and timing adjustments
+        for (Size i = 0; i < cfMaturities_.size(); i++) {
+            Size numYears = std::max<Size>(1, static_cast<Size>(cfMaturityTimes_[i] + 0.5));
+            Real sumDiscount = 0.0, sumFloating = 0.0;
+            for (Size j = 1; j <= numYears; ++j) {
+                Date payDate = referenceDate() + Period(j, Years);
+                Real df = nominalTS_->discount(payDate, true);
+                sumDiscount += df;
+                sumFloating += df * atmYoYRate(payDate);
+            }
+            Real fairSwap = sumFloating / sumDiscount;
+
+            atmYoYSwapDateRates_.first.push_back(referenceDate() + cfMaturities_[i]);
+            atmYoYSwapDateRates_.second.push_back(fairSwap);
+            atmYoYSwapTimeRates_.first.push_back(cfMaturityTimes_[i]);
+            atmYoYSwapTimeRates_.second.push_back(fairSwap);
+        }
+
+        atmYoYSwapRateCurve_ = interpolator1d_.interpolate(
+            atmYoYSwapTimeRates_.first.begin(), atmYoYSwapTimeRates_.first.end(), atmYoYSwapTimeRates_.second.begin());
     }
+
+    atmYoYSwapRateCurve_.enableExtrapolation();
 
     cPriceB_ = Matrix(cfStrikes_.size(), cfMaturities_.size(), Null<Real>());
     fPriceB_ = Matrix(cfStrikes_.size(), cfMaturities_.size(), Null<Real>());
