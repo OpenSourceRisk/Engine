@@ -79,8 +79,9 @@ public:
                            const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData = nullptr,
                            const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
                                QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
-                           bool dryRun = false, bool useSpreadedTermStructures = false,
-                           const std::string& context = "historical pnl generation");
+                           bool dryRun = false,
+                           const std::string& context = "historical pnl generation",
+                           bool useSpreadedTermStructures = false);
 
     /*! Generate a "cube" of P&L values for the trades in the portfolio on each of
         the scenarios provided by the historical scenario generator. The historical
