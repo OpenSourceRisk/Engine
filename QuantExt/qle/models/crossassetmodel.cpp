@@ -392,7 +392,7 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return p->m();
     }
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
-        return p->m();
+        return p->m() + 1;
     }
     if (QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i])) {
         return 1;
@@ -465,6 +465,11 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i])) {
         HwModel m(p, measure_,
                   getDiscretization<HwModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW), i == 0);
+        return m.n() + m.n_aux();
+    }
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
+        QGModel m(p, measure_,
+                  getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG), i == 0);
         return m.n() + m.n_aux();
     }
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i])) {
@@ -548,7 +553,7 @@ void CrossAssetModel::initializeParametrizations() {
             } else if (getComponentType(i).second == ModelType::QG) {
                 irModels_.push_back(QuantLib::ext::make_shared<QGModel>(
                     QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i]), measure_,
-                    getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW),
+                    getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG),
                     j == 0));
             } else {
                 irModels_.push_back(nullptr);
