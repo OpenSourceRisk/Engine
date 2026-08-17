@@ -513,7 +513,7 @@
   
   <xs:complexType name="reversionParameter">
     <xs:all>
-      <xs:element type="reversionTypeType" name="ReversionType"/>
+      <xs:element type="reversionTypeType" name="ReversionType" minOccurs="0"/>
       <xs:element type="bool" name="Calibrate"/>
       <xs:element type="paramTypeType" name="ParamType"/>
       <xs:element type="xs:string" name="TimeGrid" minOccurs="0"/>
