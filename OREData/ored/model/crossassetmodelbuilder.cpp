@@ -325,6 +325,7 @@ void CrossAssetModelBuilder::buildModel() const {
         auto irConfig = config_->irConfigs()[i];
         DLOG("IR Parametrization " << i << " qualifier " << irConfig->qualifier());
         if (auto ir = QuantLib::ext::dynamic_pointer_cast<IrLgmData>(irConfig)) {
+            DLOG("Got LGM Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<LgmBuilder>(
                     market_.value(), ir, configurationLgmCalibration_, config_->bootstrapTolerance(), continueOnError_,
@@ -348,6 +349,7 @@ void CrossAssetModelBuilder::buildModel() const {
             irDiscountCurves.push_back(builder->discountCurve());
             processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), 1);
         } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfig)) {
+            DLOG("Got QG Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<QGBuilder>(
                     market_.value(), ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
@@ -372,6 +374,7 @@ void CrossAssetModelBuilder::buildModel() const {
             irDiscountCurves.push_back(builder->discountCurve());
             processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), parametrization->m() + 1);
         } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfig)) {
+            DLOG("Got HW Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<HwBuilder>(
                     market_.value(), ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
