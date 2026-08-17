@@ -19,7 +19,7 @@
         <PaymentConvention>F</PaymentConvention>
         <FixedLegData>
           <Rates>
-            <Rate>0.009851</Rate>
+            <Rate>0.0015</Rate>
           </Rates>
         </FixedLegData>
         <ScheduleData>
