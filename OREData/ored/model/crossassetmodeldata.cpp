@@ -150,12 +150,18 @@ bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
         auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
         auto c3 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
         auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
+        auto c5 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
+        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
         if (c1 != nullptr && c2 != nullptr) {
             if (*c1 != *c2) {
                 return false;
             }
         } else if (c3 != nullptr && c4 != nullptr) {
             if (*c3 != *c4) {
+                return false;
+            }
+        } else if (c5 != nullptr && c6 != nullptr) {
+            if (*c5 != *c6) {
                 return false;
             }
         } else {
