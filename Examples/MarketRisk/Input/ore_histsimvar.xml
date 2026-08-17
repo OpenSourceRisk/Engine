@@ -45,6 +45,7 @@
       <!-- <Parameter name="riskClassBreakdown">N</Parameter> -->
       <!-- <Parameter name="portfolioFilter">PF1</Parameter> -->
       <Parameter name="outputFile">var.csv</Parameter>
+      <Parameter name="useSpreadedTermStructures">true</Parameter>
     </Analytic>
   </Analytics>
 </ORE>
