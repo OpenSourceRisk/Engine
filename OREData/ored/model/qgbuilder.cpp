@@ -78,7 +78,7 @@ void QGBuilder::initParametrization() const {
 
     if (qgData->calibrationType() == CalibrationType::StatisticalWithRiskNeutralVolatility) {
 
-        DLOG("QGBuilder: building a HwPiecewiseStatisticalParametrization.");
+        DLOG("QGBuilder: building a QGPiecewiseStatisticalParametrization.");
 
         std::vector<QuantLib::Array> loadings;
         for (auto const& l : qgData->pcaLoadings()) {
@@ -105,6 +105,11 @@ void QGBuilder::initParametrization() const {
             times = Array(qgData->pcaSigma0Times().begin(), qgData->pcaSigma0Times().end());
             values = Array(qgData->pcaSigma0Values().begin(), qgData->pcaSigma0Values().end());
         }
+
+        QL_REQUIRE(!sigma1.empty(), "QGBuilder: sigma1 empty");
+        QL_REQUIRE(!kappa1.empty(), "QGBuilder: kappa1 empty");
+        QL_REQUIRE(!eta.empty(), "QGBuilder: eta empty");
+        QL_REQUIRE(!omega.empty(), "QGBuilder: omega empty");
 
         sigma1.resize(times.size() + 1, sigma1.back());
         kappa1.resize(times.size() + 1, kappa1.back());
@@ -134,6 +139,13 @@ void QGBuilder::initParametrization() const {
                    "HwBuilder: sigma and omega time grid must be identical or omega must be constant");
 
         Array times(qgData->sigmaTimes().begin(), qgData->sigmaTimes().end());
+
+        QL_REQUIRE(!sigma.empty(), "QGBuilder: sigma empty");
+        QL_REQUIRE(!kappa.empty(), "QGBuilder: kappa empty");
+        QL_REQUIRE(!sigma1.empty(), "QGBuilder: sigma1 empty");
+        QL_REQUIRE(!kappa1.empty(), "QGBuilder: kappa1 empty");
+        QL_REQUIRE(!eta.empty(), "QGBuilder: eta empty");
+        QL_REQUIRE(!omega.empty(), "QGBuilder: omega empty");
 
         sigma.resize(times.size() + 1, sigma.back());
         kappa.resize(times.size() + 1, kappa.back());
