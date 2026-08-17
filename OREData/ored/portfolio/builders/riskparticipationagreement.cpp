@@ -222,9 +222,9 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::buildRepresentativeSwaptions
     const EngineFactory* engineFactory, const std::string& qualifier, const QuantExt::RiskParticipationAgreement* rpa,
     const std::vector<Date>& expiries) const {
     auto market = QuantLib::ext::dynamic_pointer_cast<Market>(engineFactory->market());
-    auto configuration = engineFactory->configuration(MarketContext::irCalibration);
-    Handle<YieldTermStructure> discountCurve = market->discountCurve(rpa->underlyingCcys().front(), configuration);
+    auto configuration = engineFactory->configuration(MarketContext::pricing);
     Handle<SwapIndex> swapIndex = market->swapIndex(market->swapIndexBase(qualifier, configuration), configuration);
+    Handle<YieldTermStructure> discountCurve = swapIndex->discountingTermStructure();
     QuantExt::RepresentativeSwaptionMatcher matcher(rpa->underlying(), rpa->underlyingPayer(), *swapIndex, true,
                                                     discountCurve, 0.0);
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>> swaptions;

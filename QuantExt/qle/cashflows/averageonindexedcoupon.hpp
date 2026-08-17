@@ -182,6 +182,7 @@ public:
     AverageONLeg& withObservationShift(bool observationShift);
     AverageONLeg& withStaleDatesCheck(bool staleDatesCheck);
     AverageONLeg& withRounding(const QuantLib::ext::optional<QuantLib::Rounding>& rounding);
+    AverageONLeg& withRateComputationSchedule(Schedule rateComputationSchedule);
     operator Leg() const;
 
 private:
@@ -211,6 +212,7 @@ private:
     bool observationShift_;
     bool staleDatesCheck_;
     QuantLib::ext::optional<QuantLib::Rounding> rounding_;
+    Schedule rateComputationSchedule_;
 };
 
 } // namespace QuantExt

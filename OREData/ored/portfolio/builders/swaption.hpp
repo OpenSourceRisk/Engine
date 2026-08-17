@@ -52,7 +52,7 @@ public:
                           const bool idBasedKey = true)
         : CachingEngineBuilder(model, engine, tradeTypes), idBasedKey_(idBasedKey) {}
 
-    virtual bool instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const;
+    virtual bool instrumentIsHandled(const QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const;
     virtual QuantExt::CrossAssetModel::Discretization discretization() const;
 
 private:
@@ -72,7 +72,7 @@ public:
         : SwaptionEngineBuilder("BlackBachelier", "BlackBachelierSwaptionEngine",
                                 {"EuropeanSwaption", "EuropeanSwaption_NonStandard"}) {}
 
-    bool instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
+    bool instrumentIsHandled(const QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
 
 private:
     QuantLib::ext::shared_ptr<PricingEngine>
@@ -96,7 +96,7 @@ class LGMGridSwaptionEngineBuilder final : public LGMSwaptionEngineBuilder {
 public:
     LGMGridSwaptionEngineBuilder() : LGMSwaptionEngineBuilder("Grid") {}
 
-    bool instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
+    bool instrumentIsHandled(const QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
 
 private:
     QuantLib::ext::shared_ptr<PricingEngine>
@@ -111,7 +111,7 @@ class LGMFDSwaptionEngineBuilder final : public LGMSwaptionEngineBuilder {
 public:
     LGMFDSwaptionEngineBuilder() : LGMSwaptionEngineBuilder("FD") {}
 
-    bool instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
+    bool instrumentIsHandled(const QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const override;
 
 private:
     QuantLib::ext::shared_ptr<PricingEngine>

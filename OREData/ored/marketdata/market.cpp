@@ -198,10 +198,10 @@ QuantLib::Handle<QuantExt::FxIndex> Market::fxIndex(const string& fxIndex, const
 
             if (source != target) {
                 try {
-                    auto [sDays, cal, _] = getFxIndexConventions(fxIndex);
-                    calendar = cal;
+                    auto fxConv = getFxConvention(fxIndex);
+                    calendar = fxConv->advanceCalendar();
                 } catch (...) {
-                    WLOG("Market::fxIndex Cannot find commodity conventions for " << fxIndex);   
+                    WLOG("Market::fxIndex cannot find conventions for " << fxIndex);
                 }
             }
             fxInd = Handle<QuantExt::FxIndex>(QuantLib::ext::make_shared<QuantExt::FxIndex>(

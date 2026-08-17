@@ -84,6 +84,7 @@ normalfreeboundarysabr.cpp
 onindexcouponutils.cpp
 optionletstripper.cpp
 overnightindexedcoupon.cpp
+partialbermudanreplication.cpp
 payment.cpp
 piecewiseatmoptionletcurve.cpp
 piecewiseoptionletcurve.cpp

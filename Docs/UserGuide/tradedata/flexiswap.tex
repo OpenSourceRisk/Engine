@@ -1,4 +1,5 @@
 \subsubsection{Flexi Swap}
+\label{ss:flexiswap}
 
 \ifdefined\IncludePayoff{{\bf Payoff}
 
@@ -11,6 +12,10 @@ basket of Bermudan Swaptions is priced using the method as described under Produ
 Swaps can be single or cross currency.
 
 {\bf Input}}\fi
+
+For a partial Bermudan swaption, use the \lstinline!SwaptionData! form described
+in section \ref{ss:partial_bermudan_swaption}; a \lstinline!FlexiSwapData!
+input is not an equivalent representation.
 
 The \lstinline!FlexiSwapData! node is the trade data container for trade type Flexi Swap. Flexi Swaps are typically used
 for representing swaps linked to Asset Backed Securities with flexible amortisation.  The swap legs typically have an

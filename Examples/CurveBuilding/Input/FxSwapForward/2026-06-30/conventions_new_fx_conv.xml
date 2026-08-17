@@ -1,0 +1,46 @@
+<Conventions>
+  <Deposit>
+    <Id>EUR-ON-DEPOSIT-ESTER</Id>
+    <IndexBased>true</IndexBased>
+    <Index>EUR-ESTER</Index>
+  </Deposit>
+  <OIS>
+    <Id>EUR-ESTER-OIS</Id>
+    <SpotLag>1</SpotLag>
+    <Index>EUR-ESTER</Index>
+    <FixedDayCounter>A360</FixedDayCounter>
+    <PaymentLag>1</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedPaymentConvention>MF</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <FX>
+    <Id>EUR-CAD-FX</Id>
+    <SourceCurrency>EUR</SourceCurrency>
+    <TargetCurrency>CAD</TargetCurrency>
+    <PointsFactor>10000</PointsFactor>
+    <SpotRelative>true</SpotRelative>
+    <Convention>MF</Convention>
+    <SettlementData>
+      <SettlementCalendar>TARGET,CA,US-FED</SettlementCalendar>
+      <SettlementRules>
+      <SettlementRule>
+        <Currency>EUR</Currency>
+        <Lag>2</Lag>
+        <Calendar>TARGET</Calendar>
+        <!-- Defaults to true but specify explicitly here. -->
+        <DelaysIfIntervening>true</DelaysIfIntervening>
+      </SettlementRule>
+      <SettlementRule>
+        <Currency>CAD</Currency>
+        <Lag>1</Lag>
+        <Calendar>CA</Calendar>
+        <!-- Defaults to true but specify explicitly here. -->
+        <DelaysIfIntervening>true</DelaysIfIntervening>
+      </SettlementRule>
+      </SettlementRules>
+    </SettlementData>
+  </FX>
+</Conventions>
