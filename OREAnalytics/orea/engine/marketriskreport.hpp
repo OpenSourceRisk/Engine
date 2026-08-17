@@ -286,7 +286,7 @@ protected:
     bool useAtParCouponsCurves_ = true;
     bool useAtParCouponsTrades_ = true;
     bool riskClassBreakdown_ = true;
-    bool useSpreadedTermStructures_ = false;
+    bool useSpreadedTermStructures_;
 
     QuantLib::ext::shared_ptr<MarketRiskGroupBaseContainer> riskGroups_;
     QuantLib::ext::shared_ptr<TradeGroupBaseContainer> tradeGroups_;

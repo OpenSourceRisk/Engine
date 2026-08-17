@@ -598,6 +598,7 @@ public:
     void setUseSpreadedTermStructures(bool b) {
         useSpreadedTermStructures_ = b;
         parameters_.set("historicalSimulationVar", "useSpreadedTermStructures", b);
+        parameters_.set("simmBacktest", "useSpreadedTermStructures", b);
     }
     void setMporCalendar(const std::string& s); 
     void setMporForward(bool b) { mporForward_ = b; }
