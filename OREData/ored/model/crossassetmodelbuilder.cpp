@@ -347,30 +347,6 @@ void CrossAssetModelBuilder::buildModel() const {
             irParametrizations.push_back(parametrization);
             irDiscountCurves.push_back(builder->discountCurve());
             processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), 1);
-        } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfig)) {
-            if (!buildersAreInitialized) {
-                subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<HwBuilder>(
-                    market_.value(), ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
-                    config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
-                    BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
-                    allowModelFallbacks_, dontCalibrate_);
-            }
-            auto builder =
-                QuantLib::ext::dynamic_pointer_cast<HwBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
-            hwBuilder.push_back(builder);
-            if (builder->requiresRecalibration())
-                recalibratedCurrencies.insert(builder->parametrization()->currency().code());
-            auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(builder->parametrization());
-            swaptionBaskets_[i] = builder->swaptionBasket();
-            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
-                           currencies.end(),
-                       "Duplicate IR parameterization for currency "
-                           << parametrization->currency().code()
-                           << " - are there maybe two indices with the same currency in CrossAssetModelData?");
-            currencies.push_back(parametrization->currency().code());
-            irParametrizations.push_back(parametrization);
-            irDiscountCurves.push_back(builder->discountCurve());
-            processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), parametrization->m());
         } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfig)) {
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<QGBuilder>(
@@ -385,6 +361,30 @@ void CrossAssetModelBuilder::buildModel() const {
             if (builder->requiresRecalibration())
                 recalibratedCurrencies.insert(builder->parametrization()->currency().code());
             auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(builder->parametrization());
+            swaptionBaskets_[i] = builder->swaptionBasket();
+            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
+                           currencies.end(),
+                       "Duplicate IR parameterization for currency "
+                           << parametrization->currency().code()
+                           << " - are there maybe two indices with the same currency in CrossAssetModelData?");
+            currencies.push_back(parametrization->currency().code());
+            irParametrizations.push_back(parametrization);
+            irDiscountCurves.push_back(builder->discountCurve());
+            processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), parametrization->m() + 1);
+        } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfig)) {
+            if (!buildersAreInitialized) {
+                subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<HwBuilder>(
+                    market_.value(), ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
+                    config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
+                    BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
+                    allowModelFallbacks_, dontCalibrate_);
+            }
+            auto builder =
+                QuantLib::ext::dynamic_pointer_cast<HwBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
+            hwBuilder.push_back(builder);
+            if (builder->requiresRecalibration())
+                recalibratedCurrencies.insert(builder->parametrization()->currency().code());
+            auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(builder->parametrization());
             swaptionBaskets_[i] = builder->swaptionBasket();
             QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
                            currencies.end(),

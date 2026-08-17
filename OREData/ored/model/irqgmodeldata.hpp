@@ -38,9 +38,9 @@ namespace ore {
 namespace data {
 using namespace QuantLib;
 
-//! Hull White Model Parameters
+//! QG Model Parameters
 /*!
-  This class contains the description of a Hull White interest rate model
+  This class contains the description of a QG interest rate model
   and instructions for how to calibrate it.
 
   \ingroup models
@@ -48,12 +48,17 @@ using namespace QuantLib;
 class QGModelData : public HwModelData {
 public:
     //! Default constructor
-    QGModelData() : HwModelData() { name_ = "QGModel"; }
+    QGModelData()
+        : HwModelData(), calibrateSigma1_(false), sigma1Type_(ParamType::Constant), calibrateKappa1_(false),
+          kappa1Type_(ParamType::Constant), calibrateEta_(false), etaType_(ParamType::Constant), calibrateOmega_(false),
+          omegaType_(ParamType::Constant) {
+        name_ = "QGModel";
+    }
 
     //! Detailed constructor
-    QGModelData(std::string qualifier, CalibrationType calibrationType, bool calibrateKappa, ParamType kappaType,
-                std::vector<Time> kappaTimes, std::vector<QuantLib::Array> kappaValues, bool calibrateSigma,
-                ParamType sigmaType, std::vector<Time> sigmaTimes, std::vector<QuantLib::Matrix> sigmaValues,
+    QGModelData(std::string qualifier, CalibrationType calibrationType, bool calibrateSigma, ParamType sigmaType,
+                std::vector<Time> sigmaTimes, std::vector<QuantLib::Matrix> sigmaValues, bool calibrateKappa,
+                ParamType kappaType, std::vector<Time> kappaTimes, std::vector<QuantLib::Array> kappaValues,
                 bool calibrateSigma1, ParamType sigma1Type, std::vector<Time> sigma1Times,
                 std::vector<Real> sigma1Values, bool calibrateKappa1, ParamType kappa1Type,
                 std::vector<Time> kappa1Times, std::vector<Real> kappa1Values, bool calibrateEta, ParamType etaType,
@@ -69,13 +74,13 @@ public:
         : HwModelData(qualifier, calibrationType, calibrateSigma, sigmaType, sigmaTimes, sigmaValues, calibrateKappa,
                       kappaType, kappaTimes, kappaValues, pcaLoadings, calibratePcaSigma0, pcaSigma0Type,
                       pcaSigma0Times, pcaSigma0Values, pcaSigmaRatios, optionExpiries, optionTerms, optionStrikes),
-          sigma1Type_(sigma1Type), sigma1Times_(std::move(sigma1Times)), sigma1Values_(std::move(sigma1Values)),
-          calibrateKappa1_(calibrateKappa1), kappa1Type_(kappa1Type), kappa1Times_(std::move(kappa1Times)),
-          kappa1Values_(std::move(kappa1Values)), calibrateEta_(calibrateEta), etaType_(etaType),
-          etaTimes_(std::move(etaTimes)), etaValues_(std::move(etaValues)), calibrateOmega_(calibrateOmega),
-          omegaType_(omegaType), omegaTimes_(std::move(omegaTimes)), omegaValues_(std::move(omegaValues)),
-          tStepSize_(tStepSize), odeEps_(odeEps), odeH1_(odeH1), odeHMin_(odeHMin),
-          swaptionEngineMcSamples_(swaptionEngineMcSamples) {
+          calibrateSigma1_(calibrateSigma1), sigma1Type_(sigma1Type), sigma1Times_(std::move(sigma1Times)),
+          sigma1Values_(std::move(sigma1Values)), calibrateKappa1_(calibrateKappa1), kappa1Type_(kappa1Type),
+          kappa1Times_(std::move(kappa1Times)), kappa1Values_(std::move(kappa1Values)), calibrateEta_(calibrateEta),
+          etaType_(etaType), etaTimes_(std::move(etaTimes)), etaValues_(std::move(etaValues)),
+          calibrateOmega_(calibrateOmega), omegaType_(omegaType), omegaTimes_(std::move(omegaTimes)),
+          omegaValues_(std::move(omegaValues)), tStepSize_(tStepSize), odeEps_(odeEps), odeH1_(odeH1),
+          odeHMin_(odeHMin), swaptionEngineMcSamples_(swaptionEngineMcSamples) {
         name_ = "QGModel";
     }
 

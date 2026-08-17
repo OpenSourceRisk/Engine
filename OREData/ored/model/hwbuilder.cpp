@@ -111,6 +111,9 @@ void HwBuilder::initParametrization() const {
         std::vector<Matrix> sigma(hwData->sigmaValues().begin(), hwData->sigmaValues().end());
         std::vector<Array> kappa(hwData->kappaValues().begin(), hwData->kappaValues().end());
 
+        QL_REQUIRE(!sigma.empty(), "HwBuilder: sigma empty");
+        QL_REQUIRE(!kappa.empty(), "HwBuilder: kappa empty");
+
         sigma.resize(times.size() + 1, sigma.back());
         kappa.resize(times.size() + 1, kappa.back());
 
