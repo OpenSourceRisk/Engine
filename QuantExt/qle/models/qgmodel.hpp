@@ -48,6 +48,7 @@ public:
     // IrModel interface
 
     Measure measure() const override { return measure_; }
+    Discretization discretization() const { return discretization_; }
 
     const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
