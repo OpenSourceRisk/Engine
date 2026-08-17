@@ -464,6 +464,9 @@ absoluteToSpreadedScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
         result->add(k, spread);
     }
 
+    // result holds spreads, not absolute levels; flag it so get() does not clip via sanitizeScenarioValue
+    result->setAbsolute(false);
+
     return result;
 }
 
