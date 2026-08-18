@@ -67,7 +67,7 @@ namespace analytics {
 void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
     inputs->loadParameter<optional<bool>>(exposureIncludeTodaysCashFlows_, "simulation", "includeTodaysCashFlows", false,
                                 parseBool);
-    vector<string> pfeAnalytics = {"xva", "pfe"};
+    vector<string> pfeOtherAnalytics = {"xva", "pfe", "xvaSensitivity"};
 
     if (!exposureIncludeTodaysCashFlows_) {
         // use the global setting if available
@@ -186,19 +186,19 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<bool>(outputCrossAssetModelData_, "xva", "outputCrossAssetModelData", false, parseBool);
     inputs->loadParameter<bool>(xvaUseDoublePrecisionCubes_, "xva", "useDoublePrecisionCubes", false, parseBool);
     xvaBaseCurrency_ = inputs->setupVariables().baseCurrency_;
-    inputs->loadParameter<string>(xvaBaseCurrency_, pfeAnalytics, "baseCurrency", false);
+    inputs->loadParameter<string>(xvaBaseCurrency_, pfeOtherAnalytics, "baseCurrency", false);
     inputs->loadParameter<bool>(flipViewXVA_, "xva", "flipViewXVA", false, parseBool);
     inputs->loadParameter<MporCashFlowMode>(mporCashFlowMode_, "xva", "mporCashFlowMode", false, parseMporCashFlowMode);
     inputs->loadParameter<bool>(fullInitialCollateralisation_, "xva", "fullInitialCollateralisation", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfilesByTrade_, pfeAnalytics, "exposureProfilesByTrade", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfiles_, pfeAnalytics, "exposureProfiles", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfilesUseCloseOutValues_, pfeAnalytics, "exposureProfilesUseCloseOutValues", false, parseBool);
-    inputs->loadParameter<bool>(writeIndividualExposureReports_, pfeAnalytics, "writeIndividualExposureReports", false, parseBool);
-    inputs->loadParameter<string>(collateralCalculationType_, pfeAnalytics, "calculationType", false);
-    inputs->loadParameter<string>(exposureAllocationMethod_, pfeAnalytics, "allocationMethod", false);
-    inputs->loadParameter<Real>(marginalAllocationLimit_, pfeAnalytics, "marginalAllocationLimit", false, parseReal);
-    inputs->loadParameter<Real>(pfeQuantile_, pfeAnalytics, "quantile", false, parseReal);
-    inputs->loadParameter<bool>(exerciseNextBreak_, pfeAnalytics, "exerciseNextBreak", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfilesByTrade_, pfeOtherAnalytics, "exposureProfilesByTrade", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfiles_, pfeOtherAnalytics, "exposureProfiles", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfilesUseCloseOutValues_, pfeOtherAnalytics, "exposureProfilesUseCloseOutValues", false, parseBool);
+    inputs->loadParameter<bool>(writeIndividualExposureReports_, pfeOtherAnalytics, "writeIndividualExposureReports", false, parseBool);
+    inputs->loadParameter<string>(collateralCalculationType_, pfeOtherAnalytics, "calculationType", false);
+    inputs->loadParameter<string>(exposureAllocationMethod_, pfeOtherAnalytics, "allocationMethod", false);
+    inputs->loadParameter<Real>(marginalAllocationLimit_, pfeOtherAnalytics, "marginalAllocationLimit", false, parseReal);
+    inputs->loadParameter<Real>(pfeQuantile_, pfeOtherAnalytics, "quantile", false, parseReal);
+    inputs->loadParameter<bool>(exerciseNextBreak_, pfeOtherAnalytics, "exerciseNextBreak", false, parseBool);
     inputs->loadParameter<bool>(cvaAnalytic_, "xva", "cva", false, parseBool);
     inputs->loadParameter<bool>(dvaAnalytic_, "xva", "dva", false, parseBool);
     inputs->loadParameter<bool>(fvaAnalytic_, "xva", "fva", false, parseBool);
@@ -214,12 +214,12 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<string>(dvaName_, "xva", "dvaName", false);
 
     inputs->loadParameter<bool>(rawCubeOutput_, "xva", "rawCubeOutput", false, parseBool);
-    inputs->loadParameter<string>(rawCubeOutputFile_, pfeAnalytics, "rawCubeOutputFile", false);
+    inputs->loadParameter<string>(rawCubeOutputFile_, pfeOtherAnalytics, "rawCubeOutputFile", false);
     if (!rawCubeOutputFile_.empty())
         rawCubeOutput_ = true;
 
     inputs->loadParameter<bool>(netCubeOutput_, "xva", "netCubeOutput", false, parseBool);
-    inputs->loadParameter<string>(netCubeOutputFile_, pfeAnalytics, "netCubeOutputFile", false);
+    inputs->loadParameter<string>(netCubeOutputFile_, pfeOtherAnalytics, "netCubeOutputFile", false);
     if (!netCubeOutputFile_.empty())
         netCubeOutput_ = true;
 
@@ -291,9 +291,9 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<bool>(firstMporCollateralAdjustment_, "xva", "firstMporCollateralAdjustment", false, parseBool);
     inputs->loadParameter<string>(creditMigrationOutputFiles_, "xva", "creditMigrationOutputFiles", false);
     inputs->loadParameterXML<CreditSimulationParameters>(creditSimulationParameters_, "xva", "creditMigrationConfig");
-    vector<string> pfeOrSetupAnalytics = {"xva", "pfe", "setup"};
-    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, pfeOrSetupAnalytics, "csaFile");
-    inputs->loadParameterXML<CollateralBalances>(collateralBalances_, pfeOrSetupAnalytics, "collateralBalancesFile");
+    vector<string> otherAnalytics = {"xva", "pfe", "setup", "xvaSensitivity"};
+    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, otherAnalytics, "csaFile");
+    inputs->loadParameterXML<CollateralBalances>(collateralBalances_, otherAnalytics, "collateralBalancesFile");
 
     string correlationInputFile;
     inputs->loadParameter<string>(correlationInputFile, "xva", vector<string>({"correlationInputFile", "correlationUri"}), false);
@@ -303,11 +303,11 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
 }
 
 void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
-    vector<string> pfeAnalytics = {"xva", "pfe"};
-    bool loadedCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<NPVCube>>(cube_, pfeAnalytics, "cubeFile");
+    vector<string> pfeOtherAnalytics = {"xva", "pfe"};
+    bool loadedCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<NPVCube>>(cube_, pfeOtherAnalytics, "cubeFile");
     if (!loadedCube) {
         string cubeFile;
-        inputs->loadParameter<string>(cubeFile, pfeAnalytics, "cubeFile", false);
+        inputs->loadParameter<string>(cubeFile, pfeOtherAnalytics, "cubeFile", false);
         if (!cubeFile.empty()) {
             LOG("Load cube from file " << cubeFile);
             auto r = ore::analytics::loadCube((inputs->setupVariables().resultsPath_ / cubeFile).generic_string());
@@ -324,7 +324,7 @@ void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& in
     }
 
     bool loadedAggData = inputs->loadFromParameters<QuantLib::ext::shared_ptr<AggregationScenarioData>>(
-        mktCube_, pfeAnalytics, "scenarioFile");
+        mktCube_, pfeOtherAnalytics, "scenarioFile");
     if (!loadedAggData) {
         string scenarioFile;
         inputs->loadParameter<string>(scenarioFile, "xva", "scenarioFile", false);
