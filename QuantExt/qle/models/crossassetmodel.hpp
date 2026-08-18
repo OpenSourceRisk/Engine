@@ -352,6 +352,12 @@ public:
         OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
         const std::vector<Real>& weights = std::vector<Real>());
 
+    /*! same as before, but using a global calibration for the option strip */
+    void calibrateIrQGVolatilitiesGlobalStatisticalWithRiskNeutralVolatility(
+        const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
+
     /*! calibrate eq or fx volatilities to a sequence of options with
             expiry times equal to step times in the parametrization */
     void calibrateBsVolatilitiesIterative(const AssetType& assetType, const Size aIdx,
