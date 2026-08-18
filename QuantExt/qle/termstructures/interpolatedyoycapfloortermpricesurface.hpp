@@ -178,8 +178,11 @@ template <class I2D, class I1D> void InterpolatedYoYCapFloorTermPriceSurface<I2D
         // If the YoY curve is unavailable, a YoY Index built from a ZeroInflationIndex
         QuantLib::ext::shared_ptr<YoYInflationIndexWrapper> yiiWrapper =
             QuantLib::ext::dynamic_pointer_cast<YoYInflationIndexWrapper>(yoyIndex_);
-        Real fairSwap1Y = CPI::laggedFixing(yiiWrapper->zeroIndex(), yoyOptionDateFromTenor(Period(1, Years)),
+        Real baseCPI = CPI::laggedFixing(yiiWrapper->zeroIndex(), referenceDate(), observationLag(),
+                                         indexIsInterpolated() ? CPI::Linear : CPI::Flat);
+        Real CPI1Y = CPI::laggedFixing(yiiWrapper->zeroIndex(), yoyOptionDateFromTenor(Period(1, Years)),
                                             observationLag(), indexIsInterpolated() ? CPI::Linear : CPI::Flat);
+        Real fairSwap1Y = CPI1Y / baseCPI - 1.0;
         Real k = Null<Real>();
         if (fairSwap1Y < overlappingStrikes.back()) {
             for (Size i = 0; i < overlappingStrikes.size(); i++) {
