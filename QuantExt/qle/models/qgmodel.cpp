@@ -39,11 +39,9 @@ QGModel::QGModel(const QuantLib::ext::shared_ptr<IrQGParametrization>& parametri
     stateProcess_ =
         QuantLib::ext::make_shared<IrQGStateProcess>(parametrization_, measure_, discretization_, evaluateBankAccount_);
 
-    arguments_.resize(4);
-    arguments_[0] = parametrization_->parameter(0);
-    arguments_[1] = parametrization_->parameter(1);
-    arguments_[2] = parametrization_->parameter(2);
-    arguments_[3] = parametrization_->parameter(3);
+    arguments_.resize(parametrization_->numberOfParameters());
+    for (Size i = 0; i < parametrization_->numberOfParameters(); ++i)
+        arguments_[i] = parametrization_->parameter(i);
 
     registerWith(parametrization_->termStructure());
 
@@ -77,7 +75,7 @@ void QGModel::initabc() const {
     int_a_.clear();
     C_.clear();
     B_.clear();
-    a_.clear();
+    A_.clear();
 
     abcGrid_.push_back(0.0);
     a_.push_back(0.0);
@@ -122,8 +120,8 @@ Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
 
 void QGModel::update() {
     parametrization_->update();
-    notifyObservers();
     initabc();
+    notifyObservers();
 }
 
 void QGModel::generateArguments() { update(); }
