@@ -29,6 +29,8 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
+#include <ql/optional.hpp>
+#include <ql/types.hpp>
 
 namespace ore {
 namespace analytics {
@@ -138,6 +140,7 @@ public:
     */
     bool capFloorVolUseCapAtm() const { return capFloorVolUseCapAtm_; }
     const string& capFloorVolSmileDynamics(const string& key) const;
+    string capFloorVolSmileForwardInteraction(const string& key) const;
 
     bool simulateYoYInflationCapFloorVols() const {
         return paramsSimulate(RiskFactorKey::KeyType::YoYInflationCapFloorVolatility);
@@ -237,6 +240,7 @@ public:
     bool commodityCurveSimulate() const { return paramsSimulate(RiskFactorKey::KeyType::CommodityCurve); }
     const std::string& commodityCurveRollDown() const { return commodityCurveRollDown_; }
     const std::string& commodityCurveInterpolation(const std::string& commodityName) const;
+    const QuantLib::ext::optional<bool>& commodityCurveExtrapolation() const { return commodityCurveExtrapolation_; }
     std::vector<std::string> commodityNames() const;
     const std::vector<QuantLib::Period>& commodityCurveTenors(const std::string& commodityName) const;
     bool hasCommodityCurveTenors(const std::string& commodityName) const;
@@ -336,6 +340,7 @@ public:
         capFloorVolUseCapAtm_ = capFloorVolUseCapAtm;
     }
     void setCapFloorVolSmileDynamics(const string& key, const string& smileDynamics);
+    void setCapFloorVolSmileForwardInteraction(const string& key, const string& smileForwardInteraction);
 
     void setSimulateYoYInflationCapFloorVols(bool simulate);
     void setYoYInflationCapFloorVolNames(vector<string> names);
@@ -424,6 +429,7 @@ public:
     void setCommodityCurveSimulate(bool simulate);
     void setCommodityCurveRollDown(const string& r);
     void setCommodityCurveInterpolation(const string& commodityName, const string& interpolation);
+    void setCommodityCurveExtrapolation(const QuantLib::ext::optional<bool>& e) { commodityCurveExtrapolation_ = e; }
     void setCommodityNames(vector<string> names);
     void setCommodityCurves(vector<string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
@@ -517,6 +523,7 @@ private:
     bool capFloorVolAdjustOptionletPillars_;
     bool capFloorVolUseCapAtm_;
     map<string, string> capFloorVolSmileDynamics_;
+    map<string, string> capFloorVolSmileForwardInteraction_;
 
     map<string, vector<Period>> yoyInflationCapFloorVolExpiries_;
     map<std::string, std::vector<QuantLib::Rate>> yoyInflationCapFloorVolStrikes_;
@@ -577,6 +584,7 @@ private:
     std::map<std::string, std::vector<QuantLib::Period>> commodityCurveTenors_;
     std::string commodityCurveRollDown_;
     std::map<std::string, std::string> commodityCurveInterpolation_;
+    QuantLib::ext::optional<bool> commodityCurveExtrapolation_;
 
     // Commodity volatility data
     bool commodityVolSimulateATMOnly_ = false;

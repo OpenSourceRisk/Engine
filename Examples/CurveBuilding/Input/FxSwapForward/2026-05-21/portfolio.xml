@@ -1,0 +1,23 @@
+<Portfolio>
+  <Trade id="ILS_USD_FX_FWD">
+    <TradeType>FxForward</TradeType>
+    <Envelope>
+      <CounterParty>CP</CounterParty>
+      <NettingSetId>NS</NettingSetId>
+      <AdditionalFields/>
+    </Envelope>
+    <FxForwardData>
+      <ValueDate>2026-06-26</ValueDate>
+      <BoughtCurrency>ILS</BoughtCurrency>
+      <BoughtAmount>10000000</BoughtAmount>
+      <SoldCurrency>USD</SoldCurrency>
+      <SoldAmount>3448275.86</SoldAmount>
+      <Settlement>Cash</Settlement>
+      <SettlementData>
+        <Currency>USD</Currency>
+        <FXIndex>FX-TAG-ILS-USD</FXIndex>
+        <Date>2026-06-26</Date>
+      </SettlementData>
+    </FxForwardData>
+  </Trade>
+</Portfolio>

@@ -125,8 +125,13 @@ TRS::FXConversion TRS::ReturnData::parseFXConversion(string fxConv_) {
     return fxConv_ == "End" ? FXConversion::End : FXConversion::Start;
 }
 
-
-
+void TRS::ReturnData::addFxTerms(const vector<string>& fxTerms) {
+    // FX terms generally have a small number of items so not worth optimising.
+    for (const auto& fxTerm : fxTerms) {
+        if (std::find(fxTerms_.begin(), fxTerms_.end(), fxTerm) == fxTerms_.end())
+            fxTerms_.push_back(fxTerm);
+    }
+}
 
 void TRS::FundingData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "FundingData");
@@ -180,7 +185,8 @@ TRS::underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataManager>& re
     if (!portfolioId_.empty()) {
         result[AssetClass::PORTFOLIO_DETAILS].insert(portfolioId_);
         if (underlying_.empty()) {
-            populateFromReferenceData(referenceDataManager);
+            vector<string> unused;
+            populateFromReferenceData(referenceDataManager, unused);
         }
     }
 
@@ -409,10 +415,14 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     Real quantityForWrapper = 1;
     if (!portfolioId_.empty() && portfolioDeriv_) {
-        populateFromReferenceData(engineFactory->referenceData());
+        vector<string> rdFxIndices;
+        populateFromReferenceData(engineFactory->referenceData(), rdFxIndices);
         std::string indexName = "GENERIC-" + portfolioId_;
         IndexNameTranslator::instance().add(indexName, indexName);
         auto underlyingIndex = QuantLib::ext::make_shared<QuantExt::GenericIndex>(indexName);
+
+        // Add any FX indices obtained from the portfolio reference data to the return data before it is built below.
+        returnData_.addFxTerms(rdFxIndices);
 
         // Only create the return schedule and add a fixing date for its first date if no initial price is provided.
         // Note: if pricing date is beyond the first valuation schedule period we will not need an initial price or a 
@@ -959,7 +969,8 @@ std::ostream& operator<<(std::ostream& out, const TRS::FXConversion type) {
     }
 }
 
-void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData) const{
+void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
+    vector<string>& fxIndices) const {
 
     if (!portfolioId_.empty() && referenceData != nullptr &&
         (referenceData->hasData(PortfolioBasketReferenceDatum::TYPE, portfolioId_))) {
@@ -967,6 +978,10 @@ void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDat
             referenceData->getData(PortfolioBasketReferenceDatum::TYPE, portfolioId_));
         QL_REQUIRE(ptfRefData, "could not cast to PortfolioBasketReferenceDatum, this is unexpected");
         getTradesFromReferenceData(ptfRefData);
+
+        // Get any FX indices that the portfolio reference data may have.
+        fxIndices = ptfRefData->fxTerms();
+
     } else {
         DLOG("Could not get PortfolioBasketReferenceDatum for Id " << portfolioId_ << " leave data in trade unchanged");
     }

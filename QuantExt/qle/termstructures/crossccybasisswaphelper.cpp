@@ -44,7 +44,8 @@ CrossCcyBasisSwapHelper::CrossCcyBasisSwapHelper(
     QuantLib::ext::optional<Size> flatRateCutoff, QuantLib::ext::optional<bool> flatIsAveraged,
     const bool telescopicValueDates, const QuantLib::Pillar::Choice pillarChoice,
     const QuantLib::Date& customPillarDate, QuantLib::ext::optional<bool> observationShift,
-    QuantLib::ext::optional<bool> flatObservationShift)
+    QuantLib::ext::optional<bool> flatObservationShift,
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention)
     : RelativeDateRateHelper(spreadQuote), spotFX_(spotFX), settlementDays_(settlementDays),
       settlementCalendar_(settlementCalendar), swapTenor_(swapTenor), rollConvention_(rollConvention),
       flatIndex_(flatIndex), spreadIndex_(spreadIndex), flatDiscountCurve_(flatDiscountCurve),
@@ -59,7 +60,8 @@ CrossCcyBasisSwapHelper::CrossCcyBasisSwapHelper(
       isAveraged_(isAveraged), observationShift_(observationShift), flatIncludeSpread_(flatIncludeSpread),
       flatLookback_(flatLookback), flatFixingDays_(flatFixingDays), flatRateCutoff_(flatRateCutoff),
       flatIsAveraged_(flatIsAveraged), flatObservationShift_(flatObservationShift),
-      telescopicValueDates_(telescopicValueDates), pillarChoice_(pillarChoice) {
+      settlementConvention_(std::move(settlementConvention)), telescopicValueDates_(telescopicValueDates),
+      pillarChoice_(pillarChoice) {
 
     flatLegCurrency_ = flatIndex_->currency();
     spreadLegCurrency_ = spreadIndex_->currency();
@@ -121,11 +123,17 @@ void CrossCcyBasisSwapHelper::initializeDates() {
     Date maturityDate = settlementDate + swapTenor_;
 
     // calc spotFXSettleDate
-    Date spotFXSettleDate = refDate;
-    Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
-    for (Size i = 0; i < numSpotFXSettleDays; i++) {
-        // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
-        spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+    Date spotFXSettleDate;
+    if (!settlementConvention_) {
+        spotFXSettleDate = refDate;
+        Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
+        for (Size i = 0; i < numSpotFXSettleDays; i++) {
+            // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
+            spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+        }
+    } else {
+        // Note, no adjustment of the evaluation date here.
+        spotFXSettleDate = spotDate(*settlementConvention_, evaluationDate_);
     }
 
     Schedule flatLegSchedule = MakeSchedule()

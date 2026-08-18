@@ -395,4 +395,13 @@ For example, \lstinline!5! rounds to $0.00001$ precision.  If omitted, no roundi
 
   Allowable values: A non-negative integer.
 
+\item \lstinline!RateComputationSchedule! [Optional]: Only applicable to OIS legs.
+This node allows for the specification of an explicit rate computation schedule.
+This schedule is checked for consistency, i.e., it must give the same number of periods 
+as the number of periods in the overnight leg that includes it.
+If given, the compounding or averaging of overnight rates in the overnight indexed coupon 
+will be performed from the relevant start date in this schedule to the relevant end date.
+
+Allowable values: the usual schedule definition, see \ref{ss:schedule_data}.
+
 \end{itemize}

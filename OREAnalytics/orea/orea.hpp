@@ -72,6 +72,11 @@
 #include <orea/app/parameters.hpp>
 #include <orea/app/portfolioanalyser.hpp>
 #include <orea/app/reportwriter.hpp>
+#include <orea/app/reportwriters/capitalreportwriter.hpp>
+#include <orea/app/reportwriters/pricingreportwriter.hpp>
+#include <orea/app/reportwriters/scenarioreportwriter.hpp>
+#include <orea/app/reportwriters/simmreportwriter.hpp>
+#include <orea/app/reportwriters/xvareportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/app/zerosensitivityloader.hpp>
@@ -217,6 +222,7 @@
 #include <orea/simm/simmconcentrationisdav2_7_2412.hpp>
 #include <orea/simm/simmconcentrationisdav2_8_2506.hpp>
 #include <orea/simm/simmconcentrationisdav2_8_2512.hpp>
+#include <orea/simm/simmconcentrationisdav2_9_2512.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 #include <orea/simm/simmconfigurationbase.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
@@ -235,6 +241,7 @@
 #include <orea/simm/simmconfigurationisdav2_7_2412.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2506.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2512.hpp>
 #include <orea/simm/simmnamemapper.hpp>
 #include <orea/simm/simmresults.hpp>
 #include <orea/simm/simmtradedata.hpp>

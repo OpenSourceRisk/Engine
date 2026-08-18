@@ -1116,6 +1116,15 @@
                 </xs:simpleContent>
               </xs:complexType>
             </xs:element>
+            <xs:element name="SmileForwardInteraction" maxOccurs="unbounded" minOccurs="0">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:string">
+                    <xs:attribute name="key" type="xs:string"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
           </xs:sequence>
         </xs:complexType>
       </xs:element>
@@ -1454,6 +1463,7 @@
           <xs:sequence>
             <xs:element type="bool" name="Simulate" maxOccurs="1" minOccurs="0"/>
             <xs:element type="priceRollDown" name="RollDown" minOccurs="0"/>
+            <xs:element type="bool" name="Extrapolation" minOccurs="0"/>
             <xs:element name="Names" maxOccurs="1" minOccurs="1">
               <xs:complexType>
                 <xs:sequence>
@@ -1712,6 +1722,7 @@
     <xs:restriction base="xs:string">
       <xs:enumeration value="LogLinear"/>
       <xs:enumeration value="LinearZero"/>
+      <xs:enumeration value="LogCubic"/>
     </xs:restriction>
   </xs:simpleType>
 

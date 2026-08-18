@@ -1,0 +1,2 @@
+#TradeId,TradeType,Maturity,MaturityTime,NPV,NpvCurrency,NPV(Base),BaseCurrency,Notional,NotionalCurrency,Notional(Base),NettingSet,CounterParty
+ILS_USD_FX_FWD,FxForward,2026-06-26,0.098630,-1446.311547,USD,-1446.311547,USD,3448275.86,USD,3448275.86,NS,CP

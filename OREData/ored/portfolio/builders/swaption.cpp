@@ -136,7 +136,8 @@ QuantLib::ext::shared_ptr<PricingEngine> buildMcCgEngine(
 namespace ore {
 namespace data {
 
-bool SwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const {
+bool SwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
+                                                std::vector<std::string>& messages) const {
     return true;
 }
 
@@ -176,7 +177,7 @@ QuantLib::ext::shared_ptr<PricingEngine> EuropeanSwaptionEngineBuilder::engineIm
     return QuantLib::ext::make_shared<BlackMultiLegOptionEngine>(yts, svts, generateAdditionalResults());
 }
 
-bool EuropeanSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool EuropeanSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                         std::vector<std::string>& messages) const {
     return BlackMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
@@ -214,7 +215,7 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImp
         generateAdditionalResults());
 }
 
-bool LGMGridSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool LGMGridSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                        std::vector<std::string>& messages) const {
     return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
@@ -252,7 +253,7 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
         isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0, generateAdditionalResults());
 }
 
-bool LGMFDSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool LGMFDSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                      std::vector<std::string>& messages) const {
     return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }

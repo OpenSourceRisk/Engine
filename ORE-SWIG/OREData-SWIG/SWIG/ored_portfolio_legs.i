@@ -226,16 +226,19 @@ public:
           const std::vector<std::string>& floorDates = std::vector<std::string>(),
           const std::vector<double>& gearings = std::vector<double>(),
           const std::vector<std::string>& gearingDates = std::vector<std::string>(), bool isAveraged = false,
-                    bool nakedOption = false, bool hasSubPeriods = false, bool includeSpread = false,
-                    QuantLib::Period lookback = 0 * Days, const Size rateCutoff = Null<Size>(),
-                    bool localCapFloor = false, const QuantLib::ext::optional<Period>& lastRecentPeriod = QuantLib::ext::nullopt,
-                    const std::string& lastRecentPeriodCalendar = std::string(), bool telescopicValueDates = false,
-                    const std::map<QuantLib::Date, double>& historicalFixings = {}, const ScheduleData& valuationSchedule = ScheduleData(),
+          bool nakedOption = false, bool hasSubPeriods = false, bool includeSpread = false,
+          QuantLib::Period lookback = 0 * Days, const Size rateCutoff = Null<Size>(),
+          bool localCapFloor = false, const QuantLib::ext::optional<Period>& lastRecentPeriod = QuantLib::ext::nullopt,
+          const std::string& lastRecentPeriodCalendar = std::string(), bool telescopicValueDates = false,
+          const std::map<QuantLib::Date, double>& historicalFixings = {}, const ScheduleData& valuationSchedule = ScheduleData(),
           const std::string& frontStubShortIndex = std::string(), const std::string& frontStubLongIndex = std::string(),
           const std::string& frontStubRoundingType = std::string(), const std::string& frontStubRoundingPrecision = std::string(),
           const std::string& backStubShortIndex = std::string(), const std::string& backStubLongIndex = std::string(),
           const std::string& backStubRoundingType = std::string(), const std::string& backStubRoundingPrecision = std::string(),
-                    bool stubUseOriginalCurve = false);
+          bool stubUseOriginalCurve = false,
+          QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
+          const std::string& roundingPrecision = std::string(),
+          ScheduleData rateComputationSchedule = ScheduleData());
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
 };
