@@ -17,6 +17,7 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>

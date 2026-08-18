@@ -127,12 +127,12 @@ public:
                        const std::string& configuration = Market::defaultConfiguration) const override;
 
     std::map<QuantLib::Period, QuantLib::Period>
-    zeroInflationObservationLags(const string& indexName,
-                                 const string& configuration = Market::defaultConfiguration) const override;
+    zeroInflationObservationLags(const std::string& indexName,
+                                 const std::string& configuration = Market::defaultConfiguration) const override;
 
     std::map<QuantLib::Period, QuantLib::Period>
-    yoyInflationObservationLags(const string& indexName,
-                                const string& configuration = Market::defaultConfiguration) const override;
+    yoyInflationObservationLags(const std::string& indexName,
+                                const std::string& configuration = Market::defaultConfiguration) const override;
 
     virtual void refresh(const std::string&) override {}
     //@}

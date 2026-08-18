@@ -17,6 +17,7 @@
 */
 
 #include <boost/lexical_cast.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <orea/app/structuredanalyticserror.hpp>

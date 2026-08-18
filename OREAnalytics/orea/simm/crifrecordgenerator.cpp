@@ -17,6 +17,9 @@
 */
 
 #include <orea/simm/crifrecordgenerator.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/simm/simmbucketmapper.hpp>
 #include <orea/simm/crifrecord.hpp>

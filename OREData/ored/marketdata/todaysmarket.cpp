@@ -22,6 +22,8 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
 #include <ored/marketdata/bondfuturevolcurve.hpp>
 #include <ored/marketdata/capfloorvolcurve.hpp>
 #include <ored/marketdata/cdsvolcurve.hpp>

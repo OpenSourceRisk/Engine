@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <ored/marketdata/cdsvolcurve.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>

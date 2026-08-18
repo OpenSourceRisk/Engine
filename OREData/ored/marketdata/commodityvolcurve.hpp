@@ -25,6 +25,7 @@
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/commoditycurve.hpp>
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/fxvolcurve.hpp>

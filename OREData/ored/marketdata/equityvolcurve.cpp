@@ -22,6 +22,7 @@
 #include <boost/range/adaptor/indexed.hpp>
 #include <boost/range/adaptor/transformed.hpp>
 #include <ored/marketdata/equityvolcurve.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>

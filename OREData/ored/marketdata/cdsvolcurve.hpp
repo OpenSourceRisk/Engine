@@ -25,6 +25,7 @@
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/defaultcurve.hpp>
 #include <ored/marketdata/loader.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>

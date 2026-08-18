@@ -25,6 +25,7 @@
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/equitycurve.hpp>
 #include <ored/marketdata/fxvolcurve.hpp>
@@ -33,6 +34,7 @@
 
 namespace ore {
 namespace data {
+class EquityVolatilityCurveConfig;
 using ore::data::CurveConfigurations;
 using QuantLib::BlackVolTermStructure;
 using QuantLib::Date;
