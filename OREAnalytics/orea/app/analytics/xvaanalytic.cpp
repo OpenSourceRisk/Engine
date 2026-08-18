@@ -303,7 +303,7 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
 }
 
 void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
-    vector<string> pfeOtherAnalytics = {"xva", "pfe"};
+    vector<string> pfeOtherAnalytics = {"xva", "pfe", "xvaSensitivity"};
     bool loadedCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<NPVCube>>(cube_, pfeOtherAnalytics, "cubeFile");
     if (!loadedCube) {
         string cubeFile;
