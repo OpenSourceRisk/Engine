@@ -89,7 +89,7 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
 
     /* Check whether we can cache path-independent parts for drift and diffusion. To keep it simple, we disable the
        cache for all components as soon as we find one component that does not allow path-independent caching. The cache
-       is for the legacy evolution of the process anyway, the new model-component based evolution handles its own
+       is for the legacy path of the process evoluation anyway, the new model-component based evolution handles its own
        caching. */
     cacheApplicable_ = true;
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
@@ -570,7 +570,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
     Array res;
 
-    /* We have two streams of processing
+    /* We have two paths of processing
        - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
                  Exact evolution is supported here (and only here), but in this case the other asset classes are
                  restricted to a fixed set of model types, e.g. fx must be "bs", etc.
@@ -578,15 +578,15 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
                  it does not support (global) exact evolution. Supports all model types for other model components.
                  Not fully implemented yet, though. */
 
-    bool useLegacyStream = true;
+    bool useLegacyPath = true;
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
-        useLegacyStream = useLegacyStream &&
+        useLegacyPath = useLegacyPath &&
                           model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F;
     }
 
-    // new stream
+    // new path
 
-    if (!useLegacyStream) {
+    if (!useLegacyPath) {
 
         QL_REQUIRE(model_->discretization() != CrossAssetModel::Discretization::Exact,
                    "CrossAssetStateProcess::evolve(): hw-based model does not support exact discretization.");
@@ -649,7 +649,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         return res;
     }
 
-    // legacy stream
+    // legacy path
 
     if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
 
