@@ -206,9 +206,11 @@ Inserting \ref{partialP_t}, \ref{partialP_x}, \ref{partialP_xx} and \ref{shortra
 \frac{\partial}{\partial t} A   + \sum_{a,b=1}^{n+1} \Sigma_{a,b} (C_{a,b}+ \frac{1}{2} B_aB_b)                               &=& a(t)
 \end{eqnarray}
 
-for $i,j = 1, \ldots, n+1$. The initial condition for the ODE at $t=T$ is $C(T,T) = B(T,T) = A(T,T) = 0$. We note that
-if $\kappa, \sigma$ (and thus $\Sigma$) and $gamma$ are constant in time, then $A, B, C$ will be functions of
-$\tau := T-t$.
+for $i,j = 1, \ldots, n+1$. The initial condition for the ODE at $t=T$ is $C(T,T) = B(T,T) = A(T,T) = 0$.
+
+We note that if $\kappa, \sigma$ (and thus $\Sigma$) and $\gamma$ are constant time, then $A, B, C$ will be functions of
+$\tau := T-t$, which allows to speed up the calculation of $A,B,C$ dramatically (linear vs. quadratic complexity in
+number of grid points).
 
 \ref{ricatti3} contains the unknown deterministic function $a(t)$ which serves as a convexity adjustment to match the
 initial yield curve, see \ref{shortrate}. Since
