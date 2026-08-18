@@ -63,7 +63,7 @@ private:
 
     std::vector<Size> loadingIndex_;
 
-    QuantLib::ext::shared_ptr<PseudoParameter> sigma1_, kappa1_, eta_, omega_;
+    QuantLib::ext::shared_ptr<PseudoParameter> sigma1_, kappa1_;
 };
 
 // implementation
@@ -82,7 +82,7 @@ template <class TS>
 double QGPiecewiseStatisticalParametrization<TS>::sigmaComp(const QuantLib::Size i, const QuantLib::Size j,
                                                             const QuantLib::Size timeIndex) const {
     if (i == this->m_ || j == this->n_) {
-        return sigma1_->params()[timeIndex];
+        return (i == this->m_ && j == this->n_) ? sigma1_->params()[timeIndex] : 0.0;
     } else if (j >= loadingIndex_[i] && j < loadingIndex_[i + 1]) {
         return loadings_[i][j - loadingIndex_[i]] * this->sigma_->params()[sigma0Index(timeIndex)] * sigmaRatios_[i];
     } else {
@@ -182,11 +182,11 @@ const QuantLib::ext::shared_ptr<Parameter> QGPiecewiseStatisticalParametrization
     case 3:
         return kappa1_;
     case 4:
-        return eta_;
+        return this->eta_;
     case 5:
-        return omega_;
+        return this->omega_;
     default:
-        QL_FAIL("QGPiecewiseStatisticalParametrization::parameter(" << i << "): parameter index must be in 0...3");
+        QL_FAIL("QGPiecewiseStatisticalParametrization::parameter(" << i << "): parameter index must be in 0...5");
     }
 }
 
