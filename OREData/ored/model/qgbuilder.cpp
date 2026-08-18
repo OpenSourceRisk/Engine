@@ -191,7 +191,10 @@ void QGBuilder::calibrate() const {
 
             boost::timer::cpu_timer timer;
 
-            modelQG_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+            // modelQG_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+            //     swaptionBasket_, *optimizationMethod_, endCriteria_);
+
+            modelQG_->calibrateVolatilitiesGlobalStatisticalWithRiskNeutralVolatility(
                 swaptionBasket_, *optimizationMethod_, endCriteria_);
 
             DLOG("QGBuilder: Calibration for qualifier " << qgData->qualifier() << " done in "
