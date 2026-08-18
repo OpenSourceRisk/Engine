@@ -54,19 +54,9 @@ public:
     Real modelValue() const override;
     Real blackPrice(Real volatility) const override;
     QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption> option() const { return option_; }
-    Real strike() const {
-        calculate();
-        return effStrike_;
-    }
-    Real atm() const {
-        calculate();
-        return atm_;
-    }
-    Real tau() const {
-        calculate();
-        return tau_;
-    }
-
+    Real strike() const;
+    Real atm() const;
+    Real tau() const;
     const Handle<QuantExt::PriceTermStructure>& priceCurve() const { return priceCurve_; }
 
 private:

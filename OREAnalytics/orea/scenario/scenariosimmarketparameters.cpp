@@ -1600,9 +1600,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             }
 
             QL_REQUIRE(commodityCurveTenors_.insert(make_pair(name, tenors)).second,
-                       "Commodities has duplicate expiries for key '" << name << "'");
+                       "Commodities has duplicate pillar configs for key '" << name << "'");
             namesCheck.erase(name);
-            defaultProvided = name == "";
+            defaultProvided = defaultProvided || name == "";
         }
         vector<XMLNode*> futureExpiryIndexNodes = XMLUtils::getChildrenNodes(nodeChild, "FutureContinuationIndices");
         for (XMLNode* expiryIndexNode : futureExpiryIndexNodes) {
@@ -1613,15 +1613,15 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             if (!strIndicesList.empty()) {
                 auto continuationIndices = parseListOfValues<int>(strIndicesList, &parseInteger);
                 for (const auto& index : continuationIndices) {
-                    QL_REQUIRE(index > 0, "Commodity future continuation index must be non-negative");
+                    QL_REQUIRE(index > 0, "Commodity future continuation index must be positive");
                     expiryIndex.push_back(static_cast<QuantLib::Natural>(index));
                 }
             }
             // get conventions
             QL_REQUIRE(commodityCurveTenors_.insert({name, expiryIndex}).second,
-                       "Commodities has duplicate expiries for key '" << name << "'");
+                       "Commodities has duplicate pillar configs for key '" << name << "'");
             namesCheck.erase(name);
-            defaultProvided = name == "";
+            defaultProvided = defaultProvided || name == "";
         }
 
         QL_REQUIRE(defaultProvided || namesCheck.size() == 0, "Commodities has no tenors for "

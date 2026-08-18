@@ -23,7 +23,7 @@
 #ifndef quantext_price_curve_hpp
 #define quantext_price_curve_hpp
 
-#include <boost/algorithm/cxx11/is_sorted.hpp>
+#include <algorithm>
 
 #include <qle/termstructures/pricetermstructure.hpp>
 #include <qle/time/futureexpirycalculator.hpp>
@@ -154,7 +154,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(const std::vector<Q
                                                                interpolator),
       dates_(tenors.size()), currency_(currency), tenors_(tenors) {
 
-    QL_REQUIRE(boost::algorithm::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
+    QL_REQUIRE(std::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
     populateDatesFromTenors();
     initialise();
 }
@@ -169,7 +169,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
                                                                interpolator),
       dates_(tenors.size()), currency_(currency), quotes_(quotes), tenors_(tenors) {
 
-    QL_REQUIRE(boost::algorithm::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
+    QL_REQUIRE(std::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
     populateDatesFromTenors();
     initialise();
 
@@ -191,7 +191,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
       dates_(continuationIndices.size()), currency_(currency), quotes_(quotes),
       continuationIndices_(continuationIndices), futureExpiryCalc_(expiryCalculator) {
 
-    QL_REQUIRE(boost::algorithm::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
+    QL_REQUIRE(std::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
                "Continuation indices must be sorted");
     QL_REQUIRE(futureExpiryCalc_,
                "InterpolatedPriceCurve: a future expiry calculator is required for continuation based pillars.");

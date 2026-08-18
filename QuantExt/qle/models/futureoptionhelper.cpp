@@ -64,8 +64,7 @@ void FutureOptionHelper::performCalculations() const {
     type_ = effStrike_ >= atm_ ? Option::Call : Option::Put;
     QuantLib::ext::shared_ptr<StrikedTypePayoff> payoff(new PlainVanillaPayoff(type_, effStrike_));
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<EuropeanExercise>(exerciseDate_);
-    option_ = QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption>(
-        new QuantExt::VanillaForwardOption(payoff, exercise, forwardDate));
+    option_ = QuantLib::ext::make_shared<QuantExt::VanillaForwardOption>(payoff, exercise, forwardDate);
     BlackCalibrationHelper::performCalculations();
 }
 
@@ -80,5 +79,19 @@ Real FutureOptionHelper::blackPrice(Real volatility) const {
     const Real stdDev = volatility * std::sqrt(tau_);
     return blackFormula(type_, effStrike_, atm_, stdDev, 1.0);
 }
+
+Real FutureOptionHelper::strike() const {
+    calculate();
+    return effStrike_;
+}
+Real FutureOptionHelper::atm() const {
+    calculate();
+    return atm_;
+}
+Real FutureOptionHelper::tau() const {
+    calculate();
+    return tau_;
+}
+
 
 } // namespace QuantExt
