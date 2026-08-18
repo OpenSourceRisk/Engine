@@ -12,12 +12,8 @@ print("+--------------------------------------------------+")
 print("| Exposure: QG 2f                                  |")
 print("+--------------------------------------------------+")
 
+oreex.print_headline("Run ORE to produce NPVs of benchmark swaptions")
+oreex.run("Input/ore_qg2f_npv.xml")
+
 oreex.print_headline("Run ORE to produce NPV cube and exposures for Cross Currency Swaps")
 oreex.run("Input/ore_qg2f.xml")
-
-oreex.print_headline("Plot Cross Currency Swap results")
-oreex.setup_plot("exposure_2g2f_ccswap")
-oreex.plot("qg2f/exposure_trade_Swap_5.csv", 2, 3, 'b', "EPE Swap")
-oreex.plot("qg2f/exposure_trade_Swap_5.csv", 2, 4, 'r', "ENE Swap")
-oreex.decorate_plot(title="Exposures under QG2F")
-oreex.save_plot_to_file()

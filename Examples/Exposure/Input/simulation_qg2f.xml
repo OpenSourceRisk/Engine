@@ -1,12 +1,12 @@
 <?xml version="1.0"?>
 <Simulation>
   <Parameters>
-    <Grid>20,3M</Grid>
+    <Grid>72,1M</Grid>
     <Calendar>EUR</Calendar>
     <Sequence>SobolBrownianBridge</Sequence>
     <Scenario>Simple</Scenario>
     <Seed>42</Seed>
-    <Samples>1000</Samples>
+    <Samples>10000</Samples>
   </Parameters>
   <CrossAssetModel>
     <DomesticCcy>EUR</DomesticCcy>
@@ -17,20 +17,36 @@
     </Currencies>
     <BootstrapTolerance>0.0001</BootstrapTolerance>
     <InterestRateModels>
+      <!-- <HWModel ccy="default"> -->
+      <!--   <CalibrationType>StatisticalWithRiskNeutralVolatility</CalibrationType> -->
+      <!--   <Reversion> -->
+      <!--     <Calibrate>N</Calibrate> -->
+      <!--     <ParamType>Constant</ParamType> -->
+      <!--     <TimeGrid/> -->
+      <!--     <InitialValue> -->
+      <!--       <Kappa>-0.000000048673,-0.24532070948,-0.056427887126,0.510590372873</Kappa> -->
+      <!--     </InitialValue> -->
+      <!--   </Reversion> -->
+      <!--   <PCALoadings> -->
+      <!--     <Loadings>0.353553391,0.0</Loadings> -->
+      <!--     <Loadings>0.235537396,-0.99634127</Loadings> -->
+      <!--   </PCALoadings> -->
+      <!--   <PCASigma0> -->
+      <!--     <Calibrate>Y</Calibrate> -->
+      <!--     <ParamType>Piecewise</ParamType> -->
+      <!--     <TimeGrid/> -->
+      <!--     <InitialValue>0.01</InitialValue> -->
+      <!--   </PCASigma0> -->
+      <!--   <PCASigmaRatios>1.0, 0.428571429</PCASigmaRatios> -->
+      <!--   <CalibrationSwaptions> -->
+      <!--     <Expiries> 1Y,  2Y,  3Y,  4Y</Expiries> -->
+      <!--     <Terms>    4Y,  3Y,  2Y,  1Y</Terms> -->
+      <!--     <Strikes/> -->
+      <!--   </CalibrationSwaptions> -->
+      <!-- </HWModel> -->
       <QGModel ccy="default">
-        <CalibrationType>None</CalibrationType>
         <!-- HW / QG common parameter -->
-        <Volatility>
-          <Calibrate>N</Calibrate>
-          <ParamType>Constant</ParamType>
-          <TimeGrid/>
-          <InitialValue>
-            <Sigma>
-              <Row>0.002474873734151,0,0,0</Row>
-              <Row>0,0,0.000706612189017,-0.00298902380928</Row>
-            </Sigma>
-          </InitialValue>
-        </Volatility>
+        <CalibrationType>StatisticalWithRiskNeutralVolatility</CalibrationType>
         <Reversion>
           <Calibrate>N</Calibrate>
           <ParamType>Constant</ParamType>
@@ -39,6 +55,22 @@
             <Kappa>-0.000000048673,-0.24532070948,-0.056427887126,0.510590372873</Kappa>
           </InitialValue>
         </Reversion>
+        <PCALoadings>
+          <Loadings>0.353553391,0.0</Loadings>
+          <Loadings>0.235537396,-0.99634127</Loadings>
+        </PCALoadings>
+        <PCASigma0>
+          <Calibrate>Y</Calibrate>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid/>
+          <InitialValue>0.01</InitialValue>
+        </PCASigma0>
+        <PCASigmaRatios>1.0, 0.428571429</PCASigmaRatios>
+        <CalibrationSwaptions>
+          <Expiries> 1Y,  2Y,  3Y,  4Y</Expiries>
+          <Terms>    4Y,  3Y,  2Y,  1Y</Terms>
+          <Strikes/>
+        </CalibrationSwaptions>
         <!-- QG specific parameters -->
         <Volatility1>
           <Calibrate>N</Calibrate>
@@ -56,7 +88,8 @@
           <Calibrate>N</Calibrate>
           <ParamType>Constant</ParamType>
           <TimeGrid/>
-          <InitialValue>0.0</InitialValue>
+          <!-- <InitialValue>0.0</InitialValue> -->
+          <InitialValue>50.0</InitialValue>
         </Eta>
         <Omega>
           <Calibrate>N</Calibrate>
@@ -64,6 +97,11 @@
           <TimeGrid/>
           <InitialValue>0.0</InitialValue>
         </Omega>
+        <TStepSize>0.04</TStepSize>
+        <OdeEps>1E-6</OdeEps>
+        <OdeH1>1E-4</OdeH1>
+        <OdeHMin>0.0</OdeHMin>
+        <SwaptionEngineMcSamples>8192</SwaptionEngineMcSamples>
       </QGModel>
     </InterestRateModels>
     <InstantaneousCorrelations>
