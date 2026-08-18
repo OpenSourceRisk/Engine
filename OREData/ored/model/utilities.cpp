@@ -252,7 +252,7 @@ std::string getCalibrationDetails(QGCalibrationInfo& info,
             << "\n";
         log << "modelkappa = " << modelKappa << "\nmodelSigma =\n"
             << modelSigma << "\nmodelKappa1 = " << modelKappa1 << "\nmodelSigma1 = " << modelSigma1
-            << "\n modelEta = " << modelEta << "\nmodelOmega = " << modelOmega << "\n";
+            << "\nmodelEta = " << modelEta << "\nmodelOmega = " << modelOmega << "\n";
         info.qgCalibrationData.push_back(QGCalibrationData{t, modelVol, marketVol, modelValue, marketValue, modelSigma,
                                                            modelKappa, modelSigma1, modelKappa1, modelEta, modelOmega});
     }
