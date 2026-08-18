@@ -677,9 +677,9 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     bool recognised = true;
                     string instType;
                     try {
-                        QL_REQUIRE(data.parInstruments.size() == n_strikes,
+                        QL_REQUIRE(data.parInstruments.size() >= n_strikes,
                                    "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par "
-                                   "instruments for index " << indexName << " expected " << n_strikes
+                                   " instruments for index " << indexName << " expected at least " << n_strikes
                                    << " entries, got " << data.parInstruments.size());
                         instType = data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
