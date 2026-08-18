@@ -143,6 +143,36 @@ void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility
     update();
 }
 
+void QGModel::calibrateVolatilitiesGlobalStatisticalWithRiskNeutralVolatility(
+    const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+    const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
+    calibrate(helpers, method, endCriteria, constraint, weights, MoveVolatilityRaw(0, helpers.size()));
+    update();
+}
+
+std::vector<bool> QGModel::MoveVolatilityRaw(const Size i) {
+    QL_REQUIRE(i < parametrization_->parameter(0)->size(),
+               "volatility index (" << i << ") out of range 0..." << parametrization_->parameter(0)->size() - 1);
+    std::vector<bool> res(parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() +
+                              parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() +
+                              parametrization_->parameter(4)->size() + parametrization_->parameter(5)->size(),
+                          true);
+    res[i] = false;
+    return res;
+}
+
+std::vector<bool> QGModel::MoveVolatilityRaw(const Size i, const Size j) {
+    QL_REQUIRE(j <= parametrization_->parameter(0)->size(),
+               "volatility index (" << j << ") out of range 0..." << parametrization_->parameter(0)->size());
+    std::vector<bool> res(parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() +
+                              parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() +
+                              parametrization_->parameter(4)->size() + parametrization_->parameter(5)->size(),
+                          true);
+    for (Size k = i; k < j; ++k)
+        res[k] = false;
+    return res;
+}
+
 ext::shared_ptr<IrModel> QGModel::clone() const {
     // do not flatten parametrization_
     auto tmp = ext::make_shared<QGModel>(*this);
