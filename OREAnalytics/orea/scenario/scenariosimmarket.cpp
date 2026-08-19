@@ -354,21 +354,37 @@ ext::shared_ptr<YieldTermStructure> makeYieldCurve(const string& curveId, bool s
     return yts;
 }
 
-// Helper that given a set of index names, `names`, returns a vector where the overnight index names are first.
-vector<string> orderOvernightIndicesFirst(const set<string>& names, const ext::shared_ptr<Market>& initMarket,
-    const string& configuration) {
+// Helper that given a set of index names, `names`, returns a vector where the rfr index names on which other index 
+// names depend come first. Ordering overnight indices first, as in previous code versions, is not enough since we can 
+// have things like EONIA being a fallback depending on ESTER.
+vector<string> dependentRfrIndicesFirst(const set<string>& names, const Date& asof,
+    const ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig) {
 
-    auto isOvernightIndex = [&initMarket, &configuration](const string& name) {
-        try {
-            const auto iborIndex = initMarket->iborIndex(name, configuration);
-            return ext::dynamic_pointer_cast<OvernightIndex>(*iborIndex) != nullptr;
-        } catch (...) {
-            return false;
-        }
-    };
-
+    // The vector of index names to be reordered below.
     vector<string> indexNames(names.begin(), names.end());
-    std::stable_partition(indexNames.begin(), indexNames.end(), isOvernightIndex);
+
+    // If we do not have an Ibor fallback config, can do nothing and so leave index names in existing order.
+    if (!iborFallbackConfig)
+        return indexNames;
+
+    // If any IR index `name` in `names` has been replaced, add its rfr index name to `rfrNames`.
+    set<string> rfrNames;
+    for (const string& name : names) {
+        if (iborFallbackConfig->isIndexReplaced(name, asof)) {
+            try {
+                const auto& fallbackData = iborFallbackConfig->fallbackData(name);
+                rfrNames.insert(fallbackData.rfrIndex);
+            } catch (const std::exception&) {
+                WLOG("ScenarioSimMarket: IR index " << name << " has been replaced as of " << io::iso_date(asof)
+                    << " but the fallback configuration does not have an entry for it. There will be an error when "
+                    "processing the IR index in scenario sim market.");
+            }
+        }
+    }
+
+    // Reorder `indexNames` putting the rfr names on which other index names depend first.
+    std::ranges::partition(indexNames, [&rfrNames](const string& name) { return rfrNames.contains(name); });
+
     return indexNames;
 }
 
@@ -387,7 +403,7 @@ vector<string> orderNonBasisCommodityCurvesFirst(const set<string>& names, const
     };
 
     vector<string> curveNames(names.begin(), names.end());
-    std::stable_partition(curveNames.begin(), curveNames.end(), isNotCommodityBasisCurve);
+    std::ranges::partition(curveNames, isNotCommodityBasisCurve);
     return curveNames;
 }
 
@@ -1118,7 +1134,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
 
             case RiskFactorKey::KeyType::IndexCurve: {
                 // Make sure we build overnight indices first, so that we can build dependent ibor fallback indices.
-                vector<string> orderedIndexNames = orderOvernightIndicesFirst(names, bc.initMarket, bc.configuration);
+                vector<string> orderedIndexNames = dependentRfrIndicesFirst(names, asof_, iborFallbackConfig_);
                 buildForNames(orderedIndexNames, [&](const auto& name, bool& written) {
                     createIndexCurve(rfKeyType, name, simulate, written, bc);
                 });
