@@ -34,6 +34,7 @@
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsmodel.hpp>
 #include <qle/models/fxbsparametrization.hpp>
+#include <qle/models/fxhestonmodel.hpp>
 #include <qle/models/fxlvmodel.hpp>
 #include <qle/models/hwmodel.hpp>
 #include <qle/models/infdkparametrization.hpp>
@@ -218,6 +219,9 @@ public:
 
     /*! FXLV component */
     const QuantLib::ext::shared_ptr<FxLvParametrization> fxlv(const Size ccy) const;
+
+    /*! FXHeston component */
+    const QuantLib::ext::shared_ptr<FxHestonParametrization> fxheston(const Size ccy) const;
 
     /*! INF DK components */
     const QuantLib::ext::shared_ptr<InfDkParametrization> infdk(const Size i) const;
@@ -733,6 +737,13 @@ inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxl
     QuantLib::ext::shared_ptr<FxLvParametrization> tmp =
         QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-LV");
+    return tmp;
+}
+
+inline const QuantLib::ext::shared_ptr<FxHestonParametrization> CrossAssetModel::fxheston(const Size ccy) const {
+    QuantLib::ext::shared_ptr<FxHestonParametrization> tmp =
+        QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-HESTON");
     return tmp;
 }
 

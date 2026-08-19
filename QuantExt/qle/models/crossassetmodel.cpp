@@ -115,12 +115,16 @@ static std::map<std::pair<DI, MT>, int> discMap{
     {{DI::BestMarginalDiscretization, MT::QG}, static_cast<int>(QGModel::Discretization::Euler)},
     // {{DI::Exact, MT::HW}, /* no impl */},
     // BS
-    {{DI::Euler, MT::BS}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxModel::Discretization::Exact)},
-    {{DI::Exact, MT::BS}, static_cast<int>(FxModel::Discretization::ExactGlobal)},
+    {{DI::Euler, MT::BS}, static_cast<int>(FxBsModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxBsModel::Discretization::Exact)},
+    {{DI::Exact, MT::BS}, static_cast<int>(FxBsModel::Discretization::ExactGlobal)},
     // LV
-    {{DI::Euler, MT::LV}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxModel::Discretization::PC)},
+    {{DI::Euler, MT::LV}, static_cast<int>(FxLvModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxLvModel::Discretization::PC)},
+    // {{DI::Exact, MT::LV}, /* no impl */)},
+    // Heston
+    {{DI::Euler, MT::LV}, static_cast<int>(FxHestonModel::Discretization::PartialTruncation)},
+    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxHestonModel::Discretization::QuadraticExponentialMartingale)},
     // {{DI::Exact, MT::LV}, /* no impl */)},
     // DK
     // {{DI::Euler, MT::DK}, /* TODO */},
@@ -369,6 +373,8 @@ CrossAssetModel::getComponentType(const Size i) const {
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::BS);
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::LV);
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::HESTON);
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::INF, CrossAssetModel::ModelType::DK);
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -403,6 +409,8 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -443,9 +451,10 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
     if (QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]))
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i])) {
-        getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV);
         return 0;
     }
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return discretization_ == Discretization::Exact ? 1 : 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -485,6 +494,8 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -581,7 +592,11 @@ void CrossAssetModel::initializeParametrizations() {
         } else if (getComponentType(i).second == ModelType::LV) {
             fxModels_.push_back(QuantLib::ext::make_shared<FxLvModel>(
                 QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]),
-                getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+                getDiscretization<FxLvModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+        } else if (getComponentType(i).second == ModelType::HESTON) {
+            fxModels_.push_back(QuantLib::ext::make_shared<FxHestonModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]),
+                getDiscretization<FxHestonModel::Discretization>(discretization_, CrossAssetModel::ModelType::HESTON)));
         } else {
             fxModels_.push_back(nullptr);
         }
