@@ -572,16 +572,26 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
     /* We have two paths of processing
        - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
+                 Some model types for other components are also not supported, e.g. FX Heston
                  Exact evolution is supported here (and only here), but in this case the other asset classes are
                  restricted to a fixed set of model types, e.g. fx must be "bs", etc.
+                 The only alternative is Euler for all components, i.e. there are no better marginal discretizations
+                 usable, e.g. PC for LV or QEM for Heston
        - New   : Supports all interest rate components, but is restricted to Euler or BestMarginalDiscretization, i.e.,
-                 it does not support (global) exact evolution. Supports all model types for other model components.
+                 it does not support (global) exact evolution.  It does support specific schemes for components like
+                 PC for LV or QEM for Heston though. Supports all model types for other model components.
                  Not fully implemented yet, though. */
 
     bool useLegacyPath = true;
+    useLegacyPath =
+        useLegacyPath && model_->discretization() != CrossAssetModel::Discretization::BestMarginalDiscretization;
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
-        useLegacyPath = useLegacyPath &&
-                          model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F;
+        useLegacyPath =
+            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F;
+    }
+    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
+        useLegacyPath =
+            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, 0) != CrossAssetModel::ModelType::HESTON;
     }
 
     // new path
