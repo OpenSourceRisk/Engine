@@ -41,7 +41,7 @@ public:
 
     /*! is supposed to be positive, s is log strike */
     Real sigma(const Time t, const Real s) const;
-    const Handle<Quote> fxSpotToday() const;
+    const Handle<Quote>& fxSpotToday() const;
 
     Size numberOfParameters() const override { return 1; }
 
@@ -57,6 +57,6 @@ inline Real FxLvParametrization::sigma(const Time t, const Real s) const {
     return lv_->localVol(t, std::exp(s));
 }
 
-inline const Handle<Quote> FxLvParametrization::fxSpotToday() const { return fxSpotToday_; }
+inline const Handle<Quote>& FxLvParametrization::fxSpotToday() const { return fxSpotToday_; }
 
 } // namespace QuantExt
