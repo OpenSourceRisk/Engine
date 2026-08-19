@@ -25,7 +25,6 @@
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
-#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/commoditycurve.hpp>
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/fxvolcurve.hpp>
@@ -36,6 +35,16 @@
 
 namespace ore {
 namespace data {
+
+// Forward declarations (used only via reference/shared_ptr in this header; full definitions in volatilityconfig.hpp).
+class VolatilityConfig;
+class ConstantVolatilityConfig;
+class VolatilityCurveConfig;
+class VolatilityStrikeSurfaceConfig;
+class VolatilityDeltaSurfaceConfig;
+class VolatilityMoneynessSurfaceConfig;
+class VolatilityApoFutureSurfaceConfig;
+class ProxyVolatilityConfig;
 
 //! Wrapper class for building commodity volatility structures
 /*! \ingroup curves

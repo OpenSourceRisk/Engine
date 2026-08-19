@@ -94,7 +94,7 @@ public:
                                                                          VolatilityType::Normal);
 
         yoyCapFloorVolSurfaces_[make_pair(Market::defaultConfiguration, "EUHICPXT")] =
-            Handle<QuantExt::YoYOptionletVolatilitySurface>(volSurface);
+            Handle<QuantLib::YoYOptionletVolatilitySurface>(volSurface);
     }
 
     BusinessDayConvention bdc;

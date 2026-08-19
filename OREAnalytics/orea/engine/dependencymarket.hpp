@@ -92,7 +92,7 @@ public:
                                                                             const std::string&) const override;
     virtual QuantLib::Handle<QuantLib::CPIVolatilitySurface>
     cpiInflationCapFloorVolatilitySurface(const std::string&, const std::string&) const override;
-    virtual QuantLib::Handle<QuantExt::YoYOptionletVolatilitySurface> yoyCapFloorVol(const std::string&,
+    virtual QuantLib::Handle<QuantLib::YoYOptionletVolatilitySurface> yoyCapFloorVol(const std::string&,
                                                                                      const std::string&) const override;
     virtual QuantLib::Handle<QuantLib::Quote> equitySpot(const std::string& eqName, const std::string&) const override;
     virtual QuantLib::Handle<QuantLib::YieldTermStructure> equityDividendCurve(const std::string&,

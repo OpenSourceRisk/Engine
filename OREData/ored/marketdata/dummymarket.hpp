@@ -119,8 +119,8 @@ public:
         return Handle<YoYInflationIndex>();
     }
 
-    Handle<QuantExt::YoYOptionletVolatilitySurface> yoyCapFloorVol(const string&, const string&) const override {
-        return Handle<QuantExt::YoYOptionletVolatilitySurface>();
+    Handle<QuantLib::YoYOptionletVolatilitySurface> yoyCapFloorVol(const string&, const string&) const override {
+        return Handle<QuantLib::YoYOptionletVolatilitySurface>();
     }
 
     Handle<QuantLib::CPIVolatilitySurface> cpiInflationCapFloorVolatilitySurface(const string&, const string&) const override {

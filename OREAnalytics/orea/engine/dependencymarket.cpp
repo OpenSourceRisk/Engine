@@ -516,7 +516,7 @@ Handle<QuantLib::CPIVolatilitySurface> DependencyMarket::cpiInflationCapFloorVol
     return flatRateCPIvs(this->zeroInflationIndex(name, config));
 }
 
-Handle<QuantExt::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
+Handle<QuantLib::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
                                                                                  const string& config) const {
     addRiskFactor(RiskFactorKey::KeyType::YoYInflationCapFloorVolatility, name);
     addMarketObject(MarketObject::YoYInflationCapFloorVol, name, config);

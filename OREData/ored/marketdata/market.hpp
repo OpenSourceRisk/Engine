@@ -277,7 +277,7 @@ public:
 
     //! \name Stripped YoY Inflation Cap/Floor volatilities i.e. caplet/floorlet volatilities
     //@{
-    virtual Handle<QuantExt::YoYOptionletVolatilitySurface>
+    virtual Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& indexName, const string& configuration = Market::defaultConfiguration) const = 0;
     //@}
 

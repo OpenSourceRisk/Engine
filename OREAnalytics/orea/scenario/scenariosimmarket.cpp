@@ -2485,11 +2485,11 @@ ScenarioSimMarket::ScenarioSimMarket(
                     bool simDataWritten = false;
                     try {
                         DLOG("building " << name << " yoy inflation cap/floor volatility curve...");
-                        Handle<QuantExt::YoYOptionletVolatilitySurface> wrapper =
+                        Handle<QuantLib::YoYOptionletVolatilitySurface> wrapper =
                             initMarket->yoyCapFloorVol(name, configuration);
                         DLOG("Initial market "
                             << name << " yoy inflation cap/floor volatility type = " << wrapper->volatilityType());
-                        Handle<QuantExt::YoYOptionletVolatilitySurface> hYoYCapletVol;
+                        Handle<QuantLib::YoYOptionletVolatilitySurface> hYoYCapletVol;
 
                         // Check if the risk factor is simulated before adding it
                         if (param.second.first) {
@@ -2536,7 +2536,7 @@ ScenarioSimMarket::ScenarioSimMarket(
 
                             DayCounter dc = wrapper->dayCounter();
                 
-                            QuantLib::ext::shared_ptr<QuantExt::YoYOptionletVolatilitySurface> yoyoptionletvolsurface;
+                            QuantLib::ext::shared_ptr<QuantLib::YoYOptionletVolatilitySurface> yoyoptionletvolsurface;
                             if (useSpreadedTermStructures_) {
                                 yoyoptionletvolsurface = QuantLib::ext::make_shared<QuantExt::SpreadedYoYVolatilitySurface>(
                                     wrapper, optionDates, strikes, quotes);
@@ -2547,13 +2547,13 @@ ScenarioSimMarket::ScenarioSimMarket(
                                     wrapper->observationLag(), wrapper->frequency(), wrapper->indexIsInterpolated(),
                                     optionDates, strikes, quotes, wrapper->volatilityType(), wrapper->displacement());
                             }
-                            hYoYCapletVol = Handle<QuantExt::YoYOptionletVolatilitySurface>(yoyoptionletvolsurface);
+                            hYoYCapletVol = Handle<QuantLib::YoYOptionletVolatilitySurface>(yoyoptionletvolsurface);
                         } else {
                             string decayModeString = parameters->yoyInflationCapFloorVolDecayMode();
                             ReactionToTimeDecay decayMode = parseDecayMode(decayModeString);
                             QuantLib::ext::shared_ptr<QuantExt::DynamicYoYOptionletVolatilitySurface> yoyCapletVol =
                                 QuantLib::ext::make_shared<QuantExt::DynamicYoYOptionletVolatilitySurface>(*wrapper, decayMode);
-                            hYoYCapletVol = Handle<QuantExt::YoYOptionletVolatilitySurface>(yoyCapletVol);
+                            hYoYCapletVol = Handle<QuantLib::YoYOptionletVolatilitySurface>(yoyCapletVol);
                         }
                         hYoYCapletVol->setAdjustReferenceDate(false);
                         if (wrapper->allowsExtrapolation())
