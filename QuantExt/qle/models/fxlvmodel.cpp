@@ -33,8 +33,8 @@ FxLvModel::FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& param
 double FxLvModel::volatility(const Time t, const Array& s) const { return parametrization_->sigma(t, s[0]); }
 
 Array FxLvModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
-                              const Real r_for, const std::optional<Discretization> disc) const {
-    Discretization effDisc = disc ? *disc : disc_;
+                              const Real r_for, const bool enforceEuler) const {
+    Discretization effDisc = enforceEuler ? Discretization::Euler : disc_;
     if (effDisc == Discretization::Euler) {
 
         // log-euler scheme

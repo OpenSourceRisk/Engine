@@ -30,6 +30,7 @@ namespace QuantExt {
 
 class FxLvModel : public FxModel {
 public:
+    enum class Discretization { Euler, PC };
     explicit FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& parametrization,
                        const Discretization disc = Discretization::PC);
 
@@ -44,7 +45,7 @@ public:
     double volatility(const Time t, const Array& s) const override;
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
-                       const Real r_for, const std::optional<Discretization> disc = std::nullopt) const override;
+                       const Real r_for, const bool enforceEuler = false) const override;
 
 private:
     QuantLib::ext::shared_ptr<FxLvParametrization> parametrization_;
