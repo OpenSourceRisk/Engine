@@ -3011,25 +3011,31 @@ ScenarioSimMarket::ScenarioSimMarket(
                         QuantLib::ext::shared_ptr<PriceTermStructure> priceCurve;
 
                         if (param.second.first && useSpreadedTermStructures_) {
-                            QL_REQUIRE(std::holds_alternative<std::vector<Period>>(curvePillars),
-                                       "Simulation of commodity curves with spreaded term structures requires "
-                                       "commodity curve tenors to be specified in the configuration.");
-                            vector<Real> simulationTimes;
-                            for (auto const& t : simulationTenors) {
-                                simulationTimes.push_back(
-                                    initialCommodityCurve->dayCounter().yearFraction(asof_, asof_ + t));
+                            if (auto continuationIndices =
+                                    std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+                                priceCurve = QuantLib::ext::make_shared<SpreadedPriceTermStructure>(
+                                    initialCommodityCurve, *continuationIndices, expiryCalculator, quotes,
+                                    parsePriceCurveRollDown(parameters->commodityCurveRollDown()),
+                                    parameters->commodityCurveInterpolation(name));
+                                priceCurve->setAdjustReferenceDate(false);
+                            } else {
+                                vector<Real> simulationTimes;
+                                for (auto const& t : simulationTenors) {
+                                    simulationTimes.push_back(
+                                        initialCommodityCurve->dayCounter().yearFraction(asof_, asof_ + t));
+                                }
+                                if (simulationTimes.front() != 0.0) {
+                                    simulationTimes.insert(simulationTimes.begin(), 0.0);
+                                    quotes.insert(quotes.begin(), quotes.front());
+                                }
+                                // Created spreaded commodity price curve if we simulate commodities and spreads should
+                                // be used
+                                priceCurve = QuantLib::ext::make_shared<SpreadedPriceTermStructure>(
+                                    initialCommodityCurve, simulationTimes, quotes,
+                                    parsePriceCurveRollDown(parameters->commodityCurveRollDown()),
+                                    parameters->commodityCurveInterpolation(name));
+                                priceCurve->setAdjustReferenceDate(false);
                             }
-                            if (simulationTimes.front() != 0.0) {
-                                simulationTimes.insert(simulationTimes.begin(), 0.0);
-                                quotes.insert(quotes.begin(), quotes.front());
-                            }
-                            // Created spreaded commodity price curve if we simulate commodities and spreads should be
-                            // used
-                            priceCurve = QuantLib::ext::make_shared<SpreadedPriceTermStructure>(
-                                initialCommodityCurve, simulationTimes, quotes,
-                                parsePriceCurveRollDown(parameters->commodityCurveRollDown()),
-                                parameters->commodityCurveInterpolation(name));
-                            priceCurve->setAdjustReferenceDate(false);
                         } else if (auto continuationIndices =
                                        std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
                             priceCurve = makeInterpolatedPriceCurve(
