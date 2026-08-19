@@ -3222,7 +3222,6 @@ vector<double> buildAmortizationScheduleFixedAmount(const vector<double>& notion
     DLOG("Build fixed amortization notional schedule");
     vector<double> nominals = normaliseToSchedule(notionals, schedule, (Real)Null<Real>());
     Date startDate = data.startDate().empty() ? Date::minDate() : parseDate(data.startDate());
-    std::cout << "End date " << data.endDate().empty() << std::endl;
     Date endDate = data.endDate().empty() ? Date::maxDate() : parseDate(data.endDate());
     bool underflow = data.underflow();
     Period amortPeriod = data.frequency().empty() ? 0 * Days : parsePeriod(data.frequency());
@@ -3389,7 +3388,6 @@ void applyAmortization(std::vector<Real>& notionals, const LegData& data, const 
                        "Floating Leg supports only one amortisation block of type Annuity");
         }
     }
-    std::cout << "CHECKPOINT" << std::endl;
 }
 
 void applyIndexing(Leg& leg, const LegData& data, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
