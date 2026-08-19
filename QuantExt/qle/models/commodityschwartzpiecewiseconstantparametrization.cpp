@@ -32,10 +32,41 @@ CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseCon
     : CommoditySchwartzParametrization(currency, name, priceCurve, fxSpotToday, driftFreeState),
       PiecewiseConstantHelper1(aTimes, aConstraint, false, true),
       sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
-      kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)) {
+      kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)),
+      cycleSeasonalityFactor_(QuantLib::ext::make_shared<PseudoParameter>(0)) {
     sigma_->setParam(0, inverse(0, sigma));
     kappa_->setParam(0, inverse(0, kappa));
     initialize(a);
+}
+
+CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
+                                                                   const Handle<QuantExt::PriceTermStructure>& priceCurve,
+                                                                   const Handle<Quote>& fxSpotToday,
+                                                                   const Real sigma, const Real kappa,
+                                                                   const Array& aTimes, const Array& a,
+                                                                   const Array& sInitial,
+                                                                   const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint,
+                                                                   bool driftFreeState)
+    : CommoditySchwartzParametrization(currency, name, priceCurve, fxSpotToday, driftFreeState),
+      PiecewiseConstantHelper1(aTimes, aConstraint, false, true),
+      sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
+      kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)),
+      cycleSeasonalityFactor_(QuantLib::ext::make_shared<PseudoParameter>(sInitial.size())),
+      extrapolate_(true) {
+    QL_REQUIRE(n_ == 12 || n_ == 4,
+               "CommoditySchwartzPiecewiseConstantParametrization: sInitial size " << n_
+               << " not supported, only 12 (monthly) or 4 (quarterly)");
+    sigma_->setParam(0, inverse(0, sigma));
+    kappa_->setParam(0, inverse(0, kappa));
+    for (Size k = 0; k < cycleSeasonalityFactor_->size(); ++k)
+        cycleSeasonalityFactor_->setParam(k, sInitial[k]); 
+    initialize(a);
+}
+
+Size CommoditySchwartzPiecewiseConstantParametrization::seasonalityIndex(Time t) const {
+    Date d = lowerDate(t, priceCurve_->referenceDate(), priceCurve_->dayCounter());
+    Size monthsPerBucket = 12 / cycleSeasonalityFactor_->size();
+    return (static_cast<Size>(d.month()) - 1) / monthsPerBucket;
 }
 
 Real CommoditySchwartzPiecewiseConstantParametrization::VtT(Real t, Real T) {

@@ -96,6 +96,9 @@ public:
     ParamType& seasonalityParamType() { return seasonalityType_; }
     std::vector<Time>& seasonalityTimes() { return seasonalityTimes_; }
     std::vector<Real>& seasonalityValues() { return seasonalityValues_; }
+    bool& extrapolateCyclicSeasonality() { return extrapolateCyclicSeasonality_; }
+    Size& cycleLength() { return cycleLength_; }
+    std::vector<Real>& seasonalityCycleValues() { return seasonalityCycleValues_; }
     std::vector<std::string>& optionExpiries() { return optionExpiries_; }
     std::vector<std::string>& optionStrikes() { return optionStrikes_; }
     bool& driftFreeState() { return driftFreeState_; }
@@ -131,6 +134,9 @@ private:
     ParamType seasonalityType_ = ParamType::Constant;
     std::vector<Time> seasonalityTimes_;
     std::vector<Real> seasonalityValues_ = {0.0};
+    bool extrapolateCyclicSeasonality_ = false;
+    Size cycleLength_ = 12;
+    std::vector<Real> seasonalityCycleValues_;
     std::vector<std::string> optionExpiries_;
     std::vector<std::string> optionStrikes_;
     bool driftFreeState_ = false;
