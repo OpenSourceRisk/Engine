@@ -1586,6 +1586,7 @@ void ScenarioSimMarket::createRecoveryRate(RiskFactorKey::KeyType rfKeyType, con
             absoluteSimDataTmp.try_emplace(riskFactorKey, v);
     }
     writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, {});
+    simDataWritten = true;
 
     DLOG("ScenarioSimMarket: finished adding recovery rate for " << name);
 }
@@ -2595,7 +2596,7 @@ void ScenarioSimMarket::createZeroInflationCurve(RiskFactorKey::KeyType rfKeyTyp
         vector<Period> crvTenors(1, 0 * Days);
         crvTenors.insert(crvTenors.end(), tenors.begin(), tenors.end());
         ssmZits = ext::make_shared<ZeroInflationCurveObserverMoving<Linear>>(0, initZiih->fixingCalendar(), dc,
-            simLag, obsLag, infFreq, indexIsInterpolated, tenors, quotes, initZitsh->seasonality());
+            simLag, obsLag, infFreq, indexIsInterpolated, crvTenors, quotes, initZitsh->seasonality());
     }
 
     // Add to SSM zero inflation indices and lags.
@@ -2769,7 +2770,7 @@ void ScenarioSimMarket::createYoyInflationCurve(RiskFactorKey::KeyType rfKeyType
         vector<Period> crvTenors(1, 0 * Days);
         crvTenors.insert(crvTenors.end(), tenors.begin(), tenors.end());
         ssmYoyits = ext::make_shared<YoYInflationCurveObserverMoving<Linear>>(0, initYoyiih->fixingCalendar(), dc,
-            simLag, obsLag, infFreq, initYoyiih->interpolated(), tenors, quotes, initYoyitsh->seasonality());
+            simLag, obsLag, infFreq, initYoyiih->interpolated(), crvTenors, quotes, initYoyitsh->seasonality());
     }
 
     // Add to SSM year-on-year inflation indices.
@@ -3718,14 +3719,13 @@ ext::shared_ptr<SwaptionVolatilityStructure> ScenarioSimMarket::createSwaptionVo
 
             // Create quote and add to quotes.
             auto q = ext::make_shared<SimpleQuote>(useSpreadedTermStructures_ ? 0.0 : vol);
-            Handle<Quote> hq(q);
-            Size idx = idxFn(i, j);
-            quotes[idx] = hq;
+            quotes.emplace_back(q);
             absAtmValues[i][j] = vol;
             if (volType == VolType::ShiftedLognormal)
                 shifts[i][j] = ctx.initSvsh->shift(optionTenor, underlyingTenor);
 
             // Add to SSM quote containers.
+            Size idx = idxFn(i, j);
             RiskFactorKey riskFactorKey(rfKeyType, name, idx);
             simDataTmp.try_emplace(riskFactorKey, q);
             if (useSpreadedTermStructures_)
