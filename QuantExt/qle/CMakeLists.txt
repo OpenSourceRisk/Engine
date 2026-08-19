@@ -232,6 +232,7 @@ models/fxhestonparametrization.cpp
 models/fxhestonconstantparametrization.cpp
 models/fxhestonpiecewiseconstantparametrization.cpp
 models/fxeqoptionhelper.cpp
+models/fxhestonmodel.cpp
 models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
@@ -829,6 +830,7 @@ models/fxeqoptionhelper.hpp
 models/fxhestonparametrization.hpp
 models/fxhestonconstantparametrization.hpp
 models/fxhestonpiecewiseconstantparametrization.hpp
+models/fxhestonmodel.hpp
 models/fxlvmodel.hpp
 models/fxlvparametrization.hpp
 models/fxmodel.hpp

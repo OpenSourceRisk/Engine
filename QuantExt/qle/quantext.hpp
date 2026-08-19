@@ -336,6 +336,7 @@
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
 #include <qle/models/fxhestonconstantparametrization.hpp>
+#include <qle/models/fxhestonmodel.hpp>
 #include <qle/models/fxhestonparametrization.hpp>
 #include <qle/models/fxhestonpiecewiseconstantparametrization.hpp>
 #include <qle/models/fxlvmodel.hpp>
