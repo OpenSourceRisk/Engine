@@ -65,6 +65,8 @@ std::ostream& operator<<(std::ostream& out, const CrossAssetModel::ModelType& v)
         return out << "BS";
     case CrossAssetModel::ModelType::LV:
         return out << "LV";
+    case CrossAssetModel::ModelType::HESTON:
+        return out << "HESTON";
     case CrossAssetModel::ModelType::DK:
         return out << "DK";
     case CrossAssetModel::ModelType::CIRPP:
