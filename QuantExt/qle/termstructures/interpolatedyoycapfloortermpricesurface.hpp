@@ -176,8 +176,12 @@ template <class I2D, class I1D> void InterpolatedYoYCapFloorTermPriceSurface<I2D
             QuantLib::ext::dynamic_pointer_cast<YoYInflationIndexWrapper>(yoyIndex_);
         Real baseCPI = CPI::laggedFixing(yiiWrapper->zeroIndex(), referenceDate(), observationLag(),
                                          indexIsInterpolated() ? CPI::Linear : CPI::Flat);
+        QL_REQUIRE(baseCPI > 0 && !QuantLib::close_enough(baseCPI, 0.0),
+                   "Base CPI is zero for yoycapfloortermpricesurface " << yoyIndex_->name()
+                                                                       << " - cannot calculate fair swap rate");
         Real CPI1Y = CPI::laggedFixing(yiiWrapper->zeroIndex(), yoyOptionDateFromTenor(Period(1, Years)),
-                                            observationLag(), indexIsInterpolated() ? CPI::Linear : CPI::Flat);
+                                       observationLag(), indexIsInterpolated() ? CPI::Linear : CPI::Flat);
+
         Real fairSwap1Y = CPI1Y / baseCPI - 1.0;
         Real k = Null<Real>();
         if (fairSwap1Y < overlappingStrikes.back()) {

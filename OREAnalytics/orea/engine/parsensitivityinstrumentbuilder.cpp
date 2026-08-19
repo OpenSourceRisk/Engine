@@ -664,6 +664,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
             Size n_strikes = data.shiftStrikes.size();
             Size n_expiries = data.shiftExpiries.size();
             bool singleCurve = data.parInstrumentSingleCurve;
+            QL_REQUIRE(
+                data.parInstruments.size() >= n_strikes,
+                "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par instruments for index "
+                    << indexName << " expected at least " << n_strikes << " entries, got "
+                    << data.parInstruments.size());
             for (Size j = 0; j < n_strikes; ++j) {
                 Real strike = data.shiftStrikes[j];
                 pair<string, Size> key(indexName, j);
@@ -673,14 +678,9 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     if (!dryRun && !relevantRiskFactors.empty() &&
                         relevantRiskFactors.find(key) == relevantRiskFactors.end())
                         continue;
-
                     bool recognised = true;
                     string instType;
                     try {
-                        QL_REQUIRE(data.parInstruments.size() >= n_strikes,
-                                   "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par "
-                                   " instruments for index " << indexName << " expected at least " << n_strikes
-                                   << " entries, got " << data.parInstruments.size());
                         instType = data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
                         QL_REQUIRE(conventionsMap.find(instType) != conventionsMap.end(),
