@@ -209,9 +209,61 @@ std::string getCalibrationDetails(HwCalibrationInfo& info,
             HwCalibrationData{t, modelVol, marketVol, modelValue, marketValue, modelSigma, modelKappa});
     }
     if (parametrization != nullptr) {
-        // report alpha, kappa at t_expiry^+ for last expiry
+        // report params at t_expiry^+ for last expiry
         modelSigma = parametrization->sigma_x(t + 1E-4);
         modelKappa = parametrization->kappa(t + 1E-4);
+    }
+    log << "t >= " << t << ": kappa = " << modelKappa << "\nsigma = \n" << modelSigma << "\n";
+    return log.str();
+}
+
+std::string getCalibrationDetails(QGCalibrationInfo& info,
+                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization) {
+    std::ostringstream log;
+    Real t = 0.0;
+    Matrix modelSigma;
+    Array modelKappa;
+    Real modelSigma1, modelKappa1, modelEta, modelOmega;
+    info.qgCalibrationData.clear();
+    for (Size j = 0; j < basket.size(); j++) {
+        Real modelValue = basket[j]->modelValue();
+        Real marketValue = basket[j]->marketValue();
+        Real valueDiff = modelValue - marketValue;
+        Volatility modelVol = 0, marketVol = 0, volDiff = 0;
+        QuantLib::ext::shared_ptr<SwaptionHelper> swaption =
+            QuantLib::ext::dynamic_pointer_cast<SwaptionHelper>(basket[j]);
+        if (swaption != nullptr && parametrization != nullptr) {
+            // report alpha, kappa at t_expiry^-
+            t = parametrization->termStructure()->timeFromReference(swaption->swaption()->exercise()->date(0));
+            modelSigma = parametrization->sigma(t - 1E-4);
+            modelKappa = parametrization->kappa(t - 1E-4);
+            modelSigma1 = parametrization->sigma1(t - 1E-4);
+            modelKappa1 = parametrization->kappa1(t - 1E-4);
+            modelEta = parametrization->eta(t - 1E-4);
+            modelOmega = parametrization->omega(t - 1E-4);
+        }
+        marketVol = basket[j]->volatility()->value();
+        modelVol = impliedVolatility(basket[j]);
+        volDiff = modelVol - marketVol;
+        log << "#" << j << ", t=" << std::setprecision(6) << t << ", modelVol = " << modelVol
+            << ", marketVol = " << marketVol << ", volDiff = " << volDiff << "\n";
+        log << "      modelValue = " << modelValue << ", marketValue = " << marketValue << ", valueDiff = " << valueDiff
+            << "\n";
+        log << "modelkappa = " << modelKappa << "\nmodelSigma =\n"
+            << modelSigma << "\nmodelKappa1 = " << modelKappa1 << "\nmodelSigma1 = " << modelSigma1
+            << "\nmodelEta = " << modelEta << "\nmodelOmega = " << modelOmega << "\n";
+        info.qgCalibrationData.push_back(QGCalibrationData{t, modelVol, marketVol, modelValue, marketValue, modelSigma,
+                                                           modelKappa, modelSigma1, modelKappa1, modelEta, modelOmega});
+    }
+    if (parametrization != nullptr) {
+        // report params at t_expiry^+ for last expiry
+        modelSigma = parametrization->sigma(t + 1E-4);
+        modelKappa = parametrization->kappa(t + 1E-4);
+        modelSigma1 = parametrization->sigma1(t + 1E-4);
+        modelKappa1 = parametrization->kappa1(t + 1E-4);
+        modelEta = parametrization->eta(t + 1E-4);
+        modelOmega = parametrization->omega(t + 1E-4);
     }
     log << "t >= " << t << ": kappa = " << modelKappa << "\nsigma = \n" << modelSigma << "\n";
     return log.str();

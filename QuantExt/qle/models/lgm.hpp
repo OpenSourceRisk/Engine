@@ -152,7 +152,8 @@ public:
     /*! get info on how the model was calibrated */
     const LgmCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    void enableCache(const bool enable, const std::vector<Size>& loopSizes = {0, 0}) override {
+    bool supportsCache() const override { return true; }
+    void enableCache(const bool enable, const std::vector<Size>& loopSizes = {0, 0}) const override {
         enableCache_ = enable;
         numeraireCacheReady_ = discountBondCacheReady_ = false;
         discountBondCacheSize_ = loopSizes[0];
@@ -174,9 +175,9 @@ private:
     QuantLib::ext::shared_ptr<StochasticProcess1D> stateProcess_;
     LgmCalibrationInfo calibrationInfo_;
 
-    bool enableCache_ = false;
-    Size discountBondCacheSize_ = 0;
-    Size numeraireCacheSize_ = 0;
+    mutable bool enableCache_ = false;
+    mutable Size discountBondCacheSize_ = 0;
+    mutable Size numeraireCacheSize_ = 0;
     mutable bool discountBondCacheReady_ = false;
     mutable bool numeraireCacheReady_ = false;
     mutable Size discountBondCacheCounter_ = 0;

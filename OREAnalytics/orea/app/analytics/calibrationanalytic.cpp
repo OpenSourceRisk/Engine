@@ -440,10 +440,10 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         // Update Cross Asset Model Data: CR CIR++
         for (Size i = 0; i < data->crCirConfigs().size(); ++i) {
             ext::shared_ptr<CrCirData> crData = data->crCirConfigs()[i];
-            Size crComponentIndex = model_->crName(crData->name());
+            Size crComponentIndex = model_->crName(crData->qualifier());
             ext::shared_ptr<Parametrization> para = model_->cr(crComponentIndex);
             if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0
                 // kappa:
@@ -456,7 +456,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 crData->startValue() = crPara->parameterValues(3).front();
                 crData->calibrationType() = ore::data::CalibrationType::None;
             } else if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantWithFellerParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0 (as above)
                 // kappa:
@@ -473,7 +473,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 StructuredAnalyticsWarningMessage(
                     "CalibrationAnalytic", "Parametrization not processed.",
                     "Matching parametrization not found for CR CIR++ config, model data not changed: name=" +
-                        crData->name())
+                        crData->qualifier())
                     .log();
             }
         }

@@ -48,7 +48,7 @@ using namespace QuantLib;
 class CrLgmData : public LgmData {
 public:
     //! Default constructor
-    CrLgmData() {}
+    CrLgmData() : LgmData() {}
 
     //! Detailed constructor
     CrLgmData(std::string name, CalibrationType calibrationType, ReversionType revType, VolatilityType volType,
@@ -56,32 +56,22 @@ public:
               ParamType aType, std::vector<Time> aTimes, std::vector<Real> aValues, Real shiftHorizon = 0.0,
               Real scaling = 1.0, std::vector<std::string> optionExpiries = std::vector<std::string>(),
               std::vector<std::string> optionTerms = std::vector<std::string>(),
-              std::vector<std::string> optionStrikes = std::vector<std::string>(),
-              const std::string& currency = "")
+              std::vector<std::string> optionStrikes = std::vector<std::string>(), const std::string& currency = "")
         : LgmData(name, calibrationType, revType, volType, calibrateH, hType, hTimes, hValues, calibrateA, aType,
                   aTimes, aValues, shiftHorizon, scaling, optionExpiries, optionTerms, optionStrikes),
-          name_(name), currencyStr_(currency) {}
+          ccy_(currency) {}
 
-    //! \name Setters/Getters
-    //@{
-    std::string& name() { return name_; }
-    const std::string& currency() { return currencyStr_; }
-    //@}
+    std::string ccy() const override { return ccy_; }
 
-    //! \name Serialisation
-    //@{
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
-    //@}
-    void clear() override { LgmData::clear(); }
-    void reset() override {
-        LgmData::reset();
-        name_ = "";
-    }
+
+    void reset() override;
+
+    bool operator==(const CrLgmData& rhs) const = default;
 
 private:
-    std::string name_;
-    std::string currencyStr_;
+    std::string ccy_;
     
 };
 } // namespace data
