@@ -176,7 +176,9 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::engineImpl(const std::string
                 expiries.push_back(mid);
         }
 
-        index = getInterestRateIndexFromLegs(qlInstr->underlying()).front();
+        ext::shared_ptr<InterestRateIndex> index;
+        if (auto indices = getInterestRateIndexFromLegs(qlInstr->underlying()); !indices.empty())
+            index = indices.front();
         strikes = getCalibrationStrikesFromLegs(qlInstr->underlying(), expiries);
         maturities = std::vector<Date>(expiries.size(), calibrationMaturity);
 
