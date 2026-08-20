@@ -56,7 +56,7 @@ def main():
         ql.CalibrationData()
         ql.CalibrationData("", [""])
     ql.ScriptedTradeScriptData()
-    ql.ScriptedTradeScriptData("", "", ql.VectorPairString([tuple(["", ""])]), ql.VectorPairString([tuple(["", "", ""])]), [""])
+    ql.ScriptedTradeScriptData("", "", ql.VectorPairString([tuple(["", ""])]), ql.VectorPairString([tuple(["", ""])]), [""])
     ql.ScriptLibraryData()
     ql.ScriptLibraryData(ql.ScriptLibraryData())
     ql.ScriptedTrade()
