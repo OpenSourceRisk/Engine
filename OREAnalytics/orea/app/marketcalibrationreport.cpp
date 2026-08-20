@@ -656,12 +656,18 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
         const auto& p = info->parametricSmileInfo;
         
         //some parameters carry dummy rows for interpolation puposes, only the relevant grid points are reported
-        const int nRows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
-        const int nCols = p->expiryTimes.size();
+        const int rows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
+        const int cols = p->expiryTimes.size();
 
         auto addMatrix = [&](const std::string& name, const QuantLib::Matrix & m) {
-            for (int i = 0; i < std::min(nRows, (int)m.rows()); ++i) {
-                for (int j = 0; j < std::min(nCols, (int)m.columns()); ++j) {
+            if (m.rows() < rows || m.columns() < cols) {
+                DLOG("Skipping parametric smile matrix " <<
+                     name << " for curve " << id << " as it has fewer rows or columns than the underlying grid");
+                return;
+            }
+
+            for (int i = 0; i < rows; ++i) {
+                for (int j = 0; j < cols; ++j) {
                     addRowReport(type, id, "parametricSmile." + name, std::to_string(p->expiryTimes[j]),
                                  p->underlyingLengths.empty() ? "" : std::to_string(p->underlyingLengths[i]), "", m[i][j]);
                 }
@@ -675,6 +681,7 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
         addMatrix("logNormalShift", p->logNormalShift);
         addMatrix("calibrationError", p->calibrationError);
         addMatrix("numberOfCalibrationAttempts", p->numberOfCalibrationAttempts);
+        addMatrix("isInterpolated", p->isInterpolated);
     }
 }        
 

@@ -61,7 +61,7 @@ public:
              const QuantLib::ext::optional<QuantLib::Option::Type> outputOptionType = QuantLib::ext::nullopt) const override;
 
     // the calculated grid of option expiries and the underlying lenghts
-    const std::vector<Real>& timeToEpiries() const;
+    const std::vector<Real>& timeToEpiries() const { return timeToExpiries_; };
     const std::vector<Real>& underlyingLenghts() const;
     // calibrated or interpolated model parameters (rows = underlying lenghts, cols = option expiries)
     const QuantLib::Matrix& alpha() const { return alpha_; }

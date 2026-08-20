@@ -1568,12 +1568,7 @@ void CapFloorVolCurve::addSabrParameters() {
     info->calibrationError = p->calibrationError();
     info->numberOfCalibrationAttempts = p->numberOfCalibrationAttempts();
     info->isInterpolated = p->isInterpolated();
-
-    for (const auto& c : p->calibrationResults()) {
-        if (c.accepted) {
-            info->expiryTimes.push_back(c.timeToExpiry);
-        }
-    }
+    info->expiryTimes = p->timeToEpiries();
 
     // caplets/floorlets have no underlying length; leaving empty so 
     // the reporter treats matrices as single row
