@@ -100,12 +100,34 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
             QL_REQUIRE(seasonalityValues_a.size() == seasonalityTimes_a.size(), "seasonality grids do not match");
         }
     }
-    if (data_->seasonalityParamType() == ParamType::Piecewise)
-        parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(ccy, data_->name(), curve_, fxSpot_,
-                                                                                                    data_->sigmaValue(), data_->kappaValue(),
-                                                                                                    seasonalityTimes_a, seasonalityValues_a, 
-                                                                                                    QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-                                                                                                    data_->driftFreeState());
+    if (data_->seasonalityParamType() == ParamType::Piecewise) {
+        if (data_->cyclicExtrapolation()) {
+            Size n = data_->cyclePillars();
+            QL_REQUIRE(optionExpiries_.size() >= n,
+                       "CommoditySchwartzModelBuilder: cyclePillars=" << n << " but only " << optionExpiries_.size() << " active option expiries");
+            Array pillarTimes(optionExpiries_.begin(), optionExpiries_.begin() + n);
+            if (!pillarTimes.empty() && pillarTimes.back() > data_->cycleLength() + 0.01)
+                WLOG("CommoditySchwartzModelBuilder " << data_->name() << ": cycle pillar span " << pillarTimes.back()
+                     << " exceeds cycleLength " << data_->cycleLength() << "; pillars beyond cycleLength are unreachable");
+            const auto& iv = data_->cycleInitialValues();
+            Array sInitial = iv.empty() ? Array(n, 0.0) : Array(iv.begin(), iv.end());
+            QL_REQUIRE(sInitial.size() == n, "CommoditySchwartzModelBuilder: cycleInitialValues size mismatch");
+            parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(
+                ccy, data_->name(), curve_, fxSpot_,
+                data_->sigmaValue(), data_->kappaValue(),
+                seasonalityTimes_a, seasonalityValues_a,
+                pillarTimes, data_->cycleLength(), sInitial,
+                QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+                data_->driftFreeState());
+        } else {
+            parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(
+                ccy, data_->name(), curve_, fxSpot_,
+                data_->sigmaValue(), data_->kappaValue(),
+                seasonalityTimes_a, seasonalityValues_a,
+                QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+                data_->driftFreeState());
+        }
+    }
     else if (data_->seasonalityParamType() == ParamType::Constant)
         parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzConstantParametrization>(ccy, data_->name(), curve_, fxSpot_,
                                                                                                     data_->sigmaValue(), data_->kappaValue(),

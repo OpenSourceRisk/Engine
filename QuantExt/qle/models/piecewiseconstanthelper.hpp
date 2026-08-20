@@ -49,7 +49,7 @@ public:
         const bool withoutTransformation = false);
 
     const Array& t() const;
-    const QuantLib::ext::shared_ptr<Parameter> p() const;
+    const QuantLib::ext::shared_ptr<PseudoParameter> p() const;
     void update() const;
     /*! this returns the transformed value */
     Real y(const Time t) const;

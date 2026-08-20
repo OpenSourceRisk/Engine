@@ -30,8 +30,8 @@ bool CommoditySchwartzData::operator==(const CommoditySchwartzData& rhs) {
         calibrateKappa_ != rhs.calibrateKappa_ || kappaType_ != rhs.kappaType_ || kappaValue_ != rhs.kappaValue_ ||
         calibrateSeasonality_ != rhs.calibrateSeasonality_ || seasonalityType_ != rhs.seasonalityType_ || 
         seasonalityTimes_ != rhs.seasonalityTimes_ || seasonalityValues_ != rhs.seasonalityValues_ ||
-        extrapolateCyclicSeasonality_ != rhs.extrapolateCyclicSeasonality_ ||
-        cycleLength_ != rhs.cycleLength_ || seasonalityCycleValues_ != rhs.seasonalityCycleValues_ ||
+        cyclicExtrapolation_ != rhs.cyclicExtrapolation_ || cyclePillars_ != rhs.cyclePillars_ ||
+        cycleLength_ != rhs.cycleLength_ || cycleInitialValues_ != rhs.cycleInitialValues_ ||
         optionExpiries_ != rhs.optionExpiries_ || optionStrikes_ != rhs.optionStrikes_ || driftFreeState_ != rhs.driftFreeState_) {
         return false;
     }
@@ -82,14 +82,12 @@ void CommoditySchwartzData::fromXML(XMLNode* node) {
     }
     LOG("Cross-Asset Commodity Seasonality initial values size = " << seasonalityValues_.size());
 
-    extrapolateCyclicSeasonality_ = XMLUtils::getChildValueAsBool(seasonalityNode, "ExtrapolateCyclic", false, false);
-    if (extrapolateCyclicSeasonality_) {
-        cycleLength_ = static_cast<Size>(XMLUtils::getChildValueAsInt(seasonalityNode, "CycleLength", false, 12));
-        QL_REQUIRE(cycleLength_ == 12 || cycleLength_ == 4,
-                   "Cross-Asset Commodity cyclic seasonality enabled, cycleLength = " << cycleLength_
-                   << " not supported, only 12 (monthly) or 4 (quarterly)");
-        seasonalityCycleValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(seasonalityNode, "CycleInitialValue", false);
-        LOG("Cross-Asset Commodity cyclic seasonality enabled, cycleLength = " << cycleLength_);
+    cyclicExtrapolation_ = XMLUtils::getChildValueAsBool(seasonalityNode, "CyclicExtrapolation", false, false);
+    if (cyclicExtrapolation_) {
+        cyclePillars_ = XMLUtils::getChildValueAsInt(seasonalityNode, "NumberCyclePillars", true);
+        cycleLength_ = XMLUtils::getChildValueAsDouble(seasonalityNode, "CycleLength", false, 1.0);
+        cycleInitialValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(seasonalityNode, "CyclicSeasonalityInitialValue", false);
+        LOG("Cross-Asset Commodity CyclicExtrapolation pillars=" << cyclePillars_ << " cycleLength=" << cycleLength_);
     }
 
     XMLNode* optionsNode = XMLUtils::getChildNode(node, "CalibrationOptions");
@@ -127,11 +125,12 @@ XMLNode* CommoditySchwartzData::toXML(XMLDocument& doc) {
     XMLUtils::addGenericChild(doc, seasonalityNode, "ParamType", seasonalityType_);
     XMLUtils::addGenericChildAsList(doc, seasonalityNode, "TimeGrid", seasonalityTimes_);
     XMLUtils::addGenericChildAsList(doc, seasonalityNode, "InitialValue", seasonalityValues_);
-    if (extrapolateCyclicSeasonality_) {
-        XMLUtils::addChild(doc, seasonalityNode, "ExtrapolateCyclic", true);
-        XMLUtils::addChild(doc, seasonalityNode, "CycleLength", static_cast<int>(cycleLength_));
-        if (!seasonalityCycleValues_.empty())
-            XMLUtils::addGenericChildAsList(doc, seasonalityNode, "CycleInitialValue", seasonalityCycleValues_);
+    if (cyclicExtrapolation_) {
+        XMLUtils::addChild(doc, seasonalityNode, "CyclicExtrapolation", cyclicExtrapolation_);
+        XMLUtils::addChild(doc, seasonalityNode, "NumberCyclePillars", static_cast<int>(cyclePillars_));
+        XMLUtils::addChild(doc, seasonalityNode, "CycleLength", cycleLength_);
+        if (!cycleInitialValues_.empty())
+            XMLUtils::addGenericChildAsList(doc, seasonalityNode, "CyclicSeasonalityInitialValue", cycleInitialValues_);
     }
 
     XMLNode* calibrationOptionsNode = XMLUtils::addChild(doc, node, "CalibrationOptions");
