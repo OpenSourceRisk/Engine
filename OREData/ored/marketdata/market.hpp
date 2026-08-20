@@ -53,11 +53,6 @@ class SwaptionVolatilityStructure;
 } // namespace QuantLib
 
 namespace QuantExt {
-using namespace QuantLib;
-// YoYOptionletVolatilitySurface lives in QuantLib but is referenced below via the
-// QuantExt:: qualifier; a using-declaration (not just the using-directive above) is
-// required so the qualified name resolves under MSVC when only forward-declared.
-using QuantLib::YoYOptionletVolatilitySurface;
 class CreditCurve;
 class CreditVolCurve;
 class BaseCorrelationTermStructure;
