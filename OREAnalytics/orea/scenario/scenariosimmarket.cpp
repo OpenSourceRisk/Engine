@@ -109,6 +109,8 @@
 #include <ql/quotes/derivedquote.hpp>
 
 #include <boost/algorithm/string.hpp>
+#include <boost/graph/adjacency_list.hpp>
+#include <boost/graph/topological_sort.hpp>
 #include <boost/timer/timer.hpp>
 
 using namespace QuantLib;
@@ -388,23 +390,76 @@ vector<string> dependentRfrIndicesFirst(const set<string>& names, const Date& as
     return indexNames;
 }
 
-// Helper that given a set of commodity curve names, `names`, partitions them into basis curves and non-basis curves,
-// returning a vector where the non-basis curve names are first.
-vector<string> orderNonBasisCommodityCurvesFirst(const set<string>& names, const ext::shared_ptr<Market>& initMarket,
+// Helper that given a set of commodity curve names, `names`, orders them based on dependencies using the same logic 
+// that is used in ScenarioSimMarket::createCommodityCurve below.
+vector<string> orderCommodityCurves(const set<string>& names, const ext::shared_ptr<Market>& initMarket,
     const string& configuration) {
 
-    auto isNotCommodityBasisCurve = [&initMarket, &configuration](const string& name) {
+    // Boost graph typedefs:
+    //   - Vertex is simply a commodity curve name.
+    //   - Want a directed graph where vertices are commodity curve names and there is an edge from B to A if commodity 
+    //     curve A depends on commodity curve B. Thus dependencies precede their dependants in a topological ordering.
+    struct VertexData {
+        string crvName;
+    };
+    using Graph = boost::adjacency_list<boost::vecS, boost::vecS, boost::directedS, VertexData>;
+    using Vertex = boost::graph_traits<Graph>::vertex_descriptor;
+
+    // Implementation.
+    Graph graph;
+
+    // Mapping from commodity curve name to vertex descriptor for vertices in the graph.
+    std::unordered_map<std::string, Vertex> mpVertices;
+
+    // Create vertices for all commodity curve names.
+    for (const string& name : names) {
+        Vertex v = boost::add_vertex(graph);
+        graph[v].crvName = name;
+        mpVertices.emplace(name, v);
+    }
+
+    // Determine if commodity curve `name` depends on some other commodity curve `baseName`. If so add an edge from 
+    // `baseName` to `name`.
+    for (const string& name : names) {
         try {
             auto pts = initMarket->commodityPriceCurve(name, configuration);
-            return ext::dynamic_pointer_cast<QuantExt::CommodityBasisPriceTermStructure>(*pts) == nullptr;
-        } catch (...) {
-            return true;
-        }
-    };
+            if (auto basisPts = ext::dynamic_pointer_cast<QuantExt::CommodityBasisPriceTermStructure>(*pts)) {
+                const auto& baseIndex = basisPts->baseIndex();
+                string baseName = baseIndex->underlyingName();
 
-    vector<string> curveNames(names.begin(), names.end());
-    std::ranges::partition(curveNames, isNotCommodityBasisCurve);
-    return curveNames;
+                auto itBaseVertex = mpVertices.find(baseName);
+                if (itBaseVertex == mpVertices.end()) {
+                    WLOG("ScenarioSimMarket: commodity curve " << name << " depends on " << baseName << " but it is "
+                        "not in the list of SSM commodity curves. There will be an error building it.");
+                    continue;
+                }
+                boost::add_edge(itBaseVertex->second, mpVertices.at(name), graph);
+            }
+        } catch (const std::exception& e) {
+            WLOG("ScenarioSimMarket: there was an exception while processing commodity curve " << name
+                << " to determine build order in SSM. There may be an error building it. Exception was: " << e.what());
+        }
+    }
+
+    // Topological sort with check for cycles.
+    vector<Vertex> sortedVertices;
+    try {
+        boost::topological_sort(graph, std::back_inserter(sortedVertices));
+    } catch (const boost::not_a_dag&) {
+        WLOG("ScenarioSimMarket: circular dependency detected while determining commodity curve build order in SSM. "
+            "Using original ordering but there will be an error building some of the curves.");
+        return vector<string>(names.begin(), names.end());
+    }
+
+    // boost::topological_sort() with a back inserter produces reverse topological order,
+    // so reverse it to obtain dependencies before dependants.
+    vector<string> result;
+    result.reserve(sortedVertices.size());
+    for (auto it = sortedVertices.rbegin(); it != sortedVertices.rend(); ++it) {
+        result.push_back(graph[*it].crvName);
+    }
+
+    return result;
 }
 
 // Helper to create SSM SABR swaption model parameters from initial market SABR swaption model parameters.
@@ -1274,8 +1329,9 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
                 break;
 
             case RiskFactorKey::KeyType::CommodityCurve: {
-                // Make sure we build non-basis curves first, so that we can build dependent basis curves after.
-                vector<string> curveNames = orderNonBasisCommodityCurvesFirst(names, bc.initMarket, bc.configuration);
+                // Some commodity curves depend on others e.g. basis curves depend on other commodity curves.
+                // Make sure we build them in the correct order.
+                vector<string> curveNames = orderCommodityCurves(names, bc.initMarket, bc.configuration);
                 buildForNames(curveNames, [&](const auto& name, bool& written) {
                     createCommodityCurve(rfKeyType, name, simulate, written, bc);
                 });
