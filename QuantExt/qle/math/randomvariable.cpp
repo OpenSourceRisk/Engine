@@ -19,9 +19,7 @@
 #include <qle/math/randomvariable.hpp>
 #include <qle/math/randomvariablelsmbasissystem.hpp>
 #include <qle/math/randomvariable_regressioncache.hpp>
-#ifdef ORE_ENABLE_CUDA
 #include <qle/math/gpuqrsolve.hpp>
-#endif
 
 #include <ql/experimental/math/moorepenroseinverse.hpp>
 #include <ql/math/comparison.hpp>
@@ -1268,6 +1266,25 @@ std::vector<const RandomVariable*> vec2vecptr(const std::vector<RandomVariable>&
     return result;
 }
 
+namespace {
+Matrix getA(const RandomVariable& r,
+            const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
+            const std::vector<const RandomVariable*>& regressor, const Filter& filter) {
+    Matrix A(r.size(), basisFn.size());
+    for (Size j = 0; j < basisFn.size(); ++j) {
+        RandomVariable a = basisFn[j](regressor);
+        if (filter.initialised()) {
+            a = applyFilter(a, filter);
+        }
+        if (a.deterministic())
+            std::fill(A.column_begin(j), A.column_end(j), a[0]);
+        else
+            a.copyToMatrixCol(A, j);
+    }
+    return A;
+}
+} // namespace
+
 Array regressionCoefficients(
     RandomVariable r, std::vector<const RandomVariable*> regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
@@ -1286,11 +1303,6 @@ Array regressionCoefficients(
                                                << r.size() << ") must be geq basis fns size (" << basisFn.size()
                                                << ")");
 
-#ifdef ORE_ENABLE_CUDA
-    if (gpuQrSolveApplicable(A, b))
-        return gpuQrSolve(A, b);
-#endif
-
     resumeCalcStats();
 
     ext::shared_ptr<Matrix> qr_q, qr_r;
@@ -1299,60 +1311,63 @@ Array regressionCoefficients(
 
     RandomVariableRegressionCache::Key cacheKey;
 
-    if(cache)
-        cacheKey = RandomVariableRegressionCache::Key(regressor, basisFn, filter, regressionMethod);
+    Array res;
+    Array b = static_cast<Array>(r);
 
-    if (!cache || !cache->hasMatrixDecomposition(cacheKey)) {
-        Matrix A(r.size(), basisFn.size());
-        for (Size j = 0; j < basisFn.size(); ++j) {
-            RandomVariable a = basisFn[j](regressor);
-            if (filter.initialised()) {
-                a = applyFilter(a, filter);
+    if (filter.initialised()) {
+        r = applyFilter(r, filter);
+    }
+
+    if (gpuQrSolveApplicable(r.size())) {
+
+        // gpu path
+
+        res = gpuQrSolve(getA(r,basisFn,regressor,filter), b);
+
+    } else {
+
+        // non-gpu path
+
+        if (cache)
+            cacheKey = RandomVariableRegressionCache::Key(regressor, basisFn, filter, regressionMethod);
+
+        if (!cache || !cache->hasMatrixDecomposition(cacheKey)) {
+
+            Matrix A = getA(r,basisFn,regressor,filter);
+
+            if (regressionMethod == RandomVariableRegressionMethod::SVD) {
+                svd = ext::make_shared<SVD>(A);
+            } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
+                qr_q = ext::make_shared<Matrix>();
+                qr_r = ext::make_shared<Matrix>();
+                qr_lipvt = ext::make_shared<std::vector<Size>>();
+                *qr_lipvt = qrDecomposition(A, *qr_q, *qr_r);
             }
-            if (a.deterministic())
-                std::fill(A.column_begin(j), A.column_end(j), a[0]);
-            else
-                a.copyToMatrixCol(A, j);
-        }
-
-        if (filter.size() > 0) {
-            r = applyFilter(r, filter);
+            if (cache)
+                cache->addMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
+        } else {
+            cache->getMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
         }
 
         if (regressionMethod == RandomVariableRegressionMethod::SVD) {
-            svd = ext::make_shared<SVD>(A);
-        } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
-            qr_q = ext::make_shared<Matrix>();
-            qr_r = ext::make_shared<Matrix>();
-            qr_lipvt = ext::make_shared<std::vector<Size>>();
-            *qr_lipvt = qrDecomposition(A, *qr_q, *qr_r);
-        }
-        if(cache)
-            cache->addMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
-    } else {
-        cache->getMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
-    }
-
-    Array b = static_cast<Array>(r);
-    Array res;
-    if (regressionMethod == RandomVariableRegressionMethod::SVD) {
-        const Matrix& V = svd->V();
-        const Matrix& U = svd->U();
-        const Array& w = svd->singularValues();
-        Real threshold = r.size() * QL_EPSILON * w[0];
-        res = Array(basisFn.size(), 0.0);
-        for (Size i = 0; i < basisFn.size(); ++i) {
-            if (w[i] > threshold) {
-                Real u = std::inner_product(U.column_begin(i), U.column_end(i), b.begin(), Real(0.0)) / w[i];
-                for (Size j = 0; j < basisFn.size(); ++j) {
-                    res[j] += u * V[j][i];
+            const Matrix& V = svd->V();
+            const Matrix& U = svd->U();
+            const Array& w = svd->singularValues();
+            Real threshold = r.size() * QL_EPSILON * w[0];
+            res = Array(basisFn.size(), 0.0);
+            for (Size i = 0; i < basisFn.size(); ++i) {
+                if (w[i] > threshold) {
+                    Real u = std::inner_product(U.column_begin(i), U.column_end(i), b.begin(), Real(0.0)) / w[i];
+                    for (Size j = 0; j < basisFn.size(); ++j) {
+                        res[j] += u * V[j][i];
+                    }
                 }
             }
+        } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
+            res = qrSolve(*qr_lipvt, *qr_q, *qr_r, b);
+        } else {
+            QL_FAIL("regressionCoefficients(): unknown regression method, expected SVD or QR");
         }
-    } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
-        res = qrSolve(*qr_lipvt, *qr_q, *qr_r, b);
-    } else {
-        QL_FAIL("regressionCoefficients(): unknown regression method, expected SVD or QR");
     }
 
     if (!debugLabel.empty()) {
