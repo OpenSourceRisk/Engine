@@ -145,7 +145,7 @@ public:
     ScriptedTradeScriptData() {}
     // ctor taking data
     ScriptedTradeScriptData(const std::string& code, const std::string& npv,
-                            const std::vector<std::pair<std::string, std::string>>& optionalVariables,
+                            const std::vector<std::tuple<std::string, std::string, std::string>>& optionalVariables,
                             const std::vector<std::pair<std::string, std::string>>& results,
                             const std::vector<std::string>& schedulesEligibleForCoarsening,
                             const std::vector<NewScheduleData>& newSchedules = {},
@@ -165,7 +165,9 @@ public:
     const std::string& npv() const { return npv_; }
     // a result is given by a name and a context variable, e.g. ("notionalCurrency", "PayCcy")
     const std::vector<std::pair<std::string, std::string>>& results() const { return results_; }
-    const std::vector<std::pair<std::string, std::string>>& optionalVariables() const { return optionalVariables_; }
+    const std::vector<std::tuple<std::string, std::string, std::string>>& optionalVariables() const {
+        return optionalVariables_;
+    }
     const std::vector<std::string>& schedulesEligibleForCoarsening() const { return schedulesEligibleForCoarsening_; }
     const std::vector<NewScheduleData>& newSchedules() const { return newSchedules_; }
     const std::vector<CalibrationData>& calibrationSpec() const { return calibrationSpec_; }
@@ -184,7 +186,8 @@ private:
     std::string code_;
     std::string npv_;
     std::vector<std::pair<std::string, std::string>> results_;
-    std::vector<std::pair<std::string, std::string>> optionalVariables_;
+    //std::vector<std::pair<std::string, std::string>> optionalVariables_;
+    std::vector<std::tuple<std::string, std::string, std::string>> optionalVariables_;
     std::vector<std::string> schedulesEligibleForCoarsening_;
     std::vector<NewScheduleData> newSchedules_;
     std::vector<CalibrationData> calibrationSpec_;

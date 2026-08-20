@@ -551,12 +551,15 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Script");
     code_ = XMLUtils::getChildValue(node, "Code", true);
     formatCode();
+    std::vector<std::vector<std::string>> attrs(2);
+    std::vector<std::reference_wrapper<std::vector<std::string>>> attrsRefs(attrs.begin(), attrs.end());
     std::vector<std::string> attributes;
     std::vector<std::string> variables =
-        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", "name", attributes);
+        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", {"name", "type"}, attrsRefs);
     for (Size i = 0; i < variables.size(); ++i) {
         // variable name is taken from the attribute, default vale is the text field
-        optionalVariables_.push_back(std::make_pair(attributes[i], variables[i]));
+        //optionalVariables_.push_back(std::make_pair(attributes[i], variables[i]));
+        optionalVariables_.push_back(std::make_tuple(attrs[0][i], variables[i], attrs[1][i]));
     }
     npv_ = XMLUtils::getChildValue(node, "NPV", true);
     attributes.clear();
@@ -615,17 +618,18 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
-    std::vector<std::string> attributes, variables;
-    for (auto const& [name, value] : optionalVariables_) {
-        attributes.push_back(name);
-        variables.push_back(value);
+    std::vector<std::string> values, names, types;
+    for (auto const& [value, name, type] : optionalVariables_) {
+        values.push_back(value);
+        names.push_back(name);
+        types.push_back(type);
     }
-    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", variables, "name", attributes);
+    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", values, {"name", "type"}, {names, types});
 
     XMLUtils::addChildAsCdata(doc, n, "Code", code_);
     XMLUtils::addChild(doc, n, "NPV", npv_);
-    std::vector<std::string> values;
-    attributes.clear();
+    std::vector<std::string> attributes;
+    values.clear();
     for (auto const& r : results_) {
         attributes.push_back(r.first);
         values.push_back(r.second);
