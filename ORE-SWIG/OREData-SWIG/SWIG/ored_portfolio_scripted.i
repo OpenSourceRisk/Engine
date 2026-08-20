@@ -191,7 +191,7 @@ public:
 
     ScriptedTradeScriptData();
     ScriptedTradeScriptData(const std::string& code, const std::string& npv,
-                            const std::vector<std::pair<std::string, std::string>>& optionalVariables,
+                            const std::vector<std::tuple<std::string, std::string, std::string>>& optionalVariables,
                             const std::vector<std::pair<std::string, std::string>>& results,
                             const std::vector<std::string>& stickyCloseOutStates);
     void fromXML(XMLNode* node) override;
