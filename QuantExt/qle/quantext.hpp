@@ -384,6 +384,11 @@
 #include <qle/models/poollossmodel.hpp>
 #include <qle/models/projectedcrossassetmodel.hpp>
 #include <qle/models/pseudoparameter.hpp>
+#include <qle/models/qgconstantparametrization.hpp>
+#include <qle/models/qgmodel.hpp>
+#include <qle/models/qgparametrization.hpp>
+#include <qle/models/qgpiecewiseparametrization.hpp>
+#include <qle/models/qgpiecewisestatisticalparametrization.hpp>
 #include <qle/models/representativefxoption.hpp>
 #include <qle/models/representativeswaption.hpp>
 #include <qle/models/transitionmatrix.hpp>
@@ -410,6 +415,7 @@
 #include <qle/pricingengines/analyticlgmcdsoptionengine.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticoutperformanceoptionengine.hpp>
+#include <qle/pricingengines/analyticqgswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/baroneadesiwhaleyengine.hpp>
 #include <qle/pricingengines/binomialconvertibleengine.hpp>
@@ -493,6 +499,7 @@
 #include <qle/processes/hestonprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
+#include <qle/processes/irqgstateprocess.hpp>
 #include <qle/processes/multiassetquantohestonprocess.hpp>
 #include <qle/processes/ptdhestonprocess.hpp>
 #include <qle/processes/quantohestonprocess.hpp>

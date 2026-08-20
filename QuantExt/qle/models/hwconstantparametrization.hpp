@@ -39,6 +39,7 @@ public:
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
     QuantLib::Matrix sigma_x(const QuantLib::Time t) const override;
     QuantLib::Array kappa(const QuantLib::Time t) const override;
+    QuantLib::Array h(const QuantLib::Time t) const override;
     QuantLib::Matrix y(const QuantLib::Time t) const override;
     QuantLib::Array g(const QuantLib::Time t, const QuantLib::Time T) const override;
 
@@ -101,6 +102,13 @@ template <class TS> QuantLib::Array HwConstantParametrization<TS>::kappa(const Q
     Array res(this->n_);
     for (Size i = 0; i < this->n_; ++i)
         res[i] = kappaComp(i);
+    return res;
+}
+
+template <class TS> QuantLib::Array HwConstantParametrization<TS>::h(const QuantLib::Time t) const {
+    Array res(this->n_);
+    for (Size i = 0; i < this->n_; ++i)
+        res[i] = std::exp(-kappaComp(i) * t);
     return res;
 }
 

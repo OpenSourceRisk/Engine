@@ -71,10 +71,8 @@ public:
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
     //@}
-    void clear() override { LgmData::clear(); }
-    void reset() override {
-        LgmData::reset();
-    }
+
+    bool operator==(const IrLgmData& rhs) const = default;
 };
 } // namespace data
 } // namespace ore
