@@ -179,4 +179,113 @@ BOOST_AUTO_TEST_CASE(testEuropeanSwaptionPrice) {
 
 BOOST_AUTO_TEST_SUITE_END()
 
+BOOST_AUTO_TEST_SUITE(PartialBermudanSwaptionTests)
+
+BOOST_AUTO_TEST_CASE(testPartialBermudanSwaptionRoundTripAndPrice) {
+
+    BOOST_TEST_MESSAGE("Testing partial Bermudan Swaption parsing and replication...");
+
+    Date today(2, January, 2017);
+    Settings::instance().evaluationDate() = today;
+    QuantLib::ext::shared_ptr<Market> market = QuantLib::ext::make_shared<TestMarket>();
+    Settings::instance().evaluationDate() = market->asofDate();
+    today = market->asofDate();
+
+    Calendar calendar = TARGET();
+    Date qlStartDate = calendar.adjust(today + 2 * Years);
+    Date qlEndDate = calendar.adjust(qlStartDate + 9 * Years);
+    string startDate = ore::data::to_string(qlStartDate);
+    string endDate = ore::data::to_string(qlEndDate);
+
+    vector<string> exerciseDates = {startDate, ore::data::to_string(calendar.adjust(qlStartDate + 3 * Years)),
+                                    ore::data::to_string(calendar.adjust(qlStartDate + 6 * Years))};
+
+    ScheduleData floatSchedule(ScheduleRules(startDate, endDate, "6M", "TARGET", "MF", "MF", "Forward"));
+    ScheduleData fixedSchedule(ScheduleRules(startDate, endDate, "1Y", "TARGET", "MF", "MF", "Forward"));
+
+    // the partial Bermudan: notional 10000 exercisable from the first date, of which 4000 only from the second date on
+    auto legs = [&floatSchedule, &fixedSchedule](Real notional) {
+        LegData fixedLeg(QuantLib::ext::make_shared<FixedLegData>(std::vector<Real>(1, 0.03)), true, "EUR",
+                         fixedSchedule, "30/360", std::vector<Real>(1, notional));
+        LegData floatingLeg(
+            QuantLib::ext::make_shared<FloatingLegData>("EUR-EURIBOR-6M", 2, false, std::vector<Real>(1, 0.0)), false,
+            "EUR", floatSchedule, "A360", std::vector<Real>(1, notional));
+        return vector<LegData>{fixedLeg, floatingLeg};
+    };
+
+    Envelope env("CP1");
+    OptionData optionData("Long", "Call", "Bermudan", true, exerciseDates, "Physical");
+    NotionalBoundSchedules bounds;
+    bounds["EUR"] = NotionalBoundSchedule{{6000.0, 0.0}, {"", exerciseDates[1]}};
+
+    ore::data::Swaption partialBermudan(env, optionData, legs(10000.0), bounds);
+    partialBermudan.setId("PartialBermudan");
+
+    // parse: full toXML -> fromXML round trip, the bounds and their start dates must survive it
+    XMLDocument outDoc;
+    outDoc.appendNode(partialBermudan.toXML(outDoc));
+    XMLDocument inDoc;
+    inDoc.fromXMLString(outDoc.toString());
+    ore::data::Swaption parsedPartialBermudan;
+    parsedPartialBermudan.fromXML(inDoc.getFirstNode(""));
+
+    BOOST_CHECK_EQUAL(parsedPartialBermudan.lowerNotionalBounds().size(), 1);
+    auto parsedBounds = parsedPartialBermudan.lowerNotionalBounds().at("EUR");
+    BOOST_CHECK_EQUAL_COLLECTIONS(parsedBounds.bounds.begin(), parsedBounds.bounds.end(),
+                                  bounds["EUR"].bounds.begin(), bounds["EUR"].bounds.end());
+    BOOST_CHECK_EQUAL_COLLECTIONS(parsedBounds.startDates.begin(), parsedBounds.startDates.end(),
+                                  bounds["EUR"].startDates.begin(), bounds["EUR"].startDates.end());
+
+    // the replicating basket, built as two ordinary Bermudan swaptions
+    ore::data::Swaption replication0(env, optionData, legs(4000.0));
+    replication0.setId("Replication0");
+    OptionData optionDataLate("Long", "Call", "Bermudan", true,
+                              vector<string>(exerciseDates.begin() + 1, exerciseDates.end()), "Physical");
+    ore::data::Swaption replication1(env, optionDataLate, legs(6000.0));
+    replication1.setId("Replication1");
+
+    // build and price
+    QuantLib::ext::shared_ptr<EngineData> engineData = QuantLib::ext::make_shared<EngineData>();
+    engineData->model("Swap") = "DiscountedCashflows";
+    engineData->engine("Swap") = "DiscountingSwapEngine";
+    engineData->model("BermudanSwaption") = "LGM";
+    engineData->modelParameters("BermudanSwaption") = {{"Calibration", "Bootstrap"},
+                                                       {"CalibrationStrategy", "CoterminalATM"},
+                                                       {"Reversion", "0.03"},
+                                                       {"ReversionType", "HullWhite"},
+                                                       {"Volatility", "0.01"},
+                                                       {"VolatilityType", "Hagan"},
+                                                       {"Tolerance", "0.0001"},
+                                                       {"GlobalModel", "false"}};
+    engineData->engine("BermudanSwaption") = "Grid";
+    engineData->engineParameters("BermudanSwaption") = {{"sy", "3.0"}, {"ny", "10"}, {"sx", "3.0"}, {"nx", "10"}};
+    QuantLib::ext::shared_ptr<EngineFactory> engineFactory =
+        QuantLib::ext::make_shared<EngineFactory>(engineData, market);
+
+    NotionalBoundSchedules invalidBounds;
+    invalidBounds["EUR"] = NotionalBoundSchedule{{6000.0}, {startDate}};
+    ore::data::Swaption invalidPartialBermudan(env, optionData, legs(10000.0), invalidBounds);
+    invalidPartialBermudan.setId("InvalidPartialBermudan");
+    XMLDocument invalidOutDoc;
+    invalidOutDoc.appendNode(invalidPartialBermudan.toXML(invalidOutDoc));
+    XMLDocument invalidInDoc;
+    invalidInDoc.fromXMLString(invalidOutDoc.toString());
+    ore::data::Swaption parsedInvalidPartialBermudan;
+    parsedInvalidPartialBermudan.fromXML(invalidInDoc.getFirstNode(""));
+    BOOST_CHECK_THROW(parsedInvalidPartialBermudan.build(engineFactory), QuantLib::Error);
+
+    parsedPartialBermudan.build(engineFactory);
+    replication0.build(engineFactory);
+    replication1.build(engineFactory);
+
+    Real npv = parsedPartialBermudan.instrument()->NPV();
+    Real replicationNpv = replication0.instrument()->NPV() + replication1.instrument()->NPV();
+
+    BOOST_TEST_MESSAGE("Partial Bermudan NPV = " << npv << ", replication NPV = " << replicationNpv);
+
+    BOOST_CHECK_CLOSE(npv, replicationNpv, 0.01);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
 BOOST_AUTO_TEST_SUITE_END()

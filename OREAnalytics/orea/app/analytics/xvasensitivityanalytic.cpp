@@ -20,22 +20,60 @@
 #include <orea/app/analytics/xvaanalytic.hpp>
 #include <orea/app/analytics/xvasensitivityanalytic.hpp>
 #include <orea/app/inputparameters.hpp>
-#include <orea/app/reportwriter.hpp>
+#include <orea/app/reportwriters/xvareportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/engine/parsensitivitycubestream.hpp>
+#include <orea/engine/sensitivitycubestream.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/deltascenariofactory.hpp>
 
 #include <orea/scenario/stressscenariogenerator.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
+#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace analytics {
 
-void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
+void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    const auto& inputPath = inputs->setupVariables().inputPath_;
+    std::string tmp;
+
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "marketConfigFile") && !tmp.empty()) {
+        std::string file = (inputPath / tmp).generic_string();
+        LOG("Loading xva sensitivity scenario sim market parameters from file: " << file);
+        inputs->setXvaSensiSimMarketParamsFromFile(file);
+    } else {
+        WLOG("ScenarioSimMarket parameters for xva sensitivity not loaded");
+    }
+
+    tmp.clear();
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "sensitivityConfigFile") && !tmp.empty()) {
+        std::string file = (inputPath / tmp).generic_string();
+        LOG("Load xva sensitivity scenario data from file: " << file);
+        inputs->setXvaSensiScenarioDataFromFile(file);
+    } else {
+        WLOG("Xva sensitivity scenario data not loaded");
+    }
+
+    bool boolParam;
+    if (inputs->loadParameter<bool>(boolParam, "xvaSensitivity", "parSensitivity", false, ore::data::parseBool))
+        inputs->setXvaSensiParSensi(boolParam);
+
+    if (inputs->loadParameter<bool>(boolParam, "xvaSensitivity", "outputJacobi", false, ore::data::parseBool))
+        inputs->setXvaSensiOutputJacobi(boolParam);
+
+    Real threshold;
+    if (inputs->loadParameter<Real>(threshold, "xvaSensitivity", "outputSensitivityThreshold", false,
+                                    ore::data::parseReal))
+        inputs->setXvaSensiThreshold(threshold);
+
+    tmp.clear();
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "outputPrecision") && !tmp.empty())
+        inputs->setXvaSensiOutputPrecision(ore::data::parseInteger(tmp));
+}
 
 XvaResults::XvaResults(const QuantLib::ext::shared_ptr<InMemoryReport>& xvaReport) {
     QL_REQUIRE(xvaReport != nullptr, "Empty xvaReport, can not extract any values");
@@ -386,7 +424,7 @@ void XvaSensitivityAnalyticImpl::createZeroReports(ZeroSensiResults& xvaZeroSeni
         auto ssNetting = QuantLib::ext::make_shared<SensitivityCubeStream>(nettingCube, inputs_->baseCurrency());
         QuantLib::ext::shared_ptr<ore::data::InMemoryReport> zeroSensiReport =
             QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize());
-        ReportWriter(inputs_->reportNaString())
+        XvaReportWriter(inputs_->reportNaString())
             .writeXvaSensitivityReport(*zeroSensiReport, ssTrade, ssNetting, xvaZeroSeniCubes.tradeNettingSetMap_,
                                        inputs_->xvaSensiThreshold());
         analytic()->addReport(label(), "xva_zero_sensitivity_" + to_string(valueAdjustment), zeroSensiReport);
@@ -458,7 +496,7 @@ void XvaSensitivityAnalyticImpl::createParReports(ParSensiResults& xvaParSensiCu
 
         QuantLib::ext::shared_ptr<ore::data::InMemoryReport> report =
             QuantLib::ext::make_shared<ore::data::InMemoryReport>(inputs_->reportBufferSize());
-        ReportWriter(inputs_->reportNaString())
+        XvaReportWriter(inputs_->reportNaString())
             .writeXvaSensitivityReport(*report, pssTrade, pssNetting, tradeNettingSetMap,
                                        inputs_->xvaSensiThreshold(), inputs_->xvaSensiOutputPrecision());
         analytic()->addReport(label(), "xva_par_sensitivity_" + to_string(valueAdjustment), report);

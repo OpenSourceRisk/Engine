@@ -34,7 +34,7 @@ namespace data {
 using namespace QuantLib;
 using namespace QuantExt;
 
-//! Builder for a Linear Gauss Markov model component
+//! Builder for a HW component
 class HwBuilder : public IrModelBuilder {
 public:
     HwBuilder(

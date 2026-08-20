@@ -90,6 +90,7 @@ BOOST_AUTO_TEST_CASE(testPiecewiseConstructor) {
 
 namespace {
 template <typename T> void check_close(const T& a, const T& b, const double tol) {
+    BOOST_CHECK_EQUAL(a.end() - a.begin(), b.end() - b.begin());
     auto it1 = a.begin();
     auto it2 = b.begin();
     while (it1 != a.end()) {
@@ -124,12 +125,43 @@ BOOST_AUTO_TEST_CASE(testPiecewiseVsConstantParametrization) {
         check_close(pc->sigma_x(t), pw->sigma_x(t), tol);
         check_close(pc->kappa(t), pw->kappa(t), tol);
         check_close(pc->y(t), pw->y(t), tol);
+        check_close(pc->h(t), pw->h(t), tol);
 
         for (auto const& T : checkTimes) {
             if (T < t)
                 continue;
             check_close(pc->g(t, T), pw->g(t, T), tol);
         }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testFunction_g) {
+
+    BOOST_TEST_MESSAGE("testing function g(t) vs sigma_x(t) = g(t)H(t)");
+
+    Handle<YieldTermStructure> ts;
+
+    Array times{1.0, 2.0, 3.0};
+    Array kappa{0.01, 0.25, 0.85};
+    Matrix sigma{{0.0070, 0.0080, 0.0020}, {0.0060, 0.0090, 0.0040}};
+
+    auto pw = ext::make_shared<IrHwPiecewiseParametrization>(USDCurrency(), ts, times,
+                                                             std::vector<Matrix>(times.size() + 1, sigma),
+                                                             std::vector<Array>(times.size() + 1, kappa));
+
+    std::vector<double> checkTimes = {0.0, 0.5, 0.7, 1.0, 1.5, 2.0, 2.2, 2.5, 3.0, 3.5, 4.0, 10.0};
+
+    double tol = 1E-10;
+
+    for (auto const& t : checkTimes) {
+
+        auto h =  pw->h(t);
+        Matrix Hinv(sigma.columns(), sigma.columns());
+        for (Size i = 0; i < sigma.columns(); ++i) {
+            Hinv(i, i) = 1.0 / h[i];
+        }
+
+        check_close(pw->sigma_x(t) * Hinv, pw->HwParametrization<YieldTermStructure>::g(t), tol);
     }
 }
 
