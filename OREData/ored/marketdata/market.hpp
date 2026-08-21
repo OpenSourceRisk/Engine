@@ -48,6 +48,7 @@
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <qle/termstructures/scenario.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/locks.hpp>
@@ -62,6 +63,12 @@ enum class YieldCurveType {
     Yield = 1,    // Chosen to match MarketObject::YieldCurve
     EquityDividend = 2
 };
+
+//! Map a yield curve type to a risk factor key type
+QuantExt::RiskFactorKey::KeyType yieldCurveRiskFactor(YieldCurveType yct);
+
+//! Map a risk factor key type to a yield curve type
+YieldCurveType riskFactorYieldCurve(QuantExt::RiskFactorKey::KeyType rfkt);
 
 enum class MarketObject {
     DiscountCurve = 0,
