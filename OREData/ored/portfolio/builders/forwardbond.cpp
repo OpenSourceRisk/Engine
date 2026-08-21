@@ -67,7 +67,12 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
     curves.discountCurve_ = discountCurveName.empty()
                                ? market_->discountCurve(ccy.code(), configuration(MarketContext::pricing))
                                : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
-
+    // if forward bond is non-deliverable adjust discount curve as per settlement currency
+    if (!settlementCcy.empty() && settlementCcy != ccy) {
+        curves.discountCurve_ =
+            market_->discountCurve(settlementCcy.code(), configuration(MarketContext::pricing));
+        DLOG("Non-Deliverable Forward Bond quotes in " << ccy.code() << " but settling in " << settlementCcy.code())
+    }
     try {
         curves.conversionFactor_ = market_->conversionFactor(securityId, configuration(MarketContext::pricing));
         DLOG("Security ID " << id << " using market conversion factor of " << curves.conversionFactor_->value());
@@ -100,14 +105,6 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
              << securityId << ", falling back on the recovery rate for credit curve Id " << creditCurveId);
         if (!creditCurveId.empty())
             curves.recovery_ = market_->recoveryRate(creditCurveId, configuration(MarketContext::pricing));
-    }
-
-    // Add cross-currency curves if settlement currency is not base currency
-    if (!settlementCcy.empty() && settlementCcy != ccy) {
-        curves.settlementDiscountCurve_ = market_->discountCurve(
-            settlementCcy.code(), configuration(MarketContext::pricing));
-        DLOG("Non-Deliverable Forward Bond quotes in " << ccy.code() << " but settling in " << settlementCcy.code())
-
     }
     return curves;
 };

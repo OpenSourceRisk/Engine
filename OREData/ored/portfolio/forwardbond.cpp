@@ -156,18 +156,18 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Handle<FxIndex> fxIndex;
 
     bool isNonDeliverable = !settlementCurrency.empty() && currency != settlementCurrency;
-    QL_REQUIRE(!isNonDeliverable || settlement_ != "Physical",
+    QL_REQUIRE(!isNonDeliverable || !isPhysicallySettled,
                "ForwardBond: Non-deliverable forwards must be cash settled");
     if (isNonDeliverable) {
         isPhysicallySettled = false;
         QL_REQUIRE(!fxIndex_.empty(), "ForwardBond Non-deliverable must have an FX index specified");
         fxIndex = Handle<FxIndex>(buildFxIndex(fxIndex_, currency.code(), settlementCurrency.code(), engineFactory->market(),
                                engineFactory->configuration(MarketContext::pricing)));
-        Date fixingDate = fxIndex->fixingDate(fwdSettlementDate);
-        QL_REQUIRE(fixingDate <= fwdSettlementDate,
+        Date fixingDate = fxIndex->fixingDate(fwdMaturityDate);
+        QL_REQUIRE(fixingDate <= fwdMaturityDate,
                    "The FX fixing date " << fixingDate << " should be before or on bond forward settlement date "
-                                     << fwdSettlementDate);
-        requiredFixings_.addFixingDate(fixingDate, fxIndex_, fwdSettlementDate);
+                                         << fwdMaturityDate);
+        requiredFixings_.addFixingDate(fixingDate, fxIndex_, fwdMaturityDate);
     }
     QL_REQUIRE((amount == Null<Real>() && lockRate != Null<Real>()) ||
                    (amount != Null<Real>() && lockRate == Null<Real>()),

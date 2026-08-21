@@ -76,9 +76,6 @@ protected:
         Handle<DefaultProbabilityTermStructure> dpts_;
         Handle<Quote> recovery_;
 
-        // Handle cross-currency settlement
-        Handle<YieldTermStructure> settlementDiscountCurve_;
-
     };
 
     FwdBondEngineBuilder::Curves getCurves(const string& id, const Currency& ccy, const string& bondspreadId,
@@ -104,7 +101,7 @@ protected:
                                 incomeCurveId, dirty, cf, settlementCcy);
 
         return QuantLib::ext::make_shared<QuantExt::DiscountingForwardBondEngine>(curves.discountCurve_, curves.dpts_,
-                                                                                  curves.conversionFactor_, curves.settlementDiscountCurve_);
+                                                                                  curves.conversionFactor_);
     }
 };
 
