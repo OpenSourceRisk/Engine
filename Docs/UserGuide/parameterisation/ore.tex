@@ -1112,7 +1112,6 @@ a configuration example.
     <Parameter name="tradePnl">N</Parameter>
     <Parameter name="riskFactorBreakdown">N</Parameter>
     <Parameter name="riskClassBreakdown">Y</Parameter>
-    <Parameter name="useSpreadedTermStructures">N</Parameter>
     <Parameter name="outputFile">var.csv</Parameter>
   </Analytic>
 </Analytics>
@@ -1156,10 +1155,6 @@ The parameters have the following interpretation:
   separately for each risk-class / risk-type combination (Interest Rate, FX, Inflation, Equity, Credit,
   Commodity) in addition to the aggregate portfolio row. Set to {\tt N} to compute only the aggregate
   {\tt [All, All]} row, which significantly reduces runtime when the per-class breakdown is not required.
-\item {\tt useSpreadedTermStructures} [Optional, default {\tt N}]: if {\tt Y}, the simulation market used
-  for the historical P\&L generation is built from spreaded term structures over the t0 market, so that the
-  historical scenario moves are applied as spreads. This aligns the full-revaluation and sensitivity-based
-  P\&L with the t0 pricing; see {\tt UseSpreadedTermStructures} in the sensitivity configuration for details.
 \item {\tt portfolioFilter} [Optional]: only trades whose {\tt portfolioId} matches this filter are processed;
   the entire portfolio is used if omitted.
 \item {\tt outputFile}: output file name for the main VaR report.
