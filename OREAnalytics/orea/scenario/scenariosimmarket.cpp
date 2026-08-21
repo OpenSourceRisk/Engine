@@ -293,39 +293,6 @@ QuantLib::ext::shared_ptr<QuantExt::PriceTermStructure> makeInterpolatedPriceCur
         QL_FAIL("makeInterpolatedPriceCurve: interpolation '" << interpolation << "' not recognised.");
 }
 
-QuantLib::ext::shared_ptr<QuantExt::PriceTermStructure> makeInterpolatedPriceCurve(
-    const std::vector<QuantLib::Natural>& continuationIndices,
-    QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator> expiryCalculator,
-    const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes, const QuantLib::DayCounter& dayCounter,
-    const QuantLib::Currency& currency, const std::string& interpolation) {
-    if (interpolation == "Linear")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LinearFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "Cubic")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::CubicFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "BackwardFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::BackwardFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "ForwardFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::ForwardFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "LinearFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LinearFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "CubicFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::CubicFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "LogLinear")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantLib::LogLinear>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else if (interpolation == "LogLinearFlat")
-        return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<QuantExt::LogLinearFlat>>(
-            continuationIndices, expiryCalculator, quotes, dayCounter, currency);
-    else
-        QL_FAIL("makeInterpolatedPriceCurve: interpolation '" << interpolation << "' not recognised.");
-}
-
 } // namespace
 
 namespace ore {
