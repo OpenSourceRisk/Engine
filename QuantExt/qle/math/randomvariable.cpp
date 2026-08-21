@@ -16,10 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <qle/math/randomvariable.hpp>
-#include <qle/math/randomvariablelsmbasissystem.hpp>
-#include <qle/math/randomvariable_regressioncache.hpp>
 #include <qle/math/gpuqrsolve.hpp>
+#include <qle/math/randomvariable.hpp>
+#include <qle/math/randomvariable_regressioncache.hpp>
+#include <qle/math/randomvariablelsmbasissystem.hpp>
 
 #include <ql/experimental/math/moorepenroseinverse.hpp>
 #include <ql/math/comparison.hpp>
@@ -786,11 +786,10 @@ RandomVariable round(RandomVariable x, const RandomVariable& y) {
     x.checkTimeConsistencyAndUpdate(y.time());
     if (!y.deterministic_)
         x.expand();
-    if (x.deterministic()){
+    if (x.deterministic()) {
         QuantLib::Rounding rnd(y.constantData_, QuantLib::Rounding::Closest, 5);
         x.constantData_ = rnd(x.constantData_);
-    }
-    else {
+    } else {
         resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             QuantLib::Rounding rnd(y.constantData_, QuantLib::Rounding::Closest, 5);
@@ -1267,10 +1266,10 @@ std::vector<const RandomVariable*> vec2vecptr(const std::vector<RandomVariable>&
 }
 
 namespace {
-Matrix getA(const RandomVariable& r,
+Matrix getA(const Size m,
             const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
             const std::vector<const RandomVariable*>& regressor, const Filter& filter) {
-    Matrix A(r.size(), basisFn.size());
+    Matrix A(m, basisFn.size());
     for (Size j = 0; j < basisFn.size(); ++j) {
         RandomVariable a = basisFn[j](regressor);
         if (filter.initialised()) {
@@ -1291,12 +1290,14 @@ Array regressionCoefficients(
     const Filter& filter, const RandomVariableRegressionMethod regressionMethod, const std::string& debugLabel,
     RandomVariableRegressionCache* cache) {
 
+    auto time = nanosecondsClock();
+
     for (auto const reg : regressor) {
         QL_REQUIRE(reg->size() == r.size(),
                    "regressor size (" << reg->size() << ") must match regressand size (" << r.size() << ")");
     }
 
-    QL_REQUIRE(filter.size() == 0 || filter.size() == r.size(),
+    QL_REQUIRE(!filter.initialised() || filter.size() == r.size(),
                "filter size (" << filter.size() << ") must match regressand size (" << r.size() << ")");
 
     QL_REQUIRE(r.size() >= basisFn.size(), "regressionCoefficients(): sample size ("
@@ -1305,51 +1306,103 @@ Array regressionCoefficients(
 
     resumeCalcStats();
 
-    ext::shared_ptr<Matrix> qr_q, qr_r;
-    ext::shared_ptr<std::vector<Size>> qr_lipvt;
-    ext::shared_ptr<SVD> svd;
-
-    RandomVariableRegressionCache::Key cacheKey;
-
     Array res;
-    Array b = static_cast<Array>(r);
 
     if (filter.initialised()) {
         r = applyFilter(r, filter);
     }
+    Array b = static_cast<Array>(r);
 
-    if (gpuQrSolveApplicable(r.size())) {
+    if (regressionMethod == RandomVariableRegressionMethod::QR && gpuQrSolveApplicable(r.size())) {
 
-        // gpu path
+        // method is qr and we can apply gpu
 
-        res = gpuQrSolve(getA(r,basisFn,regressor,filter), b);
+        res = gpuQrSolve(getA(r.size(), basisFn, regressor, filter), b);
 
     } else {
 
-        // non-gpu path
+        // non-gpu path, check whether we have cached data
 
-        if (cache)
+        RandomVariableRegressionCache::Key cacheKey;
+        RandomVariableRegressionCache::Data cachedData;
+
+        if (cache) {
             cacheKey = RandomVariableRegressionCache::Key(regressor, basisFn, filter, regressionMethod);
-
-        if (!cache || !cache->hasMatrixDecomposition(cacheKey)) {
-
-            Matrix A = getA(r,basisFn,regressor,filter);
-
-            if (regressionMethod == RandomVariableRegressionMethod::SVD) {
-                svd = ext::make_shared<SVD>(A);
-            } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
-                qr_q = ext::make_shared<Matrix>();
-                qr_r = ext::make_shared<Matrix>();
-                qr_lipvt = ext::make_shared<std::vector<Size>>();
-                *qr_lipvt = qrDecomposition(A, *qr_q, *qr_r);
-            }
-            if (cache)
-                cache->addMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
-        } else {
-            cache->getMatrixDecomposition(cacheKey, qr_q, qr_r, qr_lipvt, svd);
+            if (cache->has(cacheKey))
+                cachedData = cache->get(cacheKey);
         }
 
-        if (regressionMethod == RandomVariableRegressionMethod::SVD) {
+        if (regressionMethod == RandomVariableRegressionMethod::NORMAL) {
+
+            ext::shared_ptr<Matrix> ATA, q, R;
+            ext::shared_ptr<std::vector<QuantLib::Size>> lipvt;
+
+            Matrix A = getA(r.size(), basisFn, regressor, filter);
+
+            if (std::holds_alternative<std::monostate>(cachedData)) {
+                ATA = ext::make_shared<Matrix>(basisFn.size(), basisFn.size());
+                for (Size i = 0; i < ATA->rows(); ++i) {
+                    for (Size j = 0; j <= i; ++j) {
+                        Real tmp = 0.0;
+                        for (Size k = 0; k < r.size(); ++k) {
+                            tmp += A(k, i) * A(k, j);
+                        }
+                        ATA->operator()(i, j) = tmp;
+                        if (j < i)
+                            ATA->operator()(j, i) = tmp;
+                    }
+                }
+                q = ext::make_shared<Matrix>();
+                R = ext::make_shared<Matrix>();
+                lipvt = ext::make_shared<std::vector<Size>>();
+                *lipvt = qrDecomposition(*ATA, *q, *R);
+                if (cache)
+                    cache->add(cacheKey, RandomVariableRegressionCache::DataNormal{ATA, q, R, lipvt});
+            } else {
+                std::tie(ATA, q, R, lipvt) = std::get<RandomVariableRegressionCache::DataNormal>(cachedData);
+            }
+
+            Array c(ATA->rows());
+            for (Size i = 0; i < c.size(); ++i) {
+                Real tmp = 0.0;
+                for (Size k = 0; k < b.size(); ++k) {
+                    tmp += A(k, i) * b[k];
+                }
+                c[i] = tmp;
+            }
+
+            res = qrSolve(*lipvt, *q, *R, c);
+
+        } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
+
+            ext::shared_ptr<Matrix> q, R;
+            ext::shared_ptr<std::vector<QuantLib::Size>> lipvt;
+
+            if (std::holds_alternative<std::monostate>(cachedData)) {
+                q = ext::make_shared<Matrix>();
+                R = ext::make_shared<Matrix>();
+                lipvt = ext::make_shared<std::vector<Size>>();
+                *lipvt = qrDecomposition(getA(r.size(), basisFn, regressor, filter), *q, *R);
+                if (cache)
+                    cache->add(cacheKey, RandomVariableRegressionCache::DataQR{q, R, lipvt});
+            } else {
+                std::tie(q, R, lipvt) = std::get<RandomVariableRegressionCache::DataQR>(cachedData);
+            }
+
+            res = qrSolve(*lipvt, *q, *R, b);
+
+        } else if (regressionMethod == RandomVariableRegressionMethod::SVD) {
+
+            ext::shared_ptr<QuantLib::SVD> svd;
+
+            if (std::holds_alternative<std::monostate>(cachedData)) {
+                svd = ext::make_shared<SVD>(getA(r.size(), basisFn, regressor, filter));
+                if (cache)
+                    cache->add(cacheKey, RandomVariableRegressionCache::DataSVD{svd});
+            } else {
+                svd = std::get<RandomVariableRegressionCache::DataSVD>(cachedData);
+            }
+
             const Matrix& V = svd->V();
             const Matrix& U = svd->U();
             const Array& w = svd->singularValues();
@@ -1363,12 +1416,11 @@ Array regressionCoefficients(
                     }
                 }
             }
-        } else if (regressionMethod == RandomVariableRegressionMethod::QR) {
-            res = qrSolve(*qr_lipvt, *qr_q, *qr_r, b);
         } else {
-            QL_FAIL("regressionCoefficients(): unknown regression method, expected SVD or QR");
+            QL_FAIL("regressionCoefficients(): unknown regression method, expected SVD, QR, NORMAL");
         }
-    }
+
+    } // else (non-gpu path)
 
     if (!debugLabel.empty()) {
         RandomVariable y(r.size(), 0.0);

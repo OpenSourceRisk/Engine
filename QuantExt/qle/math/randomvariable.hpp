@@ -333,9 +333,9 @@ RandomVariable conditionalResult(const Filter&, RandomVariable, const RandomVari
 void checkTimeConsistency(const RandomVariable& x, const RandomVariable& y);
 
 // set all entries to 0 where filter = false, leave the others unchanged
-RandomVariable applyFilter(RandomVariable, const Filter&);
+RandomVariable applyFilter(RandomVariable, const Filter&/*, const bool removeZeros = false*/);
 // set all entries to 0 where filter = true, leave the others unchanged
-RandomVariable applyInverseFilter(RandomVariable, const Filter&);
+RandomVariable applyInverseFilter(RandomVariable, const Filter&/*, const bool removeZeros = false*/);
 
 /* Perform a factor reduction: We keep m factors so that "1 - varianceCutoff" of the total variance of the n regressor
    variables is explained by the m factors. The return value is m x n transforming from original coordinates to new
@@ -352,9 +352,9 @@ std::vector<const RandomVariable*> vec2vecptr(const std::vector<RandomVariable>&
 
 // regression cache
 
-
-// compute regression coefficients
-enum class RandomVariableRegressionMethod { QR, SVD };
+/* compute regression coefficients
+   note: method NORMAL is numerically instable and was only added for benchmarking purposes */
+enum class RandomVariableRegressionMethod { QR, SVD, NORMAL };
 Array regressionCoefficients(
     RandomVariable r, std::vector<const RandomVariable*> regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
