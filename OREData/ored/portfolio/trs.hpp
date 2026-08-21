@@ -80,6 +80,9 @@ public:
         XMLNode* toXML(XMLDocument& doc) const override;
         FXConversion parseFXConversion(string fxConv_);
 
+        // Allow for additional FX indices to be added to the FX terms.
+        void addFxTerms(const std::vector<std::string>& fxTerms);
+
     private:
         bool payer_;
         std::string currency_;
@@ -186,7 +189,8 @@ protected:
     AdditionalCashflowData additionalCashflowData_;
     std::string creditRiskCurrency_;
     std::map<std::string, SimmCreditQualifierMapping> creditQualifierMapping_;
-    void populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceDataManager) const;
+    void populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceDataManager,
+        std::vector<std::string>& fxIndices) const;
     void getTradesFromReferenceData(const QuantLib::ext::shared_ptr<PortfolioBasketReferenceDatum>& ptfReferenceDatum) const;
     std::string portfolioId_;
     bool portfolioDeriv_ = false;

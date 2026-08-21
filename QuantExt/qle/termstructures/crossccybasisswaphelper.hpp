@@ -27,6 +27,7 @@
 #include <ql/termstructures/yield/ratehelpers.hpp>
 
 #include <qle/instruments/crossccybasisswap.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 namespace QuantExt {
 
@@ -46,7 +47,7 @@ namespace QuantExt {
     by the flatIsDomestic flag. The settlement date of the spot is
     assumed to be equal to the settlement date of the swap itself.
 
-            \ingroup termstructures
+    \ingroup termstructures
 */
 class CrossCcyBasisSwapHelper : public RelativeDateRateHelper {
 public:
@@ -77,7 +78,8 @@ public:
         const QuantLib::Pillar::Choice pillarChoice = QuantLib::Pillar::LastRelevantDate,
         const QuantLib::Date& customPillarDate = Date(),
         QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
-        QuantLib::ext::optional<bool> flatObservationShift = QuantLib::ext::nullopt);
+        QuantLib::ext::optional<bool> flatObservationShift = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt);
     //! \name RateHelper interface
     //@{
     Real impliedQuote() const override;
@@ -136,6 +138,7 @@ protected:
     QuantLib::ext::optional<bool> flatIsAveraged_;
     QuantLib::ext::optional<bool> flatObservationShift_;
 
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention_;
     Currency flatLegCurrency_;
     Currency spreadLegCurrency_;
     QuantLib::ext::shared_ptr<CrossCcyBasisSwap> swap_;

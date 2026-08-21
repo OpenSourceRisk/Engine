@@ -121,11 +121,13 @@
 #include <ored/model/irlgmdata.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/irmodeldata.hpp>
+#include <ored/model/irqgmodeldata.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/lgmdata.hpp>
 #include <ored/model/localvolmodelbuilder.hpp>
 #include <ored/model/modeldata.hpp>
 #include <ored/model/modelparameter.hpp>
+#include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
@@ -437,6 +439,7 @@
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/credit.hpp>
 #include <ored/utilities/csvfilereader.hpp>
+#include <ored/utilities/csvutils.hpp>
 #include <ored/utilities/currencyhedgedequityindexdecomposition.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/databuilders.hpp>

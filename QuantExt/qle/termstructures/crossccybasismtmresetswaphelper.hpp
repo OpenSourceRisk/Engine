@@ -27,6 +27,7 @@
 #include <ql/termstructures/yield/ratehelpers.hpp>
 
 #include <qle/instruments/crossccybasismtmresetswap.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 namespace QuantExt {
 
@@ -80,7 +81,8 @@ public:
         const QuantLib::Pillar::Choice pillarChoice = QuantLib::Pillar::LastRelevantDate,
         const QuantLib::Date& customPillarDate = Date(),
         QuantLib::ext::optional<bool> foreignObservationShift = QuantLib::ext::nullopt,
-        QuantLib::ext::optional<bool> domesticObservationShift = QuantLib::ext::nullopt);
+        QuantLib::ext::optional<bool> domesticObservationShift = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt);
     //! \name RateHelper interface
     //@{
     Real impliedQuote() const override;
@@ -137,6 +139,7 @@ protected:
     QuantLib::ext::optional<bool> domesticIsAveraged_;
     QuantLib::ext::optional<bool> domesticObservationShift_;
 
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention_;
     Currency foreignCurrency_;
     Currency domesticCurrency_;
     QuantLib::ext::shared_ptr<CrossCcyBasisMtMResetSwap> swap_;

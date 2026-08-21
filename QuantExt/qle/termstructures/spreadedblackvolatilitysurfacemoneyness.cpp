@@ -160,6 +160,9 @@ Real SpreadedBlackVolatilitySurfaceMoneyness::blackVolImpl(Time t, Real strike) 
         Real effStrike2 = strikeFromMoneyness(t, moneynessFromStrike(t, effStrike, true), true, true);
         return std::max(0.0, referenceVol_->blackVol(t, effStrike2)) + volSpreadSurface_(t, m2);
     } else {
+        if (close_enough(t, 0.0)) {
+            return 0;
+        }
         Real effStrike2 = strikeFromMoneyness(t + t0_, moneynessFromStrike(t, effStrike, true), true, true);
         Real effStrike3 = strikeFromMoneyness(t0_, moneynessFromStrike(t0_, effStrike, true), true, true);
         return std::sqrt(std::max(0.0, referenceVol_->blackVariance(t + t0_, effStrike2) -

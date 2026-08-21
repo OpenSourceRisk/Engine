@@ -468,8 +468,12 @@ public:
 
     vector<QuantLib::ext::shared_ptr<Trade>> getTrades() const;
 
+    const std::vector<std::string>& fxTerms() const { return fxTerms_; }
+
 private:
     std::string tradecomponents_;
+    // Optional FX index strings that may be needed by a trade referencing this basket.
+    std::vector<std::string> fxTerms_;
 };
 
 
