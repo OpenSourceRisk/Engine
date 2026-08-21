@@ -42,6 +42,7 @@
 
 #include <boost/timer/timer.hpp>
 
+#include <algorithm>
 #include <future>
 
 using namespace ore::data;
@@ -107,6 +108,50 @@ Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
               const Size timeIndex, const Real t, const Real T, const Size sample) {
     Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
     return model->discountBond(ccyIndex, t, T, state_curr);
+}
+
+void copyToRow(const RandomVariable& source, std::vector<double>& target) {
+    QL_REQUIRE(source.size() == target.size(), "copyToRow(): source and target size mismatch");
+    if (source.deterministic())
+        std::fill(target.begin(), target.end(), source[0]);
+    else
+        std::copy(source.data(), source.data() + source.size(), target.begin());
+}
+
+RandomVariable vectorisedNumeraire(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const Time t,
+                                   const RandomVariable& x) {
+    const auto& parametrization = model->irlgm1f(0);
+    const Real Ht = parametrization->H(t);
+    const Real c1 = std::exp(0.5 * Ht * Ht * parametrization->zeta(t)) /
+                    parametrization->termStructure()->discount(t);
+    const Real c2 = std::exp(Ht);
+    return c1 * pow(RandomVariable(x.size(), c2), x);
+}
+
+RandomVariable vectorisedIndexFixing(
+    const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
+    const QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>& indexCurve,
+    const QuantLib::ext::shared_ptr<IborIndex>& index, const Size ccyIndex, const Date& referenceDate,
+    const Date& fixingDate, const RandomVariable& x) {
+    const Date valueDate = index->valueDate(fixingDate);
+    const Date maturityDate = index->maturityDate(valueDate);
+    const auto& parametrization = model->irlgm1f(ccyIndex);
+    const Time referenceTime = parametrization->termStructure()->timeFromReference(referenceDate);
+    const Time valueTime = referenceTime + indexCurve->dayCounter().yearFraction(referenceDate, valueDate);
+    const Time maturityTime = referenceTime + indexCurve->dayCounter().yearFraction(referenceDate, maturityDate);
+    const Real Ht = parametrization->H(referenceTime);
+    const Real zeta = parametrization->zeta(referenceTime);
+    const Real discountAtTime = index->forwardingTermStructure()->discount(referenceTime);
+    const Real valueH = parametrization->H(valueTime);
+    const Real maturityH = parametrization->H(maturityTime);
+    const RandomVariable valueDiscount =
+        exp(-(valueH - Ht) * x - 0.5 * (valueH * valueH - Ht * Ht) * zeta) *
+        index->forwardingTermStructure()->discount(valueTime) / discountAtTime;
+    const RandomVariable maturityDiscount =
+        exp(-(maturityH - Ht) * x - 0.5 * (maturityH * maturityH - Ht * Ht) * zeta) *
+        index->forwardingTermStructure()->discount(maturityTime) / discountAtTime;
+    return (valueDiscount / maturityDiscount - 1.0) /
+           index->dayCounter().yearFraction(valueDate, maturityDate);
 }
 
 std::vector<QuantExt::RandomVariable>
@@ -266,6 +311,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
     std::vector<string> asdCurrencyCode;
     std::vector<QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>> asdIndexCurve; // Ibor Indices
     std::vector<QuantLib::ext::shared_ptr<Index>> asdIndex;
+    std::vector<QuantLib::ext::shared_ptr<IborIndex>> asdOriginalIndex;
     std::vector<Size> asdIndexIndex;
     std::vector<string> asdIndexName;
     LOG("Collect information for aggregation scenario data...");
@@ -290,6 +336,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
         asdIndexCurve.push_back(QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
             Handle<LGM>(model->lgm(ccyIndex)), tmp->forwardingTermStructure()));
         asdIndex.push_back(tmp->clone(Handle<YieldTermStructure>(asdIndexCurve.back())));
+        asdOriginalIndex.push_back(tmp);
         asdIndexIndex.push_back(ccyIndex);
         asdIndexName.push_back(i);
     }
@@ -298,9 +345,60 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
     LOG("Write ASD...");
 
-    for (Size i = 0; i < nSamples; ++i) {
+    if (QuantLib::ext::dynamic_pointer_cast<InMemoryAggregationScenarioData>(asd) != nullptr) {
+        auto numeraireRawData = asd->rawData(AggregationScenarioDataType::Numeraire, "");
+        std::vector<std::vector<std::vector<double>>*> fxSpotRawData;
+        std::vector<std::vector<std::vector<double>>*> indexRawData;
+        std::vector<std::vector<std::vector<double>>*> creditStateRawData;
+        for (const auto& c : asdCurrencyCode)
+            fxSpotRawData.push_back(asd->rawData(AggregationScenarioDataType::FXSpot, c));
+        for (const auto& i : asdIndexName)
+            indexRawData.push_back(asd->rawData(AggregationScenarioDataType::IndexFixing, i));
+        for (Size j = 0; j < aggDataNumberCreditStates; ++j)
+            creditStateRawData.push_back(
+                asd->rawData(AggregationScenarioDataType::CreditState, std::to_string(j)));
 
-        // write aggregation scenario data, TODO this seems relatively slow, can we speed it up using LgmVectorised
+        Size dateIndex = 0;
+        for (Size k = 1; k < sgd->getGrid()->timeGrid().size(); ++k) {
+            if (!sgd->getGrid()->isValuationDate()[k - 1])
+                continue;
+
+            const Time t = sgd->getGrid()->timeGrid()[k];
+            const Date d = sgd->getGrid()->dates()[k - 1];
+            // Match the scalar LGM calculation order so frozen ASD output remains byte-identical.
+            copyToRow(vectorisedNumeraire(model, t, pathData.paths[k - 1][0]), (*numeraireRawData)[dateIndex]);
+
+            for (Size j = 0; j < asdCurrencyIndex.size(); ++j)
+                (*fxSpotRawData[j])[dateIndex] = pathData.fxBuffer[asdCurrencyIndex[j] - 1][k];
+
+            for (Size j = 0; j < asdIndex.size(); ++j) {
+                auto& target = (*indexRawData[j])[dateIndex];
+                if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(asdIndex[j])) {
+                    auto index = fb->rfrIndex();
+                    for (Size i = 0; i < nSamples; ++i) {
+                        asdIndexCurve[j]->move(d, state(pathData.irStateBuffer, asdIndexIndex[j], k, i));
+                        target[i] = index->fixing(index->fixingCalendar().adjust(d));
+                    }
+                } else {
+                    const Date fixingDate = asdOriginalIndex[j]->fixingCalendar().adjust(d);
+                    const auto& x =
+                        pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::IR, asdIndexIndex[j])];
+                    copyToRow(vectorisedIndexFixing(model, asdIndexCurve[j], asdOriginalIndex[j], asdIndexIndex[j], d,
+                                                    fixingDate, x),
+                              target);
+                }
+            }
+
+            for (Size j = 0; j < aggDataNumberCreditStates; ++j)
+                copyToRow(pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::CrState, j)],
+                          (*creditStateRawData[j])[dateIndex]);
+
+            ++dateIndex;
+        }
+        return;
+    }
+
+    for (Size i = 0; i < nSamples; ++i) {
 
         Size dateIndex = 0;
         for (Size k = 1; k < sgd->getGrid()->timeGrid().size(); ++k) {
