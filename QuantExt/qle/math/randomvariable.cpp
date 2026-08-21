@@ -1164,7 +1164,7 @@ Filter operator>=(const RandomVariable& x, const RandomVariable& y) {
     return result;
 }
 
-RandomVariable applyFilter(RandomVariable x, const Filter& f) {
+RandomVariable applyFilter(RandomVariable x, const Filter& f, const bool compactify) {
     if (!x.initialised())
         return x;
     QL_REQUIRE(!f.initialised() || f.size() == x.size(), "RandomVariable: applyFitler(x,f): filter size ("
@@ -1174,22 +1174,34 @@ RandomVariable applyFilter(RandomVariable x, const Filter& f) {
         return x;
     if (f.deterministic()) {
         if (!f[0])
-            return RandomVariable(x.size(), 0.0, x.time());
+            return RandomVariable(compactify ? 0 : x.size(), 0.0, x.time());
         else
             return x;
     }
-    if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
+
+    if (compactify) {
+        resumeCalcStats();
+        std::vector<double> tmp;
+        for (Size i = 0; i < x.size(); ++i) {
+            if (f[i])
+                tmp.push_back(x[i]);
+        }
+        stopCalcStats(x.size());
+        return RandomVariable(tmp.size(), tmp.empty() ? nullptr : &tmp[0], x.time());
+    } else {
+        if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
+            return x;
+        resumeCalcStats();
+        for (Size i = 0; i < x.size(); ++i) {
+            if (!f[i])
+                x.set(i, 0.0);
+        }
+        stopCalcStats(x.size());
         return x;
-    resumeCalcStats();
-    for (Size i = 0; i < x.size(); ++i) {
-        if (!f[i])
-            x.set(i, 0.0);
     }
-    stopCalcStats(x.size());
-    return x;
 }
 
-RandomVariable applyInverseFilter(RandomVariable x, const Filter& f) {
+RandomVariable applyInverseFilter(RandomVariable x, const Filter& f, const bool compactify) {
     if (!x.initialised())
         return x;
     QL_REQUIRE(!f.initialised() || f.size() == x.size(), "RandomVariable: applyFitler(x,f): filter size ("
@@ -1203,15 +1215,27 @@ RandomVariable applyInverseFilter(RandomVariable x, const Filter& f) {
         else
             return x;
     }
-    if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
+
+    if (compactify) {
+        resumeCalcStats();
+        std::vector<double> tmp;
+        for (Size i = 0; i < x.size(); ++i) {
+            if (!f[i])
+                tmp.push_back(x[i]);
+        }
+        stopCalcStats(x.size());
+        return RandomVariable(tmp.size(), tmp.empty() ? nullptr : &tmp[0], x.time());
+    } else {
+        if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
+            return x;
+        resumeCalcStats();
+        for (Size i = 0; i < x.size(); ++i) {
+            if (f[i])
+                x.set(i, 0.0);
+        }
+        stopCalcStats(x.size());
         return x;
-    resumeCalcStats();
-    for (Size i = 0; i < x.size(); ++i) {
-        if (f[i])
-            x.set(i, 0.0);
     }
-    stopCalcStats(x.size());
-    return x;
 }
 
 Matrix pcaCoordinateTransform(const std::vector<const RandomVariable*>& regressor, const Real varianceCutoff) {
@@ -1273,7 +1297,7 @@ Matrix getA(const Size m,
     for (Size j = 0; j < basisFn.size(); ++j) {
         RandomVariable a = basisFn[j](regressor);
         if (filter.initialised()) {
-            a = applyFilter(a, filter);
+            a = applyFilter(a, filter, true);
         }
         if (a.deterministic())
             std::fill(A.column_begin(j), A.column_end(j), a[0]);
@@ -1307,8 +1331,11 @@ Array regressionCoefficients(
     Array res;
 
     if (filter.initialised()) {
-        r = applyFilter(r, filter);
+        r = applyFilter(r, filter, true);
+        if (r.size() == 0)
+            return Array(basisFn.size(), 0.0);
     }
+
     Array b = static_cast<Array>(r);
 
     if (regressionMethod == RandomVariableRegressionMethod::QR && gpuQrSolveApplicable(r.size())) {

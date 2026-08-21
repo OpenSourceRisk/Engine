@@ -242,8 +242,8 @@ struct RandomVariable {
     friend Filter operator>(const RandomVariable&, const RandomVariable&);
     friend Filter operator>=(const RandomVariable&, const RandomVariable&);
     friend bool close_enough_all(const RandomVariable&, const RandomVariable&);
-    friend RandomVariable applyFilter(RandomVariable, const Filter&);
-    friend RandomVariable applyInverseFilter(RandomVariable, const Filter&);
+    friend RandomVariable applyFilter(RandomVariable, const Filter&, const bool compactify);
+    friend RandomVariable applyInverseFilter(RandomVariable, const Filter&, const bool compactify);
     friend RandomVariable conditionalResult(const Filter&, RandomVariable, const RandomVariable&);
     friend RandomVariable indicatorEq(RandomVariable, const RandomVariable&, const Real trueVal, const Real falseVal);
     friend RandomVariable indicatorGt(RandomVariable, const RandomVariable&, const Real trueVal, const Real falseVal,
@@ -333,9 +333,9 @@ RandomVariable conditionalResult(const Filter&, RandomVariable, const RandomVari
 void checkTimeConsistency(const RandomVariable& x, const RandomVariable& y);
 
 // set all entries to 0 where filter = false, leave the others unchanged
-RandomVariable applyFilter(RandomVariable, const Filter&/*, const bool removeZeros = false*/);
+RandomVariable applyFilter(RandomVariable, const Filter&, const bool compactify = false);
 // set all entries to 0 where filter = true, leave the others unchanged
-RandomVariable applyInverseFilter(RandomVariable, const Filter&/*, const bool removeZeros = false*/);
+RandomVariable applyInverseFilter(RandomVariable, const Filter&, const bool compactify = false);
 
 /* Perform a factor reduction: We keep m factors so that "1 - varianceCutoff" of the total variance of the n regressor
    variables is explained by the m factors. The return value is m x n transforming from original coordinates to new
