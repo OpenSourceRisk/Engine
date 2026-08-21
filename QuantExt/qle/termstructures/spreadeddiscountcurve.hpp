@@ -40,7 +40,7 @@ using namespace QuantLib;
   date in the reference curve. */
 class SpreadedDiscountCurve final : public YieldTermStructure, public LazyObject {
 public:
-    enum class Interpolation { logLinear, linearZero };
+    enum class Interpolation { logLinear, linearZero, logCubic };
     enum class Extrapolation { flatFwd, flatZero };
     //! times should be consistent with reference ts day counter
     SpreadedDiscountCurve(const Handle<YieldTermStructure>& referenceCurve, const std::vector<Time>& times,
@@ -60,7 +60,6 @@ public:
 private:
     void performCalculations() const override;
     DiscountFactor discountImpl(Time t) const override;
-    void updateBasesOffsets() const;
     Real getDiscount(Time t, bool includeSpread) const;
 
     Handle<YieldTermStructure> referenceCurve_;
@@ -75,8 +74,6 @@ private:
 
     std::vector<Handle<YieldTermStructure>> bases_;
     std::vector<double> multiplier_;
-    mutable Date basesReferenceDate_;
-    mutable std::vector<std::vector<Real>> basesOffset_;
 };
 
 } // namespace QuantExt

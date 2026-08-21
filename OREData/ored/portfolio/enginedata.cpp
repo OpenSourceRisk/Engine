@@ -126,6 +126,17 @@ bool EngineData::hasProduct(const std::string& productName) const {
            (model_.find(productName) != model_.end());
 }
 
+bool EngineData::hasModelParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasModelParams(productName)) ||
+           (modelParams_.find(productName) != modelParams_.end());
+}
+
+bool EngineData::hasEngineParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasEngineParams(productName)) ||
+           (engineParams_.find(productName) != engineParams_.end());
+}
+
+
 vector<string> EngineData::products() const {
     vector<string> res;
     for (auto it : model_)
@@ -137,6 +148,23 @@ vector<string> EngineData::products() const {
         }
     }
     return res;
+}
+
+void EngineData::setModelParameters(const std::string& productName,
+    const std::map<std::string, std::string>& params) {
+    // overrides are read first, so we should set here if it exists
+    if (engineDataOverride_)
+        engineDataOverride_->setModelParameters(productName, params);
+    else
+        modelParams_[productName] = params;
+}
+
+void EngineData::setEngineParameters(const std::string& productName, const std::map<std::string, std::string>& params) {
+    // overrides are read first, so we should set here if it exists
+    if (engineDataOverride_)
+        engineDataOverride_->setEngineParameters(productName, params);
+    else
+        engineParams_[productName] = params;
 }
 
 bool operator==(const EngineData& lhs, const EngineData& rhs) {

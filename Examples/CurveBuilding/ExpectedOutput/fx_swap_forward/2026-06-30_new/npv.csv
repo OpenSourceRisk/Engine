@@ -1,0 +1,2 @@
+#TradeId,TradeType,Maturity,MaturityTime,NPV,NpvCurrency,NPV(Base),BaseCurrency,Notional,NotionalCurrency,Notional(Base),NettingSet,CounterParty
+EUR_CAD_FX_FWD,FxForward,2026-08-04,0.095890,51.442260,CAD,31.726739,EUR,1621200.00,CAD,999866.45,NS,CP

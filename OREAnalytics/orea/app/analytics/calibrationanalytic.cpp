@@ -20,7 +20,7 @@
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/inputparameters.hpp>
 #include <orea/app/hwhistoricalcalibrationdataloader.hpp>
-#include <orea/app/reportwriter.hpp>
+#include <orea/app/reportwriters/xvareportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
@@ -32,6 +32,7 @@
 
 #include <qle/models/cirppconstantfellerparametrization.hpp>
 #include <qle/models/cirppconstantparametrization.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 
 using namespace ore::data;
@@ -439,10 +440,10 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         // Update Cross Asset Model Data: CR CIR++
         for (Size i = 0; i < data->crCirConfigs().size(); ++i) {
             ext::shared_ptr<CrCirData> crData = data->crCirConfigs()[i];
-            Size crComponentIndex = model_->crName(crData->name());
+            Size crComponentIndex = model_->crName(crData->qualifier());
             ext::shared_ptr<Parametrization> para = model_->cr(crComponentIndex);
             if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0
                 // kappa:
@@ -455,7 +456,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 crData->startValue() = crPara->parameterValues(3).front();
                 crData->calibrationType() = ore::data::CalibrationType::None;
             } else if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantWithFellerParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0 (as above)
                 // kappa:
@@ -472,7 +473,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 StructuredAnalyticsWarningMessage(
                     "CalibrationAnalytic", "Parametrization not processed.",
                     "Matching parametrization not found for CR CIR++ config, model data not changed: name=" +
-                        crData->name())
+                        crData->qualifier())
                     .log();
             }
         }
@@ -512,7 +513,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                     Size principalComponent = hwHistoricalModelData_->principalComponents().find(ccy)->second;
 
                     CSVFileReport report((outputDir / (stem + "_" + ccy + extension)).string());
-                    ReportWriter().writePcaReport(ccy, eigenValue, eigenVector, principalComponent, report);
+                    XvaReportWriter().writePcaReport(ccy, eigenValue, eigenVector, principalComponent, report);
                 }
                 LOG("PCA Results Reports written");
             }
@@ -531,7 +532,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                     Matrix kappa = hwHistoricalModelData_->kappa().find(ccy)->second;
 
                     CSVFileReport report((outputDir / (stem + "_" + ccy + extension)).string());
-                    ReportWriter().writeMeanReversionReport(v, kappa, report);
+                    XvaReportWriter().writeMeanReversionReport(v, kappa, report);
                 }
                 LOG("Mean Reversion Results Report written");
 

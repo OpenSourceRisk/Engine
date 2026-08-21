@@ -18,6 +18,9 @@
 
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/portfolio/trade.hpp>
+#include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/premiumdata.hpp>
+#include <ored/portfolio/tradefactory.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -194,6 +197,11 @@ void Trade::reset() {
     
 const std::map<std::string, QuantLib::ext::any>& Trade::additionalData() const { return additionalData_; }
 
+std::string Trade::maturityMessage(const QuantLib::Date& asof) const {
+    std::string maturityType = maturityType_.empty() ? "" : maturityType_;
+    return "Trade is Matured. " + maturityType + " [" + ore::data::to_string(maturity_) + "]" + " is On or Before Valuation Date.";
+}
+
 void Trade::setLegBasedAdditionalData(const Size i, Size resultLegId) const {
     if (legs_.size() < i + 1)
         return;
@@ -235,29 +243,6 @@ void Trade::setLegBasedAdditionalData(const Size i, Size resultLegId) const {
                 if (auto frc = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(flow)) {
                     additionalData_["index[" + legID + "]"] = frc->index()->name();
                     additionalData_["spread[" + legID + "]"] = frc->spread();
-                }
-
-                if (auto eqc = QuantLib::ext::dynamic_pointer_cast<QuantExt::EquityCoupon>(flow)) {
-                    auto arc = eqc->pricer()->additionalResultCache();
-                    additionalData_["currentPeriodStartPrice[" + legID + "]"] = arc.currentPeriodStartPrice;
-                    additionalData_["endEquityFixing[" + legID + "]"] = arc.endFixing;
-                    if (arc.startFixing != Null<Real>())
-                        additionalData_["startEquityFixing[" + legID + "]"] = arc.startFixing;
-                    if (arc.dividendFactor != Null<Real>())
-                        additionalData_["dividendFactor[" + legID + "]"] = arc.dividendFactor;
-                    if (arc.startFixingTotal != Null<Real>())
-                        additionalData_["startEquityFixingTotal[" + legID + "]"] =
-                            arc.startFixingTotal;
-                    if (arc.endFixingTotal != Null<Real>())
-                        additionalData_["endEquityFixingTotal[" + legID + "]"] = arc.endFixingTotal;
-                    if (arc.currentPeriodStartFxFixing != Null<Real>())
-                        additionalData_["currentPeriodStartFxFixing[" + legID + "]"] = arc.currentPeriodStartFxFixing;
-                    if (arc.currentPeriodEndFxFixing != Null<Real>())
-                        additionalData_["currentPeriodEndFxFixing[" + legID + "]"] = arc.currentPeriodEndFxFixing;
-                    if (arc.pastDividends != Null<Real>())
-                        additionalData_["pastDividends[" + legID + "]"] = arc.pastDividends;
-                    if (arc.forecastDividends != Null<Real>())
-                        additionalData_["forecastDividends[" + legID + "]"] = arc.forecastDividends;
                 }
 
                 if (auto cpic = QuantLib::ext::dynamic_pointer_cast<QuantExt::CPICoupon>(flow)) {

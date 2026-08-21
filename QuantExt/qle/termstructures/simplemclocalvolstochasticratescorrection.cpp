@@ -31,7 +31,7 @@ using namespace QuantLib;
 
 namespace {
 inline Array getProjectedArray(const Array& source, Size start, Size length) {
-    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal errors: source size "
+    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal error: source size "
                                                     << source.size() << ", start" << start << ", length " << length);
     return Array(std::next(source.begin(), start), std::next(source.begin(), start + length));
 }

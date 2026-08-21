@@ -24,6 +24,7 @@
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parsensitivityinstrumentbuilder.hpp>
 #include <orea/engine/valuationengine.hpp>
+#include <orea/scenario/scenariosimmarketparameters.hpp>
 #include <orea/scenario/sensitivityscenariodata.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/marketdata/inflationcurve.hpp>
@@ -663,6 +664,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
             Size n_strikes = data.shiftStrikes.size();
             Size n_expiries = data.shiftExpiries.size();
             bool singleCurve = data.parInstrumentSingleCurve;
+            QL_REQUIRE(
+                data.parInstruments.size() >= n_strikes,
+                "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par instruments for index "
+                    << indexName << " expected at least " << n_strikes << " entries, got "
+                    << data.parInstruments.size());
             for (Size j = 0; j < n_strikes; ++j) {
                 Real strike = data.shiftStrikes[j];
                 pair<string, Size> key(indexName, j);
@@ -672,11 +678,10 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     if (!dryRun && !relevantRiskFactors.empty() &&
                         relevantRiskFactors.find(key) == relevantRiskFactors.end())
                         continue;
-
                     bool recognised = true;
                     string instType;
                     try {
-                        instType = data.parInstruments[j];
+                        instType = data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
                         QL_REQUIRE(conventionsMap.find(instType) != conventionsMap.end(),
                                    "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for "
@@ -1098,6 +1103,7 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
         QuantLib::ext::dynamic_pointer_cast<FutureConvention>(convention);
     Handle<YieldTermStructure> indexTs =
         Handle<YieldTermStructure>(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.00, Actual365Fixed()));
+    term.setConvention(futureConvention);
     if (market == nullptr) {
         if (!singleCurve)
             parHelperDependencies.emplace(RiskFactorKey::KeyType::IndexCurve,
@@ -1703,23 +1709,22 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     const QuantLib::ext::shared_ptr<Convention>& convention,
     std::set<ore::analytics::RiskFactorKey>& parHelperDependencies_, const string& marketConfiguration) const {
 
-    QuantLib::ext::shared_ptr<FXConvention> conv = QuantLib::ext::dynamic_pointer_cast<FXConvention>(convention);
-    QL_REQUIRE(conv,
-               "ParSensitivityInstrumentBuilder::makeFxForward(): convention not recognised, expected FXConvention");
-    QL_REQUIRE(baseCcy == conv->sourceCurrency().code() || baseCcy == conv->targetCurrency().code(),
-               "ParSensitivityInstrumentBuilder::makeFxForward(): base currency "
-                   << baseCcy << " not covered by convention " << conv->id()
-                   << ". Consider using OtherCurrency in par sensi config.");
-    QL_REQUIRE(ccy == conv->sourceCurrency().code() || ccy == conv->targetCurrency().code(),
-               "ParSensitivityInstrumentBuilder::makeFxForward(): currency " << ccy << " not covered by convention "
-                                                                             << conv->id());
+    auto conv = ext::dynamic_pointer_cast<FXConvention>(convention);
+    const string& sourceCode = conv->sourceCurrency().code();
+    const string& targetCode = conv->targetCurrency().code();
+    QL_REQUIRE(conv, "ParSensitivityInstrumentBuilder::makeFxForward(): expected FXConvention");
+    QL_REQUIRE(baseCcy == sourceCode || baseCcy == targetCode, "ParSensitivityInstrumentBuilder::makeFxForward(): "
+        "base currency " << baseCcy << " not covered by convention " << conv->id() <<
+        ". Consider using OtherCurrency in par sensi config.");
+    QL_REQUIRE(ccy == sourceCode || ccy == targetCode, "ParSensitivityInstrumentBuilder::makeFxForward(): currency "
+        << ccy << " not covered by convention " << conv->id());
 
-    string domCcy = baseCcy == conv->targetCurrency().code() ? baseCcy : ccy;
-    string forCcy = baseCcy == conv->targetCurrency().code() ? ccy : baseCcy;
+    string domCcy = baseCcy == targetCode ? baseCcy : ccy;
+    string forCcy = baseCcy == targetCode ? ccy : baseCcy;
 
     Date today = Settings::instance().evaluationDate();
-    Date spot = conv->advanceCalendar().advance(today, conv->spotDays() * Days);
-    Date maturity = conv->advanceCalendar().advance(spot, term);
+    Date spot = spotDate(*conv, today);
+    Date maturity = conv->advanceCalendar().advance(spot, term, conv->convention(), conv->endOfMonth());
     Real baseNotional = 1.0;
     Handle<Quote> fxSpot = market != nullptr ? market->fxRate(forCcy + domCcy, marketConfiguration)
                                              : Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));

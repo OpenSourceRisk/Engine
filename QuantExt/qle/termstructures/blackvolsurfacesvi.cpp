@@ -35,10 +35,11 @@ BlackVolatilitySurfaceSvi::BlackVolatilitySurfaceSvi(
     const std::vector<std::vector<QuantLib::Option::Type>>& optionTypes,
     const std::map<std::pair<Real, Real>, std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
         modelParameters,
-    Size maxCalibrationAttempts, Real exitEarlyErrorThreshold, Real maxAcceptableError)
+    Size maxCalibrationAttempts, Real exitEarlyErrorThreshold, Real maxAcceptableError,
+    ext::optional<FxSettlementConvention> fxSettlementConvention)
     : BlackVolatilityTermStructure(referenceDate, calendar, Following, dayCounter), spot_(spot),
       spotDays_(spotDays), spotCalendar_(spotCalendar), domesticTS_(domesticTS), foreignTS_(foreignTS),
-      dates_(dates) {
+      dates_(dates), fxSettlementConvention_(std::move(fxSettlementConvention)) {
 
     QL_REQUIRE(dates.size() == strikes.size(),
                "BlackVolatilitySurfaceSvi: dates size (" << dates.size() << ") != strikes size (" << strikes.size()

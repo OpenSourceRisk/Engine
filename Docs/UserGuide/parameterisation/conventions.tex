@@ -155,11 +155,11 @@ future quotes, for example futures on Euribor 3M or SOFR 3M underlyings. The str
     \item \texttt{IMMEUR}: Expiry is two EUREX business days before the 3rd Wednesday of the expiry month. Used for
       EUR-EURIBOR-3M futures.
     \end{itemize}
-  \item For an overnight index future `IMM' means that the end date of the future is set to the 3rd Wednesday of the
-    expiry month and the start date is set to the 3rd Wednesday of the expiry month minus the future tenor. The setting
-    `IMM' applies to SOFR-3M futures for example. `FirstDayOfMonth' on the other hand means that the end date of the
-    future is set to the first day in the month following the future's expiry month and the start date is set to the
-    first day of the month lying $n$ months before the end date's month where $n$ is the number of months of the
+  \item For an overnight index future `IMM' means that the start date of the future is set to the 3rd Wednesday of the
+    contract month and the end date is set to the 3rd Wednesday of the contract month plus the future tenor. The setting
+    `IMM' applies to SOFR-3M futures for example. `FirstDayOfMonth' on the other hand means that the start date of the
+    future is set to the first day in the contract month and the end date is set to the
+    first day of the month lying $n$ months after the start date's month where $n$ is the number of months of the
     future's underlying tenor. The setting `FirstDayOfMonth' applies to SOFR-1M futures for example. For `FirstDayOfMonth'
     the start and end date are adjusted to the next business day w.r.t. roll convention `following' and the overnight
     index calendar - or if given the calendar given in the field `Calendar'. This tenor is
@@ -626,6 +626,168 @@ defaults to \emph{True}.
 \item EOM [Optional]: A flag indicating whether the end of month roll convention is to be used for FX forward quotes. If not provided, it defaults to \emph{False}.
 \item Convention [Optional]: The business day convention used when advancing dates. If not provided, it defaults to \emph{Following}.
 \end{itemize}
+
+The \lstinline!FX! convention described above can be considered a legacy approach to specifying FX conventions.
+The new approach updates the \lstinline!FX! structure in Listing \ref{lst:fx_conventions} to align more closely with 
+the EBS value date calendar rules described in the document 
+\href{https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf}{EBS Value Date Calendar}.
+This allows for more accurate spot date calculations around holidays and also for more accurate ON and TN date 
+generation.
+In this updated approach, the same fields as listed above are used except for \lstinline!SpotDays! and 
+\lstinline!AdvanceCalendar!. They are not used and should not be provided.
+Instead, an additional \lstinline!SettlementData! node, given below in Listing \ref{lst:fx_conventions_new_eur_cad},
+is provided.
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>EUR-CAD-FX</Id>
+          <SourceCurrency>EUR</SourceCurrency>
+          <TargetCurrency>CAD</TargetCurrency>
+          <PointsFactor>10000</PointsFactor>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>TARGET,CA,US-FED</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>EUR</Currency>
+                <Lag>2</Lag>
+                <Calendar>TARGET</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+              <SettlementRule>
+                <Currency>CAD</Currency>
+                <Lag>1</Lag>
+                <Calendar>CA</Calendar>
+                <!-- Defaults to true but specify explicitly here. -->
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{New FX conventions EUR/CAD}
+    \label{lst:fx_conventions_new_eur_cad}
+\end{listing}
+
+The meanings of the various elements in this \lstinline!SettlementData! node are as follows:
+\begin{itemize}
+    \item \lstinline!SettlementCalendar!:
+    A date must be a business date on this calendar to be a valid settlement date for the currency pair.
+    For any currency pair, it is generally the relevant settlement calendar for each currency 
+    and the USD settlement calendar if USD is not one of the currencies in the pair.
+    
+    \item SettlementRules:
+    This node can be omitted for the degenerate case. In other words, for a given reference date, the spot date 
+    is the next available good business date on the \lstinline!SettlementCalendar!.
+    In practice, this node has either one or two \lstinline!SettlementRule! nodes for the currencies in the pair.
+    To be explicit, one can always provide two nodes, i.e., one for each currency in the pair.
+    The \lstinline!SettlementRule! node fields are described in the bullet points below.
+    
+    \item \lstinline!Currency!:
+    The currency for which you are providing the settlement rule.
+    
+    \item \lstinline!Lag!:
+    The settlement lag for the given currency. Most pairs use a settlement lag of 2 days but the following pairs 
+    , taken from the EBS document, have a settlement lag of 1: CNH/RUB, EUR/RUB, GBP/RUZ, JPY/RUB, USD/CAD, 
+    USD/CTZ, USD/KZT, USD/PHP (NDF only), USD/RUB, USD/TRY. So for these pairs, both \lstinline!SettlementRule! 
+    nodes would have their \lstinline!Lag! set to \lstinline!1!.
+    
+    \item \lstinline!Calendar!:
+    The settlement calendar used for the currency.
+    
+    \item \lstinline!DelaysIfIntervening! [Optional]:
+    This flag indicates if a holiday occurs on the \lstinline!Calendar! for the given \lstinline!Currency! in the 
+    days between the trade date, i.e.\ reference date, and the value date, i.e.\ spot date, whether or not it 
+    delays the value date. In most cases, a USD holiday intervening the trade and value date does not delay the 
+    value date. So, in general, for a currency pair involving USD there is no need to provide the 
+    \lstinline!SettlementRule! for USD since providing it with \lstinline!DelaysIfIntervening! set to 
+    \lstinline!false! has no impact on the spot date calculation. However, USD/MXN and South American currencies 
+    are an exception in that USD holidays between trade date and value date do postpone the value date.
+    So, in these cases, one needs to provide the USD \lstinline!SettlementRule! with \lstinline!DelaysIfIntervening! 
+    set to \lstinline!true! or not provided as it defaults to \lstinline!true!.
+    The USD/MXN example is provided in Listing \ref{lst:fx_conventions_new_usd_mxn}.
+    
+\end{itemize}
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>USD-MXN-FX</Id>
+          <SourceCurrency>USD</SourceCurrency>
+          <TargetCurrency>MXN</TargetCurrency>
+          <PointsFactor>1</PointsFactor>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>US-FED,MXN</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>MXN</Currency>
+                <Lag>2</Lag>
+                <Calendar>MXN</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+              <SettlementRule>
+                <Currency>USD</Currency>
+                <Lag>2</Lag>
+                <Calendar>USD</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{New FX conventions USD/MXN}
+    \label{lst:fx_conventions_new_usd_mxn}
+\end{listing}
+
+These FX conventions are also used when creating FX indices.
+FX indices are used to convey the concept of a published FX fixing rate on a publication or fixing date.
+In the legacy FX conventions, the \lstinline!AdvanceCalendar! and \lstinline!SpotDays! were used to determine the 
+spot date from a given publication reference date.
+The \lstinline!AdvanceCalendar! also served as the publication date calendar, i.e., for the given FX ``index'', 
+FX rates are only available on dates that are good business days on the \lstinline!AdvanceCalendar!.
+This meant that the calendar used for spot generation must be the same as the publication calendar.
+In the new FX conventions, the \lstinline!SettlementData! node contains the details used to determine the spot date 
+from a given publication reference date.
+The \lstinline!AdvanceCalendar! retains its meaning as the FX ``index'' publication calendar, if given.
+If not provided, the FX ``index'' publication calendar is set equal to the \lstinline!SettlementCalendar! from the 
+\lstinline!SettlementData! node.
+An example of this setup for the Bank of England published USD/JPY rate is given in 
+Listing \ref{lst:fx_conventions_boe_usd_jpy}.
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>FX-BOE-USD-JPY</Id>
+          <SourceCurrency>USD</SourceCurrency>
+          <TargetCurrency>JPY</TargetCurrency>
+          <PointsFactor>100</PointsFactor>
+          <!-- United Kingdom calendar for publication dates -->
+          <AdvanceCalendar>UK</AdvanceCalendar>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>JP,US-FED</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>JPY</Currency>
+                <Lag>2</Lag>
+                <Calendar>JPY</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{BOE FX USD/JPY published rate}
+    \label{lst:fx_conventions_boe_usd_jpy}
+\end{listing}
 
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 \subsubsection{Cross Currency Basis Swap Conventions}
@@ -1154,6 +1316,7 @@ structure of this node is shown in Listing \ref{lst:commodity_forward_convention
   <PointsFactor>...</PointsFactor>
   <AdvanceCalendar>...</AdvanceCalendar>
   <SpotRelative>...</SpotRelative>
+  <DeliveryLocation>...</DeliveryLocation>
   <BusinessDayConvention>...</BusinessDayConvention>
   <Outright>...</Outright>
 </CommodityForward>
@@ -1169,6 +1332,7 @@ The meanings of the various elements in this node are as follows:
 \item \lstinline!PointsFactor! [Optional]: This is only used if \lstinline!Outright! is \lstinline!false!. Any positive real number is allowed here. When \lstinline!Outright! is \lstinline!false!, the commodity forward quotes are provided as points i.e. a number that should be added to the commodity spot to give the outright commodity forward rate. The \lstinline!PointsFactor! is the number by which the points quote should be divided before adding it to the spot quote to obtain the forward price. If omitted, this takes a default value of 1.
 \item \lstinline!AdvanceCalendar! [Optional]: The business day calendar(s) used for advancing dates for both spot and forwards. The allowable values are given in Table \ref{tab:calendar}. If omitted, it defaults to \lstinline!NullCalendar! i.e. a calendar where all days are considered good business days.
 \item \lstinline!SpotRelative! [Optional]: The allowable values are \lstinline!true! and \lstinline!false!. If \lstinline!true!, the forward tenor is interpreted as being relative to the spot date. If \lstinline!false!, the forward tenor is interpreted as being relative to the valuation date. If omitted, it defaults to \lstinline!True!.
+\item \lstinline!DeliveryLocation! [Optional]: Delivery location or delivery basis identifier for the commodity contract (for example, \lstinline!XCEC!, \lstinline!XLME!, \lstinline!PM!). When provided, this value is used by FRTB commodity delta CRIF generation as \lstinline!Label2!.
 \item \lstinline!BusinessDayConvention! [Optional]: The business day roll convention used to adjust dates when getting from the valuation date to the spot date and the forward maturity date. The allowable values are given in Table \ref{tab:allow_stand_data}. If omitted, it defaults to \lstinline!Following!.
 \item \lstinline!Outright! [Optional]: The allowable values are \lstinline!true! and \lstinline!false!. If \lstinline!true!, the forward quotes are interpreted as outright forward prices. If \lstinline!false!, the forward quotes are interpreted as points i.e. as a number that must be added to the spot price to get the outright forward price. If omitted, it defaults to \lstinline!true!.
 \end{itemize}
@@ -1229,6 +1393,7 @@ A node with name \lstinline!CommodityFuture! is used to store conventions for co
   </AveragingData>
   <HoursPerDay>...</HoursPerDay>
   <SavingsTime>...<SavingsTime>
+  <DeliveryLocation>...</DeliveryLocation>
   <ValidContractMonths>
   	<Month>...</Month>
   </ValidContractMonths>
@@ -1277,6 +1442,7 @@ The meanings of the various elements in this node are as follows:
 \item \lstinline!AveragingData! [Optional]: This node is needed for future contracts that are used in a piecewise commodity curve \lstinline!PriceSegment! and whose underlying is the average of other future prices or spot prices over a given period. An example is the ICE PMI power contract with contract specifications outlined \href{https://www.theice.com/products/6590369/PJM-Western-Hub-Real-Time-Peak-1-MW-Fixed-Price-Future}{here}. It is described in detail below.
 \item \lstinline!HoursPerDay! [Optional]: For power derivatives, quantities are sometimes given as a quantity per hour. To deduce the quantity for the day which is multiplied by that day's future price, one needs to know the number of hours in the day associated with the future price. For example ICE PDQ is the daily PJM Western Hub Real Time Peak future contract. The price each day for this contract is the average of the locational marginal prices (LMPs) for all hours ending 08:00 to 23:00 Eastern Pacific Time. In other words, there are 16 hours in the day that feed in to the average yielding this settlement price. For this contract, \lstinline!HoursPerDay! would be \lstinline!16!. This field is only needed if a trade XML references this commodity contract, has \lstinline!CommodityQuantityFrequency! set to \lstinline!PerHour! and has no \lstinline!HoursPerDay! value set directly in the XML.
 \item \lstinline!SavingsTime! [Optional]: For some derivatives, quantities are given as quantity per calendar day and hour. The monthly quantity is then scaled by the number of calendar days times hours per day (see above) plus or minus a daylight savings correction. To compute the daylight savings correction a convention is needed that describes the dates on which dates one hour is gained resp. lost. Currently supported conventions are US, Null. Default is US if no convention is given.
+\item \lstinline!DeliveryLocation! [Optional]: Delivery location or delivery basis identifier for the commodity contract. When provided, this value is used by FRTB commodity delta CRIF generation as \lstinline!Label2! for commodity sensitivities. This can have a small impact on FRTB commodity capital via the commodity basis correlation term when two records have different delivery locations.
 \item \lstinline!ValidContractMonths! [Optional]: For some commodities the contract frequency is almost monthly but for some calendar months there are no contracts listed. For example Corn Futures are only listed for the expiry months March, May, July, September and December. For those contracts the \emph{ContractFrequency} need to be set to \emph{Monthly} and the valid months have to be added to this node. This node is ignored for all other frequencies and if its omitted all calendar months are valid.
 \end{itemize}
 

@@ -120,6 +120,8 @@ public:
     //! Parse from XML string
     std::string toXMLString() const;
     std::string toXMLStringUnformatted() const;
+
+    bool operator==(const XMLSerializable& rhs) const = default;
 };
 
 //! XML Utilities Class

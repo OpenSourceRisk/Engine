@@ -1,0 +1,50 @@
+<TodaysMarket>
+  <Configuration id="inccy">
+    <YieldCurvesId>inccy</YieldCurvesId>
+    <DiscountingCurvesId>inccy</DiscountingCurvesId>
+    <IndexForwardingCurvesId>inccy</IndexForwardingCurvesId>
+  </Configuration>
+  <Configuration id="default">
+    <YieldCurvesId>default</YieldCurvesId>
+    <DiscountingCurvesId>default</DiscountingCurvesId>
+    <IndexForwardingCurvesId>default</IndexForwardingCurvesId>
+    <SwapIndexCurvesId>default</SwapIndexCurvesId>
+    <ZeroInflationIndexCurvesId>default</ZeroInflationIndexCurvesId>
+    <YYInflationIndexCurvesId>default</YYInflationIndexCurvesId>
+    <FxSpotsId>default</FxSpotsId>
+    <FxVolatilitiesId>default</FxVolatilitiesId>
+    <SwaptionVolatilitiesId>default</SwaptionVolatilitiesId>
+    <YieldVolatilitiesId>default</YieldVolatilitiesId>
+    <CapFloorVolatilitiesId>default</CapFloorVolatilitiesId>
+    <CDSVolatilitiesId>default</CDSVolatilitiesId>
+    <DefaultCurvesId>default</DefaultCurvesId>
+    <YYInflationCapFloorVolatilitiesId>default</YYInflationCapFloorVolatilitiesId>
+    <ZeroInflationCapFloorVolatilitiesId>default</ZeroInflationCapFloorVolatilitiesId>
+    <EquityCurvesId>default</EquityCurvesId>
+    <EquityVolatilitiesId>default</EquityVolatilitiesId>
+    <SecuritiesId>default</SecuritiesId>
+    <BaseCorrelationsId>default</BaseCorrelationsId>
+    <CommodityCurvesId>default</CommodityCurvesId>
+    <CommodityVolatilitiesId>default</CommodityVolatilitiesId>
+    <CorrelationsId>default</CorrelationsId>
+    <BondFutureVolatilitiesId>default</BondFutureVolatilitiesId>
+    <IntradayPowerPriceCurvesId>default</IntradayPowerPriceCurvesId>
+  </Configuration>
+  <YieldCurves id="default">
+    <YieldCurve name="CAD-IN-EUR">Yield/CAD/CAD-IN-EUR</YieldCurve>
+  </YieldCurves>
+  <DiscountingCurves id="default">
+    <DiscountingCurve currency="CAD">Yield/CAD/CAD-IN-EUR</DiscountingCurve>
+    <DiscountingCurve currency="EUR">Yield/EUR/EUR-ESTER</DiscountingCurve>
+  </DiscountingCurves>
+  <DiscountingCurves id="inccy">
+    <DiscountingCurve currency="EUR">Yield/EUR/EUR-ESTER</DiscountingCurve>
+  </DiscountingCurves>
+  <IndexForwardingCurves id="default">
+    <Index name="EUR-ESTER">Yield/EUR/EUR-ESTER</Index>
+  </IndexForwardingCurves>
+  <FxSpots id="default">
+    <FxSpot pair="EURCAD">FX/EUR/CAD</FxSpot>
+  </FxSpots>
+</TodaysMarket>
+
