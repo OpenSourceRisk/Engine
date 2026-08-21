@@ -37,16 +37,6 @@ RandomVariable LgmVectorised::numeraire(const Time t, const RandomVariable& x,
            (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
-RandomVariable LgmVectorised::numeraireScalarCompatible(
-    const Time t, const RandomVariable& x, const Handle<YieldTermStructure>& discountCurve) const {
-    QL_REQUIRE(t >= 0.0, "t (" << t << ") >= 0 required in LGMVectorised::numeraireScalarCompatible");
-    const Real Ht = p_->H(t);
-    const Real c1 = std::exp(0.5 * Ht * Ht * p_->zeta(t)) /
-                    (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
-    const Real c2 = std::exp(Ht);
-    return c1 * pow(RandomVariable(x.size(), c2), x);
-}
-
 RandomVariable LgmVectorised::discountBond(const Time t, const Time T, const RandomVariable& x,
                                            const Handle<YieldTermStructure>& discountCurve) const {
     if (QuantLib::close_enough(t, T))
@@ -189,37 +179,6 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
     } else {
         QL_FAIL("LgmVectorised::fixing(): index ('" << index->name() << "') must be ibor or swap index");
     }
-}
-
-RandomVariable LgmVectorised::iborFixingScalarCompatible(const QuantLib::ext::shared_ptr<IborIndex>& index,
-                                                          const Date& fixingDate, const Date& referenceDate,
-                                                          const RandomVariable& x) const {
-    if (fixingDate <= Settings::instance().evaluationDate())
-        return RandomVariable(x.size(), index->fixing(fixingDate));
-
-    const Date valueDate = index->valueDate(fixingDate);
-    const Date maturityDate = index->maturityDate(valueDate);
-    const Time referenceTime = p_->termStructure()->timeFromReference(referenceDate);
-    const Time valueTime =
-        referenceTime + p_->termStructure()->dayCounter().yearFraction(referenceDate, valueDate);
-    const Time maturityTime =
-        referenceTime + p_->termStructure()->dayCounter().yearFraction(referenceDate, maturityDate);
-    const Handle<YieldTermStructure>& curve = index->forwardingTermStructure();
-    QL_REQUIRE(!curve.empty(),
-               "LgmVectorised::iborFixingScalarCompatible(): null term structure set to " << index->name());
-
-    const Real Ht = p_->H(referenceTime);
-    const Real zeta = p_->zeta(referenceTime);
-    const Real discountAtTime = curve->discount(referenceTime);
-    const Real valueH = p_->H(valueTime);
-    const Real maturityH = p_->H(maturityTime);
-    const RandomVariable valueDiscount =
-        exp(-(valueH - Ht) * x - 0.5 * (valueH * valueH - Ht * Ht) * zeta) * curve->discount(valueTime) /
-        discountAtTime;
-    const RandomVariable maturityDiscount =
-        exp(-(maturityH - Ht) * x - 0.5 * (maturityH * maturityH - Ht * Ht) * zeta) *
-        curve->discount(maturityTime) / discountAtTime;
-    return (valueDiscount / maturityDiscount - 1.0) / index->dayCounter().yearFraction(valueDate, maturityDate);
 }
 
 RandomVariable LgmVectorised::compoundedOnRate(const QuantLib::ext::shared_ptr<OvernightIndex>& index,

@@ -45,10 +45,6 @@ public:
     RandomVariable numeraire(const Time t, const RandomVariable& x,
                              const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
-    RandomVariable numeraireScalarCompatible(
-        const Time t, const RandomVariable& x,
-        const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
-
     RandomVariable discountBond(const Time t, const Time T, const RandomVariable& x,
                                 const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
@@ -62,10 +58,6 @@ public:
     /* Handles IborIndex and SwapIndex. Requires observation time t <= fixingDate */
     RandomVariable fixing(const QuantLib::ext::shared_ptr<InterestRateIndex>& index, const Date& fixingDate, const Time t,
                           const RandomVariable& x) const;
-
-    RandomVariable iborFixingScalarCompatible(const QuantLib::ext::shared_ptr<IborIndex>& index,
-                                              const Date& fixingDate, const Date& referenceDate,
-                                              const RandomVariable& x) const;
 
     /* Exact if no cap/floors are present and t <= first value date.
        Approximations are applied for t > first value date or when cap / floors are present. */
