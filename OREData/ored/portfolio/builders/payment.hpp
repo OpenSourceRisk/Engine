@@ -52,7 +52,9 @@ protected:
         auto yts = discountCurve.empty()
                        ? market_->discountCurve(payCcy.code(), configuration(MarketContext::pricing))
                        : indexOrYieldCurve(market_, discountCurve, configuration(MarketContext::pricing));
-        auto fx = market_->fxRate(payCcy.code() + baseCcy.code(), configuration(MarketContext::pricing));
+        Handle<Quote> fx;
+        if (payCcy != baseCcy)
+            fx = market_->fxRate(payCcy.code() + baseCcy.code(), configuration(MarketContext::pricing));
         auto [p, c] = getSettlementLag();
         return QuantLib::ext::make_shared<QuantExt::PaymentDiscountingEngine>(yts, fx, ext::nullopt, p,
                                                                               std::monostate(), c);
