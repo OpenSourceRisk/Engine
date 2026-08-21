@@ -47,7 +47,7 @@ public:
                Discount curve for the cash flow
         \param spotFX
                The market spot rate quote for multiplicative conversion into the NPV currency, can be empty
-        \param includeSettlementDateFlows, settlementDate
+        \param includeSettlementDateFlows, settlementDate, settlementCalendar
                If includeSettlementDateFlows is true (false), cashflows
                on the settlementDate are (not) included in the NPV.
                If not given the settlement date is set to the
