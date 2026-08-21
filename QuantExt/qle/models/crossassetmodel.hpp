@@ -380,15 +380,6 @@ public:
                                           const Constraint& constraint = Constraint(),
                                           const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! calibrate cyclic seasonal factors: one option per bucket (month, quarter),
-     cyclicSeasonalityBuckets[i] is the bucket index for helper[i], e.g 2 for an option expiring in march */
-    void calibrateComSchwartz1fCyclicSeasonalityIterative(const AssetType& assetType, const Size aIdx,
-                                          const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                          const std::vector<Size>& cyclicSeasonalityBuckets,
-                                          OptimizationMethod& method, const EndCriteria& endCriteria,
-                                          const Constraint& constraint = Constraint(),
-                                          const std::vector<Real>& weights = std::vector<Real>());
-
     /*! calibrate com parameters globally to a set of com options */
     void calibrateComSchwartz1fGlobal(const AssetType& assetType, const Size adx,
                             const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
