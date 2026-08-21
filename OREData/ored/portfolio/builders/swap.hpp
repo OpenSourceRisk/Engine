@@ -77,7 +77,8 @@ protected:
             yts = Handle<YieldTermStructure>(QuantLib::ext::make_shared<ZeroSpreadedTermStructure>(
                 yts, market_->securitySpread(securitySpread, configuration(MarketContext::pricing))));
 
-        return QuantLib::ext::make_shared<QuantLib::DiscountingSwapEngine>(yts);
+        auto [p, c] = getSettlementLag();
+        return QuantLib::ext::make_shared<QuantLib::DiscountingSwapEngine>(yts, ext::nullopt, p, std::monostate(), c);
     }
 };
 
@@ -145,8 +146,9 @@ protected:
             fxQuotes.push_back(market_->fxRate(pair, config));
         }
 
-        return QuantLib::ext::make_shared<QuantExt::DiscountingCurrencySwapEngine>(discountCurves, fxQuotes, ccys,
-                                                                                   base);
+        auto [p, c] = getSettlementLag();
+        return QuantLib::ext::make_shared<QuantExt::DiscountingCurrencySwapEngine>(discountCurves, fxQuotes, ccys, base,
+                                                                                   ext::nullopt, p, std::monostate(), c);
     }
 };
 
