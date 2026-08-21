@@ -595,11 +595,7 @@ public:
         parameters_.set("pnl", "mporDate", d);
         parameters_.set("var", "mporDate", d);
     }
-    void setUseSpreadedTermStructures(bool b) {
-        useSpreadedTermStructures_ = b;
-        parameters_.set("historicalSimulationVar", "useSpreadedTermStructures", b);
-        parameters_.set("simmBacktest", "useSpreadedTermStructures", b);
-    }
+    void setUseSpreadedTermStructures(bool b) { useSpreadedTermStructures_ = b; }
     void setMporCalendar(const std::string& s); 
     void setMporForward(bool b) { mporForward_ = b; }
     void setMarketDataLoaderOutput(const std::string& s) { setupVariables_.marketDataLoaderOutput_ = s; }
@@ -1361,6 +1357,7 @@ protected:
     bool deriveCounterpartyDefaultCurves_ = false;
     std::string additionalMarketDataInput_;
     std::string fxDeltaMethodOverride_ = "";
+    bool useSpreadedTermStructures_ = false;
 
     /**************
      * NPV analytic
@@ -1401,7 +1398,6 @@ protected:
      **********************/
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> scenarioSimMarketParams_;
     std::string scenarioOutputFile_;
-    bool useSpreadedTermStructures_ = false;
 
     /*****************
      * STRESS analytic

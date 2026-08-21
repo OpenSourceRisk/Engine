@@ -90,7 +90,8 @@ void HistoricalSimulationVarVariables::loadVariablesImpl(const QuantLib::ext::sh
     inputs->loadParameter<bool>(riskClassBreakdown_, "historicalSimulationVar", "riskClassBreakdown", false, parseBool);
     inputs->loadParameter<bool>(includeTheta_, "historicalSimulationVar", "includeTheta", false, parseBool);
     inputs->loadParameter<bool>(includePeriodCashflow_, "historicalSimulationVar", "includePeriodCashflow", false, parseBool);
-    inputs->loadParameter<bool>(useSpreadedTermStructures_, "historicalSimulationVar", "useSpreadedTermStructures", false, parseBool);
+    // useSpreadedTermStructures is driven by the useSimulationSpreadedTermStructures configuration setting
+    useSpreadedTermStructures_ = inputs->useSpreadedTermStructures();
     sensitivityStream_ = inputs->loadSensitivityStream("historicalSimulationVar", "sensitivityInputFile");
 
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensiScenarioData;
