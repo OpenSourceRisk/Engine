@@ -71,12 +71,18 @@ public:
                           EndCriteria endCriteria = EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8),
                           Constraint constraint = Constraint(),
                           BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
-                          bool driftFreeState = false)
+                          bool driftFreeState = false,
+                          bool cyclicExtrapolation = false,
+                          Size cyclePillars = 0,
+                          Real cycleLength = 1.0,
+                          std::vector<Real> cycleInitialValues = std::vector<Real>())
         : name_(name), ccy_(currency), calibrationType_(calibrationType),
           calibrateSigma_(calibrateSigma), sigmaType_(ParamType::Constant), sigmaValue_(sigma),
           calibrateKappa_(calibrateKappa),kappaType_(ParamType::Constant), kappaValue_(kappa),
-          calibrateSeasonality_(calibrateSeasonality), seasonalityType_(seasonalityType), 
+          calibrateSeasonality_(calibrateSeasonality), seasonalityType_(seasonalityType),
           seasonalityTimes_(seasonalityTimes), seasonalityValues_(seasonalityValues),
+          cyclicExtrapolation_(cyclicExtrapolation), cyclePillars_(cyclePillars),
+          cycleLength_(cycleLength), cycleInitialValues_(cycleInitialValues),
           optionExpiries_(optionExpiries), optionStrikes_(optionStrikes),
           driftFreeState_(driftFreeState), optimizationMethod_(optimizationMethod),
           endCriteria_(endCriteria), constraint_(constraint), calibrationErrorType_(calibrationErrorType) {}

@@ -768,7 +768,10 @@ void CrossAssetModelData::buildComConfigs(
                 QuantLib::ext::make_shared<CommoditySchwartzData>(
                     name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
                     def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
-                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes());
+                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
+                    def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
+                    def->driftFreeState(), def->cyclicExtrapolation(), def->cyclePillars(),
+                    def->cycleLength(), def->cycleInitialValues());
             comConfigs_.push_back(comData);
         }
         LOG("CrossAssetModelData: COM config added for name " << name);
