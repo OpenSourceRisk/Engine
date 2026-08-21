@@ -179,7 +179,7 @@ private:
 
 inline const Array& PiecewiseConstantHelper1::t() const { return t_; }
 
-inline const QuantLib::ext::shared_ptr<Parameter> PiecewiseConstantHelper1::p() const { return y_; }
+inline const QuantLib::ext::shared_ptr<PseudoParameter> PiecewiseConstantHelper1::p() const { return y_; }
 
 inline Real PiecewiseConstantHelper1::direct(const Real x) const { 
     if (withoutTransformation_) 

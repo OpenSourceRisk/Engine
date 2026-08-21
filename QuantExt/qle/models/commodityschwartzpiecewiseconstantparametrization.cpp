@@ -33,39 +33,41 @@ CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseCon
       PiecewiseConstantHelper1(aTimes, aConstraint, false, true),
       sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
       kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)),
-      cycleCurve_(Array(), QuantLib::ext::make_shared<QuantLib::NoConstraint>(), false, true) {
+      extrapolateSeasonality_(false), cycleLength_(0.0),
+      cyclicSeasonalityCurve_(Array(), QuantLib::ext::make_shared<QuantLib::NoConstraint>(), false, true) {
     sigma_->setParam(0, inverse(0, sigma));
     kappa_->setParam(0, inverse(0, kappa));
     initialize(a);
 }
 
-CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
-                                                                   const Handle<QuantExt::PriceTermStructure>& priceCurve,
-                                                                   const Handle<Quote>& fxSpotToday,
-                                                                   const Real sigma, const Real kappa,
-                                                                   const Array& aTimes, const Array& a,
-                                                                   const Array& pillarTimes, const Real cycleLength,
-                                                                   const Array& sInitial,
-                                                                   const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint,
-                                                                   bool driftFreeState)
+CommoditySchwartzPiecewiseConstantParametrization::CommoditySchwartzPiecewiseConstantParametrization(
+    const Currency& currency, const std::string& name, const Handle<QuantExt::PriceTermStructure>& priceCurve,
+    const Handle<Quote>& fxSpotToday, const Real sigma, const Real kappa, const Array& aTimes, const Array& a,
+    const bool extrapolateSeasonality, const Array& seasonalityCyclePillars, const Real cycleLength,
+    const Array& seasonalityCycleInitialValues, const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint,
+    bool driftFreeState)
     : CommoditySchwartzParametrization(currency, name, priceCurve, fxSpotToday, driftFreeState),
       PiecewiseConstantHelper1(aTimes, aConstraint, false, true),
-      sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), 
-      kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)),
-      extrapolate_(true),
-      cycleLength_(cycleLength),
-      cycleCurve_(pillarTimes, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), false, true) {
-    QL_REQUIRE(sInitial.size() > 0, "CommoditySchwartzPiecewiseConstantParametrization: sInitial must not be empty");
-    QL_REQUIRE(sInitial.size() == pillarTimes.size(),
-               "CommoditySchwartzPiecewiseConstantParametrization: pillarTimes size (" << pillarTimes.size()
-               << ") must match sInitial size (" << sInitial.size() << ")");
-    QL_REQUIRE(cycleLength > 0.0, "CommoditySchwartzPiecewiseConstantParametrization: cycleLength must be positive");
+      sigma_(QuantLib::ext::make_shared<PseudoParameter>(1)), kappa_(QuantLib::ext::make_shared<PseudoParameter>(1)),
+      extrapolateSeasonality_(extrapolateSeasonality), cycleLength_(cycleLength),
+      cyclicSeasonalityCurve_(seasonalityCyclePillars, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), false,
+                              true) {
+    QL_REQUIRE(!extrapolateSeasonality || seasonalityCycleInitialValues.size() > 0,
+               "CommoditySchwartzPiecewiseConstantParametrization: seasonalityCycleInitialValues must not be empty");
+    QL_REQUIRE(!extrapolateSeasonality || seasonalityCycleInitialValues.size() == seasonalityCyclePillars.size(),
+               "CommoditySchwartzPiecewiseConstantParametrization: seasonalityCyclePillars size ("
+                   << seasonalityCyclePillars.size() << ") must match sInitial size ("
+                   << seasonalityCycleInitialValues.size() << ")");
+    QL_REQUIRE(!extrapolateSeasonality || cycleLength > 0.0,
+               "CommoditySchwartzPiecewiseConstantParametrization: cycleLength must be positive");
     // builder is responsible for warning if pillarTimes.back() > cycleLength
     sigma_->setParam(0, inverse(0, sigma));
     kappa_->setParam(0, inverse(0, kappa));
-    for (Size k = 0; k < sInitial.size(); ++k)
-        cycleCurve_.p()->setParam(k, sInitial[k]);
     initialize(a);
+    if (extrapolateSeasonality_) {
+        for (Size k = 0; k < seasonalityCycleInitialValues.size(); ++k)
+            cyclicSeasonalityCurve_.p()->setParam(k, seasonalityCycleInitialValues[k]);
+    }
 }
 
 Real CommoditySchwartzPiecewiseConstantParametrization::VtT(Real t, Real T) {

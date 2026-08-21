@@ -66,28 +66,24 @@ namespace QuantExt {
 class CommoditySchwartzPiecewiseConstantParametrization : public CommoditySchwartzParametrization,
                                                           private PiecewiseConstantHelper1 {
 public:
+    
+    CommoditySchwartzPiecewiseConstantParametrization(
+        const Currency& currency, const std::string& name, const Handle<QuantExt::PriceTermStructure>& priceCurve,
+        const Handle<Quote>& fxSpotToday, const Real sigma, const Real kappa, const Array& aTimes, const Array& a,
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint, bool driftFreeState);
+
     /*! The currency refers to the commodity currency, the
-        fx spot is as of today (i.e. the discounted spot) */
+    fx spot is as of today (i.e. the discounted spot) */
     CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
                                      const Handle<QuantExt::PriceTermStructure>& priceCurve,
                                      const Handle<Quote>& fxSpotToday, 
                                      const Real sigma, const Real kappa, const Array& aTimes, const Array& a, 
+                                     const bool extrapolateSeasonality, const Array& seasonalityCyclePillars,
+                                     const Real cycleLength, const Array& seasonalityCycleInitialValues,
                                      const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
                                      bool driftFreeState = false);
 
-    /*! Cyclic seasonality extrapolation ctor.
-        pillarTimes are the first n option expiry times (strictly increasing, span <= cycleLength).
-        sInitial has the same size as pillarTimes. */
-    CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
-                                     const Handle<QuantExt::PriceTermStructure>& priceCurve,
-                                     const Handle<Quote>& fxSpotToday, 
-                                     const Real sigma, const Real kappa, const Array& aTimes, const Array& a,
-                                     const Array& pillarTimes, const Real cycleLength,
-                                     const Array& sInitial,
-                                     const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-                                     bool driftFreeState = false);
-
-    Size numberOfParameters() const override { return extrapolate_ ? 4 : 3; }
+    Size numberOfParameters() const override { return extrapolateSeasonality_ ? 4 : 3; }
 
     //! Reduce t into [0, cycleLength) by modulo.
     Time seasonalPhase(Time t) const;
@@ -117,7 +113,7 @@ protected:
     
     const QuantLib::ext::shared_ptr<PseudoParameter> sigma_;
     const QuantLib::ext::shared_ptr<PseudoParameter> kappa_;
-    bool extrapolate_ = false;
+    bool extrapolateSeasonality_ = false;
     Real cycleLength_ = 1.0;
     PiecewiseConstantHelper1 cyclicSeasonalityCurve_;  // empty and unused when !extrapolate_
 
@@ -164,7 +160,7 @@ inline Time CommoditySchwartzPiecewiseConstantParametrization::seasonalPhase(con
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib::Time t) const {
     Real base = PiecewiseConstantHelper1::y(t);
-    if (!extrapolate_) return base;
+    if (!extrapolateSeasonality_) return base;
     Time tau = seasonalPhase(t);
     // y(0.0) always hits the first bucket (s_0) under LCRL — periodic continuation past t_n
     return base + (tau <= cyclicSeasonalityCurve_.t().back() ? cyclicSeasonalityCurve_.y(tau) : cyclicSeasonalityCurve_.y(0.0));
