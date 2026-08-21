@@ -1290,8 +1290,6 @@ Array regressionCoefficients(
     const Filter& filter, const RandomVariableRegressionMethod regressionMethod, const std::string& debugLabel,
     RandomVariableRegressionCache* cache) {
 
-    auto time = nanosecondsClock();
-
     for (auto const reg : regressor) {
         QL_REQUIRE(reg->size() == r.size(),
                    "regressor size (" << reg->size() << ") must match regressand size (" << r.size() << ")");
