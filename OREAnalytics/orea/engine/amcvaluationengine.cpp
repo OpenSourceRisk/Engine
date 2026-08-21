@@ -38,6 +38,7 @@
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/methods/multipathvariategenerator.hpp>
 #include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/lgmvectorised.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
 
 #include <boost/timer/timer.hpp>
@@ -116,42 +117,6 @@ void copyToRow(const RandomVariable& source, std::vector<double>& target) {
         std::fill(target.begin(), target.end(), source[0]);
     else
         std::copy(source.data(), source.data() + source.size(), target.begin());
-}
-
-RandomVariable vectorisedNumeraire(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const Time t,
-                                   const RandomVariable& x) {
-    const auto& parametrization = model->irlgm1f(0);
-    const Real Ht = parametrization->H(t);
-    const Real c1 = std::exp(0.5 * Ht * Ht * parametrization->zeta(t)) /
-                    parametrization->termStructure()->discount(t);
-    const Real c2 = std::exp(Ht);
-    return c1 * pow(RandomVariable(x.size(), c2), x);
-}
-
-RandomVariable vectorisedIndexFixing(
-    const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
-    const QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>& indexCurve,
-    const QuantLib::ext::shared_ptr<IborIndex>& index, const Size ccyIndex, const Date& referenceDate,
-    const Date& fixingDate, const RandomVariable& x) {
-    const Date valueDate = index->valueDate(fixingDate);
-    const Date maturityDate = index->maturityDate(valueDate);
-    const auto& parametrization = model->irlgm1f(ccyIndex);
-    const Time referenceTime = parametrization->termStructure()->timeFromReference(referenceDate);
-    const Time valueTime = referenceTime + indexCurve->dayCounter().yearFraction(referenceDate, valueDate);
-    const Time maturityTime = referenceTime + indexCurve->dayCounter().yearFraction(referenceDate, maturityDate);
-    const Real Ht = parametrization->H(referenceTime);
-    const Real zeta = parametrization->zeta(referenceTime);
-    const Real discountAtTime = index->forwardingTermStructure()->discount(referenceTime);
-    const Real valueH = parametrization->H(valueTime);
-    const Real maturityH = parametrization->H(maturityTime);
-    const RandomVariable valueDiscount =
-        exp(-(valueH - Ht) * x - 0.5 * (valueH * valueH - Ht * Ht) * zeta) *
-        index->forwardingTermStructure()->discount(valueTime) / discountAtTime;
-    const RandomVariable maturityDiscount =
-        exp(-(maturityH - Ht) * x - 0.5 * (maturityH * maturityH - Ht * Ht) * zeta) *
-        index->forwardingTermStructure()->discount(maturityTime) / discountAtTime;
-    return (valueDiscount / maturityDiscount - 1.0) /
-           index->dayCounter().yearFraction(valueDate, maturityDate);
 }
 
 std::vector<QuantExt::RandomVariable>
@@ -358,6 +323,11 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
             creditStateRawData.push_back(
                 asd->rawData(AggregationScenarioDataType::CreditState, std::to_string(j)));
 
+        LgmVectorised baseLgm(model->irlgm1f(0));
+        std::vector<LgmVectorised> indexLgm;
+        for (const auto ccyIndex : asdIndexIndex)
+            indexLgm.emplace_back(model->irlgm1f(ccyIndex));
+
         Size dateIndex = 0;
         for (Size k = 1; k < sgd->getGrid()->timeGrid().size(); ++k) {
             if (!sgd->getGrid()->isValuationDate()[k - 1])
@@ -365,8 +335,8 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
             const Time t = sgd->getGrid()->timeGrid()[k];
             const Date d = sgd->getGrid()->dates()[k - 1];
-            // Match the scalar LGM calculation order so frozen ASD output remains byte-identical.
-            copyToRow(vectorisedNumeraire(model, t, pathData.paths[k - 1][0]), (*numeraireRawData)[dateIndex]);
+            copyToRow(baseLgm.numeraireScalarCompatible(t, pathData.paths[k - 1][0]),
+                      (*numeraireRawData)[dateIndex]);
 
             for (Size j = 0; j < asdCurrencyIndex.size(); ++j)
                 (*fxSpotRawData[j])[dateIndex] = pathData.fxBuffer[asdCurrencyIndex[j] - 1][k];
@@ -383,8 +353,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
                     const Date fixingDate = asdOriginalIndex[j]->fixingCalendar().adjust(d);
                     const auto& x =
                         pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::IR, asdIndexIndex[j])];
-                    copyToRow(vectorisedIndexFixing(model, asdIndexCurve[j], asdOriginalIndex[j], asdIndexIndex[j], d,
-                                                    fixingDate, x),
+                    copyToRow(indexLgm[j].iborFixingScalarCompatible(asdOriginalIndex[j], fixingDate, d, x),
                               target);
                 }
             }
