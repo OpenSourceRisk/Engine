@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 #include <orea/app/structuredanalyticswarning.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>

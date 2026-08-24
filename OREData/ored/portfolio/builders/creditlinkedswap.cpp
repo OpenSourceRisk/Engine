@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/builders/creditlinkedswap.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <qle/pricingengines/discountingcreditlinkedswapengine.hpp>
 

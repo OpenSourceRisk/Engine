@@ -116,7 +116,7 @@ std::pair<string, QuantLib::Period> WrappedMarket::capFloorVolIndexBase(const st
     return market_->capFloorVolIndexBase(key, configuration);
 }
 
-Handle<QuantExt::YoYOptionletVolatilitySurface> WrappedMarket::yoyCapFloorVol(const string& indexName,
+Handle<QuantLib::YoYOptionletVolatilitySurface> WrappedMarket::yoyCapFloorVol(const string& indexName,
                                                                               const string& configuration) const {
     return market_->yoyCapFloorVol(indexName, configuration);
 }

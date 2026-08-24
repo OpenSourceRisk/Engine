@@ -17,6 +17,8 @@
 */
 
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
 #include <ored/utilities/log.hpp>

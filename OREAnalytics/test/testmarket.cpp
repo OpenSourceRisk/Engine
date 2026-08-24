@@ -17,6 +17,9 @@
 */
 
 #include <boost/make_shared.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <ql/currencies/america.hpp>

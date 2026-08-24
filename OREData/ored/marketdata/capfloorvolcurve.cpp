@@ -18,6 +18,7 @@
 */
 
 #include <ored/marketdata/capfloorvolcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
