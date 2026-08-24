@@ -300,7 +300,6 @@ DayCounter parseDayCounter(const string& s) {
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-
     } else {
         QL_FAIL("DayCounter \"" << s << "\" not recognized");
     }
@@ -318,7 +317,11 @@ QuantExt::ConfigurableCurrency::Type parseCurrencyType(const string& s) {
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-    } else {
+    } else if(it->first.empty()){
+        DLOG("Empty CurrencyType, default to Major");
+        return it->second; //Default is Major
+    } 
+    else {
         QL_FAIL("Currency type \"" << s << "\" not recognised");
     }
 }
