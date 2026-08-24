@@ -1445,7 +1445,7 @@ void SensitivityScenarioGenerator::generateCapFloorVolScenarios(bool up) {
                                            : data.shiftExpiries;
         QL_REQUIRE(expiries.size() == data.shiftExpiries.size(), "mismatch between effective shift expiries ("
                                                                      << expiries.size() << ") and shift tenors ("
-                                                                     << data.shiftExpiries.size());
+                                                                     << data.shiftExpiries.size()<<")");
         vector<Real> shiftExpiryTimes(expiries.size(), 0.0);
         vector<Real> shiftStrikes = data.shiftStrikes;
         // Has an ATM shift been configured?

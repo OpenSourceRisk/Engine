@@ -37,7 +37,7 @@ CrLgmBuilder::CrLgmBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
                            const std::string& configuration)
     : market_(market), configuration_(configuration), data_(data) {
 
-    string name = data->name();
+    string name = data->qualifier();
     LOG("LgmCalibration for name " << name << ", configuration is " << configuration);
 
     modelDefaultCurve_ = RelinkableHandle<DefaultProbabilityTermStructure>(*market_->defaultCurve(name, configuration)->curve());
@@ -54,7 +54,7 @@ CrLgmBuilder::CrLgmBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
 
     // The currency can matter, when building the CAM model later on
 
-    auto currency = data_->currency().empty() ? USDCurrency() : parseCurrency(data_->currency());
+    auto currency = data_->ccy().empty() ? USDCurrency() : parseCurrency(data_->ccy());
 
     parametrization_ =
         QuantLib::ext::make_shared<QuantExt::CrLgm1fConstantParametrization>(currency, modelDefaultCurve_, alpha[0], h[0], name);

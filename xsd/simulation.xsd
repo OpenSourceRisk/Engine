@@ -143,6 +143,7 @@
             <xs:choice>
               <xs:element type="lgm" name="LGM" maxOccurs="unbounded" minOccurs="0"/>
               <xs:element type="hw" name="HWModel" maxOccurs="unbounded" minOccurs="0"/>
+              <xs:element type="qg" name="QGModel" maxOccurs="unbounded" minOccurs="0"/>
             </xs:choice>
           </xs:sequence>
         </xs:complexType>
@@ -414,7 +415,92 @@
   <xs:attribute type="xs:string" name="index"/>
   <xs:attribute type="xs:string" name="key"/>
   </xs:complexType>
-  
+
+  <xs:complexType name="qg">
+  <xs:all>
+    <xs:element type="currencyCode" name="Currency" maxOccurs="1" minOccurs="0"/>
+    <xs:element type="calibrationTypeType" name="CalibrationType"/>
+    <xs:element name="Volatility" minOccurs="0">
+      <xs:complexType>
+        <xs:all>
+          <xs:element type="bool" name="Calibrate"/>
+          <xs:element type="volatilityTypeType" name="VolatilityType" minOccurs="0"/>
+          <xs:element type="paramTypeType" name="ParamType"/>
+          <xs:element type="xs:string" name="TimeGrid"/>
+          <!-- FIXME: comma delimited list -->
+          <xs:element name="InitialValue">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="Sigma" maxOccurs="unbounded">
+                  <xs:complexType>
+                    <xs:sequence>
+                      <xs:element type="xs:string" name="Row" maxOccurs="unbounded" minOccurs="1"/>
+                    </xs:sequence>
+                  </xs:complexType>
+                </xs:element>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+          <!-- FIXME: comma delimited list -->
+        </xs:all>
+      </xs:complexType>
+    </xs:element>
+    <xs:element name="Reversion">
+      <xs:complexType>
+        <xs:all>
+          <xs:element type="bool" name="Calibrate"/>
+          <xs:element type="reversionTypeType" name="ReversionType" minOccurs="0"/>
+          <xs:element type="paramTypeType" name="ParamType"/>
+          <xs:element type="xs:string" name="TimeGrid"/>
+          <xs:element name="InitialValue" maxOccurs="1" minOccurs="1">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element type="xs:string" name="Kappa" maxOccurs="unbounded" minOccurs="1"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+        </xs:all>
+      </xs:complexType>
+    </xs:element>
+    <xs:element name="PCALoadings" minOccurs="0">
+      <xs:complexType>
+        <xs:sequence>
+          <xs:element type="xs:string" name="Loadings" maxOccurs="unbounded" minOccurs="1"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+    <!-- FIXME: comma delimited list -->
+    <xs:element type="volatilityParameter" name="PCASigma0" minOccurs="0"/>
+    <xs:element type="xs:string" name="PCASigmaRatios" minOccurs="0"/>
+    <!-- FIXME: comma delimited list -->
+    <xs:element name="CalibrationSwaptions" maxOccurs="1" minOccurs="0">
+      <xs:complexType>
+        <xs:all>
+          <xs:element type="xs:string" name="Expiries"/>
+          <!-- FIXME: comma delimited list -->
+          <xs:element type="xs:string" name="Terms"/>
+          <!-- FIXME: comma delimited list -->
+          <xs:element type="xs:string" name="Strikes"/>
+          <!-- FIXME: comma delimited list -->
+        </xs:all>
+      </xs:complexType>
+    </xs:element>
+    <xs:element type="reversionParameter" name="Reversion1"/>
+    <xs:element type="volatilityParameter" name="Volatility1"/>
+    <xs:element type="volatilityParameter" name="Eta"/>
+    <xs:element type="volatilityParameter" name="Omega"/>
+    <xs:element type="xs:float" name="TStepSize" minOccurs="0"/>
+    <xs:element type="xs:float" name="OdeEps" minOccurs="0"/>
+    <xs:element type="xs:float" name="OdeH1" minOccurs="0"/>
+    <xs:element type="xs:float" name="OdeHMin" minOccurs="0"/>
+    <xs:element type="xs:integer" name="SwaptionEngineMcSamples" minOccurs="0"/>
+  </xs:all>
+  <xs:attribute type="currencyCodeWithDefault" name="ccy"/>
+  <!-- FIXME: currency not ccy -->
+  <xs:attribute type="xs:string" name="index"/>
+  <xs:attribute type="xs:string" name="key"/>
+  </xs:complexType>
+
   <xs:complexType name="volatilityParameter">
     <xs:all>
       <xs:element type="volatilityTypeType" name="VolatilityType" minOccurs="0"/>
@@ -427,7 +513,7 @@
   
   <xs:complexType name="reversionParameter">
     <xs:all>
-      <xs:element type="reversionTypeType" name="ReversionType"/>
+      <xs:element type="reversionTypeType" name="ReversionType" minOccurs="0"/>
       <xs:element type="bool" name="Calibrate"/>
       <xs:element type="paramTypeType" name="ParamType"/>
       <xs:element type="xs:string" name="TimeGrid" minOccurs="0"/>
