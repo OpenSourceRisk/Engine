@@ -263,7 +263,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& model,
                  const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                  const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGeneratorData>& sgd,
-                 const std::size_t nSamples, QuantLib::ext::shared_ptr<ore::analytics::AggregationScenarioData> asd,
+                 QuantLib::ext::shared_ptr<ore::analytics::AggregationScenarioData> asd,
                  const std::vector<string>& aggDataIndices, const std::vector<string>& aggDataCurrencies,
                  const Size aggDataNumberCreditStates, const PathData& pathData) {
 
@@ -274,7 +274,6 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
     std::vector<Size> asdCurrencyIndex; // FX Spots
     std::vector<string> asdCurrencyCode;
-    std::vector<QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>> asdIndexCurve; // Ibor Indices
     std::vector<QuantLib::ext::shared_ptr<IborIndex>> asdIndex;
     std::vector<LgmVectorised> asdIndexLgm;
     std::vector<Size> asdIndexIndex;
@@ -299,9 +298,9 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
             ALOG("index \"" << i << "\" not found in market, skipping. (" << e.what() << ")");
         }
         Size ccyIndex = model->ccyIndex(tmp->currency());
-        asdIndexCurve.push_back(QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-            Handle<LGM>(model->lgm(ccyIndex)), tmp->forwardingTermStructure()));
-        asdIndex.push_back(tmp->clone(Handle<YieldTermStructure>(asdIndexCurve.back())));
+        auto indexCurve = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
+            Handle<LGM>(model->lgm(ccyIndex)), tmp->forwardingTermStructure());
+        asdIndex.push_back(tmp->clone(Handle<YieldTermStructure>(indexCurve)));
         asdIndexLgm.emplace_back(model->irlgm1f(ccyIndex));
         asdIndexIndex.push_back(ccyIndex);
         asdIndexName.push_back(i);
@@ -336,18 +335,12 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
         for (Size j = 0; j < asdIndex.size(); ++j) {
             auto& target = (*indexRawData[j])[dateIndex];
-            if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(asdIndex[j])) {
-                // proxy fallback ibor index by its rfr index's fixing
-                auto index = fb->rfrIndex();
-                for (Size i = 0; i < nSamples; ++i) {
-                    asdIndexCurve[j]->move(d, state(pathData.irStateBuffer, asdIndexIndex[j], k, i));
-                    target[i] = index->fixing(index->fixingCalendar().adjust(d));
-                }
-            } else {
-                const Date fixingDate = asdIndex[j]->fixingCalendar().adjust(d);
-                const auto& x = pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::IR, asdIndexIndex[j])];
-                copyToRow(asdIndexLgm[j].fixing(asdIndex[j], fixingDate, t, x), target);
-            }
+            auto index = asdIndex[j];
+            if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(index))
+                index = fb->rfrIndex();
+            const Date fixingDate = index->fixingCalendar().adjust(d);
+            const auto& x = pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::IR, asdIndexIndex[j])];
+            copyToRow(asdIndexLgm[j].fixing(index, fixingDate, t, x), target);
         }
 
         for (Size j = 0; j < aggDataNumberCreditStates; ++j)
@@ -847,8 +840,8 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
     try {
         auto pathData =
             getPathData(model_, scenarioGeneratorData_, outputCube->samples(), amcPathDataInput_, amcPathDataOutput_);
-        populateAsd(model_, market_, scenarioGeneratorData_, outputCube->samples(), asd_, aggDataIndices_,
-                    aggDataCurrencies_, aggDataNumberCreditStates_, pathData);
+        populateAsd(model_, market_, scenarioGeneratorData_, asd_, aggDataIndices_, aggDataCurrencies_,
+                    aggDataNumberCreditStates_, pathData);
         // we can use the mt progress indicator here although we are running on a single thread
         runCoreEngine(
             portfolio, model_, market_, scenarioGeneratorData_, outputCube,
@@ -1016,8 +1009,8 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
         auto [market0, model0] = marketModelBuilder(loader_);
         pathData = getPathData(model0, scenarioGeneratorData_, miniCubes_.front()->samples(), amcPathDataInput_,
                                amcPathDataOutput_);
-        populateAsd(model0, market0, scenarioGeneratorData_, miniCubes_.front()->samples(), asd_, aggDataIndices_,
-                    aggDataCurrencies_, aggDataNumberCreditStates_, pathData);
+        populateAsd(model0, market0, scenarioGeneratorData_, asd_, aggDataIndices_, aggDataCurrencies_,
+                    aggDataNumberCreditStates_, pathData);
     }
 
     // run amc simulation on multiple threads
