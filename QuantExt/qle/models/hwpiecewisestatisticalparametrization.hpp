@@ -61,6 +61,8 @@ public:
                                           const std::vector<QuantLib::Array>& loadings,
                                           const std::string& name = std::string());
 
+    const Array& parameterTimes(const Size) const override;
+
 private:
 
     QuantLib::Size sigma0Index(const QuantLib::Size timeIndex) const;
@@ -144,6 +146,14 @@ HwPiecewiseStatisticalParametrization<TS>::HwPiecewiseStatisticalParametrization
 
     for (Size i = 0; i < this->n_; ++i)
         this->kappa_->setParam(kappaTimeIndepIndex(i), kappa[i]);
+}
+
+template <class TS> const Array& HwPiecewiseStatisticalParametrization<TS>::parameterTimes(const Size i) const {
+    static Array empty;
+    if (i == 1)
+        return empty;
+    else
+        return this->times_;
 }
 
 // typedef

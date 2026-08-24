@@ -177,7 +177,7 @@ BaseCorrelationCurve::BaseCorrelationCurve(
             } else if (quoteType == MarketDatum::QuoteType::PRICE) {
                 buildFromUpfronts(asof, config, qData);
             } else {
-                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or TRANCHE_UPFRONT");
+                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or PRICE");
             }
             break;
         } catch (std::exception& e) {

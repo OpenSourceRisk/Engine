@@ -745,6 +745,50 @@ The meanings of the various elements in this \lstinline!SettlementData! node are
     \label{lst:fx_conventions_new_usd_mxn}
 \end{listing}
 
+These FX conventions are also used when creating FX indices.
+FX indices are used to convey the concept of a published FX fixing rate on a publication or fixing date.
+In the legacy FX conventions, the \lstinline!AdvanceCalendar! and \lstinline!SpotDays! were used to determine the 
+spot date from a given publication reference date.
+The \lstinline!AdvanceCalendar! also served as the publication date calendar, i.e., for the given FX ``index'', 
+FX rates are only available on dates that are good business days on the \lstinline!AdvanceCalendar!.
+This meant that the calendar used for spot generation must be the same as the publication calendar.
+In the new FX conventions, the \lstinline!SettlementData! node contains the details used to determine the spot date 
+from a given publication reference date.
+The \lstinline!AdvanceCalendar! retains its meaning as the FX ``index'' publication calendar, if given.
+If not provided, the FX ``index'' publication calendar is set equal to the \lstinline!SettlementCalendar! from the 
+\lstinline!SettlementData! node.
+An example of this setup for the Bank of England published USD/JPY rate is given in 
+Listing \ref{lst:fx_conventions_boe_usd_jpy}.
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>FX-BOE-USD-JPY</Id>
+          <SourceCurrency>USD</SourceCurrency>
+          <TargetCurrency>JPY</TargetCurrency>
+          <PointsFactor>100</PointsFactor>
+          <!-- United Kingdom calendar for publication dates -->
+          <AdvanceCalendar>UK</AdvanceCalendar>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>JP,US-FED</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>JPY</Currency>
+                <Lag>2</Lag>
+                <Calendar>JPY</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{BOE FX USD/JPY published rate}
+    \label{lst:fx_conventions_boe_usd_jpy}
+\end{listing}
+
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 \subsubsection{Cross Currency Basis Swap Conventions}
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
