@@ -166,7 +166,7 @@ void InflationCurveConfig::fromXML(XMLNode* node) {
     string tol = XMLUtils::getChildValue(node, "Tolerance", true);
     tolerance_ = parseReal(tol);
 
-    useLastAvailableFixingAsBaseDate_ = XMLUtils::getChildValueAsBool(node, "UseLastFixingDate", false, false);
+    useLastAvailableFixingAsBaseDate_ = XMLUtils::getChildValueAsBool(node, "UseLastFixingDate", false, true);
     auto useLastFixingNode = XMLUtils::getChildNode(node, "UseLastFixingDate");
     if (!useLastFixingNode) {
         WLOG("UseLastFixingDate not set in InflationCurve config; defaulting to true. "
