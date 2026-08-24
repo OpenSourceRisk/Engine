@@ -126,7 +126,8 @@ void DiscountingForwardBondEngine::calculate() const {
     for (auto& r : cfResults) {
         r.type = "Bond_" + r.type;
         if (r.currency.empty())
-            r.currency = arguments_.settlementCurrency.code();
+            r.currency = arguments_.settlementCurrency.empty() ? arguments_.bondCurrency.code()
+                                                               : arguments_.settlementCurrency.code();
         if (r.amount != Null<Real>())
             r.amount *= arguments_.bondNotional;
         if (r.notional != Null<Real>())
