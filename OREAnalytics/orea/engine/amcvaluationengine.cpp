@@ -298,9 +298,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
             ALOG("index \"" << i << "\" not found in market, skipping. (" << e.what() << ")");
         }
         Size ccyIndex = model->ccyIndex(tmp->currency());
-        auto indexCurve = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-            Handle<LGM>(model->lgm(ccyIndex)), tmp->forwardingTermStructure());
-        asdIndex.push_back(tmp->clone(Handle<YieldTermStructure>(indexCurve)));
+        asdIndex.push_back(tmp);
         asdIndexLgm.emplace_back(model->irlgm1f(ccyIndex));
         asdIndexIndex.push_back(ccyIndex);
         asdIndexName.push_back(i);
