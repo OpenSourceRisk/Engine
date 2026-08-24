@@ -28,6 +28,7 @@
 #include <ql/patterns/singleton.hpp>
 #include <ql/time/date.hpp>
 #include <ql/types.hpp>
+#include <qle/termstructures/scenario.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/locks.hpp>
