@@ -314,14 +314,14 @@ QuantExt::ConfigurableCurrency::Type parseCurrencyType(const string& s) {
         {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
         {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
 
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
+
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-    } else if(it->first.empty()){
-        DLOG("Empty CurrencyType, default to Major");
-        return it->second; //Default is Major
-    } 
-    else {
+    } else {
         QL_FAIL("Currency type \"" << s << "\" not recognised");
     }
 }
