@@ -1363,20 +1363,11 @@ Array regressionCoefficients(
             ext::shared_ptr<std::vector<QuantLib::Size>> lipvt;
 
             Matrix A = getA(r.size(), basisFn, regressor, filter);
+            Matrix AT = transpose(A);
 
             if (std::holds_alternative<std::monostate>(cachedData)) {
                 ATA = ext::make_shared<Matrix>(basisFn.size(), basisFn.size());
-                for (Size i = 0; i < ATA->rows(); ++i) {
-                    for (Size j = 0; j <= i; ++j) {
-                        Real tmp = 0.0;
-                        for (Size k = 0; k < r.size(); ++k) {
-                            tmp += A(k, i) * A(k, j);
-                        }
-                        ATA->operator()(i, j) = tmp;
-                        if (j < i)
-                            ATA->operator()(j, i) = tmp;
-                    }
-                }
+                *ATA = AT * A;
                 q = ext::make_shared<Matrix>();
                 R = ext::make_shared<Matrix>();
                 lipvt = ext::make_shared<std::vector<Size>>();
@@ -1387,14 +1378,7 @@ Array regressionCoefficients(
                 std::tie(ATA, q, R, lipvt) = std::get<RandomVariableRegressionCache::DataNormal>(cachedData);
             }
 
-            Array c(ATA->rows());
-            for (Size i = 0; i < c.size(); ++i) {
-                Real tmp = 0.0;
-                for (Size k = 0; k < b.size(); ++k) {
-                    tmp += A(k, i) * b[k];
-                }
-                c[i] = tmp;
-            }
+            Array c = AT * b;
 
             res = qrSolve(*lipvt, *q, *R, c);
 
