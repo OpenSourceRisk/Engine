@@ -17,6 +17,7 @@
 */
 
 #include <orea/simm/crifmarket.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
 
 #include <ored/marketdata/structuredcurveerror.hpp>
 

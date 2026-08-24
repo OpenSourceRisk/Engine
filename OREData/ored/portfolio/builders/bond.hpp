@@ -24,6 +24,7 @@
 #pragma once
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>

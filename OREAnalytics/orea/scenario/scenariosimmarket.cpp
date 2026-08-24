@@ -17,6 +17,14 @@
 */
 
 #include <orea/engine/observationmode.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
 #include <orea/scenario/deltascenario.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 #include <orea/scenario/scenarioutilities.hpp>

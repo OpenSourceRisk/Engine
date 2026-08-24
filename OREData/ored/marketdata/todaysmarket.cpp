@@ -22,6 +22,8 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
 #include <ored/marketdata/bondfuturevolcurve.hpp>
 #include <ored/marketdata/capfloorvolcurve.hpp>
 #include <ored/marketdata/cdsvolcurve.hpp>
@@ -670,7 +672,7 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
                 DLOG("Adding YoYOptionletVolatilitySurface (" << node.name << ") with spec " << *infcapfloorspec
                                                               << " to configuration " << configuration);
                 yoyCapFloorVolSurfaces_[make_pair(configuration, node.name)] =
-                    Handle<QuantExt::YoYOptionletVolatilitySurface>(itr->second->yoyInflationCapFloorVolSurface());
+                    Handle<QuantLib::YoYOptionletVolatilitySurface>(itr->second->yoyInflationCapFloorVolSurface());
             }
             break;
         }

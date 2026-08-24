@@ -18,6 +18,7 @@
 
 
 #include <ored/portfolio/bondbasket.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>

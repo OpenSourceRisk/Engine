@@ -22,6 +22,7 @@
 */
 
 #include <ored/marketdata/marketdatum.hpp>
+#include <ored/configuration/securityconfig.hpp>
 #include <ored/marketdata/security.hpp>
 #include <ored/utilities/log.hpp>
 

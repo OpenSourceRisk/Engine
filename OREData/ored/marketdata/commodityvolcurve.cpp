@@ -18,6 +18,8 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
 #include <ored/marketdata/commodityvolcurve.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/indexparser.hpp>

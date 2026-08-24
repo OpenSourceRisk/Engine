@@ -8,6 +8,7 @@
  */
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/currencyhedgedequityindexdecomposition.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 
 namespace ore {
 namespace data {

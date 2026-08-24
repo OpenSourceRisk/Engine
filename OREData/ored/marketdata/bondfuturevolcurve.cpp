@@ -17,6 +17,8 @@
 */
 
 #include <ored/marketdata/bondfuturevolcurve.hpp>
+#include <ored/configuration/bondfuturevolcurveconfig.hpp>
+#include <ored/utilities/to_string.hpp>
 #include <qle/termstructures/blackvariancesurfacesparse.hpp>
 
 using namespace QuantLib;

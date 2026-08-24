@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/swaption.hpp>
 

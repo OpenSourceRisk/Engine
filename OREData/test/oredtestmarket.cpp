@@ -17,6 +17,7 @@
 */
 
 #include <test/oredtestmarket.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
 
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>

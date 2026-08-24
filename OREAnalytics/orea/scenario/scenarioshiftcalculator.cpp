@@ -17,6 +17,7 @@
 */
 
 #include <orea/scenario/scenarioshiftcalculator.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>

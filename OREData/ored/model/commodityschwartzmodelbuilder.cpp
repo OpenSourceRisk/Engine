@@ -17,6 +17,7 @@
 */
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/quotes/simplequote.hpp>
 
 #include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
