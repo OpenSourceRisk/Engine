@@ -47,8 +47,8 @@ public:
     const std::string& calibrationMoneyness() const { return calibrationMoneyness_; }
     const std::string& calibrationGrid() const { return calibrationGrid_; }
     const std::string& calibrationMethod() const { return calibrationMethod_; }
-    const std::string& initialValues() const { return calibrationMethod_; }
-    const std::string& fixedValues() const { return calibrationMethod_; }
+    const std::string& initialValues() const { return initialValues_; }
+    const std::string& fixedValues() const { return fixedValues_; }
     //@}
 
     //! \name Serialisation
