@@ -30,6 +30,7 @@
 #include <orea/scenario/stressscenariodata.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/wildcard.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 namespace ore {
 namespace analytics {
@@ -111,6 +112,8 @@ private:
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
     bool useSpreadedTermStructures_ = true;
     std::set<RiskFactorKey> missingBaseScenarioKeys_;
+    std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator>>
+        commodityFutureExpiryCalculators_;
 };
 } // namespace analytics
 } // namespace ore
