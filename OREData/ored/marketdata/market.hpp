@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <qle/termstructures/scenario.hpp>
 
 #include <ql/handle.hpp>
 #include <ql/patterns/singleton.hpp>
