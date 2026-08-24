@@ -76,8 +76,10 @@ protected:
     std::pair<QuantLib::Option::Type, QuantLib::ext::shared_ptr<QuantLib::StrikedTypePayoff>> payoffDetails() const;
 
     void setInstrumentWrapper(const QuantLib::ext::shared_ptr<Instrument>& mainInstrument,
-        const std::string& discountCurve, const QuantLib::Currency& npvCurrency,
-        const std::string& configuration, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory);
+                              const std::string& discountCurve, const QuantLib::Currency& npvCurrency,
+                              const std::string& configuration,
+                              const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                              const QuantLib::ext::shared_ptr<EngineBuilder>& builder);
 
     AssetClass assetClassUnderlying_;
     OptionData option_;

@@ -67,11 +67,27 @@ XMLNode* Trade::toXML(XMLDocument& doc) const {
 Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addInstruments,
                         std::vector<Real>& addMultipliers, const Real tradeMultiplier, const PremiumData& premiumData,
                         const Real premiumMultiplier, const Currency& tradeCurrency, const string& discountCurve,
-                        const QuantLib::ext::shared_ptr<EngineFactory>& factory,
-                        // const QuantLib::ext::shared_ptr<EngineBuilder>& originatingBuilder,
-                        const string& configuration) {
+                        const QuantLib::ext::shared_ptr<EngineFactory>& factory, const string& configuration,
+                        const QuantLib::ext::shared_ptr<EngineBuilder>& originatingBuilder) {
 
     Date latestPremiumPayDate = Date::minDate();
+
+    if (premiumData.premiumData().empty())
+        return latestPremiumPayDate;
+
+    // override settlement lag and calendar with what the originating builder uses, if this builder is given
+    auto engineFactoryOverride = QuantLib::ext::make_shared<EngineFactory>(*factory);
+    if (originatingBuilder != nullptr) {
+        auto isPayment = [](const std::string& s) { return s == "Payment"; };
+        std::vector<EngineFactory::ParameterOverride> engineOverrides;
+        auto origSettlementLag = originatingBuilder->getSettlementLag();
+        engineOverrides.push_back(
+            EngineFactory::ParameterOverride{*originatingBuilder->tradeTypes().begin(),
+                                             isPayment,
+                                             {{"SettlementLag", ore::data::to_string(origSettlementLag.first)},
+                                              {"SettlementCalendar", origSettlementLag.second.name()}}});
+        engineFactoryOverride->setEngineParameterOverrides(engineOverrides);
+    }
 
     for (auto const& d : premiumData.premiumData()) {
         QL_REQUIRE(d.amount != Null<Real>(), "Trade contains invalid premium data.");
@@ -96,7 +112,7 @@ Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addI
                                                                  fxIndex, fixingDate);
         addMultipliers.push_back(premiumMultiplier);
 
-        auto builder = ext::dynamic_pointer_cast<PaymentEngineBuilder>(factory->builder("Payment"));
+        auto builder = ext::dynamic_pointer_cast<PaymentEngineBuilder>(engineFactoryOverride->builder("Payment"));
         QL_REQUIRE(builder, "internal error, could not cast builder to PaymentEngineBuilder");
         fee->setPricingEngine(builder->engine(payCurrency, tradeCurrency, discountCurve));
         addInstruments.push_back(fee);
