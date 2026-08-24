@@ -167,7 +167,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(
     Size nPaths, const std::string& gridCoarsening, const std::vector<std::string>& schedulesEligibleForCoarsening,
     const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
     const std::vector<ScriptedTradeEventData>& events, const std::vector<ScriptedTradeValueTypeData>& numbers,
-    const std::vector<std::tuple<std::string, std::string, std::string>>& optionalVariables,
+    const std::vector<ScriptedTradeScriptData::OptionalVariableData>& optionalVariables,
     const std::vector<ScriptedTradeValueTypeData>& indices, const std::vector<ScriptedTradeValueTypeData>& currencies,
     const std::vector<ScriptedTradeValueTypeData>& daycounters) {
 
@@ -389,39 +389,39 @@ QuantLib::ext::shared_ptr<Context> makeContext(
 
     vector<pair<string, string>> pointerVariables = {};
     std::regex pattern(R"(\$\{([^}]*)\})");
-    for (auto const& [name, value, type] : optionalVariables) {
-        if (context->scalars.find(name) == context->scalars.end() &&
-            context->arrays.find(name) == context->arrays.end()) {
+    for (auto const& variable : optionalVariables) {
+        if (context->scalars.find(variable.name) == context->scalars.end() &&
+            context->arrays.find(variable.name) == context->arrays.end()) {
             std::smatch match;
             string pointer;
-            if (std::regex_match(value, match, pattern)) {
-                pointerVariables.push_back({name, match[1]});
+            if (std::regex_match(variable.value, match, pattern)) {
+                pointerVariables.push_back({variable.name, match[1]});
             } else {
-                TLOG("adding default value for " << name << " with value " << value);
-                if (type == "number") {
-                    double d = parseReal(value);
-                    context->scalars[name] = RandomVariable(nPaths, d);
-                    context->constants.insert(name);
-                } else if (type == "bool") {
-                    bool b = parseBool(value);
-                    context->scalars[name] = RandomVariable(nPaths, b ? 1 : -1);
-                    context->constants.insert(name);
-                } else if (type == "index") {
-                    context->scalars[name] = IndexVec(nPaths, value);
-                    context->constants.insert(name);
-                } else if (type == "currency") {
-                    context->scalars[name] = CurrencyVec(nPaths, value);
-                    context->constants.insert(name);
-                } else if (type == "daycounter") {
-                    context->scalars[name] = DaycounterVec(nPaths, value);
-                    context->constants.insert(name);
-                } else if (type == "event") {
+                TLOG("adding default value for " << variable.name << " with value " << variable.value);
+                if (variable.type == "number") {
+                    double d = parseReal(variable.value);
+                    context->scalars[variable.name] = RandomVariable(nPaths, d);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "bool") {
+                    bool b = parseBool(variable.value);
+                    context->scalars[variable.name] = RandomVariable(nPaths, b ? 1 : -1);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "index") {
+                    context->scalars[variable.name] = IndexVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "currency") {
+                    context->scalars[variable.name] = CurrencyVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "daycounter") {
+                    context->scalars[variable.name] = DaycounterVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "event") {
                     Date d;
-                    if (tryParse<Date>(value, d, parseDate))
-                        context->scalars[name] = EventVec(nPaths, d);
-                    context->constants.insert(name);
+                    if (tryParse<Date>(variable.value, d, parseDate))
+                        context->scalars[variable.name] = EventVec(nPaths, d);
+                    context->constants.insert(variable.name);
                 } else {
-                    TLOG("failed to parse " << value << " as a date");
+                    TLOG("failed to parse " << variable.value << std::endl);
                 }
             }
         }

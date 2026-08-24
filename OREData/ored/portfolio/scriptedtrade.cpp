@@ -559,7 +559,7 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     for (Size i = 0; i < variables.size(); ++i) {
         // variable name is taken from the attribute, default vale is the text field
         //optionalVariables_.push_back(std::make_pair(attributes[i], variables[i]));
-        optionalVariables_.push_back(std::make_tuple(attrs[0][i], variables[i], attrs[1][i]));
+        optionalVariables_.push_back(ScriptedTradeScriptData::OptionalVariableData{attrs[0][i], variables[i], attrs[1][i]});
     }
     npv_ = XMLUtils::getChildValue(node, "NPV", true);
     attributes.clear();
@@ -619,10 +619,10 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
     std::vector<std::string> values, names, types;
-    for (auto const& [value, name, type] : optionalVariables_) {
-        values.push_back(value);
-        names.push_back(name);
-        types.push_back(type);
+    for (auto const& v : optionalVariables_) {
+        values.push_back(v.value);
+        names.push_back(v.name);
+        types.push_back(v.type);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", values, {"name", "type"}, {names, types});
 
