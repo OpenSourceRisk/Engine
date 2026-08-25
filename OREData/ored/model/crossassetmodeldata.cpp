@@ -19,6 +19,7 @@
 #include <ored/model/crossassetmodeldata.hpp>
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/fxlvdata.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/inflation/infdkdata.hpp>
 #include <ored/model/inflation/infjydata.hpp>
 #include <ored/model/irhwmodeldata.hpp>
@@ -147,11 +148,11 @@ bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
 
     for (Size i = 0; i < irConfigs_.size(); i++) {
         auto c1 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
+        auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(rhs.irConfigs_[i]);
         auto c3 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
+        auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(rhs.irConfigs_[i]);
         auto c5 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
-        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
+        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(rhs.irConfigs_[i]);
         if (c1 != nullptr && c2 != nullptr) {
             if (*c1 != *c2) {
                 return false;
@@ -171,15 +172,21 @@ bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
 
     for (Size i = 0; i < fxConfigs_.size(); i++) {
         auto c1 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(fxConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(fxConfigs_[i]);
+        auto c2 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(rhs.fxConfigs_[i]);
         auto c3 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(fxConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(fxConfigs_[i]);
+        auto c4 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(rhs.fxConfigs_[i]);
+        auto c5 = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(fxConfigs_[i]);
+        auto c6 = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(rhs.fxConfigs_[i]);
         if (c1 != nullptr && c2 != nullptr) {
             if (*c1 != *c2) {
                 return false;
             }
         } else if (c3 != nullptr && c4 != nullptr) {
             if (*c3 != *c4) {
+                return false;
+            }
+        } if (c5 != nullptr && c6 != nullptr) {
+            if (*c5 != *c6) {
                 return false;
             }
         } else {
@@ -373,19 +380,28 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
             auto config = QuantLib::ext::make_shared<FxBsData>();
             config->fromXML(child);
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("CC-LGM calibration option " << config->optionExpiries()[i] << " " << config->optionStrikes()[i]);
+                DLOG("CC-LGM calibration option " << config->optionExpiries()[i] << " " << config->optionStrikes()[i]);
             }
             fxDataMap[config->foreignCcy()] = config;
-            LOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
         }
         for (XMLNode* child = XMLUtils::getChildNode(fxNode, "LocalVol"); child;
              child = XMLUtils::getNextSibling(child, "LocalVol")) {
             auto config = QuantLib::ext::make_shared<FxLvData>();
             config->fromXML(child);
-            LOG("LocalVol calibration grid " << config->calibrationGrid() << ", calibration moneyness "
-                                             << config->calibrationMoneyness());
+            DLOG("LocalVol calibration grid " << config->calibrationGrid() << ", calibration moneyness "
+                                              << config->calibrationMoneyness());
             fxDataMap[config->foreignCcy()] = config;
-            LOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+        }
+        for (XMLNode* child = XMLUtils::getChildNode(fxNode, "Heston"); child;
+             child = XMLUtils::getNextSibling(child, "Heston")) {
+            auto config = QuantLib::ext::make_shared<FxHestonData>();
+            config->fromXML(child);
+            DLOG("Heston calibration grid " << config->calibrationGrid() << ", calibration moneyness "
+                                            << config->calibrationMoneyness());
+            fxDataMap[config->foreignCcy()] = config;
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
         }
     } else {
         LOG("No FX Models section found");
