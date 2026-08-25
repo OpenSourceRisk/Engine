@@ -17,15 +17,19 @@
 */
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/quotes/simplequote.hpp>
 
-#include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
+#include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/futureoptionhelper.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
 
+
+#include <ored/marketdata/expiry.hpp>
 #include <ored/model/commodityschwartzmodelbuilder.hpp>
 #include <ored/model/utilities.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
@@ -56,6 +60,12 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
     fxSpot_ = market_->fxRate(fxCcyPair, configuration_);
     curve_ = market_->commodityPriceCurve(data_->name(), configuration_);
     vol_ = market_->commodityVolatility(data_->name(), configuration_);
+
+    auto [found, conv] = InstrumentConventions::instance().conventions()->get(data_->name(), Convention::Type::CommodityFuture);
+    if(found) {
+        futureConvention_ = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+        futureExpiryCalc_ = QuantLib::ext::make_shared<ConventionsBasedFutureExpiry>(*futureConvention_);
+    }
 
     // register with market observables except vols
     marketObserver_->registerWith(fxSpot_);
@@ -168,7 +178,7 @@ Real CommoditySchwartzModelBuilder::optionStrike(const Size j) const {
     Real strikeValue;
     // TODO: Extend strike type coverage
     if (strike.type == ore::data::Strike::Type::ATMF)
-        strikeValue = Null<Real>();
+        strikeValue = curve_->price(futureExpiry(j), true); 
     else if (strike.type == ore::data::Strike::Type::Absolute)
         strikeValue = strike.value;
     else
@@ -176,15 +186,34 @@ Real CommoditySchwartzModelBuilder::optionStrike(const Size j) const {
     return strikeValue;
 }
 
-Date CommoditySchwartzModelBuilder::optionExpiry(const Size j) const {
-    Date today = Settings::instance().evaluationDate();
-    std::string expiryString = data_->optionExpiries()[j];
-    bool expiryDateBased;
-    Period expiryPb;
-    Date expiryDb;
-    parseDateOrPeriod(expiryString, expiryDb, expiryPb, expiryDateBased);
-    Date expiryDate = expiryDateBased ? expiryDb : today + expiryPb;
-    return expiryDate;
+QuantLib::Date CommoditySchwartzModelBuilder::optionExpiry(const Size j) const {
+    QuantLib::Date today = Settings::instance().evaluationDate();
+    auto expiry = parseExpiry(data_->optionExpiries()[j]);
+    if (auto tenor = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryPeriod>(expiry)) {
+        return today + tenor->expiryPeriod();
+    } else if (auto date = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryDate>(expiry)) {
+        return date->expiryDate();
+    } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<ore::data::FutureContinuationExpiry>(expiry)) {
+        QL_REQUIRE(futureConvention_ != nullptr && futureExpiryCalc_ != nullptr,
+                   "No commodity future convention found for "
+                       << data_->name()
+                       << " to calculate future expiry from continuation expiry, please add convention or use "
+                          "pillars or explict dates for calibration");
+        QuantLib::Natural rollDays = 0;
+        return QuantExt::futureExpiryFromContinuationIndex(today, fcExpiry->expiryIndex(), futureExpiryCalc_,
+                                                           futureConvention_->optionContinuationMappings(),
+                                                           futureConvention_->calendar(), rollDays, true);
+    } else {
+        QL_FAIL("Expiry type ExpiryPeriod, ExpiryDate or FutureContinuationExpiry expected");
+    }
+}
+
+QuantLib::Date CommoditySchwartzModelBuilder::futureExpiry(const Size j) const {
+    auto optionExpiryDate = optionExpiry(j);
+    if (futureExpiryCalc_ == nullptr) {
+        return optionExpiryDate;
+    }
+    return futureExpiryCalc_->nextExpiry(true, optionExpiryDate, 0, false);
 }
 
 bool CommoditySchwartzModelBuilder::volSurfaceChanged(const bool updateCache) const {
@@ -226,7 +255,7 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
     for (Size j = 0; j < data_->optionExpiries().size(); j++) {
         // may wish to calibrate against specific futures expiry dates...
         Date expiryDate = optionExpiry(j);
-
+        Date futureExpiryDate = futureExpiry(j);
         // check if we want to keep the helper when a reference calibration grid is given
         auto refCalDate =
             std::lower_bound(referenceCalibrationDates.begin(), referenceCalibrationDates.end(), expiryDate);
@@ -235,12 +264,18 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
             Real strikeValue = optionStrike(j);
             Handle<Quote> volQuote(QuantLib::ext::make_shared<SimpleQuote>(vol_->blackVol(expiryDate, strikeValue)));
             QuantLib::ext::shared_ptr<QuantExt::FutureOptionHelper> helper = QuantLib::ext::make_shared<QuantExt::FutureOptionHelper>(
-                expiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
+                expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
             optionBasket_.push_back(helper);
             helper->performCalculations();
-            expiryTimes.push_back(curve_->timeFromReference(helper->option()->exercise()->date(0)));
-            DLOG("Added FutureOptionHelper " << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " "
-                                             << volQuote->value());
+            // Need to use future expiry date for the seasonality time grid, as we look the seasonality factor up by
+            // future expiry time and not option expiry time
+            expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
+            DLOG("Added FutureOptionHelper "
+                 << data_->name() << " with expiry date " << QuantLib::io::iso_date(expiryDate)
+                 << " and future expiry date " << QuantLib::io::iso_date(futureExpiryDate) << " at strike "
+                 << helper->strike() << " atm = " << helper->atm() << " tau = " << helper->tau()
+                 << " vol = " << volQuote->value() << " marketPrice = " << helper->blackPrice(volQuote->value()));
+
             if (refCalDate != referenceCalibrationDates.end())
                 lastRefCalDate = *refCalDate;
         } else {

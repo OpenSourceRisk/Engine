@@ -17,6 +17,7 @@
 */
 
 #include <orea/app/cleanupsingletons.hpp>
+#include <qle/indexes/dividendmanager.hpp>
 #include <orea/engine/observationmode.hpp>
 
 #include <ored/portfolio/scriptedtrade.hpp>

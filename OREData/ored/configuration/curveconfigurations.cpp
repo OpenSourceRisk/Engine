@@ -17,11 +17,30 @@
 */
 
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
+#include <ored/configuration/bondfuturevolcurveconfig.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
+#include <ored/configuration/commoditycurveconfig.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/correlationcurveconfig.hpp>
+#include <ored/configuration/curveconfig.hpp>
+#include <ored/configuration/defaultcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
+#include <ored/configuration/fxspotconfig.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
+#include <ored/configuration/iborfallbackconfig.hpp>
 #include <ored/configuration/inflationcurveconfig.hpp>
 #include <ored/configuration/intradaypowercurveconfig.hpp>
 #include <ored/configuration/inflationcapfloorvolcurveconfig.hpp>
+#include <ored/configuration/securityconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
+#include <ored/configuration/yieldcurveconfig.hpp>
+#include <ored/configuration/yieldvolcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>

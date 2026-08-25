@@ -18,6 +18,7 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 
 #include <algorithm>
 #include <ored/marketdata/yieldvolcurve.hpp>
+#include <ored/configuration/yieldvolcurveconfig.hpp>
 
 using namespace QuantLib;
 using namespace std;

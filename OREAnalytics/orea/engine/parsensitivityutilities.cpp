@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/parsensitivityinstrumentbuilder.hpp>
+#include <ql/math/solvers1d/brent.hpp>
 #include <orea/engine/parsensitivityutilities.hpp>
 
 #include <ored/utilities/log.hpp>

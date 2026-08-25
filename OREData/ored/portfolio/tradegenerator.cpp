@@ -18,6 +18,7 @@
 
 //#include <ored/portfolio/builders/swap/hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/to_string.hpp>

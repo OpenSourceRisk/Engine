@@ -17,6 +17,7 @@
 */
 
 #include <ored/marketdata/defaultcurve.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/wildcard.hpp>

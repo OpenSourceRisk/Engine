@@ -18,6 +18,7 @@
 
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/intradaypowercurve.hpp>
+#include <ored/configuration/intradaypowercurveconfig.hpp>
 #include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>

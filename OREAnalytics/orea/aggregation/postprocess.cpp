@@ -17,6 +17,7 @@
 */
 
 #include <orea/aggregation/postprocess.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/aggregation/exposureallocator.hpp>
 #include <orea/aggregation/dimcalculator.hpp>
 #include <orea/aggregation/dimregressioncalculator.hpp>
