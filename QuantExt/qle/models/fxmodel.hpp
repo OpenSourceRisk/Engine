@@ -26,6 +26,7 @@
 #include <ql/stochasticprocess.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
+#include <qle/models/irmodel.hpp>
 
 namespace QuantExt {
 
@@ -33,6 +34,9 @@ class FxModel : public LinkableCalibratedModel {
 public:
     /*! parametrization (as base class) */
     virtual const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
+
+    /*! measure under which the model is operated */
+    virtual IrModel::Measure measure() const = 0;
 
     /*! today's fx rate on which the model is based */
     virtual Handle<Quote> fxSpotToday() const = 0;

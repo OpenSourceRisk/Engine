@@ -32,9 +32,10 @@ using namespace QuantLib;
 namespace QuantExt {
 
 FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization,
-                             const Discretization disc)
+                             const IrModel::Measure measure, const Discretization disc)
     : parametrization_(parametrization), disc_(disc) {
     QL_REQUIRE(parametrization != nullptr, "FxHestonModel: parametrization is null");
+    QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxHestonModel: only BA measure is supported");
 }
 
 double FxHestonModel::volatility(const Time t, const Array& s) const {

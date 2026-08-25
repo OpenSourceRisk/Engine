@@ -32,9 +32,11 @@ class FxLvModel : public FxModel {
 public:
     enum class Discretization { Euler, PC };
     explicit FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& parametrization,
-                       const Discretization disc = Discretization::PC);
+                       const IrModel::Measure measure = IrModel::Measure::BA, const Discretization disc = Discretization::PC);
 
     const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+
+    IrModel::Measure measure() const override { return measure_; }
 
     Handle<Quote> fxSpotToday() const override { return parametrization_->fxSpotToday(); }
     Size n() const override { return 1; }
@@ -49,6 +51,7 @@ public:
 
 private:
     QuantLib::ext::shared_ptr<FxLvParametrization> parametrization_;
+    IrModel::Measure measure_;
     Discretization disc_;
 };
 

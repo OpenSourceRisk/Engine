@@ -48,9 +48,12 @@ public:
     static QuantLib::HestonProcess::Discretization disc2ql(const Discretization d);
 
     explicit FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization,
+                           const IrModel::Measure measure = IrModel::Measure::BA,
                            const Discretization disc = Discretization::QuadraticExponentialMartingale);
 
     const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+
+    IrModel::Measure measure() const override { return measure_; }
 
     Handle<Quote> fxSpotToday() const override { return parametrization_->fxSpotToday(); }
     Size n() const override { return 2; }
@@ -65,6 +68,7 @@ public:
 
 private:
     QuantLib::ext::shared_ptr<FxHestonParametrization> parametrization_;
+    IrModel::Measure measure_;
     Discretization disc_;
 };
 

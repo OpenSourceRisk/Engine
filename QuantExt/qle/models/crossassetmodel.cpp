@@ -587,15 +587,15 @@ void CrossAssetModel::initializeParametrizations() {
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::FX) {
         if (getComponentType(i).second == ModelType::BS) {
-            fxModels_.push_back(
-                QuantLib::ext::make_shared<FxBsModel>(QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i])));
+            fxModels_.push_back(QuantLib::ext::make_shared<FxBsModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]), measure_));
         } else if (getComponentType(i).second == ModelType::LV) {
             fxModels_.push_back(QuantLib::ext::make_shared<FxLvModel>(
-                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]),
+                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]), measure_,
                 getDiscretization<FxLvModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
         } else if (getComponentType(i).second == ModelType::HESTON) {
             fxModels_.push_back(QuantLib::ext::make_shared<FxHestonModel>(
-                QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]),
+                QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]), measure_,
                 getDiscretization<FxHestonModel::Discretization>(discretization_, CrossAssetModel::ModelType::HESTON)));
         } else {
             fxModels_.push_back(nullptr);
