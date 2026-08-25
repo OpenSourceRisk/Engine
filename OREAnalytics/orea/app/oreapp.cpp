@@ -812,6 +812,15 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivity", "outputPrecision", false);
         if (tmp != "")
             setSensiOutputPrecision(parseInteger(tmp));
+
+        if (auto ccf = params_->getString("sensitivity", "parCurveConfigFile", false); ccf != "") {
+            string file = (setupVariables_.inputPath_ / ccf).generic_string();
+            LOG("Load sensitivity par curve configurations from file: " << file);
+            setSensiParCurveConfigurationsFromFile(file);
+        } else {
+            LOG("Sensitivity par curve configurations not provided in 'parCurveConfigFile', using global");
+            setSensiParCurveConfigurations(curveConfig());
+        }
     }
 
     /************

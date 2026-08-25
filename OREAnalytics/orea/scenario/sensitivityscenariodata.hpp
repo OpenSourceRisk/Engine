@@ -146,6 +146,24 @@ public:
         map<string, string> parInstrumentConventions;
     };
 
+    // Structs for configuring direct par instrument quotes as opposed to par via par conversion.
+    struct ParDefinition : ShiftData {
+        ParDefinition(std::string quoteRegex) : quoteRegex(std::move(quoteRegex)) {}
+        ParDefinition(std::set<std::string> quotes) : quotes(std::move(quotes)) {}
+
+        std::string quoteRegex;
+        std::set<std::string> quotes;
+    };
+
+    struct CurveShiftDirectParData : CurveShiftData {
+        CurveShiftDirectParData(std::string curveId, std::vector<ParDefinition> parDefinitions = {})
+            : curveId(std::move(curveId)), parDefinitions(std::move(parDefinitions)) {}
+
+        std::string curveId;
+        std::vector<ParDefinition> parDefinitions;
+    };
+    // End of structs for direct par configuration.
+
     struct CapFloorVolShiftParData : CapFloorVolShiftData {
         CapFloorVolShiftParData() : CapFloorVolShiftData() {}
         CapFloorVolShiftParData(const CapFloorVolShiftData& c) : CapFloorVolShiftData(c) {}
@@ -166,7 +184,7 @@ public:
                                 ore::data::ParConversionMatrixRegularisation::Silent)
         : computeGamma_(true), thetaPeriod_(Period()), useSpreadedTermStructures_(false), parConversion_(parConversion),
           parConversionExcludeFixings_(parConversionExcludeFixings),
-          parConversionMatrixRegularisation_(parConversionMatrixRegularisation) {};
+          parConversionMatrixRegularisation_(parConversionMatrixRegularisation), directPar_(false) {}
 
     //! \name Inspectors
     //@{
@@ -234,6 +252,7 @@ public:
     const std::string& parConversionExcludeFixings() const { return parConversionExcludeFixings_; }
     ore::data::ParConversionMatrixRegularisation parConversionMatrixRegularisation() const { return parConversionMatrixRegularisation_; }
     bool parConversion() const { return parConversion_; }
+    bool directPar() const { return directPar_; }
     //@}
 
     //! \name Setters
@@ -347,7 +366,7 @@ public:
     void setThetaPeriod(const QuantLib::Period& p) { thetaPeriod_ = p; }
     void setUseSpreadedTermStructures(const bool b) { useSpreadedTermStructures_ = b; }
     void setParConversionExcludeFixings(const std::string b) { parConversionExcludeFixings_ = b; }
-
+    void setDirectPar(bool b) { directPar_ = b; }
     //@}
 
     //! \name Serialisation
@@ -370,6 +389,9 @@ public:
 protected:
     void shiftDataFromXML(XMLNode* child, ShiftData& data);
     void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data);
+    void yieldCurveShiftDataFromXML(ore::data::XMLNode* node, const std::string& containerName,
+        const std::string& childName, const std::string& keyAttr,
+        std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
     void intradayPowerShiftDataFromXML(XMLNode* child, IntradayPowerShiftData& data);
     void volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes = true);
 
@@ -377,6 +399,9 @@ protected:
     //@{
     void shiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const ShiftData& data) const;
     void curveShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const;
+    void yieldCurveShiftDataToXML(ore::data::XMLDocument& doc, ore::data::XMLNode* root,
+        const std::string& containerName, const std::string& childName, const std::string& keyAttr,
+        const std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap) const;
     void intradayPowerShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node,
                                      const IntradayPowerShiftData& data) const;
     void volShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const VolShiftData& data) const;
@@ -418,6 +443,11 @@ protected:
     set<ore::analytics::RiskFactorKey::KeyType> parConversionExcludes_;
     std::string parConversionExcludeFixings_;
     ore::data::ParConversionMatrixRegularisation parConversionMatrixRegularisation_;
+    /* If we have any direct par configurations, switch this to `true`. It is difficult to control this because we 
+       have exposed all of the internal maps by reference, so we cannot detect if a user has added a direct par
+       configuration. A similar comment applies to `parConversion_`. We rely on the user knowing what they are doing.
+     */
+    bool directPar_ = false;
 
 private:
     void parDataFromXML(XMLNode* child, CurveShiftParData& data);

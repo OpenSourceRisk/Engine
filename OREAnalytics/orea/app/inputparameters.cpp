@@ -591,6 +591,16 @@ void InputParameters::setSensiPricingEngine(const std::string& xml) {
     sensiPricingEngine_->fromXMLString(xml);
 }
 
+void InputParameters::setSensiParCurveConfigurations(const std::string& xml) {
+    sensiParCurveConfigurations_ = ext::make_shared<ore::data::CurveConfigurations>();
+    sensiParCurveConfigurations_->fromXMLString(xml);
+}
+
+void InputParameters::setSensiParCurveConfigurationsFromFile(const std::string& fileName) {
+    sensiParCurveConfigurations_ = ext::make_shared<ore::data::CurveConfigurations>();
+    sensiParCurveConfigurations_->fromFile(fileName);
+}
+
 void InputParameters::setScenarioSimMarketParams(const std::string& xml) {
     scenarioSimMarketParams_ = ext::make_shared<ScenarioSimMarketParameters>();
     scenarioSimMarketParams_->fromXMLString(xml);
@@ -605,6 +615,8 @@ void InputParameters::setSensiPricingEngineFromFile(const std::string& fileName)
     sensiPricingEngine_ = ext::make_shared<EngineData>();
     sensiPricingEngine_->fromFile(fileName);
 }
+
+// void setSensiParCurveConfigurationsFromFile(const std::string& fileName);
 
 void InputParameters::setStressSimMarketParams(const std::string& xml) {
     stressSimMarketParams_ = ext::make_shared<ScenarioSimMarketParameters>();

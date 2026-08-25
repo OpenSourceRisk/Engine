@@ -762,5 +762,40 @@ string XMLUtils::toString(XMLNode* node) {
     return xml_as_string;
 }
 
+XMLUtils::XMLNodeRange::Iterator::Iterator(XMLNode* node, const string& name)
+    : node_(node), name_(name) {}
+
+XMLNode* XMLUtils::XMLNodeRange::Iterator::operator*() const {
+    return node_;
+}
+
+XMLUtils::XMLNodeRange::Iterator& XMLUtils::XMLNodeRange::Iterator::operator++() {
+    node_ = XMLUtils::getNextSibling(node_, name_);
+    return *this;
+}
+
+bool XMLUtils::XMLNodeRange::Iterator::operator==(const Iterator& other) const {
+    return node_ == other.node_;
+}
+
+bool XMLUtils::XMLNodeRange::Iterator::operator!=(const Iterator& other) const {
+    return !(*this == other);
+}
+
+XMLUtils::XMLNodeRange::XMLNodeRange(XMLNode* parent, const string& name)
+    : parent_(parent), name_(name) {}
+
+XMLUtils::XMLNodeRange::Iterator XMLUtils::XMLNodeRange::begin() const {
+    return Iterator(XMLUtils::getChildNode(parent_, name_), name_);
+}
+
+XMLUtils::XMLNodeRange::Iterator XMLUtils::XMLNodeRange::end() const {
+    return Iterator(nullptr, name_);
+}
+
+XMLUtils::XMLNodeRange XMLUtils::children(XMLNode* node, const string& name) {
+    return XMLNodeRange(node, name);
+}
+
 } // namespace data
 } // namespace ore

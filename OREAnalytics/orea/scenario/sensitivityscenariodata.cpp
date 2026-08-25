@@ -27,6 +27,9 @@
 using ore::data::parseBool;
 using ore::data::to_string;
 using ore::data::XMLDocument;
+using ore::data::XMLNode;
+using ore::data::XMLUtils;
+using std::map;
 using std::string;
 
 using namespace QuantLib;
@@ -54,7 +57,33 @@ void updateFutureExpiries(ore::analytics::SensitivityScenarioData::CurveShiftPar
             p->setConvention(irFutureConvention);
         }
     }
-    return;
+}
+
+using CSDPD = SensitivityScenarioData::CurveShiftDirectParData;
+using ParDefinition = SensitivityScenarioData::ParDefinition;
+ext::shared_ptr<CSDPD> createDirectParData(ore::data::XMLNode* parShiftNode, const string& name) {
+
+    string curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
+    QL_REQUIRE(!curveId.empty(), "ParShift node for " << name << " does not provide a non-empty 'CurveId' value.");
+
+    XMLNode* definitionsNode = XMLUtils::getChildNode(parShiftNode, "Definitions");
+    if (!definitionsNode)
+        return ext::make_shared<CSDPD>(curveId);
+
+    vector<ParDefinition> definitions;
+    for (XMLNode* definitionNode : XMLUtils::children(definitionsNode, "Definition")) {
+        string quoteRegex = XMLUtils::getChildValue(definitionNode, "QuoteRegex");
+        vector<string> quotesVec = XMLUtils::getChildrenValues(definitionNode, "Quotes", "Quote");
+        QL_REQUIRE(!quoteRegex.empty() || !quotesVec.empty(), "ParShift node for " << name
+            << " has a 'Definition' without a 'QuoteRegex' or 'Quotes'.");
+        if (!quoteRegex.empty()) {
+            definitions.emplace_back(quoteRegex);
+        } else {
+            definitions.emplace_back(set<string>{quotesVec.begin(), quotesVec.end()});
+        }
+    }
+
+    return ext::make_shared<CSDPD>(curveId, definitions);
 }
 
 } // namespace
@@ -136,6 +165,29 @@ void SensitivityScenarioData::curveShiftDataFromXML(XMLNode* child, CurveShiftDa
         XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
 }
 
+void SensitivityScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const string& containerName,
+    const string& childName, const string& keyAttr, map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) {
+
+    XMLNode* curves = XMLUtils::getChildNode(node, containerName);
+    if (!curves)
+        return;
+
+    for (XMLNode* child : XMLUtils::children(curves, childName)) {
+        string key = XMLUtils::getAttribute(child, keyAttr);
+        ext::shared_ptr<CurveShiftData> data;
+        if (XMLNode* psNode = XMLUtils::getChildNode(child, "ParShift"); psNode) {
+            data = createDirectParData(psNode, key);
+            // We cannot have par conversion and direct par shifts in the same run.
+            directPar_ = true;
+            parConversion_ = false;
+        } else {
+            data = ext::make_shared<CurveShiftData>();
+            curveShiftDataFromXML(child, *data);
+        }
+        shiftDataMap[key] = data;
+    }
+}
+
 void SensitivityScenarioData::intradayPowerShiftDataFromXML(XMLNode* child, IntradayPowerShiftData& data) {
     shiftDataFromXML(child, data);
     data.shiftTenors = XMLUtils::getChildrenValuesAsPeriods(child, "ShiftTenors", true);
@@ -169,6 +221,22 @@ void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, co
 void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const {
     shiftDataToXML(doc, node, data);
     XMLUtils::addGenericChildAsList(doc, node, "ShiftTenors", data.shiftTenors);
+}
+
+void SensitivityScenarioData::yieldCurveShiftDataToXML(XMLDocument& doc, XMLNode* root, const string& containerName,
+    const string& childName, const string& keyAttr,
+    const map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) const {
+
+    if (shiftDataMap.empty())
+        return;
+
+    DLOG("toXML for " << containerName);
+    XMLNode* parent = XMLUtils::addChild(doc, root, containerName);
+    for (const auto& [keyName, csd] : shiftDataMap) {
+        XMLNode* node = XMLUtils::addChild(doc, parent, childName);
+        XMLUtils::addAttribute(doc, node, keyAttr, keyName);
+        curveShiftDataToXML(doc, node, *csd);
+    }
 }
 
 void SensitivityScenarioData::intradayPowerShiftDataToXML(XMLDocument& doc, XMLNode* node,
@@ -257,56 +325,16 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
     parConversionMatrixRegularisation_ = ore::data::parseParConversionMatrixRegularisation(parConversionMatrixRegularisationString);
 
     DLOG("Get discount curve sensitivity parameters");
-    XMLNode* discountCurves = XMLUtils::getChildNode(node, "DiscountCurves");
-    if (discountCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(discountCurves, "DiscountCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
-            string ccy = XMLUtils::getAttribute(child, "ccy");
-            DLOG("Discount curve for ccy " << ccy);
-            CurveShiftData data;
-            curveShiftDataFromXML(child, data);
-            discountCurveShiftData_[ccy] = QuantLib::ext::make_shared<CurveShiftData>(data);
-        }
-    }
+    yieldCurveShiftDataFromXML(node, "DiscountCurves", "DiscountCurve", "ccy", discountCurveShiftData_);
 
     DLOG("Get index curve sensitivity parameters");
-    XMLNode* indexCurves = XMLUtils::getChildNode(node, "IndexCurves");
-    if (indexCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(indexCurves, "IndexCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
-            string index = XMLUtils::getAttribute(child, "index");
-            CurveShiftData data;
-            curveShiftDataFromXML(child, data);
-            indexCurveShiftData_[index] = QuantLib::ext::make_shared<CurveShiftData>(data);
-        }
-    }
+    yieldCurveShiftDataFromXML(node, "IndexCurves", "IndexCurve", "index", indexCurveShiftData_);
 
     DLOG("Get yield curve sensitivity parameters");
-    XMLNode* yieldCurves = XMLUtils::getChildNode(node, "YieldCurves");
-    if (yieldCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(yieldCurves, "YieldCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
-            string curveName = XMLUtils::getAttribute(child, "name");
-            CurveShiftData data;
-            curveShiftDataFromXML(child, data);
-
-            string curveType = XMLUtils::getChildValue(child, "CurveType", false);
-            yieldCurveShiftData_[curveName] = QuantLib::ext::make_shared<CurveShiftData>(data);
-        }
-    }
+    yieldCurveShiftDataFromXML(node, "YieldCurves", "YieldCurve", "name", yieldCurveShiftData_);
 
     DLOG("Get dividend yield curve sensitivity parameters");
-    XMLNode* dividendYieldCurves = XMLUtils::getChildNode(node, "DividendYieldCurves");
-    if (dividendYieldCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(dividendYieldCurves, "DividendYieldCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
-            string curveName = XMLUtils::getAttribute(child, "equity");
-            DLOG("Add dividend yield curve data for equity " << curveName);
-            CurveShiftData data;
-            curveShiftDataFromXML(child, data);
-            dividendYieldShiftData_[curveName] = QuantLib::ext::make_shared<CurveShiftData>(data);
-        }
-    }
+    yieldCurveShiftDataFromXML(node, "DividendYieldCurves", "DividendYieldCurve", "equity", dividendYieldShiftData_);
 
     DLOG("Get FX spot sensitivity parameters");
     XMLNode* fxSpots = XMLUtils::getChildNode(node, "FxSpots");
@@ -629,10 +657,8 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
     XMLUtils::checkNode(node, "SensitivityAnalysis");
 
     DLOG("Get discount curve parSensitivity parameters");
-    discountCurves = XMLUtils::getChildNode(node, "DiscountCurves");
-    if (discountCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(discountCurves, "DiscountCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
+    if (auto discountCurves = XMLUtils::getChildNode(node, "DiscountCurves"); discountCurves) {
+        for (XMLNode* child : XMLUtils::children(discountCurves, "DiscountCurve")) {
             string ccy = XMLUtils::getAttribute(child, "ccy");
             CurveShiftParData data(*discountCurveShiftData_.find(ccy)->second);
             parDataFromXML(child, data);
@@ -642,10 +668,8 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
     }
 
     DLOG("Get index curve parSensitivity parameters");
-    indexCurves = XMLUtils::getChildNode(node, "IndexCurves");
-    if (indexCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(indexCurves, "IndexCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
+    if (auto indexCurves = XMLUtils::getChildNode(node, "IndexCurves"); indexCurves) {
+        for (XMLNode* child : XMLUtils::children(indexCurves, "IndexCurve")) {
             string index = XMLUtils::getAttribute(child, "index");
             CurveShiftParData data(*indexCurveShiftData_.find(index)->second);
             parDataFromXML(child, data);
@@ -655,10 +679,8 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
     }
 
     DLOG("Get yield curve parSensitivity parameters");
-    yieldCurves = XMLUtils::getChildNode(node, "YieldCurves");
-    if (yieldCurves) {
-        for (XMLNode* child = XMLUtils::getChildNode(yieldCurves, "YieldCurve"); child;
-             child = XMLUtils::getNextSibling(child)) {
+    if (auto yieldCurves = XMLUtils::getChildNode(node, "YieldCurves"); yieldCurves) {
+        for (XMLNode* child : XMLUtils::children(yieldCurves, "YieldCurve")) {
             string curveName = XMLUtils::getAttribute(child, "name");
             string curveType = XMLUtils::getChildValue(child, "CurveType", false);
             CurveShiftParData data(*yieldCurveShiftData_.find(curveName)->second);
@@ -770,45 +792,10 @@ XMLNode* SensitivityScenarioData::toXML(XMLDocument& doc) const {
 
     XMLUtils::addChild(doc, root, "ParConversionMatrixRegularisation", ore::data::to_string(parConversionMatrixRegularisation_));
 
-    if (!discountCurveShiftData_.empty()) {
-        DLOG("toXML for DiscountCurves");
-        XMLNode* parent = XMLUtils::addChild(doc, root, "DiscountCurves");
-        for (const auto& kv : discountCurveShiftData_) {
-            XMLNode* node = XMLUtils::addChild(doc, parent, "DiscountCurve");
-            XMLUtils::addAttribute(doc, node, "ccy", kv.first);
-            curveShiftDataToXML(doc, node, *kv.second);
-        }
-    }
-
-    if (!indexCurveShiftData_.empty()) {
-        DLOG("toXML for IndexCurves");
-        XMLNode* parent = XMLUtils::addChild(doc, root, "IndexCurves");
-        for (const auto& kv : indexCurveShiftData_) {
-            XMLNode* node = XMLUtils::addChild(doc, parent, "IndexCurve");
-            XMLUtils::addAttribute(doc, node, "index", kv.first);
-            curveShiftDataToXML(doc, node, *kv.second);
-        }
-    }
-
-    if (!yieldCurveShiftData_.empty()) {
-        XMLNode* yieldCurvesNode = XMLUtils::addChild(doc, root, "YieldCurves");
-        DLOG("toXML for YieldCurves");
-        for (const auto& kv : yieldCurveShiftData_) {
-            XMLNode* node = XMLUtils::addChild(doc, yieldCurvesNode, "YieldCurve");
-            XMLUtils::addAttribute(doc, node, "name", kv.first);
-            curveShiftDataToXML(doc, node, *kv.second);
-        }
-    }
-
-    if (!dividendYieldShiftData_.empty()) {
-        DLOG("toXML for DividendYieldCurves");
-        XMLNode* parent = XMLUtils::addChild(doc, root, "DividendYieldCurves");
-        for (const auto& kv : dividendYieldShiftData_) {
-            XMLNode* node = XMLUtils::addChild(doc, parent, "DividendYieldCurve");
-            XMLUtils::addAttribute(doc, node, "equity", kv.first);
-            curveShiftDataToXML(doc, node, *kv.second);
-        }
-    }
+    yieldCurveShiftDataToXML(doc, root, "DiscountCurves", "DiscountCurve", "ccy", discountCurveShiftData_);
+    yieldCurveShiftDataToXML(doc, root, "IndexCurves", "IndexCurve", "index", indexCurveShiftData_);
+    yieldCurveShiftDataToXML(doc, root, "YieldCurves", "YieldCurve", "name", yieldCurveShiftData_);
+    yieldCurveShiftDataToXML(doc, root, "DividendYieldCurves", "DividendYieldCurve", "equity", dividendYieldShiftData_);
 
     if (!fxShiftData_.empty()) {
         DLOG("toXML for FxSpots");
