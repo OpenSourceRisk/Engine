@@ -158,12 +158,13 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     bool isNonDeliverable = !settlementCurrency.empty() && currency != settlementCurrency;
     QL_REQUIRE(!isNonDeliverable || !isPhysicallySettled,
                "ForwardBond: Non-deliverable forwards must be cash settled");
+    Date fixingDate = Date();
     if (isNonDeliverable) {
         isPhysicallySettled = false;
         QL_REQUIRE(!fxIndex_.empty(), "ForwardBond Non-deliverable must have an FX index specified");
         fxIndex = Handle<FxIndex>(buildFxIndex(fxIndex_, currency.code(), settlementCurrency.code(), engineFactory->market(),
                                engineFactory->configuration(MarketContext::pricing)));
-        Date fixingDate = fxIndex->fixingDate(fwdMaturityDate);
+        fixingDate = fxIndex->fixingDate(fwdMaturityDate);
         QL_REQUIRE(fixingDate <= fwdMaturityDate,
                    "The FX fixing date " << fixingDate << " should be before or on bond forward settlement date "
                                          << fwdMaturityDate);
@@ -203,11 +204,11 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
         amount != Null<Real>()
             ? QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, amount, fwdMaturityDate, fwdSettlementDate, isPhysicallySettled, knockOut, settlementDirty,
-                compensationPayment, compensationPaymentDate, longInForward, currency, bondNotional, settlementCurrency, fxIndex)
+                compensationPayment, compensationPaymentDate, longInForward, currency, bondNotional, settlementCurrency, fxIndex, fixingDate)
             : QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, lockRate, lockRateDayCounter, longInForward, fwdMaturityDate, fwdSettlementDate,
                   isPhysicallySettled, knockOut, settlementDirty, compensationPayment, compensationPaymentDate,
-                  longInForward, currency, bondNotional, dv01, settlementCurrency, fxIndex);    
+                  longInForward, currency, bondNotional, dv01, settlementCurrency, fxIndex, fixingDate);    
     // contractId as input for the spread on the contract discount is empty
     fwdBond->setPricingEngine(fwdBondBuilder->engine(
         id(), currency, bondData_.securityId(), envelope().additionalField("discount_curve", false, std::string()),

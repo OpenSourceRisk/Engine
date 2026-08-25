@@ -100,7 +100,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
     Date effSettlementDate = arguments_.isPhysicallySettled ? bondSettlementDate : arguments_.fwdSettlementDate;
     Real effDiscount = discountCurve_->discount(effSettlementDate);
-    bool isNonDeliverable = arguments_.bondCurrency != arguments_.settlementCurrency;
+    bool isNonDeliverable = !arguments_.settlementCurrency.empty() && arguments_.bondCurrency != arguments_.settlementCurrency;
     Real fxRate = isNonDeliverable ? arguments_.fxIndex->fixing(arguments_.fixingDate) : 1.0;
   
     if (arguments_.knockOut)
