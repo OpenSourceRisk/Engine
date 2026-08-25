@@ -25,6 +25,7 @@
 #include <orea/engine/sensitivitycubestream.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/report/inmemoryreport.hpp>
+#include <orea/app/analytics/addbermudanclones.hpp>
 
 using namespace ore::data;
 using namespace std::filesystem;
@@ -73,6 +74,14 @@ void PricingAnalyticImpl::setUpConfigurations() {
 void PricingAnalyticImpl::runAnalytic( 
     const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader, 
     const std::set<std::string>& runTypes) {
+
+    bool addBermudanClones = false;
+    inputs_->loadParameter<bool>(addBermudanClones, "npv", "bermudanExerciseValue", false, parseBool);
+
+    if (addBermudanClones && !bermudanClonesWereAdded_) {
+        AddBermudanClones().augmentPortfolio(analytic()->portfolio());
+        bermudanClonesWereAdded_ = true;
+    }
 
     Settings::instance().evaluationDate() = inputs_->asof();
     ObservationMode::instance().setMode(inputs_->observationModel());

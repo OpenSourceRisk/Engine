@@ -113,6 +113,10 @@ public:
     //@{
     void setExerciseDates(const std::vector<std::string>& exerciseDates) { exerciseDates_ = exerciseDates; }
     void setExerciseDates(const ScheduleData& exerciseDatesSchedule) { exerciseDatesSchedule_ = exerciseDatesSchedule; }
+    void setExerciseFees(const vector<double>& exerciseFees) { exerciseFees_ = exerciseFees; }
+    void setExerciseFeeTypes(const vector<string>& exerciseFeeTypes) { exerciseFeeTypes_ = exerciseFeeTypes; }
+    void setExerciseFeeDates(const vector<string>& exerciseFeeDates) { exerciseFeeDates_ = exerciseFeeDates; }
+    void setExerciseFeeCurrencies(const vector<string>& exerciseFeeCurrencies) { exerciseFeeCurrencies_ = exerciseFeeCurrencies; }
     void setAutomaticExercise(bool automaticExercise) { automaticExercise_ = automaticExercise; }
     void setPaymentData(const OptionPaymentData& paymentData) { paymentData_ = paymentData; }
     void setCallPut(const string& callPut) { callPut_ = callPut; }
