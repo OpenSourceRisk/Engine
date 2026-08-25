@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/builders/forwardbond.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/utilities/parsers.hpp>
 
 #include <qle/pricingengines/mclgmfwdbondengine.hpp>

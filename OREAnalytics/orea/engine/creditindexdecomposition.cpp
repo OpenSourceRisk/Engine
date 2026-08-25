@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/creditindexdecomposition.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <ored/portfolio/cdo.hpp>
 #include <ored/portfolio/indexcreditdefaultswap.hpp>

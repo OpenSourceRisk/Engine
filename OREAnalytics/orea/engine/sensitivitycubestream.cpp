@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/sensitivitycubestream.hpp>
+#include <ored/portfolio/trade.hpp>
 
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>

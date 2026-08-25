@@ -17,6 +17,7 @@
 */
 
 #include <orea/app/reportwriters/pricingreportwriter.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <orea/cube/sensitivitycube.hpp>
 #include <orea/engine/sensitivitystream.hpp>

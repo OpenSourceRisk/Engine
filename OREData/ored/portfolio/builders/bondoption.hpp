@@ -24,6 +24,7 @@
 #pragma once
 
 #include <qle/pricingengines/blackbondoptionengine.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
