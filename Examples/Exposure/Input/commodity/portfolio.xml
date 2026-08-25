@@ -396,6 +396,138 @@
     </CommodityForwardData>
   </Trade>
 
+  <Trade id="Commodity_Forward_19">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2026-09-25</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.0739</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-09-28</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2026-09-29</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
+  <Trade id="Commodity_Forward_20">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2026-10-27</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.2319</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-10-28</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2026-10-29</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
+  <Trade id="Commodity_Forward_21">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2026-11-24</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.5989</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-11-25</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2026-11-26</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
+  <Trade id="Commodity_Forward_22">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2026-12-28</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.8699</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-12-29</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2026-12-30</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
+  <Trade id="Commodity_Forward_23">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2027-01-26</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>4.4409</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2027-01-27</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2027-01-28</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
+  <Trade id="Commodity_Forward_24">
+    <TradeType>CommodityForward</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields>
+      </AdditionalFields>
+    </Envelope>
+    <CommodityForwardData>
+      <Position>Long</Position>
+      <Maturity>2027-02-23</Maturity>
+      <Name>NYMEX:NG</Name>
+      <Currency>USD</Currency>
+      <Strike>3.8159</Strike>
+      <Quantity>100000.0</Quantity>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2027-02-24</FutureExpiryDate>
+      <PhysicallySettled>false</PhysicallySettled>
+      <PaymentDate>2027-02-25</PaymentDate>
+    </CommodityForwardData>
+  </Trade>
+
 
   <Trade id="Commodity_Option_1">
     <TradeType>CommodityOption</TradeType>
@@ -969,6 +1101,198 @@
       <FutureExpiryDate>2026-08-27</FutureExpiryDate>
       <Currency>USD</Currency>
       <Strike>4.0219</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_19">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2026-09-25</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2026-09-25</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-09-28</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>4.0739</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_20">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2026-10-27</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2026-10-27</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-10-28</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>4.2319</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_21">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2026-11-24</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2026-11-24</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-11-25</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>4.5989</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_22">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2026-12-28</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2026-12-28</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2026-12-29</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>4.8699</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_23">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2027-01-26</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2027-01-26</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2027-01-27</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>4.4409</Strike>
+      <Quantity>100000</Quantity>
+    </CommodityOptionData>
+  </Trade>
+
+  <Trade id="Commodity_Option_24">
+    <TradeType>CommodityOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <CommodityOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <ExerciseDates>
+          <ExerciseDate>2027-02-23</ExerciseDate>
+        </ExerciseDates>
+        <AutomaticExercise>true</AutomaticExercise>
+        <PaymentData>
+          <Dates>
+            <Date>2027-02-23</Date>
+          </Dates>
+        </PaymentData>
+      </OptionData>
+      <Name>NYMEX:NG</Name>
+      <IsFuturePrice>true</IsFuturePrice>
+      <FutureExpiryDate>2027-02-24</FutureExpiryDate>
+      <Currency>USD</Currency>
+      <Strike>3.8159</Strike>
       <Quantity>100000</Quantity>
     </CommodityOptionData>
   </Trade>
