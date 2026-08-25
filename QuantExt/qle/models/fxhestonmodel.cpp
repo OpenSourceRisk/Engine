@@ -35,7 +35,6 @@ FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametriza
                              const IrModel::Measure measure, const Discretization disc)
     : parametrization_(parametrization), disc_(disc) {
     QL_REQUIRE(parametrization != nullptr, "FxHestonModel: parametrization is null");
-    QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxHestonModel: only BA measure is supported");
 }
 
 double FxHestonModel::volatility(const Time t, const Array& s) const {
@@ -45,6 +44,7 @@ double FxHestonModel::volatility(const Time t, const Array& s) const {
 
 Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                                   const Real r_for, const bool enforceEuler) const {
+    QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxHestonModel::marginalStep(): only BA measure is supported");
     static Handle<YieldTermStructure> nullTs(ext::make_shared<FlatForward>(0, NullCalendar(), 0.0, Actual365Fixed()));
     auto effDisc = disc2ql(enforceEuler ? Discretization::PartialTruncation : disc_);
     HestonProcess p(nullTs, nullTs, parametrization_->fxSpotToday(), parametrization_->v0(),

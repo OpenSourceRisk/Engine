@@ -29,13 +29,13 @@ FxLvModel::FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& param
                      const IrModel::Measure measure, const Discretization disc)
     : parametrization_(parametrization), measure_(measure), disc_(disc) {
     QL_REQUIRE(parametrization != nullptr, "FxLvModel: parametrization is null");
-    QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxLvModel: only BA measure is supported");
 }
 
 double FxLvModel::volatility(const Time t, const Array& s) const { return parametrization_->sigma(t, s[0]); }
 
 Array FxLvModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                               const Real r_for, const bool enforceEuler) const {
+    QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxLvModel::marginalStep(): only BA measure is supported");
     Discretization effDisc = enforceEuler ? Discretization::Euler : disc_;
     if (effDisc == Discretization::Euler) {
 
