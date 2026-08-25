@@ -117,112 +117,12 @@ XMLNode* InstantaneousCorrelations::toXML(XMLDocument& doc) const {
 }
 
 bool InstantaneousCorrelations::operator==(const InstantaneousCorrelations& rhs) {
-    // compare correlations by value (not the handle links)
-    map<CorrelationKey, Handle<Quote>>::const_iterator corr1, corr2;
-    for (corr1 = correlations_.begin(), corr2 = rhs.correlations_.begin();
-         corr1 != correlations_.end() && corr2 != rhs.correlations_.end(); ++corr1, ++corr2) {
-        if (corr1->first != corr2->first || !close_enough(corr1->second->value(), corr2->second->value()))
-            return false;
-    }
-    if (corr1 != correlations_.end() || corr2 != rhs.correlations_.end())
-        return false;
-
-    return true;
+    return toXMLString() == rhs.toXMLString();
 }
 
 bool InstantaneousCorrelations::operator!=(const InstantaneousCorrelations& rhs) { return !(*this == rhs); }
 
-bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
-
-    if (*correlations_ != *rhs.correlations_)
-        return false;
-
-    if (domesticCurrency_ != rhs.domesticCurrency_ || currencies_ != rhs.currencies_ || equities_ != rhs.equities_ ||
-        infindices_ != rhs.infindices_ || bootstrapTolerance_ != rhs.bootstrapTolerance_ ||
-        irConfigs_.size() != rhs.irConfigs_.size() || fxConfigs_.size() != rhs.fxConfigs_.size() ||
-        eqConfigs_.size() != rhs.eqConfigs_.size() || infConfigs_.size() != rhs.infConfigs_.size() ||
-        crLgmConfigs_.size() != rhs.crLgmConfigs_.size() || crCirConfigs_.size() != rhs.crCirConfigs_.size() ||
-        comConfigs_.size() != rhs.comConfigs_.size()) {
-        return false;
-    }
-
-    for (Size i = 0; i < irConfigs_.size(); i++) {
-        auto c1 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(rhs.irConfigs_[i]);
-        auto c3 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(rhs.irConfigs_[i]);
-        auto c5 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
-        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(rhs.irConfigs_[i]);
-        if (c1 != nullptr && c2 != nullptr) {
-            if (*c1 != *c2) {
-                return false;
-            }
-        } else if (c3 != nullptr && c4 != nullptr) {
-            if (*c3 != *c4) {
-                return false;
-            }
-        } else if (c5 != nullptr && c6 != nullptr) {
-            if (*c5 != *c6) {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < fxConfigs_.size(); i++) {
-        auto c1 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(fxConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(rhs.fxConfigs_[i]);
-        auto c3 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(fxConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(rhs.fxConfigs_[i]);
-        auto c5 = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(fxConfigs_[i]);
-        auto c6 = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(rhs.fxConfigs_[i]);
-        if (c1 != nullptr && c2 != nullptr) {
-            if (*c1 != *c2) {
-                return false;
-            }
-        } else if (c3 != nullptr && c4 != nullptr) {
-            if (*c3 != *c4) {
-                return false;
-            }
-        } if (c5 != nullptr && c6 != nullptr) {
-            if (*c5 != *c6) {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < eqConfigs_.size(); i++) {
-        if (*eqConfigs_[i] != *(rhs.eqConfigs_[i])) {
-            return false;
-        }
-    }
-
-    // Not checking inflation model data for equality. The equality operators were only written to support
-    // unit testing toXML and fromXML. Questionable if it should be done this way.
-
-    for (Size i = 0; i < crLgmConfigs_.size(); i++) {
-        if (*crLgmConfigs_[i] != *(rhs.crLgmConfigs_[i])) {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < crCirConfigs_.size(); i++) {
-        if (*crCirConfigs_[i] != *(rhs.crCirConfigs_[i])) {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < comConfigs_.size(); i++) {
-        if (*comConfigs_[i] != *(rhs.comConfigs_[i])) {
-            return false;
-        }
-    }
-
-    return true;
-}
+bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) { return toXMLString() == rhs.toXMLString(); }
 
 bool CrossAssetModelData::operator!=(const CrossAssetModelData& rhs) { return !(*this == rhs); }
 
