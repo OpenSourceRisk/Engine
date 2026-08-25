@@ -146,8 +146,6 @@ private:
     Size maxCalibrationAttempts_;
     Real earlyExitThreshold_;
     Real maxAcceptableError_;
-    Period minimumPiecewiseCalibrationExpiry_ = 1*Months;
-    Period minimumPiecewiseCalibrationStepSize_ = 1*Months;
     HestonProcess::Discretization discretization_;
     bool dontCalibrate_;
 
