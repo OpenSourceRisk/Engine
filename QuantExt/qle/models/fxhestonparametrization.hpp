@@ -27,25 +27,33 @@
 #include <ql/termstructures/yieldtermstructure.hpp>
 #include <qle/models/parametrization.hpp>
 
+namespace QuantLib {
+    class HestonModel;
+    class PiecewiseTimeDependentHestonModel;
+};
+
 namespace QuantExt {
 using namespace QuantLib;
 
+using GenericHestonModel = std::variant<QuantLib::HestonModel, QuantLib::PiecewiseTimeDependentHestonModel>;
+
 class FxHestonParametrization : public Parametrization {
 public:
-    FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday, const Real v0);
+    FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
+                            const Handle<GenericHestonModel>& heston);
 
-    const Handle<Quote>& fxSpotToday() const { return fxSpotToday_; }
-    Real v0() const { return v0_->params()[0]; }
-    virtual Real theta(const Time t) const = 0;
-    virtual Real kappa(const Time t) const = 0;
-    virtual Real sigma(const Time t) const = 0;
-    virtual Real rho(const Time t) const = 0;
+    Handle<Quote> fxSpotToday() const;
+    Real v0() const;
+    virtual Real theta(const Time t) const;
+    virtual Real kappa(const Time t) const;
+    virtual Real sigma(const Time t) const;
+    virtual Real rho(const Time t) const;
 
     Size numberOfParameters() const override { return 5; }
 
 protected:
     Handle<Quote> fxSpotToday_;
-    ext::shared_ptr<PseudoParameter> v0_;
+    QuantLib::Handle<GenericHestonModel> heston_;
 };
 
 } // namespace QuantExt

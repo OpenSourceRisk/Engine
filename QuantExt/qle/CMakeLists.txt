@@ -229,8 +229,6 @@ models/fxbsconstantparametrization.cpp
 models/fxbsparametrization.cpp
 models/fxbspiecewiseconstantparametrization.cpp
 models/fxhestonparametrization.cpp
-models/fxhestonconstantparametrization.cpp
-models/fxhestonpiecewiseconstantparametrization.cpp
 models/fxeqoptionhelper.cpp
 models/fxhestonmodel.cpp
 models/fxlvmodel.cpp
@@ -828,8 +826,6 @@ models/fxbsparametrization.hpp
 models/fxbspiecewiseconstantparametrization.hpp
 models/fxeqoptionhelper.hpp
 models/fxhestonparametrization.hpp
-models/fxhestonconstantparametrization.hpp
-models/fxhestonpiecewiseconstantparametrization.hpp
 models/fxhestonmodel.hpp
 models/fxlvmodel.hpp
 models/fxlvparametrization.hpp
