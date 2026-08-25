@@ -173,6 +173,11 @@ private:
     string cashSettlementFixingDate_; 
 };
 
+//! Calculate an option payment date from optional payment data.
+QuantLib::Date calculateOptionPaymentDate(const QuantLib::Date& expiryDate,
+                                          const QuantLib::ext::optional<OptionPaymentData>& paymentData,
+                                          const std::string& tradeId, const std::string& tradeType);
+
 // Helper class to build an exercise instance for Bermudan swaptions and related instruments from given option data.
 
 class ExerciseBuilder {
