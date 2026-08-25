@@ -155,7 +155,7 @@ inline Real CommoditySchwartzPiecewiseConstantParametrization::m(const QuantLib:
 }
 
 inline Time CommoditySchwartzPiecewiseConstantParametrization::seasonalPhase(const Time t) const {
-    return t - std::floor(t / cycleLength_) * cycleLength_;
+    return std::fmod(t, cycleLength_);
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib::Time t) const {
