@@ -90,8 +90,8 @@ void HistoricalSimulationVarVariables::loadVariablesImpl(const QuantLib::ext::sh
     inputs->loadParameter<bool>(riskClassBreakdown_, "historicalSimulationVar", "riskClassBreakdown", false, parseBool);
     inputs->loadParameter<bool>(includeTheta_, "historicalSimulationVar", "includeTheta", false, parseBool);
     inputs->loadParameter<bool>(includePeriodCashflow_, "historicalSimulationVar", "includePeriodCashflow", false, parseBool);
-    // useSpreadedTermStructures is driven by the useSimulationSpreadedTermStructures configuration setting
-    useSpreadedTermStructures_ = inputs->useSpreadedTermStructures();
+    // useSimulationSpreadedTermStructures is driven by the useSimulationSpreadedTermStructures configuration setting
+    useSimulationSpreadedTermStructures_ = inputs->useSimulationSpreadedTermStructures();
     sensitivityStream_ = inputs->loadSensitivityStream("historicalSimulationVar", "sensitivityInputFile");
 
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensiScenarioData;
@@ -279,9 +279,9 @@ void HistoricalSimulationVarAnalyticImpl::setVarReport(
     auto simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
         analytic()->market(), analytic()->configurations().simMarketParams, Market::defaultConfiguration,
         *analytic()->configurations().curveConfig, *analytic()->configurations().todaysMarketParams, true,
-        varVars->useSpreadedTermStructures_, allowPartialScenarios_, true, inputs_->iborFallbackConfig());
+        varVars->useSimulationSpreadedTermStructures_, allowPartialScenarios_, true, inputs_->iborFallbackConfig());
     simMarket->scenarioGenerator() = scenarios;
-    // anchor returns to absolute levels; the sim market converts to spreads when useSpreadedTermStructures is set
+    // anchor returns to absolute levels; the sim market converts to spreads when useSimulationSpreadedTermStructures is set
     scenarios->baseScenario() = simMarket->baseScenarioAbsolute();
 
     if (sensiBased_) {
@@ -298,7 +298,7 @@ void HistoricalSimulationVarAnalyticImpl::setVarReport(
             benchmarkVarPeriod, scenarios, std::move(sensiArgs), varVars->varBreakDown_,
             varVars->includeExpectedShortfall_, varVars->tradePnL_, riskFactorBreakdown_,
             inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(), riskClassBreakdown_,
-            varVars->useSpreadedTermStructures_);
+            varVars->useSimulationSpreadedTermStructures_);
     } else {
         std::unique_ptr<MarketRiskReport::FullRevalArgs> fullRevalArgs =
             std::make_unique<MarketRiskReport::FullRevalArgs>(
@@ -315,7 +315,7 @@ void HistoricalSimulationVarAnalyticImpl::setVarReport(
             benchmarkVarPeriod, scenarios, std::move(fullRevalArgs), std::move(multiThreadsArgs),
             varVars->varBreakDown_, varVars->includeExpectedShortfall_, varVars->tradePnL_, riskFactorBreakdown_,
             inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(), riskClassBreakdown_,
-            varVars->useSpreadedTermStructures_);
+            varVars->useSimulationSpreadedTermStructures_);
     }
 }
 

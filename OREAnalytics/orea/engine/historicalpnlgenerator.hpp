@@ -81,7 +81,7 @@ public:
                                QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
                            bool dryRun = false,
                            const std::string& context = "historical pnl generation",
-                           bool useSpreadedTermStructures = false);
+                           bool useSimulationSpreadedTermStructures = false);
 
     /*! Generate a "cube" of P&L values for the trades in the portfolio on each of
         the scenarios provided by the historical scenario generator. The historical
@@ -180,7 +180,7 @@ private:
     bool dryRun_;
     std::string context_;
     // build the internally created scenario sim markets with spreaded term structures when true
-    bool useSpreadedTermStructures_ = false;
+    bool useSimulationSpreadedTermStructures_ = false;
 
     std::function<std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>>(
         const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>

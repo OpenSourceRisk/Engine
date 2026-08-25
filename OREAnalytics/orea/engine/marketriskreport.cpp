@@ -169,7 +169,7 @@ void MarketRiskReport::initialise() {
                 multiThreadArgs_->curveConfigs_, multiThreadArgs_->todaysMarketParams_,
                 multiThreadArgs_->configuration_, multiThreadArgs_->simMarketData_, fullRevalArgs_->referenceData_,
                 fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, multiThreadArgs_->context_,
-                useSpreadedTermStructures_);
+                useSimulationSpreadedTermStructures_);
         }
     }
 
@@ -248,7 +248,7 @@ void MarketRiskReport::initSimMarket() {
 
     fullRevalArgs_->simMarket_ = QuantLib::ext::make_shared<ore::analytics::ScenarioSimMarket>(
         initMarket, multiThreadArgs_->simMarketData_, multiThreadArgs_->configuration_,
-        *multiThreadArgs_->curveConfigs_, *multiThreadArgs_->todaysMarketParams_, true, useSpreadedTermStructures_,
+        *multiThreadArgs_->curveConfigs_, *multiThreadArgs_->todaysMarketParams_, true, useSimulationSpreadedTermStructures_,
         false, false, fullRevalArgs_->iborFallbackConfig_);
 }
 

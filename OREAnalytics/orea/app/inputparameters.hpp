@@ -595,7 +595,7 @@ public:
         parameters_.set("pnl", "mporDate", d);
         parameters_.set("var", "mporDate", d);
     }
-    void setUseSpreadedTermStructures(bool b) { useSpreadedTermStructures_ = b; }
+    void setUseSimulationSpreadedTermStructures(bool b) { useSimulationSpreadedTermStructures_ = b; }
     void setMporCalendar(const std::string& s); 
     void setMporForward(bool b) { mporForward_ = b; }
     void setMarketDataLoaderOutput(const std::string& s) { setupVariables_.marketDataLoaderOutput_ = s; }
@@ -1133,7 +1133,7 @@ public:
      ****************************/
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const { return scenarioSimMarketParams_; }
     const std::string& scenarioOutputFile() const { return scenarioOutputFile_; }
-    bool useSpreadedTermStructures() const {return useSpreadedTermStructures_; }
+    bool useSimulationSpreadedTermStructures() const {return useSimulationSpreadedTermStructures_; }
 
     /****************************
      * Getters for stress testing
@@ -1357,7 +1357,7 @@ protected:
     bool deriveCounterpartyDefaultCurves_ = false;
     std::string additionalMarketDataInput_;
     std::string fxDeltaMethodOverride_ = "";
-    bool useSpreadedTermStructures_ = false;
+    bool useSimulationSpreadedTermStructures_ = false;
 
     /**************
      * NPV analytic
