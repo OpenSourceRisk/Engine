@@ -79,13 +79,13 @@ public:
                                      const Handle<Quote>& fxSpotToday, 
                                      const Real sigma, const Real kappa, const Array& aTimes, const Array& a, 
                                      const bool extrapolateSeasonality, const Array& seasonalityCyclePillars,
-                                     const Real cycleLength, const Array& seasonalityCycleInitialValues,
+                                     const Real periodLength, const Array& seasonalityCycleInitialValues,
                                      const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
                                      bool driftFreeState = false);
 
     Size numberOfParameters() const override { return extrapolateSeasonality_ ? 4 : 3; }
 
-    //! Reduce t into [0, cycleLength) by modulo.
+    //! Reduce t into [0, periodLength) by modulo.
     Time seasonalPhase(Time t) const;
 
     //! State variable variance on [0, t]
@@ -114,8 +114,8 @@ protected:
     const QuantLib::ext::shared_ptr<PseudoParameter> sigma_;
     const QuantLib::ext::shared_ptr<PseudoParameter> kappa_;
     bool extrapolateSeasonality_ = false;
-    Real cycleLength_ = 1.0;
-    PiecewiseConstantHelper1 cyclicSeasonalityCurve_;  // empty and unused when !extrapolate_
+    Real periodLength_ = 1.0;
+    PiecewiseConstantHelper1 periodicSeasonalityCurve_;  // empty and unused when !extrapolate_
 
 private:
     void initialize(const Array& a);
@@ -155,7 +155,7 @@ inline Real CommoditySchwartzPiecewiseConstantParametrization::m(const QuantLib:
 }
 
 inline Time CommoditySchwartzPiecewiseConstantParametrization::seasonalPhase(const Time t) const {
-    return std::fmod(t, cycleLength_);
+    return std::fmod(t, periodLength_);
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib::Time t) const {
@@ -163,7 +163,7 @@ inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib:
     if (!extrapolateSeasonality_) return base;
     Time tau = seasonalPhase(t);
     // y(0.0) always hits the first bucket (s_0) under LCRL — periodic continuation past t_n
-    return base + (tau <= cyclicSeasonalityCurve_.t().back() ? cyclicSeasonalityCurve_.y(tau) : cyclicSeasonalityCurve_.y(0.0));
+    return base + (tau <= periodicSeasonalityCurve_.t().back() ? periodicSeasonalityCurve_.y(tau) : periodicSeasonalityCurve_.y(0.0));
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::variance(const Time t) const {
@@ -199,12 +199,12 @@ inline const QuantLib::ext::shared_ptr<Parameter> CommoditySchwartzPiecewiseCons
     if (i == 0) return sigma_;
     if (i == 1) return kappa_;
     if (i == 2) return PiecewiseConstantHelper1::y_;
-    return cyclicSeasonalityCurve_.p();
+    return periodicSeasonalityCurve_.p();
 }
 
 inline const Array& CommoditySchwartzPiecewiseConstantParametrization::parameterTimes(const Size i) const {
     QL_REQUIRE(i < numberOfParameters(), "parameter " << i << " does not exist");
-    if (i == 3) return cyclicSeasonalityCurve_.t();
+    if (i == 3) return periodicSeasonalityCurve_.t();
     return PiecewiseConstantHelper1::t_;
 }
 

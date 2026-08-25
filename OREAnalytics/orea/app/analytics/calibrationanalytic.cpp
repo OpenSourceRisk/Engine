@@ -399,7 +399,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
             if (comPara->numberOfParameters() == 4) {
                 // cyclic seasonality extrapolation active: store calibrated pillar factors
                 Array cycleValues = comPara->parameterValues(3);
-                comData->cycleInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+                comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
             }
             comData->calibrateSigma() = false;
             comData->calibrateKappa() = false;

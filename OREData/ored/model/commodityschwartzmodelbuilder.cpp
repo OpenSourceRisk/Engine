@@ -100,6 +100,9 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
             ccy, data_->name(), curve_, fxSpot_, data_->sigmaValue(), data_->kappaValue(), seasonalityValues_a[0],
             data_->driftFreeState());
     } else if (data_->seasonalityParamType() == ParamType::Piecewise) {
+        DLOG("CommoditySchwartzModelBuilder: seasonalityParamType=Piecewise");
+        DLOG("CommoditySchwartzModelBuilder: seasonalityTimes=" << data_->seasonalityTimes().size() << " seasonalityValues=" << data_->seasonalityValues().size());
+        DLOG("CommoditySchwartzModelBuilder: periodicExtrapolation=" << data_->periodicExtrapolation() << " periodPillars=" << data_->periodPillars() << " periodLength=" << data_->periodLength());
         if (data_->calibrateSeasonality()) { // override
             QL_REQUIRE(optionExpiries_.size() > 0, "optionExpiries is empty");
             // the last expiry is taken, as a(T) is calibrated not \int_{0}^T \sigma_{T-1}(u)du
@@ -111,27 +114,29 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
             seasonalityValues_a = Array(data_->seasonalityValues().begin(), data_->seasonalityValues().end());
             QL_REQUIRE(seasonalityValues_a.size() == seasonalityTimes_a.size(), "seasonality grids do not match");
         }
-        Array cyclicSeasonalityTimes, cyclicSeasonalityValues;
-        if (data_->cyclicExtrapolation()) {
-            Size n = data_->cyclePillars();
+        Array periodicSeasonalityTimes, periodicSeasonalityValues;
+        if (data_->periodicExtrapolation()) {
+            DLOG("CommoditySchwartzModelBuilder: periodicExtrapolation is enabled");
+            DLOG("CommoditySchwartzModelBuilder: periodPillars=" << data_->periodPillars() << " periodLength=" << data_->periodLength());
+            Size n = data_->periodPillars();
             QL_REQUIRE(optionExpiries_.size() >= n,
-                       "CommoditySchwartzModelBuilder: cyclePillars=" << n << " but only " << optionExpiries_.size()
+                       "CommoditySchwartzModelBuilder: periodPillars=" << n << " but only " << optionExpiries_.size()
                                                                       << " active option expiries");
-            cyclicSeasonalityTimes = Array(optionExpiries_.begin(), optionExpiries_.begin() + n);
-            if (!cyclicSeasonalityTimes.empty() && cyclicSeasonalityTimes.back() > data_->cycleLength() + 0.01)
-                WLOG("CommoditySchwartzModelBuilder " << data_->name() << ": cycle pillar span "
-                                                      << cyclicSeasonalityTimes.back() << " exceeds cycleLength "
-                                                      << data_->cycleLength()
-                                                      << "; pillars beyond cycleLength are unreachable");
-            const auto& iv = data_->cycleInitialValues();
-            cyclicSeasonalityValues = iv.empty() ? Array(n, 0.0) : Array(iv.begin(), iv.end());
-            QL_REQUIRE(cyclicSeasonalityValues.size() == n,
-                       "CommoditySchwartzModelBuilder: cycleInitialValues size mismatch");
+            periodicSeasonalityTimes = Array(optionExpiries_.begin(), optionExpiries_.begin() + n);
+            if (!periodicSeasonalityTimes.empty() && periodicSeasonalityTimes.back() > data_->periodLength() + 0.01)
+                WLOG("CommoditySchwartzModelBuilder " << data_->name() << ": period pillar span "
+                                                      << periodicSeasonalityTimes.back() << " exceeds periodLength "
+                                                      << data_->periodLength()
+                                                      << "; pillars beyond periodLength are unreachable");
+            const auto& iv = data_->periodicInitialValues();
+            periodicSeasonalityValues = iv.empty() ? Array(n, 0.0) : Array(iv.begin(), iv.end());
+            QL_REQUIRE(periodicSeasonalityValues.size() == n,
+                       "CommoditySchwartzModelBuilder: periodicInitialValues size mismatch");
         }
         parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(
             ccy, data_->name(), curve_, fxSpot_, data_->sigmaValue(), data_->kappaValue(), seasonalityTimes_a,
-            seasonalityValues_a, data_->cyclicExtrapolation(), cyclicSeasonalityTimes, data_->cycleLength(),
-            cyclicSeasonalityValues, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), data_->driftFreeState());
+            seasonalityValues_a, data_->periodicExtrapolation(), periodicSeasonalityTimes, data_->periodLength(),
+            periodicSeasonalityValues, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), data_->driftFreeState());
     } else
         QL_FAIL("interpolation type not supported for commodity");
 

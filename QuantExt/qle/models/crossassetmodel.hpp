@@ -380,8 +380,8 @@ public:
                                           const Constraint& constraint = Constraint(),
                                           const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! calibrate the cyclic seasonality pillars, mapping helper k to pillar k (first n options) */
-    void calibrateComSchwartz1fCyclicSeasonalityIterative(const AssetType& assetType, const Size aIdx,
+    /*! calibrate the periodic seasonality pillars, mapping helper k to pillar k (first n options) */
+    void calibrateComSchwartz1fPeriodicSeasonalityIterative(const AssetType& assetType, const Size aIdx,
                                           const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
                                           OptimizationMethod& method, const EndCriteria& endCriteria,
                                           const Constraint& constraint = Constraint(),

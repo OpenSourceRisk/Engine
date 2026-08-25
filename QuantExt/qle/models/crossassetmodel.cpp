@@ -900,7 +900,7 @@ void CrossAssetModel::calibrateComSchwartz1fSeasonalityIterative(
     update();
 }
 
-void CrossAssetModel::calibrateComSchwartz1fCyclicSeasonalityIterative(
+void CrossAssetModel::calibrateComSchwartz1fPeriodicSeasonalityIterative(
     const AssetType& assetType, const Size aIdx, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
     OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
     const std::vector<Real>& weights) {

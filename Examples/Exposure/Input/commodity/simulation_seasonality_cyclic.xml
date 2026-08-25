@@ -72,9 +72,9 @@
           <ParamType>Piecewise</ParamType>
           <TimeGrid>0.0833, 0.166, 0.25, 0.333, 0.4166, 0.5, 0.5833, 0.6666, 0.75, 0.8333, 0.9166, 1</TimeGrid>
           <InitialValue>0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 </InitialValue>
-          <CyclicExtrapolation>true</CyclicExtrapolation>
-          <NumberCyclePillars>12</NumberCyclePillars>
-          <CycleLength>1.0</CycleLength>
+          <PeriodicExtrapolation>true</PeriodicExtrapolation>
+          <NumberPeriodPillars>12</NumberPeriodPillars>
+          <PeriodLength>1.0</PeriodLength>
         </Seasonality>
         <CalibrationOptions>
           <Expiries>c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24</Expiries>

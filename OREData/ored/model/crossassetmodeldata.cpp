@@ -770,8 +770,8 @@ void CrossAssetModelData::buildComConfigs(
                     def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
                     def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
                     def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
-                    def->driftFreeState(), def->cyclicExtrapolation(), def->cyclePillars(),
-                    def->cycleLength(), def->cycleInitialValues());
+                    def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(),
+                    def->periodLength(), def->periodicInitialValues());
             comConfigs_.push_back(comData);
         }
         LOG("CrossAssetModelData: COM config added for name " << name);
