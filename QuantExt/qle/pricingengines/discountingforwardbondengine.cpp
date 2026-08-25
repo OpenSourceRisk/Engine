@@ -100,8 +100,8 @@ void DiscountingForwardBondEngine::calculate() const {
 
     Date effSettlementDate = arguments_.isPhysicallySettled ? bondSettlementDate : arguments_.fwdSettlementDate;
     Real effDiscount = discountCurve_->discount(effSettlementDate);
-    bool isNonDeliverable = arguments_.bondCurrency == arguments_.settlementCurrency;
-    Real fxRate = isNonDeliverable ? arguments_.fxIndex->fixing(arguments_.fwdMaturityDate) : 1.0;
+    bool isNonDeliverable = arguments_.bondCurrency != arguments_.settlementCurrency;
+    Real fxRate = isNonDeliverable ? arguments_.fxIndex->fixing(arguments_.fixingDate) : 1.0;
   
     if (arguments_.knockOut)
         effDiscount *= creditCurve_.empty() ? 1.0 : creditCurve_->survivalProbability(arguments_.fwdMaturityDate);
@@ -126,8 +126,7 @@ void DiscountingForwardBondEngine::calculate() const {
     for (auto& r : cfResults) {
         r.type = "Bond_" + r.type;
         if (r.currency.empty())
-            r.currency = arguments_.settlementCurrency.empty() ? arguments_.bondCurrency.code()
-                                                               : arguments_.settlementCurrency.code();
+            r.currency = arguments_.bondCurrency.code();
         if (r.amount != Null<Real>())
             r.amount *= arguments_.bondNotional;
         if (r.notional != Null<Real>())

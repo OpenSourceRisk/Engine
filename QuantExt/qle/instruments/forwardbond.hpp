@@ -49,14 +49,14 @@ public:
                 const Date& fwdMaturityDate, const Date& fwdSettlementDate, const bool isPhysicallySettled,
                 const bool knockOut, const bool settlementDirty, const Real compensationPayment,
                 const Date compensationPaymentDate, const bool isLong, const Currency& bondCurrency, const Real bondNotional = 1.0,
-                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>());
+                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>(), const Date& fixingDate = Date());
     //! Constructor for tlocks with lock rate
     ForwardBond(const QuantLib::ext::shared_ptr<QuantLib::Bond>& underlying, const Real lockRate,
                 const DayCounter& lockRateDayCounter, const bool longInForward, const Date& fwdMaturityDate,
                 const Date& fwdSettlementDate, const bool isPhysicallySettled, const bool knockOut,
                 const bool settlementDirty, const Real compensationPayment, const Date compensationPaymentDate,
                 const bool isLong, const Currency& bondCurrency, const Real bondNotional = 1.0, const Real dv01 = Null<Real>(),
-                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>());
+                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>(), const Date& fixingDate = Date());
 
     //! \name Instrument interface
     //@{
@@ -99,6 +99,7 @@ private:
     Real dv01_;
     Currency settlementCurrency_;
     Handle<FxIndex> fxIndex_;
+    Date fixingDate_;
 };
 
 //! \ingroup instruments
@@ -121,6 +122,7 @@ public:
     Real dv01;
     Currency settlementCurrency;
     Handle<FxIndex> fxIndex;
+    Date fixingDate;
     void validate() const override;
 };
 
