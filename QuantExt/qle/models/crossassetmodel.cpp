@@ -287,7 +287,7 @@ Size CrossAssetModel::cIdx(const AssetType t, const Size i, const Size offset) c
 }
 
 Size CrossAssetModel::wIdx(const AssetType t, const Size i, const Size offset) const {
-    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "c-offset (" << offset << ") for asset class " << t
+    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "w-offset (" << offset << ") for asset class " << t
                                                                            << " and index " << i << " must be in 0..."
                                                                            << brownians(t, i) + auxBrownians(t, i) - 1);
     QL_REQUIRE(wIdx_[(Size)t].size() > i,
