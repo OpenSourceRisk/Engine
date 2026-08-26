@@ -48,57 +48,6 @@ class CDSVolatilityCurveConfig;
 */
 class CDSVolCurve {
 public:
-    using CDSVolCurveCache = std::map<std::string, QuantLib::ext::shared_ptr<CDSVolCurve>>;
-    using DefaultCurveCache = std::map<std::string, QuantLib::ext::shared_ptr<DefaultCurve>>;
-
-    //! \name Constructors
-    //@{
-    //! Default constructor
-    CDSVolCurve() : strikeType_(QuantExt::CreditVolCurve::Type::Spread) {}
-
-    //! Detailed constructor
-    CDSVolCurve(QuantLib::Date asof, CDSVolatilityCurveSpec spec, const Loader& loader,
-                const CurveConfigurations& curveConfigs,
-                const CDSVolCurveCache& requiredCdsVolCurves = {},
-                const DefaultCurveCache& requiredCdsCurves = {},
-                const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData = nullptr);
-    //@}
-
-    //! \name Inspectors
-    //@{
-    const CDSVolatilityCurveSpec& spec() const { return spec_; }
-    const QuantLib::ext::shared_ptr<QuantExt::CreditVolCurve>& volTermStructure() { return vol_; }
-    //@}
-
-private:
-    CDSVolatilityCurveSpec spec_;
-    QuantLib::ext::shared_ptr<QuantExt::CreditVolCurve> vol_;
-    QuantLib::Calendar calendar_;
-    QuantLib::DayCounter dayCounter_;
-    QuantExt::CreditVolCurve::Type strikeType_;
-
-    //! Build a volatility structure from a single constant volatility quote
-    void buildVolatility(const QuantLib::Date& asof, const CDSVolatilityCurveConfig& vc,
-                         const ConstantVolatilityConfig& cvc, const Loader& loader);
-
-    //! Build a volatility curve from a 1-D curve of volatility quotes
-    void buildVolatility(const QuantLib::Date& asof, const CDSVolatilityCurveConfig& vc,
-                         const VolatilityCurveConfig& vcc, const Loader& loader);
-
-    //! Build CDS volatility from a proxy.
-    void buildVolatility(const Date& asof, const CDSVolatilityCurveSpec& spec, const CDSVolatilityCurveConfig& vc,
-                         const CDSProxyVolatilityConfig& pvc,
-                         const CDSVolCurveCache& requiredCdsVolCurves,
-                         const DefaultCurveCache& requiredCdsCurves);
-
-    //! Build a volatility surface from a collection of expiry and absolute strike pairs.
-    void buildVolatility(const QuantLib::Date& asof, CDSVolatilityCurveConfig& vc,
-                         const VolatilityStrikeSurfaceConfig& vssc, const Loader& loader,
-                         const DefaultCurveCache& requiredCdsCurves,
-                         const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData);
-
-    // Arguments needed by the methods below to build a volatility surface.
-    struct BuildVolatilityArgs {
         const Date& asof;
         CDSVolatilityCurveConfig& vc;
         const VolatilityStrikeSurfaceConfig& vssc;

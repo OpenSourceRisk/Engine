@@ -24,6 +24,7 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/instruments/makeoiscapfloor.hpp>
 #include <qle/interpolators/optioninterpolator2d.hpp>
 #include <qle/math/flatextrapolation.hpp>
