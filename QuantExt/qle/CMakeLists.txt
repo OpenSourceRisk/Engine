@@ -1173,6 +1173,7 @@ utilities/interpolation.hpp
 utilities/intradaypower.hpp
 utilities/localiborcouponsettings.hpp
 utilities/mcstats.hpp
+utilities/nonobservablehandle.hpp
 utilities/ratehelpers.hpp
 utilities/savedobservablesettings.hpp
 utilities/scenarioinformation.hpp
