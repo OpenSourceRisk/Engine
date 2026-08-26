@@ -720,15 +720,21 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
                "Swaption " << id() << ": the first lower bound start date must be empty");
 
     Date firstCouponAccrualStart = Date::maxDate();
+    Real initialNotional = Null<Real>();
     for (const auto& leg : underlying_->legs()) {
         for (const auto& cashflow : leg) {
             if (auto coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(cashflow)) {
-                firstCouponAccrualStart = std::min(firstCouponAccrualStart, coupon->accrualStartDate());
+                if (coupon->accrualStartDate() < firstCouponAccrualStart) {
+                    firstCouponAccrualStart = coupon->accrualStartDate();
+                    initialNotional = coupon->nominal();
+                }
             }
         }
     }
     QL_REQUIRE(firstCouponAccrualStart != Date::maxDate(),
                "Swaption " << id() << ": partial Bermudan underlying contains no coupons");
+    QL_REQUIRE(initialNotional != Null<Real>(),
+               "Swaption " << id() << ": partial Bermudan underlying has no initial notional");
 
     /* The bounds are priced against the alive notice dates only. A bound starting before the first alive notice
        date keeps its exercise window open, so it is clamped to that date rather than dropped. */
@@ -751,7 +757,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
 
     auto basket = QuantExt::generatePartialBermudanReplication(
         legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)),
-        lowerBounds, lowerBoundStartDates, noticeDates);
+        lowerBounds, lowerBoundStartDates, noticeDates, initialNotional);
 
     if (basket.empty()) {
         buildWithoutAliveExercise(engineFactory, discountCurve, today);

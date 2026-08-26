@@ -32,7 +32,7 @@ namespace QuantExt {
 std::vector<ext::shared_ptr<MultiLegOption>> generatePartialBermudanReplication(
     const std::vector<Leg>& legs, const std::vector<bool>& payer, const std::vector<Currency>& currency,
     const std::vector<Real>& lowerNotionalBounds, const std::vector<Date>& lowerNotionalBoundStartDates,
-    const std::vector<Date>& exerciseDates) {
+    const std::vector<Date>& exerciseDates, const Real initialNotionalOverride) {
 
     QL_REQUIRE(legs.size() == payer.size(),
                "generatePartialBermudanReplication(): legs (" << legs.size() << ") inconsistent with payer ("
@@ -64,20 +64,24 @@ std::vector<ext::shared_ptr<MultiLegOption>> generatePartialBermudanReplication(
         }
     }
 
-    Real initialNotional = Null<Real>();
-    Date initialNotionalDate = Date::maxDate();
-    for (const auto& leg : legs) {
-        for (const auto& cashflow : leg) {
-            if (auto coupon = ext::dynamic_pointer_cast<Coupon>(cashflow)) {
-                if (coupon->accrualStartDate() < initialNotionalDate) {
-                    initialNotionalDate = coupon->accrualStartDate();
-                    initialNotional = coupon->nominal();
+    Real initialNotional = initialNotionalOverride;
+    if (initialNotional == Null<Real>()) {
+        Date initialNotionalDate = Date::maxDate();
+        for (const auto& leg : legs) {
+            for (const auto& cashflow : leg) {
+                if (auto coupon = ext::dynamic_pointer_cast<Coupon>(cashflow)) {
+                    if (coupon->accrualStartDate() < initialNotionalDate) {
+                        initialNotionalDate = coupon->accrualStartDate();
+                        initialNotional = coupon->nominal();
+                    }
                 }
             }
         }
     }
     QL_REQUIRE(initialNotional != Null<Real>(),
                "generatePartialBermudanReplication(): no coupon found to determine the initial notional");
+    QL_REQUIRE(initialNotional > 0.0,
+               "generatePartialBermudanReplication(): initial notional must be positive");
 
     std::vector<ext::shared_ptr<MultiLegOption>> basket;
     Real previousBound = initialNotional;

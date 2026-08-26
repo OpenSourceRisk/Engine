@@ -91,6 +91,39 @@ BOOST_AUTO_TEST_CASE(testReplicationNotionalsAndExerciseDates) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(testReplicationUsesExplicitInitialNotional) {
+    const auto legs = testLegs();
+    const std::vector<bool> payer = {true, false};
+    const std::vector<Currency> currencies = {USDCurrency(), USDCurrency()};
+    const std::vector<Real> lowerBounds = {42665450.0, 38266950.0, 34308300.0, 30789500.0, 27270700.0, 0.0};
+    const std::vector<Date> lowerBoundStartDates = {
+        Date(1, July, 2024), Date(2, January, 2025), Date(1, July, 2025),
+        Date(2, January, 2026), Date(1, July, 2026), Date(4, January, 2027)};
+    const std::vector<Date> exerciseDates = {
+        Date(27, June, 2024), Date(30, December, 2024), Date(27, June, 2025),
+        Date(30, December, 2025), Date(29, June, 2026), Date(30, December, 2026),
+        Date(29, June, 2027)};
+
+    const auto basket = generatePartialBermudanReplication(
+        legs, payer, currencies, lowerBounds, lowerBoundStartDates, exerciseDates, 43985000.0);
+
+    BOOST_REQUIRE_EQUAL(basket.size(), 6);
+    const std::vector<Real> expectedCouponNotionals = {30.0, 100.0, 90.0, 80.0, 80.0, 620.0};
+    const std::vector<Date> expectedExerciseStarts = {
+        Date(27, June, 2024), Date(30, December, 2024), Date(27, June, 2025),
+        Date(30, December, 2025), Date(29, June, 2026), Date(30, December, 2026)};
+    for (Size i = 0; i < basket.size(); ++i) {
+        auto exercise = ext::dynamic_pointer_cast<BermudanExercise>(basket[i]->exercise());
+        BOOST_REQUIRE(exercise);
+        BOOST_REQUIRE_EQUAL(exercise->dates().front(), expectedExerciseStarts[i]);
+        for (const auto& leg : basket[i]->legs()) {
+            auto coupon = ext::dynamic_pointer_cast<Coupon>(leg.front());
+            BOOST_REQUIRE(coupon);
+            BOOST_CHECK_CLOSE(coupon->nominal(), expectedCouponNotionals[i], 1E-12);
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(testReplicationRejectsInvalidSchedules) {
     const auto legs = testLegs();
     const std::vector<bool> payer = {true, false};
@@ -105,6 +138,11 @@ BOOST_AUTO_TEST_CASE(testReplicationRejectsInvalidSchedules) {
     BOOST_CHECK_THROW(
         generatePartialBermudanReplication(
             legs, payer, currencies, {700.0}, {Date(1, January, 2023), Date(1, January, 2024)}, exerciseDates),
+        Error);
+    BOOST_CHECK_THROW(
+        generatePartialBermudanReplication(
+            legs, payer, currencies, {700.0, 400.0, 0.0},
+            {Date(1, January, 2023), Date(1, June, 2024), Date(1, January, 2025)}, exerciseDates, 0.0),
         Error);
 }
 
