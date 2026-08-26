@@ -23,11 +23,12 @@
 
 #pragma once
 
+#include <qle/processes/ptdhestonprocess.hpp>
+#include <qle/models/fxhestonparametrization.hpp>
+
 #include <ql/processes/blackscholesprocess.hpp>
 #include <ql/processes/hestonprocess.hpp>
 #include <ql/timegrid.hpp>
-
-#include <qle/processes/ptdhestonprocess.hpp>
 
 namespace QuantExt {
 
@@ -77,6 +78,8 @@ public:
 
     const std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>>&
     generalizedBlackScholesProcesses() const;
+
+    const std::vector<QuantLib::ext::shared_ptr<GenericHestonModel>>& genericHestonModels() const;
     const std::vector<QuantLib::ext::shared_ptr<HestonProcess>>& hestonProcesses() const;
     const std::vector<QuantLib::ext::shared_ptr<PiecewiseTimeDependentHestonProcess>>& ptdHestonProcesses() const;
 
@@ -89,6 +92,7 @@ private:
     ProcessType processType_ = ProcessType::None;
     std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> processes_;
     std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>> generalizedBlackScholesProcesses_;
+    std::vector<QuantLib::ext::shared_ptr<GenericHestonModel>> genericHestonModels_;
     std::vector<QuantLib::ext::shared_ptr<HestonProcess>> hestonProcesses_;
     std::vector<QuantLib::ext::shared_ptr<PiecewiseTimeDependentHestonProcess>> ptdHestonProcesses_;
     std::set<Date> effectiveSimulationDates_;
