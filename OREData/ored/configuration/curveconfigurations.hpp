@@ -23,29 +23,11 @@
 
 #pragma once
 
-#include <ored/configuration/basecorrelationcurveconfig.hpp>
-#include <ored/configuration/bondfuturevolcurveconfig.hpp>
-#include <ored/configuration/capfloorvolcurveconfig.hpp>
-#include <ored/configuration/cdsvolcurveconfig.hpp>
-#include <ored/configuration/commoditycurveconfig.hpp>
-#include <ored/configuration/commodityvolcurveconfig.hpp>
-#include <ored/configuration/intradaypowercurveconfig.hpp>
-#include <ored/configuration/correlationcurveconfig.hpp>
-#include <ored/configuration/defaultcurveconfig.hpp>
-#include <ored/configuration/equitycurveconfig.hpp>
-#include <ored/configuration/equityvolcurveconfig.hpp>
-#include <ored/configuration/fxspotconfig.hpp>
-#include <ored/configuration/fxvolcurveconfig.hpp>
-#include <ored/configuration/iborfallbackconfig.hpp>
 #include <ored/configuration/inflationcapfloorvolcurveconfig.hpp>
 #include <ored/configuration/inflationcurveconfig.hpp>
-#include <ored/configuration/securityconfig.hpp>
-#include <ored/configuration/swaptionvolcurveconfig.hpp>
-#include <ored/configuration/yieldcurveconfig.hpp>
-#include <ored/configuration/yieldvolcurveconfig.hpp>
+#include <ored/configuration/reportconfig.hpp>
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/todaysmarketparameters.hpp>
-#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
 #include <typeindex>
@@ -55,6 +37,27 @@ namespace ore {
 namespace data {
 using ore::data::XMLNode;
 using ore::data::XMLSerializable;
+
+class CurveConfig;
+class BaseCorrelationCurveConfig;
+class BondFutureVolatilityConfig;
+class CapFloorVolatilityCurveConfig;
+class CDSVolatilityCurveConfig;
+class CommodityCurveConfig;
+class CommodityVolatilityConfig;
+class IntradayPowerCurveConfig;
+class CorrelationCurveConfig;
+class DefaultCurveConfig;
+class EquityCurveConfig;
+class EquityVolatilityCurveConfig;
+class FXSpotConfig;
+class FXVolatilityCurveConfig;
+class IborFallbackConfig;
+class SecurityConfig;
+class SwaptionVolatilityCurveConfig;
+class YieldCurveConfig;
+class YieldVolatilityCurveConfig;
+class ReferenceDataManager;
 
 //! Container class for all Curve Configurations
 /*!

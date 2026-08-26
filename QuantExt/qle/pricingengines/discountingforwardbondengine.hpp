@@ -29,6 +29,7 @@
 
 #include <ql/termstructures/defaulttermstructure.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
+#include <qle/indexes/fxindex.hpp>
 #include <ql/time/period.hpp>
 
 #include <qle/instruments/forwardbond.hpp>

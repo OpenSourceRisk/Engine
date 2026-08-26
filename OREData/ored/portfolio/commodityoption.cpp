@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/commodityoption.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 
 #include <boost/make_shared.hpp>
 

@@ -47,7 +47,7 @@ public:
                Discount curve for the cash flow
         \param spotFX
                The market spot rate quote for multiplicative conversion into the NPV currency, can be empty
-        \param includeSettlementDateFlows, settlementDate
+        \param includeSettlementDateFlows, settlementDate, settlementCalendar
                If includeSettlementDateFlows is true (false), cashflows
                on the settlementDate are (not) included in the NPV.
                If not given the settlement date is set to the
@@ -59,7 +59,9 @@ public:
     PaymentDiscountingEngine(const Handle<YieldTermStructure>& discountCurve,
                              const Handle<Quote>& spotFX = Handle<Quote>(),
                              QuantLib::ext::optional<bool> includeSettlementDateFlows = QuantLib::ext::nullopt,
-                             const Date& settlementDate = Date(), const Date& npvDate = Date());
+                             std::variant<std::monostate, Date, Period> settlementDate = {},
+                             std::variant<std::monostate, Date, Period> npvDate = {},
+                             const Calendar& settlementCalendar = {});
     //@}
 
     //! \name PricingEngine interface
@@ -77,8 +79,8 @@ private:
     Handle<YieldTermStructure> discountCurve_;
     Handle<Quote> spotFX_;
     QuantLib::ext::optional<bool> includeSettlementDateFlows_;
-    Date settlementDate_;
-    Date npvDate_;
+    std::variant<std::monostate, Date, Period> settlementDate_, npvDate_;
+    Calendar settlementCalendar_;
 };
 } // namespace QuantExt
 

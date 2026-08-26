@@ -24,6 +24,7 @@
 #include <boost/make_shared.hpp>
 
 #include <ql/errors.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
 
 namespace ore {
 namespace data {
@@ -57,6 +58,22 @@ bool EngineBuilder::generateAdditionalResults() const {
         return parseBool(p->second);
     }
     return false;
+}
+
+std::pair<Period, Calendar> EngineBuilder::getSettlementLag() const {
+    Period p;
+    Calendar c = NullCalendar();
+    if (auto v = engineParameters_.find("SettlementLag"); v != engineParameters_.end()) {
+        p = parsePeriod(v->second);
+    } else if (auto v = globalParameters_.find("SettlementLag"); v != globalParameters_.end()) {
+        p = parsePeriod(v->second);
+    }
+    if (auto v = engineParameters_.find("SettlementCalendar"); v != engineParameters_.end()) {
+        c = parseCalendar(v->second);
+    } else if (auto v = globalParameters_.find("SettlementCalendar"); v != globalParameters_.end()) {
+        c = parseCalendar(v->second);
+    }
+    return std::make_pair(p, c);
 }
 
 std::string EngineBuilder::engineParameter(const std::string& p, const std::vector<std::string>& qualifiers,

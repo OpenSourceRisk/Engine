@@ -156,6 +156,8 @@ public:
 
     //! convenience function to evaluate global parameters w.r.t. generation of add results
     bool generateAdditionalResults() const;
+    //! convenience function to get settlement lag and calendar
+    std::pair<Period, Calendar> getSettlementLag() const;
 
     //! return model builders
     EngineFactory* engineFactory() const;

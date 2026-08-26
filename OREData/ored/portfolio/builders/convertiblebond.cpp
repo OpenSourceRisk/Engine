@@ -16,6 +16,7 @@
 */
 
 #include <ored/portfolio/builders/convertiblebond.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <qle/models/defaultableequityjumpdiffusionmodel.hpp>
 #include <qle/pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.hpp>
 

@@ -615,7 +615,7 @@ Within each CommoditySchwartz section, the interpretation of elements is as foll
 \item {\tt Seasonality/ParamType:} Initial time grid for this parameter, can be left empty if ParamType is Constant
 \item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
 \item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry
-\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike, strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike. Expiry entries can be tenors (e.g. {\tt 1Y}), explicit dates (e.g. {\tt 2027-06-15}) or continuation expiries (e.g. {\tt c1,c2}). Strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
 \item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.
 \end{itemize}
 
@@ -673,6 +673,14 @@ There are two methods in ORE for commodity volatility simulation:
 \item Simulating ATM volatilities only (and shifting other strikes relative to this using the $T_{0}$ smile). In this case set {\tt <SimulateATMOnly>} to true.
 \item Simulating the full volatility surface. The node {\tt <SimulateATMOnly>} should be omitted or set to false, and explicit moneyness levels for simulation should be provided.
 \end{itemize}
+
+For commodity curves in the simulation market, pillars can be specified either as tenors or as continuation expiries:
+\begin{itemize}
+\item {\tt <Tenors name="...">...</Tenors>} uses tenor-based pillars.
+\item {\tt <FutureContinuationIndices name="...">...</FutureContinuationIndices>} uses continuation expiry indices (non-negative integers).
+\end{itemize}
+The optional {\tt name} attribute behaves as for other keyed market configuration entries. If omitted or set to an empty string, the entry is treated as default. For a given key, only one representation can be used.
+If both are present for the same key, this is a configuration error.
 
 Swaption volatilities are taken to be a surface by default.
 There are two methods in ORE for swaption volatility cube simulation:
@@ -846,6 +854,16 @@ which case a base curve shift between two target curve pillars is interpolated a
       <TimeExtrapolation>Flat</TimeExtrapolation>
       <StrikeExtrapolation>Flat</StrikeExtrapolation>
   </EquityVolatilities>
+  ...
+  <Commodities>
+    <Simulate>true</Simulate>
+    <Names>
+      <Name>ICE:B</Name>
+      <Name>NYMEX:NG</Name>
+    </Names>
+    <Tenors name="ICE:B">1M,2M,3M,6M,1Y</Tenors>
+    <FutureContinuationIndices name="NYMEX:NG">1,2,3,4,5,6,7,8,9,10,11,12</FutureContinuationIndices>
+  </Commodities>
   ...
   <BenchmarkCurves>
     <BenchmarkCurve>

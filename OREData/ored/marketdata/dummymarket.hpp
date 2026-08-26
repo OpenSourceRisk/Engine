@@ -25,6 +25,20 @@
 #pragma once
 
 #include <ored/marketdata/market.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/correlationtermstructure.hpp>
+#include <qle/indexes/equityindex.hpp>
+#include <qle/indexes/fxindex.hpp>
+#include <qle/indexes/commodityindex.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
+#include <qle/termstructures/pricetermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/cpivolatilitystructure.hpp>
+#include <ql/termstructures/volatility/optionlet/optionletvolatilitystructure.hpp>
+#include <ql/termstructures/volatility/swaption/swaptionvolstructure.hpp>
 #include <ored/utilities/indexparser.hpp>
 
 namespace ore {
@@ -105,8 +119,8 @@ public:
         return Handle<YoYInflationIndex>();
     }
 
-    Handle<QuantExt::YoYOptionletVolatilitySurface> yoyCapFloorVol(const string&, const string&) const override {
-        return Handle<QuantExt::YoYOptionletVolatilitySurface>();
+    Handle<QuantLib::YoYOptionletVolatilitySurface> yoyCapFloorVol(const string&, const string&) const override {
+        return Handle<QuantLib::YoYOptionletVolatilitySurface>();
     }
 
     Handle<QuantLib::CPIVolatilitySurface> cpiInflationCapFloorVolatilitySurface(const string&, const string&) const override {

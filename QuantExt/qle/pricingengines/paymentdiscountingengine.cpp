@@ -24,13 +24,35 @@ namespace QuantExt {
 PaymentDiscountingEngine::PaymentDiscountingEngine(const Handle<YieldTermStructure>& discountCurve,
                                                    const Handle<Quote>& spotFX,
                                                    QuantLib::ext::optional<bool> includeSettlementDateFlows,
-                                                   const Date& settlementDate, const Date& npvDate)
+                                                   std::variant<std::monostate, Date, Period> settlementDate,
+                                                   std::variant<std::monostate, Date, Period> npvDate,
+                                                   const Calendar& settlementCalendar)
     : discountCurve_(discountCurve), spotFX_(spotFX), includeSettlementDateFlows_(includeSettlementDateFlows),
-      settlementDate_(settlementDate), npvDate_(npvDate) {
+      settlementDate_(settlementDate), npvDate_(npvDate), settlementCalendar_(settlementCalendar) {
     registerWith(discountCurve_);
     if (!spotFX.empty())
         registerWith(spotFX);
 }
+
+namespace {
+template <class... Ts> struct overloaded : Ts... {
+    using Ts::operator()...;
+};
+void setDate(Date& d, const std::variant<std::monostate, Date, Period>& p, const Date& ref, const Calendar& cal,
+             const std::string& s) {
+    std::visit(
+        overloaded{[&d, &ref](const std::monostate&) { d = ref; },
+                   [&d, &ref, &s](const Date& p) {
+                       d = p == Date() ? ref : p;
+                       QL_REQUIRE(d >= ref, s + " (" << d << ") before discount curve reference date (" << ref << ")");
+                   },
+                   [&d, &ref, &cal, &s](const Period& p) {
+                       d = cal.empty() ? ref + p : cal.advance(ref, p);
+                       QL_REQUIRE(d >= ref, s + " (" << d << ") before discount curve reference date (" << ref << ")");
+                   }},
+        p);
+}
+} // namespace
 
 void PaymentDiscountingEngine::calculate() const {
     QL_REQUIRE(!discountCurve_.empty(), "discounting term structure handle is empty");
@@ -39,23 +61,10 @@ void PaymentDiscountingEngine::calculate() const {
     results_.errorEstimate = Null<Real>();
 
     Date refDate = discountCurve_->referenceDate();
+    Date settlementDate;
 
-    Date settlementDate = settlementDate_;
-    if (settlementDate_ == Date()) {
-        settlementDate = refDate;
-    } else {
-        QL_REQUIRE(settlementDate >= refDate, "settlement date (" << settlementDate
-                                                                  << ") before discount curve reference date ("
-                                                                  << refDate << ")");
-    }
-
-    Date valuationDate = npvDate_;
-    if (npvDate_ == Date()) {
-        valuationDate = refDate;
-    } else {
-        QL_REQUIRE(npvDate_ >= refDate,
-                   "npv date (" << npvDate_ << ") before discount curve reference date (" << refDate << ")");
-    }
+    setDate(settlementDate, settlementDate_, refDate, settlementCalendar_, "settlement date");
+    setDate(results_.valuationDate, npvDate_, refDate, settlementCalendar_, "npv date");
 
     bool includeRefDateFlows =
         includeSettlementDateFlows_ ? *includeSettlementDateFlows_ : Settings::instance().includeReferenceDateEvents();
@@ -63,9 +72,10 @@ void PaymentDiscountingEngine::calculate() const {
     Real NPV = 0.0;
     if (!arguments_.cashflow->hasOccurred(settlementDate, includeRefDateFlows))
         NPV = arguments_.cashflow->amount() * discountCurve_->discount(arguments_.cashflow->date());
+
     results_.additionalResults["premiumAmount"] = arguments_.cashflow->amount();
     results_.additionalResults["premiumDate"] = arguments_.cashflow->date();
-    results_.additionalResults["premiumDiscountFactor"] = discountCurve_->discount(arguments_.cashflow->date());;
+    results_.additionalResults["premiumDiscountFactor"] = discountCurve_->discount(arguments_.cashflow->date());
 
     if (arguments_.fxIndex) {
         auto fixingDate = arguments_.fixingDate.has_value()
@@ -75,14 +85,14 @@ void PaymentDiscountingEngine::calculate() const {
         NPV *= fxRate;
         results_.additionalResults["premiumFxRateDate"] = fixingDate;
         results_.additionalResults["premiumFxRate"] = fxRate;
-    } 
-    
+    }
+
     if (!spotFX_.empty()) {
         NPV *= spotFX_->value();
         results_.additionalResults["premium_fx_spot_rate"] = spotFX_->value();
     }
 
-    results_.value = NPV / discountCurve_->discount(valuationDate);
+    results_.value = NPV / discountCurve_->discount(results_.valuationDate);
 
 } // calculate
 } // namespace QuantExt

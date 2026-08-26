@@ -17,6 +17,7 @@
 */
 
 #include <ored/model/lgmbuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/portfolio/builders/callablebond.hpp>
 #include <ored/portfolio/enginefactory.hpp>
