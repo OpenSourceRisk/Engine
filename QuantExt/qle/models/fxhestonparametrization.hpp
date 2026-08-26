@@ -23,9 +23,12 @@
 
 #pragma once
 
+#include <qle/models/parametrization.hpp>
+#include <qle/utilities/nonobservablehandle.hpp>
+
 #include <ql/handle.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
-#include <qle/models/parametrization.hpp>
+#include <ql/utilities/observablevalue.hpp>
 
 namespace QuantLib {
     class HestonModel;
@@ -40,7 +43,7 @@ using GenericHestonModel = std::variant<QuantLib::HestonModel, QuantLib::Piecewi
 class FxHestonParametrization : public Parametrization {
 public:
     FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
-                            const Handle<GenericHestonModel>& heston);
+                            const NonObservableHandle<GenericHestonModel>& heston);
 
     Handle<Quote> fxSpotToday() const;
     Real v0() const;
@@ -53,7 +56,7 @@ public:
 
 protected:
     Handle<Quote> fxSpotToday_;
-    QuantLib::Handle<GenericHestonModel> heston_;
+    QuantExt::NonObservableHandle<GenericHestonModel> heston_;
 };
 
 } // namespace QuantExt

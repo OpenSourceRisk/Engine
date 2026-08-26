@@ -30,7 +30,7 @@ template <class... Ts> struct overloaded : Ts... {
 } // namespace
 
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
-                                                 const Handle<GenericHestonModel>& heston)
+                                                 const NonObservableHandle<GenericHestonModel>& heston)
     : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {}
 
 Handle<Quote> FxHestonParametrization::fxSpotToday() const { return fxSpotToday_; }
