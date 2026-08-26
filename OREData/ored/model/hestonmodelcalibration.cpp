@@ -134,6 +134,7 @@ void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<Pricin
     } else {
         // explicit expiries missing: use effective simulation dates
         // FIXME: This may need to be cut down, e.g. imagine daily observation/simulation dates in a barrier option
+        // -> this is the purpose of referenceGrid, which is ignored in this class so far, will tidy this up
         for (auto d : effectiveSimulationDates_)
             if (d > refDate)
                 expiryDates_.push_back(d);
