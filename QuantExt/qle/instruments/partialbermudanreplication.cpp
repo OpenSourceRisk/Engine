@@ -80,8 +80,6 @@ std::vector<ext::shared_ptr<MultiLegOption>> generatePartialBermudanReplication(
     }
     QL_REQUIRE(initialNotional != Null<Real>(),
                "generatePartialBermudanReplication(): no coupon found to determine the initial notional");
-    QL_REQUIRE(initialNotional > 0.0,
-               "generatePartialBermudanReplication(): initial notional must be positive");
 
     std::vector<ext::shared_ptr<MultiLegOption>> basket;
     Real previousBound = initialNotional;

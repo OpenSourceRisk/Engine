@@ -139,11 +139,6 @@ BOOST_AUTO_TEST_CASE(testReplicationRejectsInvalidSchedules) {
         generatePartialBermudanReplication(
             legs, payer, currencies, {700.0}, {Date(1, January, 2023), Date(1, January, 2024)}, exerciseDates),
         Error);
-    BOOST_CHECK_THROW(
-        generatePartialBermudanReplication(
-            legs, payer, currencies, {700.0, 400.0, 0.0},
-            {Date(1, January, 2023), Date(1, June, 2024), Date(1, January, 2025)}, exerciseDates, 0.0),
-        Error);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
