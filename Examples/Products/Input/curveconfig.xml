@@ -8679,7 +8679,6 @@
 			<Lag>3M</Lag>
 			<Frequency>Quarterly</Frequency>
 			<BaseRate/>
-			<UseLastFixingDate>false</UseLastFixingDate>
 			<Tolerance>0.0000000000010000</Tolerance>
 			<UseLastFixingDate>true</UseLastFixingDate>
 		</InflationCurve>
