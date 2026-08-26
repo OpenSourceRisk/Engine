@@ -103,6 +103,6 @@ template <class T> inline void RelinkableNonObservableHandle<T>::linkTo(const ex
 template <class T> inline void RelinkableNonObservableHandle<T>::linkTo(ext::shared_ptr<T>&& h) {
     this->link_->linkTo(std::move(h));
 }
-template <class T> inline void RelinkableNonObservableHandle<T>::reset() { this->link_->linkTo(nullptr, true); }
+template <class T> inline void RelinkableNonObservableHandle<T>::reset() { this->link_->linkTo(nullptr); }
 
 } // namespace QuantExt

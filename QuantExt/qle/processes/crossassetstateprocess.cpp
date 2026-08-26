@@ -587,7 +587,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         useLegacyPath && model_->discretization() != CrossAssetModel::Discretization::BestMarginalDiscretization;
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
         useLegacyPath =
-            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F;
+            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, c) == CrossAssetModel::ModelType::LGM1F;
     }
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
         useLegacyPath =

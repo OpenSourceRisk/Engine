@@ -123,8 +123,8 @@ static std::map<std::pair<DI, MT>, int> discMap{
     {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxLvModel::Discretization::PC)},
     // {{DI::Exact, MT::LV}, /* no impl */)},
     // Heston
-    {{DI::Euler, MT::LV}, static_cast<int>(FxHestonModel::Discretization::PartialTruncation)},
-    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxHestonModel::Discretization::QuadraticExponentialMartingale)},
+    {{DI::Euler, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::PartialTruncation)},
+    {{DI::BestMarginalDiscretization, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::QuadraticExponentialMartingale)},
     // {{DI::Exact, MT::LV}, /* no impl */)},
     // DK
     // {{DI::Euler, MT::DK}, /* TODO */},
