@@ -18,6 +18,8 @@
 
 #include <qle/models/assetmodelwrapper.hpp>
 
+#include <ql/models/equity/hestonmodel.hpp>
+#include <ql/models/equity/piecewisetimedependenthestonmodel.hpp>
 #include <ql/processes/blackscholesprocess.hpp>
 
 using namespace QuantLib;
@@ -43,9 +45,13 @@ AssetModelWrapper::AssetModelWrapper(const ProcessType processType,
             break;
         case ProcessType::Heston:
             hestonProcesses_.push_back(QuantLib::ext::dynamic_pointer_cast<HestonProcess>(p));
+            genericHestonModels_.push_back(
+                QuantLib::ext::make_shared<GenericHestonModel>(HestonModel(hestonProcesses_.back())));
             break;
         case ProcessType::PiecewiseHeston:
             ptdHestonProcesses_.push_back(QuantLib::ext::dynamic_pointer_cast<PiecewiseTimeDependentHestonProcess>(p));
+            genericHestonModels_.push_back(
+                QuantLib::ext::make_shared<GenericHestonModel>(*ptdHestonProcesses_.back()->model()));
             break;
         case ProcessType::None:
             break;
@@ -67,6 +73,13 @@ AssetModelWrapper::generalizedBlackScholesProcesses() const {
                "AssetModelWrapper::generalizedBlackScholesProcesses(): process type ("
                    << static_cast<int>(processType_) << ") is not BlackScholes or LocalVol");
     return generalizedBlackScholesProcesses_;
+}
+
+const std::vector<QuantLib::ext::shared_ptr<GenericHestonModel>>& AssetModelWrapper::genericHestonModels() const {
+    QL_REQUIRE(processType_ == ProcessType::Heston || processType_ == ProcessType::PiecewiseHeston,
+               "AssetModelWrapper::genericHestonModels(): process type (" << static_cast<int>(processType_)
+                                                                          << ") is not Heston or PiecewiseHeston");
+    return genericHestonModels_;
 }
 
 const std::vector<QuantLib::ext::shared_ptr<HestonProcess>>& AssetModelWrapper::hestonProcesses() const {
