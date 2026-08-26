@@ -280,7 +280,6 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         }
         maturity_ = CashFlows::maturityDate(legs_.front());
     } else if (legData_.legType() == LegType::CMSSpread) {
-        builder = engineFactory->builder("Swap");
         QuantLib::ext::shared_ptr<CMSSpreadLegData> cmsSpreadData =
             QuantLib::ext::dynamic_pointer_cast<CMSSpreadLegData>(legData_.concreteLegData());
         QL_REQUIRE(cmsSpreadData, "Wrong LegType, expected CMSSpread");
@@ -541,9 +540,10 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, multiplier, premiumData_,
-                                       -multiplier, parseCurrency(legData_.currency()), discountCurve, engineFactory,
-                                       engineFactory->configuration(MarketContext::pricing));
+    Date lastPremiumDate =
+        addPremiums(additionalInstruments, additionalMultipliers, multiplier, premiumData_, -multiplier,
+                    parseCurrency(legData_.currency()), discountCurve, engineFactory,
+                    engineFactory->configuration(MarketContext::pricing), builder ? builder : swapBuilder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";

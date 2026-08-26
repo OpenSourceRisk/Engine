@@ -29,13 +29,14 @@
 namespace QuantExt {
 
 DiscountingCurrencySwapEngine::DiscountingCurrencySwapEngine(
-    const std::vector<Handle<YieldTermStructure> >& discountCurves, const std::vector<Handle<Quote> >& fxQuotes,
+    const std::vector<Handle<YieldTermStructure>>& discountCurves, const std::vector<Handle<Quote>>& fxQuotes,
     const std::vector<Currency>& currencies, const Currency& npvCurrency,
-    QuantLib::ext::optional<bool> includeSettlementDateFlows, Date settlementDate, Date npvDate,
+    QuantLib::ext::optional<bool> includeSettlementDateFlows, std::variant<std::monostate, Date, Period> settlementDate,
+    std::variant<std::monostate, Date, Period> npvDate, const Calendar& settlementCalendar,
     const std::vector<Date>& spotFXSettleDateVec)
     : discountCurves_(discountCurves), fxQuotes_(fxQuotes), currencies_(currencies), npvCurrency_(npvCurrency),
       includeSettlementDateFlows_(includeSettlementDateFlows), settlementDate_(settlementDate), npvDate_(npvDate),
-      spotFXSettleDateVec_(spotFXSettleDateVec) {
+      settlementCalendar_(settlementCalendar), spotFXSettleDateVec_(spotFXSettleDateVec) {
 
     QL_REQUIRE(discountCurves_.size() == currencies_.size(), "Number of "
                                                              "currencies does not match number of discount curves.");
@@ -64,70 +65,71 @@ Handle<Quote> DiscountingCurrencySwapEngine::fetchFX(Currency ccy) const {
         return fxQuotes_[i - currencies_.begin()];
 }
 
+namespace {
+template <class... Ts> struct overloaded : Ts... {
+    using Ts::operator()...;
+};
+void setDate(Date& d, const std::variant<std::monostate, Date, Period>& p, const Date& ref, const Calendar& cal,
+             const std::string& s) {
+    std::visit(
+        overloaded{[&d, &ref](const std::monostate&) { d = ref; },
+                   [&d, &ref, &s](const Date& p) {
+                       d = p == Date() ? ref : p;
+                       QL_REQUIRE(d >= ref, s + " (" << d << ") before discount curve reference date (" << ref << ")");
+                   },
+                   [&d, &ref, &cal, &s](const Period& p) {
+                       d = cal.empty() ? ref + p : cal.advance(ref, p);
+                       QL_REQUIRE(d >= ref, s + " (" << d << ") before discount curve reference date (" << ref << ")");
+                   }},
+        p);
+}
+} // namespace
+
 void DiscountingCurrencySwapEngine::calculate() const {
 
     Size numCurrencies = arguments_.currency.size();
     for (Size i = 0; i < numCurrencies; i++) {
         Currency ccy = arguments_.currency[i];
         Handle<YieldTermStructure> yts = fetchTS(ccy);
-        QL_REQUIRE(!yts.empty(), "Discounting term structure is "
-                                 "empty for "
-                                     << ccy.name());
+        QL_REQUIRE(!yts.empty(), "Discounting term structure is empty for " << ccy.name());
         Handle<Quote> fxQuote = fetchFX(ccy);
-        QL_REQUIRE(!fxQuote.empty(), "FX quote is empty "
-                                     "for "
-                                         << ccy.name());
+        QL_REQUIRE(!fxQuote.empty(), "FX quote is empty for " << ccy.name());
     }
 
     Handle<YieldTermStructure> npvCcyYts = fetchTS(npvCurrency_);
 
     // Instrument settlement date
     Date referenceDate = npvCcyYts->referenceDate();
-    Date settlementDate = settlementDate_;
-    if (settlementDate_ == Date()) {
-        settlementDate = referenceDate;
-    } else {
-        QL_REQUIRE(settlementDate >= referenceDate, "Settlement date (" << settlementDate
-                                                                        << ") cannot be before discount curve "
-                                                                           "reference date ("
-                                                                        << referenceDate << ")");
-    }
+    Date settlementDate;
+
+    setDate(settlementDate, settlementDate_, referenceDate, settlementCalendar_, "settlement date");
+    setDate(results_.valuationDate, npvDate_, referenceDate, settlementCalendar_, "npv date");
 
     // Prepare the results containers
     Size numLegs = arguments_.legs.size();
 
-    // - Instrument::results
-    if (npvDate_ == Date()) {
-        results_.valuationDate = referenceDate;
-    } else {
-        QL_REQUIRE(npvDate_ >= referenceDate, "NPV date (" << npvDate_
-                                                           << ") cannot be before "
-                                                              "discount curve reference date ("
-                                                           << referenceDate << ")");
-        results_.valuationDate = npvDate_;
-    }
-
-    //check spotFXSettleDateVec_
+    // check spotFXSettleDateVec_
     std::vector<Date> spotFXSettleDateVec = spotFXSettleDateVec_;
     if (spotFXSettleDateVec.size() == 0) {
         spotFXSettleDateVec.resize(numCurrencies, referenceDate);
     } else {
-		QL_REQUIRE(spotFXSettleDateVec.size() == numCurrencies, "Number of "
-														   "currencies does not match number of FX settlement dates.");
+        QL_REQUIRE(spotFXSettleDateVec.size() == numCurrencies,
+                   "Number of "
+                   "currencies does not match number of FX settlement dates.");
     }
-	for (Size i = 0; i < numCurrencies; ++i) {
-		if (spotFXSettleDateVec[i] == Date()) {
-			spotFXSettleDateVec[i] = referenceDate;
-		} else {
-			Currency ccy = arguments_.currency[i];
-			QL_REQUIRE(spotFXSettleDateVec[i] >= referenceDate, "FX settlement date (" << spotFXSettleDateVec[i]
-																<< ") for currency " << ccy << 
-																" cannot be before discount curve "
-																"reference date ("
-                                                                << referenceDate << ")");
-		}
-	}
-    
+    for (Size i = 0; i < numCurrencies; ++i) {
+        if (spotFXSettleDateVec[i] == Date()) {
+            spotFXSettleDateVec[i] = referenceDate;
+        } else {
+            Currency ccy = arguments_.currency[i];
+            QL_REQUIRE(spotFXSettleDateVec[i] >= referenceDate,
+                       "FX settlement date (" << spotFXSettleDateVec[i] << ") for currency " << ccy
+                                              << " cannot be before discount curve "
+                                                 "reference date ("
+                                              << referenceDate << ")");
+        }
+    }
+
     results_.value = 0.0;
     results_.errorEstimate = Null<Real>();
 
@@ -159,22 +161,20 @@ void DiscountingCurrencySwapEngine::calculate() const {
 
             // Converts into base currency and adds.
             Handle<Quote> fx = fetchFX(ccy);
-            //results_.legNPV[i] = results_.inCcyLegNPV[i] * fx->value();
-			Real spotFXRate = fx->value();
-			if( spotFXSettleDateVec[i] != referenceDate ) {
-				// Use the parity relation between discount factors and fx rates to compute spotFXRate
-				// Generic formula: fx(T1)/fx(T2) = FwdDF_Quote(T1->T2) / FwdDF_Base(T1->T2),
+            Real spotFXRate = fx->value();
+            if (spotFXSettleDateVec[i] != referenceDate) {
+                // Use the parity relation between discount factors and fx rates to compute spotFXRate
+                // Generic formula: fx(T1)/fx(T2) = FwdDF_Quote(T1->T2) / FwdDF_Base(T1->T2),
                 // where fx represents the currency ratio Base/Quote
-				Real npvCcyDF = npvCcyYts->discount(spotFXSettleDateVec[i]);
-				Real ccyDF = yts->discount(spotFXSettleDateVec[i]);
-				QL_REQUIRE(ccyDF != 0.0, "Discount Factor associated with currency " << ccy
-                                                << " at maturity " << spotFXSettleDateVec[i] << " cannot be zero");
-				spotFXRate *= npvCcyDF / ccyDF;
-			}
+                Real npvCcyDF = npvCcyYts->discount(spotFXSettleDateVec[i]);
+                Real ccyDF = yts->discount(spotFXSettleDateVec[i]);
+                QL_REQUIRE(ccyDF != 0.0, "Discount Factor associated with currency "
+                                             << ccy << " at maturity " << spotFXSettleDateVec[i] << " cannot be zero");
+                spotFXRate *= npvCcyDF / ccyDF;
+            }
             results_.legNPV[i] = results_.inCcyLegNPV[i] * spotFXRate;
-            
+
             if (results_.inCcyLegBPS[i] != Null<Real>()) {
-                //results_.legBPS[i] = results_.inCcyLegBPS[i] * fx->value();
                 results_.legBPS[i] = results_.inCcyLegBPS[i] * spotFXRate;
             } else {
                 results_.legBPS[i] = Null<Real>();

@@ -177,7 +177,7 @@ void ScenarioReportWriter::writeHistoricalScenarioDistributions(
 
     // Don't leave it up to the caller to do this
     simMarket->scenarioGenerator() = hsgen;
-    hsgen->baseScenario() = simMarket->baseScenario();
+    hsgen->baseScenario() = simMarket->baseScenarioAbsolute();
 
     // If both report pointers are null, return early
     if (!statReport && !distReport)

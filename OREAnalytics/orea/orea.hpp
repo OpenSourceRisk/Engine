@@ -27,6 +27,7 @@
 #include <orea/aggregation/staticcreditxvacalculator.hpp>
 #include <orea/aggregation/xvacalculator.hpp>
 #include <orea/app/analytic.hpp>
+#include <orea/app/analytics/addbermudanclones.hpp>
 #include <orea/app/analytics/analyticfactory.hpp>
 #include <orea/app/analytics/bacvaanalytic.hpp>
 #include <orea/app/analytics/calibrationanalytic.hpp>

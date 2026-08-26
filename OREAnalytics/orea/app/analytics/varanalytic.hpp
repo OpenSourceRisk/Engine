@@ -123,6 +123,7 @@ struct HistoricalSimulationVarVariables : public VarVariables {
     bool riskClassBreakdown_ = true;
     bool includeTheta_ = false;
     bool includePeriodCashflow_ = false;
+    bool useSimulationSpreadedTermStructures_ = false;
     QuantLib::ext::shared_ptr<SensitivityStream> sensitivityStream_;
 };
 
