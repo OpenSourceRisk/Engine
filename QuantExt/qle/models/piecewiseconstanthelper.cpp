@@ -69,15 +69,21 @@ PiecewiseConstantHelper1::PiecewiseConstantHelper1(const std::vector<Date>& date
 
 PiecewiseConstantHelper11::PiecewiseConstantHelper11(const Array& t1, const Array& t2,
     const QuantLib::ext::shared_ptr<Constraint>& constraint1,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint2)
-    : h1_(t1, constraint1), h2_(t2, constraint2) {}
+    const QuantLib::ext::shared_ptr<Constraint>& constraint2,
+    const bool rcll1, const bool rcll2,
+    const bool withoutTransformation1,const bool withoutTransformation2)
+    : h1_(t1, constraint1, rcll1, withoutTransformation1), 
+      h2_(t2, constraint2, rcll2, withoutTransformation2) {}
 
 PiecewiseConstantHelper11::PiecewiseConstantHelper11(const std::vector<Date>& dates1,
     const std::vector<Date>& dates2,
     const Handle<YieldTermStructure>& yts,
     const QuantLib::ext::shared_ptr<Constraint>& constraint1,
-    const QuantLib::ext::shared_ptr<Constraint>& constraint2)
-    : h1_(dates1, yts, constraint1), h2_(dates2, yts, constraint2) {}
+    const QuantLib::ext::shared_ptr<Constraint>& constraint2,
+    const bool rcll1, const bool rcll2,
+    const bool withoutTransformation1,const bool withoutTransformation2)
+    : h1_(dates1, yts, constraint1, rcll1, withoutTransformation1), 
+      h2_(dates2, yts, constraint2, rcll2, withoutTransformation2) {}
 
 PiecewiseConstantHelper2::PiecewiseConstantHelper2(const Array& t,
     const QuantLib::ext::shared_ptr<Constraint>& constraint)

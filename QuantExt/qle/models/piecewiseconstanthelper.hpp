@@ -49,7 +49,7 @@ public:
         const bool withoutTransformation = false);
 
     const Array& t() const;
-    const QuantLib::ext::shared_ptr<PseudoParameter> p() const;
+    const QuantLib::ext::shared_ptr<Parameter> p() const;
     void update() const;
     /*! this returns the transformed value */
     Real y(const Time t) const;
@@ -81,11 +81,15 @@ public:
     /*! y are the raw values in the sense of parameter transformation */
     PiecewiseConstantHelper11(const Array& t1, const Array& t2,
         const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint1 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+        const bool rcll1 = true, const bool rcll2 = true,
+        const bool withoutTransformation1 = false, const bool withoutTransformation2 = false);
     PiecewiseConstantHelper11(const std::vector<Date>& dates1, const std::vector<Date>& dates2,
         const Handle<YieldTermStructure>& yts,
         const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint1 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+        const bool rcll1 = true, const bool rcll2 = true,
+        const bool withoutTransformation1 = false, const bool withoutTransformation2 = false);
 
     const PiecewiseConstantHelper1& helper1() const;
     const PiecewiseConstantHelper1& helper2() const;
@@ -179,7 +183,7 @@ private:
 
 inline const Array& PiecewiseConstantHelper1::t() const { return t_; }
 
-inline const QuantLib::ext::shared_ptr<PseudoParameter> PiecewiseConstantHelper1::p() const { return y_; }
+inline const QuantLib::ext::shared_ptr<Parameter> PiecewiseConstantHelper1::p() const { return y_; }
 
 inline Real PiecewiseConstantHelper1::direct(const Real x) const { 
     if (withoutTransformation_) 
