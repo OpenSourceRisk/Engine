@@ -591,7 +591,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
     }
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
         useLegacyPath =
-            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, 0) != CrossAssetModel::ModelType::HESTON;
+            useLegacyPath && model_->modelType(CrossAssetModel::AssetType::IR, c) != CrossAssetModel::ModelType::HESTON;
     }
 
     // new path

@@ -27,8 +27,7 @@
 #include <qle/utilities/nonobservablehandle.hpp>
 
 #include <ql/handle.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
-#include <ql/utilities/observablevalue.hpp>
+#include <ql/quote.hpp>
 
 namespace QuantLib {
     class HestonModel;

@@ -88,10 +88,11 @@ void GenericMcIrFxOptionEngine::calculate() const {
 
     Date expiry = arguments_.exercise->lastDate();
 
-    auto pidx = std::distance(expiries_.begin(), expiries_.find(expiry));
-    if (pidx == expiries_.size()) {
+    auto idx = std::distance(expiries_.begin(), expiries_.find(expiry));
+    if (idx == expiries_.size()) {
         expiries_ = {expiry};
         cacheDirty_ = true;
+        idx = 0;
     }
 
     if (cacheDirty_) {
@@ -104,11 +105,6 @@ void GenericMcIrFxOptionEngine::calculate() const {
 
     Real strike = payoff->strike();
     Real omega = payoff->optionType() == Option::Type::Call ? 1.0 : -1.0;
-
-    auto idx = std::distance(expiries_.begin(), expiries_.find(expiry));
-    QL_REQUIRE(idx < expiries_.size(), "GenericMcIrFxOptionEngine::calculate(): no path stored for expiry date "
-                                           << expiry
-                                           << ", was setCachedExpiries() called with the correct set of dates?");
 
     results_.value = expectation(max(omega * (fxRate_[idx] - strike) / numeraire_[idx], 0.0)).at(0);
 }
