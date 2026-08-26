@@ -22,7 +22,9 @@
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/model/eqbsbuilder.hpp>
 #include <ored/model/fxbsbuilder.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/fxlvdata.hpp>
+#include <ored/model/hestonmodelbuilder.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/inflation/infdkbuilder.hpp>
 #include <ored/model/inflation/infjybuilder.hpp>
@@ -43,8 +45,8 @@
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/fxbsconstantparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
-#include <qle/models/fxlvparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
+#include <qle/models/fxlvparametrization.hpp>
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/irlgm1fpiecewiseconstanthullwhiteadaptor.hpp>
 #include <qle/models/irlgm1fpiecewiseconstantparametrization.hpp>
@@ -58,8 +60,8 @@
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
-
 #include <qle/termstructures/simplemclocalvolstochasticratescorrection.hpp>
+#include <qle/utilities/nonobservablehandle.hpp>
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
 #include <ql/models/shortrate/calibrationhelpers/swaptionhelper.hpp>
@@ -317,6 +319,7 @@ void CrossAssetModelBuilder::buildModel() const {
     std::vector<QuantLib::ext::shared_ptr<QGBuilder>> qgBuilder;
     std::vector<QuantLib::ext::shared_ptr<ModelBuilder>> fxBuilder;
     std::vector<QuantLib::RelinkableHandle<QuantLib::LocalVolTermStructure>> fxLocalVolHandle;
+    std::vector<QuantExt::RelinkableNonObservableHandle<QuantExt::GenericHestonModel>> fxGenericHestonModel;
     std::vector<QuantLib::ext::shared_ptr<EqBsBuilder>> eqBuilder;
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzModelBuilder>> csBuilder;
 
@@ -432,6 +435,7 @@ void CrossAssetModelBuilder::buildModel() const {
                 QuantLib::ext::dynamic_pointer_cast<FxBsBuilder>(subBuilders_[CrossAssetModel::AssetType::FX][i]);
             fxBuilder.push_back(builder);
             fxLocalVolHandle.push_back({});
+            fxGenericHestonModel.push_back({});
             fxOptionBaskets_[i] = builder->optionBasket();
             fxParametrizations.push_back(builder->parametrization());
             processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 1);
@@ -456,10 +460,41 @@ void CrossAssetModelBuilder::buildModel() const {
                 QuantLib::ext::dynamic_pointer_cast<LocalVolModelBuilder>(subBuilders_[CrossAssetModel::AssetType::FX][i]);
             fxBuilder.push_back(builder);
             fxLocalVolHandle.push_back(RelinkableHandle<QuantLib::LocalVolTermStructure>());
+            fxGenericHestonModel.push_back({});
             fxOptionBaskets_[i].clear();
             fxParametrizations.push_back(QuantLib::ext::make_shared<FxLvParametrization>(
                 ccy, market_.value()->fxSpot(pair, configurationFxCalibration_), fxLocalVolHandle.back()));
             processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 1);
+        } else if (auto fx = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(config_->fxConfigs()[i])) {
+            if (!buildersAreInitialized) {
+                auto fxVol = market_.value()->fxVol(pair, configurationFxCalibration_);
+                DateGrid calibrationGrid(fx->calibrationGrid(),
+                                         fxVol->calendar().empty() ? NullCalendar() : fxVol->calendar());
+                auto tmp = calibrationGrid.dates();
+                std::set<QuantLib::Date> calibrationDates(tmp.begin(), tmp.end());
+                subBuilders_[CrossAssetModel::AssetType::FX][i] = QuantLib::ext::make_shared<HestonModelBuilder>(
+                    "FX-GENERIC-" + ccy.code() + "-" + domCcy.code(),
+                    market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_),
+                    QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
+                        market_.value()->fxSpot(pair, configurationFxCalibration_),
+                        market_.value()->discountCurve(ccy.code(), configurationFxCalibration_),
+                        market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_), fxVol),
+                    calibrationDates, std::set<QuantLib::Date>{}, 0, std::vector<Period>{},
+                    parseListOfValues<Real>(fx->calibrationMoneyness(), parseReal), std::vector<Period>{},
+                    parseListOfValues<Real>(fx->initialValues(), parseReal),
+                    parseListOfValues<bool>(fx->fixedValues(), parseBool), fx->calibrationMethod(),
+                    std::vector<Real>{0.1, 20, 3, 0.9, 0.1}, 0.25, 50, 0.05, 0.05, HestonProcess::QuadraticExponential,
+                    std::string(), dontCalibrate_, Handle<YieldTermStructure>{});
+            }
+            auto builder = QuantLib::ext::dynamic_pointer_cast<HestonModelBuilder>(
+                subBuilders_[CrossAssetModel::AssetType::FX][i]);
+            fxBuilder.push_back(builder);
+            fxLocalVolHandle.push_back(RelinkableHandle<QuantLib::LocalVolTermStructure>());
+            fxGenericHestonModel.push_back({});
+            fxOptionBaskets_[i].clear();
+            fxParametrizations.push_back(QuantLib::ext::make_shared<FxHestonParametrization>(
+                ccy, market_.value()->fxSpot(pair, configurationFxCalibration_), fxGenericHestonModel.back()));
+            processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 2);
         }
     }
 
@@ -702,11 +737,12 @@ void CrossAssetModelBuilder::buildModel() const {
 
         auto bsBuilder = QuantLib::ext::dynamic_pointer_cast<ore::data::FxBsBuilder>(fxBuilder[i]);
         auto lvBuilder = QuantLib::ext::dynamic_pointer_cast<ore::data::LocalVolModelBuilder>(fxBuilder[i]);
+        auto hestonBuilder = QuantLib::ext::dynamic_pointer_cast<ore::data::HestonModelBuilder>(fxBuilder[i]);
 
         if (!fxBuilder[i]->requiresRecalibration() &&
             recalibratedCurrencies.find(fxParametrizations[i]->currency().code()) == recalibratedCurrencies.end() &&
             recalibratedCurrencies.find(domesticCcy.code()) == recalibratedCurrencies.end() &&
-            (!lvBuilder || !fxLocalVolHandle[i].empty())) {
+            (!lvBuilder || !fxLocalVolHandle[i].empty()) && (!hestonBuilder || !fxGenericHestonModel[i].empty())) {
             DLOG("FX Calibration "
                  << i << " skipped, since neither fx builder nor ir models in dom / for ccy were recalibrated.");
             continue;
@@ -787,6 +823,9 @@ void CrossAssetModelBuilder::buildModel() const {
                 QL_FAIL("FxLv model: StochasticRatesCorrection '" << config->stochasticRatesCorrection()
                                                                   << "' not known, expected 'None', 'SimpleMc'");
             }
+        } else if (hestonBuilder) {
+
+            fxGenericHestonModel[i].linkTo(hestonBuilder->model()->genericHestonModels().front());
         }
     }
 
