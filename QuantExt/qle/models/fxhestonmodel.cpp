@@ -33,7 +33,7 @@ namespace QuantExt {
 
 FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization,
                              const IrModel::Measure measure, const Discretization disc)
-    : parametrization_(parametrization), disc_(disc) {
+    : parametrization_(parametrization), measure_(measure), disc_(disc) {
     QL_REQUIRE(parametrization != nullptr, "FxHestonModel: parametrization is null");
 }
 
@@ -51,8 +51,8 @@ Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt,
                     parametrization_->kappa(t0), parametrization_->theta(t0), parametrization_->sigma(t0),
                     parametrization_->rho(t0), effDisc);
     // note: all schemes in HestonProcess add (r_dom-r_for) * dt as a drift, so we can externalize this component here
-    auto res = p.evolve(t0, x0, dt, dw);
-    res[0] = std::log(std::max(0.0, res[0])) + dt * (r_dom - r_for);
+    auto res = p.evolve(t0, Array{std::exp(x0[0]), x0[1]}, dt, dw);
+    res[0] = std::log(std::max(QL_EPSILON, res[0])) + dt * (r_dom - r_for);
     return res;
 }
 
