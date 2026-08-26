@@ -95,11 +95,10 @@ dX_i(t) &= -\kappa_i^cX_i(t) dt + \sigma_i^c dW_i^c(t), \quad \text{ with }  X_i
 \subsubsection{Calibration of Time Dependent Multiplier}
 \label{sec:com_seasonality_calibration}
 
-The piecewise-constant log multiplier $b_i(T)$ is fitted option by option (bootstrap) so that each
-quoted option is matched exactly. Past the last quoted expiry the multiplier is flat-extrapolated,
-which erases the seasonal signal for far-dated futures.
+The piecewise-constant parameter $b_i(T)$ is fitted option by option (bootstrap) so that each
+quoted option is matched exactly. Past the last quoted expiry the multiplier is flat-extrapolated.
 
-\paragraph{Cyclic seasonality extrapolation.}
+\paragraph{Periodic seasonality extrapolation.}
 To keep a repeating seasonal pattern alive beyond the last quoted option expiry, $b_i(T)$ can be
 decomposed as
 %
@@ -109,34 +108,31 @@ decomposed as
 %
 where
 \begin{itemize}
-  \item $a_i(T)$ is a piecewise-constant residual fitted to all quoted options;
-        it is flat-extrapolated
-  \item $s_i(\tau)$ is a backward-flat seasonal cycle curve defined on $n$
+  \item $a_i(T)$ is a piecewise-constant residual fitted to quoted options,
+        it is flat-extrapolated.
+  \item $s_i(\tau)$ is a piecewise-constant seasonal cycle curve defined on $n$
         pillar times $0 < t_1 < \cdots < t_n \le p$ (the first $n$ calibration
         option expiries converted to year fractions with the price-curve day
         counter), periodic with period $p$.  The values $s_0, \ldots, s_{n-1}$
         are calibrated independently before the residual $a_i(T)$.
-  \item $\tau(T) = T - \lfloor T/p \rfloor \cdot p \in [0,p)$ reduces any
+  \item $\tau(T) = T \bmod p \in [0,p)$ reduces any
         model time $T$ to the base cycle; this modulo reduction keeps the
         seasonal signal alive for all future maturities.
   \item $p$ is a configurable cycle length (year fraction; default $1.0$ =
         annual, $0.5$ = semi-annual, $0.25$ = quarterly).
 \end{itemize}
 
-The cyclic pattern continues past the last quoted expiry because $\tau(T)$ is bounded regardless
-of how large $T$ is.  The flat-extrapolated residual $a_i(T)$ then fine-tunes the level to match
-all quoted options exactly.
 
 \paragraph{Two-stage calibration.}
-When cyclic extrapolation is active, calibration proceeds in two stages:
+When periodic extrapolation is active, calibration proceeds in two stages:
 \begin{enumerate}
   \item \emph{Cycle pillars}: option $k$ ($k = 0, \ldots, n-1$) is used to calibrate pillar $s_k$
-        independently, capturing the intra-cycle seasonal shape.
+        through an iterative bootstrap, capturing the intra-cycle seasonal shape.
   \item \emph{Residual}: $a_i(T)$ is bootstrapped to all quoted options, absorbing any
         residual mismatch so that every option is matched exactly.
 \end{enumerate}
 
-When cyclic extrapolation is disabled, only $a_i(T)$ is calibrated.
+When periodic extrapolation is disabled, only $a_i(T)$ is calibrated.
 
 \subsection{Drift Adjustments}
 %
