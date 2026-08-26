@@ -650,6 +650,9 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
             std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
         }
 
+        // apply drif adjustment to com processes in non-domestic currency
+        // TODO, also add measure to com model class
+
         // TODO other components ...
         QL_REQUIRE(model_->components(CrossAssetModel::AssetType::IR) +
                            model_->components(CrossAssetModel::AssetType::FX) +
