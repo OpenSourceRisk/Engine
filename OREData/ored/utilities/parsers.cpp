@@ -275,6 +275,7 @@ DayCounter parseDayCounter(const string& s) {
                                         {"Actual/Actual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ACT/ACT.ISMA", ActualActual(ActualActual::ISMA)},
+                                        {"ACTB/ACTB", ActualActual(ActualActual::ISMA)},
                                         {"ActActICMA", ActualActual(ActualActual::ISMA)},
                                         {"Actual/Actual (ICMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ICMA)", ActualActual(ActualActual::ISMA)},
