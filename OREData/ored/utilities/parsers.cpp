@@ -300,7 +300,6 @@ DayCounter parseDayCounter(const string& s) {
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-
     } else {
         QL_FAIL("DayCounter \"" << s << "\" not recognized");
     }
@@ -314,6 +313,10 @@ QuantExt::ConfigurableCurrency::Type parseCurrencyType(const string& s) {
         {"Fiat", QuantExt::ConfigurableCurrency::Type::Major}, {"Metal", QuantExt::ConfigurableCurrency::Type::Metal}, 
         {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
         {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
+
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
 
     auto it = m.find(s);
     if (it != m.end()) {
