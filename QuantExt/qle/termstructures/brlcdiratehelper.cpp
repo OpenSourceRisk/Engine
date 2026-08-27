@@ -64,7 +64,7 @@ void BRLCdiRateHelper::initializeDates() {
     startDate = calendar.adjust(startDate, Following);
 
     // Determine the end date
-    Date endDate = startDate + swapTenor_;
+    Date endDate = calendar.advance(startDate, swapTenor_, ModifiedFollowing);
 
     // Create the BRL CDI swap
     swap_ = QuantLib::ext::make_shared<BRLCdiSwap>(OvernightIndexedSwap::Payer, 1.0, startDate, endDate,
