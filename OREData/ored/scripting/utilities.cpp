@@ -417,9 +417,13 @@ QuantLib::ext::shared_ptr<Context> makeContext(
                     context->constants.insert(variable.name);
                 } else if (variable.type == "event") {
                     Date d;
-                    if (tryParse<Date>(variable.value, d, parseDate))
+                    if (tryParse<Date>(variable.value, d, parseDate)){
                         context->scalars[variable.name] = EventVec(nPaths, d);
-                    context->constants.insert(variable.name);
+                        context->constants.insert(variable.name);
+                    }
+                    else {
+                        TLOG("failed to parse " << variable.value << " as type date" << std::endl)
+                    }
                 } else {
                     TLOG("failed to parse " << variable.value << std::endl);
                 }

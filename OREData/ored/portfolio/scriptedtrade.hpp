@@ -195,7 +195,6 @@ private:
     std::string code_;
     std::string npv_;
     std::vector<std::pair<std::string, std::string>> results_;
-    //std::vector<std::pair<std::string, std::string>> optionalVariables_;
     std::vector<OptionalVariableData> optionalVariables_;
     std::vector<std::string> schedulesEligibleForCoarsening_;
     std::vector<NewScheduleData> newSchedules_;
