@@ -88,17 +88,19 @@ void GenericMcIrFxOptionEngine::calculate() const {
 
     Date expiry = arguments_.exercise->lastDate();
 
-    auto idx = std::distance(expiries_.begin(), expiries_.find(expiry));
-    if (idx == expiries_.size()) {
+    auto it = expiries_.find(expiry);
+    if (it == expiries_.end()) {
         expiries_ = {expiry};
         cacheDirty_ = true;
-        idx = 0;
+        it = expiries.begin();
     }
 
     if (cacheDirty_) {
         populatePaths();
         cacheDirty_ = false;
     }
+
+    auto idx = std::distance(expiries_.begin(), expiries_.find(expiry));
 
     auto payoff = ext::dynamic_pointer_cast<StrikedTypePayoff>(arguments_.payoff);
     QL_REQUIRE(payoff, "GenericMcIrFxOptionEngine::calculate(): payoff does not derive from StrikedTypePayoff");
