@@ -46,9 +46,8 @@ Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt,
                                   const Real r_for, const bool enforceEuler) const {
 
     /* dw[0] might be correlated with other brownians in the enclosing cam to represent a correlation between
-       log-spot of this heston model instance and these other brownians, e.g. with the log-spot of another
-       heston component of the cam. This works as expected as long as the underlying heston process uses the
-       matrix
+       the log-spot of this heston instance and the log-spot of another heston component of the cam (or also other
+       model component types). This works as expected as long as the underlying heston process uses the matrix
 
        | 1          0        |
        | rho   sqrt(1-rho^2) |
@@ -56,13 +55,13 @@ Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt,
        to correlate  the two (indenepdent) input brownians. However, for some discretizations a different matrix
        is used, namely,
 
-       | sqrt(1-rho^2)   r |
-       |      0          1 |
+       | sqrt(1-rho^2)   rho |
+       |      0          1   |
 
        and in these cases we need to apply a correction matrix C to the input dw, namely,
 
-       | sqrt(1-rho^2)   r | ^ (-1)   | 1          0        |
-       |      0          1 |          | rho   sqrt(1-rho^2) |
+       | sqrt(1-rho^2)   rho | ^ (-1)   | 1          0        |
+       |      0          1   |          | rho   sqrt(1-rho^2) |
 
        Note that C * C^T = I, i.e., the resulting brownians are independent again. C is hardcoded below. */
 
