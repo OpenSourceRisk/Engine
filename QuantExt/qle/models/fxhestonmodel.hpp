@@ -39,10 +39,12 @@ public:
         Reflection,
         NonCentralChiSquareVariance,
         QuadraticExponential,
-        QuadraticExponentialMartingale,
+        QuadraticExponentialMartingale
+        /* we do not support the latter 3 for now because they require m = 3
+           and that needs more thoughts on the correction matrix in marginalStep()
         BroadieKayaExactSchemeLobatto,
         BroadieKayaExactSchemeLaguerre,
-        BroadieKayaExactSchemeTrapezoidal
+        BroadieKayaExactSchemeTrapezoidal */
     };
 
     static QuantLib::HestonProcess::Discretization disc2ql(const Discretization d);
