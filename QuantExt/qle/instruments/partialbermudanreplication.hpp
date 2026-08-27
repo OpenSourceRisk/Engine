@@ -29,6 +29,7 @@ std::vector<QuantLib::ext::shared_ptr<MultiLegOption>> generatePartialBermudanRe
     const std::vector<QuantLib::Leg>& legs, const std::vector<bool>& payer,
     const std::vector<QuantLib::Currency>& currency, const std::vector<QuantLib::Real>& lowerNotionalBounds,
     const std::vector<QuantLib::Date>& lowerNotionalBoundStartDates,
-    const std::vector<QuantLib::Date>& exerciseDates);
+    const std::vector<QuantLib::Date>& exerciseDates,
+    const QuantLib::Real initialNotional = QuantLib::Null<QuantLib::Real>());
 
 } // namespace QuantExt
