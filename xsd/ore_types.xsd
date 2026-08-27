@@ -382,6 +382,7 @@
       <xs:enumeration value="ActualActual (ISMA)"/>
       <xs:enumeration value="ACT/ACT.ISMA"/>
       <xs:enumeration value="ACTB/ACTB"/>
+      <xs:enumeration value="ActB/ActB"/>
       <xs:enumeration value="ActActICMA"/>
       <xs:enumeration value="Actual/Actual (ICMA)"/>
       <xs:enumeration value="ActualActual (ICMA)"/>

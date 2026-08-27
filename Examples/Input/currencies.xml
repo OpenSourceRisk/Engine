@@ -5,7 +5,6 @@
     <NumericCode>784</NumericCode>
     <Symbol></Symbol>
     <FractionSymbol></FractionSymbol>
-    <CurrencyType>BLABLA</CurrencyType>
     <FractionsPerUnit>100</FractionsPerUnit>
     <RoundingType>Closest</RoundingType>
     <RoundingPrecision>2</RoundingPrecision>
@@ -1699,7 +1698,6 @@
     <ISOCode>USD</ISOCode>
     <NumericCode>840</NumericCode>
     <Symbol></Symbol>
-    <CurrencyType></CurrencyType>
     <FractionSymbol></FractionSymbol>
     <FractionsPerUnit>100</FractionsPerUnit>
     <RoundingType>Closest</RoundingType>
