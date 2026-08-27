@@ -51,6 +51,7 @@
 #include <qle/models/irlgm1fpiecewiseconstanthullwhiteadaptor.hpp>
 #include <qle/models/irlgm1fpiecewiseconstantparametrization.hpp>
 #include <qle/models/irlgm1fpiecewiselinearparametrization.hpp>
+#include <qle/models/projectedcrossassetmodel.hpp>
 #include <qle/models/yoycapfloorhelper.hpp>
 #include <qle/models/yoyswaphelper.hpp>
 #include <qle/pricingengines/analyticcclgmfxoptionengine.hpp>
@@ -60,6 +61,7 @@
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
+#include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 #include <qle/termstructures/simplemclocalvolstochasticratescorrection.hpp>
 #include <qle/utilities/nonobservablehandle.hpp>
 
@@ -756,21 +758,62 @@ void CrossAssetModelBuilder::buildModel() const {
                 DLOG("FX Calibration " << i << " skipped");
                 continue;
             }
-            QuantLib::ext::shared_ptr<QuantExt::AnalyticCcLgmFxOptionEngine> engine =
-                QuantLib::ext::make_shared<QuantExt::AnalyticCcLgmFxOptionEngine>(model_, i);
-            engine->cache(true);
-            for (Size j = 0; j < fxOptionBaskets_[i].size(); j++)
-                fxOptionBaskets_[i][j]->setPricingEngine(engine);
+
+            bool piecewiseCalibration =
+                fx->calibrationType() == CalibrationType::Bootstrap && fx->sigmaParamType() == ParamType::Piecewise;
+
+            // if we calibrate against two LGM1F components, we can use the analytical engine, otherwise we have
+            // to use the generic mc engine
+
+            if (model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F &&
+                model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F) {
+                auto engine = ext::make_shared<QuantExt::AnalyticCcLgmFxOptionEngine>(model_, i);
+                engine->cache(true);
+                std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(),
+                              [&engine](auto& p) { p->setPricingEngine(engine); });
+            } else {
+                std::vector<Size> dummy;
+                auto proj = getProjectedCrossAssetModel(*model_,
+                                                        {{CrossAssetModel::AssetType::IR, 0},
+                                                         {CrossAssetModel::AssetType::IR, i + 1},
+                                                         {CrossAssetModel::AssetType::FX, i}},
+                                                        dummy);
+                auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(proj->ir(0), proj->ir(i), proj->fx(0),
+                                                                          proj->correlation(), 1 << 13, 24);
+                std::set<Date> allExpiries;
+                std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(), [&allExpiries](auto& p) {
+                    allExpiries.insert(
+                        ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
+                });
+                if (!piecewiseCalibration) {
+                    engine->setCachedExpiries(allExpiries);
+                }
+                std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(),
+                              [&engine, piecewiseCalibration](auto& p) {
+                                  if (piecewiseCalibration) {
+                                      auto localEngine = ext::make_shared<GenericMcIrFxOptionEngine>(*engine);
+                                      localEngine->setCachedExpiries({ext::static_pointer_cast<FxEqOptionHelper>(p)
+                                                                          ->option()
+                                                                          ->exercise()
+                                                                          ->lastDate()});
+                                      p->setPricingEngine(localEngine);
+                                  } else {
+                                      p->setPricingEngine(engine);
+                                  }
+                              });
+            }
+
             if (!dontCalibrate_) {
                 // reset to initial params to ensure identical calibration outcomes for identical baskets
                 resetModelParams(CrossAssetModel::AssetType::FX, 0, i, Null<Size>());
 
-                if (fx->calibrationType() == CalibrationType::Bootstrap && fx->sigmaParamType() == ParamType::Piecewise)
+                if (piecewiseCalibration)
                     model_->calibrateBsVolatilitiesIterative(CrossAssetModel::AssetType::FX, i, fxOptionBaskets_[i],
                                                              *optimizationMethod_, endCriteria_);
                 else
                     model_->calibrateBsVolatilitiesGlobal(CrossAssetModel::AssetType::FX, i, fxOptionBaskets_[i],
                                                           *optimizationMethod_, endCriteria_);
+
                 DLOG("FX " << fx->foreignCcy() << " calibration errors:");
                 fxOptionCalibrationErrors_[i] = getCalibrationError(fxOptionBaskets_[i]);
                 auto fxParam = QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(fxParametrizations[i]);
