@@ -169,9 +169,10 @@ void InflationCurveConfig::fromXML(XMLNode* node) {
     useLastAvailableFixingAsBaseDate_ = XMLUtils::getChildValueAsBool(node, "UseLastFixingDate", false, true);
     auto useLastFixingNode = XMLUtils::getChildNode(node, "UseLastFixingDate");
     if (!useLastFixingNode) {
-        WLOG("UseLastFixingDate not set in InflationCurve config; defaulting to true. "
-             "Set <UseLastFixingDate>true</UseLastFixingDate> explicitly to suppress this warning. "
-             "For the old behaviour set <UseLastFixingDate>false</UseLastFixingDate>.");
+        WLOG("UseLastFixingDate not set in InflationCurve config for curve '"
+             << curveID_ << "'; defaulting to true (new behaviour). "
+             << "To suppress this warning, add <UseLastFixingDate>true</UseLastFixingDate>. "
+             << "To restore the old behaviour, use <UseLastFixingDate>false</UseLastFixingDate>.");
     }
 
     XMLNode* seasonalityNode = XMLUtils::getChildNode(node, "Seasonality");

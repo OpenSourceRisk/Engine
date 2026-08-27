@@ -227,7 +227,7 @@ QuantLib::Date lastAvailableFixing(const QuantLib::InflationIndex& index, const 
                                    const QuantLib::Period& contractualObservationLag) {
     Date availbilityLagFixingDate = inflationPeriod(asof - index.availabilityLag(), index.frequency()).first;
     Date contractualObservationDate = inflationPeriod(asof - contractualObservationLag, index.frequency()).first;
-    Date stopDate = std::min(inflationPeriod(contractualObservationDate - 1 * QuantLib::Days, index.frequency()).first,
+    Date stopDate = std::min(inflationPeriod(availbilityLagFixingDate - 1 * QuantLib::Days, index.frequency()).first,
                              contractualObservationDate);
     Date fixingDate = std::max(availbilityLagFixingDate, contractualObservationDate);
     while (fixingDate >= stopDate) {
