@@ -92,7 +92,7 @@ void GenericMcIrFxOptionEngine::calculate() const {
     if (it == expiries_.end()) {
         expiries_ = {expiry};
         cacheDirty_ = true;
-        it = expiries.begin();
+        it = expiries_.begin();
     }
 
     if (cacheDirty_) {
