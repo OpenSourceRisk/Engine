@@ -199,6 +199,7 @@ public:
     void setAlignPillars(bool b);
     void setOutputJacobi(bool b);
     void setUseSensiSpreadedTermStructures(bool b);
+    void setUseSimulationSpreadedTermStructures(bool b);
     void setSensiThreshold(Real r);
     void setSensiRecalibrateModels(bool b);
     void setSensiLaxFxConversion(bool b);

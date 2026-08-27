@@ -32,6 +32,8 @@
 #include <ql/time/calendar.hpp>
 #include <ql/time/daycounter.hpp>
 #include <ql/types.hpp>
+#include <ql/currency.hpp>
+#include <qle/indexes/fxindex.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -46,13 +48,15 @@ public:
     ForwardBond(const QuantLib::ext::shared_ptr<QuantLib::Bond>& underlying, const Real strikeAmount,
                 const Date& fwdMaturityDate, const Date& fwdSettlementDate, const bool isPhysicallySettled,
                 const bool knockOut, const bool settlementDirty, const Real compensationPayment,
-                const Date compensationPaymentDate, const bool isLong, const Real bondNotional = 1.0);
+                const Date compensationPaymentDate, const bool isLong, const Currency& bondCurrency, const Real bondNotional = 1.0,
+                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>(), const Date& fixingDate = Date());
     //! Constructor for tlocks with lock rate
     ForwardBond(const QuantLib::ext::shared_ptr<QuantLib::Bond>& underlying, const Real lockRate,
                 const DayCounter& lockRateDayCounter, const bool longInForward, const Date& fwdMaturityDate,
                 const Date& fwdSettlementDate, const bool isPhysicallySettled, const bool knockOut,
                 const bool settlementDirty, const Real compensationPayment, const Date compensationPaymentDate,
-                const bool isLong, const Real bondNotional = 1.0, const Real dv01 = Null<Real>());
+                const bool isLong, const Currency& bondCurrency, const Real bondNotional = 1.0, const Real dv01 = Null<Real>(),
+                const Currency& settlementCurrency = Currency(), const Handle<FxIndex>& fxIndex = Handle<FxIndex>(), const Date& fixingDate = Date());
 
     //! \name Instrument interface
     //@{
@@ -90,8 +94,12 @@ private:
     Real compensationPayment_;
     Date compensationPaymentDate_;
     bool isLong_;
+    Currency bondCurrency_;
     Real bondNotional_;
     Real dv01_;
+    Currency settlementCurrency_;
+    Handle<FxIndex> fxIndex_;
+    Date fixingDate_;
 };
 
 //! \ingroup instruments
@@ -109,8 +117,12 @@ public:
     Real compensationPayment;
     Date compensationPaymentDate;
     bool isLong;
+    Currency bondCurrency;
     Real bondNotional;
     Real dv01;
+    Currency settlementCurrency;
+    Handle<FxIndex> fxIndex;
+    Date fixingDate;
     void validate() const override;
 };
 

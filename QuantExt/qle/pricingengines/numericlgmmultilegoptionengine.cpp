@@ -697,7 +697,13 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             for (Size i = 0; i < rebatedExercise->dates().size(); ++i) {
                 std::ostringstream d;
                 d << QuantLib::io::iso_date(rebatedExercise->dates()[i]);
-                additionalResults_["exerciseFee_" + d.str()] = -rebatedExercise->rebate(i);
+                const Real exerciseFee = -rebatedExercise->rebate(i);
+                additionalResults_["exerciseFee_" + d.str()] = exerciseFee;
+                const Date exerciseDate = rebatedExercise->exerciseDate(i);
+                if (exerciseDate > refDate) {
+                    additionalResults_["exerciseFeeDiscounted_" + d.str()] =
+                        exerciseFee * discountCurve_->discount(exerciseDate);
+                }
             }
             additionalResults_["exerciseFeeNpv"] = exerciseFeeNpv.at(0);
             if (generateExerciseFeeNpvByDate) {
