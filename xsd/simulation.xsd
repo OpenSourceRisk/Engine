@@ -854,6 +854,10 @@
             <xs:element type="paramTypeType" name="ParamType" minOccurs="0"/>
             <xs:element type="xs:string" name="TimeGrid" minOccurs="0"/>
             <xs:element type="xs:string" name="InitialValue" minOccurs="0"/>
+            <xs:element type="bool" name="PeriodicExtrapolation" minOccurs="0"/>
+            <xs:element type="xs:integer" name="NumberPeriodPillars" minOccurs="0"/>
+            <xs:element type="xs:double" name="PeriodLength" minOccurs="0"/>
+            <xs:element type="xs:string" name="PeriodicSeasonalityInitialValue" minOccurs="0"/>
           </xs:all>
         </xs:complexType>
       </xs:element>
