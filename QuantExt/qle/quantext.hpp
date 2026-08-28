@@ -501,6 +501,7 @@
 #include <qle/processes/crossassetstateprocess.hpp>
 #include <qle/processes/hestonprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/processes/irqgstateprocess.hpp>
 #include <qle/processes/multiassetquantohestonprocess.hpp>
