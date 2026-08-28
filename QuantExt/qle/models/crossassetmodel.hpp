@@ -277,7 +277,7 @@ public:
                      const Size jOffset = 0) const;
     /*! set correlation */
     void setCorrelation(const AssetType s, const Size i, const AssetType t, const Size j, const Real value,
-                     const Size iOffset = 0, const Size jOffset = 0);
+                        const Size iOffset = 0, const Size jOffset = 0);
 
     /*! get discretization */
     Discretization discretization() const { return discretization_; }
@@ -321,23 +321,22 @@ public:
 
     /*! calibrate irlgm1f volatilities to a sequence of ir options with
         expiry times equal to step times in the parametrization */
-    void calibrateIrLgm1fVolatilitiesIterative(const Size ccy,
-                                               const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                               OptimizationMethod& method, const EndCriteria& endCriteria,
-                                               const Constraint& constraint = Constraint(),
-                                               const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateIrLgm1fVolatilitiesIterative(
+        const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate irlgm1f reversion to a sequence of ir options with
         maturities equal to step times in the parametrization */
-    void calibrateIrLgm1fReversionsIterative(const Size ccy,
-                                             const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                             OptimizationMethod& method, const EndCriteria& endCriteria,
-                                             const Constraint& constraint = Constraint(),
-                                             const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateIrLgm1fReversionsIterative(
+        const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate irlgm1f parameters for one ccy globally to a set
         of ir options */
-    void calibrateIrLgm1fGlobal(const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    void calibrateIrLgm1fGlobal(const Size ccy,
+                                const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
                                 OptimizationMethod& method, const EndCriteria& endCriteria,
                                 const Constraint& constraint = Constraint(),
                                 const std::vector<Real>& weights = std::vector<Real>());
@@ -379,35 +378,35 @@ public:
                                        const Constraint& constraint = Constraint(),
                                        const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the parametrization */
-    void calibrateComSchwartz1fSeasonalityIterative(const AssetType& assetType, const Size aIdx,
-                                          const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                          OptimizationMethod& method, const EndCriteria& endCriteria,
-                                          const Constraint& constraint = Constraint(),
-                                          const std::vector<Real>& weights = std::vector<Real>());
+    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the
+     * parametrization */
+    void calibrateComSchwartz1fSeasonalityIterative(
+        const AssetType& assetType, const Size aIdx,
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate com parameters globally to a set of com options */
     void calibrateComSchwartz1fGlobal(const AssetType& assetType, const Size adx,
-                            const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                            OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,
-                            const Constraint& constraint = Constraint(),
-                            const std::vector<Real>& weights = std::vector<Real>());
+                                      const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                      OptimizationMethod& method, const EndCriteria& endCriteria,
+                                      const std::map<Size, bool>& toCalibrate,
+                                      const Constraint& constraint = Constraint(),
+                                      const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate infdk volatilities to a sequence of cpi options with
         expiry times equal to step times in the parametrization */
-    void calibrateInfDkVolatilitiesIterative(const Size index,
-                                             const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                             OptimizationMethod& method, const EndCriteria& endCriteria,
-                                             const Constraint& constraint = Constraint(),
-                                             const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateInfDkVolatilitiesIterative(
+        const Size index, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate infdk reversions to a sequence of cpi options with
         maturity times equal to step times in the parametrization */
-    void calibrateInfDkReversionsIterative(const Size index,
-                                           const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                           OptimizationMethod& method, const EndCriteria& endCriteria,
-                                           const Constraint& constraint = Constraint(),
-                                           const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateInfDkReversionsIterative(
+        const Size index, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate infdk volatilities globally to a sequence of cpi cap/floors */
     void calibrateInfDkVolatilitiesGlobal(const Size index,
@@ -451,19 +450,17 @@ public:
 
     /*! calibrate crlgm1f volatilities to a sequence of cds options with
         expiry times equal to step times in the parametrization */
-    void calibrateCrLgm1fVolatilitiesIterative(const Size index,
-                                               const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                               OptimizationMethod& method, const EndCriteria& endCriteria,
-                                               const Constraint& constraint = Constraint(),
-                                               const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateCrLgm1fVolatilitiesIterative(
+        const Size index, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /*! calibrate crlgm1f reversions to a sequence of cds options with
         maturity times equal to step times in the parametrization */
-    void calibrateCrLgm1fReversionsIterative(const Size index,
-                                             const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                             OptimizationMethod& method, const EndCriteria& endCriteria,
-                                             const Constraint& constraint = Constraint(),
-                                             const std::vector<Real>& weights = std::vector<Real>());
+    void calibrateCrLgm1fReversionsIterative(
+        const Size index, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+        OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
 
     /* ... add more calibration procedures here ... */
 
@@ -479,10 +476,11 @@ public:
 
 protected:
     /* ctor to be used in extensions, initialize is not called */
-    CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations, const Matrix& correlation,
-                    SalvagingAlgorithm::Type salvaging, IrModel::Measure measure, const Discretization discretization, const bool)
-        : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), salvaging_(salvaging), measure_(measure), discretization_(discretization) {
-    }
+    CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
+                    const Matrix& correlation, SalvagingAlgorithm::Type salvaging, IrModel::Measure measure,
+                    const Discretization discretization, const bool)
+        : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), salvaging_(salvaging), measure_(measure),
+          discretization_(discretization) {}
 
     /*! number of arguments for a component */
     Size arguments(const AssetType t, const Size i) const;
@@ -552,7 +550,7 @@ protected:
     std::vector<QuantLib::ext::shared_ptr<IrModel>> irModels_; // HwModel or LGM1F
     std::vector<QuantLib::ext::shared_ptr<FxModel>> fxModels_; // FxBsModel, FxLvModel, FxHestonModel
     std::vector<QuantLib::ext::shared_ptr<CrCirpp>> crcirppModel_;
-    std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_; 
+    std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_;
     Matrix rho_;
     SalvagingAlgorithm::Type salvaging_ = SalvagingAlgorithm::None;
     IrModel::Measure measure_ = IrModel::Measure::LGM;
@@ -616,9 +614,9 @@ inline const QuantLib::ext::shared_ptr<CommodityModel> CrossAssetModel::comModel
 }
 
 inline const QuantLib::ext::shared_ptr<HwModel> CrossAssetModel::hw(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<HwModel>(irModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not IR-HW");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::IR, ccy) == CrossAssetModel::ModelType::HW,
+               "model at " << ccy << " is not IR-HW");
+    return QuantLib::ext::static_pointer_cast<HwModel>(irModels_[ccy]);
 }
 
 inline const QuantLib::ext::shared_ptr<IrHwParametrization> CrossAssetModel::irhw(const Size ccy) const {
@@ -626,9 +624,9 @@ inline const QuantLib::ext::shared_ptr<IrHwParametrization> CrossAssetModel::irh
 }
 
 inline const QuantLib::ext::shared_ptr<QGModel> CrossAssetModel::QG(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<QGModel>(irModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not IR-QG");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::IR, ccy) == CrossAssetModel::ModelType::QG,
+               "model at " << ccy << " is not IR-QG");
+    return QuantLib::ext::static_pointer_cast<QGModel>(irModels_[ccy]);
 }
 
 inline const QuantLib::ext::shared_ptr<IrQGParametrization> CrossAssetModel::irQG(const Size ccy) const {
@@ -636,9 +634,9 @@ inline const QuantLib::ext::shared_ptr<IrQGParametrization> CrossAssetModel::irQ
 }
 
 inline const QuantLib::ext::shared_ptr<LinearGaussMarkovModel> CrossAssetModel::lgm(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<LinearGaussMarkovModel>(irModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not IR-LGM1F");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::IR, ccy) == CrossAssetModel::ModelType::LGM1F,
+               "model at " << ccy << " is not IR-QG");
+    return QuantLib::ext::static_pointer_cast<LGM>(irModels_[ccy]);
 }
 
 inline const QuantLib::ext::shared_ptr<IrLgm1fParametrization> CrossAssetModel::irlgm1f(const Size ccy) const {
@@ -646,23 +644,21 @@ inline const QuantLib::ext::shared_ptr<IrLgm1fParametrization> CrossAssetModel::
 }
 
 inline const QuantLib::ext::shared_ptr<InfDkParametrization> CrossAssetModel::infdk(const Size i) const {
-    QuantLib::ext::shared_ptr<InfDkParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[idx(CrossAssetModel::AssetType::INF, i)]);
-    QL_REQUIRE(tmp, "model at " << i << " is not INF-DK");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::INF, i) == CrossAssetModel::ModelType::DK,
+               "model at " << i << " is not INF-DK");
+    return QuantLib::ext::static_pointer_cast<InfDkParametrization>(p_[idx(CrossAssetModel::AssetType::INF, i)]);
 }
 
 inline const QuantLib::ext::shared_ptr<InfJyParameterization> CrossAssetModel::infjy(const Size i) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[idx(CrossAssetModel::AssetType::INF, i)]);
-    QL_REQUIRE(tmp, "model at " << i << " is not INF-JY");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::INF, i) == CrossAssetModel::ModelType::JY,
+               "model at " << i << " is not INF-JY");
+    return QuantLib::ext::static_pointer_cast<InfJyParameterization>(p_[idx(CrossAssetModel::AssetType::INF, i)]);
 }
 
 inline const QuantLib::ext::shared_ptr<CrLgm1fParametrization> CrossAssetModel::crlgm1f(const Size i) const {
-    QuantLib::ext::shared_ptr<CrLgm1fParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<CrLgm1fParametrization>(p_[idx(CrossAssetModel::AssetType::CR, i)]);
-    QL_REQUIRE(tmp, "model at " << i << " is not CR-LGM");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::LGM1F,
+               "model at " << i << " is not CR-LGM");
+    return QuantLib::ext::static_pointer_cast<CrLgm1fParametrization>(p_[idx(CrossAssetModel::AssetType::CR, i)]);
 }
 
 inline const QuantLib::ext::shared_ptr<CrCirpp> CrossAssetModel::crcirppModel(const Size i) const {
@@ -672,24 +668,22 @@ inline const QuantLib::ext::shared_ptr<CrCirpp> CrossAssetModel::crcirppModel(co
 }
 
 inline const QuantLib::ext::shared_ptr<CrCirppParametrization> CrossAssetModel::crcirpp(const Size i) const {
-    QuantLib::ext::shared_ptr<CrCirppParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<CrCirppParametrization>(p_[idx(CrossAssetModel::AssetType::CR, i)]);
-    QL_REQUIRE(tmp, "model at " << i << " is not CR-CIRPP");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::CIRPP,
+               "model at " << i << " is not CR-CIRPP");
+    return QuantLib::ext::static_pointer_cast<CrCirppParametrization>(p_[idx(CrossAssetModel::AssetType::CR, i)]);
 }
 
 inline const QuantLib::ext::shared_ptr<EqBsParametrization> CrossAssetModel::eqbs(const Size name) const {
-    QuantLib::ext::shared_ptr<EqBsParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<EqBsParametrization>(p_[idx(CrossAssetModel::AssetType::EQ, name)]);
-    QL_REQUIRE(tmp, "model at " << name << " is not EQ-BS");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::EQ, name) == CrossAssetModel::ModelType::BS,
+               "model at " << name << " is not EQ-BS");
+    return QuantLib::ext::static_pointer_cast<EqBsParametrization>(p_[idx(CrossAssetModel::AssetType::EQ, name)]);
 }
 
 inline const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> CrossAssetModel::combs(const Size name) const {
-    QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[idx(CrossAssetModel::AssetType::COM, name)]);
-    QL_REQUIRE(tmp, "model at " << name << " is not COM-BS");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::COM, name) == CrossAssetModel::ModelType::BS,
+               "model at " << name << " is not COM-BS");
+    return QuantLib::ext::static_pointer_cast<CommoditySchwartzParametrization>(
+        p_[idx(CrossAssetModel::AssetType::COM, name)]);
 }
 
 inline const QuantLib::ext::shared_ptr<CrStateParametrization> CrossAssetModel::crstateParam(const Size i) const {
@@ -729,43 +723,33 @@ inline Real CrossAssetModel::discountBondOption(const Size ccy, Option::Type typ
 }
 
 inline const QuantLib::ext::shared_ptr<FxBsParametrization> CrossAssetModel::fxbs(const Size ccy) const {
-    QuantLib::ext::shared_ptr<FxBsParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-BS");
-    return tmp;
+    return fxbsModel(ccy)->parametrization();
 }
 
 inline const QuantLib::ext::shared_ptr<FxBsModel> CrossAssetModel::fxbsModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxBsModel>(fxModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-BS");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::FX, ccy) == CrossAssetModel::ModelType::BS,
+               "model at " << ccy << " is not FX-BS");
+    return QuantLib::ext::static_pointer_cast<FxBsModel>(fxModels_[ccy]);
 }
 
-
 inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxlv(const Size ccy) const {
-    QuantLib::ext::shared_ptr<FxLvParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-LV");
-    return tmp;
+    return fxlvModel(ccy)->parametrization();
 }
 
 inline const QuantLib::ext::shared_ptr<FxLvModel> CrossAssetModel::fxlvModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxLvModel>(fxModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Lv");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::FX, ccy) == CrossAssetModel::ModelType::LV,
+               "model at " << ccy << " is not FX-LV");
+    return QuantLib::ext::static_pointer_cast<FxLvModel>(fxModels_[ccy]);
 }
 
 inline const QuantLib::ext::shared_ptr<FxHestonParametrization> CrossAssetModel::fxheston(const Size ccy) const {
-    QuantLib::ext::shared_ptr<FxHestonParametrization> tmp =
-        QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-HESTON");
-    return tmp;
+    return fxHestonModel(ccy)->parametrization();
 }
 
 inline const QuantLib::ext::shared_ptr<FxHestonModel> CrossAssetModel::fxHestonModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxHestonModel>(fxModels_[ccy]);
-    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Heston");
-    return tmp;
+    QL_REQUIRE(modelType(CrossAssetModel::AssetType::FX, ccy) == CrossAssetModel::ModelType::HESTON,
+               "model at " << ccy << " is not FX-HESTON");
+    return QuantLib::ext::static_pointer_cast<FxHestonModel>(fxModels_[ccy]);
 }
 
 inline const Matrix& CrossAssetModel::correlation() const { return rho_; }
