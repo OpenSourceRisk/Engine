@@ -53,7 +53,7 @@ public:
                            const IrModel::Measure measure = IrModel::Measure::BA,
                            const Discretization disc = Discretization::QuadraticExponentialMartingale);
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     IrModel::Measure measure() const override { return measure_; }
 
@@ -67,6 +67,8 @@ public:
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                        const Real r_for, const bool enforceEuler = false) const override;
+
+    const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization() const { return parametrization_; }
 
 private:
     QuantLib::ext::shared_ptr<FxHestonParametrization> parametrization_;

@@ -34,7 +34,7 @@ public:
     explicit FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& parametrization,
                        const IrModel::Measure measure = IrModel::Measure::BA, const Discretization disc = Discretization::PC);
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     IrModel::Measure measure() const override { return measure_; }
 
@@ -48,6 +48,8 @@ public:
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                        const Real r_for, const bool enforceEuler = false) const override;
+
+    const QuantLib::ext::shared_ptr<FxLvParametrization>& parametrization() const { return parametrization_; }
 
 private:
     QuantLib::ext::shared_ptr<FxLvParametrization> parametrization_;

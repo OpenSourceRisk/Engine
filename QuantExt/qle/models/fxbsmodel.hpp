@@ -34,7 +34,7 @@ public:
     explicit FxBsModel(const QuantLib::ext::shared_ptr<FxBsParametrization>& parametrization,
                        const IrModel::Measure measure = IrModel::Measure::BA);
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     IrModel::Measure measure() const override { return measure_; }
 
@@ -51,6 +51,8 @@ public:
 
     /*! linked calibrated model interface */
     void generateArguments() override;
+
+    const QuantLib::ext::shared_ptr<FxBsParametrization>& parametrization() const { return parametrization_; }
 
     void calibrateVolatilitiesIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
                                         OptimizationMethod& method, const EndCriteria& endCriteria,

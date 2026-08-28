@@ -33,7 +33,7 @@ namespace QuantExt {
 class FxModel : public LinkableCalibratedModel {
 public:
     /*! parametrization (as base class) */
-    virtual const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
+    virtual QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
 
     /*! measure under which the model is operated */
     virtual IrModel::Measure measure() const = 0;

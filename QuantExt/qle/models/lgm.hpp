@@ -56,7 +56,7 @@ public:
     //! IrModel interface
 
     Measure measure() const override { return measure_; }
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
     Size n() const override;
     Size m() const override;
