@@ -198,8 +198,7 @@ inline void LinearGaussMarkovModel::generateArguments() {
 }
 
 inline QuantLib::ext::shared_ptr<StochasticProcess> LinearGaussMarkovModel::stateProcess() const {
-    // implementation only supports LGM measure, therefore return nullptr for other measures
-    return measure_ == Measure::LGM ? stateProcess_ : nullptr;
+    return stateProcess_;
 }
 
 inline QuantLib::Real
