@@ -786,6 +786,8 @@ void CrossAssetModelBuilder::buildModel() const {
                                                         dummy);
                 auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
                     proj->irModel(0), proj->irModel(1), proj->fxModel(0), proj->correlation(), 1 << 13, 24);
+                // engine is registered with projected model, not the global on which we run the calibration below
+                engine->registerWith(model_->fxModel(i));
                 std::set<Date> allExpiries;
                 std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(), [&allExpiries](auto& p) {
                     allExpiries.insert(
