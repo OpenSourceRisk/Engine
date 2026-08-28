@@ -355,7 +355,7 @@ void McCamCallableBondBaseEngine::generatePathValues(const std::vector<Real>& si
         }
     }
     if (process == nullptr) {
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(model_->stateProcess())) {
             tmp->resetCache(timeGrid.size() - 1);
             process = tmp;
         }
