@@ -46,11 +46,6 @@ QuantLib::Real CommoditySchwartzModel::forwardPrice(const QuantLib::Time t, cons
         return f0T * std::exp(state[0] * mT * std::exp(-k*(T-t)) - 0.5 * (V0T - VtT));
 }
 
-void CommoditySchwartzModel::update() {
-    parametrization_->update();
-    notifyObservers();
-}
-
-void CommoditySchwartzModel::generateArguments() { update(); }
+void CommoditySchwartzModel::generateArguments() { parametrization_->update(); }
 
 } // namespace QuantExt

@@ -230,17 +230,14 @@ Size CrossAssetModel::crName(const std::string& name) const {
     return i;
 }
 
-void CrossAssetModel::update() {
+void CrossAssetModel::generateArguments() {
     cache_crlgm1fS_.clear();
     cache_infdkI_.clear();
     for (Size i = 0; i < p_.size(); ++i) {
         p_[i]->update();
     }
     stateProcess()->resetCache(0); // disable cache
-    notifyObservers();
 }
-
-void CrossAssetModel::generateArguments() { update(); }
 
 Size CrossAssetModel::brownians(const AssetType t, const Size i) const {
     QL_REQUIRE(brownians_[(Size)t].size() > i,

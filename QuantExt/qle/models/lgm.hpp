@@ -125,8 +125,7 @@ public:
                              const Constraint& constraint = Constraint(),
                              const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
 
     /*! calibration constraints, these can be used directly, or
@@ -190,15 +189,13 @@ typedef LinearGaussMarkovModel LGM;
 
 // inline
 
-inline void LinearGaussMarkovModel::update() {
+inline void LinearGaussMarkovModel::generateArguments() {
     parametrization_->update();
     notifyObservers();
     numeraireCacheReady_ = discountBondCacheReady_ = false;
     discountBondCacheCounter_ = 0;
     numeraireCacheCounter_ = 0;
 }
-
-inline void LinearGaussMarkovModel::generateArguments() { update(); }
 
 inline QuantLib::ext::shared_ptr<StochasticProcess> LinearGaussMarkovModel::stateProcess() const {
     // implementation only supports LGM measure, therefore return nullptr for other measures

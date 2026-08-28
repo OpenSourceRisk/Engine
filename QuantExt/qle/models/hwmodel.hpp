@@ -94,8 +94,7 @@ public:
     /*! get info on how the model was calibrated */
     const HwCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
 
     ext::shared_ptr<IrModel> clone() const override;

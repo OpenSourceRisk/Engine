@@ -147,8 +147,7 @@ public:
     /*! return index for commodity (0 = first comm name) */
     Size comIndex(const std::string& comName) const;
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
 
     /*! the vector of parametrizations */
