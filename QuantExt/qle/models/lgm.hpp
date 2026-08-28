@@ -171,7 +171,7 @@ private:
     Measure measure_;
     Discretization discretization_;
     bool evaluateBankAccount_;
-    QuantLib::ext::shared_ptr<StochasticProcess1D> stateProcess_;
+    QuantLib::ext::shared_ptr<StochasticProcess> stateProcess_;
     LgmCalibrationInfo calibrationInfo_;
 
     mutable bool enableCache_ = false;

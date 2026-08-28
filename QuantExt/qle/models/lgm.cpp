@@ -20,6 +20,7 @@
 #include <ql/experimental/math/piecewiseintegral.hpp>
 #include <qle/models/lgm.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
 
 namespace QuantExt {
 
@@ -31,8 +32,7 @@ LinearGaussMarkovModel::LinearGaussMarkovModel(const QuantLib::ext::shared_ptr<I
       evaluateBankAccount_(evaluateBankAccount) {
     QL_REQUIRE(parametrization_ != nullptr, "HwModel: parametrization is null");
     if (measure_ == IrModel::Measure::BA) {
-        stateProcess_ = nullptr;
-        // stateProcess_ = QuantLib::ext::make_shared<IrLgm1fBaStateProcess>(parametrization_, evaluateBankAccount_);
+        stateProcess_ = QuantLib::ext::make_shared<IrLgm1fBaStateProcess>(parametrization_, evaluateBankAccount_);
     } else {
         stateProcess_ = QuantLib::ext::make_shared<IrLgm1fStateProcess>(parametrization_);
     }
