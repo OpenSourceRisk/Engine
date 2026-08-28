@@ -279,7 +279,9 @@ inline Real LinearGaussMarkovModel::discountBond(const Time t, const Time T, con
 inline QuantLib::Real
 LinearGaussMarkovModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    return discountCurve->forwardRate(t, t, QuantLib::Compounding::Continuous) + x[0] * parametrization_->Hprime(t) +
+    return (discountCurve.empty() ? parametrization_->termStructure() : discountCurve)
+               ->forwardRate(t, t, QuantLib::Compounding::Continuous) +
+           x[0] * parametrization_->Hprime(t) +
            parametrization_->zeta(t) * parametrization_->Hprime(t) * parametrization_->H(t);
 }
 
