@@ -2,9 +2,9 @@
 <ORE>
   <Setup>
     <Parameter name="asofDate">2025-03-03</Parameter>
-    <Parameter name="inputPath">Input</Parameter>
-    <Parameter name="outputPath">Output_1F</Parameter>
-    <Parameter name="logFile">log1f.txt</Parameter>
+    <Parameter name="inputPath">Input/commodity</Parameter>
+    <Parameter name="outputPath">Output/commodity</Parameter>
+    <Parameter name="logFile">log.txt</Parameter>
     <Parameter name="logMask">255</Parameter>
     <Parameter name="marketDataFile">marketdata.csv</Parameter>
     <Parameter name="fixingDataFile">fixings.csv</Parameter>
@@ -52,7 +52,7 @@
     </Analytic>
     <Analytic type="simulation">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="simulationConfigFile">simulation1f.xml</Parameter>
+      <Parameter name="simulationConfigFile">simulation.xml</Parameter>
       <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
       <Parameter name="baseCurrency">USD</Parameter>
       <Parameter name="scenariodump">scenariodump1f.csv</Parameter>

@@ -101,11 +101,13 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     const std::string& configuration,
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketData,
     const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
-    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun, const std::string& context)
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun,
+    const std::string& context, bool useSimulationSpreadedTermStructures)
     : useSingleThreadedEngine_(false), portfolio_(portfolio), hisScenGen_(hisScenGen), engineData_(engineData),
       nThreads_(nThreads), today_(today), loader_(loader), curveConfigs_(curveConfigs),
       todaysMarketParams_(todaysMarketParams), configuration_(configuration), simMarketData_(simMarketData),
       referenceData_(referenceData), iborFallbackConfig_(iborFallbackConfig), dryRun_(dryRun), context_(context),
+      useSimulationSpreadedTermStructures_(useSimulationSpreadedTermStructures),
       npvCalculator_([&baseCurrency](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
                          -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
           return {QuantLib::ext::make_shared<NPVCalculator>(baseCurrency, 0, false, true)};
@@ -128,7 +130,8 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
         simMarket_->filter() = filter;
         simMarket_->reset();
         simMarket_->scenarioGenerator() = hisScenGen_;
-        hisScenGen_->baseScenario() = simMarket_->baseScenario();
+        // anchor returns to absolute levels; the sim market converts to spreads when useSimulationSpreadedTermStructures is set
+        hisScenGen_->baseScenario() = simMarket_->baseScenarioAbsolute();
         if(hisScenGen_->isRiskFactorBreakdown() && runRiskFactorBreakdown){
             //Run for RiskFactor PnL Breakdown
             ext::shared_ptr<Scenario> sc = hisScenGen_->baseScenario();
@@ -160,7 +163,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
         MultiThreadedValuationEngine engine(
             nThreads_, today_, QuantLib::ext::make_shared<ore::analytics::DateGrid>(), hisScenGen_->numScenarios(),
             loader_, hisScenGen_, engineData_, curveConfigs_, todaysMarketParams_, configuration_, simMarketData_,
-            false, false, filter, referenceData_, iborFallbackConfig_, true, true, true, {}, {}, {},
+            useSimulationSpreadedTermStructures_, false, filter, referenceData_, iborFallbackConfig_, true, true, true, {}, {}, {},
             QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected), false, context_);
         for (auto const& i : this->progressIndicators()) {
             i->reset();
@@ -173,6 +176,9 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
             // Each thread builds its own market / portfolio / engine ONCE,
             // then iterates over a subset of risk factor keys. This avoids
             // the massive overhead of rebuilding everything per key.
+
+            // make sure curve configs are read-only to avoid data races
+            curveConfigs_->parseAll();
 
             ext::shared_ptr<Scenario> sc = hisScenGen_->baseScenario();
             QL_REQUIRE(sc != nullptr,
@@ -255,7 +261,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                             // Build ScenarioSimMarket (once per thread)
                             auto simMkt = QuantLib::ext::make_shared<ScenarioSimMarket>(
                                 initMarket, simMarketData_, configuration_, *curveConfigs_, *todaysMarketParams_, true,
-                                false, false, false, iborFallbackConfig_, true);
+                                useSimulationSpreadedTermStructures_, false, false, iborFallbackConfig_, true);
 
                             // Link scenario generator and set filter
                             simMkt->scenarioGenerator() = localHisScenGen;
@@ -263,7 +269,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                                 simMkt->filter() = filter;
 
                             // Set base scenario from sim market
-                            localHisScenGen->baseScenario() = simMkt->baseScenario();
+                            localHisScenGen->baseScenario() = simMkt->baseScenarioAbsolute();
 
                             // Build portfolio (once per thread)
                             auto threadPortfolio = QuantLib::ext::make_shared<ore::data::Portfolio>();

@@ -85,8 +85,8 @@ BOOST_AUTO_TEST_CASE(testRepricingCalibrationInstruments) {
     configEUR->hParamType() = ParamType::Constant;
     configEUR->hTimes() = std::vector<Real>();
     configEUR->calibrationType() = CalibrationType::Bootstrap;
-    configEUR->scaling() = 1.0;
-    configEUR->shiftHorizon() = 0.0;
+    configEUR->setScaling(1.0);
+    configEUR->setShiftHorizon(0.0);
     configEUR->hValues() = {0.0050};
     configEUR->calibrateA() = true;
     configEUR->aParamType() = ParamType::Piecewise;
@@ -104,8 +104,8 @@ BOOST_AUTO_TEST_CASE(testRepricingCalibrationInstruments) {
     configUSD->hParamType() = ParamType::Constant;
     configUSD->hTimes() = std::vector<Real>();
     configUSD->calibrationType() = CalibrationType::Bootstrap;
-    configUSD->scaling() = 1.0;
-    configUSD->shiftHorizon() = 0.0;
+    configUSD->setScaling(1.0);
+    configUSD->setShiftHorizon(0.0);
     configUSD->hValues() = {0.0030};
     configUSD->calibrateA() = true;
     configUSD->aParamType() = ParamType::Piecewise;

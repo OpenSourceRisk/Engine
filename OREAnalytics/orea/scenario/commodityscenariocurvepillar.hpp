@@ -38,6 +38,7 @@ namespace analytics {
 using CommodityScenarioCurvePillars =
     std::variant<std::vector<QuantLib::Period>, std::vector<QuantLib::Natural>>;
 
-QuantLib::ext::shared_ptr<QuantExt::CommodityFutureExpiryCalculator> commodityFutureExpiryCalculatorFromConvention(const std::string& name);
+QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator> commodityFutureExpiryCalculatorFromConvention(const std::string& name);
+
 } // namespace analytics
 } // namespace ore

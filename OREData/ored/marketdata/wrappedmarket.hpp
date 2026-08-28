@@ -82,7 +82,7 @@ public:
     capFloorVol(const string& key, const string& configuration = Market::defaultConfiguration) const override;
     std::pair<string, QuantLib::Period>
     capFloorVolIndexBase(const string& key, const string& configuration = Market::defaultConfiguration) const override;
-    Handle<QuantExt::YoYOptionletVolatilitySurface>
+    Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& indexName, const string& configuration = Market::defaultConfiguration) const override;
     Handle<ZeroInflationIndex>
     zeroInflationIndex(const string& indexName,
@@ -137,6 +137,14 @@ public:
     std::map<QuantLib::Period, QuantLib::Period>
     yoyInflationObservationLags(const string& indexName,
                                 const string& configuration = Market::defaultConfiguration) const override;
+
+    QuantLib::Handle<QuantExt::IntradayPowerPriceTermStructure>
+    intradayPowerPriceCurve(const std::string& indexName,
+                            const std::string& configuration = Market::defaultConfiguration) const override;
+
+    QuantLib::Handle<QuantExt::IntradayPowerIndex>
+    intradayPowerIndex(const std::string& indexName,
+                       const std::string& configuration = Market::defaultConfiguration) const override;
 
 protected:
     QuantLib::ext::shared_ptr<Market> market_;

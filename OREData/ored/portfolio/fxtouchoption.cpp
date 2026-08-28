@@ -85,6 +85,18 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
     QL_REQUIRE(barrier_.levels().size() == 1, "Double barriers not supported for FxTouchOptions");
     QL_REQUIRE(barrier_.style().empty() || barrier_.style() == "American", "Only american barrier style suppported");
+    if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxTouchOptionScriptedEngineBuilder>(
+            engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
 
     // Parse trade data
     Currency fgnCcy = parseCurrency(foreignCurrency_);
@@ -267,6 +279,9 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         expiryDate = barrierOptionWrapper->exerciseDate();
         additionalData_["exerciseDate"] = expiryDate;
 
+        maturityTriggerDate_ = expiryDate;
+        maturityPayoffTiming_ = payoffAtExpiry ? "expiry" : "touch/exercise";
+
         if (!payoffAtExpiry && type_ == "One-Touch") {
             payDate = payCalendar.advance(expiryDate, payLag, Days, payConvention);
             barrierOptionWrapper = buildBarrierOptionWrapperInstr(expiryDate, payDate);
@@ -277,6 +292,22 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     instrument_ = barrierOptionWrapper;
 
     // maturity_ is set in buildBarrierOptionWrapperInstr()
+}
+
+void FxTouchOption::reset() {
+    Trade::reset();
+    maturityTriggerDate_ = QuantLib::Date();
+    maturityPayoffTiming_.clear();
+}
+
+std::string FxTouchOption::maturityMessage(const QuantLib::Date& asof) const {
+    if (maturityTriggerDate_ != QuantLib::Date()) {
+        std::string timing = maturityPayoffTiming_.empty() ? "touch/exercise" : maturityPayoffTiming_;
+        return "Trade is Matured. The barrier was touched on [" + ore::data::to_string(maturityTriggerDate_) +
+               "] and the payoff is at " + timing + ", which settles on [" + ore::data::to_string(maturity_) +
+               "], on or before the valuation date [" + ore::data::to_string(asof) + "].";
+    }
+    return Trade::maturityMessage(asof);
 }
 
 Real FxTouchOption::strike() const {

@@ -90,38 +90,16 @@ public:
     virtual QuantLib::Date applyFutureMonthOffset(const QuantLib::Date& contractDate, QuantLib::Integer futureMonthOffset) = 0;
 };
 
-inline QuantLib::Date
-commodityFutureExpiryFromContinuationIndex(const QuantLib::Date& asof, QuantLib::Natural continuationIndex,
-                                           const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
-                                           const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,
-                                           const QuantLib::Calendar& calendar, QuantLib::Natural rollDays,
-                                           bool optionExpiry) {
-    QL_REQUIRE(expCalc, "getFutureExpiry: need a future expiry calculator for continuation quotes.");
-    QuantLib::Date result = expCalc->nextExpiry(true, asof, 0, optionExpiry);
-    // Market quotes may be delivered with a given number of roll days.
-    if (rollDays > 0) {
-        QuantLib::Date roll = calendar.advance(result, -static_cast<QuantLib::Integer>(rollDays), QuantLib::Days);
-        // Take the next expiry if the roll days mean the roll date is before asof.
-        if (roll < asof) {
-            result = expCalc->nextExpiry(true, asof, 1, optionExpiry);
-            roll = calendar.advance(result, -static_cast<QuantLib::Integer>(rollDays), QuantLib::Days);
-            QL_REQUIRE(roll > asof, "getFutureExpiry: expected roll to be greater than asof.");
-        }
-    }
-    // The continuation index may be mapped to another one.
-    auto it = continuationMappings.find(continuationIndex);
-    QuantLib::Natural index = (it != continuationMappings.end()) ? it->second : continuationIndex;
+QuantLib::Date
+futureExpiryFromContinuationIndex(const QuantLib::Date& asof, QuantLib::Natural continuationIndex,
+                                  const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
+                                  const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,
+                                  const QuantLib::Calendar& calendar, QuantLib::Natural rollDays,
+                                  bool optionExpiry);
 
-    if (index > 1) {
-        result += 1 * QuantLib::Days;
-        result = expCalc->nextExpiry(true, result, index - 2, optionExpiry);
-    }
-    return result;
-}
-
-class CommodityFutureExpiryCalculator {
+class FutureContinuationIndexExpiryCalculator  {
 public:
-    CommodityFutureExpiryCalculator(
+    FutureContinuationIndexExpiryCalculator(
         const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
         const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings = {},
         const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappingsOption = {},
@@ -148,39 +126,6 @@ private:
     std::map<QuantLib::Natural, QuantLib::Natural> continuationMappingsOption_;
     mutable std::map<std::tuple<QuantLib::Date, QuantLib::Natural, bool>, QuantLib::Date> expiryCache_;
 };
-
-inline QuantLib::Date CommodityFutureExpiryCalculator::expiryFromContinuationIndex(const QuantLib::Date& asof,
-                                                                                   QuantLib::Natural continuationIndex,
-                                                                                   bool optionExpiry) {
-    auto key = std::make_tuple(asof, continuationIndex, optionExpiry);
-    auto it = expiryCache_.find(key);
-    if (it != expiryCache_.end())
-        return it->second;
-    QuantLib::Date result = commodityFutureExpiryFromContinuationIndex(
-        asof, continuationIndex, expCalc_, optionExpiry ? continuationMappingsOption_ : continuationMappings_,
-        calendar_, rollDays_, optionExpiry);
-    expiryCache_[key] = result;
-    return result;
-}
-
-inline std::vector<QuantLib::Period> CommodityFutureExpiryCalculator::tenorsFromContinuationIndices(
-    const QuantLib::Date& asof, const std::vector<QuantLib::Natural>& continuationIndices, bool optionExpiry) {
-    std::vector<QuantLib::Period> tenors;
-    tenors.reserve(continuationIndices.size());
-    for (auto continuationIndex : continuationIndices)
-        tenors.push_back(QuantLib::Period(expiryFromContinuationIndex(asof, continuationIndex, optionExpiry) - asof,
-                                          QuantLib::Days));
-    return tenors;
-}
-
-inline std::vector<QuantLib::Date> CommodityFutureExpiryCalculator::expiriesFromContinuationIndices(
-    const QuantLib::Date& asof, const std::vector<QuantLib::Natural>& continuationIndices, bool optionExpiry) {
-    std::vector<QuantLib::Date> expiries;
-    expiries.reserve(continuationIndices.size());
-    for (auto continuationIndex : continuationIndices)
-        expiries.push_back(expiryFromContinuationIndex(asof, continuationIndex, optionExpiry));
-    return expiries;
-}
 
 } // namespace QuantExt
 

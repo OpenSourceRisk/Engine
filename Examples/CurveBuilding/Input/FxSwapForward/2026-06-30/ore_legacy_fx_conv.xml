@@ -1,0 +1,26 @@
+<ORE>
+  <Setup>
+    <Parameter name="asofDate">2026-06-30</Parameter>
+    <Parameter name="inputPath">Input/FxSwapForward</Parameter>
+    <Parameter name="outputPath">Output/fx_swap_forward/2026-06-30_legacy</Parameter>
+    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="logMask">31</Parameter>
+    <Parameter name="marketDataFile">2026-06-30/marketdata.csv</Parameter>
+    <Parameter name="fixingDataFile">2026-06-30/fixings.csv</Parameter>
+    <Parameter name="baseCurrency">EUR</Parameter>
+    <Parameter name="discountingIndex">EUR-ESTER</Parameter>
+    <Parameter name="curveConfigFile">2026-06-30/curveconfig.xml</Parameter>
+    <Parameter name="conventionsFile">2026-06-30/conventions_legacy_fx_conv.xml</Parameter>
+    <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
+    <Parameter name="marketConfigFile">2026-06-30/todaysmarket.xml</Parameter>
+    <Parameter name="portfolioFile">2026-06-30/portfolio.xml</Parameter>
+  </Setup>
+  <Analytics>
+    <Analytic type="npv">
+      <Parameter name="active">Y</Parameter>
+    </Analytic>
+    <Analytic type="curves">
+      <Parameter name="active">Y</Parameter>
+    </Analytic>
+  </Analytics>
+</ORE>

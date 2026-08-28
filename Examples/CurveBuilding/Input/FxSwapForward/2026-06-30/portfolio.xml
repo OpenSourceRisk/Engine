@@ -1,0 +1,23 @@
+<Portfolio>
+  <Trade id="EUR_CAD_FX_FWD">
+    <TradeType>FxForward</TradeType>
+    <Envelope>
+      <CounterParty>CP</CounterParty>
+      <NettingSetId>NS</NettingSetId>
+      <AdditionalFields/>
+    </Envelope>
+    <FxForwardData>
+      <ValueDate>2026-08-04</ValueDate>
+      <BoughtCurrency>EUR</BoughtCurrency>
+      <BoughtAmount>1000000</BoughtAmount>
+      <SoldCurrency>CAD</SoldCurrency>
+      <SoldAmount>1621200</SoldAmount>
+      <Settlement>Cash</Settlement>
+      <SettlementData>
+        <Currency>CAD</Currency>
+        <FXIndex>FX-TAG-EUR-CAD</FXIndex>
+        <Date>2026-08-04</Date>
+      </SettlementData>
+    </FxForwardData>
+  </Trade>
+</Portfolio>

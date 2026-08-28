@@ -17,6 +17,7 @@
 */
 
 #include <orea/cube/inmemorycube.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/stresstest.hpp>
 #include <orea/engine/valuationcalculator.hpp>
@@ -25,6 +26,7 @@
 #include <orea/scenario/scenariowriter.hpp>
 
 #include <ored/utilities/log.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 #include <ql/utilities/null_deleter.hpp>
 #include <ql/errors.hpp>

@@ -31,6 +31,7 @@
 #include <ql/instruments/compositeinstrument.hpp>
 #include <ql/instruments/vanillaoption.hpp>
 #include <qle/indexes/fxindex.hpp>
+#include <qle/instruments/cashsettledeuropeanoption.hpp>
 
 using namespace QuantLib;
 
@@ -52,6 +53,18 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     QL_REQUIRE(option_.style() == "European", "Option Style unknown: " << option_.style());
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
     QL_REQUIRE(strike_ > 0.0 && strike_ != Null<Real>(), "Invalid strike " << strike_);
+    if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxDigitalBarrierOptionScriptedEngineBuilder>(
+            engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
 
     Currency boughtCcy = parseCurrency(foreignCurrency_);
     Currency soldCcy = parseCurrency(domesticCurrency_);
@@ -126,8 +139,11 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
         QuantLib::ext::make_shared<CashOrNothingPayoff>(type, strike, payoffAmount_);
 
     // QL does not have an FXDigitalBarrierOption, so we add a barrier option here and wrap
-    // it in a composite
-    QuantLib::ext::shared_ptr<Instrument> vanilla = QuantLib::ext::make_shared<VanillaOption>(payoff, exercise);
+    // it in a composite. If an 'in' barrier is triggered the trade becomes an FxDigitalOption, so the underlying
+    // digital leg is set up as a CashSettledEuropeanOption (paying at expiry) so that the FxDigitalOption engine,
+    // which requires a payment date in its arguments, can price it.
+    QuantLib::ext::shared_ptr<Instrument> vanilla = QuantLib::ext::make_shared<QuantExt::CashSettledEuropeanOption>(
+        type, strike, payoffAmount_, expiryDate, expiryDate, false, nullptr, false, Null<Real>());
     QuantLib::ext::shared_ptr<Instrument> barrier =
         QuantLib::ext::make_shared<BarrierOption>(barrierType, level, rebate, payoff, exercise);
 
@@ -163,8 +179,8 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     // if an 'in' option is triggered it becomes an FxDigitalOption, so we need an fxDigitalOption pricer
     builder = engineFactory->builder("FxDigitalOption");
     QL_REQUIRE(builder, "No builder found for FxDigitalOption");
-    QuantLib::ext::shared_ptr<FxDigitalOptionEngineBuilder> fxOptBuilder =
-        QuantLib::ext::dynamic_pointer_cast<FxDigitalOptionEngineBuilder>(builder);
+    QuantLib::ext::shared_ptr<FxDigitalOptionEngineBuilderBase> fxOptBuilder =
+        QuantLib::ext::dynamic_pointer_cast<FxDigitalOptionEngineBuilderBase>(builder);
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
 

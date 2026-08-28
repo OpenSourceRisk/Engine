@@ -30,14 +30,14 @@ using QuantLib::Period;
 namespace ore {
 namespace analytics {
 
-QuantLib::ext::shared_ptr<QuantExt::CommodityFutureExpiryCalculator>
+QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator>
 commodityFutureExpiryCalculatorFromConvention(const std::string& name) {
     auto [found, conv] =
-        InstrumentConventions::instance().conventions()->get(name, ore::data::Convention::Type::CommodityFuture);
-    QL_REQUIRE(found, "CommodityFutureExpiryCalculator: no convention found for commodity " << name);
+        ore::data::InstrumentConventions::instance().conventions()->get(name, ore::data::Convention::Type::CommodityFuture);
+    QL_REQUIRE(found, "commodityFutureExpiryCalculatorFromConvention: no convention found for commodity " << name);
     auto convention = QuantLib::ext::dynamic_pointer_cast<ore::data::CommodityFutureConvention>(conv);
     auto expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*convention);
-    return QuantLib::ext::make_shared<QuantExt::CommodityFutureExpiryCalculator>(
+    return QuantLib::ext::make_shared<QuantExt::FutureContinuationIndexExpiryCalculator>(
         expCalc, convention->futureContinuationMappings(), convention->optionContinuationMappings(),
         convention->calendar(), 0);
 }

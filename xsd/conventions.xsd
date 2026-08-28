@@ -1,5 +1,7 @@
 <xs:schema attributeFormDefault="unqualified" elementFormDefault="qualified" xmlns:xs="http://www.w3.org/2001/XMLSchema">
 
+  <xs:include schemaLocation="intradaypowerloaddata.xsd"/>
+
   <xs:element type="conventions" name="Conventions"/>
 
   <xs:complexType name="conventions">
@@ -29,6 +31,7 @@
       <xs:element type="fxOptionTimeWeighting" name="FxOptionTimeWeighting"/>
       <xs:element type="zeroInflationIndexType" name="ZeroInflationIndex"/>
       <xs:element type="bondYield" name="BondYield"/>
+      <xs:element type="intradayPowerLoad" name="IntradayPowerLoad"/>
     </xs:choice>
   </xs:complexType>
 
@@ -196,10 +199,32 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="fxSettlementRuleType">
+    <xs:all>
+      <xs:element type="currencyCode" name="Currency" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:nonNegativeInteger" name="Lag" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:string" name="Calendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="bool" name="DelaysIfIntervening" minOccurs="0" maxOccurs="1"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="fxSettlementDataType">
+    <xs:all>
+      <xs:element type="xs:string" name="SettlementCalendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="SettlementRules" minOccurs="1" maxOccurs="1">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="SettlementRule" type="fxSettlementRuleType" minOccurs="1" maxOccurs="2"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="fxType">
     <xs:all>
       <xs:element type="xs:string" name="Id" minOccurs="1" maxOccurs="1"/>
-      <xs:element type="xs:integer" name="SpotDays" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:integer" name="SpotDays" minOccurs="0" maxOccurs="1"/>
       <xs:element type="currencyCode" name="SourceCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="currencyCode" name="TargetCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="xs:decimal" name="PointsFactor" minOccurs="1" maxOccurs="1"/>
@@ -207,6 +232,7 @@
       <xs:element type="bool" name="SpotRelative" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="EOM" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="Convention" minOccurs="0"/>
+      <xs:element type="fxSettlementDataType" name="SettlementData" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 
@@ -330,6 +356,7 @@
       <xs:element type="xs:decimal" name="PointsFactor" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="AdvanceCalendar" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="SpotRelative" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:string" name="DeliveryLocation" minOccurs="0" maxOccurs="1"/>
       <xs:element type="businessDayConvention" name="BusinessDayConvention" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="Outright" minOccurs="0" maxOccurs="1"/>
     </xs:all>
@@ -483,6 +510,7 @@
       <xs:element type="offPeakPowerIndexDataType" name="OffPeakPowerIndexData" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="IndexName" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="SavingsTime" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:string" name="DeliveryLocation" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="BalanceOfTheMonth" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="BalanceOfTheMonthPricingCalendar" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="OptionUnderlyingFutureConvention" minOccurs="0" maxOccurs="1"/>

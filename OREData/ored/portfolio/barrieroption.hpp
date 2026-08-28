@@ -22,6 +22,7 @@
 #pragma once
 
 #include <ored/portfolio/optiondata.hpp>
+#include <qle/indexes/equityindex.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/fxderivative.hpp>
@@ -32,6 +33,8 @@
 
 namespace ore {
 namespace data {
+
+class DelegatingEngineBuilder;
 
 //! Serializable FX Barrier Option
 /*!

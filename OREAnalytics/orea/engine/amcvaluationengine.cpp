@@ -20,6 +20,7 @@
 
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/cube/inmemorycube.hpp>
+#include <orea/engine/cpuaffinity.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/pathdata.hpp>
 
@@ -37,10 +38,12 @@
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/methods/multipathvariategenerator.hpp>
 #include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/lgmvectorised.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
 
 #include <boost/timer/timer.hpp>
 
+#include <algorithm>
 #include <future>
 
 using namespace ore::data;
@@ -106,6 +109,14 @@ Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
               const Size timeIndex, const Real t, const Real T, const Size sample) {
     Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
     return model->discountBond(ccyIndex, t, T, state_curr);
+}
+
+void copyToRow(const RandomVariable& source, std::vector<double>& target) {
+    QL_REQUIRE(source.size() == target.size(), "copyToRow(): source and target size mismatch");
+    if (source.deterministic())
+        std::fill(target.begin(), target.end(), source[0]);
+    else
+        std::copy(source.data(), source.data() + source.size(), target.begin());
 }
 
 std::vector<QuantExt::RandomVariable>
@@ -252,7 +263,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& model,
                  const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                  const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGeneratorData>& sgd,
-                 const std::size_t nSamples, QuantLib::ext::shared_ptr<ore::analytics::AggregationScenarioData> asd,
+                 QuantLib::ext::shared_ptr<ore::analytics::AggregationScenarioData> asd,
                  const std::vector<string>& aggDataIndices, const std::vector<string>& aggDataCurrencies,
                  const Size aggDataNumberCreditStates, const PathData& pathData) {
 
@@ -263,10 +274,11 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
     std::vector<Size> asdCurrencyIndex; // FX Spots
     std::vector<string> asdCurrencyCode;
-    std::vector<QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>> asdIndexCurve; // Ibor Indices
-    std::vector<QuantLib::ext::shared_ptr<Index>> asdIndex;
+    std::vector<QuantLib::ext::shared_ptr<IborIndex>> asdIndex;
+    std::vector<LgmVectorised> asdIndexLgm;
     std::vector<Size> asdIndexIndex;
     std::vector<string> asdIndexName;
+    const LgmVectorised baseLgm(model->irlgm1f(0));
     LOG("Collect information for aggregation scenario data...");
     // fx spots
     for (auto const& c : aggDataCurrencies) {
@@ -286,9 +298,8 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
             ALOG("index \"" << i << "\" not found in market, skipping. (" << e.what() << ")");
         }
         Size ccyIndex = model->ccyIndex(tmp->currency());
-        asdIndexCurve.push_back(QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-            Handle<LGM>(model->lgm(ccyIndex)), tmp->forwardingTermStructure()));
-        asdIndex.push_back(tmp->clone(Handle<YieldTermStructure>(asdIndexCurve.back())));
+        asdIndex.push_back(tmp);
+        asdIndexLgm.emplace_back(model->irlgm1f(ccyIndex));
         asdIndexIndex.push_back(ccyIndex);
         asdIndexName.push_back(i);
     }
@@ -297,42 +308,44 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
     LOG("Write ASD...");
 
-    for (Size i = 0; i < nSamples; ++i) {
+    auto numeraireRawData = asd->rawData(AggregationScenarioDataType::Numeraire, "");
+    std::vector<std::vector<std::vector<double>>*> fxSpotRawData;
+    std::vector<std::vector<std::vector<double>>*> indexRawData;
+    std::vector<std::vector<std::vector<double>>*> creditStateRawData;
+    for (const auto& c : asdCurrencyCode)
+        fxSpotRawData.push_back(asd->rawData(AggregationScenarioDataType::FXSpot, c));
+    for (const auto& i : asdIndexName)
+        indexRawData.push_back(asd->rawData(AggregationScenarioDataType::IndexFixing, i));
+    for (Size j = 0; j < aggDataNumberCreditStates; ++j)
+        creditStateRawData.push_back(asd->rawData(AggregationScenarioDataType::CreditState, std::to_string(j)));
 
-        // write aggregation scenario data, TODO this seems relatively slow, can we speed it up using LgmVectorised
+    Size dateIndex = 0;
+    for (Size k = 1; k < sgd->getGrid()->timeGrid().size(); ++k) {
+        if (!sgd->getGrid()->isValuationDate()[k - 1])
+            continue;
 
-        Size dateIndex = 0;
-        for (Size k = 1; k < sgd->getGrid()->timeGrid().size(); ++k) {
-            // only write asd on valuation dates
-            if (!sgd->getGrid()->isValuationDate()[k - 1])
-                continue;
-            // set numeraire
-            asd->set(dateIndex, i, model->numeraire(0, sgd->getGrid()->timeGrid()[k], pathData.paths[k - 1][0][i]),
-                     AggregationScenarioDataType::Numeraire);
-            // set fx spots
-            for (Size j = 0; j < asdCurrencyIndex.size(); ++j) {
-                asd->set(dateIndex, i, fx(pathData.fxBuffer, asdCurrencyIndex[j], k, i),
-                         AggregationScenarioDataType::FXSpot, asdCurrencyCode[j]);
-            }
-            // set index fixings
-            Date d = sgd->getGrid()->dates()[k - 1];
-            for (Size j = 0; j < asdIndex.size(); ++j) {
-                asdIndexCurve[j]->move(d, state(pathData.irStateBuffer, asdIndexIndex[j], k, i));
-                auto index = asdIndex[j];
-                if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(asdIndex[j])) {
-                    // proxy fallback ibor index by its rfr index's fixing
-                    index = fb->rfrIndex();
-                }
-                asd->set(dateIndex, i, index->fixing(index->fixingCalendar().adjust(d)),
-                         AggregationScenarioDataType::IndexFixing, asdIndexName[j]);
-            }
-            // set credit states
-            for (Size j = 0; j < aggDataNumberCreditStates; ++j) {
-                asd->set(dateIndex, i, pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::CrState, j)][i],
-                         AggregationScenarioDataType::CreditState, std::to_string(j));
-            }
-            ++dateIndex;
+        const Time t = sgd->getGrid()->timeGrid()[k];
+        const Date d = sgd->getGrid()->dates()[k - 1];
+        copyToRow(baseLgm.numeraire(t, pathData.paths[k - 1][0]), (*numeraireRawData)[dateIndex]);
+
+        for (Size j = 0; j < asdCurrencyIndex.size(); ++j)
+            (*fxSpotRawData[j])[dateIndex] = pathData.fxBuffer[asdCurrencyIndex[j] - 1][k];
+
+        for (Size j = 0; j < asdIndex.size(); ++j) {
+            auto& target = (*indexRawData[j])[dateIndex];
+            auto index = asdIndex[j];
+            if (auto fb = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(index))
+                index = fb->rfrIndex();
+            const Date fixingDate = index->fixingCalendar().adjust(d);
+            const auto& x = pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::IR, asdIndexIndex[j])];
+            copyToRow(asdIndexLgm[j].fixing(index, fixingDate, t, x), target);
         }
+
+        for (Size j = 0; j < aggDataNumberCreditStates; ++j)
+            copyToRow(pathData.paths[k - 1][model->pIdx(CrossAssetModel::AssetType::CrState, j)],
+                      (*creditStateRawData[j])[dateIndex]);
+
+        ++dateIndex;
     }
 }
 
@@ -825,8 +838,8 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
     try {
         auto pathData =
             getPathData(model_, scenarioGeneratorData_, outputCube->samples(), amcPathDataInput_, amcPathDataOutput_);
-        populateAsd(model_, market_, scenarioGeneratorData_, outputCube->samples(), asd_, aggDataIndices_,
-                    aggDataCurrencies_, aggDataNumberCreditStates_, pathData);
+        populateAsd(model_, market_, scenarioGeneratorData_, asd_, aggDataIndices_, aggDataCurrencies_,
+                    aggDataNumberCreditStates_, pathData);
         // we can use the mt progress indicator here although we are running on a single thread
         runCoreEngine(
             portfolio, model_, market_, scenarioGeneratorData_, outputCube,
@@ -840,6 +853,9 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
 }
 
 void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio) {
+
+    boost::timer::cpu_timer timer;
+
     LOG("Starting multi-threaded AMCValuationEngine for "
         << portfolio->size() << " trades, " << nSamples_ << " samples and " << scenarioGeneratorData_->getGrid()->size()
         << " dates.");
@@ -848,6 +864,10 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
                                    "multi-threaded run, but engine was constructed for single-threaded runs");
 
     QL_REQUIRE(portfolio->size() > 0, "AMCValuationEngine::buildCube: empty portfolio");
+
+    // make sure curve configs are read-only to avoid data races
+
+    curveConfigs_->parseAll();
 
     // split portfolio into nThreads parts (just distribute the trades assuming all are approximately expensive)
 
@@ -954,8 +974,26 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
                 initMarket, simMarketParams_, configuration, *curveConfigs_, *todaysMarketParams_, continueOnError,
                 true, true, false, iborFallbackConfig_, false, offsetScenario_);
         }
+
+        // Need to copy crossAssetModelData_ and use a copy of the correlation quotes. If we don't do this, in 
+        // CrossAssetModelBuilder, for each correlation quote handle `cqh` we have marketObserver_->addObservable(cqh). 
+        // There is a separate marketObserver_ per thread but the `cqh` is the same quote handle in each of the 
+        // different threads. Problems can arise for example when the `cqh` attempts to unregisterObserver.
+        // In particular, we can have unregisterObserver called on the same `cqh` from different threads simultaneously
+        // and consequently an attempt is made to edit the `observers_` set from multiple threads which is undefined
+        // behaviour and can lead to a crash.
+        auto camdCopy = ext::make_shared<CrossAssetModelData>(*crossAssetModelData_);
+        map<CorrelationKey, Handle<Quote>> corrCopy;
+        for (const auto& [key, quoteHandle] : crossAssetModelData_->correlations()) {
+            QL_REQUIRE(!quoteHandle.empty(), "AMCValuationEngine::buildCube: empty correlation quote handle "
+                "for key (" << key.first << ", " << key.second << ")");
+            auto quoteCopy = ext::make_shared<SimpleQuote>(quoteHandle->value());
+            corrCopy.emplace(key, Handle<Quote>(quoteCopy));
+        }
+        camdCopy->setCorrelations(corrCopy);
+
         ore::data::CrossAssetModelBuilder modelBuilder(
-            market, crossAssetModelData_, configurationLgmCalibration_, configurationFxCalibration_,
+            market, camdCopy, configurationLgmCalibration_, configurationFxCalibration_,
             configurationEqCalibration_, configurationInfCalibration_, configurationCrCalibration_,
             configurationFinalModel_, false, continueOnCalibrationError_, std::string(), "xva/amc cam building", false,
             allowModelFallbacks_);
@@ -969,17 +1007,20 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
         auto [market0, model0] = marketModelBuilder(loader_);
         pathData = getPathData(model0, scenarioGeneratorData_, miniCubes_.front()->samples(), amcPathDataInput_,
                                amcPathDataOutput_);
-        populateAsd(model0, market0, scenarioGeneratorData_, miniCubes_.front()->samples(), asd_, aggDataIndices_,
-                    aggDataCurrencies_, aggDataNumberCreditStates_, pathData);
+        populateAsd(model0, market0, scenarioGeneratorData_, asd_, aggDataIndices_, aggDataCurrencies_,
+                    aggDataNumberCreditStates_, pathData);
     }
 
     // run amc simulation on multiple threads
-
+    std::vector<std::size_t> cpuIds = getCpuIds(eff_nThreads, "[AMC_MULTITHREADING]");
     for (Size i = 0; i < eff_nThreads; ++i) {
 
-        auto job = [this, obsMode, includeTodaysCashFlows, localIncRefDateEvents, &portfoliosAsString, &loaders,
-                    &simDates, &stickyCloseOutDates, &progressIndicator, &pathData,
+        auto job = [this, &cpuIds, obsMode, includeTodaysCashFlows, localIncRefDateEvents, &portfoliosAsString,
+                    &loaders, &simDates, &stickyCloseOutDates, &progressIndicator, &pathData,
                     &marketModelBuilder](int id) -> resultType {
+
+            setThreadCpuAffinity(id, cpuIds, "[AMC_MULTITHREADING]");
+
             // set thread local singletons
 
             QuantLib::Settings::instance().evaluationDate() = today_;
@@ -1013,7 +1054,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
 
                 portfolio->build(engineFactory, "amc-val-engine", true, useAtParCouponsTrades_);
 
-                // run core engine code (asd is written for thread id 0 only)
+                // run core engine code
 
                 runCoreEngine(portfolio, model, market, scenarioGeneratorData_, miniCubes_[id], progressIndicator,
                               pathData, amcIndividualTrainingInput_, amcIndividualTrainingOutput_);
@@ -1068,7 +1109,10 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
     // LOG("Stop thread pool");
     // threadPool.stop(true);
 
-    LOG("Finished multi-threaded AMCValuationEngine run.");
+    LOG("Finished multi-threaded AMCValuationEngine run, timings: "
+        << static_cast<double>(timer.elapsed().wall) / 1.0E9 << "s Wall, "
+        << static_cast<double>(timer.elapsed().user) / 1.0E9 << "s User, "
+        << static_cast<double>(timer.elapsed().system) / 1.0E9 << "s System.");
 }
 
 } // namespace analytics

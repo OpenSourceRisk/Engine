@@ -35,11 +35,12 @@ BlackVolatilitySurfaceAbsolute::BlackVolatilitySurfaceAbsolute(
     const Handle<YieldTermStructure>& domesticTS, const Handle<YieldTermStructure>& foreignTS,
     const DeltaVolQuote::DeltaType dt, const DeltaVolQuote::AtmType at, const Period& switchTenor,
     const DeltaVolQuote::DeltaType ltdt, const DeltaVolQuote::AtmType ltat, const SmileInterpolation smileInterpolation,
-    const bool flatExtrapolation)
+    const bool flatExtrapolation, ext::optional<FxSettlementConvention> fxSettlementConvention)
     : BlackVolatilityTermStructure(referenceDate, calendar, Following, dayCounter), dates_(dates), strikes_(strikes),
       strikeQuotes_(strikeQuotes), spot_(spot), spotDays_(spotDays), spotCalendar_(spotCalendar),
       domesticTS_(domesticTS), foreignTS_(foreignTS), dt_(dt), at_(at), switchTenor_(switchTenor), ltdt_(ltdt),
-      ltat_(ltat), smileInterpolation_(smileInterpolation), flatExtrapolation_(flatExtrapolation) {
+      ltat_(ltat), smileInterpolation_(smileInterpolation), flatExtrapolation_(flatExtrapolation),
+      fxSettlementConvention_(std::move(fxSettlementConvention)) {
 
     // checks
 
@@ -71,10 +72,14 @@ BlackVolatilitySurfaceAbsolute::BlackVolatilitySurfaceAbsolute(
     // calculate times associated to expiry dates
 
     expiryTimes_.clear();
+    expiryTimes_.reserve(dates_.size());
     settlementDates_.clear();
+    settlementDates_.reserve(dates_.size());
     for (auto const& d : dates_) {
         expiryTimes_.push_back(timeFromReference(d));
-        settlementDates_.push_back(spotCalendar_.advance(d, spotDays_ * Days));
+        Date settleDate = fxSettlementConvention_ ? spotDate(*fxSettlementConvention_, d)
+            : spotCalendar_.advance(d, spotDays_, Days);
+        settlementDates_.push_back(settleDate);
     }
 
     // generate interpolator

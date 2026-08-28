@@ -17,6 +17,8 @@
 */
 
 #include <orea/engine/parsensitivityutilities.hpp>
+#include <ql/math/solvers1d/brent.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/engine/parstressscenarioconverter.hpp>
 #include <orea/scenario/sensitivityscenariodata.hpp>
 #include <ored/utilities/to_string.hpp>

@@ -32,8 +32,7 @@ SwaptionSabrCube::SwaptionSabrCube(
     const QuantLib::ext::shared_ptr<SwapIndex>& shortSwapIndexBase,
     const QuantExt::SabrParametricVolatility::ModelVariant modelVariant,
     const QuantLib::ext::optional<QuantLib::VolatilityType> outputVolatilityType,
-    const std::map<std::pair<Period, Period>, std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
-        initialModelParameters,
+    const ModelParamData& initialModelParameters,
     const std::vector<Real>& outputShift, const std::vector<Real>& modelShift,
     const QuantLib::Size maxCalibrationAttempts, const QuantLib::Real exitEarlyErrorThreshold,
     const QuantLib::Real maxAcceptableError, bool stickySabr)

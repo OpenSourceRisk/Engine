@@ -34,6 +34,7 @@
 #include <ored/utilities/progressbar.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/osutils.hpp>
+#include <qle/models/modelbuilder.hpp>
 
 #include <ql/errors.hpp>
 
@@ -481,7 +482,7 @@ void ValuationEngine::populateCube(
         runCalculators(false, counterparties, cptyCalculators, outputCptyCube, d, cubeDateIndex, sample);
     }
 
-    timings.pricingTime += data::os::nanosecondsClock() - t6;
+    timings.pricingTime += data::os::nanosecondsClock() - t8;
 }
 
 } // namespace analytics

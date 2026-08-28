@@ -56,6 +56,7 @@ cashflows/iborfracoupon.cpp
 cashflows/indexedcoupon.cpp
 cashflows/interpolatediborcoupon.cpp
 cashflows/interpolatediborcouponpricer.cpp
+cashflows/intradaypowercashflow.cpp
 cashflows/jyyoyinflationcouponpricer.cpp
 cashflows/lognormalcmsspreadpricer.cpp
 cashflows/mcgaussianformulabasedcouponpricer.cpp
@@ -84,6 +85,7 @@ currencies/metals.cpp
 indexes/bondindex.cpp
 indexes/commoditybasisfutureindex.cpp
 indexes/commodityindex.cpp
+indexes/intradaypowerindex.cpp
 indexes/compoequityindex.cpp
 indexes/compositeindex.cpp
 indexes/dividendmanager.cpp
@@ -152,6 +154,7 @@ instruments/multiccycompositeinstrument.cpp
 instruments/multilegoption.cpp
 instruments/outperformanceoption.cpp
 instruments/pairwisevarianceswap.cpp
+instruments/partialbermudanreplication.cpp
 instruments/payment.cpp
 instruments/rebatedexercise.cpp
 instruments/riskparticipationagreement.cpp
@@ -256,6 +259,7 @@ models/normalsabrsmilesection.cpp
 models/parametrization.cpp
 models/piecewiseconstanthelper.cpp
 models/projectedcrossassetmodel.cpp
+models/qgmodel.cpp
 models/representativefxoption.cpp
 models/representativeswaption.cpp
 models/transitionmatrix.cpp
@@ -281,6 +285,7 @@ pricingengines/analyticjyyoycapfloorengine.cpp
 pricingengines/analyticlgmcdsoptionengine.cpp
 pricingengines/analyticlgmswaptionengine.cpp
 pricingengines/analyticoutperformanceoptionengine.cpp
+pricingengines/analyticqgswaptionengine.cpp
 pricingengines/analyticxassetlgmeqoptionengine.cpp
 pricingengines/baroneadesiwhaleyengine.cpp
 pricingengines/binomialconvertibleengine.cpp
@@ -320,6 +325,7 @@ pricingengines/discountingriskybondenginemultistate.cpp
 pricingengines/discountingswapenginedeltagamma.cpp
 pricingengines/discretizedconvertible.cpp
 pricingengines/fdblackscholesvanillaengine.cpp
+pricingengines/fxdigitalcallspreadengine.cpp
 pricingengines/fdcallablebondevents.cpp
 pricingengines/fdconvertiblebondevents.cpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.cpp
@@ -363,6 +369,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
 processes/quantohestonprocess.cpp
@@ -421,6 +428,9 @@ termstructures/fxvoltimeweighting.cpp
 termstructures/generatordefaulttermstructure.cpp
 termstructures/hazardspreadeddefaulttermstructure.cpp
 termstructures/iborfallbackcurve.cpp
+termstructures/intradaypowerloadtermstructure.cpp
+termstructures/intradaypowerpricetermstructure.cpp
+termstructures/intradayshapetermstructure.cpp
 termstructures/immfraratehelper.cpp
 termstructures/indexcdsvolstripper.cpp
 termstructures/inflation/constantcpivolatility.cpp
@@ -455,8 +465,8 @@ termstructures/spreadedsmilesection2.cpp
 termstructures/spreadedsurvivalprobabilitytermstructure.cpp
 termstructures/spreadedswaptionvolatility.cpp
 termstructures/spreadedyoyvolsurface.cpp
-termstructures/strippedoptionlet.cpp
 termstructures/strippedoptionletadapter2.cpp
+termstructures/strippedoptionletbasebumped.cpp
 termstructures/strippedyoyinflationoptionletvol.cpp
 termstructures/subperiodsswaphelper.cpp
 termstructures/svimodeltraits.cpp
@@ -470,6 +480,8 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/futureexpirycalculator.cpp
+time/fxdategeneration.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp
 utilities/barrier.cpp
@@ -480,6 +492,7 @@ utilities/creditcurves.cpp
 utilities/creditindexconstituentcurvecalibration.cpp
 utilities/fairrate.cpp
 utilities/inflation.cpp
+utilities/intradaypower.cpp
 utilities/ratehelpers.cpp
 utilities/time.cpp)
 
@@ -547,6 +560,7 @@ cashflows/iborfracoupon.hpp
 cashflows/indexedcoupon.hpp
 cashflows/interpolatediborcoupon.hpp
 cashflows/interpolatediborcouponpricer.hpp
+cashflows/intradaypowercashflow.hpp
 cashflows/jyyoyinflationcouponpricer.hpp
 cashflows/lognormalcmsspreadpricer.hpp
 cashflows/mcgaussianformulabasedcouponpricer.hpp
@@ -574,7 +588,6 @@ currencies/configurablecurrency.hpp
 currencies/currencycomparator.hpp
 currencies/europe.hpp
 currencies/metals.hpp
-gitversion.hpp
 indexes/behicp.hpp
 indexes/bmaindexwrapper.hpp
 indexes/bondindex.hpp
@@ -707,9 +720,11 @@ instruments/multilegoption.hpp
 instruments/nullinstrument.hpp
 instruments/outperformanceoption.hpp
 instruments/pairwisevarianceswap.hpp
+instruments/partialbermudanreplication.hpp
 instruments/pathlevelresult.hpp
 instruments/payment.hpp
 instruments/rebatedexercise.hpp
+instruments/replicationhelpers.hpp
 instruments/riskparticipationagreement.hpp
 instruments/riskparticipationagreement_tlock.hpp
 instruments/subperiodsswap.hpp
@@ -869,6 +884,11 @@ models/piecewiseconstanthelper.hpp
 models/poollossmodel.hpp
 models/projectedcrossassetmodel.hpp
 models/pseudoparameter.hpp
+models/qgconstantparametrization.hpp
+models/qgmodel.hpp
+models/qgparametrization.hpp
+models/qgpiecewiseparametrization.hpp
+models/qgpiecewisestatisticalparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp
@@ -895,6 +915,7 @@ pricingengines/analyticjyyoycapfloorengine.hpp
 pricingengines/analyticlgmcdsoptionengine.hpp
 pricingengines/analyticlgmswaptionengine.hpp
 pricingengines/analyticoutperformanceoptionengine.hpp
+pricingengines/analyticqgswaptionengine.hpp
 pricingengines/analyticxassetlgmeqoptionengine.hpp
 pricingengines/baroneadesiwhaleyengine.hpp
 pricingengines/binomialconvertibleengine.hpp
@@ -965,6 +986,7 @@ pricingengines/numericalintegrationindexcdsoptionengine.hpp
 pricingengines/numericlgmbgsflexiswapengine.hpp
 pricingengines/numericlgmcallablebondengine.hpp
 pricingengines/numericlgmflexiswapengine.hpp
+pricingengines/fxdigitalcallspreadengine.hpp
 pricingengines/numericlgmmultilegoptionengine.hpp
 pricingengines/pairwisevarianceswapengine.hpp
 pricingengines/paymentdiscountingengine.hpp
@@ -979,6 +1001,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
 processes/quantohestonprocess.hpp
@@ -986,6 +1009,7 @@ python_integration/pythonfunctions.hpp
 quotes/basecorrelationquote.hpp
 quotes/bondfuturequote.hpp
 quotes/compositevectorquote.hpp
+quotes/derivedquote.hpp
 quotes/exceptionquote.hpp
 quotes/logquote.hpp
 termstructures/adjusteddefaultcurve.hpp
@@ -1074,6 +1098,9 @@ termstructures/interpolateddiscountcurve.hpp
 termstructures/interpolateddiscountcurve2.hpp
 termstructures/interpolatedhazardratecurve.hpp
 termstructures/interpolatedyoycapfloortermpricesurface.hpp
+termstructures/intradayshapetermstructure.hpp
+termstructures/intradaypowerloadtermstructure.hpp
+termstructures/intradaypowerpricetermstructure.hpp
 termstructures/iterativebootstrap.hpp
 termstructures/kinterpolatedyoyoptionletvolatilitysurface.hpp
 termstructures/multisectiondefaultcurve.hpp
@@ -1116,9 +1143,9 @@ termstructures/spreadedsurvivalprobabilitytermstructure.hpp
 termstructures/spreadedswaptionvolatility.hpp
 termstructures/spreadedyoyvolsurface.hpp
 termstructures/strippedcpivolatilitystructure.hpp
-termstructures/strippedoptionlet.hpp
 termstructures/strippedoptionletadapter.hpp
 termstructures/strippedoptionletadapter2.hpp
+termstructures/strippedoptionletbasebumped.hpp
 termstructures/strippedyoyinflationoptionletvol.hpp
 termstructures/subperiodsswaphelper.hpp
 termstructures/survivalprobabilitycurve.hpp
@@ -1141,6 +1168,7 @@ termstructures/yoypricesurfacefromvols.hpp
 termstructures/zeroinflationcurveobservermoving.hpp
 time/dateutilities.hpp
 time/futureexpirycalculator.hpp
+time/fxdategeneration.hpp
 time/monthcounter.hpp
 time/yearcounter.hpp
 utilities/barrier.hpp
@@ -1152,6 +1180,7 @@ utilities/creditindexconstituentcurvecalibration.hpp
 utilities/fairrate.hpp
 utilities/inflation.hpp
 utilities/interpolation.hpp
+utilities/intradaypower.hpp
 utilities/localiborcouponsettings.hpp
 utilities/mcstats.hpp
 utilities/ratehelpers.hpp
@@ -1163,24 +1192,41 @@ utilities/solvers.hpp
 utilities/time.hpp
 version.hpp)
 
-writeAll("qle" "${CMAKE_CURRENT_LIST_DIR}/quantext.hpp" "auto_link.hpp" "${QuantExt_HDR}")
-add_library(${QLE_LIB_NAME} ${QuantExt_SRC} ${QuantExt_HDR} "quantext.hpp")
+# Put the generated git version header in the build directory so as not to pollute the source tree.
+set(GIT_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/gitversion.hpp")
+
+# Add the generated git version header to the list of headers written in quantext.hpp.
+set(QuantExt_PUBLIC_HDR ${QuantExt_HDR})
+list(APPEND QuantExt_PUBLIC_HDR "gitversion.hpp")
+writeAll("qle" "${CMAKE_CURRENT_LIST_DIR}/quantext.hpp" "auto_link.hpp" "${QuantExt_PUBLIC_HDR}")
+
+# Create the QuantExt library target.
+add_library(${QLE_LIB_NAME} ${QuantExt_SRC} ${QuantExt_HDR} "${GIT_VERSION_HEADER}" "quantext.hpp")
+
 # This adds Ore::QuantExt as an alias for the target QuantExt. So Ore::QuantExt can be used in the mono-repo build
 # (locally) and in the split build during CI i.e. build ORE, import ORE CMake targets, build OREPlus.
 add_library(${ORE_PACKAGE_NAME}::${QLE_LIB_NAME} ALIAS ${QLE_LIB_NAME})
 
-add_custom_target(gitVersionGeneration ALL
-    COMMAND ${CMAKE_COMMAND}
-            -D IN_FILE=${CMAKE_CURRENT_LIST_DIR}/gitversion.hpp.in
-            -D OUT_FILE=${CMAKE_CURRENT_LIST_DIR}/gitversion.hpp
-            -D GIT_HASH=${GIT_HASH}
-            -P "${PROJECT_SOURCE_DIR}/cmake/generateGitVersion.cmake"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+# Always generate the git version header, even if it is up to date, to ensure that the git hash is always correct.
+add_custom_target(gitVersionGeneration
+    COMMAND
+        "${CMAKE_COMMAND}"
+        "-DIN_FILE=${CMAKE_CURRENT_LIST_DIR}/gitversion.hpp.in"
+        "-DOUT_FILE=${GIT_VERSION_HEADER}"
+        "-DGIT_HASH=${GIT_HASH}"
+        -P "${PROJECT_SOURCE_DIR}/cmake/generateGitVersion.cmake"
+    BYPRODUCTS
+        "${GIT_VERSION_HEADER}"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    VERBATIM
 )
+
+# Ensure that the git version header is generated before building the QuantExt library.
 add_dependencies(${QLE_LIB_NAME} gitVersionGeneration)
 
 target_include_directories(${QLE_LIB_NAME} PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/..>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
@@ -1266,4 +1312,10 @@ install(
     DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h"
+)
+
+# Install the generated header stored in the build tree.
+install(
+    FILES "${GIT_VERSION_HEADER}"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/qle"
 )

@@ -65,7 +65,11 @@ public:
                           EndCriteria endCriteria = EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8),
                           Constraint constraint = Constraint(),
                           BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
-                          bool driftFreeState = false)
+                          bool driftFreeState = false,
+                          bool periodicExtrapolation = false,
+                          Size periodPillars = 0,
+                          Real periodLength = 1.0,
+                          std::vector<Real> periodicInitialValues = std::vector<Real>())
         : name_(name), ccy_(currency), calibrationType_(calibrationType),
           optionExpiries_(optionExpiries), optionStrikes_(optionStrikes),
           driftFreeState_(driftFreeState), optimizationMethod_(optimizationMethod),

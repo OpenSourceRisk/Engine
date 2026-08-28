@@ -73,6 +73,7 @@ index.cpp
 inflationcurve.cpp
 inflationvol.cpp
 interpolatedyoycapfloortermpricesurface.cpp
+intradaypowercurves.cpp
 lgmbgsflexiswapengine.cpp
 lgmflexiswapengine.cpp
 lgmpricing.cpp
@@ -84,12 +85,14 @@ normalfreeboundarysabr.cpp
 onindexcouponutils.cpp
 optionletstripper.cpp
 overnightindexedcoupon.cpp
+partialbermudanreplication.cpp
 payment.cpp
 piecewiseatmoptionletcurve.cpp
 piecewiseoptionletcurve.cpp
 piecewiseoptionletstripper.cpp
 pricecurve.cpp
 pricetermstructureadapter.cpp
+qgmodel.cpp
 qle_calendars.cpp
 quadraticinterpolation.cpp
 quantohestonprocess.cpp

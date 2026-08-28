@@ -17,13 +17,15 @@
 */
 
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/osutils.hpp>
+#include <ored/utilities/parsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>
@@ -329,10 +331,12 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // cache curves
 
-    // we need a copy of the ir models to enable the cache for the purpose of this path generator
+    /* we need a copy of the ir models to enable the cache for the purpose of this path generator
+       (if a cache applies to the model) */
     std::vector<Handle<IrModel>> irModel(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
-        irModel[j] = Handle<IrModel>(model_->irModel(j)->clone());
+        irModel[j] =
+            Handle<IrModel>(model_->irModel(j)->supportsCache() ? model_->irModel(j)->clone() : model_->irModel(j));
     }
 
     std::vector<Size> curvesCacheLoopSize(n_ccy_, 0);

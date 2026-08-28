@@ -25,10 +25,11 @@ namespace QuantExt {
 DiscountingCommodityCurrencySwapEngine::DiscountingCommodityCurrencySwapEngine(
     const std::vector<Handle<YieldTermStructure>>& discountCurves, const std::vector<Handle<Quote>>& fxQuotes,
     const std::vector<Currency>& currencies, const Currency& npvCurrency, const Currency& notionalCurrency,
-    const std::map<std::string, Handle<Quote>>& notionalFxQuotes, QuantLib::ext::optional<bool> includeSettlementDateFlows,
-    Date settlementDate, Date npvDate, const std::vector<Date>& spotFXSettleDateVec)
+    const std::map<std::string, Handle<Quote>>& notionalFxQuotes,
+    QuantLib::ext::optional<bool> includeSettlementDateFlows, Date settlementDate, Date npvDate,
+    const std::vector<Date>& spotFXSettleDateVec)
     : DiscountingCurrencySwapEngine(discountCurves, fxQuotes, currencies, npvCurrency, includeSettlementDateFlows,
-                                    settlementDate, npvDate, spotFXSettleDateVec),
+                                    settlementDate, npvDate, {}, spotFXSettleDateVec),
       notionalCurrency_(notionalCurrency), notionalFxQuotes_(notionalFxQuotes) {
     for (const auto& ccy : currencies)
         QL_REQUIRE(notionalFxQuotes_.find(ccy.code()) != notionalFxQuotes_.end(),

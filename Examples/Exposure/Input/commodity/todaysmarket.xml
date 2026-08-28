@@ -58,4 +58,3 @@
 		<CommodityVolatility name="NYMEX:NG">CommodityVolatility/USD/NYMEX:NG</CommodityVolatility>
 	</CommodityVolatilities>
 </TodaysMarket>
-

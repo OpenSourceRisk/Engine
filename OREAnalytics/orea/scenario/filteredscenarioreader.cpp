@@ -225,10 +225,11 @@ void TenorFilteredScenarioReader::buildAllowedKeys() {
     // CommodityCurve
     allow1D(KT::CommodityCurve, simParams_->commodityNames(), [&](const std::string& n) {
         auto commodityPillars = simParams_->commodityCurveTenors(n);
-        if(auto periods = std::get_if<std::vector<Period>>(&commodityPillars)) {
+        if (auto periods = std::get_if<std::vector<Period>>(&commodityPillars)) {
             return *periods;
         } else {
-            QL_FAIL("TenorFilteredScenarioReader: commodity curve " << n << " has continuation values, that is not supported for tenor filtering");
+            QL_FAIL("TenorFilteredScenarioReader: commodity curve "
+                    << n << " has continuation values, that is not supported for tenor filtering");
         }
     });
 

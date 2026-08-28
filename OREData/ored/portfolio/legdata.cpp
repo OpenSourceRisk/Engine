@@ -162,6 +162,16 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
         outPmtCal, outPmtConv, outPmtLag, outPmtDates, pmtLagDaysUnused, false);
 }
 
+Period getRateComputationPeriod(const ScheduleData& sd) {
+    // Try to get the rate computation period based on the schedule tenor
+    if (!sd.rules().empty() && !sd.rules().front().tenor().empty())
+        return parsePeriod(sd.rules().front().tenor());
+    else if (!sd.dates().empty() && !sd.dates().front().tenor().empty())
+        return parsePeriod(sd.dates().front().tenor());
+    else
+        return 0 * Days;
+}
+
 } // namespace
 
 bool lessThan(const string& s1, const string& s2) { return s1 < s2; }
@@ -182,6 +192,7 @@ const boost::bimap<string, LegType> legTypeMap =
     ("CPI", LegType::CPI)
     ("ZeroCouponFixed", LegType::ZeroCouponFixed)
     ("FormulaBased", LegType::FormulaBased)
+    ("IntradayPowerFloating", LegType::IntradayPowerFloating)
     ("CommodityFloating", LegType::CommodityFloating)
     ("CommodityFixed", LegType::CommodityFixed)
     ("EquityMargin", LegType::EquityMargin)
@@ -342,6 +353,10 @@ void FloatingLegData::fromXML(XMLNode* node) {
     if (XMLNode* obsShiftNode = XMLUtils::getChildNode(node, "ObservationShift"))
         observationShift_ = parseBool(XMLUtils::getNodeValue(obsShiftNode));
     roundingPrecision_ = XMLUtils::getChildValue(node, "RoundingPrecision", false);
+
+    if (auto tmp = XMLUtils::getChildNode(node, "RateComputationSchedule")) {
+        rateComputationSchedule_.fromXML(tmp);
+    }
 }
 
 XMLNode* FloatingLegData::toXML(XMLDocument& doc) const {
@@ -408,6 +423,13 @@ XMLNode* FloatingLegData::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ObservationShift", *observationShift_);
     if (!roundingPrecision_.empty())
         XMLUtils::addChild(doc, node, "RoundingPrecision", roundingPrecision_);
+
+    if (rateComputationSchedule_.hasData()) {
+        auto tmp = rateComputationSchedule_.toXML(doc);
+        XMLUtils::setNodeName(doc, tmp, "RateComputationSchedule");
+        XMLUtils::appendNode(node, tmp);
+    }
+
     return node;
 }
 
@@ -617,6 +639,19 @@ void CMSLegData::fromXML(XMLNode* node) {
         nakedOption_ = false;
 }
 
+CMBLegData::CMBLegData(const string& genericBond, bool hasCreditRisk, Size fixingDays, bool isInArrears,
+                       const vector<double>& spreads, const vector<string>& spreadDates, const vector<double>& caps,
+                       const vector<string>& capDates, const vector<double>& floors, const vector<string>& floorDates,
+                       const vector<double>& gearings, const vector<string>& gearingDates, bool nakedOption)
+    : LegAdditionalData(LegType::CMB), genericBond_(genericBond), hasCreditRisk_(hasCreditRisk),
+      fixingDays_(fixingDays), isInArrears_(isInArrears), spreads_(spreads), spreadDates_(spreadDates), caps_(caps),
+      capDates_(capDates), floors_(floors), floorDates_(floorDates), gearings_(gearings), gearingDates_(gearingDates),
+      nakedOption_(nakedOption) {
+    if (!genericBond_.empty())
+        indices_.insert("BOND-" + getSecurityFamilyAndSuffix(genericBond_).first);
+}
+
+
 XMLNode* CMBLegData::toXML(XMLDocument& doc) const {
     XMLNode* node = doc.allocNode(legNodeName());
     XMLUtils::addChild(doc, node, "Index", genericBond_);
@@ -635,7 +670,8 @@ XMLNode* CMBLegData::toXML(XMLDocument& doc) const {
 void CMBLegData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, legNodeName());
     genericBond_ = XMLUtils::getChildValue(node, "Index", true);
-    //indices_.insert(swapIndex_);
+    if (!genericBond_.empty())
+        indices_.insert("BOND-" + getSecurityFamilyAndSuffix(genericBond_).first);
     // These are all optional
     spreads_ = XMLUtils::getChildrenValuesWithAttributes<Real>(node, "Spreads", "Spread", "startDate", spreadDates_,
                                                                &parseReal);
@@ -1012,6 +1048,12 @@ void LegData::fromXML(XMLNode* node) {
             amortizationData_.push_back(AmortizationData());
             amortizationData_.back().fromXML(a);
         }
+        std::sort(amortizationData_.begin(), amortizationData_.end(),
+                  [](const AmortizationData& a, const AmortizationData& b) {
+                      const string& aStartDateStr = a.startDate();
+                      const string& bStartDateStr = b.startDate();
+                      return parseDate(aStartDateStr) < parseDate(bStartDateStr);
+                  });
     }
 
     if (auto tmp = XMLUtils::getChildNode(node, "ScheduleData"))
@@ -1345,7 +1387,7 @@ Leg makeZCFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplace
 void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, const std::string& longIndexStr,
                             const std::string& roundingTypeStr, const std::string& roundingPrecisionStr,
                             const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                            const bool useOriginalIndexCurve, const Size accrualDays) {
+                            const bool useOriginalIndexCurve, const Size accrualDays, const Size fixingDays) {
     if (shortIndexStr.empty() && longIndexStr.empty()) {
         return;
     }
@@ -1367,6 +1409,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
         iborCpn = QuantLib::ext::dynamic_pointer_cast<IborCoupon>(*c);
     }
     QL_REQUIRE(iborCpn, "applyStubInterpolation(): unable to unpack coupon to ibor coupon");
+    Size fDays = fixingDays == Null<Size>() ? iborCpn->fixingDays() : fixingDays;
     // ... replace it with an interpolated Ibor Coupon ...
     QuantLib::ext::shared_ptr<IborIndex> idx1, idx2;
     if (!shortIndexStr.empty())
@@ -1383,7 +1426,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
         // actually no interpolation, only one index is given effectively, so we can use an Ibor Coupon
         tmp = QuantLib::ext::make_shared<IborCoupon>(
             iborCpn->date(), iborCpn->nominal(), iborCpn->accrualStartDate(), iborCpn->accrualEndDate(),
-            iborCpn->fixingDays(),
+            fDays,
             useOriginalIndexCurve ? idx1->clone(iborCpn->iborIndex()->forwardingTermStructure()) : idx1,
             iborCpn->gearing(), iborCpn->spread(), iborCpn->referencePeriodStart(), iborCpn->referencePeriodEnd(),
             iborCpn->dayCounter(), iborCpn->isInArrears(), iborCpn->exCouponDate());
@@ -1401,7 +1444,7 @@ void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, c
             useOriginalIndexCurve ? iborCpn->iborIndex()->forwardingTermStructure() : Handle<YieldTermStructure>());
         tmp = QuantLib::ext::make_shared<InterpolatedIborCoupon>(
             iborCpn->date(), iborCpn->nominal(), iborCpn->accrualStartDate(), iborCpn->accrualEndDate(),
-            iborCpn->fixingDays(), interpolatedIndex, iborCpn->gearing(), iborCpn->spread(),
+            fDays, interpolatedIndex, iborCpn->gearing(), iborCpn->spread(),
             iborCpn->referencePeriodStart(), iborCpn->referencePeriodEnd(), iborCpn->dayCounter(),
             iborCpn->isInArrears(), iborCpn->exCouponDate(), iborCpn->iborIndex());
         DLOG("created InterpolatedIborIndex for accrual period "
@@ -1561,7 +1604,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
             // front / back stub interpolation
             applyStubInterpolation(leg.begin(), floatData->frontStubShortIndex(), floatData->frontStubLongIndex(),
                                    floatData->frontStubRoundingType(), floatData->frontStubRoundingPrecision(), engineFactory,
-                                   floatData->stubUseOriginalCurve());
+                                   floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
             if (leg.size() == 1
                 && !floatData->frontStubShortIndex().empty() && !floatData->frontStubLongIndex().empty()
                 && !floatData->backStubShortIndex().empty() && !floatData->backStubLongIndex().empty()) {
@@ -1570,7 +1613,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
             } else {
                 applyStubInterpolation(leg.end() - 1, floatData->backStubShortIndex(), floatData->backStubLongIndex(),
                                        floatData->backStubRoundingType(), floatData->backStubRoundingPrecision(), engineFactory,
-                                       floatData->stubUseOriginalCurve());
+                                       floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
             }
             return leg;
         }
@@ -1679,7 +1722,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
     // front / back stub interpolation
     applyStubInterpolation(tmpLeg.begin(), floatData->frontStubShortIndex(), floatData->frontStubLongIndex(),
                            floatData->frontStubRoundingType(), floatData->frontStubRoundingPrecision(), engineFactory,
-                           floatData->stubUseOriginalCurve());
+                           floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
     if (tmpLeg.size() == 1
         && !floatData->frontStubShortIndex().empty() && !floatData->frontStubLongIndex().empty()
         && !floatData->backStubShortIndex().empty() && !floatData->backStubLongIndex().empty()) {
@@ -1688,7 +1731,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
     } else {
         applyStubInterpolation(tmpLeg.end() - 1, floatData->backStubShortIndex(), floatData->backStubLongIndex(),
                                floatData->backStubRoundingType(), floatData->backStubRoundingPrecision(), engineFactory,
-                               floatData->stubUseOriginalCurve());
+                               floatData->stubUseOriginalCurve(), Null<Size>(), fixingDays);
     }
 
     // return the leg
@@ -1703,13 +1746,12 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
     QuantLib::ext::shared_ptr<FloatingLegData> floatData = QuantLib::ext::dynamic_pointer_cast<FloatingLegData>(data.concreteLegData());
     QL_REQUIRE(floatData, "Wrong LegType, expected Floating, got " << data.legType());
 
-    auto tmp = data.schedule();
-
     /* For schedules with 1D tenor, this ensures that the index calendar supersedes the calendar provided
      in the trade XML and using "following" rolling conventions to avoid differing calendars and subsequent
      "degenerate schedule" errors in the building of the overnight coupon value date schedules.
      Generally, "1D" is an unusual tenor to use (and often just an error in the input data), but we want to
      make sure that this edge case works technically. */
+    ScheduleData tmp = data.schedule();
     for (auto& r : tmp.modifyRules()) {
         if (r.tenor() == "1D") {
             r.modifyCalendar() = to_string(index->fixingCalendar());
@@ -1720,11 +1762,13 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
 
     Schedule paymentSchedule;
     Schedule schedule;
+    Schedule rateComputationSchedule;
     ScheduleBuilder scheduleBuilder;
     scheduleBuilder.add(schedule, tmp);
     scheduleBuilder.add(paymentSchedule, data.paymentSchedule());
+    scheduleBuilder.add(rateComputationSchedule, floatData->rateComputationSchedule());
     scheduleBuilder.makeSchedules(openEndDateReplacement);
-    
+
     auto n = schedule.size();
     QL_REQUIRE(n >= 2, "Floating (OIS) leg must have 2 or more dates, found " << n << ".");
     DayCounter dc = parseDayCounter(data.dayCounter());
@@ -1742,13 +1786,6 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
     populatePaymentData(data, schedule, paymentSchedule, openEndDateReplacement,
         paymentCalendar, paymentConvention, paymentLag, paymentDates, paymentLagDays);
 
-    // try to set the rate computation period based on the schedule tenor
-    Period rateComputationPeriod = 0 * Days;
-    if (!tmp.rules().empty() && !tmp.rules().front().tenor().empty())
-        rateComputationPeriod = parsePeriod(tmp.rules().front().tenor());
-    else if (!tmp.dates().empty() && !tmp.dates().front().tenor().empty())
-        rateComputationPeriod = parsePeriod(tmp.dates().front().tenor());
-
     vector<double> notionals = buildScheduledVectorNormalised(data.notionals(), data.notionalDates(), schedule, 0.0);
     vector<double> spreads =
         buildScheduledVectorNormalised(floatData->spreads(), floatData->spreadDates(), schedule, 0.0);
@@ -1762,6 +1799,11 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
 
     applyAmortization(notionals, data, schedule, false);
 
+    if (!rateComputationSchedule.empty() && floatData->lastRecentPeriod()) {
+        WLOG("makeOISLeg: a non-empty rate computation schedule and a last recent period has been provided."
+            " The rate computation schedule will be used and last recent period will be ignored.");
+    }
+
     if (floatData->isAveraged()) {
 
         QuantLib::ext::shared_ptr<QuantExt::AverageONIndexedCouponPricer> couponPricer =
@@ -1773,7 +1815,7 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 engineFactory->builder("CapFlooredAverageONIndexedCouponLeg"));
             QL_REQUIRE(builder, "No builder found for CapFlooredAverageONIndexedCouponLeg");
             cfCouponPricer = QuantLib::ext::dynamic_pointer_cast<CapFlooredAverageONIndexedCouponPricer>(
-                builder->engine(IndexNameTranslator::instance().oreName(index->name()), rateComputationPeriod));
+                builder->engine(IndexNameTranslator::instance().oreName(index->name()), getRateComputationPeriod(tmp)));
             QL_REQUIRE(cfCouponPricer, "internal error, could not cast to CapFlooredAverageONIndexedCouponPricer");
             if (productModelEngines)
                 productModelEngines->insert(
@@ -1810,7 +1852,8 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 .withTelescopicValueDates(floatData->telescopicValueDates())
                 .withPaymentDates(paymentDates)
                 .withObservationShift(floatData->observationShift() ? *floatData->observationShift() : true)
-                .withRounding(rounding);
+                .withRounding(rounding)
+                .withRateComputationSchedule(rateComputationSchedule);
         return leg;
 
     } else {
@@ -1824,7 +1867,7 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                 engineFactory->builder("CapFlooredOvernightIndexedCouponLeg"));
             QL_REQUIRE(builder, "No builder found for CapFlooredOvernightIndexedCouponLeg");
             cfCouponPricer = QuantLib::ext::dynamic_pointer_cast<QuantExt::CappedFlooredOvernightIndexedCouponPricer>(
-                builder->engine(IndexNameTranslator::instance().oreName(index->name()), rateComputationPeriod));
+                builder->engine(IndexNameTranslator::instance().oreName(index->name()), getRateComputationPeriod(tmp)));
             QL_REQUIRE(cfCouponPricer, "internal error, could not cast to CapFlooredAverageONIndexedCouponPricer");
             if (productModelEngines)
                 productModelEngines->insert(
@@ -1860,7 +1903,8 @@ Leg makeOISLeg(const LegData& data, const QuantLib::ext::shared_ptr<OvernightInd
                       .withTelescopicValueDates(floatData->telescopicValueDates())
                       .withPaymentDates(paymentDates)
                       .withObservationShift(floatData->observationShift() ? *floatData->observationShift() : true)
-                      .withRounding(rounding);
+                      .withRounding(rounding)
+                      .withRateComputationSchedule(rateComputationSchedule);
 
         // If the overnight index is BRL CDI, we need a special coupon pricer
         QuantLib::ext::shared_ptr<BRLCdi> brlCdiIndex = QuantLib::ext::dynamic_pointer_cast<BRLCdi>(index);
@@ -2622,14 +2666,7 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
     std::string bondIndexName = cmbData->genericBond();
     // Expected bondIndexName structure with at least two tokens, separated by "-", of the form FAMILY-TERM or
     // FAMILY-MUN, for example: US-CMT-5Y, US-TIPS-10Y, UK-GILT-5Y, DE-BUND-10Y
-    std::vector<string> tokens;
-    split(tokens, bondIndexName, boost::is_any_of("-"));
-    QL_REQUIRE(tokens.size() >= 2,
-               "Generic Bond Index with at least two tokens separated by - expected, found " << bondIndexName);
-    std::string securityFamily = tokens[0];
-    for (Size i = 1; i < tokens.size() - 1; ++i)
-        securityFamily = securityFamily + "-" + tokens[i];
-    string underlyingTerm = tokens.back();
+    auto [securityFamily, underlyingTerm] = getSecurityFamilyAndSuffix(bondIndexName);
     Period underlyingPeriod = parsePeriod(underlyingTerm);
     LOG("Generic bond id " << bondIndexName << " has family " << securityFamily << " and term " << underlyingPeriod);
 

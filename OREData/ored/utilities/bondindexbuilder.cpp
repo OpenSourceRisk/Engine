@@ -17,7 +17,9 @@
 */
 
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/utilities/marketdata.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 namespace ore {
 namespace data {

@@ -66,7 +66,7 @@ public:
 
     //! \name Setters/Getters
     //@{
-    std::string& name() { return name_; }
+    std::string& qualifier() { return name_; }
     std::string& currency() { return currency_; }
     CalibrationType& calibrationType() { return calibrationType_; }
     CalibrationStrategy& calibrationStrategy() { return calibrationStrategy_; }

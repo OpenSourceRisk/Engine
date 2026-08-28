@@ -22,6 +22,8 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
 #include <ored/marketdata/bondfuturevolcurve.hpp>
 #include <ored/marketdata/capfloorvolcurve.hpp>
 #include <ored/marketdata/cdsvolcurve.hpp>
@@ -35,6 +37,7 @@
 #include <ored/marketdata/fxvolcurve.hpp>
 #include <ored/marketdata/inflationcapfloorvolcurve.hpp>
 #include <ored/marketdata/inflationcurve.hpp>
+#include <ored/marketdata/intradaypowercurve.hpp>
 #include <ored/marketdata/security.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/swaptionvolcurve.hpp>
@@ -301,9 +304,9 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             })) {
             DLOG("Building YieldCurve " << reducedNode << " for asof " << asof_);
             yieldCurve = QuantLib::ext::make_shared<YieldCurve>(
-                asof_, ycspecs, *curveConfigs_, *loader_, requiredYieldCurves_, requiredDefaultCurves_, *fx_,
-                referenceData_, iborFallbackConfig_, preserveQuoteLinkage_, buildCalibrationInfo_, this,
-                useAtParCoupons_);
+                asof_, ycspecs, *curveConfigs_, *loader_, requiredYieldCurves_, requiredDefaultCurves_,
+                requiredInflationCurves_, *fx_, referenceData_, iborFallbackConfig_, preserveQuoteLinkage_,
+                buildCalibrationInfo_, this, useAtParCoupons_);
         }
 
         for (auto const& node: reducedNode.nodes) {
@@ -669,7 +672,7 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
                 DLOG("Adding YoYOptionletVolatilitySurface (" << node.name << ") with spec " << *infcapfloorspec
                                                               << " to configuration " << configuration);
                 yoyCapFloorVolSurfaces_[make_pair(configuration, node.name)] =
-                    Handle<QuantExt::YoYOptionletVolatilitySurface>(itr->second->yoyInflationCapFloorVolSurface());
+                    Handle<QuantLib::YoYOptionletVolatilitySurface>(itr->second->yoyInflationCapFloorVolSurface());
             }
             break;
         }
@@ -796,6 +799,30 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             commodityIndices_[make_pair(configuration, node.name)] = commIdx;
             calibrationInfo_->commodityCurveCalibrationInfo[commodityCurveSpec->name()] =
                 itr->second->calibrationInfo();
+            break;
+        }
+
+        // Intraday power curve
+        case CurveSpec::CurveType::IntradayPowerCurve: {
+            QuantLib::ext::shared_ptr<IntradayPowerCurveSpec> intradayPowerCurveSpec =
+                QuantLib::ext::dynamic_pointer_cast<IntradayPowerCurveSpec>(spec);
+            QL_REQUIRE(intradayPowerCurveSpec,
+                       "Failed to convert spec, " << *spec << ", to IntradayPowerCurveSpec");
+            auto itr = requiredIntradayPowerCurves_.find(intradayPowerCurveSpec->name());
+            if (itr == requiredIntradayPowerCurves_.end()) {
+                DLOG("Building IntradayPowerCurve " << intradayPowerCurveSpec->name() << " for asof " << asof_);
+                QuantLib::ext::shared_ptr<IntradayPowerCurve> intradayPowerCurve =
+                    QuantLib::ext::make_shared<IntradayPowerCurve>(asof_, *intradayPowerCurveSpec, *loader_,
+                                                                   *curveConfigs_, requiredCommodityCurves_);
+                itr = requiredIntradayPowerCurves_
+                          .insert(make_pair(intradayPowerCurveSpec->name(), intradayPowerCurve))
+                          .first;
+            }
+
+            DLOG("Adding IntradayPowerIndex, " << node.name << ", with spec " << *intradayPowerCurveSpec
+                                               << " to configuration " << configuration);
+            Handle<QuantExt::IntradayPowerIndex> intradayPowerIdx(itr->second->intradayPowerIndex());
+            intradayPowerIndices_[make_pair(configuration, node.name)] = intradayPowerIdx;
             break;
         }
 

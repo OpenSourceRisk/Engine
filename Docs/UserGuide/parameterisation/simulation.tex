@@ -678,6 +678,25 @@ On the other hand, CommoditySchwartz2fAndersen model is parametrised with four c
 \label{lst:simulation_model_com_configuration}
 \end{listing}
 
+CommoditySchwartz sections are defined by commodity name, but we also support a default configuration as above for the IR and
+FX model parameterisations.  Each component is parameterised in terms of two constant, non time-dependent parameters $\sigma$ and $\kappa$ so far (see appendix).
+Within each CommoditySchwartz section, the interpretation of elements is as follows:
+
+\begin{itemize}
+\item {\tt Currency: } Currency of denomination
+\item {\tt CalibrationType:} Choose between {\em BestFit},  {\em Bootstrap},  {\em FirstBestFitThanBootstrap}  and {\em None}.  The choice {\em None} will deactivate calibration as usual. {\em BestFit} will attempt to set the model parameter(s) such that the error in matching calibration instrument prices is minimised.  The option {\em Bootstrap} will iteratively attempt to calibrate the time dependent seasonality factor to the calibration instrument prices. The option {\em FirstBestFitThanBootstrap} will first attempt to fit the model parameters (kappa and sigma) as in {\em BestFit} option. Then, time dependent seasonality parameter is bootstrapped as in {\em Bootstrap} option.
+\item {\tt Sigma/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Sigma/InitialValue:} Initial value of the constant parameter
+\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
+\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Seasonality/ParamType:} Initial time grid for this parameter, can be left empty if ParamType is Constant
+\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
+\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike. Expiry entries can be tenors (e.g. {\tt 1Y}), explicit dates (e.g. {\tt 2027-06-15}) or continuation expiries (e.g. {\tt c1,c2}). Strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
+\item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.
+\end{itemize}
+
 \medskip
 Finally, the instantaneous correlation structure is specified as follows.
 
@@ -738,7 +757,8 @@ For commodity curves in the simulation market, pillars can be specified either a
 \item {\tt <Tenors name="...">...</Tenors>} uses tenor-based pillars.
 \item {\tt <FutureContinuationIndices name="...">...</FutureContinuationIndices>} uses continuation expiry indices (non-negative integers).
 \end{itemize}
-The optional {\tt name} attribute behaves as for other keyed market configuration entries. If omitted or set to an empty string, the entry is treated as default. For a given key, only one representation can be used. If both are present for the same key, this is a configuration error. Tenors are processed first.
+The optional {\tt name} attribute behaves as for other keyed market configuration entries. If omitted or set to an empty string, the entry is treated as default. For a given key, only one representation can be used.
+If both are present for the same key, this is a configuration error.
 
 Swaption volatilities are taken to be a surface by default.
 There are two methods in ORE for swaption volatility cube simulation:
@@ -756,7 +776,7 @@ If no day counter is specified for a given risk factor then the default Actual36
 
 For Yield Curves, there are several choices for the interpolation and extrapolation:
 \begin{itemize}
-\item Interpolation: This can be LogLinear or LinearZero. If not given, the value defaults to LogLinear.
+\item Interpolation: This can be LogLinear, LinearZero or LogCubic. If not given, the value defaults to LogLinear. LogLinear and LogCubic interpolate the discount factors (log-linearly resp.\ with a monotonic log-cubic spline), while LinearZero interpolates the continuously compounded zero rates linearly.
 \item Extrapolation: This can be FlatFwd or FlatZero. If not given, the value defaults to FlatFwd.
 \item RollDown: This can be ForwardForward or ConstantDiscounts. If not given, the value defaults to ForwardForward.
 \end{itemize}
@@ -787,6 +807,10 @@ except for $\alpha$ fixed.
 \label{lst:smile_dynamics_configuration}
 \end{listing}
 
+\input{parameterisation/simulation_intradaypowercurves}
+
+\subsubsection{Curve Algebra}\label{sec:sim_curve_algebra}
+
 We can specify a CurveAlgebra node as a subnode of Market to link curves in the scenario sim market to other curves
 using predefined operations. Listing \ref{lst:curve_algebra_configuration} shows an example for a spread declaration,
 where the instantaneous forward rate of the EUR discount curve is linked to both EURIBOR-1M and 3M index curves with
@@ -810,6 +834,15 @@ multipliers $1$ and $-2$, respectively.
 \caption{CurveAlgebra Node}
 \label{lst:curve_algebra_configuration}
 \end{listing}
+
+For intraday power use cases, CurveAlgebra can also be used to map an intraday power curve key to the underlying
+commodity curve key, e.g. for consolidated sensitivity reporting.
+
+For yield curves, a base curve is applied at the time being requested on the target curve, so that a shift of a base
+curve pillar lying strictly between two target curve pillars is reflected in the target curve. This requires spreaded
+term structures to be enabled in the scenario sim market. When spreaded term structures are disabled, the target curve
+has no reference curve to divide by and the base curve is instead resampled onto the target curve's own pillar grid, in
+which case a base curve shift between two target curve pillars is interpolated away.
 
 
 \begin{longlisting}
@@ -899,6 +932,7 @@ multipliers $1$ and $-2$, respectively.
       <TimeExtrapolation>Flat</TimeExtrapolation>
       <StrikeExtrapolation>Flat</StrikeExtrapolation>
   </EquityVolatilities>
+  ...
   <Commodities>
     <Simulate>true</Simulate>
     <Names>

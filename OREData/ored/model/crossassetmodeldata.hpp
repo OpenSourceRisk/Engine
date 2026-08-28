@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/types.hpp>
 
@@ -43,6 +41,8 @@
 #include <ored/model/irmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/xmlutils.hpp>
+
+#include <vector>
 
 namespace ore {
 namespace data {

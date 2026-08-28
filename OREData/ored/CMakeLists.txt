@@ -8,6 +8,7 @@ configuration/capfloorvolcurveconfig.cpp
 configuration/cdsvolcurveconfig.cpp
 configuration/commoditycurveconfig.cpp
 configuration/commodityvolcurveconfig.cpp
+configuration/intradaypowercurveconfig.cpp
 configuration/conventions.cpp
 configuration/correlationcurveconfig.cpp
 configuration/currencyconfig.cpp
@@ -39,6 +40,7 @@ marketdata/commoditycurve.cpp
 marketdata/commodityvolcurve.cpp
 marketdata/correlationcurve.cpp
 marketdata/csvloader.cpp
+marketdata/intradaypowercurve.cpp
 marketdata/curvespec.cpp
 marketdata/curvespecparser.cpp
 marketdata/defaultcurve.cpp
@@ -107,6 +109,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -114,6 +117,7 @@ model/lgmdata.cpp
 model/localvolmodelbuilder.cpp
 model/modeldata.cpp
 model/modelparameter.cpp
+model/qgbuilder.cpp
 model/utilities.cpp
 portfolio/accumulator.cpp
 portfolio/additionalfieldgetter.cpp
@@ -299,6 +303,7 @@ portfolio/indexcreditdefaultswapoption.cpp
 portfolio/indexing.cpp
 portfolio/inflationswap.cpp
 portfolio/instrumentwrapper.cpp
+portfolio/intradaypowerforward.cpp
 portfolio/knockoutswap.cpp
 portfolio/legbuilders.cpp
 portfolio/legdata.cpp
@@ -314,6 +319,7 @@ portfolio/optionwrapper.cpp
 portfolio/pairwisevarianceswap.cpp
 portfolio/performanceoption_01.cpp
 portfolio/portfolio.cpp
+portfolio/powerloadprofiledata.cpp
 portfolio/premiumdata.cpp
 portfolio/rainbowoption.cpp
 portfolio/rangebound.cpp
@@ -402,6 +408,7 @@ utilities/commodity.cpp
 utilities/conventionsbasedfutureexpiry.cpp
 utilities/correlationmatrix.cpp
 utilities/csvfilereader.cpp
+utilities/csvutils.cpp
 utilities/currencyhedgedequityindexdecomposition.cpp
 utilities/currencyparser.cpp
 utilities/databuilders.cpp
@@ -437,6 +444,7 @@ configuration/capfloorvolcurveconfig.hpp
 configuration/cdsvolcurveconfig.hpp
 configuration/commoditycurveconfig.hpp
 configuration/commodityvolcurveconfig.hpp
+configuration/intradaypowercurveconfig.hpp
 configuration/conventions.hpp
 configuration/correlationcurveconfig.hpp
 configuration/currencyconfig.hpp
@@ -472,6 +480,7 @@ marketdata/commoditycurve.hpp
 marketdata/commodityvolcurve.hpp
 marketdata/compositeloader.hpp
 marketdata/correlationcurve.hpp
+marketdata/intradaypowercurve.hpp
 marketdata/csvloader.hpp
 marketdata/curvespec.hpp
 marketdata/curvespecparser.hpp
@@ -544,6 +553,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp
@@ -551,6 +561,7 @@ model/lgmdata.hpp
 model/localvolmodelbuilder.hpp
 model/modeldata.hpp
 model/modelparameter.hpp
+model/qgbuilder.hpp
 model/structuredmodelerror.hpp
 model/structuredmodelwarning.hpp
 model/utilities.hpp
@@ -644,7 +655,9 @@ portfolio/builders/fxoption.hpp
 portfolio/builders/fxtouchoption.hpp
 portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
+portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp
@@ -745,6 +758,7 @@ portfolio/indexcreditdefaultswapoption.hpp
 portfolio/indexing.hpp
 portfolio/inflationswap.hpp
 portfolio/instrumentwrapper.hpp
+portfolio/intradaypowerforward.hpp
 portfolio/knockoutswap.hpp
 portfolio/legbuilders.hpp
 portfolio/legdata.hpp
@@ -760,6 +774,7 @@ portfolio/optionwrapper.hpp
 portfolio/pairwisevarianceswap.hpp
 portfolio/performanceoption_01.hpp
 portfolio/portfolio.hpp
+portfolio/powerloadprofiledata.hpp
 portfolio/premiumdata.hpp
 portfolio/rainbowoption.hpp
 portfolio/rangebound.hpp
@@ -860,6 +875,7 @@ utilities/conventionsbasedfutureexpiry.hpp
 utilities/correlationmatrix.hpp
 utilities/credit.hpp
 utilities/csvfilereader.hpp
+utilities/csvutils.hpp
 utilities/currencyhedgedequityindexdecomposition.hpp
 utilities/currencyparser.hpp
 utilities/databuilders.hpp

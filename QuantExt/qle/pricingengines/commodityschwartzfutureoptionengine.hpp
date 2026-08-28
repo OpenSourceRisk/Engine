@@ -25,8 +25,8 @@
 #define quantext_com_schwartz_futureoption_engine_hpp
 
 #include <qle/instruments/vanillaforwardoption.hpp>
-#include <qle/models/crossassetmodel.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
+#include <qle/models/crossassetmodel.hpp>
 
 namespace QuantExt {
 

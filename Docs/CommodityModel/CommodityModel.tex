@@ -95,8 +95,48 @@ where
 dX_i(t) &= -\kappa_i^cX_i(t) dt + \sigma_i^c dW_i^c(t), \quad \text{ with }  X_i(0) = 0 \nonumber\\
 \widetilde V_i(t,T) &= \exp\left\{\left(\sigma_i^c\right)^2 e^{2s_i(T) } \frac{1-e^{-2\kappa^c_i (T- t)  } }{2\kappa^c_i }\right\} \nonumber
  \end{align}
-%\subsubsection{Calibration of Time Dependent Multiplier}
+\subsubsection{Calibration of Time Dependent Multiplier}
+\label{sec:com_seasonality_calibration}
 
+$b(T)$ is a piecewise-constant function of future expiry $T$, with nodes given by the future contract
+expiry dates of the calibration options. It is fitted option by option (bootstrap) so that each
+quoted option is matched exactly. Past the last quoted expiry the function is flat-extrapolated.
+
+\paragraph{Periodic seasonality extrapolation.}
+To keep a repeating seasonal pattern alive beyond the last quoted option expiry, $b(T)$ can be
+decomposed as
+%
+\begin{equation}
+  b(T) = a(T) + s\!\left(\tau(T)\right), \label{eq:beff}
+\end{equation}
+%
+where
+\begin{itemize}
+  \item $a(T)$ is a piecewise-constant residual fitted to quoted options,
+        it is flat-extrapolated.
+  \item $s(\tau)$ is a piecewise-constant seasonal cycle curve defined on $n$
+        pillar times $0 < t_1 < \cdots < t_n \le p$ (the first $n$ calibration
+        option expiries converted to year fractions with the price-curve day
+        counter), periodic with period $p$.  The values $s(t_1), \ldots, s(t_{n})$
+        are calibrated independently before the residual $a(T)$.
+  \item $\tau(T) = T \bmod p \in [0,p)$ reduces any
+        model time $T$ to the base cycle; this modulo reduction keeps the
+        seasonal signal alive for all future maturities.
+  \item $p$ is a configurable cycle length (year fraction; default $1.0$ =
+        annual, $0.5$ = semi-annual, $0.25$ = quarterly).
+\end{itemize}
+
+
+\paragraph{Two-stage calibration.}
+When periodic extrapolation is active, calibration proceeds in two stages:
+\begin{enumerate}
+  \item \emph{Cycle pillars}: option $k$ ($k = 01, \ldots, n$) is used to calibrate pillar $s(t_k)$
+        through an iterative bootstrap, capturing the intra-cycle seasonal shape.
+  \item \emph{Residual}: $a(T)$ is bootstrapped to all quoted options, absorbing any
+        residual mismatch so that every option is matched exactly.
+\end{enumerate}
+
+When periodic extrapolation is disabled, only $a(T)$ is calibrated.
 
 \subsection{Drift Adjustments}
 %

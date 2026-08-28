@@ -31,6 +31,7 @@
 #include <ql/cashflows/overnightindexedcoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/exercise.hpp>
+#include <ql/experimental/coupons/strippedcapflooredcoupon.hpp>
 #include <ql/instruments/makeois.hpp>
 #include <ql/instruments/makevanillaswap.hpp>
 #include <ql/math/optimization/costfunction.hpp>
@@ -40,6 +41,16 @@
 #include <ql/time/daycounters/actualactual.hpp>
 
 namespace QuantExt {
+
+QuantLib::ext::shared_ptr<IborIndex> stripFallbackIndex(const QuantLib::ext::shared_ptr<IborIndex>& i) {
+    if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(i)) {
+        return QuantLib::ext::make_shared<IborIndex>(f->familyName(), f->tenor(), f->fixingDays(), f->currency(),
+                                                     f->fixingCalendar(), f->businessDayConvention(), f->endOfMonth(),
+                                                     f->dayCounter(), f->forwardingTermStructure());
+    } else {
+        return i;
+    }
+}
 
 RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
     const std::vector<Leg>& underlying, const std::vector<bool>& isPayer,
@@ -74,7 +85,20 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
     // build underlying leg with its ibor / ois coupons linked to model forward curves
     QuantLib::ext::shared_ptr<IborIndex> modelIborIndexToUse, iborIndexToUse;
     for (Size l = 0; l < underlying_.size(); ++l) {
-        for (auto const& c : underlying_[l]) {
+        for (auto c : underlying_[l]) {
+            // unpack cap / floored coupons, we match the underlying in the end
+            if (auto s = QuantLib::ext::dynamic_pointer_cast<QuantLib::StrippedCappedFlooredCoupon>(c)) {
+                c = s->underlying();
+            }
+            if (auto cf = QuantLib::ext::dynamic_pointer_cast<QuantLib::CappedFlooredCoupon>(c)) {
+                c = cf->underlying();
+            }
+            if (auto cfon = QuantLib::ext::dynamic_pointer_cast<CappedFlooredOvernightIndexedCoupon>(c)) {
+                c = cfon->underlying();
+            }
+            if (auto cfon = QuantLib::ext::dynamic_pointer_cast<CappedFlooredAverageONIndexedCoupon>(c)) {
+                c = cfon->underlying();
+            }
             if (auto i = QuantLib::ext::dynamic_pointer_cast<IborCoupon>(c)) {
                 // standard ibor coupon
                 QL_REQUIRE(!i->isInArrears(), "RepresentativeSwaptionMatcher: can not handle in arrears fixing");
@@ -87,7 +111,8 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
                         model_, flatCurve.empty() ? i->iborIndex()->forwardingTermStructure() : flatCurve);
                     modelForwardCurves_[i->iborIndex()->name()] = y;
                 }
-                auto iborIndexLinkedToModelCurve = i->iborIndex()->clone(Handle<YieldTermStructure>(y));
+                auto iborIndexLinkedToModelCurve =
+                    stripFallbackIndex(i->iborIndex()->clone(Handle<YieldTermStructure>(y)));
                 auto tmp = QuantLib::ext::make_shared<IborCoupon>(
                     i->date(), i->nominal(), i->accrualStartDate(), i->accrualEndDate(), i->fixingDays(),
                     iborIndexLinkedToModelCurve, i->gearing(), i->spread(), i->referencePeriodStart(),
@@ -165,14 +190,6 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
         iborIndexToUse = swapIndexBase_->iborIndex();
     }
 
-    // replace ibor fallback index by regular ibor index, because the former can break the optimization
-    if (auto f = QuantLib::ext::dynamic_pointer_cast<FallbackIborIndex>(iborIndexToUse)) {
-        iborIndexToUse = QuantLib::ext::make_shared<IborIndex>(
-            f->familyName(), f->tenor(), f->fixingDays(), f->currency(), f->fixingCalendar(),
-            f->businessDayConvention(), f->endOfMonth(), f->dayCounter(), f->forwardingTermStructure());
-        modelIborIndexToUse = iborIndexToUse->clone(modelIborIndexToUse->forwardingTermStructure());
-    }
-
     // build model linked swap index base
     modelSwapIndexForwardCurve_ = QuantLib::ext::dynamic_pointer_cast<LgmImpliedYtsFwdFwdCorrected>(
         *modelIborIndexToUse->forwardingTermStructure());
@@ -244,7 +261,7 @@ RepresentativeSwaptionMatcher::representativeSwaption(Date exerciseDate, const I
     Real additionalDeterministicNpv = 0.0;
     std::vector<bool> effectiveIsPayer;
     for (Size c = 0; c < modelLinkedUnderlying_.size(); ++c) {
-        QuantLib::ext::shared_ptr<CashFlow> cf = modelLinkedUnderlying_[c];
+        auto const& cf = modelLinkedUnderlying_[c];
         if (!includeCashflow(cf, exerciseDate, criterion))
             continue;
         if (auto i = QuantLib::ext::dynamic_pointer_cast<IborCoupon>(cf)) {
@@ -287,7 +304,7 @@ RepresentativeSwaptionMatcher::representativeSwaption(Date exerciseDate, const I
                 effectiveIsPayer.push_back(modelLinkedUnderlyingIsPayer_[c]);
             } else {
 
-                // For an OIS coupon with first exercise date <= exercise date, represent
+                // For an OIS coupon with first fixing date <= exercise date, represent
                 // a) fixing dates < today via a fixed cashflow
                 // b) fixing dates >= today via a float cashflow
                 // For b) keep fixing dates >= exerciseDate only, but at least one fixing date and scale the result
@@ -547,10 +564,6 @@ RepresentativeSwaptionMatcher::representativeSwaption(Date exerciseDate, const I
     // set reference date in model curves
     for (auto const& c : matcher.modelCurves)
         c->referenceDate(exerciseDate);
-
-    // make sure during valuation, historical fixings are distinguished from projections correctly
-    SavedSettings saved;
-    Settings::instance().evaluationDate() = exerciseDate;
 
     // compute exotic underlying npv, delta, gamma and set as target
     Leg rec, pay;

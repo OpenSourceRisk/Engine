@@ -31,13 +31,14 @@
 #include <ored/model/irhwmodeldata.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/localvolmodelbuilder.hpp>
+#include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
+#include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
-#include <ored/utilities/dategrid.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
@@ -317,6 +318,7 @@ void CrossAssetModelBuilder::buildModel() const {
     std::vector<std::string> currencies, regions, crNames, eqNames, infIndices, comNames;
     std::vector<QuantLib::ext::shared_ptr<LgmBuilder>> lgmBuilder;
     std::vector<QuantLib::ext::shared_ptr<HwBuilder>> hwBuilder;
+    std::vector<QuantLib::ext::shared_ptr<QGBuilder>> qgBuilder;
     std::vector<QuantLib::ext::shared_ptr<ModelBuilder>> fxBuilder;
     std::vector<QuantLib::RelinkableHandle<QuantLib::LocalVolTermStructure>> fxLocalVolHandle;
     std::vector<QuantLib::ext::shared_ptr<EqBsBuilder>> eqBuilder;
@@ -328,6 +330,7 @@ void CrossAssetModelBuilder::buildModel() const {
         auto irConfig = config_->irConfigs()[i];
         DLOG("IR Parametrization " << i << " qualifier " << irConfig->qualifier());
         if (auto ir = QuantLib::ext::dynamic_pointer_cast<IrLgmData>(irConfig)) {
+            DLOG("Got LGM Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<LgmBuilder>(
                     market_.value(), ir, configurationLgmCalibration_, config_->bootstrapTolerance(), continueOnError_,
@@ -350,7 +353,33 @@ void CrossAssetModelBuilder::buildModel() const {
             irParametrizations.push_back(parametrization);
             irDiscountCurves.push_back(builder->discountCurve());
             processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), 1);
+        } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfig)) {
+            DLOG("Got QG Model.");
+            if (!buildersAreInitialized) {
+                subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<QGBuilder>(
+                    market_.value(), ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
+                    config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
+                    BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
+                    allowModelFallbacks_, dontCalibrate_);
+            }
+            auto builder =
+                QuantLib::ext::dynamic_pointer_cast<QGBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
+            qgBuilder.push_back(builder);
+            if (builder->requiresRecalibration())
+                recalibratedCurrencies.insert(builder->parametrization()->currency().code());
+            auto parametrization = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(builder->parametrization());
+            swaptionBaskets_[i] = builder->swaptionBasket();
+            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), parametrization->currency().code()) ==
+                           currencies.end(),
+                       "Duplicate IR parameterization for currency "
+                           << parametrization->currency().code()
+                           << " - are there maybe two indices with the same currency in CrossAssetModelData?");
+            currencies.push_back(parametrization->currency().code());
+            irParametrizations.push_back(parametrization);
+            irDiscountCurves.push_back(builder->discountCurve());
+            processInfo[CrossAssetModel::AssetType::IR].emplace_back(ir->ccy(), parametrization->m() + 1);
         } else if (auto ir = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfig)) {
+            DLOG("Got HW Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<HwBuilder>(
                     market_.value(), ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
@@ -524,7 +553,7 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < config_->crLgmConfigs().size(); ++i) {
         LOG("CR LGM Parametrization " << i);
         QuantLib::ext::shared_ptr<CrLgmData> cr = config_->crLgmConfigs()[i];
-        string crName = cr->name();
+        string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
                 QuantLib::ext::make_shared<CrLgmBuilder>(market_.value(), cr, configurationCrCalibration_);
@@ -542,7 +571,7 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < config_->crCirConfigs().size(); ++i) {
         LOG("CR CIR Parametrization " << i);
         QuantLib::ext::shared_ptr<CrCirData> cr = config_->crCirConfigs()[i];
-        string crName = cr->name();
+        string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
                 QuantLib::ext::make_shared<CrCirBuilder>(market_.value(), cr, configurationCrCalibration_);
@@ -681,13 +710,18 @@ void CrossAssetModelBuilder::buildModel() const {
      */
 
     for (Size i = 0; i < lgmBuilder.size(); i++) {
-        DLOG("IR Calibration " << i);
+        DLOG("IR Calibration LGM " << i);
         swaptionCalibrationErrors_[i] = lgmBuilder[i]->error();
     }
 
     for (Size i = 0; i < hwBuilder.size(); i++) {
-        DLOG("IR Calibration " << i);
+        DLOG("IR Calibration HW " << i);
         swaptionCalibrationErrors_[i] = hwBuilder[i]->error();
+    }
+
+    for (Size i = 0; i < qgBuilder.size(); i++) {
+        DLOG("IR Calibration QG " << i);
+        swaptionCalibrationErrors_[i] = qgBuilder[i]->error();
     }
 
     /*************************
@@ -904,7 +938,19 @@ void CrossAssetModelBuilder::buildModel() const {
                     QL_REQUIRE( comData->seasonalityParamType() == ParamType::Piecewise,
                             "CommoditySchwartzModel: Bootstrap calibration implemented only for time dependent seasonaltiy");
                     // reset to initial params to ensure identical calibration outcomes for identical baskets
+                    if (comData->periodicExtrapolation()) {
+                    // calibrate the periodic seasonality pillars first (parameter block 3)
+                    Size n = comData->periodPillars();
+                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
+                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
+                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
                     resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
+                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
+                                                                             *optimizationMethod_, endCriteria_);
+                }
+                resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                     // calibrate the model.
                     model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                     *optimizationMethod_, endCriteria_);
@@ -927,7 +973,18 @@ void CrossAssetModelBuilder::buildModel() const {
                     //2. Bootstrap
                     resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                     WLOG("CommoditySchwartzModel: second, BOOTSTRAP calibration for name " << comData->name());
-                    model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
+                    if (comData->periodicExtrapolation()) {
+                    // calibrate the periodic seasonality pillars first (parameter block 3)
+                    Size n = comData->periodPillars();
+                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
+                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
+                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
+                                                                             *optimizationMethod_, endCriteria_);
+                }
+                model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                     *optimizationMethod_, endCriteria_);
                 }
                 

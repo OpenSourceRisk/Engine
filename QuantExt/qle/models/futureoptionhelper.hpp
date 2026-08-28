@@ -26,6 +26,7 @@
 
 #include <ql/instruments/vanillaoption.hpp>
 #include <ql/models/calibrationhelper.hpp>
+#include <qle/instruments/vanillaforwardoption.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
 #include <qle/instruments/vanillaforwardoption.hpp>
 
@@ -39,14 +40,10 @@ class FutureOptionHelper : public BlackCalibrationHelper {
 public:
     FutureOptionHelper(
         const Period& maturity, const Calendar& calendar, const Real strike,
-        const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility, 
-        BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
-    FutureOptionHelper(
-        const Date& exerciseDate, const Real strike,
         const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
         BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
     FutureOptionHelper(
-        const Date& exerciseDate, const Date& futureExpiryDate, const Real strike,
+        const Date& exerciseDate, const Real strike,
         const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
         BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
     void addTimesTo(std::list<Time>&) const override {}
@@ -54,21 +51,11 @@ public:
     Real modelValue() const override;
     Real blackPrice(Real volatility) const override;
     QuantLib::ext::shared_ptr<QuantExt::VanillaForwardOption> option() const { return option_; }
-    Real strike() const {
-        calculate();
-        return effStrike_;
-    }
-    Real atm() const {
-        calculate();
-        return atm_;
-    }
-    Real tau() const {
-        calculate();
-        return tau_;
-    }
-
+    Real strike() const;
+    Real atm() const;
+    Real tau() const;
     const Handle<QuantExt::PriceTermStructure>& priceCurve() const { return priceCurve_; }
-    
+
 private:
     Handle<QuantExt::PriceTermStructure> priceCurve_;
     const bool hasMaturity_;

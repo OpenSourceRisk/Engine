@@ -53,7 +53,9 @@ public:
 
         // add fx conventions
         auto conventions = QuantLib::ext::make_shared<Conventions>();
-        conventions->add(QuantLib::ext::make_shared<FXConvention>("EUR-USD-FX", "0", "EUR", "USD", "10000", "EUR,USD"));
+        FXConvention::SettlementData usdEurSd{ "EUR,USD", {} };
+        auto usdEurConv = ext::make_shared<FXConvention>("EUR-USD-FX", usdEurSd, "EUR", "USD", "10000");
+        conventions->add(usdEurConv);
         InstrumentConventions::instance().setConventions(conventions);
 
         // build fx vols
@@ -75,7 +77,9 @@ public:
 
         // add fx conventions
         auto conventions = QuantLib::ext::make_shared<Conventions>();
-        conventions->add(QuantLib::ext::make_shared<FXConvention>("EUR-JPY-FX", "0", "EUR", "JPY", "10000", "EUR,JPY"));
+        FXConvention::SettlementData eurJpySd{ "EUR,JPY", {} };
+        auto eurJpyConv = ext::make_shared<FXConvention>("EUR-JPY-FX", eurJpySd, "EUR", "JPY", "10000");
+        conventions->add(eurJpyConv);
         InstrumentConventions::instance().setConventions(conventions);
 
         // build fx vols

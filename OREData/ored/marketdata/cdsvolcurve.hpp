@@ -24,7 +24,7 @@
 #pragma once
 
 #include <ored/configuration/conventions.hpp>
-#include <ored/configuration/curveconfigurations.hpp>
+#include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/defaultcurve.hpp>
 #include <ored/marketdata/loader.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
@@ -33,6 +33,15 @@
 
 namespace ore {
 namespace data {
+
+// Forward declarations (used only via reference in this header; full definitions in volatilityconfig.hpp).
+class ConstantVolatilityConfig;
+class VolatilityCurveConfig;
+class VolatilityStrikeSurfaceConfig;
+class CDSProxyVolatilityConfig;
+// Used only via reference here; full definitions in curveconfigurations.hpp / cdsvolcurveconfig.hpp.
+class CurveConfigurations;
+class CDSVolatilityCurveConfig;
 
 /*! Class for building CDS option volatility structures
     \ingroup curves

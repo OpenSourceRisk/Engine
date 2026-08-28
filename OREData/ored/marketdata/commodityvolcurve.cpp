@@ -18,6 +18,8 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
 #include <ored/marketdata/commodityvolcurve.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
 #include <ored/utilities/commodity.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
@@ -2129,6 +2131,29 @@ Handle<PriceTermStructure> CommodityVolCurve::correctFuturePriceCurve(const Date
     return Handle<PriceTermStructure>(cpts);
 }
 
+Date CommodityVolCurve::getExpiry(const Date& asof, const QuantLib::ext::shared_ptr<Expiry>& expiry, const string& name,
+                                  Natural rollDays) const {
+
+    Date result;
+
+    if (auto expiryDate = QuantLib::ext::dynamic_pointer_cast<ExpiryDate>(expiry)) {
+        result = expiryDate->expiryDate();
+    } else if (auto expiryPeriod = QuantLib::ext::dynamic_pointer_cast<ExpiryPeriod>(expiry)) {
+        // We may need more conventions here eventually.
+        result = calendar_.adjust(asof + expiryPeriod->expiryPeriod());
+    } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<FutureContinuationExpiry>(expiry)) {
+        QL_REQUIRE(expCalc_, "CommodityVolCurve::getExpiry: need a future expiry calculator for continuation quotes.");
+        QL_REQUIRE(convention_, "CommodityVolCurve::getExpiry: need a future convention for continuation quotes.");
+        DLOG("Future option continuation expiry is " << *fcExpiry);
+        return QuantExt::futureExpiryFromContinuationIndex(asof, fcExpiry->expiryIndex(), expCalc_,
+                                                           convention_->optionContinuationMappings(), calendar_,
+                                                           rollDays, true);
+    } else {
+        QL_FAIL("CommodityVolCurve::getExpiry: cannot determine expiry type.");
+    }
+
+    return result;
+}
 
 void CommodityVolCurve::populateCurves(const CommodityVolatilityConfig& config,
                                        const map<string, QuantLib::ext::shared_ptr<YieldCurve>>& yieldCurves,

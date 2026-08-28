@@ -24,6 +24,7 @@
 #include <boost/make_shared.hpp>
 
 #include <ql/errors.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
 
 namespace ore {
 namespace data {
@@ -57,6 +58,22 @@ bool EngineBuilder::generateAdditionalResults() const {
         return parseBool(p->second);
     }
     return false;
+}
+
+std::pair<Period, Calendar> EngineBuilder::getSettlementLag() const {
+    Period p;
+    Calendar c = NullCalendar();
+    if (auto v = engineParameters_.find("SettlementLag"); v != engineParameters_.end()) {
+        p = parsePeriod(v->second);
+    } else if (auto v = globalParameters_.find("SettlementLag"); v != globalParameters_.end()) {
+        p = parsePeriod(v->second);
+    }
+    if (auto v = engineParameters_.find("SettlementCalendar"); v != engineParameters_.end()) {
+        c = parseCalendar(v->second);
+    } else if (auto v = globalParameters_.find("SettlementCalendar"); v != globalParameters_.end()) {
+        c = parseCalendar(v->second);
+    }
+    return std::make_pair(p, c);
 }
 
 std::string EngineBuilder::engineParameter(const std::string& p, const std::vector<std::string>& qualifiers,
@@ -214,8 +231,9 @@ QuantLib::ext::shared_ptr<EngineBuilder> EngineFactory::builder(const string& tr
     QL_REQUIRE(engineData_->hasProduct(tradeType),
                "No Pricing Engine configuration was provided for trade type " << tradeType);
 
-    const string& model = engineData_->model(tradeType);
-    const string& engine = engineData_->engine(tradeType);
+    const EngineData& ed = *engineData_; // force calls to the const version of the engineData_ methods
+    const string& model = ed.model(tradeType);
+    const string& engine = ed.engine(tradeType);
     typedef pair<tuple<string, string, set<string>>, QuantLib::ext::shared_ptr<EngineBuilder>> map_type;
     auto pred = [&model, &engine, &tradeType](const map_type& v) -> bool {
         const set<string>& types = std::get<2>(v.first);
@@ -232,8 +250,17 @@ QuantLib::ext::shared_ptr<EngineBuilder> EngineFactory::builder(const string& tr
     if (auto db = QuantLib::ext::dynamic_pointer_cast<DelegatingEngineBuilder>(builder))
         effectiveTradeType = db->effectiveTradeType();
 
-    auto modelParams = engineData_->modelParameters(effectiveTradeType);
-    auto engineParams = engineData_->engineParameters(effectiveTradeType);
+    std::map<std::string, std::string> modelParams;
+    std::map<std::string, std::string> engineParams;
+    if (ed.hasModelParams(effectiveTradeType))
+        modelParams = ed.modelParameters(effectiveTradeType);
+    else
+        modelParams = engineData_->modelParameters(effectiveTradeType);
+
+    if (ed.hasEngineParams(effectiveTradeType))
+        engineParams = ed.engineParameters(effectiveTradeType);
+    else
+        engineParams = engineData_->engineParameters(effectiveTradeType);
 
     for (auto const& p : modelParameterOverrides_) {
         if (p.applies(effectiveTradeType)) {

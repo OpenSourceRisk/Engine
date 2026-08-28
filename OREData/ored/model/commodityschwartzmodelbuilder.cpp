@@ -17,15 +17,19 @@
 */
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/quotes/simplequote.hpp>
 
-#include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
+#include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/futureoptionhelper.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
 
+
+#include <ored/marketdata/expiry.hpp>
 #include <ored/model/commodityschwartzmodelbuilder.hpp>
 #include <ored/model/utilities.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
@@ -59,6 +63,12 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
     curve_ = market_->commodityPriceCurve(data_->name(), configuration_);
     vol_ = market_->commodityVolatility(data_->name(), configuration_);
 
+    auto [found, conv] = InstrumentConventions::instance().conventions()->get(data_->name(), Convention::Type::CommodityFuture);
+    if(found) {
+        futureConvention_ = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+        futureExpiryCalc_ = QuantLib::ext::make_shared<ConventionsBasedFutureExpiry>(*futureConvention_);
+    }
+
     // register with market observables except vols
     marketObserver_->registerWith(fxSpot_);
     marketObserver_->registerWith(curve_);
@@ -85,11 +95,17 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
 
     Array seasonalityTimes_a, seasonalityValues_a;
 
-    if (data_->seasonalityParamType()  == ParamType::Constant ){
+    if (data_->seasonalityParamType() == ParamType::Constant) {
         QL_REQUIRE(data_->seasonalityTimes().size() == 0, "seasonality time grid size 0 expected");
         QL_REQUIRE(data_->seasonalityValues().size() == 1, "initial seasonality grid size 1 expected");
         seasonalityValues_a = Array(data_->seasonalityValues().begin(), data_->seasonalityValues().end());
-    } else {
+        parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzConstantParametrization>(
+            ccy, data_->name(), curve_, fxSpot_, data_->sigmaValue(), data_->kappaValue(), seasonalityValues_a[0],
+            data_->driftFreeState());
+    } else if (data_->seasonalityParamType() == ParamType::Piecewise) {
+        DLOG("CommoditySchwartzModelBuilder: seasonalityParamType=Piecewise");
+        DLOG("CommoditySchwartzModelBuilder: seasonalityTimes=" << data_->seasonalityTimes().size() << " seasonalityValues=" << data_->seasonalityValues().size());
+        DLOG("CommoditySchwartzModelBuilder: periodicExtrapolation=" << data_->periodicExtrapolation() << " periodPillars=" << data_->periodPillars() << " periodLength=" << data_->periodLength());
         if (data_->calibrateSeasonality()) { // override
             QL_REQUIRE(optionExpiries_.size() > 0, "optionExpiries is empty");
             // the last expiry is taken, as a(T) is calibrated not \int_{0}^T \sigma_{T-1}(u)du
@@ -101,27 +117,34 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
             seasonalityValues_a = Array(data_->seasonalityValues().begin(), data_->seasonalityValues().end());
             QL_REQUIRE(seasonalityValues_a.size() == seasonalityTimes_a.size(), "seasonality grids do not match");
         }
-    }
-    if (data_->seasonalityParamType() == ParamType::Piecewise)
-        parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(ccy, data_->name(), curve_, fxSpot_,
-                                                                                                    data_->sigmaValue(), data_->kappaValue(),
-                                                                                                    seasonalityTimes_a, seasonalityValues_a, 
-                                                                                                    QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-                                                                                                    data_->driftFreeState());
-    else if (data_->seasonalityParamType() == ParamType::Constant)
-        parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzConstantParametrization>(ccy, data_->name(), curve_, fxSpot_,
-                                                                                                    data_->sigmaValue(), data_->kappaValue(),
-                                                                                                    seasonalityValues_a[0],
-                                                                                                    data_->driftFreeState());
-    else
+        Array periodicSeasonalityTimes, periodicSeasonalityValues;
+        if (data_->periodicExtrapolation()) {
+            DLOG("CommoditySchwartzModelBuilder: periodicExtrapolation is enabled");
+            DLOG("CommoditySchwartzModelBuilder: periodPillars=" << data_->periodPillars() << " periodLength=" << data_->periodLength());
+            Size n = data_->periodPillars();
+            QL_REQUIRE(optionExpiries_.size() >= n,
+                       "CommoditySchwartzModelBuilder: periodPillars=" << n << " but only " << optionExpiries_.size()
+                                                                      << " active option expiries");
+            periodicSeasonalityTimes = Array(optionExpiries_.begin(), optionExpiries_.begin() + n);
+            if (!periodicSeasonalityTimes.empty() && periodicSeasonalityTimes.back() > data_->periodLength() + 0.01)
+                WLOG("CommoditySchwartzModelBuilder " << data_->name() << ": period pillar span "
+                                                      << periodicSeasonalityTimes.back() << " exceeds periodLength "
+                                                      << data_->periodLength()
+                                                      << "; pillars beyond periodLength are unreachable");
+            const auto& iv = data_->periodicInitialValues();
+            periodicSeasonalityValues = iv.empty() ? Array(n, 0.0) : Array(iv.begin(), iv.end());
+            QL_REQUIRE(periodicSeasonalityValues.size() == n,
+                       "CommoditySchwartzModelBuilder: periodicInitialValues size mismatch");
+        }
+        parametrization_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzPiecewiseConstantParametrization>(
+            ccy, data_->name(), curve_, fxSpot_, data_->sigmaValue(), data_->kappaValue(), seasonalityTimes_a,
+            seasonalityValues_a, data_->periodicExtrapolation(), periodicSeasonalityTimes, data_->periodLength(),
+            periodicSeasonalityValues, QuantLib::ext::make_shared<QuantLib::NoConstraint>(), data_->driftFreeState());
+    } else
         QL_FAIL("interpolation type not supported for commodity");
 
-
-
-    //TODO: constant parametrisation see eqbsmodelbuilder.cpp
     model_ = QuantLib::ext::make_shared<QuantExt::CommoditySchwartzModel>(parametrization_);
     params_[referenceDate_] = model_->params();
-
 }
 
 QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzModel> CommoditySchwartzModelBuilder::model() const {
@@ -155,7 +178,7 @@ void CommoditySchwartzModelBuilder::performCalculations() const {
         buildOptionBasket();
     }
     referenceDate_ = curve_->referenceDate();
-   initParametrization();
+    initParametrization();
 }
 
 void CommoditySchwartzModelBuilder::setCalibrationDone() const {
@@ -170,7 +193,7 @@ Real CommoditySchwartzModelBuilder::optionStrike(const Size j) const {
     Real strikeValue;
     // TODO: Extend strike type coverage
     if (strike.type == ore::data::Strike::Type::ATMF)
-        strikeValue = curve_->price(futureExpiry(j), true); // ATMF strike is the forward price of the underlying future
+        strikeValue = curve_->price(futureExpiry(j), true); 
     else if (strike.type == ore::data::Strike::Type::Absolute)
         strikeValue = strike.value;
     else
@@ -178,33 +201,34 @@ Real CommoditySchwartzModelBuilder::optionStrike(const Size j) const {
     return strikeValue;
 }
 
-Date CommoditySchwartzModelBuilder::optionExpiry(const Size j) const {
-    Date today = Settings::instance().evaluationDate();
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<CommodityFutureConvention> commFutureConv;
-    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc;
-    auto [found, conv] = conventions->get(data_->name(), Convention::Type::CommodityFuture);
-    if (found) {
-        commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
-        expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
+QuantLib::Date CommoditySchwartzModelBuilder::optionExpiry(const Size j) const {
+    QuantLib::Date today = Settings::instance().evaluationDate();
+    auto expiry = parseExpiry(data_->optionExpiries()[j]);
+    if (auto tenor = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryPeriod>(expiry)) {
+        return today + tenor->expiryPeriod();
+    } else if (auto date = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryDate>(expiry)) {
+        return date->expiryDate();
+    } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<ore::data::FutureContinuationExpiry>(expiry)) {
+        QL_REQUIRE(futureConvention_ != nullptr && futureExpiryCalc_ != nullptr,
+                   "No commodity future convention found for "
+                       << data_->name()
+                       << " to calculate future expiry from continuation expiry, please add convention or use "
+                          "pillars or explict dates for calibration");
+        QuantLib::Natural rollDays = 0;
+        return QuantExt::futureExpiryFromContinuationIndex(today, fcExpiry->expiryIndex(), futureExpiryCalc_,
+                                                           futureConvention_->optionContinuationMappings(),
+                                                           futureConvention_->calendar(), rollDays, true);
+    } else {
+        QL_FAIL("Expiry type ExpiryPeriod, ExpiryDate or FutureContinuationExpiry expected");
     }
-    return commodityFutureExpiryFromExpiryString(
-            today, data_->optionExpiries()[j],
-            commFutureConv != nullptr ? commFutureConv->calendar() : QuantLib::NullCalendar(), expCalc, commFutureConv, 0);
 }
 
-Date CommoditySchwartzModelBuilder::futureExpiry(const Size j) const {
+QuantLib::Date CommoditySchwartzModelBuilder::futureExpiry(const Size j) const {
     auto optionExpiryDate = optionExpiry(j);
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<CommodityFutureConvention> commFutureConv;
-    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc;
-    auto [found, conv] = conventions->get(data_->name(), Convention::Type::CommodityFuture);
-    if (!found) {
-        return optionExpiryDate;    
+    if (futureExpiryCalc_ == nullptr) {
+        return optionExpiryDate;
     }
-    commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
-    expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
-    return expCalc->nextExpiry(true, optionExpiryDate, 0, false);
+    return futureExpiryCalc_->nextExpiry(true, optionExpiryDate, 0, false);
 }
 
 bool CommoditySchwartzModelBuilder::volSurfaceChanged(const bool updateCache) const {
@@ -246,8 +270,7 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
 
         // may wish to calibrate against specific futures expiry dates...
         Date expiryDate = optionExpiry(j);
-        
-
+        Date futureExpiryDate = futureExpiry(j);
         // check if we want to keep the helper when a reference calibration grid is given
         auto refCalDate =
             std::lower_bound(referenceCalibrationDates.begin(), referenceCalibrationDates.end(), expiryDate);
@@ -260,13 +283,15 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
                 expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
             optionBasket_.push_back(helper);
             helper->performCalculations();
-            // Seasonality parameters are at time T (future expiry) and not T' (option expiry) 
+            // Need to use future expiry date for the seasonality time grid, as we look the seasonality factor up by
+            // future expiry time and not option expiry time
             expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
             DLOG("Added FutureOptionHelper "
-                 << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " " << volQuote->value()
-                 << "futureExpiry " << QuantLib::io::iso_date(futureExpiryDate) << " strike " << helper->strike()
-                 << " atm = " << helper->atm() << " tau = " << helper->tau()
-                 << " marketPrice = " << helper->blackPrice(volQuote->value()));
+                 << data_->name() << " with expiry date " << QuantLib::io::iso_date(expiryDate)
+                 << " and future expiry date " << QuantLib::io::iso_date(futureExpiryDate) << " at strike "
+                 << helper->strike() << " atm = " << helper->atm() << " tau = " << helper->tau()
+                 << " vol = " << volQuote->value() << " marketPrice = " << helper->blackPrice(volQuote->value()));
+
             if (refCalDate != referenceCalibrationDates.end())
                 lastRefCalDate = *refCalDate;
         } else {

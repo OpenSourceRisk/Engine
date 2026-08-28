@@ -22,6 +22,7 @@ aggregation/simmhelper.cpp
 aggregation/staticcreditxvacalculator.cpp
 aggregation/xvacalculator.cpp
 app/analytic.cpp
+app/analytics/addbermudanclones.cpp
 app/analytics/analyticfactory.cpp
 app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
@@ -65,6 +66,11 @@ app/oreapp.cpp
 app/parameters.cpp
 app/portfolioanalyser.cpp
 app/reportwriter.cpp
+app/reportwriters/capitalreportwriter.cpp
+app/reportwriters/pricingreportwriter.cpp
+app/reportwriters/scenarioreportwriter.cpp
+app/reportwriters/simmreportwriter.cpp
+app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
@@ -83,6 +89,7 @@ engine/bacvacalculator.cpp
 engine/bufferedsensitivitystream.cpp
 engine/correlationreport.cpp
 engine/cptycalculator.cpp
+engine/cpuaffinity.cpp
 engine/creditindexdecomposition.cpp
 engine/cvasensitivitycubestream.cpp
 engine/cvasensitivityrecord.cpp
@@ -133,6 +140,7 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
 scenario/crossassetmodelscenariogenerator.cpp
@@ -169,7 +177,6 @@ scenario/zerotoparscenariogenerator.cpp
 simm/crif.cpp
 simm/crifconfiguration.cpp
 simm/crifgenerator.cpp
-simm/crifloader.cpp
 simm/crifmarket.cpp
 simm/crifrecord.cpp
 simm/crifrecordgenerator.cpp
@@ -195,6 +202,8 @@ simm/simmconcentrationisdav2_6.cpp
 simm/simmconcentrationisdav2_6_5.cpp
 simm/simmconcentrationisdav2_7_2412.cpp
 simm/simmconcentrationisdav2_8_2506.cpp
+simm/simmconcentrationisdav2_8_2512.cpp
+simm/simmconcentrationisdav2_9_2512.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -212,6 +221,8 @@ simm/simmconfigurationisdav2_6.cpp
 simm/simmconfigurationisdav2_6_5.cpp
 simm/simmconfigurationisdav2_7_2412.cpp
 simm/simmconfigurationisdav2_8_2506.cpp
+simm/simmconfigurationisdav2_8_2512.cpp
+simm/simmconfigurationisdav2_9_2512.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -242,6 +253,7 @@ aggregation/simmhelper.hpp
 aggregation/staticcreditxvacalculator.hpp
 aggregation/xvacalculator.hpp
 app/analytic.hpp
+app/analytics/addbermudanclones.hpp
 app/analytics/analyticfactory.hpp
 app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
@@ -287,6 +299,11 @@ app/oreapp.hpp
 app/parameters.hpp
 app/portfolioanalyser.hpp
 app/reportwriter.hpp
+app/reportwriters/capitalreportwriter.hpp
+app/reportwriters/pricingreportwriter.hpp
+app/reportwriters/scenarioreportwriter.hpp
+app/reportwriters/simmreportwriter.hpp
+app/reportwriters/xvareportwriter.hpp
 app/structuredanalyticserror.hpp
 app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
@@ -312,6 +329,7 @@ engine/bacvacalculator.hpp
 engine/bufferedsensitivitystream.hpp
 engine/correlationreport.hpp
 engine/cptycalculator.hpp
+engine/cpuaffinity.hpp
 engine/creditindexdecomposition.hpp
 engine/cvasensitivitycubestream.hpp
 engine/cvasensitivityrecord.hpp
@@ -366,6 +384,7 @@ engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
 scenario/aggregationscenariodata.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
 scenario/clonescenariofactory.hpp
 scenario/crossassetmodelscenariogenerator.hpp
@@ -406,7 +425,6 @@ scenario/zerotoparscenariogenerator.hpp
 simm/crif.hpp
 simm/crifconfiguration.hpp
 simm/crifgenerator.hpp
-simm/crifloader.hpp
 simm/crifmarket.hpp
 simm/crifrecord.hpp
 simm/crifrecordgenerator.hpp
@@ -433,6 +451,8 @@ simm/simmconcentrationisdav2_6.hpp
 simm/simmconcentrationisdav2_6_5.hpp
 simm/simmconcentrationisdav2_7_2412.hpp
 simm/simmconcentrationisdav2_8_2506.hpp
+simm/simmconcentrationisdav2_8_2512.hpp
+simm/simmconcentrationisdav2_9_2512.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -450,6 +470,8 @@ simm/simmconfigurationisdav2_6.hpp
 simm/simmconfigurationisdav2_6_5.hpp
 simm/simmconfigurationisdav2_7_2412.hpp
 simm/simmconfigurationisdav2_8_2506.hpp
+simm/simmconfigurationisdav2_8_2512.hpp
+simm/simmconfigurationisdav2_9_2512.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp

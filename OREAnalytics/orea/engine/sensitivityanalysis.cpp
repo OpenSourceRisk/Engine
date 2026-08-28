@@ -17,6 +17,11 @@
 */
 
 #include <orea/cube/jointnpvsensicube.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/cube/sensicube.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/sensitivityanalysis.hpp>
@@ -32,6 +37,7 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 #include <ql/errors.hpp>
 #include <ql/math/comparison.hpp>
@@ -608,7 +614,7 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
             Period p_exp = expiries[expIdx];
             Size strIdx = keyIdx % strikes.size();
             Real strike = strikes[strIdx];
-            Handle<QuantExt::YoYOptionletVolatilitySurface> vts = simMarket->yoyCapFloorVol(name, marketConfiguration);
+            Handle<QuantLib::YoYOptionletVolatilitySurface> vts = simMarket->yoyCapFloorVol(name, marketConfiguration);
             Real vol = vts->volatility(p_exp, strike, vts->observationLag());
             shiftMult = vol;
         }
@@ -660,6 +666,17 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
             Time t = vts->dayCounter().yearFraction(asof, asof + expiry);
             Real vol = vts->blackVol(t, moneyness * spotValue);
             shiftMult = vol;
+        }
+    } break;
+    case RiskFactorKey::KeyType::IntradayPowerCurve: {
+        auto it = sensiParams.intradayPowerCurveShiftData().find(keylabel);
+        QL_REQUIRE(it != sensiParams.intradayPowerCurveShiftData().end(), "shiftData not found for " << keylabel);
+        shiftSize = it->second->shiftSize;
+        if (it->second->shiftType == ShiftType::Relative) {
+            auto p = it->second->shiftTenors[key.index];
+            auto priceCurve = simMarket->intradayPowerPriceCurve(keylabel, marketConfiguration);
+            Time t = priceCurve->dayCounter().yearFraction(asof, asof + p);
+            shiftMult = priceCurve->averageDayPriceCurve()->price(t);
         }
     } break;
     case RiskFactorKey::KeyType::SecuritySpread: {

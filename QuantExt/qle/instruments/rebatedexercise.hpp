@@ -61,6 +61,7 @@ public:
     Real rebate(Size index, Size no = 0) const;
     Currency rebateCurrency(Size no = 0) const;
     const std::vector<Currency>& rebateCurrencies() const { return rebateCurrencies_; }
+    Date exerciseDate(Size index) const;
     Date rebatePaymentDate(Size index) const;
     Date rebatePaymentDate(const Date& exerciseDate) const;
     const std::vector<std::vector<Real>>& rebates() const { return rebates_; }
@@ -87,6 +88,12 @@ inline Currency RebatedExercise::rebateCurrency(Size no) const {
     QL_REQUIRE(no < rebateCurrencies_.size(),
                "no rebate currency for no " << no << " (0..." << (rebateCurrencies_.size() - 1));
     return rebateCurrencies_[no];
+}
+
+inline Date RebatedExercise::exerciseDate(Size index) const {
+    QL_REQUIRE(index < exerciseDates_.size(),
+               "exercise date with index " << index << " does not exist (0..." << (exerciseDates_.size() - 1) << ")");
+    return exerciseDates_[index];
 }
 
 inline Date RebatedExercise::rebatePaymentDate(Size index) const {

@@ -63,12 +63,13 @@ public:
 private:
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sensiAnalysis_;
     QuantLib::ext::shared_ptr<ParSensitivityAnalysis> parAnalysis_;
+    bool bermudanClonesWereAdded_ = false;
 
 protected:
     std::optional<std::string> overwriteResultCurrency_;
 };
 
-static const std::set<std::string> pricingAnalyticSubAnalytics {"NPV", "CASHFLOW", "CASHFLOWNPV", "SENSITIVITY"};
+static const std::set<std::string> pricingAnalyticSubAnalytics {"NPV", "CURVES", "CASHFLOW", "CASHFLOWNPV", "SENSITIVITY"};
 
 class PricingAnalytic : public Analytic {
 public:
