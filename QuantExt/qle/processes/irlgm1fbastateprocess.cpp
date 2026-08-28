@@ -33,7 +33,6 @@ void IrLgm1fBaStateProcess::resetCache(const Size timeSteps) const {
     cache_drift_.clear();
     cache_diffusion_.clear();
     p_->update();
-    std::cout << "enabling cache on irlgm1f ba process." << std::endl;
 }
 
 Size IrLgm1fBaStateProcess::size() const { return 1 + (evaluateBankAccount_ ? 1 : 0); }
