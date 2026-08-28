@@ -72,6 +72,8 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
 
     auto pathGen = makeMultiPathGenerator(SequenceType::SobolBrownianBridge, process, timeGrid, 42);
 
+    process->resetCache(timeGrid.size() - 1);
+
     Size nExpiries = expiries_.size();
     Size nIrState = model_->stateVariables(CrossAssetModel::AssetType::IR, 0);
     Array irState(nIrState);
