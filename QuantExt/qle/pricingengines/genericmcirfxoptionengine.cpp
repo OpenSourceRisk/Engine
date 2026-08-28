@@ -40,6 +40,8 @@ void GenericMcIrFxOptionEngine::setCachedExpiries(std::set<Date> expiries) const
     resetCache();
 }
 
+void GenericMcIrFxOptionEngine::update() { resetCache(); }
+
 void GenericMcIrFxOptionEngine::resetCache() const { cacheDirty_ = true; }
 
 Real GenericMcIrFxOptionEngine::time(const Date& d) const {
@@ -60,8 +62,9 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
     auto process = model_->stateProcess();
 
     std::vector<Real> requiredTimes;
-    std::for_each(expiries_.begin(), expiries_.end(),
-                  [&requiredTimes, this](const Date& d) { requiredTimes.push_back(time(d)); });
+    std::for_each(expiries_.begin(), expiries_.end(), [&requiredTimes, this](const Date& d) {
+        requiredTimes.push_back(time(d));
+    });
 
     TimeGrid timeGrid(requiredTimes.begin(), requiredTimes.end(),
                       static_cast<Size>(0.5 + requiredTimes.back() * static_cast<Real>(timeStepsPerYear_)));

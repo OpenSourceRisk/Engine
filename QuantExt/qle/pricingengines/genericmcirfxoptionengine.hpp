@@ -48,6 +48,7 @@ public:
 
     void setCachedExpiries(std::set<Date> expiries) const;
     void resetCache() const;
+    void update() override;
 
 private:
     void populatePaths() const;
