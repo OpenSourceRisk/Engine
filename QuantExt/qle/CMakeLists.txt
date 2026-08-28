@@ -368,6 +368,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irlgm1fbastateprocess.cpp
 processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
@@ -993,6 +994,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irlgm1fbastateprocess.hpp
 processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
