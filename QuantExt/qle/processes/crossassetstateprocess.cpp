@@ -92,7 +92,7 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
     }
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
         useLegacyPath_ =
-            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::IR, c) != CrossAssetModel::ModelType::HESTON;
+            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::FX, c) != CrossAssetModel::ModelType::HESTON;
     }
 
     QL_REQUIRE(useLegacyPath_ || model_->discretization() != CrossAssetModel::Discretization::Exact,
