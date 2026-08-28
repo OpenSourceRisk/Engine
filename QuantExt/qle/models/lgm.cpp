@@ -30,7 +30,12 @@ LinearGaussMarkovModel::LinearGaussMarkovModel(const QuantLib::ext::shared_ptr<I
     : parametrization_(parametrization), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount) {
     QL_REQUIRE(parametrization_ != nullptr, "HwModel: parametrization is null");
-    stateProcess_ = QuantLib::ext::make_shared<IrLgm1fStateProcess>(parametrization_);
+    if (measure_ == IrModel::Measure::BA) {
+        stateProcess_ = nullptr;
+        // stateProcess_ = QuantLib::ext::make_shared<IrLgm1fBaStateProcess>(parametrization_, evaluateBankAccount_);
+    } else {
+        stateProcess_ = QuantLib::ext::make_shared<IrLgm1fStateProcess>(parametrization_);
+    }
     arguments_.resize(2);
     arguments_[0] = parametrization_->parameter(0);
     arguments_[1] = parametrization_->parameter(1);
