@@ -395,6 +395,16 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
         modelSigma = parametrization->sigma(t + 1E-4);
     }
     log << "t >= " << t << ": Sigma = " << modelSigma << ", Kappa = " << modelKappa << "\n";
+    if (parametrization != nullptr && parametrization->numberOfParameters() == 4) {
+        // cyclic seasonality extrapolation active: report the calibrated pillar factors s
+        Array cycleTimes = parametrization->parameterTimes(3);
+        Array cycleValues = parametrization->parameterValues(3);
+        log << "Cyclic seasonality factors:\n";
+        log << std::right << std::setw(3) << "#" << std::setw(14) << "pillarTime" << std::setw(14) << "s\n";
+        for (Size k = 0; k < cycleValues.size(); k++)
+            log << std::setw(3) << k << std::setprecision(6) << std::setw(14)
+                << (k < cycleTimes.size() ? cycleTimes[k] : Real(0.0)) << std::setw(14) << cycleValues[k] << "\n";
+    }
     return log.str();
 }
 

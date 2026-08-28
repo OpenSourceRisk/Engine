@@ -387,7 +387,8 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
             LOG("CamData, updating CommoditySchwartzParametrization:"
                 << " ccy=" << comData->currency() << " name=" << comData->name());
-            QL_REQUIRE(comPara->numberOfParameters() == 3, "3 model parameters for COM");
+            QL_REQUIRE(comPara->numberOfParameters() == 3 || comPara->numberOfParameters() == 4,
+                       "3 or 4 model parameters for COM");
             // overwrite initial values with calibration results
             comData->sigmaValue() = comPara->parameterValues(0).front();
             comData->kappaValue() = comPara->parameterValues(1).front();
@@ -395,6 +396,11 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
             values = comPara->parameterValues(2);
             comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
             comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
+            if (comPara->numberOfParameters() == 4) {
+                // cyclic seasonality extrapolation active: store calibrated pillar factors
+                Array cycleValues = comPara->parameterValues(3);
+                comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+            }
             comData->calibrateSigma() = false;
             comData->calibrateKappa() = false;
             comData->calibrateSeasonality() = false;

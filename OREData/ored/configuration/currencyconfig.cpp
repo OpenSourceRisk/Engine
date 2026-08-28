@@ -75,8 +75,8 @@ void CurrencyConfig::fromXML(XMLNode* baseNode) {
 
             addCurrencies();
 
-        } catch (std::exception&) {
-            ALOG("error loading currency config for name " << name << " iso code " << isoCode);
+        } catch (std::exception& e) {
+            ALOG("error loading currency config for name " << name << " iso code " << isoCode << ": " << e.what());
         }
     }
 }

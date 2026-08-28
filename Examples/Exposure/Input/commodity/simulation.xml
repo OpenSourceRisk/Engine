@@ -1,6 +1,6 @@
 <Simulation>
   <Parameters>
-    <Grid>250,1D</Grid>
+    <Grid>115,1W</Grid>
     <Discretization>Euler</Discretization>
     <Calendar>EUR,USD</Calendar>
     <Sequence>SobolBrownianBridge</Sequence>
@@ -74,7 +74,7 @@
           <InitialValue>0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 </InitialValue>
         </Seasonality>
         <CalibrationOptions>
-          <Expiries>c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17</Expiries>
+          <Expiries>c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24</Expiries>
           <Strikes></Strikes>
         </CalibrationOptions>
         <DriftFreeState>false</DriftFreeState>

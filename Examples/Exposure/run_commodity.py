@@ -11,3 +11,4 @@ print("| Exposure: Commodity                              |")
 print("+--------------------------------------------------+")
 
 oreex.run("Input/ore_commodity.xml")
+oreex.run("Input/ore_commodity_seasonality_cyclic.xml")
