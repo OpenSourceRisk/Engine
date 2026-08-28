@@ -71,12 +71,18 @@ public:
                           EndCriteria endCriteria = EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8),
                           Constraint constraint = Constraint(),
                           BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
-                          bool driftFreeState = false)
+                          bool driftFreeState = false,
+                          bool periodicExtrapolation = false,
+                          Size periodPillars = 0,
+                          Real periodLength = 1.0,
+                          std::vector<Real> periodicInitialValues = std::vector<Real>())
         : CommoditySchwartzData(name, currency, calibrationType, optionExpiries, optionStrikes, optimizationMethod, endCriteria, constraint, calibrationErrorType, driftFreeState),
           calibrateSigma_(calibrateSigma), sigmaType_(ParamType::Constant), sigmaValue_(sigma),
           calibrateKappa_(calibrateKappa),kappaType_(ParamType::Constant), kappaValue_(kappa),
           calibrateSeasonality_(calibrateSeasonality), seasonalityType_(seasonalityType), 
-          seasonalityTimes_(seasonalityTimes), seasonalityValues_(seasonalityValues) {}
+          seasonalityTimes_(seasonalityTimes), seasonalityValues_(seasonalityValues),
+          periodicExtrapolation_(periodicExtrapolation), periodPillars_(periodPillars),
+          periodLength_(periodLength), periodicInitialValues_(periodicInitialValues) {}
 
     //! \name Setters/Getters
     //@{
@@ -90,6 +96,10 @@ public:
     ParamType& seasonalityParamType() { return seasonalityType_; }
     std::vector<Time>& seasonalityTimes() { return seasonalityTimes_; }
     std::vector<Real>& seasonalityValues() { return seasonalityValues_; }
+    bool& periodicExtrapolation() { return periodicExtrapolation_; }
+    Size& periodPillars() { return periodPillars_; }
+    Real& periodLength() { return periodLength_; }
+    std::vector<Real>& periodicInitialValues() { return periodicInitialValues_; }
     //@}
 
      //! \name Serialisation
@@ -115,6 +125,10 @@ private:
     ParamType seasonalityType_ = ParamType::Constant;
     std::vector<Time> seasonalityTimes_;
     std::vector<Real> seasonalityValues_ = {0.0};
+    bool periodicExtrapolation_ = false;
+    Size periodPillars_ = 0;
+    Real periodLength_ = 1.0;
+    std::vector<Real> periodicInitialValues_;
 };
 } // namespace data
 } // namespace ore

@@ -902,11 +902,13 @@ void CrossAssetModelBuilder::buildModel() const {
     Size com2fAndersenBuilderIndex = 0;
     for (Size i = 0; i < comParametrizations.size() + com2fAndersenParametrizations.size(); i++) {
         QuantLib::ext::shared_ptr<CommoditySchwartzData> comConfig = config_->comConfigs()[i];
-        if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)){
-            QuantLib::ext::shared_ptr<CommoditySchwartzModel> comModel = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModel>(model_->comModel(i));
+        if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)) {
+            QuantLib::ext::shared_ptr<CommoditySchwartzModel> comModel =
+                QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModel>(model_->comModel(i));
 
             if (comData->calibrationType() == CalibrationType::None ||
-                (comData->calibrateSigma() == false && comData->calibrateKappa() == false && comData->calibrateSeasonality() == false)) {
+                (comData->calibrateSigma() == false && comData->calibrateKappa() == false &&
+                 comData->calibrateSeasonality() == false)) {
                 LOG("COM calibration is deactivated in the CommoditySchwartzModelData for name " << comData->name());
                 continue;
             }
@@ -929,90 +931,97 @@ void CrossAssetModelBuilder::buildModel() const {
                     resetModelParams(CrossAssetModel::AssetType::COM, 1, i, Null<Size>());
                     resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                     // calibrate the model.
-                    model_->calibrateComSchwartz1fGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_, toCalibrate);
-                } else if (comData->calibrationType() == CalibrationType::Bootstrap){
+                    model_->calibrateComSchwartz1fGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
+                                                         *optimizationMethod_, endCriteria_, toCalibrate);
+                } else if (comData->calibrationType() == CalibrationType::Bootstrap) {
                     if (comData->calibrateKappa())
-                        WLOG("CommoditySchwartzModel: skip kappa calibration for name " << comData->name() << " in BOOTSTRAP mode");
+                        WLOG("CommoditySchwartzModel: skip kappa calibration for name " << comData->name()
+                                                                                        << " in BOOTSTRAP mode");
                     if (comData->calibrateSigma())
-                        WLOG("CommoditySchwartzModel: skip sigma calibration for name " << comData->name() << " in BOOTSTRAP mode");    
-                    QL_REQUIRE( comData->seasonalityParamType() == ParamType::Piecewise,
-                            "CommoditySchwartzModel: Bootstrap calibration implemented only for time dependent seasonaltiy");
+                        WLOG("CommoditySchwartzModel: skip sigma calibration for name " << comData->name()
+                                                                                        << " in BOOTSTRAP mode");
+                    QL_REQUIRE(comData->seasonalityParamType() == ParamType::Piecewise,
+                               "CommoditySchwartzModel: Bootstrap calibration implemented only for time dependent "
+                               "seasonaltiy");
                     // reset to initial params to ensure identical calibration outcomes for identical baskets
                     if (comData->periodicExtrapolation()) {
-                    // calibrate the periodic seasonality pillars first (parameter block 3)
-                    Size n = comData->periodPillars();
-                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
-                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
-                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
-                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                        // calibrate the periodic seasonality pillars first (parameter block 3)
+                        Size n = comData->periodPillars();
+                        QL_REQUIRE(comOptionBaskets_[i].size() >= n,
+                                   "CommoditySchwartzModel: periodPillars=" << n
+                                                                            << " exceeds number of calibration options "
+                                                                            << comOptionBaskets_[i].size());
+                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                        resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
+                        resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                        model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, pillarHelpers, *optimizationMethod_, endCriteria_);
+                    }
                     resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
-                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
-                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
-                                                                             *optimizationMethod_, endCriteria_);
-                }
-                resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                     // calibrate the model.
-                    model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
-                                                                    *optimizationMethod_, endCriteria_);
-                }
-                else {
-                    //1. Bestfit
+                    model_->calibrateComSchwartz1fSeasonalityIterative(
+                        CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_);
+                } else {
+                    // 1. Bestfit
                     WLOG("CommoditySchwartzModel: First, BESTFIT calibration for name " << comData->name());
                     map<Size, bool> toCalibrate;
                     toCalibrate[0] = comData->calibrateSigma();
                     toCalibrate[1] = comData->calibrateKappa();
-                    if (toCalibrate[0] || toCalibrate[1]){
-                    // reset to initial params to ensure identical calibration outcomes for identical baskets
+                    if (toCalibrate[0] || toCalibrate[1]) {
+                        // reset to initial params to ensure identical calibration outcomes for identical baskets
                         resetModelParams(CrossAssetModel::AssetType::COM, 0, i, Null<Size>());
                         resetModelParams(CrossAssetModel::AssetType::COM, 1, i, Null<Size>());
                         // calibrate the model.
-                        model_->calibrateComSchwartz1fGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_, toCalibrate);
+                        model_->calibrateComSchwartz1fGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
+                                                             *optimizationMethod_, endCriteria_, toCalibrate);
                     } else {
-                        WLOG("CommoditySchwartzModel: skip sigma and kappa calibration for name " << comData->name() << " in BESTFIT mode");
+                        WLOG("CommoditySchwartzModel: skip sigma and kappa calibration for name "
+                             << comData->name() << " in BESTFIT mode");
                     }
-                    //2. Bootstrap
+                    // 2. Bootstrap
                     resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                     WLOG("CommoditySchwartzModel: second, BOOTSTRAP calibration for name " << comData->name());
                     if (comData->periodicExtrapolation()) {
-                    // calibrate the periodic seasonality pillars first (parameter block 3)
-                    Size n = comData->periodPillars();
-                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
-                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
-                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
-                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
-                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
-                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
-                                                                             *optimizationMethod_, endCriteria_);
+                        // calibrate the periodic seasonality pillars first (parameter block 3)
+                        Size n = comData->periodPillars();
+                        QL_REQUIRE(comOptionBaskets_[i].size() >= n,
+                                   "CommoditySchwartzModel: periodPillars=" << n
+                                                                            << " exceeds number of calibration options "
+                                                                            << comOptionBaskets_[i].size());
+                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                        resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                        model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, pillarHelpers, *optimizationMethod_, endCriteria_);
+                    }
+                    model_->calibrateComSchwartz1fSeasonalityIterative(
+                        CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_);
                 }
-                model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
-                                                                    *optimizationMethod_, endCriteria_);
-                }
-                
+
                 DLOG("COM " << comData->name() << " calibration errors:");
                 comOptionCalibrationErrors_[i] = getCalibrationError(comOptionBaskets_[i]);
                 if (fabs(comOptionCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
                     TLOGGERSTREAM("Calibration details:");
-                    TLOGGERSTREAM(
-                        getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
+                    TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
                     TLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                 } else {
-                    std::string exceptionMessage = "COM " + comData->name() + " index " + std::to_string(i) + " calibration error " +
-                                                    std::to_string(comOptionCalibrationErrors_[i]) +
-                                                    " exceeds tolerance " +
-                                                    std::to_string(config_->bootstrapTolerance());
+                    std::string exceptionMessage =
+                        "COM " + comData->name() + " index " + std::to_string(i) + " calibration error " +
+                        std::to_string(comOptionCalibrationErrors_[i]) + " exceeds tolerance " +
+                        std::to_string(config_->bootstrapTolerance());
                     StructuredModelWarningMessage("Failed to calibrate COM Model", exceptionMessage, id_).log();
                     WLOGGERSTREAM("Calibration details:");
-                    WLOGGERSTREAM(
-                        getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
+                    WLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
                     WLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                     if (!continueOnError_)
                         QL_FAIL(exceptionMessage);
                 }
-
             }
             csBuilder[csBuilderIndex]->setCalibrationDone();
             csBuilderIndex++;
-        } else if (auto com2fAndersenData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfig)) {
+        } else if (auto com2fAndersenData =
+                       QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfig)) {
             QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comNfModel = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(model_->comModel(i));
             
             QL_REQUIRE(comNfModel, "It is not a CommoditySchwartzNfModel");
@@ -1115,7 +1124,6 @@ void CrossAssetModelBuilder::buildModel() const {
             com2fAndersenBuilderIndex++;
         } else {
             LOG("" << i << "th COM parametrization is neither 1f nor 2f-Andersen, skipping calibration.");
-                
         }
     }
 
