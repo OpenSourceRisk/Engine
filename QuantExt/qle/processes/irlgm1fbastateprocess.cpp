@@ -27,6 +27,15 @@ IrLgm1fBaStateProcess::IrLgm1fBaStateProcess(const QuantLib::ext::shared_ptr<IrL
     : StochasticProcess(QuantLib::ext::make_shared<QuantLib::EulerDiscretization>()), p_(parametrization),
       evaluateBankAccount_(evaluateBankAccount) {}
 
+void IrLgm1fBaStateProcess::resetCache(const Size timeSteps) const {
+    cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
+    timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
+    cache_drift_.clear();
+    cache_diffusion_.clear();
+    p_->update();
+    std::cout << "enabling cache on irlgm1f ba process." << std::endl;
+}
+
 Size IrLgm1fBaStateProcess::size() const { return 1 + (evaluateBankAccount_ ? 1 : 0); }
 
 Size IrLgm1fBaStateProcess::factors() const { return 1; }
