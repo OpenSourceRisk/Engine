@@ -767,11 +767,17 @@ void CrossAssetModelBuilder::buildModel() const {
 
             if (model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F &&
                 model_->modelType(CrossAssetModel::AssetType::IR, i + 1) == CrossAssetModel::ModelType::LGM1F) {
+
+                // Analytic Engine path
+
                 auto engine = ext::make_shared<QuantExt::AnalyticCcLgmFxOptionEngine>(model_, i);
                 engine->cache(true);
                 std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(),
                               [&engine](auto& p) { p->setPricingEngine(engine); });
             } else {
+
+                // Generic MC Engine path
+
                 std::vector<Size> dummy;
                 auto proj = getProjectedCrossAssetModel(*model_,
                                                         {{CrossAssetModel::AssetType::IR, 0},

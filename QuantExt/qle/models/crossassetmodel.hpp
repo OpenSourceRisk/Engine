@@ -616,7 +616,7 @@ inline const QuantLib::ext::shared_ptr<CommodityModel> CrossAssetModel::comModel
 }
 
 inline const QuantLib::ext::shared_ptr<HwModel> CrossAssetModel::hw(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<HwModel>(irModels_[idx(CrossAssetModel::AssetType::IR, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<HwModel>(irModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not IR-HW");
     return tmp;
 }
@@ -626,7 +626,7 @@ inline const QuantLib::ext::shared_ptr<IrHwParametrization> CrossAssetModel::irh
 }
 
 inline const QuantLib::ext::shared_ptr<QGModel> CrossAssetModel::QG(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<QGModel>(irModels_[idx(CrossAssetModel::AssetType::IR, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<QGModel>(irModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not IR-QG");
     return tmp;
 }
@@ -636,7 +636,7 @@ inline const QuantLib::ext::shared_ptr<IrQGParametrization> CrossAssetModel::irQ
 }
 
 inline const QuantLib::ext::shared_ptr<LinearGaussMarkovModel> CrossAssetModel::lgm(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<LinearGaussMarkovModel>(irModels_[idx(CrossAssetModel::AssetType::IR, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<LinearGaussMarkovModel>(irModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not IR-LGM1F");
     return tmp;
 }
@@ -736,7 +736,7 @@ inline const QuantLib::ext::shared_ptr<FxBsParametrization> CrossAssetModel::fxb
 }
 
 inline const QuantLib::ext::shared_ptr<FxBsModel> CrossAssetModel::fxbsModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxBsModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxBsModel>(fxModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-BS");
     return tmp;
 }
@@ -750,7 +750,7 @@ inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxl
 }
 
 inline const QuantLib::ext::shared_ptr<FxLvModel> CrossAssetModel::fxlvModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxLvModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxLvModel>(fxModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Lv");
     return tmp;
 }
@@ -763,7 +763,7 @@ inline const QuantLib::ext::shared_ptr<FxHestonParametrization> CrossAssetModel:
 }
 
 inline const QuantLib::ext::shared_ptr<FxHestonModel> CrossAssetModel::fxHestonModel(const Size ccy) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxHestonModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxHestonModel>(fxModels_[ccy]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Heston");
     return tmp;
 }
