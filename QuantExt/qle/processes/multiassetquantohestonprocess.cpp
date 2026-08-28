@@ -91,6 +91,8 @@ MultiAssetQuantoHestonProcess::MultiAssetQuantoHestonProcess(
 
     // populate the correction matrices
 
+    ptdCorrectionMatrices_.resize(segments_, std::vector<Matrix>(models_));
+
     for (Size k = 0; k < segments_; ++k) {
         // Like the AnalyticPTDHestonEngine we set t to the segment's mid point, to stay away from jump dates
         Real t = 0.5 * (grid_[k + 1] + grid_[k]);

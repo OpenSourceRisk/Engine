@@ -766,7 +766,7 @@ void CrossAssetModelBuilder::buildModel() const {
             // to use the generic mc engine
 
             if (model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F &&
-                model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F) {
+                model_->modelType(CrossAssetModel::AssetType::IR, i + 1) == CrossAssetModel::ModelType::LGM1F) {
                 auto engine = ext::make_shared<QuantExt::AnalyticCcLgmFxOptionEngine>(model_, i);
                 engine->cache(true);
                 std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(),
