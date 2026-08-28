@@ -399,16 +399,22 @@ void McMultiLegBaseEngine::generatePathValues(const std::vector<Real>& simulatio
 
     TimeGrid timeGrid(times.begin(), times.end());
 
-    QuantLib::ext::shared_ptr<StochasticProcess> process = model_->stateProcess();
+    QuantLib::ext::shared_ptr<StochasticProcess> process;
     if (model_->dimension() == 1) {
-        // use lgm process if possible for better performance
-        auto tmp = QuantLib::ext::make_shared<IrLgm1fStateProcess>(model_->irlgm1f(0));
-        tmp->resetCache(timeGrid.size() - 1);
-        process = tmp;
-    } else if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-        // enable cache
-        tmp->resetCache(timeGrid.size() - 1);
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->lgm(0)->stateProcess())) {
+            tmp->resetCache(timeGrid.size() - 1);
+            process = tmp;
+        }
     }
+    if (process == nullptr) {
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
+            tmp->resetCache(timeGrid.size() - 1);
+            process = tmp;
+        }
+    }
+
+    QL_REQUIRE(process != nullptr,
+               "McMultiLegBaseEngine::generatePathValues(): could not get process. Internal error.");
 
     auto pathGenerator = makeMultiPathGenerator(calibrationPathGenerator_, process, timeGrid, calibrationSeed_,
                                                 ordering_, directionIntegers_);
