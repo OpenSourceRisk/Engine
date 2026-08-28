@@ -635,7 +635,7 @@ inline const QuantLib::ext::shared_ptr<IrQGParametrization> CrossAssetModel::irQ
 
 inline const QuantLib::ext::shared_ptr<LinearGaussMarkovModel> CrossAssetModel::lgm(const Size ccy) const {
     QL_REQUIRE(modelType(CrossAssetModel::AssetType::IR, ccy) == CrossAssetModel::ModelType::LGM1F,
-               "model at " << ccy << " is not IR-QG");
+               "model at " << ccy << " is not IR-LGM1F");
     return QuantLib::ext::static_pointer_cast<LGM>(irModels_[ccy]);
 }
 
