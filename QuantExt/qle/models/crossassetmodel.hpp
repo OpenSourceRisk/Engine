@@ -214,12 +214,15 @@ public:
     /*! FXBS components, ccy=0 referes to the first foreign currency,
         so it corresponds to ccy+1 if you want to get the corresponding
         irmgl1f component */
+    const QuantLib::ext::shared_ptr<FxBsModel> fxbsModel(const Size ccy) const;
     const QuantLib::ext::shared_ptr<FxBsParametrization> fxbs(const Size ccy) const;
 
     /*! FXLV component */
+    const QuantLib::ext::shared_ptr<FxLvModel> fxlvModel(const Size ccy) const;
     const QuantLib::ext::shared_ptr<FxLvParametrization> fxlv(const Size ccy) const;
 
     /*! FXHeston component */
+    const QuantLib::ext::shared_ptr<FxHestonModel> fxHestonModel(const Size ccy) const;
     const QuantLib::ext::shared_ptr<FxHestonParametrization> fxheston(const Size ccy) const;
 
     /*! INF DK components */
@@ -547,7 +550,7 @@ protected:
     // parametrizations, models
     std::vector<QuantLib::ext::shared_ptr<Parametrization>> p_;
     std::vector<QuantLib::ext::shared_ptr<IrModel>> irModels_; // HwModel or LGM1F
-    std::vector<QuantLib::ext::shared_ptr<FxModel>> fxModels_; // FxBsModel
+    std::vector<QuantLib::ext::shared_ptr<FxModel>> fxModels_; // FxBsModel, FxLvModel, FxHestonModel
     std::vector<QuantLib::ext::shared_ptr<CrCirpp>> crcirppModel_;
     std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_; 
     Matrix rho_;
@@ -732,6 +735,13 @@ inline const QuantLib::ext::shared_ptr<FxBsParametrization> CrossAssetModel::fxb
     return tmp;
 }
 
+inline const QuantLib::ext::shared_ptr<FxBsModel> CrossAssetModel::fxbsModel(const Size ccy) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxBsModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-BS");
+    return tmp;
+}
+
+
 inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxlv(const Size ccy) const {
     QuantLib::ext::shared_ptr<FxLvParametrization> tmp =
         QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
@@ -739,10 +749,22 @@ inline const QuantLib::ext::shared_ptr<FxLvParametrization> CrossAssetModel::fxl
     return tmp;
 }
 
+inline const QuantLib::ext::shared_ptr<FxLvModel> CrossAssetModel::fxlvModel(const Size ccy) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxLvModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Lv");
+    return tmp;
+}
+
 inline const QuantLib::ext::shared_ptr<FxHestonParametrization> CrossAssetModel::fxheston(const Size ccy) const {
     QuantLib::ext::shared_ptr<FxHestonParametrization> tmp =
         QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[idx(CrossAssetModel::AssetType::FX, ccy)]);
     QL_REQUIRE(tmp, "model at " << ccy << " is not FX-HESTON");
+    return tmp;
+}
+
+inline const QuantLib::ext::shared_ptr<FxHestonModel> CrossAssetModel::fxHestonModel(const Size ccy) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<FxHestonModel>(irModels_[idx(CrossAssetModel::AssetType::FX, ccy)]);
+    QL_REQUIRE(tmp, "model at " << ccy << " is not FX-Heston");
     return tmp;
 }
 

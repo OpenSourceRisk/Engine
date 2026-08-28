@@ -22,12 +22,18 @@
 
 namespace QuantExt {
 
-GenericMcIrFxOptionEngine::GenericMcIrFxOptionEngine(ext::shared_ptr<Parametrization> r,
-                                                     ext::shared_ptr<Parametrization> q,
-                                                     ext::shared_ptr<Parametrization> fx, Matrix correlation,
-                                                     Size mcSamples, Size timeStepsPerYear)
+GenericMcIrFxOptionEngine::GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r, ext::shared_ptr<IrModel> q,
+                                                     ext::shared_ptr<FxModel> fx, Matrix correlation, Size mcSamples,
+                                                     Size timeStepsPerYear)
     : r_(std::move(r)), q_(std::move(q)), fx_(std::move(fx)), correlation_(std::move(correlation)),
-      mcSamples_(mcSamples), timeStepsPerYear_(timeStepsPerYear) {}
+      mcSamples_(mcSamples), timeStepsPerYear_(timeStepsPerYear) {
+    registerWith(r_);
+    registerWith(q_);
+    registerWith(fx_);
+    p_r_ = r_->parametrizationBase();
+    p_q_ = q_->parametrizationBase();
+    p_fx_ = fx_->parametrizationBase();
+}
 
 void GenericMcIrFxOptionEngine::setCachedExpiries(std::set<Date> expiries) const {
     expiries_ = std::move(expiries);
@@ -48,8 +54,8 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
     fxRate_.resize(expiries_.size(), RandomVariable(mcSamples_));
     numeraire_.resize(expiries_.size(), RandomVariable(mcSamples_));
 
-    model_ = ext::make_shared<CrossAssetModel>(std::vector<ext::shared_ptr<Parametrization>>{r_, q_, fx_}, correlation_,
-                                               SalvagingAlgorithm::Type::Spectral, IrModel::Measure::BA,
+    model_ = ext::make_shared<CrossAssetModel>(std::vector<ext::shared_ptr<Parametrization>>{p_r_, p_q_, p_fx_},
+                                               correlation_, SalvagingAlgorithm::Type::Spectral, IrModel::Measure::BA,
                                                CrossAssetModel::Discretization::BestMarginalDiscretization);
     auto process = model_->stateProcess();
 

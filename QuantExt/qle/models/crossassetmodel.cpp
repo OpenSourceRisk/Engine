@@ -885,9 +885,14 @@ void CrossAssetModel::calibrateBsVolatilitiesIterative(
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
-        calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(idx)->calibrateVolatilitiesIterative(helpers, method, endCriteria, constraint, weights);
+    } else {
+        // for equity we want to delegate to fxeq(idx) as well, once we have that
+        for (Size i = 0; i < helpers.size(); ++i) {
+            std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+            calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+        }
     }
     update();
 }

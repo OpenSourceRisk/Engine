@@ -34,8 +34,8 @@ class Parametrization;
 
 class GenericMcIrFxOptionEngine : public GenericEngine<VanillaOption::arguments, VanillaOption::results> {
 public:
-    GenericMcIrFxOptionEngine(ext::shared_ptr<Parametrization> r, const ext::shared_ptr<Parametrization> q,
-                              ext::shared_ptr<Parametrization> fx, Matrix correlation, Size mcSamples = 1 << 13,
+    GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r, const ext::shared_ptr<IrModel> q,
+                              ext::shared_ptr<FxModel> fx, Matrix correlation, Size mcSamples = 1 << 13,
                               Size timeStepsPerYear = 24);
     void calculate() const override;
 
@@ -53,7 +53,9 @@ private:
     void populatePaths() const;
     Real time(const Date& d) const;
 
-    ext::shared_ptr<Parametrization> r_, q_, fx_;
+    ext::shared_ptr<IrModel> r_, q_;
+    ext::shared_ptr<FxModel> fx_;
+    ext::shared_ptr<Parametrization> p_r_, p_q_, p_fx_;
     Matrix correlation_;
 
     Size mcSamples_;

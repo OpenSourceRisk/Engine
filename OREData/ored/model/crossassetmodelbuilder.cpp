@@ -778,8 +778,8 @@ void CrossAssetModelBuilder::buildModel() const {
                                                          {CrossAssetModel::AssetType::IR, i + 1},
                                                          {CrossAssetModel::AssetType::FX, i}},
                                                         dummy);
-                auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(proj->ir(0), proj->ir(i), proj->fx(0),
-                                                                          proj->correlation(), 1 << 13, 24);
+                auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
+                    proj->irModel(0), proj->irModel(i), proj->fxModel(0), proj->correlation(), 1 << 13, 24);
                 std::set<Date> allExpiries;
                 std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(), [&allExpiries](auto& p) {
                     allExpiries.insert(

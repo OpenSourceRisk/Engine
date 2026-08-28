@@ -49,6 +49,14 @@ public:
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                        const Real r_for, const bool enforceEuler = false) const override;
 
+    /*! linked calibrated model interface */
+    void generateArguments() override;
+
+    void calibrateVolatilitiesIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                        OptimizationMethod& method, const EndCriteria& endCriteria,
+                                        const Constraint& constraint, const std::vector<Real>& weights);
+    std::vector<bool> MoveVolatility(const Size i);
+
 private:
     QuantLib::ext::shared_ptr<FxBsParametrization> parametrization_;
     IrModel::Measure measure_;
@@ -58,6 +66,8 @@ inline FxBsModel::FxBsModel(const QuantLib::ext::shared_ptr<FxBsParametrization>
                             const IrModel::Measure measure)
     : parametrization_(parametrization), measure_(measure) {
     QL_REQUIRE(parametrization != nullptr, "FxBsModel: parametrization is null");
+    arguments_.resize(1);
+    arguments_[0] = parametrization_->parameter(0);
 }
 
 inline double FxBsModel::volatility(const Time t, const Array&) const { return parametrization_->sigma(t); }
@@ -67,6 +77,27 @@ inline Array FxBsModel::marginalStep(const Time t0, const Array& x0, const Time 
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "FxBsModel::marginalStep(): only BA measure is supported");
     Real sigma = parametrization_->sigma(t0);
     return x0 + (r_dom - r_for - 0.5 * sigma * sigma) * dt + sigma * std::sqrt(dt) * dw[0];
+}
+
+inline void FxBsModel::generateArguments() {
+    parametrization_->update();
+}
+
+inline void FxBsModel::calibrateVolatilitiesIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                        OptimizationMethod& method, const EndCriteria& endCriteria,
+                                        const Constraint& constraint, const std::vector<Real>& weights) {
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MoveVolatility(i));
+    }
+}
+
+inline std::vector<bool> FxBsModel::MoveVolatility(const Size i) {
+    QL_REQUIRE(i < parametrization_->parameter(0)->size(),
+               "volatility index (" << i << ") out of range 0..." << parametrization_->parameter(0)->size() - 1);
+    std::vector<bool> res(parametrization_->parameter(0)->size(), true);
+    res[i] = false;
+    return res;
 }
 
 } // namespace QuantExt
