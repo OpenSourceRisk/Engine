@@ -43,7 +43,11 @@ public:
         const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
         BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
     FutureOptionHelper(
-        const Date& exerciseDate, const Real strike,
+        const Date& exerciseDate, const Real strike, const Handle<QuantExt::PriceTermStructure> priceCurve,
+        const Handle<Quote> volatility,
+        BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
+    FutureOptionHelper(
+        const Date& exerciseDate, const Date& futureExpiryDate, const Real strike,
         const Handle<QuantExt::PriceTermStructure> priceCurve, const Handle<Quote> volatility,
         BlackCalibrationHelper::CalibrationErrorType errorType = BlackCalibrationHelper::RelativePriceError);
     void addTimesTo(std::list<Time>&) const override {}
