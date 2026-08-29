@@ -17,6 +17,12 @@
 */
 
 #include <orea/app/structuredanalyticserror.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/correlationtermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/scenario/sensitivityscenariogenerator.hpp>
 
 #include <ored/utilities/indexparser.hpp>
@@ -1439,7 +1445,7 @@ void SensitivityScenarioGenerator::generateCapFloorVolScenarios(bool up) {
                                            : data.shiftExpiries;
         QL_REQUIRE(expiries.size() == data.shiftExpiries.size(), "mismatch between effective shift expiries ("
                                                                      << expiries.size() << ") and shift tenors ("
-                                                                     << data.shiftExpiries.size());
+                                                                     << data.shiftExpiries.size()<<")");
         vector<Real> shiftExpiryTimes(expiries.size(), 0.0);
         vector<Real> shiftStrikes = data.shiftStrikes;
         // Has an ATM shift been configured?
@@ -2306,7 +2312,13 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
         // Tenors for this name in simulation market
         vector<Period> simMarketTenors;
         try {
-            simMarketTenors = simMarketData_->commodityCurveTenors(name);
+            auto pillars = simMarketData_->commodityCurveTenors(name);
+            if (auto simTenors = std::get_if<std::vector<Period>>(&pillars)) {
+                simMarketTenors = *simTenors;
+            } else if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&pillars)) {
+                auto expCalc = commodityFutureExpiryCalculatorFromConvention(name);
+                simMarketTenors = expCalc->tenorsFromContinuationIndices(asof, *continuationIndices, false);
+            }
         } catch (const std::exception& e) {
             ALOG("skip scenario generation for comm curve " << name << ": " << e.what());
             continue;

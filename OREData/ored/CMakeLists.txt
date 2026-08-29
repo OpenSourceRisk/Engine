@@ -653,6 +653,7 @@ portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
 portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp

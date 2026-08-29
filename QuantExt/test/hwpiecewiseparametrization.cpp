@@ -161,7 +161,7 @@ BOOST_AUTO_TEST_CASE(testFunction_g) {
             Hinv(i, i) = 1.0 / h[i];
         }
 
-        check_close(pw->sigma_x(t) * Hinv, pw->HwParametrization::g(t), tol);
+        check_close(pw->sigma_x(t) * Hinv, pw->HwParametrization<YieldTermStructure>::g(t), tol);
     }
 }
 

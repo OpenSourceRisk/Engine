@@ -17,6 +17,7 @@
 */
 
 #include <orea/aggregation/staticcreditxvacalculator.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/error_of_mean.hpp>

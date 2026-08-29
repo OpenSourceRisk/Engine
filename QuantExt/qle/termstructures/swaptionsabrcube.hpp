@@ -30,11 +30,18 @@
 #include <ql/termstructures/volatility/swaption/swaptionvolcube.hpp>
 #include <ql/shared_ptr.hpp>
 #include <ql/optional.hpp>
+
 namespace QuantExt {
 using namespace QuantLib;
 
 class SwaptionSabrCube : public SwaptionVolatilityCube {
 public:
+    using SliceParamInfo = SabrParametricVolatility::SliceParamInfo;
+    // Option tenor, underlying swap tenor key.
+    using OptUndKey = std::pair<QuantLib::Period, QuantLib::Period>;
+    // Model parameter data: SABR parametric slices keyed on (option tenor, underlying swap tenor).
+    using ModelParamData = std::map<OptUndKey, SliceParamInfo>;
+
     SwaptionSabrCube(const Handle<SwaptionVolatilityStructure>& atmVolStructure,
                      const std::vector<Period>& optionTenors, const std::vector<Period>& swapTenors,
                      const std::vector<Period>& atmOptionTenors, const std::vector<Period>& atmSwapLengths,
@@ -44,13 +51,14 @@ public:
                      const QuantLib::ext::shared_ptr<SwapIndex>& shortSwapIndexBase,
                      const QuantExt::SabrParametricVolatility::ModelVariant modelVariant,
                      const QuantLib::ext::optional<QuantLib::VolatilityType> outputVolatilityType = QuantLib::ext::nullopt,
-                     const std::map<std::pair<Period, Period>,
-                                    std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
-                         initialModelParameters = {},
-                     const std::vector<Real>& outputShift = {}, const std::vector<Real>& modelShift = {},
+                     const ModelParamData& initialModelParameters = {},
+                     const std::vector<Real>& outputShift = {},
+                     const std::vector<Real>& modelShift = {},
                      const QuantLib::Size maxCalibrationAttempts = 10,
                      const QuantLib::Real exitEarlyErrorThreshold = 0.005,
-                     const QuantLib::Real maxAcceptableError = 0.05, bool stickySabr = false);
+                     const QuantLib::Real maxAcceptableError = 0.05,
+                     bool stickySabr = false);
+
     // LazyObject interface
     void performCalculations() const override;
 
@@ -58,12 +66,10 @@ public:
     QuantLib::ext::shared_ptr<SmileSection> smileSectionImpl(Time optionTime, Time swapLength) const override;
     VolatilityType volatilityType() const override;
 
-    // inspectors
+    // Inspectors
     const QuantLib::ext::shared_ptr<ParametricVolatility>& parametricVolatility() const;
     QuantExt::SabrParametricVolatility::ModelVariant modelVariant() const { return modelVariant_; }
-    const std::map<std::pair<QuantLib::Period, QuantLib::Period>,
-             std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
-        initialModelParameters() const { return initialModelParameters_; }
+    const ModelParamData& initialModelParameters() const { return initialModelParameters_; }
     const std::vector<Real>& outputShift() const { return outputShift_; }
     const std::vector<Real>& modelShift() const { return modelShift_; }
     QuantLib::Size maxCalibrationAttempts() const { return maxCalibrationAttempts_; }
@@ -80,9 +86,7 @@ private:
     std::vector<Period> atmOptionTenors_, atmSwapTenors_;
     QuantExt::SabrParametricVolatility::ModelVariant modelVariant_;
     QuantLib::ext::optional<QuantLib::VolatilityType> outputVolatilityType_;
-    std::map<std::pair<QuantLib::Period, QuantLib::Period>,
-             std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>
-        initialModelParameters_;
+    ModelParamData initialModelParameters_;
     std::vector<Real> outputShift_;
     std::vector<Real> modelShift_;
     QuantLib::Size maxCalibrationAttempts_;

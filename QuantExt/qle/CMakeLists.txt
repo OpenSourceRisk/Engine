@@ -480,6 +480,7 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/futureexpirycalculator.cpp
 time/fxdategeneration.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp

@@ -25,10 +25,10 @@ CommoditySchwartzModel::CommoditySchwartzModel(const QuantLib::ext::shared_ptr<C
                                                const Discretization discretization)
     : parametrization_(parametrization), discretization_(discretization) {
     QL_REQUIRE(parametrization_ != nullptr, "CommoditySchwartzModel: parametrization is null");
-    arguments_.resize(3);
-    arguments_[0] = parametrization_->parameter(0);
-    arguments_[1] = parametrization_->parameter(1);
-    arguments_[2] = parametrization_->parameter(2);
+    const Size nParams = parametrization_->numberOfParameters();
+    arguments_.resize(nParams);
+    for (Size i = 0; i < nParams; ++i)
+        arguments_[i] = parametrization_->parameter(i);
     stateProcess_ = QuantLib::ext::make_shared<CommoditySchwartzStateProcess>(parametrization_, discretization_);
 }
 

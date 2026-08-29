@@ -52,7 +52,7 @@ public:
     //@{
     const InflationCapFloorVolatilityCurveSpec& spec() const { return spec_; }
     //! Caplet/Floorlet curve or surface i.e. result of stripping
-    const QuantLib::ext::shared_ptr<QuantExt::YoYOptionletVolatilitySurface> yoyInflationCapFloorVolSurface() const {
+    const QuantLib::ext::shared_ptr<QuantLib::YoYOptionletVolatilitySurface> yoyInflationCapFloorVolSurface() const {
         return yoyVolSurface_;
     }
     const QuantLib::ext::shared_ptr<QuantExt::CPIVolatilitySurface> cpiInflationCapFloorVolSurface() const {
@@ -80,7 +80,7 @@ private:
         map<string, QuantLib::ext::shared_ptr<InflationCurve>>& inflationCurves);
 
     InflationCapFloorVolatilityCurveSpec spec_;
-    QuantLib::ext::shared_ptr<QuantExt::YoYOptionletVolatilitySurface> yoyVolSurface_;
+    QuantLib::ext::shared_ptr<QuantLib::YoYOptionletVolatilitySurface> yoyVolSurface_;
     QuantLib::ext::shared_ptr<QuantExt::CPIVolatilitySurface> cpiVolSurface_;
     bool useMarketYoyCurve_;
     QuantLib::ext::shared_ptr<YoYInflationTermStructure> yoyTs_;

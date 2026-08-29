@@ -17,6 +17,7 @@
 */
 
 #include <qle/models/crlgm1fparametrization.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <ored/model/crlgmbuilder.hpp>
 #include <ored/utilities/log.hpp>

@@ -17,6 +17,7 @@
 */
 
 #include <boost/lexical_cast.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
@@ -664,6 +665,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
             Size n_strikes = data.shiftStrikes.size();
             Size n_expiries = data.shiftExpiries.size();
             bool singleCurve = data.parInstrumentSingleCurve;
+            QL_REQUIRE(
+                data.parInstruments.size() >= n_strikes,
+                "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par instruments for index "
+                    << indexName << " expected at least " << n_strikes << " entries, got "
+                    << data.parInstruments.size());
             for (Size j = 0; j < n_strikes; ++j) {
                 Real strike = data.shiftStrikes[j];
                 pair<string, Size> key(indexName, j);
@@ -673,11 +679,10 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     if (!dryRun && !relevantRiskFactors.empty() &&
                         relevantRiskFactors.find(key) == relevantRiskFactors.end())
                         continue;
-
                     bool recognised = true;
                     string instType;
                     try {
-                        instType = data.parInstruments[j];
+                        instType = data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
                         QL_REQUIRE(conventionsMap.find(instType) != conventionsMap.end(),
                                    "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for "

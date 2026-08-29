@@ -27,6 +27,7 @@
 #include <orea/aggregation/staticcreditxvacalculator.hpp>
 #include <orea/aggregation/xvacalculator.hpp>
 #include <orea/app/analytic.hpp>
+#include <orea/app/analytics/addbermudanclones.hpp>
 #include <orea/app/analytics/analyticfactory.hpp>
 #include <orea/app/analytics/bacvaanalytic.hpp>
 #include <orea/app/analytics/calibrationanalytic.hpp>
@@ -158,6 +159,7 @@
 #include <orea/scenario/aggregationscenariodata.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
+#include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <orea/scenario/csvscenariogenerator.hpp>
 #include <orea/scenario/cvascenario.hpp>

@@ -32,11 +32,48 @@
 #include <orea/scenario/stressscenariogenerator.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
+#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace analytics {
 
-void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
+void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
+    const auto& inputPath = inputs->setupVariables().inputPath_;
+    std::string tmp;
+
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "marketConfigFile") && !tmp.empty()) {
+        std::string file = (inputPath / tmp).generic_string();
+        LOG("Loading xva sensitivity scenario sim market parameters from file: " << file);
+        inputs->setXvaSensiSimMarketParamsFromFile(file);
+    } else {
+        WLOG("ScenarioSimMarket parameters for xva sensitivity not loaded");
+    }
+
+    tmp.clear();
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "sensitivityConfigFile") && !tmp.empty()) {
+        std::string file = (inputPath / tmp).generic_string();
+        LOG("Load xva sensitivity scenario data from file: " << file);
+        inputs->setXvaSensiScenarioDataFromFile(file);
+    } else {
+        WLOG("Xva sensitivity scenario data not loaded");
+    }
+
+    bool boolParam;
+    if (inputs->loadParameter<bool>(boolParam, "xvaSensitivity", "parSensitivity", false, ore::data::parseBool))
+        inputs->setXvaSensiParSensi(boolParam);
+
+    if (inputs->loadParameter<bool>(boolParam, "xvaSensitivity", "outputJacobi", false, ore::data::parseBool))
+        inputs->setXvaSensiOutputJacobi(boolParam);
+
+    Real threshold;
+    if (inputs->loadParameter<Real>(threshold, "xvaSensitivity", "outputSensitivityThreshold", false,
+                                    ore::data::parseReal))
+        inputs->setXvaSensiThreshold(threshold);
+
+    tmp.clear();
+    if (inputs->loadParameter<std::string>(tmp, "xvaSensitivity", "outputPrecision") && !tmp.empty())
+        inputs->setXvaSensiOutputPrecision(ore::data::parseInteger(tmp));
+}
 
 XvaResults::XvaResults(const QuantLib::ext::shared_ptr<InMemoryReport>& xvaReport) {
     QL_REQUIRE(xvaReport != nullptr, "Empty xvaReport, can not extract any values");

@@ -1,0 +1,101 @@
+<CurveConfiguration>
+	<SwaptionVolatilities>
+		<SwaptionVolatility>
+			<CurveId>USD</CurveId>
+			<CurveDescription>USD normal swaption volatilities</CurveDescription>
+			<Dimension>Smile</Dimension>
+			<VolatilityType>Normal</VolatilityType>
+			<OutputVolatilityType>Normal</OutputVolatilityType>
+			<Extrapolation>Flat</Extrapolation>
+			<DayCounter>Actual/365 (Fixed)</DayCounter>
+			<Calendar>JoinHolidays(US settlement, UK settlement)</Calendar>
+			<BusinessDayConvention>Following</BusinessDayConvention>
+			<OptionTenors>1M, 3M, 6M, 1Y, 2Y, 3Y, 4Y, 5Y, 7Y, 10Y, 15Y, 20Y, 25Y, 30Y</OptionTenors>
+			<SwapTenors>1Y, 2Y, 3Y, 4Y, 5Y, 6Y, 7Y, 8Y, 9Y, 10Y, 15Y, 20Y, 25Y, 30Y</SwapTenors>
+			<ShortSwapIndexBase>USD-CMS-1Y</ShortSwapIndexBase>
+			<SwapIndexBase>USD-CMS-30Y</SwapIndexBase>
+			<SmileOptionTenors>1M, 3M, 6M, 1Y, 2Y, 3Y, 4Y, 5Y, 7Y, 10Y, 15Y, 20Y, 25Y, 30Y</SmileOptionTenors>
+			<SmileSwapTenors>1Y, 2Y, 3Y, 4Y, 5Y, 6Y, 7Y, 8Y, 9Y, 10Y, 15Y, 20Y, 25Y, 30Y</SmileSwapTenors>
+			<SmileSpreads>-0.02, -0.015, -0.01, -0.005, -0.0025, 0.0025, 0.005, 0.01, 0.015, 0.02</SmileSpreads>
+			<Report />
+		</SwaptionVolatility>
+	</SwaptionVolatilities>
+	<YieldCurves>
+		<YieldCurve>
+			<CurveId>USD-DUMMY</CurveId>
+			<CurveDescription>USD discount=1 curve</CurveDescription>
+			<Currency>USD</Currency>
+			<DiscountCurve />
+			<Segments>
+				<Direct>
+					<Type>Discount</Type>
+					<Quotes>
+						<Quote>DISCOUNT/RATE/USD/USD-DUMMY/1D</Quote>
+						<Quote>DISCOUNT/RATE/USD/USD-DUMMY/50Y</Quote>
+					</Quotes>
+					<Conventions>USD-ZERO-TENOR-BASED</Conventions>
+				</Direct>
+			</Segments>
+			<InterpolationVariable>Discount</InterpolationVariable>
+			<InterpolationMethod>LogLinear</InterpolationMethod>
+			<YieldCurveDayCounter>A365</YieldCurveDayCounter>
+			<Tolerance>0.000000000001</Tolerance>
+		</YieldCurve>
+	</YieldCurves>
+	<CommodityCurves>
+		<CommodityCurve>
+			<CurveId>NYMEX:NG</CurveId>
+			<CurveDescription>NYMEX Henry Hub Natural Gas Futures</CurveDescription>
+			<Currency>USD</Currency>
+			<Quotes>
+				<Quote>COMMODITY_FWD/PRICE/NYMEX:NG/*</Quote>
+			</Quotes>
+			<DayCounter>A365</DayCounter>
+			<InterpolationMethod>LinearFlat</InterpolationMethod>
+			<Conventions />
+			<Extrapolation>true</Extrapolation>
+		</CommodityCurve>
+	</CommodityCurves>
+	<CommodityVolatilities>
+		<CommodityVolatility>
+			<CurveId>NYMEX:NG</CurveId>
+			<CurveDescription>NYMEX NG option surface</CurveDescription>
+			<Currency>USD</Currency>
+			<VolatilityConfig>
+				<DeltaSurface priority="0">
+					<VolatilityType>Lognormal</VolatilityType>
+					<DeltaType>Fwd</DeltaType>
+					<AtmType>AtmDeltaNeutral</AtmType>
+					<AtmDeltaType>Fwd</AtmDeltaType>
+					<PutDeltas>0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45</PutDeltas>
+					<CallDeltas>0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45</CallDeltas>
+					<Expiries>c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16,
+						c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27</Expiries>
+					<TimeInterpolation>Linear</TimeInterpolation>
+					<StrikeInterpolation>Linear</StrikeInterpolation>
+					<Extrapolation>true</Extrapolation>
+					<TimeExtrapolation>Flat</TimeExtrapolation>
+					<StrikeExtrapolation>Flat</StrikeExtrapolation>
+					<TimeExtrapolationVariance>true</TimeExtrapolationVariance>
+					<FuturePriceCorrection>true</FuturePriceCorrection>
+				</DeltaSurface>
+			</VolatilityConfig>
+			<DayCounter>A365</DayCounter>
+			<Calendar>CME</Calendar>
+			<FutureConventions>NYMEX:NG</FutureConventions>
+			<OptionExpiryRollDays>1</OptionExpiryRollDays>
+			<PriceCurveId>Commodity/USD/NYMEX:NG</PriceCurveId>
+			<YieldCurveId>Yield/USD/USD-DUMMY</YieldCurveId>
+			<Report />
+		</CommodityVolatility>
+	</CommodityVolatilities>
+	<ReportConfiguration>
+		<CommodityVolatilities>
+			<Report>
+				<ReportOnDeltaGrid>Y</ReportOnDeltaGrid>
+				<Deltas>ATM, 10P, 15P, 20P, 25P, 10C, 15C, 20C</Deltas>
+				<ContinuationExpiry>c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12</ContinuationExpiry>
+			</Report>
+		</CommodityVolatilities>
+	</ReportConfiguration>
+</CurveConfiguration>

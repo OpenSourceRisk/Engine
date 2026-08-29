@@ -17,6 +17,7 @@
 */
 
 #include <orea/app/reportwriters/xvareportwriter.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/cube/npvsensicube.hpp>
 #include <orea/cube/sensitivitycube.hpp>

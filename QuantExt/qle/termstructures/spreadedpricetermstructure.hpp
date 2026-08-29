@@ -24,6 +24,7 @@
 
 #include <qle/termstructures/pricetermstructure.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 #include <ql/math/interpolation.hpp>
 #include <ql/patterns/lazyobject.hpp>
@@ -39,6 +40,15 @@ public:
                                const std::vector<QuantLib::Handle<QuantLib::Quote>>& priceSpreads,
                                const PriceCurveRollDown rollDown = PriceCurveRollDown::Forward,
                                const std::string& interpolation = "Linear");
+
+    //! Pillars defined by future continuation indices; the time grid is rebuilt from the reference date on each
+    //! calculation using the given expiry calculator.
+    SpreadedPriceTermStructure(
+        const QuantLib::Handle<PriceTermStructure>& referenceCurve,
+        const std::vector<QuantLib::Natural>& continuationIndices,
+        const QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator>& expiryCalculator,
+        const std::vector<QuantLib::Handle<QuantLib::Quote>>& priceSpreads,
+        const PriceCurveRollDown rollDown = PriceCurveRollDown::Forward, const std::string& interpolation = "Linear");
 
     QuantLib::Date maxDate() const override;
     QuantLib::Time minTime() const override;
@@ -57,12 +67,15 @@ private:
     QuantLib::Real priceImpl(QuantLib::Time) const override;
     void updateBasesOffsets() const;
     QuantLib::Real getPrice(QuantLib::Time t, bool includeSpread) const;
+    void computeTimesFromContinuationIndices() const;
 
     QuantLib::Handle<PriceTermStructure> referenceCurve_;
     mutable std::vector<QuantLib::Real> times_;
     std::vector<QuantLib::Handle<QuantLib::Quote>> priceSpreads_;
     PriceCurveRollDown priceCurveRollDown_;
     std::string interpolationType_;
+    std::vector<QuantLib::Natural> continuationIndices_;
+    QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator> expiryCalculator_;
 
     mutable std::vector<QuantLib::Real> data_;
     QuantLib::ext::shared_ptr<QuantLib::Interpolation> interpolation_;
