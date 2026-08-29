@@ -57,6 +57,9 @@ public:
     void calibrateVolatilitiesIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
                                         OptimizationMethod& method, const EndCriteria& endCriteria,
                                         const Constraint& constraint, const std::vector<Real>& weights);
+    void calibrateVolatilitiesGlobal(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                     OptimizationMethod& method, const EndCriteria& endCriteria,
+                                     const Constraint& constraint, const std::vector<Real>& weights);
     std::vector<bool> MoveVolatility(const Size i);
 
 private:
@@ -92,6 +95,12 @@ inline void FxBsModel::calibrateVolatilitiesIterative(const std::vector<QuantLib
         std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
         calibrate(h, method, endCriteria, constraint, weights, MoveVolatility(i));
     }
+}
+
+inline void FxBsModel::calibrateVolatilitiesGlobal(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                        OptimizationMethod& method, const EndCriteria& endCriteria,
+                                        const Constraint& constraint, const std::vector<Real>& weights) {
+    calibrate(helpers, method, endCriteria, constraint, weights);
 }
 
 inline std::vector<bool> FxBsModel::MoveVolatility(const Size i) {

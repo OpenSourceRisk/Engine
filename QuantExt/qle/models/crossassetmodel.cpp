@@ -903,7 +903,11 @@ void CrossAssetModel::calibrateBsVolatilitiesGlobal(
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(aIdx)->calibrateVolatilitiesGlobal(helpers, method, endCriteria, constraint, weights);
+    } else {
+        calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    }
     update();
 }
 
