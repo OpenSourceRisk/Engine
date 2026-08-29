@@ -551,13 +551,8 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             optionTimes.insert(t);
             // Convert time back to date to add settlement lag
             if (settlementType_ == Settlement::Cash && settlementLag_ != 0 * Days) {
-
-                // convert the internally generated exercise time
-                // back to an exercise date
                 Date exerciseDate = lowerDate(t, refDate, ts->dayCounter());
-
                 Date settlementDate = settlementCalendar_.advance(exerciseDate, settlementLag_, settlementConvention_);
-
                 cashSettlementTimes[t] = settlementDate > exerciseDate ? ts->timeFromReference(settlementDate) : t;
             }
         }
