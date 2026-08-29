@@ -649,6 +649,17 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 exerciseValue *= lgm.discountBond(t_from, s->second, state, discountCurve_);
             }
             exerciseValue += rebateNpv;
+            if (generateExerciseFeeNpv) {
+                auto exerciseNow = exerciseValue > optionNpv;
+                exerciseFeeNpv = conditionalResult(exerciseNow, -rebateNpv, exerciseFeeNpv);
+                if (generateExerciseFeeNpvByDate) {
+                    for (Size i = europeanOptionCounter + 1; i < exerciseFeeNpvByDate.size(); ++i)
+                        exerciseFeeNpvByDate[i] = applyInverseFilter(exerciseFeeNpvByDate[i], exerciseNow);
+                    exerciseFeeNpvByDate[europeanOptionCounter] = applyFilter(-rebateNpv, exerciseNow);
+                }
+>>>>>>> a64416410c (Merge branch 'master' into 'feature/ACADIAQPR-12879')
+            }
+            exerciseValue += rebateNpv;
             optionNpv = max(optionNpv, exerciseValue);
             if(generateAdditionalResults_) {
                 europeanOptionNpv[europeanOptionCounter--] =
