@@ -77,6 +77,8 @@ void GenericMcIrFxOptionEngine::calculateStartValue() const {
     auto varGen =
         makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(), timeGrid.size() - 1, 42);
 
+    process_->resetCache(timeGrid.size() - 1);
+
     Array state(model_->dimension());
 
     for (Size p = 0; p < mcSamples_; ++p) {
@@ -103,7 +105,7 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
     if (expiries_.empty())
         return;
 
-    std::vector<Real> requiredTimes(minObsTimeCutoff_);
+    std::vector<Real> requiredTimes{minObsTimeCutoff_};
     std::for_each(expiries_.begin(), expiries_.end(), [&requiredTimes, this](const Date& d) {
         Real t = time(d);
         QL_REQUIRE(t > minObsTimeCutoff_, "GenericmcIrFxOptionEngine::populatePaths(): minObsTimeCutoff = "
@@ -115,19 +117,20 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
                       static_cast<Size>(0.5 + requiredTimes.back() * static_cast<Real>(timeStepsPerYear_)));
 
     std::vector<Size> expiryIndices;
-    std::for_each(requiredTimes.begin(), requiredTimes.end(),
-                  [&expiryIndices, &timeGrid](const Time t) { expiryIndices.push_back(timeGrid.index(t)); });
+    std::for_each(expiries_.begin(), expiries_.end(), [&expiryIndices, &timeGrid, this](const Date& d) {
+        expiryIndices.push_back(timeGrid.index(time(d)));
+    });
 
     Size startIndex = timeGrid.index(minObsTimeCutoff_);
 
-    Size gridSize = timeGrid.size() - startIndex;
+    auto varGen = makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(),
+                                                timeGrid.size() - startIndex - 1, 42);
 
-    auto varGen = makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(), gridSize, 42);
-
-    process_->resetCache(timeGrid.size() - 1);
+    process_->resetCache(timeGrid.size() - startIndex - 1);
 
     Size nIrState = model_->stateVariables(CrossAssetModel::AssetType::IR, 0);
-    Array irState(nIrState), state(model_->dimension());
+    Array irState(nIrState);
+    Array state(model_->dimension());
 
     Size fxStateIndex = model_->pIdx(CrossAssetModel::AssetType::FX, 0);
 
@@ -151,7 +154,7 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
             }
             if (k < timeGrid.size() - 1) {
                 Real t1 = timeGrid[k + 1];
-                state = process_->evolve(t0, state, t1 - t0, var[k]);
+                state = process_->evolve(t0, state, t1 - t0, var[k - startIndex]);
             }
         }
     }
