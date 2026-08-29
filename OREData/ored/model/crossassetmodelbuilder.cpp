@@ -796,19 +796,24 @@ void CrossAssetModelBuilder::buildModel() const {
                 if (!piecewiseCalibration) {
                     engine->setCachedExpiries(allExpiries);
                 }
-                std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(),
-                              [&engine, piecewiseCalibration](auto& p) {
-                                  if (piecewiseCalibration) {
-                                      auto localEngine = ext::make_shared<GenericMcIrFxOptionEngine>(*engine);
-                                      localEngine->setCachedExpiries({ext::static_pointer_cast<FxEqOptionHelper>(p)
-                                                                          ->option()
-                                                                          ->exercise()
-                                                                          ->lastDate()});
-                                      p->setPricingEngine(localEngine);
-                                  } else {
-                                      p->setPricingEngine(engine);
-                                  }
-                              });
+                for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
+                    if (piecewiseCalibration) {
+                        auto localEngine = ext::make_shared<GenericMcIrFxOptionEngine>(*engine);
+                        // we know that vols up to parameter time at k-1 do not change any more for this helper
+                        if (k > 0) {
+                            localEngine->setMinObsTimeCutoff(
+                                proj->fxModel(0)->parametrizationBase()->parameterTimes(0)[k - 1]);
+                        }
+                        localEngine->setCachedExpiries(
+                            {ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
+                                 ->option()
+                                 ->exercise()
+                                 ->lastDate()});
+                        fxOptionBaskets_[i][k]->setPricingEngine(localEngine);
+                    } else {
+                        fxOptionBaskets_[i][k]->setPricingEngine(engine);
+                    }
+                }
             }
 
             if (!dontCalibrate_) {
