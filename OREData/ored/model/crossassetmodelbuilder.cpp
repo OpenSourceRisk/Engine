@@ -784,33 +784,33 @@ void CrossAssetModelBuilder::buildModel() const {
                                                          {CrossAssetModel::AssetType::IR, i + 1},
                                                          {CrossAssetModel::AssetType::FX, i}},
                                                         dummy);
-                auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                    proj->irModel(0), proj->irModel(1), proj->fxModel(0), proj->correlation(), 1 << 13, 24);
-                // engine is registered with projected model, not the global on which we run the calibration below
-                engine->registerWith(model_->fxModel(i));
-                std::set<Date> allExpiries;
-                std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(), [&allExpiries](auto& p) {
-                    allExpiries.insert(
-                        ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
-                });
                 if (!piecewiseCalibration) {
-                    engine->setCachedExpiries(allExpiries);
-                }
-                for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
-                    if (piecewiseCalibration) {
-                        auto localEngine = ext::make_shared<GenericMcIrFxOptionEngine>(*engine);
-                        // we know that vols up to parameter time at k-1 do not change any more for this helper
-                        if (k > 0) {
-                            localEngine->setMinObsTimeCutoff(
-                                proj->fxModel(0)->parametrizationBase()->parameterTimes(0)[k - 1]);
-                        }
-                        localEngine->setCachedExpiries(
-                            {ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
-                                 ->option()
-                                 ->exercise()
-                                 ->lastDate()});
-                        fxOptionBaskets_[i][k]->setPricingEngine(localEngine);
-                    } else {
+
+                    std::set<Date> allExpiries;
+                    std::for_each(fxOptionBaskets_[i].begin(), fxOptionBaskets_[i].end(), [&allExpiries](auto& p) {
+                        allExpiries.insert(
+                            ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
+                    });
+                    auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(proj->irModel(0), proj->irModel(1),
+                                                                              proj->fxModel(0), proj->correlation(),
+                                                                              1 << 13, 24, allExpiries);
+                    // engine is registered with projected model, not the global on which we run the calibration below
+                    engine->registerWith(model_->fxModel(i));
+                    for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
+                        fxOptionBaskets_[i][k]->setPricingEngine(engine);
+                    }
+
+                } else {
+
+                    for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
+                        auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
+                            proj->irModel(0), proj->irModel(1), proj->fxModel(0), proj->correlation(), 1 << 13, 24,
+                            std::set<Date>{ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
+                                               ->option()
+                                               ->exercise()
+                                               ->lastDate()},
+                            k == 0 ? 0.0 : proj->fxModel(0)->parametrizationBase()->parameterTimes(0)[k - 1]);
+                        engine->registerWith(model_->fxModel(i));
                         fxOptionBaskets_[i][k]->setPricingEngine(engine);
                     }
                 }
