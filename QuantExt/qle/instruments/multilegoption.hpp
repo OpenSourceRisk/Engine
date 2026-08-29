@@ -46,7 +46,9 @@ public:
                    Settlement::Method settlementMethod = Settlement::PhysicalOTC,
                    const std::vector<Date>& settlementDates = {}, const bool midCouponExericse = false,
                    const Period& noticePeriod = 0 * Days, const Calendar& noticeCalendar = NullCalendar(),
-                   const BusinessDayConvention noticeConvention = Following);
+                   const BusinessDayConvention noticeConvention = Following, const Period& settlementLag = 0 * Days,
+                   const Calendar& settlementCalendar = NullCalendar(),
+                   const BusinessDayConvention settlementConvention = Following);
 
     const std::vector<Leg>& legs() const { return legs_; }
     const std::vector<bool>& payer() const { return payer_; }
@@ -76,6 +78,9 @@ private:
     Period noticePeriod_;
     Calendar noticeCalendar_;
     BusinessDayConvention noticeConvention_;
+    Period settlementLag_;
+    Calendar settlementCalendar_;
+    BusinessDayConvention settlementConvention_;
 
     Date maturity_;
     // results
@@ -95,6 +100,9 @@ public:
     Period noticePeriod;
     Calendar noticeCalendar;
     BusinessDayConvention noticeConvention;
+    Period settlementLag;
+    Calendar settlementCalendar;
+    BusinessDayConvention settlementConvention;
     void validate() const override {}
 };
 

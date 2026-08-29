@@ -229,6 +229,13 @@ ExerciseBuilder::ExerciseBuilder(const OptionData& optionData, const std::vector
     QL_REQUIRE(optionData.style() != "American" || sortedExerciseDates.size() == 2,
                "ExerciseBuilder: expected 2 exercise dates for style 'American', got " << sortedExerciseDates.size());
 
+    // Store settlement lag for American options
+    if (opd && optionData.style() == "American" && opd->rulesBased()) {
+        settlementLag_ = opd->lag() * Days;
+        settlementCalendar_ = opd->calendar();
+        settlementConvention_ = opd->convention();
+    }
+
     // build vector of alive exercise dates and corresponding notice dates
 
     std::vector<bool> isExerciseDateAlive(sortedExerciseDates.size(), false);

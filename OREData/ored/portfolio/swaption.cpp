@@ -478,7 +478,8 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     auto swaption = QuantLib::ext::make_shared<QuantExt::MultiLegOption>(
         underlying_->legs(), underlying_->legPayers(), ccys, exerciseBuilder_->exercise(), settlementType_,
         settlementMethod_, exerciseBuilder_->settlementDates(), optionData_.midCouponExercise(),
-        exerciseBuilder_->noticePeriod(), exerciseBuilder_->noticeCalendar(), exerciseBuilder_->noticeConvention());
+        exerciseBuilder_->noticePeriod(), exerciseBuilder_->noticeCalendar(), exerciseBuilder_->noticeConvention(),
+        exerciseBuilder_->settlementLag(), exerciseBuilder_->settlementCalendar(), exerciseBuilder_->settlementConvention());
 
     // 8.1 get builder and fallback builder in case the primary builder does not handle the instrument
 

@@ -30,10 +30,12 @@ MultiLegOption::MultiLegOption(const std::vector<Leg>& legs, const std::vector<b
                                const Settlement::Type settlementType, Settlement::Method settlementMethod,
                                const std::vector<Date>& settlementDates, const bool midCouponExercise,
                                const Period& noticePeriod, const Calendar& noticeCalendar,
-                               const BusinessDayConvention noticeConvention)
+                               const BusinessDayConvention noticeConvention, const Period& settlementLag,
+                               const Calendar& settlementCalendar, const BusinessDayConvention settlementConvention)
     : legs_(legs), payer_(payer), currency_(currency), exercise_(exercise), settlementType_(settlementType),
       settlementMethod_(settlementMethod), settlementDates_(settlementDates), midCouponExercise_(midCouponExercise),
-      noticePeriod_(noticePeriod), noticeCalendar_(noticeCalendar), noticeConvention_(noticeConvention) {
+      noticePeriod_(noticePeriod), noticeCalendar_(noticeCalendar), noticeConvention_(noticeConvention),
+      settlementLag_(settlementLag), settlementCalendar_(settlementCalendar), settlementConvention_(settlementConvention) {
 
     QL_REQUIRE(legs_.size() > 0, "MultiLegOption: No legs are given");
     QL_REQUIRE(payer_.size() == legs_.size(),
@@ -115,6 +117,9 @@ void MultiLegOption::setupArguments(PricingEngine::arguments* args) const {
     tmp->noticePeriod = noticePeriod_;
     tmp->noticeCalendar = noticeCalendar_;
     tmp->noticeConvention = noticeConvention_;
+    tmp->settlementLag = settlementLag_;
+    tmp->settlementCalendar = settlementCalendar_;
+    tmp->settlementConvention = settlementConvention_;
 }
 
 void MultiLegOption::fetchResults(const PricingEngine::results* r) const {
