@@ -24,9 +24,11 @@ namespace QuantExt {
 
 GenericMcIrFxOptionEngine::GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r, ext::shared_ptr<IrModel> q,
                                                      ext::shared_ptr<FxModel> fx, Matrix correlation, Size mcSamples,
-                                                     Size timeStepsPerYear)
+                                                     Size timeStepsPerYear, std::set<Date> expiries,
+                                                     Real minObsTimeCutoff)
     : r_(std::move(r)), q_(std::move(q)), fx_(std::move(fx)), correlation_(std::move(correlation)),
-      mcSamples_(mcSamples), timeStepsPerYear_(timeStepsPerYear) {
+      mcSamples_(mcSamples), timeStepsPerYear_(timeStepsPerYear), expiries_(std::move(expiries)),
+      minObsTimeCutoff_(minObsTimeCutoff) {
 
     registerWith(r_);
     registerWith(q_);
@@ -40,70 +42,18 @@ GenericMcIrFxOptionEngine::GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r,
                                                correlation_, SalvagingAlgorithm::Type::Spectral, IrModel::Measure::BA,
                                                CrossAssetModel::Discretization::BestMarginalDiscretization);
     process_ = model_->stateProcess();
+
+    fxRate_.resize(expiries_.size(), RandomVariable(mcSamples_));
+    numeraire_.resize(expiries_.size(), RandomVariable(mcSamples_));
 }
 
-void GenericMcIrFxOptionEngine::setMinObsTimeCutoff(Real t) {
-    QL_REQUIRE(startValue_.empty(),
-               "GenericMcIrFxOptionEngine::setMinObsTimeCutoff() must not be called after first calculation.");
-    minObsTimeCutoff_ = t;
-}
-
-void GenericMcIrFxOptionEngine::setCachedExpiries(std::set<Date> expiries) const {
-    expiries_ = std::move(expiries);
-    resetCache();
-}
-
-void GenericMcIrFxOptionEngine::update() { resetCache(); }
-
-void GenericMcIrFxOptionEngine::resetCache() const { cacheDirty_ = true; }
+void GenericMcIrFxOptionEngine::update() { cacheDirty_ = true; }
 
 Real GenericMcIrFxOptionEngine::time(const Date& d) const {
     return model_->irModel(0)->termStructure()->timeFromReference(d);
 }
 
-void GenericMcIrFxOptionEngine::calculateStartValue() const {
-
-    startValue_.resize(model_->dimension());
-
-    for (Size i = 0; i < model_->dimension(); ++i)
-        startValue_[i] = RandomVariable(mcSamples_, process_->initialValues()[i]);
-
-    if (QuantLib::close_enough(minObsTimeCutoff_, 0.0))
-        return;
-
-    TimeGrid timeGrid(minObsTimeCutoff_,
-                      static_cast<Size>(0.5 + minObsTimeCutoff_ * static_cast<Real>(timeStepsPerYear_)));
-
-    auto varGen =
-        makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(), timeGrid.size() - 1, 42);
-
-    process_->resetCache(timeGrid.size() - 1);
-
-    Array state(model_->dimension());
-
-    for (Size p = 0; p < mcSamples_; ++p) {
-        auto var = varGen->next().value;
-        state = process_->initialValues();
-        for (Size k = 0; k < timeGrid.size() - 1; ++k) {
-            Real t0 = timeGrid[k];
-            Real t1 = timeGrid[k + 1];
-            state = process_->evolve(t0, state, t1 - t0, var[k]);
-        }
-        for (Size m = 0; m < model_->dimension(); ++m)
-            startValue_[m].set(p, state[m]);
-    }
-}
-
-void GenericMcIrFxOptionEngine::populatePaths() const {
-
-    if (startValue_.empty())
-        calculateStartValue();
-
-    fxRate_.resize(expiries_.size(), RandomVariable(mcSamples_));
-    numeraire_.resize(expiries_.size(), RandomVariable(mcSamples_));
-
-    if (expiries_.empty())
-        return;
+void GenericMcIrFxOptionEngine::init() const {
 
     std::vector<Real> requiredTimes{minObsTimeCutoff_};
     std::for_each(expiries_.begin(), expiries_.end(), [&requiredTimes, this](const Date& d) {
@@ -113,24 +63,58 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
         requiredTimes.push_back(t);
     });
 
-    TimeGrid timeGrid(requiredTimes.begin(), requiredTimes.end(),
-                      static_cast<Size>(0.5 + requiredTimes.back() * static_cast<Real>(timeStepsPerYear_)));
+    timeGrid_ = std::make_unique<TimeGrid>(
+        requiredTimes.begin(), requiredTimes.end(),
+        static_cast<Size>(0.5 + requiredTimes.back() * static_cast<Real>(timeStepsPerYear_)));
 
-    std::vector<Size> expiryIndices;
-    std::for_each(expiries_.begin(), expiries_.end(), [&expiryIndices, &timeGrid, this](const Date& d) {
-        expiryIndices.push_back(timeGrid.index(time(d)));
-    });
+    std::for_each(expiries_.begin(), expiries_.end(),
+                  [this](const Date& d) { expiryIndices_.push_back(timeGrid_->index(time(d))); });
 
-    Size startIndex = timeGrid.index(minObsTimeCutoff_);
+    startIndex_ = timeGrid_->index(minObsTimeCutoff_);
+
+    startValue_.resize(model_->dimension());
+
+    for (Size i = 0; i < model_->dimension(); ++i)
+        startValue_[i] = RandomVariable(mcSamples_, process_->initialValues()[i]);
 
     auto varGen = makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(),
-                                                timeGrid.size() - startIndex - 1, 42);
+                                                timeGrid_->size() - 1, 42);
 
-    process_->resetCache(timeGrid.size() - startIndex - 1);
+    variates_.resize(mcSamples_);
+    for (Size p = 0; p < mcSamples_; ++p) {
+        variates_[p] = varGen->next().value;
+    }
+
+    if (startIndex_ == 0)
+        return;
+
+    process_->resetCache(startIndex_);
+
+    Array state(model_->dimension());
+
+    for (Size p = 0; p < mcSamples_; ++p) {
+        state = process_->initialValues();
+        for (Size k = 0; k < startIndex_; ++k) {
+            Real t0 = (*timeGrid_)[k];
+            Real t1 = (*timeGrid_)[k + 1];
+            state = process_->evolve(t0, state, t1 - t0, variates_[p][k]);
+        }
+        for (Size m = 0; m < model_->dimension(); ++m)
+            startValue_[m].set(p, state[m]);
+    }
+}
+
+void GenericMcIrFxOptionEngine::populatePaths() const {
+
+    if (startValue_.empty())
+        init();
+
+    process_->resetCache(timeGrid_->size() - startIndex_ - 1);
+
+    Array state(model_->dimension());
 
     Size nIrState = model_->stateVariables(CrossAssetModel::AssetType::IR, 0);
     Array irState(nIrState);
-    Array state(model_->dimension());
 
     Size fxStateIndex = model_->pIdx(CrossAssetModel::AssetType::FX, 0);
 
@@ -139,12 +123,10 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
         for (Size m = 0; m < model_->dimension(); ++m)
             state[m] = startValue_[m][p];
 
-        auto var = varGen->next().value;
-
         Size counter = 0;
-        for (Size k = startIndex; k < timeGrid.size(); ++k) {
-            Real t0 = timeGrid[k];
-            if (k == expiryIndices[counter]) {
+        for (Size k = startIndex_; k < timeGrid_->size(); ++k) {
+            Real t0 = (*timeGrid_)[k];
+            if (k == expiryIndices_[counter]) {
                 fxRate_[counter].set(p, std::exp(state[fxStateIndex]));
                 for (Size j = 0; j < nIrState; ++j) {
                     irState[j] = state[j];
@@ -152,9 +134,9 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
                 numeraire_[counter].set(p, model_->numeraire(0, t0, irState));
                 counter++;
             }
-            if (k < timeGrid.size() - 1) {
-                Real t1 = timeGrid[k + 1];
-                state = process_->evolve(t0, state, t1 - t0, var[k - startIndex]);
+            if (k < timeGrid_->size() - 1) {
+                Real t1 = (*timeGrid_)[k + 1];
+                state = process_->evolve(t0, state, t1 - t0, variates_[p][k]);
             }
         }
     }
@@ -165,11 +147,9 @@ void GenericMcIrFxOptionEngine::calculate() const {
     Date expiry = arguments_.exercise->lastDate();
 
     auto it = expiries_.find(expiry);
-    if (it == expiries_.end()) {
-        expiries_ = {expiry};
-        cacheDirty_ = true;
-        it = expiries_.begin();
-    }
+
+    QL_REQUIRE(it != expiries_.end(), "GenericMcIrFxOptionEngine::calculate(): expiry "
+                                          << expiry << " not available in engine. Was it set in the constructor?");
 
     if (cacheDirty_) {
         populatePaths();
