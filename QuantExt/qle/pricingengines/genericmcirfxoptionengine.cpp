@@ -176,7 +176,7 @@ void GenericMcIrFxOptionEngine::calculate() const {
         cacheDirty_ = false;
     }
 
-    Size idx = static_cast<Size>(std::distance(expiries_.begin(), expiries_.find(expiry)));
+    Size idx = static_cast<Size>(std::distance(expiries_.begin(), it));
 
     auto payoff = ext::dynamic_pointer_cast<StrikedTypePayoff>(arguments_.payoff);
     QL_REQUIRE(payoff, "GenericMcIrFxOptionEngine::calculate(): payoff does not derive from StrikedTypePayoff");
