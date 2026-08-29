@@ -30,6 +30,7 @@ IrLgm1fBaStateProcess::IrLgm1fBaStateProcess(const QuantLib::ext::shared_ptr<IrL
 void IrLgm1fBaStateProcess::resetCache(const Size timeSteps) const {
     cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
     timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
+    timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
     cache_drift_.clear();
     cache_diffusion_.clear();
     p_->update();
