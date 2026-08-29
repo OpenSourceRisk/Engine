@@ -30,14 +30,17 @@ namespace QuantExt {
 using namespace QuantLib;
 
 class CrossAssetModel;
+class CrossAssetStateProcess;
 class Parametrization;
 
 class GenericMcIrFxOptionEngine : public GenericEngine<VanillaOption::arguments, VanillaOption::results> {
 public:
-    GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r, const ext::shared_ptr<IrModel> q,
-                              ext::shared_ptr<FxModel> fx, Matrix correlation, Size mcSamples = 1 << 13,
-                              Size timeStepsPerYear = 24);
-    void calculate() const override;
+    GenericMcIrFxOptionEngine(ext::shared_ptr<IrModel> r, const ext::shared_ptr<IrModel> q, ext::shared_ptr<FxModel> fx,
+                              Matrix correlation, Size mcSamples = 1 << 13, Size timeStepsPerYear = 24);
+
+    /* If set, the assumption is that the stochastic process up to the given time does not change. This
+       can be used to speed up the calculation if such a time is known, e.g. when bootstrapping volatilities. */
+    void setMinObsTimeCutoff(Real t);
 
     /* If cached expiries are set, mc paths are calculated (once) and reused for pricing of options matching
        one of the cached expiries. If the option expiry does not match one of the cached expiries, the cached
@@ -45,12 +48,14 @@ public:
        is called, i.e. it is important to call resetCache() when the underlying model parameters change. 
        For example, during calibration, resetCache() should be called whenever CalibratedModel::generateArguments()
        is executed. */
-
     void setCachedExpiries(std::set<Date> expiries) const;
     void resetCache() const;
+
     void update() override;
+    void calculate() const override;
 
 private:
+    void calculateStartValue() const;
     void populatePaths() const;
     Real time(const Date& d) const;
 
@@ -61,11 +66,16 @@ private:
 
     Size mcSamples_;
     Size timeStepsPerYear_;
+
+    Real minObsTimeCutoff_ = 0.0;
     
     mutable ext::shared_ptr<CrossAssetModel> model_;
-    mutable std::set<Date> expiries_;
+    mutable ext::shared_ptr<CrossAssetStateProcess> process_;
+    mutable std::vector<RandomVariable> startValue_;
     mutable std::vector<RandomVariable> fxRate_;
     mutable std::vector<RandomVariable> numeraire_;
+
+    mutable std::set<Date> expiries_;
     mutable bool cacheDirty_ = false;
 };
 
