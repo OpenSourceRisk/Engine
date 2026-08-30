@@ -32,6 +32,9 @@ using namespace QuantLib;
 class CrossAssetModel;
 class CrossAssetStateProcess;
 class Parametrization;
+class IrModel;
+class FxModel;
+class MultiPathVariateGeneratorBase;
 
 class GenericMcIrFxOptionEngine : public GenericEngine<VanillaOption::arguments, VanillaOption::results> {
 public:
@@ -60,10 +63,10 @@ private:
     ext::shared_ptr<CrossAssetModel> model_;
     ext::shared_ptr<CrossAssetStateProcess> process_;
 
+    mutable ext::shared_ptr<MultiPathVariateGeneratorBase> varGen_;
     mutable std::unique_ptr<TimeGrid> timeGrid_;
     mutable std::vector<Size> expiryIndices_;
     mutable Size startIndex_ = 0;
-    mutable std::vector<std::vector<Array>> variates_;
     mutable std::vector<RandomVariable> startValue_;
     mutable bool cacheDirty_ = true;
     mutable std::vector<RandomVariable> fxRate_;

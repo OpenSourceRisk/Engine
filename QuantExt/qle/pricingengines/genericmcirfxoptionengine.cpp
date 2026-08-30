@@ -18,6 +18,8 @@
 
 #include <qle/methods/multipathvariategenerator.hpp>
 #include <qle/models/crossassetmodel.hpp>
+#include <qle/models/fxmodel.hpp>
+#include <qle/models/irmodel.hpp>
 #include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 
 namespace QuantExt {
@@ -77,13 +79,8 @@ void GenericMcIrFxOptionEngine::init() const {
     for (Size i = 0; i < model_->dimension(); ++i)
         startValue_[i] = RandomVariable(mcSamples_, process_->initialValues()[i]);
 
-    auto varGen = makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(),
-                                                timeGrid_->size() - 1, 42);
-
-    variates_.resize(mcSamples_);
-    for (Size p = 0; p < mcSamples_; ++p) {
-        variates_[p] = varGen->next().value;
-    }
+    varGen_ = makeMultiPathVariateGenerator(SequenceType::SobolBrownianBridge, model_->brownians(),
+                                            timeGrid_->size() - 1, 42);
 
     if (startIndex_ == 0)
         return;
@@ -94,10 +91,11 @@ void GenericMcIrFxOptionEngine::init() const {
 
     for (Size p = 0; p < mcSamples_; ++p) {
         state = process_->initialValues();
+        auto var = varGen_->next().value;
         for (Size k = 0; k < startIndex_; ++k) {
             Real t0 = (*timeGrid_)[k];
             Real t1 = (*timeGrid_)[k + 1];
-            state = process_->evolve(t0, state, t1 - t0, variates_[p][k]);
+            state = process_->evolve(t0, state, t1 - t0, var[k]);
         }
         for (Size m = 0; m < model_->dimension(); ++m)
             startValue_[m].set(p, state[m]);
@@ -118,10 +116,14 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
 
     Size fxStateIndex = model_->pIdx(CrossAssetModel::AssetType::FX, 0);
 
+    varGen_->reset();
+
     for (Size p = 0; p < mcSamples_; ++p) {
 
         for (Size m = 0; m < model_->dimension(); ++m)
             state[m] = startValue_[m][p];
+
+        auto var = varGen_->next().value;
 
         Size counter = 0;
         for (Size k = startIndex_; k < timeGrid_->size(); ++k) {
@@ -136,7 +138,7 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
             }
             if (k < timeGrid_->size() - 1) {
                 Real t1 = (*timeGrid_)[k + 1];
-                state = process_->evolve(t0, state, t1 - t0, variates_[p][k]);
+                state = process_->evolve(t0, state, t1 - t0, var[k]);
             }
         }
     }
