@@ -32,6 +32,8 @@ bool CommoditySchwartz2fAndersenData::operator==(CommoditySchwartz2fAndersenData
         calibrateKappa_ != rhs.calibrateKappa_ || kappaValue_ != rhs.kappaValue_ ||
         calibrateSeasonality_ != rhs.calibrateSeasonality_ || seasonalityType_ != rhs.seasonalityType_ || 
         seasonalityTimes_ != rhs.seasonalityTimes_ || seasonalityValues_ != rhs.seasonalityValues_ ||
+        periodicExtrapolation_ != rhs.periodicExtrapolation_ || periodPillars_ != rhs.periodPillars_ ||
+        periodLength_ != rhs.periodLength_ || periodicInitialValues_ != rhs.periodicInitialValues_ ||
         optionExpiries_ != rhs.optionExpiries_ || optionStrikes_ != rhs.optionStrikes_ || driftFreeState_ != rhs.driftFreeState_) {
         return false;
     }
@@ -93,6 +95,15 @@ void CommoditySchwartz2fAndersenData::fromXML(XMLNode* node) {
     }
     LOG("Cross-Asset Commodity Seasonality initial values size = " << seasonalityValues_.size());
 
+    periodicExtrapolation_ = XMLUtils::getChildValueAsBool(seasonalityNode, "PeriodicExtrapolation", false, false);
+    LOG("Cross-Asset Commodity Seasonality periodic extrapolation = " << periodicExtrapolation_);
+    if (periodicExtrapolation_) {
+        periodPillars_ = XMLUtils::getChildValueAsInt(seasonalityNode, "NumberPeriodPillars", true);
+        periodLength_ = XMLUtils::getChildValueAsDouble(seasonalityNode, "PeriodLength", false, 1.0);
+        periodicInitialValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(seasonalityNode, "PeriodicSeasonalityInitialValue", false);
+        LOG("Cross-Asset Commodity PeriodicExtrapolation pillars=" << periodPillars_ << " periodLength=" << periodLength_);
+    }
+
     std::string calibTypeString = XMLUtils::getChildValue(node, "CalibrationType", true);
     calibrationType_ = parseCalibrationType(calibTypeString);
     LOG("Cross-Asset Commodity calibration type = " << calibTypeString);
@@ -140,6 +151,14 @@ XMLNode* CommoditySchwartz2fAndersenData::toXML(XMLDocument& doc) const {
     XMLUtils::addGenericChild(doc, seasonalityNode, "ParamType", seasonalityType_);
     XMLUtils::addGenericChildAsList(doc, seasonalityNode, "TimeGrid", seasonalityTimes_);
     XMLUtils::addGenericChildAsList(doc, seasonalityNode, "InitialValue", seasonalityValues_);
+    if (periodicExtrapolation_) {
+        XMLUtils::addChild(doc, seasonalityNode, "PeriodicExtrapolation", periodicExtrapolation_);
+        XMLUtils::addChild(doc, seasonalityNode, "NumberPeriodPillars", static_cast<int>(periodPillars_));
+        XMLUtils::addChild(doc, seasonalityNode, "PeriodLength", periodLength_);
+        if (!periodicInitialValues_.empty())
+            XMLUtils::addGenericChildAsList(doc, seasonalityNode, "PeriodicSeasonalityInitialValue",
+                                            periodicInitialValues_);
+    }
 
     XMLUtils::addGenericChild(doc, node, "CalibrationType", calibrationType_);
 
