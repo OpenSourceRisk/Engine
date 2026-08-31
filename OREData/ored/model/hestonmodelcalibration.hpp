@@ -24,7 +24,10 @@
 #pragma once
 
 #include <ored/model/assetmodelbuilderbase.hpp>
+
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/models/irmodel.hpp>
+
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/models/equity/piecewisetimedependenthestonmodel.hpp>
 
@@ -32,6 +35,7 @@ namespace ore {
 namespace data {
 
 using namespace QuantLib;
+using namespace QuantExt;
 
 /*! This class provides three Heston Model calibration approaches
 
