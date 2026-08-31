@@ -308,7 +308,7 @@ Using DiscountCurves as an example, the full sensitivity specification including
       <ShiftSize>0.0001</ShiftSize>
       <ShiftTenors>2W,1M,3M,6M,9M,1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,25Y,30Y</ShiftTenors>
       <ParConversion>
-        <!--DEP, FRA, FUT, IRS, OIS, FXF, XBS -->
+        <!--DEP, FRA, FUT, IRS, OIS, FXF, XBS, XFF -->
 	<Instruments>OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS</Instruments>
 	<SingleCurve>true</SingleCurve>
   <Conventions>
@@ -362,11 +362,14 @@ Note
 \begin{itemize}
 \item The list of shift tenors needs to match the list of tenors matches the corresponding grid in the simulation (market) configuration
 \item The length of list of (par) instruments needs to match the length of the list of shift tenors
+\item XFF supports non-resettable CrossCurrencyFixFloat conventions only. The shifted curve currency must be the
+  fixed-leg currency. Set \textbf{OtherCurrency} to the floating-leg currency when it differs from the simulation
+  market base currency.
 \item Permissible codes for the assumed par instruments:
 	\begin{itemize}
-	\item DEP, FRA, FUT, IRS, OIS, TBS, FXF, XBS in the case of DiscountCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, FXF, XBS, XFF in the case of DiscountCurves
 	\item DEP, FRA, FUT, IRS, OIS, TBS in the case of IndexCurves
-	\item DEP, FRA, FUT, IRS, OIS, TBS, XBS in the case of YieldCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, XBS, XFF in the case of YieldCurves
 	\item ZIS, YYS for YYInflationIndexCurves, interpreted as Year-on-Year Inflation Swaps linked to Zero Inflation resp. YoY Inflation curves
 	\item ZIS, YYS for YYCapFloorVolatilities, interpreted as Year-on-Year Inflation Cap Floor linked to Zero Inflation resp. YoY Inflation curves
 	\item Any code for CreditCurves, interpreted as CDS
