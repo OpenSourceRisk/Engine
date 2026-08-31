@@ -59,7 +59,6 @@ public:
     const QuantLib::ext::shared_ptr<CommoditySchwartzNfParametrization> parametrization() const { return parametrization_; }
 
     //! observer and linked calibrated model interface
-    void update() override;
     void generateArguments() override;
 
     /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the parametrization */

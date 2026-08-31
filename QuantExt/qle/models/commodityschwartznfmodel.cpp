@@ -72,12 +72,7 @@ QuantLib::Real CommoditySchwartzNfModel::forwardPrice(const QuantLib::Time t, co
     }
 }
 
-void CommoditySchwartzNfModel::update() {
-    parametrization_->update();
-    notifyObservers();
-}
-
-void CommoditySchwartzNfModel::generateArguments() { update(); }
+void CommoditySchwartzNfModel::generateArguments() { parametrization_->update(); }
 
 void CommoditySchwartzNfModel::calibrateAndersenSeasonalityIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
                                                             OptimizationMethod& method,
