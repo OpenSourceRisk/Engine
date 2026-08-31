@@ -19,7 +19,7 @@
 #include <ql/math/comparison.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
 #include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
-#include <iostream>
+
 namespace QuantExt {
 
 

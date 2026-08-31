@@ -76,7 +76,7 @@ void CommoditySchwartz1fData::fromXML(XMLNode* node) {
     LOG("Cross-Asset Commodity Seasonality time grid size = " << seasonalityTimes_.size());
 
     seasonalityValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(seasonalityNode, "InitialValue", false);
-    if (!seasonalityValues_.size()){
+    if (seasonalityValues_.empty()){
         seasonalityValues_.push_back(0);
         LOG("No seasonality initial values provided, setting to 0.0 by default.");
     }
