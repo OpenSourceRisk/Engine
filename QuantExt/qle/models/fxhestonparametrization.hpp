@@ -37,6 +37,8 @@ class PiecewiseTimeDependentHestonModel;
 namespace QuantExt {
 using namespace QuantLib;
 
+/* Single interface for HestonModel, PiecewiseTimeDependentHestonModel, derived from LinkableCalibratedModel.
+   The parameters within the LinkableCalibratedModel are references to the source model's arguments. */
 class GenericHestonModel : public LinkableCalibratedModel {
 public:
     explicit GenericHestonModel(const ext::shared_ptr<HestonModel>& model);
@@ -57,6 +59,7 @@ private:
     Model model_;
 };
 
+/* Parametrization based on GenericHestonModel */
 class FxHestonParametrization : public Parametrization {
 public:
     FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
@@ -69,11 +72,14 @@ public:
     virtual Real sigma(const Time t) const;
     virtual Real rho(const Time t) const;
 
-    Size numberOfParameters() const override { return 5; }
+    Size numberOfParameters() const override { return arguments_.size(); }
+
+    const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
 
 protected:
     Handle<Quote> fxSpotToday_;
     Handle<GenericHestonModel> heston_;
+    std::vector<ext::shared_ptr<Parameter>> arguments_;
 };
 
 } // namespace QuantExt

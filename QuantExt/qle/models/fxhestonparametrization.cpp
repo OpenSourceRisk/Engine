@@ -111,7 +111,9 @@ GenericHestonModel::operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>(
 
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
                                                  const Handle<GenericHestonModel>& heston)
-    : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {}
+    : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {
+    arguments_ = heston->arguments();
+}
 
 Handle<Quote> FxHestonParametrization::fxSpotToday() const { return fxSpotToday_; }
 
@@ -138,6 +140,12 @@ Real FxHestonParametrization::sigma(const Time t) const {
 Real FxHestonParametrization::rho(const Time t) const {
     QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::rho(): empty model handle");
     return heston_->rho(t);
+}
+
+const QuantLib::ext::shared_ptr<Parameter> FxHestonParametrization::parameter(const Size i) const {
+    QL_REQUIRE(i < arguments_.size(), "FxHestonParametrization::parameter(" << i << "): out of bounds, expected 0..."
+                                                                            << arguments_.size() - 1);
+    return arguments_[i];
 }
 
 } // namespace QuantExt

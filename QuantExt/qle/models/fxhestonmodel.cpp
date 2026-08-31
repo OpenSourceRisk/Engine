@@ -35,6 +35,9 @@ FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametriza
                              const IrModel::Measure measure, const Discretization disc)
     : parametrization_(parametrization), measure_(measure), disc_(disc) {
     QL_REQUIRE(parametrization != nullptr, "FxHestonModel: parametrization is null");
+    arguments_.resize(parametrization_->numberOfParameters());
+    for (Size i = 0; i < arguments_.size(); ++i)
+        arguments_[i] = parametrization_->parameter(i);
 }
 
 double FxHestonModel::volatility(const Time t, const Array& s) const {
