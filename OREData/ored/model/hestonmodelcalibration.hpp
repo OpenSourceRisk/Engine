@@ -110,8 +110,8 @@ public:
 private:
     class VarianceCalculator : public GeneralisedReplicatingVarianceSwapEngine {
     public:
-        VarianceCalculator(const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process)
-            : GeneralisedReplicatingVarianceSwapEngine(QuantLib::ext::shared_ptr<QuantLib::Index>(), process,
+        VarianceCalculator(const ext::shared_ptr<GeneralizedBlackScholesProcess>& process)
+            : GeneralisedReplicatingVarianceSwapEngine(ext::shared_ptr<Index>(), process,
                                                        process->riskFreeRate()) {
 	    settings_.bounds = VarSwapSettings::Bounds::Fixed;
             settings_.fixedMinStdDevs = -3.0;
@@ -129,7 +129,7 @@ private:
     // Randomised initial values, calibrate the model repeatedly and keep best result  
     ext::shared_ptr<HestonModel> model2();
 
-    void buildHelpers(const QuantLib::ext::shared_ptr<PricingEngine>& engine);
+    void buildHelpers();
     void buildExpectedVariances();
     void logCalibration(AssetModelCalibrationResults& results);
     Real getRMSE();
