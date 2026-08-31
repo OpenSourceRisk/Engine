@@ -2659,6 +2659,7 @@
           <Lag>3M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
           <Seasonality>
               <BaseDate>20160101</BaseDate>
@@ -2709,6 +2710,7 @@
           <Lag>3M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
       </InflationCurve>
 
@@ -2741,6 +2743,7 @@
           <Lag>3M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
           <Seasonality>
               <BaseDate>20160101</BaseDate>
@@ -2841,6 +2844,7 @@
           <Lag>3M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
       </InflationCurve>
       
@@ -2874,6 +2878,7 @@
           <Lag>2M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
           <Seasonality>
               <BaseDate>20160101</BaseDate>
@@ -2925,6 +2930,7 @@
           <Lag>3M</Lag>
           <Frequency>Monthly</Frequency>
           <BaseRate>0.01</BaseRate>
+          <UseLastFixingDate>false</UseLastFixingDate>
           <Tolerance>0.000000000001</Tolerance>
       </InflationCurve>
       
