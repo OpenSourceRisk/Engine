@@ -109,9 +109,7 @@ void CommoditySchwartzModelBuilder::initParametrization() const {
             QL_REQUIRE(optionExpiries_.size() > 0, "optionExpiries is empty");
             // the last expiry is taken, as a(T) is calibrated not \int_{0}^T \sigma_{T-1}(u)du
             seasonalityTimes_a = Array(optionExpiries_.begin(), optionExpiries_.end());
-            seasonalityValues_a = data_->seasonalityValues().size() == 1
-                                      ? Array(seasonalityTimes_a.size(), data_->seasonalityValues()[0])
-                                      : Array(data_->seasonalityValues().begin(), data_->seasonalityValues().end());
+            seasonalityValues_a = Array(seasonalityTimes_a.size(), data_->seasonalityValues()[0]);
         } else {
             // use input time grid and input alpha array otherwise
             seasonalityTimes_a = Array(data_->seasonalityTimes().begin(), data_->seasonalityTimes().end());
