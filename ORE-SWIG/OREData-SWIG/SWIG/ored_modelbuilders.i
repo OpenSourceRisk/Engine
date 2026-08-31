@@ -202,7 +202,7 @@ public:
         QuantLib::Real earlyExitThreshold = 0.005,
         QuantLib::Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
-        const ext::shared_ptr<IrModel>& ir_r = {}, const ext::shared_ptr<IrModel>& ir_q = {},
+        const ext::shared_ptr<QuantExt::IrModel>& ir_r = {}, const ext::shared_ptr<QuantExt::IrModel>& ir_q = {},
         const Matrix& ir_h_corr = {}, const bool dontCalibrate = false);
 
     QuantLib::ext::shared_ptr<QuantLib::HestonModel> model();
