@@ -3,8 +3,8 @@
   <Setup>
     <Parameter name="asofDate">2025-03-03</Parameter>
     <Parameter name="inputPath">Input/commodity</Parameter>
-    <Parameter name="outputPath">Output/commodity_seasonality_cyclic</Parameter>
-    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="outputPath">Output/commodity/1F_periodic_seasonality</Parameter>
+    <Parameter name="logFile">log1f_periodic.txt</Parameter>
     <Parameter name="logMask">255</Parameter>
     <Parameter name="marketDataFile">marketdata.csv</Parameter>
     <Parameter name="fixingDataFile">fixings.csv</Parameter>

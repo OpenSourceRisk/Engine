@@ -52,7 +52,7 @@
     </Analytic>
     <Analytic type="simulation">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="simulationConfigFile">simulation1f.xml</Parameter>
+      <Parameter name="simulationConfigFile">simulation.xml</Parameter>
       <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
       <Parameter name="baseCurrency">USD</Parameter>
       <Parameter name="scenariodump">scenariodump1f.csv</Parameter>
@@ -61,7 +61,7 @@
     </Analytic>
     <Analytic type="calibration">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="configFile">simulation1f.xml</Parameter>
+      <Parameter name="configFile">simulation.xml</Parameter>
       <Parameter name="outputFile">calibration.csv</Parameter>
     </Analytic>
     <Analytic type="xva">
