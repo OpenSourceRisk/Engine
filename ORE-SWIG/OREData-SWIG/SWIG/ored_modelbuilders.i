@@ -286,7 +286,7 @@ class CommoditySchwartzModelBuilder : public QuantExt::ModelBuilder {
 public:
     CommoditySchwartzModelBuilder(
         const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-        const QuantLib::ext::shared_ptr<CommoditySchwartzData>& data,
+        const QuantLib::ext::shared_ptr<ore::data::CommoditySchwartz1fData>& data,
         const QuantLib::Currency& baseCcy,
         const std::string& configuration = Market::defaultConfiguration,
         const std::string& referenceCalibrationGrid = "");
