@@ -34,7 +34,6 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
-#include <ored/utilities/commodity.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 
 using namespace QuantLib;
@@ -277,7 +276,6 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
         if (refCalDate == referenceCalibrationDates.end() || *refCalDate > lastRefCalDate) {
             optionActive_[j] = true;
             Real strikeValue = optionStrike(j);
-            Date futureExpiryDate = futureExpiry(j);
             Handle<Quote> volQuote(QuantLib::ext::make_shared<SimpleQuote>(vol_->blackVol(expiryDate, strikeValue)));
             QuantLib::ext::shared_ptr<QuantExt::FutureOptionHelper> helper = QuantLib::ext::make_shared<QuantExt::FutureOptionHelper>(
                 expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());

@@ -96,6 +96,9 @@ private:
     const std::string referenceCalibrationGrid_;
     const QuantLib::Currency baseCcy_;
 
+    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> futureConvention_;
+    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
+
     // computed
     mutable Real error_;
     mutable QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartz2fAndersenParametrization> parametrization_;

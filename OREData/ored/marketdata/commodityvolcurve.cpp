@@ -21,7 +21,6 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 #include <ored/configuration/commodityvolcurveconfig.hpp>
 #include <ored/configuration/volatilityconfig.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
-#include <ored/utilities/commodity.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -398,7 +397,7 @@ void CommodityVolCurve::buildVolatility(const QuantLib::Date& asof, const Commod
 
             TLOG("The quote " << q->name() << " matched the pattern");
             
-            Date expiryDate =  commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+            Date expiryDate = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
             if (expiryDate > asof) {
                 // Add the quote to the curve data
                 auto it = curveData.find(expiryDate);
@@ -434,7 +433,8 @@ void CommodityVolCurve::buildVolatility(const QuantLib::Date& asof, const Commod
             QL_REQUIRE(q, "Internal error: could not downcast MarketDatum '" << md->name() << "' to CommodityOptionQuote");
 
             TLOG("Found the configured quote " << q->name());
-            Date expiryDate = commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+
+            Date expiryDate = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
             if (expiryDate > asof) {
                 
                 QL_REQUIRE(expiryDate > asof, "Commodity volatility quote '"
@@ -666,8 +666,7 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
         }
 
         // Store in the data container.
-        Date expiry =
-            commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+        Date expiry = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
         if (expiry > asof) {
             ExpiryStrike node(expiry, strike->strike());
             cpData.addDatum(ExpiryStrike(expiry, strike->strike()), q->optionType(), q->quote()->value());
@@ -996,7 +995,7 @@ void CommodityVolCurve::buildVolatilityExplicit(const Date& asof, CommodityVolat
             continue;
 
         // Process the quote
-        Date eDate = commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+        Date eDate = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
         
         if (eDate > asof) {
 
@@ -1315,7 +1314,7 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
         Size pos = std::distance(strikes.begin(), strikeIt);
 
         // Process the quote
-        Date eDate = commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+        Date eDate = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
         if (eDate > asof) {
 
             // Add quote to surface
@@ -1634,7 +1633,7 @@ void CommodityVolCurve::buildVolatility(const Date& asof, CommodityVolatilityCon
         Size pos = std::distance(strikes.begin(), strikeIt);
 
         // Process the quote
-        Date eDate = commodityFutureExpiryFromExpiry(asof, q->expiry(), calendar_, expCalc_, convention_, vc.optionExpiryRollDays());
+        Date eDate = getExpiry(asof, q->expiry(), vc.futureConventionsId(), vc.optionExpiryRollDays());
         if (eDate > asof) {
             // Add quote to surface
             if (surfaceData.count(eDate) == 0)
@@ -2224,8 +2223,8 @@ void CommodityVolCurve::buildVolCalibrationInfo(const Date& asof, QuantLib::ext:
         if (rc.continuationExpiries() && !rc.continuationExpiries()->empty()) {
             DLOG("Build calibration report time grid from continuation expiries")
             for (const auto& expiry : *rc.continuationExpiries()) {
-                expiryDates.push_back(commodityFutureExpiryFromExpiry(asof, expiry, calendar_, expCalc_, convention_,
-                                                               config.optionExpiryRollDays()));
+                expiryDates.push_back(
+                    getExpiry(asof, expiry, config.futureConventionsId(), config.optionExpiryRollDays()));
             }
         } else if (rc.expiries()) {
             DLOG("Build calibration report time grid from periods")

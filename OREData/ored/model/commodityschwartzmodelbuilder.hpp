@@ -84,7 +84,6 @@ private:
     Real optionStrike(const Size j) const;
     Date futureExpiry(const Size j) const;
     Date optionExpiry(const Size j) const;
-    Date futureExpiry(const Size j) const;
     void initParametrization() const;
     void buildOptionBasket() const;
     bool volSurfaceChanged(const bool updateCache) const;

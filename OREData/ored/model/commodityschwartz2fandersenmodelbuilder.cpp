@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/math/optimization/levenbergmarquardt.hpp>
 #include <ql/quotes/simplequote.hpp>
 
@@ -30,7 +31,6 @@
 #include <ored/model/commodityschwartz2fandersenmodelbuilder.hpp>
 #include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/commodity.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
@@ -63,6 +63,12 @@ CommoditySchwartz2fAndersenModelBuilder::CommoditySchwartz2fAndersenModelBuilder
     fxSpot_ = market_->fxRate(fxCcyPair, configuration_);
     curve_ = market_->commodityPriceCurve(name, configuration_);
     vol_ = market_->commodityVolatility(name, configuration_);
+
+    auto [found, conv] = InstrumentConventions::instance().conventions()->get(data_->name(), Convention::Type::CommodityFuture);
+    if(found) {
+        futureConvention_ = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
+        futureExpiryCalc_ = QuantLib::ext::make_shared<ConventionsBasedFutureExpiry>(*futureConvention_);
+    }
 
     // register with market observables except vols
     marketObserver_->registerWith(fxSpot_);
@@ -170,18 +176,25 @@ Real CommoditySchwartz2fAndersenModelBuilder::optionStrike(const Size j) const {
 
 
 Date CommoditySchwartz2fAndersenModelBuilder::optionExpiry(const Size j) const {
-    Date today = Settings::instance().evaluationDate();
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<CommodityFutureConvention> commFutureConv;
-    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> expCalc;
-    auto [found, conv] = conventions->get(data_->name(), Convention::Type::CommodityFuture);
-    if (found) {
-        commFutureConv = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
-        expCalc = QuantLib::ext::make_shared<ore::data::ConventionsBasedFutureExpiry>(*commFutureConv);
+    QuantLib::Date today = Settings::instance().evaluationDate();
+    auto expiry = parseExpiry(data_->optionExpiries()[j]);
+    if (auto tenor = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryPeriod>(expiry)) {
+        return today + tenor->expiryPeriod();
+    } else if (auto date = QuantLib::ext::dynamic_pointer_cast<ore::data::ExpiryDate>(expiry)) {
+        return date->expiryDate();
+    } else if (auto fcExpiry = QuantLib::ext::dynamic_pointer_cast<ore::data::FutureContinuationExpiry>(expiry)) {
+        QL_REQUIRE(futureConvention_ != nullptr && futureExpiryCalc_ != nullptr,
+                   "No commodity future convention found for "
+                       << data_->name()
+                       << " to calculate future expiry from continuation expiry, please add convention or use "
+                          "pillars or explict dates for calibration");
+        QuantLib::Natural rollDays = 0;
+        return QuantExt::futureExpiryFromContinuationIndex(today, fcExpiry->expiryIndex(), futureExpiryCalc_,
+                                                           futureConvention_->optionContinuationMappings(),
+                                                           futureConvention_->calendar(), rollDays, true);
+    } else {
+        QL_FAIL("Expiry type ExpiryPeriod, ExpiryDate or FutureContinuationExpiry expected");
     }
-    return commodityFutureExpiryFromExpiryString(
-            today, data_->optionExpiries()[j],
-            commFutureConv != nullptr ? commFutureConv->calendar() : QuantLib::NullCalendar(), expCalc, commFutureConv, 0);
 }
 
 Date CommoditySchwartz2fAndersenModelBuilder::futureExpiry(const Size j) const {

@@ -799,10 +799,11 @@ void CrossAssetModelData::buildComConfigs(
             if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comDataMap["default"])) {
                 comConfigs_[i] = QuantLib::ext::make_shared<CommoditySchwartz1fData>(
                     name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
-                    def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(), def->seasonalityTimes(),
-                    def->seasonalityValues(),
-                    def->optionExpiries(), def->optionStrikes(),def->periodicExtrapolation(), def->periodPillars(),
-                    def->periodLength(), def->periodicInitialValues());
+                    def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
+                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
+                    def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
+                    def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(), def->periodLength(),
+                    def->periodicInitialValues());
 
             } else if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comDataMap["default"])) {
                 comConfigs_[i] = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenData>(
