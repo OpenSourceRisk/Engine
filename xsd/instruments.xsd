@@ -107,6 +107,7 @@
       <xs:element type="pairwiseGeometricVarianceDispersionSwapData" name="PairwiseGeometricVarianceDispersionSwapData"/>
       <xs:element type="conditionalVarianceSwap01Data" name="ConditionalVarianceSwap01Data"/>
       <xs:element type="conditionalVarianceSwap02Data" name="ConditionalVarianceSwap02Data"/>
+      <xs:element type="laggedVarianceSwapData" name="LaggedVarianceSwapData"/>
       <xs:element type="gammaSwapData" name="GammaSwapData"/>
       <xs:element type="bestEntryOptionData" name="BestEntryOptionData"/>
       <xs:element type="dualEuroBinaryOptionData" name="DualEuroBinaryOptionData"/>
@@ -3559,6 +3560,20 @@
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
       <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+  
+  <xs:complexType name="laggedVarianceSwapData">
+    <xs:all>
+      <xs:element type="stFreeStyleLongShort" name="LongShort"/>
+      <xs:element type="stFreeStyleNumber" name="VarianceAmount"/>
+      <xs:element type="stFreeStyleNumber" name="Strike"/>
+      <xs:element type="stFreeStyleNumber" name="ReturnDay"/>
+      <xs:element type="stFreeStyleNumber" name="SquaredPayoff"/>
+      <xs:element type="stFreeStyleIndex" name="Underlying"/>
+      <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
+      <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleEventSchedule" name="ValuationSchedule"/>
     </xs:all>
   </xs:complexType>
 
