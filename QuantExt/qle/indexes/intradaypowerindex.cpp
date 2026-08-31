@@ -64,9 +64,7 @@ IntradayPowerIndex::IntradayPowerIndex(const std::string& underlyingName, const 
             if (mwh > 0.0){
                 totalLoad_ += mwh;
                 std::string name = bucketName(name_, load.startTime, load.endTime, load.isDSTextraHour);
-                QL_DEPRECATED_DISABLE_WARNING
-                registerWith(IndexManager::instance().notifier(name));
-                QL_DEPRECATED_ENABLE_WARNING
+                registerWith(notifier());
             }
         }
     }
