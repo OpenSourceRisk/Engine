@@ -81,6 +81,8 @@ public:
     virtual void setParams(const Array& params);
     virtual void setParam(Size idx, const Real value);
 
+    const std::vector<QuantLib::ext::shared_ptr<Parameter>>& arguments() const { return arguments_; }
+
 protected:
     virtual void generateArguments() {}
     std::vector<QuantLib::ext::shared_ptr<Parameter>> arguments_;

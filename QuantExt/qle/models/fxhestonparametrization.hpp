@@ -24,25 +24,43 @@
 #pragma once
 
 #include <qle/models/parametrization.hpp>
-#include <qle/utilities/nonobservablehandle.hpp>
+#include <qle/models/linkablecalibratedmodel.hpp>
 
 #include <ql/handle.hpp>
 #include <ql/quote.hpp>
 
 namespace QuantLib {
-    class HestonModel;
-    class PiecewiseTimeDependentHestonModel;
-};
+class HestonModel;
+class PiecewiseTimeDependentHestonModel;
+}; // namespace QuantLib
 
 namespace QuantExt {
 using namespace QuantLib;
 
-using GenericHestonModel = std::variant<QuantLib::HestonModel, QuantLib::PiecewiseTimeDependentHestonModel>;
+class GenericHestonModel : public LinkableCalibratedModel {
+public:
+    explicit GenericHestonModel(const ext::shared_ptr<HestonModel>& model);
+    explicit GenericHestonModel(const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& model);
+
+    Real theta(Time t) const;
+    Real kappa(Time t) const;
+    Real sigma(Time t) const;
+    Real rho(Time t) const;
+    Real v0() const;
+    Real s0() const;
+
+    explicit operator ext::shared_ptr<HestonModel>();
+    explicit operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>();
+
+private:
+    using Model = std::variant<ext::shared_ptr<HestonModel>, ext::shared_ptr<PiecewiseTimeDependentHestonModel>>;
+    Model model_;
+};
 
 class FxHestonParametrization : public Parametrization {
 public:
     FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
-                            const NonObservableHandle<GenericHestonModel>& heston);
+                            const Handle<GenericHestonModel>& heston);
 
     Handle<Quote> fxSpotToday() const;
     Real v0() const;
@@ -55,7 +73,7 @@ public:
 
 protected:
     Handle<Quote> fxSpotToday_;
-    QuantExt::NonObservableHandle<GenericHestonModel> heston_;
+    Handle<GenericHestonModel> heston_;
 };
 
 } // namespace QuantExt

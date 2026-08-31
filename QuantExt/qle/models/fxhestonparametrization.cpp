@@ -21,6 +21,8 @@
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/models/equity/piecewisetimedependenthestonmodel.hpp>
 
+#include <ql/utilities/null_deleter.hpp>
+
 namespace QuantExt {
 
 namespace {
@@ -29,45 +31,113 @@ template <class... Ts> struct overloaded : Ts... {
 };
 } // namespace
 
+GenericHestonModel::GenericHestonModel(const ext::shared_ptr<HestonModel>& model) : model_(model) {
+    registerWith(model);
+    arguments_.resize(5);
+    for (Size i = 0; i < 5; ++i) {
+        arguments_[i] = ext::shared_ptr<Parameter>(const_cast<Parameter*>(&model->arguments()[i]), null_deleter());
+    }
+}
+
+GenericHestonModel::GenericHestonModel(const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& model)
+    : model_(model) {
+    registerWith(model);
+    arguments_.resize(5);
+    for (Size i = 0; i < 5; ++i)
+        arguments_[i] = ext::shared_ptr<Parameter>(const_cast<Parameter*>(&model->arguments()[i]), null_deleter());
+}
+
+Real GenericHestonModel::theta(Time t) const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->theta(); },
+                   [&t](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->theta(t); }},
+        model_);
+}
+
+Real GenericHestonModel::kappa(Time t) const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->kappa(); },
+                   [&t](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->kappa(t); }},
+        model_);
+}
+
+Real GenericHestonModel::sigma(Time t) const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->sigma(); },
+                   [&t](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->sigma(t); }},
+        model_);
+}
+
+Real GenericHestonModel::rho(Time t) const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->rho(); },
+                   [&t](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->rho(t); }},
+        model_);
+}
+
+Real GenericHestonModel::v0() const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->v0(); },
+                   [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->v0(); }},
+        model_);
+}
+
+Real GenericHestonModel::s0() const {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) -> Real { return m->process()->initialValues()[0]; },
+                   [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> Real { return m->s0(); }},
+        model_);
+}
+
+GenericHestonModel::operator ext::shared_ptr<HestonModel>() {
+    return std::visit(
+        overloaded{
+            [](const ext::shared_ptr<HestonModel>& m) { return m; },
+            [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) ->ext::shared_ptr<HestonModel> {
+                QL_FAIL("GenericHetonModel::operator shared_ptr<HestonModel>(): got PiecewiseTimeDependentHestonModel");
+            }},
+        model_);
+}
+
+GenericHestonModel::operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>() {
+    return std::visit(
+        overloaded{
+            [](const ext::shared_ptr<HestonModel>& m) -> ext::shared_ptr<PiecewiseTimeDependentHestonModel> {
+                QL_FAIL("GenericHetonModel::operator shared_ptr<PiecewiseTimeDependentHestonModel>(): got HestonModel");
+            },
+            [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) { return m; }},
+        model_);
+}
+
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
-                                                 const NonObservableHandle<GenericHestonModel>& heston)
+                                                 const Handle<GenericHestonModel>& heston)
     : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {}
 
 Handle<Quote> FxHestonParametrization::fxSpotToday() const { return fxSpotToday_; }
 
 Real FxHestonParametrization::v0() const {
     QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::v0(): empty model handle");
-    return std::visit(overloaded{[](const HestonModel& m) -> Real { return m.v0(); },
-                                 [](const PiecewiseTimeDependentHestonModel& m) -> Real { return m.v0(); }},
-                      **heston_);
+    return heston_->v0();
 }
 
 Real FxHestonParametrization::theta(const Time t) const {
-    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::v0(): empty model handle");
-    return std::visit(overloaded{[](const HestonModel& m) -> Real { return m.theta(); },
-                                 [t](const PiecewiseTimeDependentHestonModel& m) -> Real { return m.theta(t); }},
-                      **heston_);
+    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::theta(): empty model handle");
+    return heston_->theta(t);
 }
 
 Real FxHestonParametrization::kappa(const Time t) const {
-    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::v0(): empty model handle");
-    return std::visit(overloaded{[](const HestonModel& m) -> Real { return m.kappa(); },
-                                 [t](const PiecewiseTimeDependentHestonModel& m) -> Real { return m.kappa(t); }},
-                      **heston_);
+    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::kappa(): empty model handle");
+    return heston_->rho(t);
 }
 
 Real FxHestonParametrization::sigma(const Time t) const {
-    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::v0(): empty model handle");
-    return std::visit(overloaded{[](const HestonModel& m) -> Real { return m.sigma(); },
-                                 [t](const PiecewiseTimeDependentHestonModel& m) -> Real { return m.sigma(t); }},
-                      **heston_);
+    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::sigma(): empty model handle");
+    return heston_->rho(t);
 }
 
 Real FxHestonParametrization::rho(const Time t) const {
-    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::v0(): empty model handle");
-    return std::visit(overloaded{[](const HestonModel& m) -> Real { return m.rho(); },
-                                 [t](const PiecewiseTimeDependentHestonModel& m) -> Real { return m.rho(t); }},
-                      **heston_);
+    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::rho(): empty model handle");
+    return heston_->rho(t);
 }
 
 } // namespace QuantExt

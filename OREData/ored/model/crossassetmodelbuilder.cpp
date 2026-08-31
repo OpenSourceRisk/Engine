@@ -63,7 +63,6 @@
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
 #include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 #include <qle/termstructures/simplemclocalvolstochasticratescorrection.hpp>
-#include <qle/utilities/nonobservablehandle.hpp>
 
 #include <ql/math/optimization/levenbergmarquardt.hpp>
 #include <ql/models/shortrate/calibrationhelpers/swaptionhelper.hpp>
@@ -321,7 +320,7 @@ void CrossAssetModelBuilder::buildModel() const {
     std::vector<QuantLib::ext::shared_ptr<QGBuilder>> qgBuilder;
     std::vector<QuantLib::ext::shared_ptr<ModelBuilder>> fxBuilder;
     std::vector<QuantLib::RelinkableHandle<QuantLib::LocalVolTermStructure>> fxLocalVolHandle;
-    std::vector<QuantExt::RelinkableNonObservableHandle<QuantExt::GenericHestonModel>> fxGenericHestonModel;
+    std::vector<QuantExt::RelinkableHandle<QuantExt::GenericHestonModel>> fxGenericHestonModel;
     std::vector<QuantLib::ext::shared_ptr<EqBsBuilder>> eqBuilder;
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzModelBuilder>> csBuilder;
 
@@ -791,11 +790,9 @@ void CrossAssetModelBuilder::buildModel() const {
                         allExpiries.insert(
                             ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
                     });
-                    auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(proj->irModel(0), proj->irModel(1),
-                                                                              proj->fxModel(0), proj->correlation(),
+                    auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(model_->irModel(0),model_->irModel(i+1),
+                                                                              model_->fxModel(i), proj->correlation(),
                                                                               1 << 13, 24, allExpiries);
-                    // engine is registered with projected model, not the global on which we run the calibration below
-                    engine->registerWith(model_->fxModel(i));
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         fxOptionBaskets_[i][k]->setPricingEngine(engine);
                     }
@@ -804,13 +801,13 @@ void CrossAssetModelBuilder::buildModel() const {
 
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                            proj->irModel(0), proj->irModel(1), proj->fxModel(0), proj->correlation(), 1 << 13, 24,
+                            model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), proj->correlation(),
+                            1 << 13, 24,
                             std::set<Date>{ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
                                                ->option()
                                                ->exercise()
                                                ->lastDate()},
                             k == 0 ? 0.0 : proj->fxModel(0)->parametrizationBase()->parameterTimes(0)[k - 1]);
-                        engine->registerWith(model_->fxModel(i));
                         fxOptionBaskets_[i][k]->setPricingEngine(engine);
                     }
                 }

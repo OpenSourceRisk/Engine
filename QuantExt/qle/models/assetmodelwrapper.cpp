@@ -46,12 +46,12 @@ AssetModelWrapper::AssetModelWrapper(const ProcessType processType,
         case ProcessType::Heston:
             hestonProcesses_.push_back(QuantLib::ext::dynamic_pointer_cast<HestonProcess>(p));
             genericHestonModels_.push_back(
-                QuantLib::ext::make_shared<GenericHestonModel>(HestonModel(hestonProcesses_.back())));
+                QuantLib::ext::make_shared<GenericHestonModel>(ext::make_shared<HestonModel>(hestonProcesses_.back())));
             break;
         case ProcessType::PiecewiseHeston:
             ptdHestonProcesses_.push_back(QuantLib::ext::dynamic_pointer_cast<PiecewiseTimeDependentHestonProcess>(p));
             genericHestonModels_.push_back(
-                QuantLib::ext::make_shared<GenericHestonModel>(*ptdHestonProcesses_.back()->model()));
+                QuantLib::ext::make_shared<GenericHestonModel>(ptdHestonProcesses_.back()->model()));
             break;
         case ProcessType::None:
             break;
