@@ -101,7 +101,7 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
         HestonModelCalibration hmc(indices_[i], processes_[i], calibrationExpiries_, calibrationMoneyness_,
                                    calibrationVarianceTerms_, initialValues_, fixedValues_, calibrationMethod_,
                                    maximumInitialValues_, relaxedFellerConstraint_, maxCalibrationAttempts_,
-                                   earlyExitThreshold_, maxAcceptableError_, discretization_, {}, {}, {},
+                                   earlyExitThreshold_, maxAcceptableError_, discretization_, ir_r_, ir_q_, ir_h_corr_,
                                    dontCalibrate_);
 
         curveTimes_.insert(hmc.curveTimes().begin(), hmc.curveTimes().end());

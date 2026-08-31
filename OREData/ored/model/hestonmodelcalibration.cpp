@@ -291,6 +291,7 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model() {
 }
 
 QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
+
     DLOG("model1 called");
 
     Real theta = initialValues_[0];
@@ -372,10 +373,12 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
 
     auto hestonProcess =
         QuantLib::ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
-    auto hestonModel = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
-    auto hestonEngine = QuantLib::ext::make_shared<AnalyticHestonEngine>(hestonModel, 64);
-    // auto hestonEngine = QuantLib::ext::make_shared<COSHestonEngine>(hestonModel, 12, 75);
-    // auto hestonEngine = QuantLib::ext::make_shared<ExponentialFittingHestonEngine>(hestonModel);
+    auto model = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
+    auto hestonEngine = QuantLib::ext::make_shared<AnalyticHestonEngine>(model, 64);
+    // auto hestonEngine = QuantLib::ext::make_shared<COSHestonEngine>(model, 12, 75);
+    // auto hestonEngine = QuantLib::ext::make_shared<ExponentialFittingHestonEngine>(model);
     Constraint fellerConstraint = HestonModel::FellerConstraint();
     // Constraint hestonConstraint = NoConstraint();
     // Constraint hestonConstraint = fellerConstraint;
@@ -386,13 +389,13 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
 
     buildHelpers(hestonEngine);
 
-    DLOG("heston initial: " << hestonModel->params());
+    DLOG("heston initial: " << hmodel->params());
     try {
-        hestonModel->calibrate(helpers_, om, hestonEndCriteria, hestonConstraint, weights, fixedValues_);
+        hmodel->calibrate(helpers_, om, hestonEndCriteria, hestonConstraint, weights, fixedValues_);
     } catch (std::exception& e) {
         ALOG("heston calibration error: " << e.what());
     }
-    DLOG("heston final: " << hestonModel->params());
+    DLOG("heston final: " << hmodel->params());
 
     logCalibration(results_);
 
@@ -403,7 +406,7 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
         StructuredModelWarningMessage("Failed to calibrate Heston model", msg, indexName_).log();
     }
 
-    return hestonModel;
+    return model;
 }
 
 Real HestonModelCalibration::getRMSE() {
@@ -438,6 +441,8 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
     auto hestonProcess =
         QuantLib::ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
     auto model = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
     auto hestonEngine = QuantLib::ext::make_shared<AnalyticHestonEngine>(model, 64);
     // auto hestonEngine = QuantLib::ext::make_shared<COSHestonEngine>(model, 12, 75);
     // auto hestonEngine = QuantLib::ext::make_shared<ExponentialFittingHestonEngine>(model);
@@ -456,17 +461,17 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
         // DLOG("starting with parameters " << model->params() << " (" << restarts << " restarts to go)");
         Real rmse = QL_MAX_REAL;
         try {
-            model->calibrate(helpers_, method, hestonEndCriteria, constraint);
+            hmodel->calibrate(helpers_, method, hestonEndCriteria, constraint);
         } catch (std::exception& e) {
             ALOG("heston calibration error: " << e.what());
         }
         rmse = getRMSE();
         if (rmse < bestRmse) {
             bestRmse = rmse;
-            bestParams = model->params();
+            bestParams = hmodel->params();
         }
 
-        DLOG("rmse = " << rmse << " params = " << model->params() << " (" << restarts << " restarts to go)");
+        DLOG("rmse = " << rmse << " params = " << hmodel->params() << " (" << restarts << " restarts to go)");
 
         // if below acceptTolerance, no more restarts
         if (rmse < earlyExitThreshold_)
@@ -495,11 +500,11 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
             // FIXME: equal to theta or random?
 	    //newParams[4] = 0.0001 + maximumInitialValues_[0] * sample[4];                      // v0
             newParams[4] = newParams[0];                                                         // v0
-            model->setParams(newParams);
+            hmodel->setParams(newParams);
         }
     } while (restarts-- > 0);
 
-    model->setParams(bestParams);
+    hmodel->setParams(bestParams);
 
     DLOG("best rmse   = " << bestRmse);
     DLOG("best params = " << bestParams);
@@ -568,6 +573,9 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
     ext::shared_ptr<PiecewiseTimeDependentHestonModel> ptdModel =
         ext::make_shared<PiecewiseTimeDependentHestonModel>(yts, dts, s0, m->v0(), ptdTheta, ptdKappa,
                                                               ptdSigma, ptdRho, timeGrid);
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(ptdModel))));
+
     ext::shared_ptr<PricingEngine> ptdEngine = ext::make_shared<AnalyticPTDHestonEngine>(
         ext::static_pointer_cast<PiecewiseTimeDependentHestonModel>(ptdModel));
 
@@ -614,7 +622,7 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
             fixed[i + (times.size() + 1) * 3] = false; // vary rho
             if (nonZeroInstr >= 2) {
                 DLOG("calibrate smile section at time " << times[i]);
-                ptdModel->calibrate(localHelper, method, endCriteria, constraint, localWeights, fixed);
+                hmodel->calibrate(localHelper, method, endCriteria, constraint, localWeights, fixed);
             } else {
                 ALOG("not enough helpers to calibrate sigma/rho");
             }
@@ -638,8 +646,8 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
         //     // fixed[i + (times.size() + 1) * 2] = false; // sigma
         //     // fixed[i + (times.size() + 1) * 3] = false; // rho
         // }
-        ptdModel->calibrate(helpers_, method, endCriteria, constraint, weights_, fixed);
-	DLOG("PiecewiseBestFit done");
+        hmodel->calibrate(helpers_, method, endCriteria, constraint, weights_, fixed);
+        DLOG("PiecewiseBestFit done");
     } else {
         QL_FAIL("unknown calibration method \"" << calibrationMethod_ << "\"");
     }
