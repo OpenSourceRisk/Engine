@@ -38,26 +38,6 @@ using QuantLib::Real;
 using QuantLib::Time;
 using QuantLib::ZeroInflationTermStructure;
 using std::pow;
-
-namespace {
-
-// Throws an error if index doesn't have a historical fixing for fixingDate
-void throwExceptionIfHistoricalFixingMissing(const Date& fixingDate, const QuantLib::ZeroInflationIndex& index) {
-    QL_REQUIRE(index.hasHistoricalFixing(fixingDate),
-               "Historical fixing missing for index " << index.name() << " on " << fixingDate);
-}
-
-// Throws an error if any fixing required to compute a cpi fixing is missing
-void checkIfFixingAvailable(const Date& maturity, const Period obsLag, bool interpolated,
-                            const QuantLib::ZeroInflationIndex& index) {
-
-    auto fixingPeriod = inflationPeriod(maturity - obsLag, index.frequency());
-    throwExceptionIfHistoricalFixingMissing(fixingPeriod.first, index);
-    if (interpolated)
-        throwExceptionIfHistoricalFixingMissing(fixingPeriod.second + 1 * Days, index);
-}
-} // namespace
-
 namespace QuantExt {
 
 double scenarioInflationZeroRateFromModelTs(const Date& simDate, const Period tenor, const Period observationLag,
@@ -243,14 +223,20 @@ extractAllInflationUnderlyingFromBond(const QuantLib::ext::shared_ptr<QuantLib::
 }
 namespace ZeroInflation {
 
-QuantLib::Date lastAvailableFixing(const QuantLib::InflationIndex& index, const QuantLib::Date& asof) {
+QuantLib::Date lastAvailableFixing(const QuantLib::InflationIndex& index, const QuantLib::Date& asof,
+                                   const QuantLib::Period& contractualObservationLag) {
     Date availbilityLagFixingDate = inflationPeriod(asof - index.availabilityLag(), index.frequency()).first;
-    if (index.hasHistoricalFixing(availbilityLagFixingDate)) {
-        return availbilityLagFixingDate;
-    } else {
-        // The fixing for the inflation period before the availability lag should be there
-        return inflationPeriod(availbilityLagFixingDate - 1 * QuantLib::Days, index.frequency()).first;
+    Date contractualObservationDate = inflationPeriod(asof - contractualObservationLag, index.frequency()).first;
+    Date stopDate = std::min(inflationPeriod(availbilityLagFixingDate - 1 * QuantLib::Days, index.frequency()).first,
+                             contractualObservationDate);
+    Date fixingDate = std::max(availbilityLagFixingDate, contractualObservationDate);
+    while (fixingDate >= stopDate) {
+        if (index.hasHistoricalFixing(fixingDate)) {
+            return fixingDate;
+        }
+        fixingDate = inflationPeriod(fixingDate - 1 * QuantLib::Days, index.frequency()).first;
     }
+    QL_FAIL("No historical fixings found for index " << index.name() << " on or after " << stopDate);
 }
 
 QuantLib::Rate cpiFixing(const QuantLib::ext::shared_ptr<QuantLib::ZeroInflationIndex>& index,
@@ -264,7 +250,7 @@ QuantLib::Date curveBaseDate(const bool baseDateLastKnownFixing, const QuantLib:
                              const QuantLib::ext::shared_ptr<QuantLib::InflationIndex>& index) {
     if (baseDateLastKnownFixing) {
         QL_REQUIRE(index, "can not compute curve base date based on the last known index fixing if no index provided");
-        return lastAvailableFixing(*index, refDate);
+        return lastAvailableFixing(*index, refDate, obsLagCurve);
     } else {
         return QuantLib::inflationPeriod(refDate - obsLagCurve, curveFreq).first;
     }
@@ -276,118 +262,6 @@ QuantLib::Date fixingDate(const QuantLib::Date& d, const QuantLib::Period obsLag
     if (!interpolated)
         obsDate = QuantLib::inflationPeriod(obsDate, freq).first;
     return obsDate;
-}
-
-QuantLib::Rate guessCurveBaseRate(const bool baseDateLastKnownFixing, const QuantLib::Date& swapStart,
-                                  const QuantLib::Date& asof, const QuantLib::Period& swapTenor,
-                                  const QuantLib::DayCounter& swapZCLegDayCounter, const QuantLib::Period& swapObsLag,
-                                  const QuantLib::Rate zeroCouponRate, const QuantLib::Period& curveObsLag,
-                                  const QuantLib::DayCounter& curveDayCounter,
-                                  const QuantLib::ext::shared_ptr<QuantLib::ZeroInflationIndex>& index,
-                                  const bool interpolated,
-                                  const QuantLib::ext::shared_ptr<QuantLib::Seasonality>& seasonality) {
-    QuantLib::ext::shared_ptr<QuantLib::MultiplicativePriceSeasonality> multiplicativeSeasonality =
-        seasonality ? QuantLib::ext::dynamic_pointer_cast<QuantLib::MultiplicativePriceSeasonality>(seasonality)
-                    : nullptr;
-
-    QL_REQUIRE(seasonality == nullptr || multiplicativeSeasonality,
-               "Only multiplicative seasonality supported at the moment");
-
-    Date swapBaseDate = ZeroInflation::fixingDate(swapStart, swapObsLag, index->frequency(), interpolated);
-
-    Date curveBaseDate =
-        ZeroInflation::curveBaseDate(baseDateLastKnownFixing, asof, curveObsLag, index->frequency(), index);
-
-    // If the baseDate in Curve is today - obsLag then the quoted zeroRate should be used
-    if (!baseDateLastKnownFixing && swapBaseDate == curveBaseDate)
-        return zeroCouponRate;
-
-    QL_REQUIRE(index, "can not compute base cpi of the zero coupon swap");
-    // Otherwise we need to take into account the accrued inflation between rate helper base date and curve base
-    // date Check if historical fixings available
-    try {
-        checkIfFixingAvailable(swapStart, swapObsLag, interpolated, *index);
-    } catch (const std::exception& e) {
-        QL_FAIL("Can not estimate the curve base date, got " << e.what());
-    }
-
-    Date swapMaturity = swapStart + swapTenor;
-    Date swapObservationDate = ZeroInflation::fixingDate(swapMaturity, swapObsLag, index->frequency(), interpolated);
-
-    // TODO check historical fixings available
-    Rate instrumentBaseCPI = cpiFixing(index, swapStart, swapObsLag, interpolated);
-    Time timeFromSwapBase =
-        inflationYearFraction(index->frequency(), interpolated, swapZCLegDayCounter, swapBaseDate, swapObservationDate);
-
-    auto fwdCPI = instrumentBaseCPI * std::pow(1 + zeroCouponRate, timeFromSwapBase);
-
-    double curveBaseFixing = index->fixing(curveBaseDate);
-
-    if (!interpolated) {
-        Time timeFromCurveBase = inflationYearFraction(index->frequency(), interpolated, curveDayCounter, curveBaseDate,
-                                                       swapObservationDate);
-        double rateWithSeasonality = std::pow(fwdCPI / curveBaseFixing, 1.0 / timeFromCurveBase) - 1.0;
-
-        if (multiplicativeSeasonality) {
-            double factorAt = multiplicativeSeasonality->seasonalityFactor(swapObservationDate);
-            double factorBase = multiplicativeSeasonality->seasonalityFactor(curveBaseDate);
-            double seasonalityFactor = std::pow(factorAt / factorBase, 1.0 / timeFromCurveBase);
-            return (rateWithSeasonality + 1) / seasonalityFactor - 1;
-        } else {
-            return rateWithSeasonality;
-        }
-    } else {
-        // Compute the interpolated  fixing of the ZCIIS at maturity
-        auto fixingPeriod = inflationPeriod(swapObservationDate, index->frequency());
-        auto paymentPeriod = inflationPeriod(swapMaturity, index->frequency());
-        // Fixing times from curve base date
-        Time timeToFixing1 =
-            inflationYearFraction(index->frequency(), false, curveDayCounter, curveBaseDate, fixingPeriod.first);
-        Time timeToFixing2 = inflationYearFraction(index->frequency(), false, curveDayCounter, curveBaseDate,
-                                                   fixingPeriod.second + 1 * Days);
-
-        // Time interpolation
-        Time timeToPayment =
-            inflationYearFraction(index->frequency(), true, curveDayCounter, curveBaseDate, swapMaturity);
-        Time timeToStartPaymentPeriod =
-            inflationYearFraction(index->frequency(), false, curveDayCounter, curveBaseDate, paymentPeriod.first);
-        Time timeToEndPaymenetPeriod = inflationYearFraction(index->frequency(), false, curveDayCounter, curveBaseDate,
-                                                             paymentPeriod.second + 1 * Days);
-        Time interpolationFactor =
-            (timeToPayment - timeToStartPaymentPeriod) / (timeToEndPaymenetPeriod - timeToStartPaymentPeriod);
-
-        // Root search for a constant rate that the interpolation of both cpi matches the forward cpi
-        Real target = fwdCPI / curveBaseFixing;
-
-        Real seasonalityFactor1 = 1.0;
-        Real seasonalityFactor2 = 1.0;
-
-        if (multiplicativeSeasonality) {
-            double factorAt1 = multiplicativeSeasonality->seasonalityFactor(fixingPeriod.first);
-            double factorAt2 = multiplicativeSeasonality->seasonalityFactor(fixingPeriod.second + 1 * Days);
-            double factorBase = multiplicativeSeasonality->seasonalityFactor(curveBaseDate);
-            seasonalityFactor1 = factorAt1 / factorBase;
-            seasonalityFactor2 = factorAt2 / factorBase;
-        }
-
-        std::function<double(double)> objectiveFunction = [&timeToFixing1, &timeToFixing2, &interpolationFactor,
-                                                           &target, &seasonalityFactor1, &seasonalityFactor2](Rate r) {
-            return target - (std::pow(1 + r, timeToFixing1) * seasonalityFactor1 +
-                             (std::pow(1 + r, timeToFixing2) * seasonalityFactor2 -
-                              std::pow(1 + r, timeToFixing1) * seasonalityFactor1) *
-                                 interpolationFactor);
-        };
-
-        Rate guess = std::pow(fwdCPI / curveBaseFixing, 1.0 / timeToFixing2) - 1.0;
-        Rate r = guess;
-        try {
-            QuantLib::Brent solver;
-            r = solver.solve(objectiveFunction, 1e-8, guess, -0.1, 0.2);
-        } catch (...) {
-            r = guess;
-        }
-        return r;
-    }
 }
 
 bool isCPIVolSurfaceLogNormal(const QuantLib::ext::shared_ptr<QuantLib::CPIVolatilitySurface>& surface) {
