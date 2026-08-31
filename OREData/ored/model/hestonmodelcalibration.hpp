@@ -82,13 +82,15 @@ public:
         const std::vector<Real>& maximumInitialValues = {0.1, 20, 3, 0.9, 0.1}, Real relaxedFellerConstraint = 1.0,
         Size maxCalibrationAttempts = 0, Real earlyExitThreshold = 0.005, Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
-        const bool dontCalibrate = false)
+        const ext::shared_ptr<IrModel>& ir_r = {}, const ext::shared_ptr<IrModel>& ir_q = {},
+        const Matrix& ir_h_corr = {}, const bool dontCalibrate = false)
         : indexName_(indexName), process_(process), expiries_(expiries), moneyness_(moneyness),
           varianceTerms_(varianceTerms), initialValues_(initialValues), fixedValues_(fixedValues),
           calibrationMethod_(calibrationMethod), maximumInitialValues_(maximumInitialValues),
           relaxedFellerConstraint_(relaxedFellerConstraint), maxCalibrationAttempts_(maxCalibrationAttempts),
           earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError),
-          discretization_(discretization), dontCalibrate_(dontCalibrate) {}
+          discretization_(discretization), ir_r_(ir_r), ir_q_(ir_q), ir_h_corr_(ir_h_corr),
+          dontCalibrate_(dontCalibrate) {}
 
     ext::shared_ptr<HestonModel> model();
 
@@ -147,6 +149,10 @@ private:
     Real earlyExitThreshold_;
     Real maxAcceptableError_;
     HestonProcess::Discretization discretization_;
+    // for stoch ir calibration (and only for this case)
+    ext::shared_ptr<IrModel> ir_r_,ir_q_;
+    Matrix ir_h_corr_;
+    //
     bool dontCalibrate_;
 
     // Results
