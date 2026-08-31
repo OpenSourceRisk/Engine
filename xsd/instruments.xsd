@@ -480,6 +480,8 @@
       <xs:element type="calendar" name="Calendar"/>
       <xs:element type="momentType" name="MomentType" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:boolean" name="AddPastDividends" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:float" name="Cap" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:float" name="Floor" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 

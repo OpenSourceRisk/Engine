@@ -23,9 +23,10 @@
 namespace QuantExt {
 
 VarianceSwap2::VarianceSwap2(Position::Type position, Real strike, Real notional, const Date& startDate,
-                             const Date& maturityDate, const Calendar& calendar, bool addPastDividends)
+                             const Date& maturityDate, const Calendar& calendar, bool addPastDividends, Real cap,
+                             Real floor)
     : QuantLib::VarianceSwap(position, strike, notional, startDate, maturityDate), calendar_(calendar),
-      addPastDividends_(addPastDividends) {}
+      addPastDividends_(addPastDividends), cap_(cap), floor_(floor) {}
 
 void VarianceSwap2::setupArguments(PricingEngine::arguments* args) const {
     QuantLib::VarianceSwap::setupArguments(args);
@@ -34,6 +35,8 @@ void VarianceSwap2::setupArguments(PricingEngine::arguments* args) const {
 
     arguments->calendar = calendar_;
     arguments->addPastDividends = addPastDividends_;
+    arguments->cap = cap_;
+    arguments->floor = floor_;
 }
 
 } // namespace QuantExt

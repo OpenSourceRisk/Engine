@@ -34,6 +34,8 @@
 
 #include <iostream>
 
+#include <algorithm>
+
 using namespace QuantLib;
 
 namespace QuantExt {
@@ -101,6 +103,11 @@ void GeneralisedReplicatingVarianceSwapEngine::calculate() const {
         Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
         variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
     }
+
+    if (!close_enough(arguments_.floor, 0.0))
+        variance = std::max(variance, arguments_.floor);
+    if (!close_enough(arguments_.cap, 0.0))
+        variance = std::min(variance, arguments_.cap);
 
     results_.additionalResults["totalVariance"] = variance;
 

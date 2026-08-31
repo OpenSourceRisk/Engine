@@ -39,12 +39,14 @@ public:
     class results;
     class engine;
     VarianceSwap2(Position::Type position, Real strike, Real notional, const Date& startDate, const Date& maturityDate,
-                  const Calendar& calendar, bool addPastDividends);
+                  const Calendar& calendar, bool addPastDividends, Real cap = 0.0, Real floor = 0.0);
     //! \name Additional interface
     //@{
     // inspectors
     Calendar calendar() const;
     bool addPastDividends() const;
+    Real cap() const;
+    Real floor() const;
     //@}
     // other
     void setupArguments(PricingEngine::arguments* args) const override;
@@ -53,14 +55,18 @@ protected:
     // data members
     Calendar calendar_;
     bool addPastDividends_;
+    Real cap_;
+    Real floor_;
 };
 
 //! %Arguments for forward fair-variance calculation
 class VarianceSwap2::arguments : public virtual QuantLib::VarianceSwap::arguments {
 public:
-    arguments() : calendar(NullCalendar()), addPastDividends(false) {}
+    arguments() : calendar(NullCalendar()), addPastDividends(false), cap(0.0), floor(0.0) {}
     Calendar calendar;
     bool addPastDividends;
+    Real cap;
+    Real floor;
 };
 
 //! %Results from variance-swap calculation
@@ -75,5 +81,9 @@ class VarianceSwap2::engine : public GenericEngine<QuantExt::VarianceSwap2::argu
 inline Calendar VarianceSwap2::calendar() const { return calendar_; }
 
 inline bool VarianceSwap2::addPastDividends() const { return addPastDividends_; }
+
+inline Real VarianceSwap2::cap() const { return cap_; }
+
+inline Real VarianceSwap2::floor() const { return floor_; }
 
 } // namespace QuantExt

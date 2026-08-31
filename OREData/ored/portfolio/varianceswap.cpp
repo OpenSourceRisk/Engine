@@ -77,15 +77,21 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
                "VarSwap::build() strike must be positive (" << strike_ << ")");
     QL_REQUIRE(notional_ > 0 || close_enough(notional_, 0.0),
                "VarSwap::build() notional must be non-negative (" << notional_ << ")");
+    QL_REQUIRE(cap_ >= 0.0, "VarSwap::build() cap must be non-negative (" << cap_ << ")");
+    QL_REQUIRE(floor_ >= 0.0, "VarSwap::build() floor must be non-negative (" << floor_ << ")");
+    QL_REQUIRE(close_enough(cap_, 0.0) || close_enough(floor_, 0.0) || cap_ >= floor_,
+               "VarSwap::build() cap must be greater than or equal to floor");
 
     // Input strike is annualised Vol
     // The quantlib strike and notional are in terms of variance, not volatility, so we convert here.
     Real varianceStrike = strike_ * strike_;
     Real varianceNotional = notional_ / (2 * 100 * strike_);
+    Real varianceCap = close_enough(cap_, 0.0) ? 0.0 : cap_ * cap_ * varianceStrike;
+    Real varianceFloor = close_enough(floor_, 0.0) ? 0.0 : floor_ * floor_ * varianceStrike;
 
     QuantLib::ext::shared_ptr<QuantExt::VarianceSwap2> varSwap(new QuantExt::VarianceSwap2(
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
-        cal_, addPastDividends_));
+        cal_, addPastDividends_, varianceCap, varianceFloor));
 
     // Pricing Engine
     QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeType_);
@@ -151,6 +157,8 @@ void VarSwap::fromXML(XMLNode* node) {
         addPastDividends_ = false;
     else
         addPastDividends_ = parseBool(addPastDividendsStr);
+    cap_ = XMLUtils::getChildValueAsDouble(vNode, "Cap", false);
+    floor_ = XMLUtils::getChildValueAsDouble(vNode, "Floor", false);
     initIndexName();
 }
 
@@ -173,6 +181,10 @@ XMLNode* VarSwap::toXML(ore::data::XMLDocument& doc) const {
     XMLUtils::addChild(doc, vNode, "Calendar", calendar_);
     XMLUtils::addChild(doc, vNode, "MomentType", momentType_);
     XMLUtils::addChild(doc, vNode, "AddPastDividends", addPastDividends_);
+    if (!close_enough(cap_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Cap", cap_);
+    if (!close_enough(floor_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Floor", floor_);
     return node;
 }
 

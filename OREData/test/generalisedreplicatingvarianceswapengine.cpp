@@ -21,6 +21,7 @@
 */
 
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 
 #include <boost/test/unit_test.hpp>
@@ -176,6 +177,30 @@ BOOST_AUTO_TEST_CASE(testT0Pricing) {
     result = varianceSwap.NPV();
     expected = 2513.8798089810457;
     BOOST_CHECK_CLOSE(result, expected, tol);
+
+    QuantExt::VarianceSwap2 cappedSwap(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
+                                       0.0004);
+    cappedSwap.setPricingEngine(engine);
+    BOOST_CHECK_CLOSE(cappedSwap.variance(), 0.0004, tol);
+
+    QuantExt::VarianceSwap2 flooredSwap(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
+                                        0.0, 0.3);
+    flooredSwap.setPricingEngine(engine);
+    BOOST_CHECK_CLOSE(flooredSwap.variance(), 0.3, tol);
+
+    QuantExt::VarianceSwap2 boundedSwap(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
+                                        0.3, 0.1);
+    boundedSwap.setPricingEngine(engine);
+    BOOST_CHECK_CLOSE(boundedSwap.variance(), 0.1, tol);
+
+    QuantLib::ext::shared_ptr<PricingEngine> volatilityEngine(new QuantExt::VolatilityFromVarianceSwapEngine(
+        eqIndex, stochProcess, discountingTS, GeneralisedReplicatingVarianceSwapEngine::VarSwapSettings()));
+    QuantExt::VarianceSwap2 boundedVolatilitySwap(Position::Long, varianceStrike, vegaNotional, today, exDate, cal,
+                                                  false, 0.1);
+    boundedVolatilitySwap.setPricingEngine(volatilityEngine);
+    const Real boundedVolatilitySwapExpected =
+        100.0 * discountingTS->discount(exDate) * vegaNotional * (std::sqrt(varianceSwap.variance()) - 0.2);
+    BOOST_CHECK_CLOSE(boundedVolatilitySwap.NPV(), boundedVolatilitySwapExpected, tol);
 }
 
 BOOST_AUTO_TEST_CASE(testSeasonedSwapPricing) {
