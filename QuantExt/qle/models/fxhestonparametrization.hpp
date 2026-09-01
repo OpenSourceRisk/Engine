@@ -61,10 +61,12 @@ private:
 };
 
 /* Parametrization based on GenericHestonModel */
-class FxHestonParametrization : public Parametrization {
+class FxHestonParametrization : public Parametrization, QuantLib::LazyObject {
 public:
     FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
                             const Handle<GenericHestonModel>& heston);
+
+    void performCalculations() const override;
 
     Handle<Quote> fxSpotToday() const;
     Real v0() const;
@@ -73,14 +75,14 @@ public:
     virtual Real sigma(const Time t) const;
     virtual Real rho(const Time t) const;
 
-    void update() const override;
-    Size numberOfParameters() const override { return arguments_.size(); }
+    void updateParametrization() const override;
+    Size numberOfParameters() const override;
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
 
 protected:
     Handle<Quote> fxSpotToday_;
     Handle<GenericHestonModel> heston_;
-    std::vector<ext::shared_ptr<Parameter>> arguments_;
+    mutable std::vector<ext::shared_ptr<Parameter>> arguments_;
 };
 
 } // namespace QuantExt

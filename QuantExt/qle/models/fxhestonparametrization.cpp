@@ -120,12 +120,18 @@ void GenericHestonModel::generateArguments() {
         model_);
 }
 
-void FxHestonParametrization::update() const { heston_->update(); }
+void FxHestonParametrization::updateParametrization() const { heston_->update(); }
 
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
                                                  const Handle<GenericHestonModel>& heston)
-    : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {
-    arguments_ = heston->arguments();
+    : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {}
+
+void FxHestonParametrization::performCalculations() const {
+    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::performCalculations(): got empty model handle");
+    if (heston_.empty())
+        arguments_.clear();
+    else
+        arguments_ = heston_->arguments();
 }
 
 Handle<Quote> FxHestonParametrization::fxSpotToday() const { return fxSpotToday_; }
@@ -155,10 +161,18 @@ Real FxHestonParametrization::rho(const Time t) const {
     return heston_->rho(t);
 }
 
+Size FxHestonParametrization::numberOfParameters() const {
+    return 5;
+}
+
 const QuantLib::ext::shared_ptr<Parameter> FxHestonParametrization::parameter(const Size i) const {
+    calculate();
     QL_REQUIRE(i < arguments_.size(), "FxHestonParametrization::parameter(" << i << "): out of bounds, expected 0..."
                                                                             << arguments_.size() - 1);
-    return arguments_[i];
+    if (arguments_.empty())
+        return Parametrization::parameter(i);
+    else
+        return arguments_[i];
 }
 
 } // namespace QuantExt
