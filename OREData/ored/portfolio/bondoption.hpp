@@ -24,13 +24,13 @@
 #pragma once
 
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/tradestrike.hpp>
-#include <ored/portfolio/referencedata.hpp>
 
 namespace ore {
 namespace data {
+
+class ReferenceDataManager;
 
 //! Serializable Bond Option
 /*!

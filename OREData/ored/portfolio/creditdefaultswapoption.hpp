@@ -23,7 +23,8 @@
 
 #pragma once
 
-#include <ored/portfolio/creditdefaultswap.hpp>
+#include <ored/portfolio/trade.hpp>
+#include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ql/optional.hpp>
 

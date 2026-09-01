@@ -17,11 +17,13 @@
 */
 
 #pragma once
-#include <ored/portfolio/counterpartyinformation.hpp>
-#include <ored/portfolio/counterpartycorrelationmatrix.hpp>
+#include <ored/utilities/xmlutils.hpp>
 
 namespace ore {
 namespace data {
+
+class CounterpartyInformation;
+class CounterpartyCorrelationMatrix;
 
 //! Counterparty Manager
 /*!

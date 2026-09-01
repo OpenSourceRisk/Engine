@@ -24,7 +24,10 @@
 #pragma once
 
 #include <ored/portfolio/enginefactory.hpp>
-#include <ql/experimental/credit/pool.hpp>
+
+namespace QuantLib {
+class Pool;
+}
 
 namespace ore {
 namespace data {

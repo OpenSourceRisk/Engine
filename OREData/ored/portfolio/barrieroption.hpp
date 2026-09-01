@@ -29,8 +29,6 @@
 #include <ored/portfolio/equityderivative.hpp>
 #include <ored/portfolio/tradestrike.hpp>
 
-#include <ql/instruments/barriertype.hpp>
-
 namespace ore {
 namespace data {
 

@@ -20,6 +20,7 @@
 
 #include <orea/engine/sensitivityrecord.hpp>
 #include <orea/scenario/shiftscenariogenerator.hpp>
+#include <ored/portfolio/trade.hpp>
 
 using ore::analytics::SensitivityRecord;
 

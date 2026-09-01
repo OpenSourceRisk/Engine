@@ -30,6 +30,7 @@
 
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/floatingratecoupon.hpp>
+#include <ql/instruments/bond.hpp>
 
 namespace ore {
 namespace data {

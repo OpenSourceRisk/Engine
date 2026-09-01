@@ -23,6 +23,7 @@
 #include <boost/make_shared.hpp>
 #include <ored/configuration/conventions.hpp>
 #include <ql/currencies/all.hpp>
+#include <ql/indexes/iborindex.hpp>
 #include <ql/time/calendars/all.hpp>
 #include <ql/time/daycounters/all.hpp>
 #include <qle/calendars/ice.hpp>

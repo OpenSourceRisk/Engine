@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 
 namespace ore {

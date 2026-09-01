@@ -25,8 +25,11 @@
 
 #include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/tradefactory.hpp>
 #include <qle/time/dateutilities.hpp>
+
+#include <ql/patterns/singleton.hpp>
+
+#include <boost/thread/shared_mutex.hpp>
 
 namespace ore {
 namespace data {

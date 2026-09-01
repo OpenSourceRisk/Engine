@@ -30,6 +30,7 @@
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/portfolio/accumulator.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
+#include <ored/portfolio/tradefactory.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/portfolio/enginedata.hpp>
 #include <ored/portfolio/enginefactory.hpp>

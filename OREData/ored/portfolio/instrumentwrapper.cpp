@@ -19,6 +19,8 @@
 #include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/utilities/osutils.hpp>
 
+#include <ql/instrument.hpp>
+
 namespace ore {
 namespace data {
 

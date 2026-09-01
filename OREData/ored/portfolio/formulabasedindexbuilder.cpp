@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/formulabasedindexbuilder.hpp>
+#include <ored/marketdata/market.hpp>
 #include <ored/utilities/formulaparser.hpp>
 
 #include <ored/utilities/indexparser.hpp>

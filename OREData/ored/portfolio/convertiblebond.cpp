@@ -21,6 +21,7 @@
 #include <ored/portfolio/convertiblebondreferencedata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/parsers.hpp>
 
