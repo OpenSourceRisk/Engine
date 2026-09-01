@@ -481,6 +481,12 @@ public:
     //! Returns the day counter of the domestic ir curve or nullopt
     std::optional<QuantLib::DayCounter> dayCounter() const;
 
+    /*! Refresh the underlying parametrizations. This is useful if a parametrization can provide
+        its parameters only after construction of the cross asset model. An example is
+        FxHestonParametrization which holds a handle to GenericHestonModel which in turn is
+        linked to the final model late, see the cross asset model builder. */
+    void refreshParametrizations();
+
 protected:
     /* ctor to be used in extensions, initialize is not called */
     CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
