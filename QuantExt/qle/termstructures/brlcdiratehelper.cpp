@@ -55,16 +55,11 @@ void BRLCdiRateHelper::initializeDates() {
     // Use the overnight index's calendar for all business day adjustments
     Calendar calendar = brlCdiIndex_->fixingCalendar();
 
-    // Adjust reference date to next good business day if necessary
-    Date referenceDate = Settings::instance().evaluationDate();
-    referenceDate = calendar.adjust(referenceDate);
-
-    // Determine the start date
-    Date startDate = calendar.advance(referenceDate, 2 * Days);
-    startDate = calendar.adjust(startDate, Following);
+    // BRL CDI calibration swaps settle on the adjusted evaluation date.
+    Date startDate = calendar.adjust(Settings::instance().evaluationDate());
 
     // Determine the end date
-    Date endDate = startDate + swapTenor_;
+    Date endDate = calendar.adjust(startDate + swapTenor_);
 
     // Create the BRL CDI swap
     swap_ = QuantLib::ext::make_shared<BRLCdiSwap>(OvernightIndexedSwap::Payer, 1.0, startDate, endDate,
