@@ -25,6 +25,7 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/cashflowutils.hpp>
+#include <ored/portfolio/builders/payment.hpp>
 
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/fxlinkedcashflow.hpp>
@@ -63,12 +64,30 @@ XMLNode* Trade::toXML(XMLDocument& doc) const {
     return node;
 }
 
-Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addInstruments, std::vector<Real>& addMultipliers,
-                        const Real tradeMultiplier, const PremiumData& premiumData, const Real premiumMultiplier,
-                        const Currency& tradeCurrency, const string& discountCurve, const QuantLib::ext::shared_ptr<EngineFactory>& factory,
-                        const string& configuration) {
+Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addInstruments,
+                        std::vector<Real>& addMultipliers, const Real tradeMultiplier, const PremiumData& premiumData,
+                        const Real premiumMultiplier, const Currency& tradeCurrency, const string& discountCurve,
+                        const QuantLib::ext::shared_ptr<EngineFactory>& factory, const string& configuration,
+                        const QuantLib::ext::shared_ptr<EngineBuilder>& originatingBuilder) {
 
     Date latestPremiumPayDate = Date::minDate();
+
+    if (premiumData.premiumData().empty())
+        return latestPremiumPayDate;
+
+    // override settlement lag and calendar with what the originating builder uses, if this builder is given
+    auto engineFactoryOverride = QuantLib::ext::make_shared<EngineFactory>(*factory);
+    if (originatingBuilder != nullptr) {
+        auto isPayment = [](const std::string& s) { return s == "Payment"; };
+        std::vector<EngineFactory::ParameterOverride> engineOverrides;
+        auto origSettlementLag = originatingBuilder->getSettlementLag();
+        engineOverrides.push_back(
+            EngineFactory::ParameterOverride{*originatingBuilder->tradeTypes().begin(),
+                                             isPayment,
+                                             {{"SettlementLag", ore::data::to_string(origSettlementLag.first)},
+                                              {"SettlementCalendar", origSettlementLag.second.name()}}});
+        engineFactoryOverride->setEngineParameterOverrides(engineOverrides);
+    }
 
     for (auto const& d : premiumData.premiumData()) {
         QL_REQUIRE(d.amount != Null<Real>(), "Trade contains invalid premium data.");
@@ -93,29 +112,13 @@ Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addI
                                                                  fxIndex, fixingDate);
         addMultipliers.push_back(premiumMultiplier);
 
-        std::string premiumSettlementCurrency = payCurrency.code();
-
-        Handle<YieldTermStructure> yts = discountCurve.empty()
-            ? factory->market()->discountCurve(premiumSettlementCurrency, configuration)
-            : indexOrYieldCurve(factory->market(), discountCurve, configuration);
-        Handle<Quote> fx;
-        DLOG("Premium Discounting currency is " << premiumSettlementCurrency
-                                                  << ", trade currency is " << tradeCurrency.code()
-                                                  << ", configuration is " << configuration);
-        
-        // If the premium settlement currency is different from the trade currency, we need to get the FX rate
-        // for the premium settlement currency to the trade npvcurrency.                                                  
-        if (tradeCurrency.code() != premiumSettlementCurrency) {
-            fx = factory->market()->fxRate(premiumSettlementCurrency + tradeCurrency.code(), configuration);
-        }
-        QuantLib::ext::shared_ptr<PricingEngine> discountingEngine(new QuantExt::PaymentDiscountingEngine(yts, fx));
-        fee->setPricingEngine(discountingEngine);
-
-        // 1) Add to additional instruments for pricing
+        auto builder = ext::dynamic_pointer_cast<PaymentEngineBuilder>(engineFactoryOverride->builder("Payment"));
+        QL_REQUIRE(builder, "internal error, could not cast builder to PaymentEngineBuilder");
+        fee->setPricingEngine(builder->engine(payCurrency, tradeCurrency, discountCurve));
         addInstruments.push_back(fee);
 
-        // 2) Add a trade leg for cash flow reporting, divide the amount by the multiplier, because the leg entries
-        //    are multiplied with the trade multiplier in the cashflow report (and if used elsewhere)
+        /* Add a trade leg for cash flow reporting, divide the amount by the multiplier, because the leg entries
+           are multiplied with the trade multiplier in the cashflow report (and if used elsewhere) */
         if (premiumCurrency != payCurrency) {
             auto fxFixingDate = fixingDate ? fixingDate.value() : fxIndex->fixingDate(fee->cashFlow()->date());
             legs_.push_back(Leg(1, QuantLib::ext::make_shared<QuantExt::FXLinkedTypedCashFlow>(

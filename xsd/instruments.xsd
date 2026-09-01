@@ -107,6 +107,7 @@
       <xs:element type="pairwiseGeometricVarianceDispersionSwapData" name="PairwiseGeometricVarianceDispersionSwapData"/>
       <xs:element type="conditionalVarianceSwap01Data" name="ConditionalVarianceSwap01Data"/>
       <xs:element type="conditionalVarianceSwap02Data" name="ConditionalVarianceSwap02Data"/>
+      <xs:element type="laggedVarianceSwapData" name="LaggedVarianceSwapData"/>
       <xs:element type="gammaSwapData" name="GammaSwapData"/>
       <xs:element type="bestEntryOptionData" name="BestEntryOptionData"/>
       <xs:element type="dualEuroBinaryOptionData" name="DualEuroBinaryOptionData"/>
@@ -502,6 +503,13 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="cashSettlementData">
+    <xs:all>
+      <xs:element type="currencyCode" name="Currency" maxOccurs="1" minOccurs="0"/>
+      <xs:element type="xs:string" name="FXIndex" maxOccurs="1" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="settlementData">
     <xs:all>
       <xs:element type="xs:string" name="ForwardMaturityDate"/>
@@ -512,6 +520,7 @@
       <xs:element type="xs:float" name="dv01" minOccurs="0"/>
       <xs:element type="xs:string" name="LockRateDayCounter" minOccurs="0"/>
       <xs:element type="xs:string" name="SettlementDirty" minOccurs="0"/>
+      <xs:element type="cashSettlementData" name="CashSettlementData" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -1596,6 +1605,7 @@
       <xs:element type="xs:float" name="PayoffAmount"/>
       <xs:element type="currencyCode" name="ForeignCurrency"/>
       <xs:element type="currencyCode" name="DomesticCurrency"/>
+      <xs:element type="xs:string" name="FXIndex" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3323,6 +3333,7 @@
       <xs:element type="stFreeStyleBool" name="SquaredPayoff"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3347,6 +3358,7 @@
       <xs:element type="stFreeStyleEventSchedule" name="ValuationSchedule"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3364,6 +3376,7 @@
       <xs:element type="stFreeStyleNumber" name="Floor"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3383,6 +3396,7 @@
       <xs:element type="stFreeStyleNumber" name="Floor"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3402,6 +3416,7 @@
       <xs:element type="stFreeStyleNumber" name="Floor"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3422,6 +3437,7 @@
       <xs:element type="stFreeStyleNumber" name="Floor"/>
       <xs:element type="stFreeStyleEventSchedule" name="SettlementSchedule"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3449,6 +3465,7 @@
       <xs:element type="stFreeStyleEventSchedule" name="ValuationSchedule"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3479,6 +3496,7 @@
       <xs:element type="stFreeStyleEvent" name="VarianceAccrualStartDate"/>
       <xs:element type="stFreeStyleEventSchedule" name="SettlementSchedule"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3493,7 +3511,6 @@
       <xs:element type="stFreeStyleNumberVector" name="StrikesBVS"/>
       <xs:element type="stFreeStyleNumberVector" name="BasketWeights"/>
       <xs:element type="stFreeStyleNumberVector" name="VarianceWeights"/>
-      <xs:element type="stFreeStyleNumber" name="Lag"/>
 	  <xs:element type="stFreeStyleNumber" name="CapAmountMultiplier"/>
 	  <xs:element type="stFreeStyleNumber" name="Cap"/>
 	  <xs:element type="stFreeStyleNumber" name="Floor"/>
@@ -3501,6 +3518,7 @@
       <xs:element type="stFreeStyleEventSchedule" name="ValuationSchedule"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3520,6 +3538,7 @@
       <xs:element type="stFreeStyleBool" name="AccrualAdjustment"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -3540,6 +3559,21 @@
       <xs:element type="stFreeStyleBool" name="AccrualAdjustment"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+  
+  <xs:complexType name="laggedVarianceSwapData">
+    <xs:all>
+      <xs:element type="stFreeStyleLongShort" name="LongShort"/>
+      <xs:element type="stFreeStyleNumber" name="VarianceAmount"/>
+      <xs:element type="stFreeStyleNumber" name="Strike"/>
+      <xs:element type="stFreeStyleNumber" name="ReturnDay"/>
+      <xs:element type="stFreeStyleNumber" name="SquaredPayoff"/>
+      <xs:element type="stFreeStyleIndex" name="Underlying"/>
+      <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
+      <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleEventSchedule" name="ValuationSchedule"/>
     </xs:all>
   </xs:complexType>
 
@@ -3569,6 +3603,7 @@
       <xs:element type="stFreeStyleNumber" name="Floor"/>
       <xs:element type="stFreeStyleEvent" name="SettlementDate"/>
       <xs:element type="stFreeStyleCurrency" name="PayCcy"/>
+      <xs:element type="stFreeStyleNumber" name="Lag" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 

@@ -195,7 +195,7 @@ bool gpuQrSolveAvailable() {
 #endif
 }
 
-bool gpuQrSolveApplicable(const Matrix& A, const Array& b) {
+bool gpuQrSolveApplicable(const Size m) {
 #ifdef ORE_ENABLE_CUDA
     return gpuQrSolveAvailable() && m >= kGpuMinRows && ensureThreadCtx();
 #else
@@ -206,7 +206,7 @@ bool gpuQrSolveApplicable(const Matrix& A, const Array& b) {
 
 Array gpuQrSolve(const Matrix& A, const Array& b) {
 
-    if (!gpuQrSolveApplicable (A,b)) {
+    if (!gpuQrSolveApplicable (A.rows())) {
         return qrSolve(A, b);
     }
 

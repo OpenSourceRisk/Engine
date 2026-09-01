@@ -25,10 +25,10 @@
 
 #include <ored/marketdata/market.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
+#include <qle/models/crossassetmodel.hpp>
 #include <qle/models/marketobserver.hpp>
 #include <qle/models/modelbuilder.hpp>
-
-#include <qle/models/crossassetmodel.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 #include <map>
 #include <ostream>
@@ -82,6 +82,7 @@ public:
 private:
     void performCalculations() const override;
     Real optionStrike(const Size j) const;
+    Date futureExpiry(const Size j) const;
     Date optionExpiry(const Size j) const;
     void initParametrization() const;
     void buildOptionBasket() const;
@@ -93,6 +94,9 @@ private:
     const QuantLib::ext::shared_ptr<CommoditySchwartzData> data_;
     const std::string referenceCalibrationGrid_;
     const QuantLib::Currency baseCcy_;
+    
+    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> futureConvention_;
+    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
 
     // computed
     mutable Real error_;

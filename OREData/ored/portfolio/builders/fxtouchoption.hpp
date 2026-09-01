@@ -25,6 +25,7 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/analyticdigitalamericanengine.hpp>
@@ -74,6 +75,14 @@ protected:
             QL_FAIL("Unknown FX touch option type: " << type);
         }
     }
+};
+
+class FxTouchOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxTouchOptionScriptedEngineBuilder() : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {"FxTouchOption"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

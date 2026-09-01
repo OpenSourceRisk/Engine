@@ -28,8 +28,15 @@ namespace data {
 
 ConventionsBasedFutureExpiry::ConventionsBasedFutureExpiry(const std::string& commName, Size maxIterations)
     : maxIterations_(maxIterations) {
-    auto p = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(
-        InstrumentConventions::instance().conventions()->get(commName));
+    auto [found, conv] =
+        InstrumentConventions::instance().conventions()->get(commName, Convention::Type::CommodityFuture);
+    QL_REQUIRE(
+        found,
+        "ConventionsBasedFutureExpiry: could not find CommodityFutureConvention for '"
+            << commName
+            << "', ConventionsBasedFutureExpiry requires a CommodityFutureConvention to be defined for the commodity.");
+
+    auto p = QuantLib::ext::dynamic_pointer_cast<CommodityFutureConvention>(conv);
     QL_REQUIRE(p, "ConventionsBasedFutureExpiry: could not cast to CommodityFutureConvention for '"
                       << commName << "', this is an internal error. Contact support.");
     convention_ = *p;

@@ -81,11 +81,15 @@ public:
     /*! y are the raw values in the sense of parameter transformation */
     PiecewiseConstantHelper11(const Array& t1, const Array& t2,
         const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint1 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+        const bool rcll1 = true, const bool rcll2 = true,
+        const bool withoutTransformation1 = false, const bool withoutTransformation2 = false);
     PiecewiseConstantHelper11(const std::vector<Date>& dates1, const std::vector<Date>& dates2,
         const Handle<YieldTermStructure>& yts,
         const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint1 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint2 = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
+        const bool rcll1 = true, const bool rcll2 = true,
+        const bool withoutTransformation1 = false, const bool withoutTransformation2 = false);
 
     const PiecewiseConstantHelper1& helper1() const;
     const PiecewiseConstantHelper1& helper2() const;

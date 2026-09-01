@@ -25,6 +25,7 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/analyticdoublebarrierbinaryengine.hpp>
@@ -88,6 +89,15 @@ protected:
         engine_ = "AnalyticDoubleBarrierBinaryEngine";
         return QuantLib::ext::make_shared<QuantExt::AnalyticDoubleBarrierBinaryEngine>(gbsp, payDate, flipResults);
     }
+};
+
+class FxDoubleTouchOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxDoubleTouchOptionScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {"FxDoubleTouchOption"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

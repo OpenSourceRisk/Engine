@@ -166,7 +166,14 @@ void InflationCurveConfig::fromXML(XMLNode* node) {
     string tol = XMLUtils::getChildValue(node, "Tolerance", true);
     tolerance_ = parseReal(tol);
 
-    useLastAvailableFixingAsBaseDate_ = XMLUtils::getChildValueAsBool(node, "UseLastFixingDate", false, false);
+    useLastAvailableFixingAsBaseDate_ = XMLUtils::getChildValueAsBool(node, "UseLastFixingDate", false, true);
+    auto useLastFixingNode = XMLUtils::getChildNode(node, "UseLastFixingDate");
+    if (!useLastFixingNode) {
+        WLOG("UseLastFixingDate not set in InflationCurve config for curve '"
+             << curveID_ << "'; defaulting to true (new behaviour). "
+             << "To suppress this warning, add <UseLastFixingDate>true</UseLastFixingDate>. "
+             << "To restore the old behaviour, use <UseLastFixingDate>false</UseLastFixingDate>.");
+    }
 
     XMLNode* seasonalityNode = XMLUtils::getChildNode(node, "Seasonality");
     seasonalityBaseDate_ = QuantLib::Null<Date>();
@@ -220,8 +227,7 @@ XMLNode* InflationCurveConfig::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "InterpolationMethod", interpolationMethod_);
     } 
 
-    if (useLastAvailableFixingAsBaseDate_)
-        XMLUtils::addChild(doc, node, "UseLastFixingDate", to_string(useLastAvailableFixingAsBaseDate_));
+    XMLUtils::addChild(doc, node, "UseLastFixingDate", useLastAvailableFixingAsBaseDate_ ? "true" : "false");
 
     if (seasonalityBaseDate_ != QuantLib::Null<Date>()) {
         XMLNode* seasonalityNode = XMLUtils::addChild(doc, node, "Seasonality");

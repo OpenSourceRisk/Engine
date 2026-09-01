@@ -34,8 +34,8 @@ void setUseGpuRegression(bool b);
 //! Read the process-wide opt-in flag.
 bool useGpuRegression();
 
-//! Check whether gpu qr-solve will be applied to given A, b
-bool gpuQrSolveApplicable(const Matrix& A, const Array& b);
+//! Check whether gpu qr-solve will be applied for A with m rows
+bool gpuQrSolveApplicable(const Size m);
 
 //! GPU-accelerated QR solve for least squares problems
 /*! This function solves the least squares problem:

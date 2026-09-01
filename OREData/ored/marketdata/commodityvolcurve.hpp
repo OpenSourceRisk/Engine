@@ -96,6 +96,7 @@ private:
     int calendarSpreadOffset_ = 0;
     // Populated for delta, moneyness and possibly absolute strike surfaces and left empty for others
     QuantLib::Handle<QuantExt::PriceTermStructure> pts_;
+    QuantLib::Handle<QuantExt::PriceTermStructure> correctedPts_;
     QuantLib::Handle<QuantLib::YieldTermStructure> yts_;
 
     //! Build a volatility structure from a single constant volatility quote

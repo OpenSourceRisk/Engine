@@ -26,26 +26,31 @@ namespace QuantExt {
 ForwardBond::ForwardBond(const QuantLib::ext::shared_ptr<Bond>& underlying, const Real strikeAmount,
                          const Date& fwdMaturityDate, const Date& fwdSettlementDate, const bool isPhysicallySettled,
                          const bool knockOut, const bool settlementDirty, const Real compensationPayment,
-                         const Date compensationPaymentDate, const bool isLong, const Real bondNotional)
+                         const Date compensationPaymentDate, const bool isLong, const Currency& bondCurrency, const Real bondNotional,
+                         const Currency& settlementCurrency, const Handle<FxIndex>& fxIndex, const Date& fixingDate)
     : underlying_(underlying), strikeAmount_(strikeAmount), lockRate_(Null<Real>()), fwdMaturityDate_(fwdMaturityDate),
       fwdSettlementDate_(fwdSettlementDate), isPhysicallySettled_(isPhysicallySettled), knockOut_(knockOut),
       settlementDirty_(settlementDirty), compensationPayment_(compensationPayment),
-      compensationPaymentDate_(compensationPaymentDate), isLong_(isLong), bondNotional_(bondNotional),
-      dv01_(Null<Real>()) {
+      compensationPaymentDate_(compensationPaymentDate), isLong_(isLong), bondCurrency_(bondCurrency), bondNotional_(bondNotional),
+      dv01_(Null<Real>()), settlementCurrency_(settlementCurrency), fxIndex_(fxIndex), fixingDate_(fixingDate) {
     registerWith(underlying);
+    registerWith(fxIndex);
 }
 
 ForwardBond::ForwardBond(const QuantLib::ext::shared_ptr<Bond>& underlying, const Real lockRate,
                          const DayCounter& lockRateDayCounter, const bool longInForward, const Date& fwdMaturityDate,
                          const Date& fwdSettlementDate, const bool isPhysicallySettled, const bool knockOut,
                          const bool settlementDirty, const Real compensationPayment, const Date compensationPaymentDate,
-                         const bool isLong, const Real bondNotional, const Real dv01)
+                         const bool isLong, const Currency& bondCurrency, const Real bondNotional, const Real dv01,
+                         const Currency& settlementCurrency, const Handle<FxIndex>& fxIndex, const Date& fixingDate)
     : underlying_(underlying), strikeAmount_(Null<Real>()), lockRate_(lockRate),
       lockRateDayCounter_(lockRateDayCounter), fwdMaturityDate_(fwdMaturityDate), fwdSettlementDate_(fwdSettlementDate),
       isPhysicallySettled_(isPhysicallySettled), knockOut_(knockOut), settlementDirty_(settlementDirty),
       compensationPayment_(compensationPayment), compensationPaymentDate_(compensationPaymentDate), isLong_(isLong),
-      bondNotional_(bondNotional), dv01_(dv01) {
+      bondCurrency_(bondCurrency), bondNotional_(bondNotional), dv01_(dv01), settlementCurrency_(settlementCurrency), fxIndex_(fxIndex),
+      fixingDate_(fixingDate) {
     registerWith(underlying);
+    registerWith(fxIndex);
 }
 
 bool ForwardBond::isExpired() const {
@@ -69,8 +74,12 @@ void ForwardBond::setupArguments(PricingEngine::arguments* args) const {
     arguments->compensationPayment = compensationPayment_;
     arguments->compensationPaymentDate = compensationPaymentDate_;
     arguments->isLong = isLong_;
+    arguments->bondCurrency = bondCurrency_;
     arguments->bondNotional = bondNotional_;
     arguments->dv01 = dv01_;
+    arguments->settlementCurrency = settlementCurrency_;
+    arguments->fxIndex = fxIndex_;
+    arguments->fixingDate = fixingDate_;
 }
 
 void ForwardBond::calculate() const {

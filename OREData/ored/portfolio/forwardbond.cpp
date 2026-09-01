@@ -148,11 +148,29 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real dv01 = dv01_.empty() ? Null<Real>() : parseReal(dv01_);
     DayCounter lockRateDayCounter = lockRateDayCounter_.empty() ? Actual360() : parseDayCounter(lockRateDayCounter_);
     bool settlementDirty = settlementDirty_.empty() ? true : parseBool(settlementDirty_);
+    Currency currency = parseCurrency(currency_);
+    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : parseCurrency(settlementCurrency_);
     Real compensationPayment = parseReal(compensationPayment_);
     Date compensationPaymentDate = parseDate(compensationPaymentDate_);
     bool longInForward = parseBool(longInForward_);
     bool knockOut = knockOut_.empty() ? !lockRate_.empty() : parseBool(knockOut_);
+    Handle<FxIndex> fxIndex;
 
+    bool isNonDeliverable = !settlementCurrency.empty() && currency != settlementCurrency;
+    QL_REQUIRE(!isNonDeliverable || !isPhysicallySettled,
+               "ForwardBond: Non-deliverable forwards must be cash settled");
+    Date fixingDate = Date();
+    if (isNonDeliverable) {
+        isPhysicallySettled = false;
+        QL_REQUIRE(!fxIndex_.empty(), "ForwardBond Non-deliverable must have an FX index specified");
+        fxIndex = Handle<FxIndex>(buildFxIndex(fxIndex_, currency.code(), settlementCurrency.code(), engineFactory->market(),
+                               engineFactory->configuration(MarketContext::pricing)));
+        fixingDate = fxIndex->fixingDate(fwdMaturityDate);
+        QL_REQUIRE(fixingDate <= fwdMaturityDate,
+                   "The FX fixing date " << fixingDate << " should be before or on bond forward settlement date "
+                                         << fwdMaturityDate);
+        requiredFixings_.addFixingDate(fixingDate, fxIndex_, fwdMaturityDate);
+    }
     QL_REQUIRE((amount == Null<Real>() && lockRate != Null<Real>()) ||
                    (amount != Null<Real>() && lockRate == Null<Real>()),
                "ForwardBond: exactly one of Amount of LockRate must be given");
@@ -175,7 +193,6 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     legs_ = {};
     legCurrencies_ = {npvCurrency_};
     legPayers_ = {firstLegIsPayer};
-    Currency currency = parseCurrency(currency_);
     maturity_ = bond->cashflows().back()->date();
     maturityType_ = "Bond Cashflow Date";
     notional_ = currentNotional(bond->cashflows()) * bondNotional;
@@ -188,17 +205,16 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
         amount != Null<Real>()
             ? QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, amount, fwdMaturityDate, fwdSettlementDate, isPhysicallySettled, knockOut, settlementDirty,
-                  compensationPayment, compensationPaymentDate, longInForward, bondNotional)
+                compensationPayment, compensationPaymentDate, longInForward, currency, bondNotional, settlementCurrency, fxIndex, fixingDate)
             : QuantLib::ext::make_shared<QuantExt::ForwardBond>(
                   bond, lockRate, lockRateDayCounter, longInForward, fwdMaturityDate, fwdSettlementDate,
                   isPhysicallySettled, knockOut, settlementDirty, compensationPayment, compensationPaymentDate,
-                  longInForward, bondNotional, dv01);
-
+                  longInForward, currency, bondNotional, dv01, settlementCurrency, fxIndex, fixingDate);    
     // contractId as input for the spread on the contract discount is empty
     fwdBond->setPricingEngine(fwdBondBuilder->engine(
         id(), currency, bondData_.securityId(), envelope().additionalField("discount_curve", false, std::string()),
         bondData_.creditCurveId(), bondData_.securityId(), bondData_.referenceCurveId(), bondData_.incomeCurveId(),
-        settlementDirty, Real()));
+        settlementDirty, Real(), settlementCurrency));
 
     setSensitivityTemplate(*fwdBondBuilder);
     addProductModelEngine(*fwdBondBuilder);
@@ -206,6 +222,12 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
 
     additionalData_["currentNotional"] = currentNotional(bond->cashflows()) * bondNotional;
     additionalData_["originalNotional"] = originalNotional(bond->cashflows()) * bondNotional;
+
+    if (isNonDeliverable) {
+        additionalData_["bondCurrency"] = currency.code();
+        additionalData_["settlementCurrency"] = settlementCurrency.code();
+        npvCurrency_ = settlementCurrency.code();
+    }
 
     engineFactory->modelBuilders().insert(engineFactoryOverride->modelBuilders().begin(),
                                           engineFactoryOverride->modelBuilders().end());
@@ -230,6 +252,11 @@ void ForwardBond::fromXML(XMLNode* node) {
     settlementDirty_ = XMLUtils::getChildValue(fwdSettlementNode, "SettlementDirty", false);
     dv01_ = XMLUtils::getChildValue(fwdSettlementNode, "dv01", false);
 
+    if (XMLNode* cashSettlementDataNode = XMLUtils::getChildNode(fwdSettlementNode, "CashSettlementData")) {
+        settlementCurrency_ = XMLUtils::getChildValue(cashSettlementDataNode, "Currency", false);
+        fxIndex_ = XMLUtils::getChildValue(cashSettlementDataNode, "FXIndex", false);
+    }
+
     XMLNode* fwdPremiumNode = XMLUtils::getChildNode(fwdBondNode, "PremiumData");
     if (fwdPremiumNode) {
         compensationPayment_ = XMLUtils::getChildValue(fwdPremiumNode, "Amount", true);
@@ -250,7 +277,13 @@ XMLNode* ForwardBond::toXML(XMLDocument& doc) const {
     XMLUtils::appendNode(fwdBondNode, originalBondData_.toXML(doc));
 
     XMLNode* fwdSettlementNode = doc.allocNode("SettlementData");
+    XMLNode* fwdCashSettlementNode = doc.allocNode("CashSettlementData");
     XMLUtils::appendNode(fwdBondNode, fwdSettlementNode);
+
+    if (!settlementCurrency_.empty() || !fxIndex_.empty()) {
+        XMLUtils::appendNode(fwdSettlementNode, fwdCashSettlementNode);
+    }
+    
     XMLUtils::addChild(doc, fwdSettlementNode, "ForwardMaturityDate", fwdMaturityDate_);
     if (!fwdSettlementDate_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "ForwardSettlementDate", fwdSettlementDate_);
@@ -264,6 +297,10 @@ XMLNode* ForwardBond::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, fwdSettlementNode, "dv01", dv01_);
     if (!lockRateDayCounter_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "LockRateDayCounter", lockRateDayCounter_);
+    if (!settlementCurrency_.empty())
+        XMLUtils::addChild(doc, fwdCashSettlementNode, "Currency", settlementCurrency_);
+    if (!fxIndex_.empty())
+        XMLUtils::addChild(doc, fwdCashSettlementNode, "FXIndex", fxIndex_);
     if (!settlementDirty_.empty())
         XMLUtils::addChild(doc, fwdSettlementNode, "SettlementDirty", settlementDirty_);
 

@@ -294,8 +294,22 @@ void StressScenarioGenerator::addCommodityCurveShifts(StressTestScenarioData::St
             continue;
         }
         TLOG("Apply stress scenario to commodity curve " << commodity);
+        std::vector<Period> simMarketTenors;
+        if (auto simTenors = std::get_if<std::vector<Period>>(&simMarketData_->commodityCurveTenors(commodity))) {
+            simMarketTenors = *simTenors;
+        } else if (auto continuationIndices =
+                       std::get_if<std::vector<QuantLib::Natural>>(&simMarketData_->commodityCurveTenors(commodity))) {
+            auto it = commodityFutureExpiryCalculators_.find(commodity);
+            if (it == commodityFutureExpiryCalculators_.end()) {
+                auto [newIt, inserted] = commodityFutureExpiryCalculators_.insert(
+                    {commodity, commodityFutureExpiryCalculatorFromConvention(commodity)});
+                it = newIt;
+            }
+            simMarketTenors = it->second->tenorsFromContinuationIndices(asof, *continuationIndices, false);
+        }
 
-        Size n_ten = simMarketData_->commodityCurveTenors(commodity).size();
+
+        Size n_ten = simMarketTenors.size();
         // original curves' buffer
         std::vector<Real> basePrices(n_ten);
         std::vector<Real> times(n_ten);
@@ -312,7 +326,7 @@ void StressScenarioGenerator::addCommodityCurveShifts(StressTestScenarioData::St
         }
 
         for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->commodityCurveTenors(commodity)[j];
+            Date d = asof + simMarketTenors[j];
             times[j] = dc.yearFraction(asof, d);
             RiskFactorKey key(RiskFactorKey::KeyType::CommodityCurve, commodity, j);
             basePrices[j] = baseScenarioAbsolute_->get(key);

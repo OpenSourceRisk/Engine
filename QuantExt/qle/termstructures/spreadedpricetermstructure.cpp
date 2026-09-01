@@ -26,6 +26,8 @@
 #include <ql/math/interpolations/linearinterpolation.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 
+#include <algorithm>
+
 using namespace QuantLib;
 
 namespace QuantExt {
@@ -74,6 +76,48 @@ SpreadedPriceTermStructure::SpreadedPriceTermStructure(
     registerWith(referenceCurve_);
 }
 
+SpreadedPriceTermStructure::SpreadedPriceTermStructure(
+    const QuantLib::Handle<PriceTermStructure>& referenceCurve,
+    const std::vector<QuantLib::Natural>& continuationIndices,
+    const QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator>& expiryCalculator,
+    const std::vector<QuantLib::Handle<QuantLib::Quote>>& priceSpreads, const PriceCurveRollDown priceCurveRollDown,
+    const std::string& interpolation)
+    : PriceTermStructure(0, !referenceCurve->calendar().empty() ? referenceCurve->calendar() : NullCalendar(),
+                         referenceCurve->dayCounter()),
+      referenceCurve_(referenceCurve), times_(continuationIndices.size() + 1),
+      priceCurveRollDown_(priceCurveRollDown), interpolationType_(interpolation),
+      continuationIndices_(continuationIndices), expiryCalculator_(expiryCalculator),
+      data_(continuationIndices.size() + 1) {
+    QL_REQUIRE(expiryCalculator_,
+               "SpreadedPriceTermStructure: a future expiry calculator is required for continuation based pillars.");
+    QL_REQUIRE(!continuationIndices_.empty(),
+               "SpreadedPriceTermStructure: at least one continuation index required");
+    QL_REQUIRE(continuationIndices_.size() == priceSpreads.size(),
+               "SpreadedPriceTermStructure: size of continuation index and quote vectors do not match");
+    QL_REQUIRE(std::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
+               "SpreadedPriceTermStructure: continuation indices must be sorted");
+    // prepend the first spread quote as a time-0 anchor so the spread is flat before the first pillar
+    priceSpreads_.reserve(priceSpreads.size() + 1);
+    priceSpreads_.push_back(priceSpreads.front());
+    priceSpreads_.insert(priceSpreads_.end(), priceSpreads.begin(), priceSpreads.end());
+    computeTimesFromContinuationIndices();
+    for (auto const& q : priceSpreads_)
+        registerWith(q);
+    interpolation_ =
+        QuantLib::ext::make_shared<FlatExtrapolation>(makeSpreadInterpolation(interpolationType_, times_, data_));
+    interpolation_->enableExtrapolation();
+    registerWith(referenceCurve_);
+}
+
+void SpreadedPriceTermStructure::computeTimesFromContinuationIndices() const {
+    auto expiries = expiryCalculator_->expiriesFromContinuationIndices(referenceDate(), continuationIndices_, false);
+    QL_REQUIRE(expiries.size() + 1 == times_.size(),
+               "SpreadedPriceTermStructure: internal error, expiry size does not match pillar size.");
+    times_[0] = 0.0;
+    for (Size i = 0; i < expiries.size(); ++i)
+        times_[i + 1] = timeFromReference(expiries[i]);
+}
+
 Date SpreadedPriceTermStructure::maxDate() const { return referenceCurve_->maxDate(); }
 
 void SpreadedPriceTermStructure::update() {
@@ -88,6 +132,9 @@ const QuantLib::Currency& SpreadedPriceTermStructure::currency() const { return 
 std::vector<QuantLib::Date> SpreadedPriceTermStructure::pillarDates() const { return referenceCurve_->pillarDates(); }
 
 void SpreadedPriceTermStructure::performCalculations() const {
+    if (!continuationIndices_.empty()) {
+        computeTimesFromContinuationIndices();
+    }
     if (!bases_.empty() && basesReferenceDate_ != referenceDate()) {
         updateBasesOffsets();
     }
