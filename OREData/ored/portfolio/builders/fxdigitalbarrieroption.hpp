@@ -25,7 +25,6 @@
 
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/builders/utilities.hpp>
 #include <ored/portfolio/enginefactory.hpp>

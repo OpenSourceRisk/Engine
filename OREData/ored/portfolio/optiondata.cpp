@@ -22,6 +22,9 @@
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ql/currency.hpp>
+#include <ql/exercise.hpp>
+
 #include <qle/instruments/rebatedexercise.hpp>
 
 using namespace QuantLib;

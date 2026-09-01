@@ -17,6 +17,7 @@
  */
 
 #include <ored/portfolio/basketoption.hpp>
+#include <ored/portfolio/underlying.hpp>
 #include <ored/scripting/utilities.hpp>
 
 #include <ored/utilities/parsers.hpp>

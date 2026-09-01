@@ -24,7 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/callablebond.hpp>
-#include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 
 #include <ql/cashflow.hpp>

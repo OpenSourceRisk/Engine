@@ -21,7 +21,6 @@
 
 #pragma once
 
-#include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/tradebarrier.hpp>
 
 namespace ore {

@@ -25,8 +25,11 @@
 
 #include <qle/indexes/formulabasedindex.hpp>
 
-#include <ored/configuration/conventions.hpp>
-#include <ored/marketdata/market.hpp>
+namespace ore {
+namespace data {
+class Market;
+}
+} // namespace ore
 
 namespace ore {
 namespace data {

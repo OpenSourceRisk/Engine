@@ -22,6 +22,7 @@
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bondfuture.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 
 #include <qle/instruments/forwardbond.hpp>

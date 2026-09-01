@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <ored/configuration/conventions.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ql/cashflow.hpp>
 

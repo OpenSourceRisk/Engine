@@ -25,7 +25,6 @@
 
 #include <qle/pricingengines/analyticoutperformanceoptionengine.hpp>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/parsers.hpp>

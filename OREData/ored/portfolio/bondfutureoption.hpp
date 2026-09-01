@@ -22,9 +22,7 @@
 */
 #pragma once
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/underlying.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
-#include <ored/portfolio/tradestrike.hpp>
 
 namespace ore {
 namespace data {

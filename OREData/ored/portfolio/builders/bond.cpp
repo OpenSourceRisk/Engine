@@ -28,6 +28,8 @@
 
 #include <ored/utilities/parsers.hpp>
 
+#include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
+
 namespace ore {
 namespace data {
 
