@@ -22,10 +22,6 @@
 #include <ql/math/integrals/simpsonintegral.hpp>
 #include <ql/pricingengines/blackformula.hpp>
 
-#include <boost/bind/bind.hpp>
-
-#include <iostream>
-
 namespace QuantExt {
 
 AnalyticHwSwaptionEngine::AnalyticHwSwaptionEngine(const Handle<HwModel>& model,
@@ -57,7 +53,7 @@ void AnalyticHwSwaptionEngine::calculate() const {
     Option::Type type = arguments_.type == VanillaSwap::Payer ? Option::Call : Option::Put;
 
     QL_REQUIRE(arguments_.swap != nullptr,
-               "AnalyticalLgmSwaptionEngine::calculate(): internal error, expected swap to be set.");
+               "AnalyticalHwSwaptionEngine::calculate(): internal error, expected swap to be set.");
     const Schedule& fixedSchedule = arguments_.swap->fixedSchedule();
     const Schedule& floatSchedule = arguments_.swap->floatingSchedule();
 
@@ -67,14 +63,13 @@ void AnalyticHwSwaptionEngine::calculate() const {
     for (auto const& c : arguments_.swap->fixedLeg()) {
         fixedLeg.push_back(QuantLib::ext::dynamic_pointer_cast<FixedRateCoupon>(c));
         QL_REQUIRE(fixedLeg.back(),
-                   "AnalyticalLgmSwaptionEngine::calculate(): internal error, could not cast to FixedRateCoupon");
+                   "AnalyticalHwSwaptionEngine::calculate(): internal error, could not cast to FixedRateCoupon");
     }
 
     for (auto const& c : arguments_.swap->floatingLeg()) {
         floatingLeg.push_back(QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(c));
-        QL_REQUIRE(
-            floatingLeg.back(),
-            "AnalyticalLgmSwaptionEngine::calculate(): internal error, could not cast to FloatingRateRateCoupon");
+        QL_REQUIRE(floatingLeg.back(),
+                   "AnalyticalHwSwaptionEngine::calculate(): internal error, could not cast to FloatingRateRateCoupon");
     }
 
     Size j1 = std::lower_bound(fixedSchedule.dates().begin(), fixedSchedule.dates().end(), expiry) -
@@ -148,7 +143,7 @@ void AnalyticHwSwaptionEngine::calculate() const {
                    model_->parametrization()->parameterTimes(1).end());
 
     PiecewiseIntegral integrator(QuantLib::ext::make_shared<SimpsonIntegral>(1E-10, 16),
-                      std::vector<double>(pwTimes.begin(), pwTimes.end()));
+                                 std::vector<double>(pwTimes.begin(), pwTimes.end()));
 
     Real variance = integrator(integrand, 0.0, model_->parametrization()->termStructure()->timeFromReference(expiry));
 

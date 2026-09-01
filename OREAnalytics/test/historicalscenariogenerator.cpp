@@ -4,6 +4,7 @@
 */
 
 #include <boost/test/unit_test.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include "testmarket.hpp"
 #include <orea/scenario/historicalscenariogenerator.hpp>
 #include <orea/scenario/simplescenario.hpp>

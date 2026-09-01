@@ -1394,47 +1394,6 @@ void OREAppInputParameters::loadParameters() {
     }
 
     /*************
-     * XVA Sensi
-     *************/
-
-    if (analytics().find("XVA_SENSITIVITY") != analytics().end() ||
-	analytics().find("SA_CVA") != analytics().end()) {
-        tmp = params_->getString("xvaSensitivity", "marketConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading xva sensitivity scenario sim market parameters from file: " << file);
-            setXvaSensiSimMarketParamsFromFile(file);
-        } else {
-            WLOG("ScenarioSimMarket parameters for xva sensitivity not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "sensitivityConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load xva sensitivity scenario data from file: " << file);
-            setXvaSensiScenarioDataFromFile(file);
-        } else {
-            WLOG("Xva sensitivity scenario data not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "parSensitivity", false);
-        if (tmp != "")
-            setXvaSensiParSensi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputJacobi", false);
-        if (tmp != "")
-            setXvaSensiOutputJacobi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputSensitivityThreshold", false);
-        if (tmp != "")
-            setXvaSensiThreshold(parseReal(tmp));
-
-	tmp = params_->getString("xvaSensitivity", "outputPrecision", false);
-        if (tmp != "")
-            setXvaSensiOutputPrecision(parseInteger(tmp));
-    }
-
-    /*************
      * XVA Explain
      *************/
 

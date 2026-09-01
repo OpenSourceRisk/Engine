@@ -17,6 +17,7 @@
 #include <ored/portfolio/compositetrade.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/tradefactory.hpp>
 #include <ored/utilities/log.hpp>

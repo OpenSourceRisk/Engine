@@ -33,9 +33,13 @@ void EngineData::clear() {
     engine_.clear();
     engineParams_.clear();
     globalParams_.clear();
+    setDefaults();
 }
 
 void EngineData::fromXML(XMLNode* root) {
+
+    clear();
+
     XMLUtils::checkNode(root, "PricingEngines");
 
     // Get global parameters if there are any
@@ -120,11 +124,29 @@ XMLNode* EngineData::toXML(XMLDocument& doc) const {
     return pricingEnginesNode;
 }
 
+void EngineData::setDefaults() {
+    model_["Payment"] = "DiscountedCashflows";
+    engine_["Payment"] = "DiscountingSwapEngine";
+    modelParams_["Payment"];
+    engineParams_["Payment"];
+}
+
 // we assume all the maps have the same keys
 bool EngineData::hasProduct(const std::string& productName) const {
     return (engineDataOverride_ && engineDataOverride_->hasProduct(productName)) ||
            (model_.find(productName) != model_.end());
 }
+
+bool EngineData::hasModelParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasModelParams(productName)) ||
+           (modelParams_.find(productName) != modelParams_.end());
+}
+
+bool EngineData::hasEngineParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasEngineParams(productName)) ||
+           (engineParams_.find(productName) != engineParams_.end());
+}
+
 
 vector<string> EngineData::products() const {
     vector<string> res;

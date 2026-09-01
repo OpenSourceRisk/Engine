@@ -59,7 +59,7 @@ public:
     struct YoYCapFloorInstrumentData final {
         QuantLib::ext::shared_ptr<QuantLib::YoYInflationCapFloor> cap;
         QuantLib::Handle<QuantLib::YieldTermStructure> yts;
-        QuantLib::Handle<QuantExt::YoYOptionletVolatilitySurface> vts;
+        QuantLib::Handle<QuantLib::YoYOptionletVolatilitySurface> vts;
         QuantLib::Handle<QuantLib::YoYInflationIndex> index;
         QuantLib::Period obsLag;
     };

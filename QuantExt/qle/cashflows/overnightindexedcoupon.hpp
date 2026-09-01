@@ -248,6 +248,7 @@ public:
     OvernightLeg& withObservationShift(bool observationShift);
     OvernightLeg& withStaleDatesCheck(bool staleDatesCheck);
     OvernightLeg& withRounding(const QuantLib::ext::optional<QuantLib::Rounding>& rounding);
+    OvernightLeg& withRateComputationSchedule(Schedule rateComputationSchedule);
     operator Leg() const;
 
 private:
@@ -277,6 +278,7 @@ private:
     bool observationShift_;
     bool staleDatesCheck_;
     QuantLib::ext::optional<QuantLib::Rounding> rounding_;
+    Schedule rateComputationSchedule_;
 };
 
 } // namespace QuantExt

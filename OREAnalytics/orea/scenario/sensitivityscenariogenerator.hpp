@@ -31,6 +31,7 @@
 #include <ored/marketdata/market.hpp>
 
 #include <map>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -224,6 +225,11 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> baseValues_;
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
+
+    //! Track settlement decisions that have already been logged across up/down generation.
+    std::set<std::pair<std::string, QuantLib::Date>> settledCommodityBuckets_;
+    //! Avoid repeating warnings when a commodity index cannot be resolved.
+    std::set<std::string> unresolvedCommodityIndexWarnings_;
 };
 } // namespace analytics
 } // namespace ore

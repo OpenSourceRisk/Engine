@@ -154,6 +154,7 @@ instruments/multiccycompositeinstrument.cpp
 instruments/multilegoption.cpp
 instruments/outperformanceoption.cpp
 instruments/pairwisevarianceswap.cpp
+instruments/partialbermudanreplication.cpp
 instruments/payment.cpp
 instruments/rebatedexercise.cpp
 instruments/riskparticipationagreement.cpp
@@ -256,6 +257,7 @@ models/normalsabrsmilesection.cpp
 models/parametrization.cpp
 models/piecewiseconstanthelper.cpp
 models/projectedcrossassetmodel.cpp
+models/qgmodel.cpp
 models/representativefxoption.cpp
 models/representativeswaption.cpp
 models/transitionmatrix.cpp
@@ -281,6 +283,7 @@ pricingengines/analyticjyyoycapfloorengine.cpp
 pricingengines/analyticlgmcdsoptionengine.cpp
 pricingengines/analyticlgmswaptionengine.cpp
 pricingengines/analyticoutperformanceoptionengine.cpp
+pricingengines/analyticqgswaptionengine.cpp
 pricingengines/analyticxassetlgmeqoptionengine.cpp
 pricingengines/baroneadesiwhaleyengine.cpp
 pricingengines/binomialconvertibleengine.cpp
@@ -362,6 +365,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
 processes/quantohestonprocess.cpp
@@ -472,6 +476,8 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/futureexpirycalculator.cpp
+time/fxdategeneration.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp
 utilities/barrier.cpp
@@ -710,9 +716,11 @@ instruments/multilegoption.hpp
 instruments/nullinstrument.hpp
 instruments/outperformanceoption.hpp
 instruments/pairwisevarianceswap.hpp
+instruments/partialbermudanreplication.hpp
 instruments/pathlevelresult.hpp
 instruments/payment.hpp
 instruments/rebatedexercise.hpp
+instruments/replicationhelpers.hpp
 instruments/riskparticipationagreement.hpp
 instruments/riskparticipationagreement_tlock.hpp
 instruments/subperiodsswap.hpp
@@ -865,6 +873,11 @@ models/piecewiseconstanthelper.hpp
 models/poollossmodel.hpp
 models/projectedcrossassetmodel.hpp
 models/pseudoparameter.hpp
+models/qgconstantparametrization.hpp
+models/qgmodel.hpp
+models/qgparametrization.hpp
+models/qgpiecewiseparametrization.hpp
+models/qgpiecewisestatisticalparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp
@@ -891,6 +904,7 @@ pricingengines/analyticjyyoycapfloorengine.hpp
 pricingengines/analyticlgmcdsoptionengine.hpp
 pricingengines/analyticlgmswaptionengine.hpp
 pricingengines/analyticoutperformanceoptionengine.hpp
+pricingengines/analyticqgswaptionengine.hpp
 pricingengines/analyticxassetlgmeqoptionengine.hpp
 pricingengines/baroneadesiwhaleyengine.hpp
 pricingengines/binomialconvertibleengine.hpp
@@ -974,6 +988,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
 processes/quantohestonprocess.hpp
@@ -1140,6 +1155,7 @@ termstructures/yoypricesurfacefromvols.hpp
 termstructures/zeroinflationcurveobservermoving.hpp
 time/dateutilities.hpp
 time/futureexpirycalculator.hpp
+time/fxdategeneration.hpp
 time/monthcounter.hpp
 time/yearcounter.hpp
 utilities/barrier.hpp

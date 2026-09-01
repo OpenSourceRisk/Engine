@@ -24,6 +24,7 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/bondutils.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/builders/utilities.hpp>
 #include <qle/pricingengines/analyticeuropeanengine.hpp>
 #include <qle/pricingengines/baroneadesiwhaleyengine.hpp>

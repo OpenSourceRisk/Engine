@@ -239,6 +239,13 @@ indices.
     must be given. The same holds for the funding and additional cashflow currencies: Whenever one of these currencies
     are different from the underlying currency, an FXIndex for the conversion to the underlying currency must be given. If multiple currencies differ, 
     multiple FXIndex elements must be given.
+    When the \lstinline!UnderlyingData! node uses a \lstinline!PortfolioIndexTradeData! node, the \lstinline!FXTerms! 
+    , or a subset of them, can be supplied in the \lstinline!PortfolioBasketReferenceData! for the given 
+    \lstinline!BasketName!.
+    If supplied there, they are added to the \lstinline!FXTerms! present here under \lstinline!ReturnData! to give 
+    the full set.
+    This is shown in the comment in the XML snippet in Listing \ref{lst:trsdata_pitd_bond-future-option-ref-data}.
+    The format of the \lstinline!FXTerms! node there is the same as is allowed here in the \lstinline!ReturnData!.
 
     \begin{itemize}
     \item FXIndex: The fx index to use for the conversion, this must contain the funding / return / additional cashflow
@@ -703,6 +710,7 @@ Allowable values: \emph{Start}, \emph{End}. Defaults to \emph{Start} if omitted.
         </CashPositionData>
       </Trade>
     </Components>
+    <!-- FXTerms can be added here if convenient -->
   </PortfolioBasketReferenceData>
 </ReferenceDatum>
 \end{minted}

@@ -32,6 +32,8 @@
 #include <orea/simm/simmconfigurationisdav2_6_5.hpp>
 #include <orea/simm/simmconfigurationisdav2_7_2412.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2506.hpp>
+#include <orea/simm/simmconfigurationisdav2_8_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2512.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
 
 #include <ored/portfolio/bondposition.hpp>
@@ -207,6 +209,7 @@ SimmVersion parseSimmVersion(const string& version) {
                                                   {"2.7+2412", SimmVersion::V2_7_2412},
                                                   {"2.8+2506", SimmVersion::V2_8_2506},
                                                   {"2.8+2512", SimmVersion::V2_8_2512},
+                                                  {"2.9+2512", SimmVersion::V2_9_2512},
                                                   // old names for backwards compatibility
                                                   {"ISDA_V315", SimmVersion::V1_0},
                                                   {"ISDA_V329", SimmVersion::V1_3},
@@ -277,6 +280,12 @@ QuantLib::ext::shared_ptr<SimmConfiguration> buildSimmConfiguration(const string
         break;
     case SimmVersion::V2_8_2506:
         return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_8_2506>(simmBucketMapper, mporDays);
+        break;
+    case SimmVersion::V2_8_2512:
+        return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_8_2512>(simmBucketMapper, mporDays);
+        break;
+    case SimmVersion::V2_9_2512:
+        return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_9_2512>(simmBucketMapper, mporDays);
         break;
     default:
         break;

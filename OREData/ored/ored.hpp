@@ -121,11 +121,13 @@
 #include <ored/model/irlgmdata.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/irmodeldata.hpp>
+#include <ored/model/irqgmodeldata.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/lgmdata.hpp>
 #include <ored/model/localvolmodelbuilder.hpp>
 #include <ored/model/modeldata.hpp>
 #include <ored/model/modelparameter.hpp>
+#include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
@@ -221,6 +223,7 @@
 #include <ored/portfolio/builders/indexcreditdefaultswapoption.hpp>
 #include <ored/portfolio/builders/intradaypowerforward.hpp>
 #include <ored/portfolio/builders/pairwisevarianceswap.hpp>
+#include <ored/portfolio/builders/payment.hpp>
 #include <ored/portfolio/builders/quantoequityoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/builders/rangeaccrualleg.hpp>

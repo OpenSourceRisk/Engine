@@ -68,6 +68,30 @@
     <Engine>ScriptedTrade</Engine>
     <EngineParameters />
   </Product>
+  <Product type="FxDigitalOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="FxDigitalBarrierOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="FxTouchOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
+  <Product type="FxDoubleTouchOption">
+    <Model>ScriptedTrade</Model>
+    <ModelParameters/>
+    <Engine>ScriptedTrade</Engine>
+    <EngineParameters/>
+  </Product>
   <Product type="FxOption">
     <Model>CrossAssetModel</Model>
     <ModelParameters/>

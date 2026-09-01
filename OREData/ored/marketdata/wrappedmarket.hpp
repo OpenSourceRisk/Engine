@@ -82,7 +82,7 @@ public:
     capFloorVol(const string& key, const string& configuration = Market::defaultConfiguration) const override;
     std::pair<string, QuantLib::Period>
     capFloorVolIndexBase(const string& key, const string& configuration = Market::defaultConfiguration) const override;
-    Handle<QuantExt::YoYOptionletVolatilitySurface>
+    Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& indexName, const string& configuration = Market::defaultConfiguration) const override;
     Handle<ZeroInflationIndex>
     zeroInflationIndex(const string& indexName,

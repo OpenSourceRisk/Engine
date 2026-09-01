@@ -46,7 +46,8 @@ CrossCcyBasisMtMResetSwapHelper::CrossCcyBasisMtMResetSwapHelper(
     QuantLib::ext::optional<Size> domesticFixingDays, QuantLib::ext::optional<Size> domesticRateCutoff,
     QuantLib::ext::optional<bool> domesticIsAveraged, const bool telescopicValueDates,
     const QuantLib::Pillar::Choice pillarChoice, const QuantLib::Date& customPillarDate,
-    QuantLib::ext::optional<bool> foreignObservationShift, QuantLib::ext::optional<bool> domesticObservationShift)
+    QuantLib::ext::optional<bool> foreignObservationShift, QuantLib::ext::optional<bool> domesticObservationShift,
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention)
     : RelativeDateRateHelper(spreadQuote), spotFX_(spotFX), settlementDays_(settlementDays),
       settlementCalendar_(settlementCalendar), swapTenor_(swapTenor), rollConvention_(rollConvention),
       foreignCcyIndex_(foreignCcyIndex), domesticCcyIndex_(domesticCcyIndex),
@@ -65,7 +66,8 @@ CrossCcyBasisMtMResetSwapHelper::CrossCcyBasisMtMResetSwapHelper(
       domesticIncludeSpread_(domesticIncludeSpread), domesticLookback_(domesticLookback),
       domesticFixingDays_(domesticFixingDays), domesticRateCutoff_(domesticRateCutoff),
       domesticIsAveraged_(domesticIsAveraged), domesticObservationShift_(domesticObservationShift),
-      telescopicValueDates_(telescopicValueDates), pillarChoice_(pillarChoice) {
+      settlementConvention_(std::move(settlementConvention)), telescopicValueDates_(telescopicValueDates),
+      pillarChoice_(pillarChoice) {
 
     foreignCurrency_ = foreignCcyIndex_->currency();
     domesticCurrency_ = domesticCcyIndex_->currency();
@@ -127,11 +129,17 @@ void CrossCcyBasisMtMResetSwapHelper::initializeDates() {
     Date maturityDate = settlementDate + swapTenor_;
 
     // calc spotFXSettleDate
-    Date spotFXSettleDate = refDate;
-    Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
-    for (Size i = 0; i < numSpotFXSettleDays; i++) {
-        // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
-        spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+    Date spotFXSettleDate;
+    if (!settlementConvention_) {
+        spotFXSettleDate = refDate;
+        Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
+        for (Size i = 0; i < numSpotFXSettleDays; i++) {
+            // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
+            spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+        }
+    } else {
+        // Note, no adjustment of the evaluation date here.
+        spotFXSettleDate = spotDate(*settlementConvention_, evaluationDate_);
     }
 
     Schedule foreignLegSchedule = MakeSchedule()
@@ -151,11 +159,15 @@ void CrossCcyBasisMtMResetSwapHelper::initializeDates() {
                                        .endOfMonth(eom_);
 
     Real foreignNominal = 1.0;
-    // build an FX index for forward rate projection (TODO - review settlement and calendar)
 
-    QuantLib::ext::shared_ptr<FxIndex> fxIdx =
-        QuantLib::ext::make_shared<FxIndex>("dummy", settlementDays_, foreignCurrency_, domesticCurrency_, settlementCalendar_,
-                                    spotFX_, foreignCcyFxFwdRateCurveRLH_, domesticCcyFxFwdRateCurveRLH_);
+    // build an FX index for forward rate projection (TODO - review settlement and calendar)
+    // If settlementConvention_ has been passed in, the FX index calendar etc. should be ok.
+    // Don't know why in the original code spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ are vectors. There is only 
+    // one spotFX_ quote so I would have expected a single FX spot days and spot calendar in line with the FX 
+    // conventions used elsewhere in the code. In any case, if settlementConvention_ is provided, they are ignored.
+    QuantLib::ext::shared_ptr<FxIndex> fxIdx = QuantLib::ext::make_shared<FxIndex>("dummy", settlementDays_,
+        foreignCurrency_, domesticCurrency_, settlementCalendar_, spotFX_, foreignCcyFxFwdRateCurveRLH_,
+        domesticCcyFxFwdRateCurveRLH_, true, settlementConvention_);
 
     swap_ = QuantLib::ext::make_shared<CrossCcyBasisMtMResetSwap>(
         foreignNominal, foreignCurrency_, foreignLegSchedule, foreignCcyIndex_,

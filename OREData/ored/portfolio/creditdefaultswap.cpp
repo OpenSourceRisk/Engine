@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/builders/creditdefaultswap.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/creditdefaultswap.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/legdata.hpp>

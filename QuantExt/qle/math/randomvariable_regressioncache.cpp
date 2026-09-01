@@ -24,10 +24,29 @@
 
 namespace QuantExt {
 
-std::size_t RandomVariableRegressionCache::MatrixDecompData::size() const {
-    return 8 * (q ? q->rows() * q->columns() : 0) + (r ? r->rows() * r->columns() : 0) +
-           (svd ? svd->U().rows() * svd->U().columns() + svd->V().rows() * svd->V().columns() : 0);
+namespace {
+template <class... Ts> struct overloaded : Ts... {
+    using Ts::operator()...;
+};
+
+std::size_t size(const RandomVariableRegressionCache::Data& d) {
+    return std::visit(
+        overloaded{[](const std::monostate&) -> Size { return 0; },
+                   [](const RandomVariableRegressionCache::DataQR& d) -> Size {
+                       return 8 * (std::get<0>(d)->rows() * std::get<0>(d)->columns() +
+                                   std::get<1>(d)->rows() * std::get<1>(d)->columns() + std::get<2>(d)->size());
+                   },
+                   [](const RandomVariableRegressionCache::DataSVD& d) -> Size {
+                       return 8 * (d->U().rows() * d->U().columns() + d->V().rows() * d->V().columns());
+                   },
+                   [](const RandomVariableRegressionCache::DataNormal& d) -> Size {
+                       return 8 * (std::get<0>(d)->rows() * std::get<0>(d)->columns() +
+                                   std::get<1>(d)->rows() * std::get<1>(d)->columns() +
+                                   std::get<2>(d)->rows() * std::get<2>(d)->columns() + std::get<3>(d)->size());
+                   }},
+        d);
 }
+} // namespace
 
 RandomVariableRegressionCache::RandomVariableRegressionCache(const std::size_t maxSize) : maxSize_(maxSize) {}
 
@@ -45,7 +64,7 @@ RandomVariableRegressionCache::Key::Key(
 
 std::size_t RandomVariableRegressionCache::Key::operator()() const { return value_; }
 
-bool RandomVariableRegressionCache::hasMatrixDecomposition(const Key& key) const {
+bool RandomVariableRegressionCache::has(const Key& key) const {
     if (auto it = data_.find(key()); it != data_.end()) {
         cacheHit_++;
         return true;
@@ -54,40 +73,24 @@ bool RandomVariableRegressionCache::hasMatrixDecomposition(const Key& key) const
     return false;
 }
 
-void RandomVariableRegressionCache::getMatrixDecomposition(
-    const Key& key, QuantLib::ext::shared_ptr<QuantLib::Matrix>& q, QuantLib::ext::shared_ptr<QuantLib::Matrix>& r,
-    QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>>& lipvt,
-    QuantLib::ext::shared_ptr<QuantLib::SVD>& svd) const {
+RandomVariableRegressionCache::Data RandomVariableRegressionCache::get(const Key& key) const {
     if (auto it = data_.find(key()); it != data_.end()) {
-        q = it->second.q;
-        r = it->second.r;
-        lipvt = it->second.lipvt;
-        svd = it->second.svd;
+        return it->second;
     }
+    return {};
 }
 
-void RandomVariableRegressionCache::addMatrixDecomposition(const RandomVariableRegressionCache::Key& key,
-                                                           QuantLib::ext::shared_ptr<QuantLib::Matrix> q,
-                                                           QuantLib::ext::shared_ptr<QuantLib::Matrix> r,
-                                                           QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>> lipvt,
-                                                           QuantLib::ext::shared_ptr<QuantLib::SVD> svd) {
-
-    if(maxSize_ == 0)
+void RandomVariableRegressionCache::add(const RandomVariableRegressionCache::Key& key, Data d) {
+    if (maxSize_ == 0)
         return;
 
-    MatrixDecompData d;
-    d.q = std::move(q);
-    d.r = std::move(r);
-    d.lipvt = std::move(lipvt);
-    d.svd = std::move(svd);
-
-    while (dataSize_ + d.size() > maxSize_ && !data_.empty()) {
-        dataSize_ -= std::min(dataSize_, data_.begin()->second.size());
+    while (dataSize_ + QuantExt::size(d) > maxSize_ && !data_.empty()) {
+        dataSize_ -= std::min(dataSize_, QuantExt::size(data_.begin()->second));
         data_.erase(data_.begin());
         cacheDelete_++;
     }
 
-    dataSize_ += d.size();
+    dataSize_ += QuantExt::size(d);
 
     QL_REQUIRE(data_.insert(std::make_pair(key(), std::move(d))).second,
                "RandomVariableRegressionCache::addMatrixDecomposition(): called with key that is already present. This "

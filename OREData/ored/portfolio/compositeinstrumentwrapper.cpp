@@ -17,9 +17,13 @@
 */
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
+#include <ql/quote.hpp>
+#include <ql/settings.hpp>
 
 namespace ore {
 namespace data {
+
+using QuantLib::Settings;
 
 CompositeInstrumentWrapper::CompositeInstrumentWrapper(
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers, const std::vector<Handle<Quote>>& fxRates,

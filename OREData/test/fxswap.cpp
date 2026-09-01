@@ -46,13 +46,13 @@ public:
 
         QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
 
-        // add conventions
-        QuantLib::ext::shared_ptr<ore::data::Convention> usdChfConv(
-            new ore::data::FXConvention("USD-CHF-FX", "0", "USD", "CHF", "10000", "USD,CHF"));
-        QuantLib::ext::shared_ptr<ore::data::Convention> usdGbpConv(
-            new ore::data::FXConvention("USD-GBP-FX", "0", "USD", "GBP", "10000", "USD,GBP"));
-        QuantLib::ext::shared_ptr<ore::data::Convention> usdEurConv(
-            new ore::data::FXConvention("USD-EUR-FX", "0", "USD", "EUR", "10000", "USD,EUR"));
+        // add conventions.
+        FXConvention::SettlementData usdChfSd{ "USD,CHF", {} };
+        auto usdChfConv = ext::make_shared<FXConvention>("USD-CHF-FX", usdChfSd, "USD", "CHF", "10000");
+        FXConvention::SettlementData usdGbpSd{ "USD,GBP", {} };
+        auto usdGbpConv = ext::make_shared<FXConvention>("USD-GBP-FX", usdGbpSd, "USD", "GBP", "10000");
+        FXConvention::SettlementData usdEurSd{ "USD,EUR", {} };
+        auto usdEurConv = ext::make_shared<FXConvention>("USD-EUR-FX", usdEurSd, "USD", "EUR", "10000");
 
         conventions->add(usdChfConv);
         conventions->add(usdGbpConv);
@@ -66,11 +66,11 @@ public:
         yieldCurves_[make_tuple(Market::defaultConfiguration, YieldCurveType::Discount, "GBP")] = flatRateYts(0.05);
 
         // add fx rates
-	std::map<std::string, Handle<Quote>> quotes;
-	quotes["EURUSD"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.2));
-	quotes["EURGBP"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.4));
-	quotes["EURCHF"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.3));
-	fx_ = QuantLib::ext::make_shared<FXTriangulation>(quotes);
+        std::map<std::string, Handle<Quote>> quotes;
+        quotes["EURUSD"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.2));
+        quotes["EURGBP"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.4));
+        quotes["EURCHF"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.3));
+        fx_ = QuantLib::ext::make_shared<FXTriangulation>(quotes);
 
         // build fx vols
         fxVols_[make_pair(Market::defaultConfiguration, "EURUSD")] = flatRateFxv(0.10);

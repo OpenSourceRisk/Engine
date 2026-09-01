@@ -31,8 +31,6 @@
 
 #include <qle/pricingengines/commodityapoengine.hpp>
 
-#include <boost/make_shared.hpp>
-
 namespace ore {
 namespace data {
 

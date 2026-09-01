@@ -107,6 +107,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -114,6 +115,7 @@ model/lgmdata.cpp
 model/localvolmodelbuilder.cpp
 model/modeldata.cpp
 model/modelparameter.cpp
+model/qgbuilder.cpp
 model/utilities.cpp
 portfolio/accumulator.cpp
 portfolio/additionalfieldgetter.cpp
@@ -545,6 +547,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp
@@ -552,6 +555,7 @@ model/lgmdata.hpp
 model/localvolmodelbuilder.hpp
 model/modeldata.hpp
 model/modelparameter.hpp
+model/qgbuilder.hpp
 model/structuredmodelerror.hpp
 model/structuredmodelwarning.hpp
 model/utilities.hpp
@@ -647,6 +651,7 @@ portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
 portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp

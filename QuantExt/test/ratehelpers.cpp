@@ -18,10 +18,13 @@
 
 #include "toplevelfixture.hpp"
 #include <boost/test/unit_test.hpp>
+#include <ql/cashflows/overnightindexedcoupon.hpp>
 #include <ql/indexes/ibor/usdlibor.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/termstructures/yield/piecewiseyieldcurve.hpp>
 
+#include <qle/indexes/ibor/brlcdi.hpp>
+#include <qle/termstructures/brlcdiratehelper.hpp>
 #include <qle/termstructures/tenorbasisswaphelper.hpp>
 
 #include <boost/make_shared.hpp>
@@ -32,6 +35,43 @@ using namespace QuantLib;
 BOOST_FIXTURE_TEST_SUITE(QuantExtTestSuite, qle::test::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(RateHelpersTest)
+
+BOOST_AUTO_TEST_CASE(testBRLCdiRateHelperUsesT0Settlement) {
+
+    BOOST_TEST_MESSAGE("Testing QuantExt::BRLCdiRateHelper T+0 settlement...");
+
+    SavedSettings backup;
+    Settings::instance().evaluationDate() = Date(25, Aug, 2026);
+
+    auto index = QuantLib::ext::make_shared<QuantExt::BRLCdi>();
+    auto quote = QuantLib::ext::make_shared<SimpleQuote>(0.14);
+    QuantLib::ext::shared_ptr<QuantExt::BRLCdiRateHelper> helper;
+
+    BOOST_CHECK_NO_THROW(helper = QuantLib::ext::make_shared<QuantExt::BRLCdiRateHelper>(
+                             6 * Months, Handle<Quote>(quote), index, false,
+                             Handle<YieldTermStructure>(), false, true));
+    BOOST_REQUIRE(helper);
+
+    BOOST_CHECK_EQUAL(helper->earliestDate(), Date(25, Aug, 2026));
+    BOOST_CHECK_EQUAL(helper->maturityDate(), Date(25, Feb, 2027));
+
+    auto coupon = QuantLib::ext::dynamic_pointer_cast<OvernightIndexedCoupon>(
+        helper->swap()->overnightLeg().back());
+    BOOST_REQUIRE(coupon);
+    BOOST_CHECK_EQUAL(coupon->accrualEndDate(), Date(25, Feb, 2027));
+    BOOST_CHECK_EQUAL(coupon->date(), coupon->accrualEndDate());
+
+    Settings::instance().evaluationDate() = Date(29, Aug, 2026);
+
+    BOOST_CHECK_EQUAL(helper->earliestDate(), Date(31, Aug, 2026));
+    BOOST_CHECK_EQUAL(helper->maturityDate(), Date(1, Mar, 2027));
+
+    coupon = QuantLib::ext::dynamic_pointer_cast<OvernightIndexedCoupon>(
+        helper->swap()->overnightLeg().back());
+    BOOST_REQUIRE(coupon);
+    BOOST_CHECK_EQUAL(coupon->accrualEndDate(), Date(1, Mar, 2027));
+    BOOST_CHECK_EQUAL(coupon->date(), coupon->accrualEndDate());
+}
 
 BOOST_AUTO_TEST_CASE(testTenorBasisSwapHelperLastRelevantDate) {
 

@@ -26,12 +26,12 @@
 #include <ored/portfolio/scriptedtrade.hpp>
 
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/tradestrike.hpp>
-#include <ored/portfolio/underlying.hpp>
 
 namespace ore {
 namespace data {
+
+class Underlying;
 
 class BasketOption : public ScriptedTrade {
 public:

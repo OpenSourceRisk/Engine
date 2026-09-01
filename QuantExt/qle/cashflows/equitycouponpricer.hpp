@@ -38,27 +38,12 @@ using namespace QuantLib;
  */
 class EquityCouponPricer : public virtual Observer, public virtual Observable {
 public:
-    struct AdditionalResultCache {
-        Real currentPeriodStartPrice;
-        Real startFixingTotal;
-        Real startFixing;
-        Real currentPeriodStartFxFixing;
-        Real endFixingTotal;
-        Real endFixing;
-        Real currentPeriodEndFxFixing;
-        Real pastDividends;
-        Real forecastDividends;
-        Real dividendFactor;
-
-        void clear();
-    };
 
     virtual ~EquityCouponPricer() {}
     //! \name Interface
     //@{
     virtual Rate swapletRate();
     virtual void initialize(const EquityCoupon& coupon);
-    const AdditionalResultCache& additionalResultCache() const { return additionalResultCache_; };
     //@}
 
     //! \name Observer interface
@@ -77,7 +62,6 @@ protected:
     QuantLib::ext::shared_ptr<FxIndex> fxIndex_;
     EquityReturnType returnType_;
     Real dividendFactor_;
-    AdditionalResultCache additionalResultCache_;
 
 private:
     // Convexity adjustment

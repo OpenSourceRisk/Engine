@@ -18,7 +18,6 @@
 
 #pragma once
 
-#include <ored/utilities/xmlutils.hpp>
 #include <ored/portfolio/trademonetary.hpp>
 
 using ore::data::XMLNode;

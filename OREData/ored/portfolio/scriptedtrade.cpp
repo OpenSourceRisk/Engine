@@ -551,8 +551,16 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Script");
     code_ = XMLUtils::getChildValue(node, "Code", true);
     formatCode();
-    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    std::vector<std::vector<std::string>> attrs(2);
+    std::vector<std::reference_wrapper<std::vector<std::string>>> attrsRefs(attrs.begin(), attrs.end());
     std::vector<std::string> attributes;
+    std::vector<std::string> variables =
+        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", {"name", "type"}, attrsRefs);
+    for (Size i = 0; i < variables.size(); ++i) {
+        optionalVariables_.push_back(ScriptedTradeScriptData::OptionalVariableData{attrs[0][i], variables[i], attrs[1][i]});
+    }
+    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    attributes.clear();
     std::vector<std::string> values =
         XMLUtils::getChildrenValuesWithAttributes(node, "Results", "Result", "rename", attributes);
     for (Size i = 0; i < values.size(); ++i) {
@@ -608,14 +616,25 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
+    std::vector<std::string> values, names, types;
+    for (auto const& v : optionalVariables_) {
+        values.push_back(v.value);
+        names.push_back(v.name);
+        types.push_back(v.type);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", values, {"name", "type"}, {names, types});
+
     XMLUtils::addChildAsCdata(doc, n, "Code", code_);
     XMLUtils::addChild(doc, n, "NPV", npv_);
-    std::vector<std::string> values, attributes;
+    std::vector<std::string> attributes;
+    values.clear();
     for (auto const& r : results_) {
         attributes.push_back(r.first);
         values.push_back(r.second);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
+    
+    
     XMLUtils::addChildren(doc, n, "ScheduleCoarsening", "EligibleSchedule", schedulesEligibleForCoarsening_);
     XMLNode* newSchedules = doc.allocNode("NewSchedules");
     XMLUtils::appendNode(n, newSchedules);

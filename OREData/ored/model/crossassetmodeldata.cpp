@@ -23,6 +23,7 @@
 #include <ored/model/inflation/infjydata.hpp>
 #include <ored/model/irhwmodeldata.hpp>
 #include <ored/model/irlgmdata.hpp>
+#include <ored/model/irqgmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
@@ -149,12 +150,18 @@ bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
         auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
         auto c3 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
         auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
+        auto c5 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
+        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
         if (c1 != nullptr && c2 != nullptr) {
             if (*c1 != *c2) {
                 return false;
             }
         } else if (c3 != nullptr && c4 != nullptr) {
             if (*c3 != *c4) {
+                return false;
+            }
+        } else if (c5 != nullptr && c6 != nullptr) {
+            if (*c5 != *c6) {
                 return false;
             }
         } else {
@@ -227,36 +234,23 @@ void CrossAssetModelData::clear() {
 
 void CrossAssetModelData::validate() {
     QL_REQUIRE(irConfigs_.size() > 0, "no IR data provided");
-    bool useHwModel = false;
-    // All IR configs need to be either HullWhite or LGM
-    if (auto hwModelData = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_.front())) {
-        useHwModel = true;
-    }
-    for (const auto& modelData : irConfigs_) {
-        if (useHwModel) {
-            QL_REQUIRE(QuantLib::ext::dynamic_pointer_cast<HwModelData>(modelData),
-                       "expect all ir models to be of hull white models");
-        } else {
-            QL_REQUIRE(QuantLib::ext::dynamic_pointer_cast<IrLgmData>(modelData), "expect all ir models to be lgm models"); 
-        }
-    }
-
     QL_REQUIRE(fxConfigs_.size() == irConfigs_.size() - 1, "inconsistent number of FX data provided");
-    QL_REQUIRE(irConfigs_[0]->ccy() == domesticCurrency_, "first currency defined in cross asset model has to be the domestic currency");
+    QL_REQUIRE(irConfigs_[0]->ccy() == domesticCurrency_,
+               "first currency defined in cross asset model has to be the domestic currency");
     for (Size i = 0; i < fxConfigs_.size(); ++i)
         QL_REQUIRE(fxConfigs_[i]->foreignCcy() == irConfigs_[i + 1]->ccy(),
                    "currency mismatch between IR and FX config vectors");
 
-    if (measure_ == "BA" && !useHwModel) {
+    if (measure_ == "BA") {
         // ensure that the domestic LGM has shift = 0 and scaling = 1
-        for (Size i = 0; i < irConfigs_.size(); ++i)
-            if (irConfigs_[i]->ccy() == domesticCurrency_) {
-                auto irConfig = QuantLib::ext::dynamic_pointer_cast<IrLgmData>(irConfigs_[i]);
+        if (irConfigs_[0]->ccy() == domesticCurrency_) {
+            if (auto irConfig = QuantLib::ext::dynamic_pointer_cast<IrLgmData>(irConfigs_[0])) {
                 QL_REQUIRE(close_enough(irConfig->scaling(), 1.0),
                            "scaling for the domestic LGM must be 1 for BA measure simulations");
                 QL_REQUIRE(close_enough(irConfig->shiftHorizon(), 0.0),
                            "shift horizon for the domestic LGM must be 0 for BA measure simulations");
             }
+        }
     }
 }
 
@@ -286,7 +280,7 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
     }
 
     // default discString to Exact if not found
-    if(discString.empty()) {
+    if (discString.empty()) {
         discString = "Exact";
         WLOG("CrossAssetModelData: Discretization is not given. Expected this in Simulation/CrossAssetModel or in "
              "Simulation/Parameters/Discretization (deprecated). Fall back to Exact.");
@@ -339,49 +333,28 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
     std::map<std::string, QuantLib::ext::shared_ptr<IrModelData>> irDataMap;
     XMLNode* irNode = XMLUtils::getChildNode(modelNode, "InterestRateModels");
     if (irNode) {
-        
-        bool hasLgmAndHwModels = XMLUtils::getChildNode(irNode, "LGM") && XMLUtils::getChildNode(irNode, "HWModel");
-
-        QL_REQUIRE(!hasLgmAndHwModels, "CrossAssetModelData: Found configuration for HullWhiteModel and LGM model, use "
-                                       "only one. Please check your simulation.xml");
-
         for (XMLNode* child = XMLUtils::getChildNode(irNode, "LGM"); child;
              child = XMLUtils::getNextSibling(child, "LGM")) {
-
-            QuantLib::ext::shared_ptr<IrLgmData> config(new IrLgmData());
+            auto config = ext::make_shared<IrLgmData>();
             config->fromXML(child);
-
-            for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("LGM calibration swaption " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
-                                                << " " << config->optionStrikes()[i]);
-            }
-
             irDataMap[config->qualifier()] = config;
-
-            LOG("CrossAssetModelData: IR config built for key " << config->qualifier());
-
-        } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "LGM"); child;
-
-        
+            DLOG("CrossAssetModelData: LGM IR config built for key " << config->qualifier());
+        }
         for (XMLNode* child = XMLUtils::getChildNode(irNode, "HWModel"); child;
              child = XMLUtils::getNextSibling(child, "HWModel")) {
-
-            QuantLib::ext::shared_ptr<HwModelData> config(new HwModelData());
+            auto config = ext::make_shared<HwModelData>();
             config->fromXML(child);
-
-            for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("LGM calibration swaption " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
-                                                << " " << config->optionStrikes()[i]);
-            }
-
             irDataMap[config->qualifier()] = config;
-
-            LOG("CrossAssetModelData: HullWhite IR config built for key " << config->qualifier());
-
-        } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "LGM"); child;
-
-    }     // end of if (irNode)
-    else {
+            DLOG("CrossAssetModelData: HullWhite IR config built for key " << config->qualifier());
+        }
+        for (XMLNode* child = XMLUtils::getChildNode(irNode, "QGModel"); child;
+             child = XMLUtils::getNextSibling(child, "QGModel")) {
+            auto config = ext::make_shared<QGModelData>();
+            config->fromXML(child);
+            irDataMap[config->qualifier()] = config;
+            DLOG("CrossAssetModelData: QG IR config built for key " << config->qualifier());
+        }
+    } else {
         LOG("No IR model section found");
     }
 
@@ -504,13 +477,13 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
             config->fromXML(child);
 
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("LGM calibration cds option " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
-                                                  << " " << config->optionStrikes()[i]);
+                DLOG("LGM calibration cds option " << config->optionExpiries()[i] << " x " << config->optionTerms()[i]
+                                                   << " " << config->optionStrikes()[i]);
             }
 
-            crLgmDataMap[config->name()] = config;
+            crLgmDataMap[config->qualifier()] = config;
 
-            LOG("CrossAssetModelData: CR LGM config built for key " << config->name());
+            LOG("CrossAssetModelData: CR LGM config built for key " << config->qualifier());
 
         } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "LGM"); child;
         for (XMLNode* child = XMLUtils::getChildNode(crNode, "CIR"); child;
@@ -524,12 +497,12 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
                                                   << " " << config->optionStrikes()[i]);
             }
 
-            crCirDataMap[config->name()] = config;
+            crCirDataMap[config->qualifier()] = config;
 
-            LOG("CrossAssetModelData: CR CIR config built for key " << config->name());
+            LOG("CrossAssetModelData: CR CIR config built for key " << config->qualifier());
 
         } // end of  for (XMLNode* child = XMLUtils::getChildNode(irNode, "CIR"); child;
-    }     // end of if (irNode)
+    } // end of if (irNode)
     else {
         LOG("No CR model section found");
     }
@@ -537,9 +510,9 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
     buildCrConfigs(crLgmDataMap, crCirDataMap);
 
     for (Size i = 0; i < crLgmConfigs_.size(); i++)
-        LOG("CrossAssetModelData: CR LGM config name " << i << " = " << crLgmConfigs_[i]->name());
+        LOG("CrossAssetModelData: CR LGM config name " << i << " = " << crLgmConfigs_[i]->qualifier());
     for (Size i = 0; i < crCirConfigs_.size(); i++)
-        LOG("CrossAssetModelData: CR CIR config name " << i << " = " << crCirConfigs_[i]->name());
+        LOG("CrossAssetModelData: CR CIR config name " << i << " = " << crCirConfigs_[i]->qualifier());
 
     // Configure COM model components
 
@@ -554,7 +527,7 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
 
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
                 LOG("Cross-Asset Commodity calibration option " << config->optionExpiries()[i] << " "
-                    << config->optionStrikes()[i]);
+                                                                << config->optionStrikes()[i]);
             }
 
             comDataMap[config->name()] = config;
@@ -574,14 +547,13 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
 
     numberOfCreditStates_ = 0;
     XMLNode* crStateNode = XMLUtils::getChildNode(modelNode, "CreditStates");
-    if(crStateNode) {
+    if (crStateNode) {
         numberOfCreditStates_ = XMLUtils::getChildValueAsInt(crStateNode, "NumberOfFactors", true);
         LOG("Set up " << numberOfCreditStates_ << " credit states.");
-    }
-    else {
+    } else {
         LOG("No credit states section found");
     }
-    
+
     // Configure correlation structure
     LOG("CrossAssetModelData: adding correlations.");
     correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>();
@@ -613,18 +585,28 @@ void CrossAssetModelData::buildIrConfigs(std::map<std::string, QuantLib::ext::sh
         else { // copy from default
             LOG("IR configuration missing for currency " << ccy << ", using default");
             if (irDataMap.find("default") == irDataMap.end()) {
-                ALOG("Both default IR and " << ccy << " IR configuration missing");
                 QL_FAIL("Both default IR and " << ccy << " IR configuration missing");
             }
-            if (auto def = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irDataMap["default"])) {
+            if (auto def = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irDataMap["default"])) {
+                irConfigs_[i] = QuantLib::ext::make_shared<QGModelData>(
+                    ccy, // overwrite this and keep the others
+                    def->calibrationType(), def->calibrateSigma(), def->sigmaType(), def->sigmaTimes(),
+                    def->sigmaValues(), def->calibrateKappa(), def->kappaType(), def->kappaTimes(), def->kappaValues(),
+                    def->calibrateSigma1(), def->sigma1Type(), def->sigma1Times(), def->sigma1Values(),
+                    def->calibrateKappa1(), def->kappa1Type(), def->kappa1Times(), def->kappa1Values(),
+                    def->calibrateEta(), def->etaType(), def->etaTimes(), def->etaValues(), def->calibrateOmega(),
+                    def->omegaType(), def->omegaTimes(), def->omegaValues(), def->pcaLoadings(),
+                    def->calibratePcaSigma0(), def->pcaSigma0Type(), def->pcaSigma0Times(), def->pcaSigma0Values(),
+                    def->pcaSigmaRatios(), def->optionExpiries(), def->optionTerms(), def->optionStrikes(),
+                    def->tStepSize(), def->odeEps(), def->odeH1(), def->odeHMin(), def->swaptionEngineMcSamples());
+            } else if (auto def = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irDataMap["default"])) {
                 irConfigs_[i] = QuantLib::ext::make_shared<HwModelData>(
                     ccy, // overwrite this and keep the others
-                    def->calibrationType(), def->calibrateKappa(), def->kappaType(), def->kappaTimes(),
-                    def->kappaValues(), def->calibrateSigma(), def->sigmaType(), def->sigmaTimes(), def->sigmaValues(),
+                    def->calibrationType(), def->calibrateSigma(), def->sigmaType(), def->sigmaTimes(),
+                    def->sigmaValues(), def->calibrateKappa(), def->kappaType(), def->kappaTimes(), def->kappaValues(),
                     def->pcaLoadings(), def->calibratePcaSigma0(), def->pcaSigma0Type(), def->pcaSigma0Times(),
                     def->pcaSigma0Values(), def->pcaSigmaRatios(), def->optionExpiries(), def->optionTerms(),
                     def->optionStrikes());
-
             } else if (auto def = QuantLib::ext::dynamic_pointer_cast<IrLgmData>(irDataMap["default"])) {
                 irConfigs_[i] = QuantLib::ext::make_shared<IrLgmData>(
                     ccy, // overwrite this and keep the others
@@ -633,8 +615,8 @@ void CrossAssetModelData::buildIrConfigs(std::map<std::string, QuantLib::ext::sh
                     def->aTimes(), def->aValues(), def->shiftHorizon(), def->scaling(), def->optionExpiries(),
                     def->optionTerms(), def->optionStrikes(), def->floatSpreadMapping());
             } else {
-                QL_FAIL("Unexpected model data type,expect either HwModelData or IrLgmData");
-            } 
+                QL_FAIL("Unexpected model data type, expected QGModelData, HwModelData or IrLgmData");
+            }
         }
         LOG("CrossAssetModelData: IR config added for ccy " << irConfigs_[i]->ccy());
     }
@@ -764,7 +746,8 @@ void CrossAssetModelData::buildCrConfigs(std::map<std::string, QuantLib::ext::sh
     }
 }
 
-void CrossAssetModelData::buildComConfigs(std::map<std::string, QuantLib::ext::shared_ptr<CommoditySchwartzData>>& comDataMap) {
+void CrossAssetModelData::buildComConfigs(
+    std::map<std::string, QuantLib::ext::shared_ptr<CommoditySchwartzData>>& comDataMap) {
     // Append Commodity configurations into the comConfigs vector in the order of the commodity
     // names in the commodities vector.
     // If there is a COM configuration for any of the names missing,
@@ -781,17 +764,20 @@ void CrossAssetModelData::buildComConfigs(std::map<std::string, QuantLib::ext::s
                 QL_FAIL("Both default COM and " << name << " COM configuration missing");
             }
             QuantLib::ext::shared_ptr<CommoditySchwartzData> def = comDataMap["default"];
-            QuantLib::ext::shared_ptr<CommoditySchwartzData> comData = QuantLib::ext::make_shared<CommoditySchwartzData>(
-                name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
-                def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(), def->seasonalityTimes(),
-                def->seasonalityValues(),
-                def->optionExpiries(), def->optionStrikes());
+            QuantLib::ext::shared_ptr<CommoditySchwartzData> comData =
+                QuantLib::ext::make_shared<CommoditySchwartzData>(
+                    name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
+                    def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
+                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
+                    def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
+                    def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(),
+                    def->periodLength(), def->periodicInitialValues());
             comConfigs_.push_back(comData);
         }
         LOG("CrossAssetModelData: COM config added for name " << name);
     }
 }
-    
+
 XMLNode* CrossAssetModelData::toXML(XMLDocument& doc) const {
 
     XMLNode* crossAssetModelNode = doc.allocNode("CrossAssetModel");

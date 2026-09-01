@@ -26,13 +26,13 @@
 #include <ored/portfolio/instrumentwrapper.hpp>
 
 #include <ql/handle.hpp>
-#include <ql/instrument.hpp>
-#include <ql/quote.hpp>
-#include <ql/settings.hpp>
-#include <ql/time/date.hpp>
 #include <ql/types.hpp>
 
 #include <vector>
+
+namespace QuantLib {
+class Quote;
+}
 
 namespace ore {
 namespace data {
@@ -41,7 +41,6 @@ using QuantLib::Date;
 using QuantLib::Handle;
 using QuantLib::Quote;
 using QuantLib::Real;
-using QuantLib::Settings;
 using QuantLib::Size;
 
 //! Composite Instrument Wrapper

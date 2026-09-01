@@ -469,4 +469,126 @@
       </ObservationDates>
     </FxAsianOptionData>
   </Trade>
+  <Trade id="FX_DIGITAL_OPTION">
+    <TradeType>FxDigitalOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxDigitalOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <Strike>1.10</Strike>
+      <PayoffAmount>50000</PayoffAmount>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+    </FxDigitalOptionData>
+  </Trade>
+  <Trade id="FX_DIGITAL_BARRIER_OPTION">
+    <TradeType>FxDigitalBarrierOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxDigitalBarrierOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <Style>European</Style>
+        <Settlement>Cash</Settlement>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <BarrierData>
+        <Type>UpAndOut</Type>
+        <Levels>
+          <Level>1.16</Level>
+        </Levels>
+        <Rebate>5000</Rebate>
+      </BarrierData>
+      <StartDate>2022-02-01</StartDate>
+      <Calendar>TGT,US</Calendar>
+      <FXIndex>FX-ECB-EUR-USD</FXIndex>
+      <Strike>1.10</Strike>
+      <PayoffAmount>50000</PayoffAmount>
+      <PayoffCurrency>USD</PayoffCurrency>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+    </FxDigitalBarrierOptionData>
+  </Trade>
+  <Trade id="FX_TOUCH_OPTION">
+    <TradeType>FxTouchOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxTouchOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Put</OptionType>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <BarrierData>
+        <Type>DownAndOut</Type>
+        <Levels>
+          <Level>1.06</Level>
+        </Levels>
+      </BarrierData>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+      <PayoffCurrency>USD</PayoffCurrency>
+      <PayoffAmount>50000</PayoffAmount>
+      <StartDate>2022-02-01</StartDate>
+      <FXIndex>FX-ECB-EUR-USD</FXIndex>
+      <Calendar>TGT,US</Calendar>
+    </FxTouchOptionData>
+  </Trade>
+  <Trade id="FX_DOUBLE_TOUCH_OPTION">
+    <TradeType>FxDoubleTouchOption</TradeType>
+    <Envelope>
+      <CounterParty>CPTY_A</CounterParty>
+      <NettingSetId>CPTY_A</NettingSetId>
+      <AdditionalFields />
+    </Envelope>
+    <FxDoubleTouchOptionData>
+      <OptionData>
+        <LongShort>Long</LongShort>
+        <OptionType>Call</OptionType>
+        <PayOffAtExpiry>true</PayOffAtExpiry>
+        <ExerciseDates>
+          <ExerciseDate>2022-03-01</ExerciseDate>
+        </ExerciseDates>
+      </OptionData>
+      <BarrierData>
+        <Type>KnockOut</Type>
+        <Levels>
+          <Level>1.02</Level>
+          <Level>1.16</Level>
+        </Levels>
+      </BarrierData>
+      <ForeignCurrency>EUR</ForeignCurrency>
+      <DomesticCurrency>USD</DomesticCurrency>
+      <PayoffCurrency>USD</PayoffCurrency>
+      <PayoffAmount>50000</PayoffAmount>
+      <StartDate>2022-02-01</StartDate>
+      <FXIndex>FX-ECB-EUR-USD</FXIndex>
+      <Calendar>TGT,US</Calendar>
+    </FxDoubleTouchOptionData>
+  </Trade>
 </Portfolio>

@@ -21,11 +21,12 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/builders/varianceswap.hpp>
 #include <qle/instruments/varianceswap.hpp>
-
 #include <ored/portfolio/referencedata.hpp>
 
 using namespace QuantLib;

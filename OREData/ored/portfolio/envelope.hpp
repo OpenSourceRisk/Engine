@@ -27,8 +27,6 @@
 #include <ored/utilities/xmlutils.hpp>
 
 #include <ql/any.hpp>
-#include <tuple>
-#include <boost/tuple/tuple_comparison.hpp>
 
 #include <map>
 #include <set>

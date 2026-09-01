@@ -24,9 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/fixingdates.hpp>
-
-#include <qle/indexes/fxindex.hpp>
 
 namespace ore {
 namespace data {

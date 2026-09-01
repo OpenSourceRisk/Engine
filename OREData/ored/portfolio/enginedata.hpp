@@ -23,9 +23,7 @@
 
 #pragma once
 
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
-#include <qle/termstructures/dynamicstype.hpp>
 
 namespace ore {
 namespace data {
@@ -42,17 +40,22 @@ class EngineData : public XMLSerializable {
 public:
     //! Default constructor
     EngineData(const QuantLib::ext::shared_ptr<EngineData>& engineDataOverride = nullptr)
-        : engineDataOverride_(engineDataOverride) {}
+        : engineDataOverride_(engineDataOverride) {
+        setDefaults();
+    }
 
     /*! add an override to the engine data; products present in the override take
         precedence over the corresponding products in this object */
     void setEngineDataOverride(const QuantLib::ext::shared_ptr<EngineData>& engineDataOverride) {
         engineDataOverride_ = engineDataOverride;
+        setDefaults();
     }
 
     //! \name Inspectors
     //@{
     bool hasProduct(const string& productName) const;
+    bool hasModelParams(const string& productName) const;
+    bool hasEngineParams(const string& productName) const;
     const string& model(const string& productName) const {
         if (engineDataOverride_ && engineDataOverride_->hasProduct(productName))
             return engineDataOverride_->model(productName);
@@ -103,6 +106,8 @@ public:
     //@}
 
 private:
+    void setDefaults();
+
     std::map<std::string, std::string> model_;
     std::map<std::string, std::map<std::string, std::string>> modelParams_;
     std::map<std::string, std::string> engine_;

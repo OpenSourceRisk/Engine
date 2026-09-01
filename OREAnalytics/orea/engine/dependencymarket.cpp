@@ -17,6 +17,13 @@
 */
 
 #include <orea/engine/dependencymarket.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/intradaypowercurveconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
+#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
 
 #include <orea/scenario/scenariosimmarket.hpp>
 
@@ -320,10 +327,11 @@ QuantLib::Handle<QuantExt::FxIndex> DependencyMarket::fxIndexImpl(const string& 
     auto tarTS = discountCurve(ccy2, config);
 
     // use correct conventions so correct fixings are picked up
-    auto [spotDays, calendar, bdc] = getFxIndexConventions(adjpair);
+    auto fxConv = getFxConvention(adjpair);
 
-    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, spotDays, parseCurrency(ccy1), parseCurrency(ccy2),
-        calendar, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), sorTS, tarTS));
+    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, fxConv->spotDays(), parseCurrency(ccy1),
+        parseCurrency(ccy2), fxConv->advanceCalendar(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)),
+        sorTS, tarTS, true, fxConv->settlementConvention()));
 }
 
 Handle<Quote> DependencyMarket::fxRateImpl(const string& ccypair, const string& config) const {
@@ -508,7 +516,7 @@ Handle<QuantLib::CPIVolatilitySurface> DependencyMarket::cpiInflationCapFloorVol
     return flatRateCPIvs(this->zeroInflationIndex(name, config));
 }
 
-Handle<QuantExt::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
+Handle<QuantLib::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
                                                                                  const string& config) const {
     addRiskFactor(RiskFactorKey::KeyType::YoYInflationCapFloorVolatility, name);
     addMarketObject(MarketObject::YoYInflationCapFloorVol, name, config);

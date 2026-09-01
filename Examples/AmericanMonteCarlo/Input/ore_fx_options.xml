@@ -45,7 +45,7 @@
     <Analytic type="simulation">
       <Parameter name="active">Y</Parameter>
       <Parameter name="amc">Y</Parameter>
-      <Parameter name="amcTradeTypes">ScriptedTrade,FxGenericBarrierOption,FxEuropeanBarrierOption,FxDoubleBarrierOption,FxBarrierOption,FxKIKOBarrierOption,FxAsianOption</Parameter>
+      <Parameter name="amcTradeTypes">ScriptedTrade,FxGenericBarrierOption,FxEuropeanBarrierOption,FxDoubleBarrierOption,FxBarrierOption,FxKIKOBarrierOption,FxAsianOption,FxDigitalOption,FxDigitalBarrierOption,FxTouchOption,FxDoubleTouchOption</Parameter>
       <Parameter name="simulationConfigFile">simulation_fx_options.xml</Parameter>
       <Parameter name="pricingEnginesFile">pricingengine_fx_options.xml</Parameter>
       <Parameter name="amcPricingEnginesFile">pricingengine_fx_options_amc.xml</Parameter>

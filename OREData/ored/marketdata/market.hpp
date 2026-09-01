@@ -23,34 +23,49 @@
 
 #pragma once
 
+#include <qle/termstructures/scenario.hpp>
 
-#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
-#include <ql/experimental/inflation/yoycapfloortermpricesurface.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <ql/quote.hpp>
-#include <ql/termstructures/defaulttermstructure.hpp>
-#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
-#include <ql/termstructures/volatility/inflation/cpivolatilitystructure.hpp>
-#include <ql/termstructures/volatility/optionlet/optionletvolatilitystructure.hpp>
-#include <ql/termstructures/volatility/swaption/swaptionvolstructure.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
+#include <ql/handle.hpp>
+#include <ql/patterns/singleton.hpp>
 #include <ql/time/date.hpp>
-#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
-
-#include <qle/indexes/commodityindex.hpp>
-#include <qle/indexes/equityindex.hpp>
-#include <qle/indexes/fxindex.hpp>
-#include <qle/indexes/intradaypowerindex.hpp>
-#include <qle/termstructures/correlationtermstructure.hpp>
-#include <qle/termstructures/credit/basecorrelationstructure.hpp>
-#include <qle/termstructures/creditcurve.hpp>
-#include <qle/termstructures/creditvolcurve.hpp>
-#include <qle/termstructures/pricetermstructure.hpp>
+#include <ql/types.hpp>
+#include <qle/termstructures/scenario.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/locks.hpp>
+
+#include <iosfwd>
+#include <map>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+namespace QuantLib {
+class Quote;
+class YieldTermStructure;
+class IborIndex;
+class SwapIndex;
+class ZeroInflationIndex;
+class YoYInflationIndex;
+class BlackVolTermStructure;
+class YoYOptionletVolatilitySurface;
+class CPIVolatilitySurface;
+class OptionletVolatilityStructure;
+class SwaptionVolatilityStructure;
+} // namespace QuantLib
+
+namespace QuantExt {
+class CreditCurve;
+class CreditVolCurve;
+class BaseCorrelationTermStructure;
+class CorrelationTermStructure;
+class EquityIndex2;
+class FxIndex;
+class CommodityIndex;
+class IntradayPowerIndex;
+class IntradayPowerPriceTermStructure;
+class PriceTermStructure;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {
@@ -62,6 +77,12 @@ enum class YieldCurveType {
     Yield = 1,    // Chosen to match MarketObject::YieldCurve
     EquityDividend = 2
 };
+
+//! Map a yield curve type to a risk factor key type
+QuantExt::RiskFactorKey::KeyType yieldCurveRiskFactor(YieldCurveType yct);
+
+//! Map a risk factor key type to a yield curve type
+YieldCurveType riskFactorYieldCurve(QuantExt::RiskFactorKey::KeyType rfkt);
 
 enum class MarketObject {
     DiscountCurve = 0,
@@ -259,7 +280,7 @@ public:
 
     //! \name Stripped YoY Inflation Cap/Floor volatilities i.e. caplet/floorlet volatilities
     //@{
-    virtual Handle<QuantExt::YoYOptionletVolatilitySurface>
+    virtual Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& indexName, const string& configuration = Market::defaultConfiguration) const = 0;
     //@}
 

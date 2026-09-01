@@ -157,7 +157,7 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
     // 4 set up context
 
     auto context = makeContext(modelSize_, gridCoarsening_, script.schedulesEligibleForCoarsening(), referenceData,
-                               events, numbers, indices, currencies, daycounters);
+                               events, numbers, script.optionalVariables(), indices, currencies, daycounters);
     addAmcGridToContext(context);
     addNewSchedulesToContext(context, script.newSchedules());
 
@@ -1638,9 +1638,9 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
         config->calibrateH() = false;
         config->hParamType() = ParamType::Constant;
         config->hTimes() = std::vector<Real>();
-        config->shiftHorizon() =
-            modelCurves_.front()->timeFromReference(lastRelevantDate_) * 0.5; // TODO hardcode 0.5 here?
-        config->scaling() = 1.0;
+        config->setShiftHorizon(modelCurves_.front()->timeFromReference(lastRelevantDate_) *
+                                0.5); // TODO hardcode 0.5 here?
+        config->setScaling(1.0);
         std::string ccy = modelCcys_[i];
         // if we don't require fullDynamicIr and there is no model index in the currency, we set up a zero
         // vol IR component for this ccy; we also do this if zero vol is specified in the model params
@@ -1969,9 +1969,9 @@ void ScriptedTradeEngineBuilder::buildFdGaussianCam(
     config->calibrateH() = false;
     config->hParamType() = ParamType::Constant;
     config->hTimes() = std::vector<Real>();
-    config->shiftHorizon() =
-        modelCurves_.front()->timeFromReference(lastRelevantDate_) * 0.5; // TODO hardcode 0.5 here?
-    config->scaling() = 1.0;
+    config->setShiftHorizon(modelCurves_.front()->timeFromReference(lastRelevantDate_) *
+                            0.5); // TODO hardcode 0.5 here?
+    config->setScaling(1.0);
     std::string ccy = modelCcys_.front();
     if (zeroVolatility_) {
         DLOG("set up zero vol IrLgmData for currency '" << modelCcys_.front() << "'");

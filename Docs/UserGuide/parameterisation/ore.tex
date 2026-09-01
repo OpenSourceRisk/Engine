@@ -241,6 +241,7 @@ the list above.
     <Parameter name="outputFileName">curves.csv</Parameter>
     <Parameter name="outputTodaysMarketCalibration">Y</Parameter>
     <Parameter name="todaysMarketCalibrationPrecision">8</Parameter>
+    <Parameter name="addBermudanClones">Y</Parameter>
   </Analytic>
   <Analytic type="...">
     <!-- ... -->
@@ -297,6 +298,13 @@ is written to a report. When set to Y, a detailed calibration report is generate
 parameter specifies the number of decimal places to use when formatting floating-point values in the market calibration
 report (default: 8). This allows users to control the precision of numerical output in the calibration report, similar to
 the {\tt additionalResultsReportPrecision} parameter for the NPV analytic.
+
+The {\tt addBermudanClones} parameter specifies whether to trigger the creation of synthetic trades relating to any bermudan
+swaptions in the portfolio. If enabled, for each bermudan swaption, an equivalent bermudan swaption will be generated with
+the next exercise date removed, as well as a swap corresponding to the underlying of the swaption, with the start date adjusted
+forwards as necessary to be after the next exercise date of the original swaption. These clones will be incorporated into the
+NPV, Cashflows and Sensitivity calculations. Note that this will only happen if the original swaption has more than one
+active exercise date remaining.
 
 The additionalResults analytic writes a report containing any additional results generated for the portfolio. The results are pricing engine specific but Table \ref{additionalreport} shows the output for a vanilla swaption.
 

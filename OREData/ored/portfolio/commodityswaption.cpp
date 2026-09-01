@@ -28,6 +28,8 @@
 #include <qle/instruments/genericswaption.hpp>
 #include <ored/portfolio/builders/commodityswap.hpp>
 #include <ored/portfolio/builders/commodityswaption.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
+#include <ored/portfolio/commodityswap.hpp>
 #include <ored/portfolio/commodityswaption.hpp>
 
 #include <boost/algorithm/string/case_conv.hpp>

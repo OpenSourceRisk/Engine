@@ -30,7 +30,7 @@ QuantLib::ext::shared_ptr<PricingEngine> YoYCapFloorEngineBuilder::engineImpl(co
     Handle<YoYInflationIndex> yoyTs = market_->yoyInflationIndex(indexName, configuration(MarketContext::pricing));
     Handle<YieldTermStructure> discount =
         market_->discountCurve(yoyTs->currency().code(), configuration(MarketContext::pricing));
-    Handle<QuantExt::YoYOptionletVolatilitySurface> ovs =
+    Handle<QuantLib::YoYOptionletVolatilitySurface> ovs =
         market_->yoyCapFloorVol(indexName, configuration(MarketContext::pricing));
     if (ovs.empty())
         return QuantLib::ext::make_shared<QuantExt::YoYInflationBlackCapFloorEngine>(

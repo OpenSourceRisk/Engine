@@ -10,6 +10,7 @@
 #include <ored/marketdata/market.hpp>
 #include <ored/portfolio/commodityforward.hpp>
 #include <ored/portfolio/commodityswap.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/portfolio/envelope.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityoptionposition.hpp>

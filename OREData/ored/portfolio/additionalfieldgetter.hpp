@@ -22,14 +22,17 @@
 
 #pragma once
 
-#include <ored/portfolio/portfolio.hpp>
-
 #include <map>
 #include <set>
 #include <string>
 
+#include <ql/optional.hpp>
+#include <ql/shared_ptr.hpp>
+
 namespace ore {
 namespace data {
+
+class Portfolio;
 
 /*! Abstract class that defines an interface for getting additional fields
     for a given trade ID.

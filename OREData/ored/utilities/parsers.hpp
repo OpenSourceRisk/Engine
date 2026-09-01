@@ -112,6 +112,12 @@ bool tryParseReal(const string& s, QuantLib::Real& result);
 */
 QuantLib::Integer parseInteger(const string& s);
 
+/*!
+ * Convert text to QuantLib::Natural
+ * \ingroup utilities
+ */
+QuantLib::Natural parseNatural(const string& s);
+
 //! Convert text to bool
 /*!
   \ingroup utilities

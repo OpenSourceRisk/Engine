@@ -25,14 +25,13 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 
-#include <qle/instruments/impliedbondspread.hpp>
 #include <qle/pricingengines/discountingforwardbondengine.hpp>
 #include <qle/pricingengines/discountingriskybondengine.hpp>
+#include <qle/indexes/fxindex.hpp>
 
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
 
@@ -43,18 +42,21 @@ namespace data {
 
 class FwdBondEngineBuilder
     : public CachingPricingEngineBuilder<string, const string&, const Currency&, const string&, const string&,
-                                         const string&, const string&, const string&, const string&, const bool, const double> {
+                                         const string&, const string&, const string&, const string&, const bool,
+                                         const double, const Currency&> {
 protected:
     FwdBondEngineBuilder(const std::string& model, const std::string& engine)
         : CachingEngineBuilder(model, engine, {"ForwardBond"}) {}
 
     virtual string keyImpl(const string& id, const Currency& ccy, const string& bondspreadId,
                            const std::string& discountCurveName, const string& creditCurveId, const string& securityId,
-                           const string& referenceCurveId, const string& incomeCurveId, const bool dirty, const double cf = Real()) override {
+                           const string& referenceCurveId, const string& incomeCurveId, const bool dirty,
+                           const double cf = Real(), const Currency& settlementCcy = Currency()) override {
 
         // id is _not_ part of the key
         std::string returnString = ccy.code() + "_" + discountCurveName + "_" + creditCurveId + "_" + bondspreadId +
-                                   "_" + securityId + "_" + referenceCurveId + "_" + incomeCurveId;
+                                   "_" + securityId + "_" + referenceCurveId + "_" + incomeCurveId + "_" + 
+                                   (settlementCcy.empty() ? std::string("NONE") : settlementCcy.code());
 
         return returnString;
     }
@@ -71,12 +73,14 @@ protected:
         // not used in AMC yet
         Handle<DefaultProbabilityTermStructure> dpts_;
         Handle<Quote> recovery_;
+
     };
 
     FwdBondEngineBuilder::Curves getCurves(const string& id, const Currency& ccy, const string& bondspreadId,
                                            const std::string& discountCurveName, const string& creditCurveId,
                                            const string& securityId, const string& referenceCurveId,
-                                           const string& incomeCurveId, const bool dirty, const double cf = Real());
+                                           const string& incomeCurveId, const bool dirty, const double cf = Real(),
+                                           const Currency& settlementCcy = Currency());
 };
 
 class DiscountingForwardBondEngineBuilder : public FwdBondEngineBuilder {
@@ -88,10 +92,11 @@ protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine>
     engineImpl(const string& id, const Currency& ccy, const string& bondspreadId, const std::string& discountCurveName,
                const string& creditCurveId, const string& securityId, const string& referenceCurveId,
-               const string& incomeCurveId, const bool dirty, const double cf = Real()) override {
+               const string& incomeCurveId, const bool dirty, const double cf = Real(),
+               const Currency& settlementCcy = Currency()) override {
 
         auto curves = getCurves(id, ccy, bondspreadId, discountCurveName, creditCurveId, securityId, referenceCurveId,
-                                incomeCurveId, dirty, cf);
+                                incomeCurveId, dirty, cf, settlementCcy);
 
         return QuantLib::ext::make_shared<QuantExt::DiscountingForwardBondEngine>(curves.discountCurve_, curves.dpts_,
                                                                                   curves.conversionFactor_);
@@ -110,7 +115,8 @@ protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine>
     engineImpl(const string& id, const Currency& ccy, const string& bondspreadId, const std::string& discountCurveName,
                const string& creditCurveId, const string& securityId, const string& referenceCurveId,
-               const string& incomeCurveId, const bool dirty, const double cf = Real()) override;
+               const string& incomeCurveId, const bool dirty, const double cf = Real(),
+               const Currency& settlementCcy = Currency()) override;
 
 private:
     QuantLib::ext::shared_ptr<PricingEngine>

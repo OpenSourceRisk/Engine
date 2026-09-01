@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <qle/models/crossassetmodel.hpp>
-
 #include <ored/portfolio/builders/swap.hpp>
 
 namespace ore {

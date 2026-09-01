@@ -25,6 +25,8 @@
 
 #include <ored/portfolio/instrumentwrapper.hpp>
 
+#include <ql/instrument.hpp>
+
 namespace ore {
 namespace data {
 
