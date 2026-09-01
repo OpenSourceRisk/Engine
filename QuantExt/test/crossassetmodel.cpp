@@ -5225,8 +5225,8 @@ struct IrHwFxBsComNfModelTestData {
         bool df = driftFreeStateCom;
         seasonalityTimes = {1.0, 2.0, 3.0};
         Array seasonality = {0.1, 0.1, 0.1};
-        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
-        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, df);
+        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, false, Array(), 1.0, Array(), df);
+        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, false, Array(), 1.0, Array(), df);
         comAndersenModelA = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationA);
         comAndersenModelB = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationB);
         singleModels.push_back(comAndersenParametrizationA);

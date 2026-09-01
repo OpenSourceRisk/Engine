@@ -111,11 +111,12 @@ struct CommoditySchwartzNfModelTestData : public qle::test::TopLevelFixture {
         Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
        
         cParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfConstantParametrization>(USDCurrency(), "WTI", ts, fx, sigma, kappa, driftFreeState);
-        csParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfConstantParametrizationWithSeasonality>(USDCurrency(), "WTI", ts, fx, sigma, kappa, times,
-                                                                                                                                    seasonality, driftFreeState);
-        aParametrization = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigma[0][0], sigma[1][1], 0.5, kappa[0], times,
-                                                                                                                                    seasonality1F, driftFreeState);
-                                                                                                                               
+        csParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfConstantParametrizationWithSeasonality>(
+            USDCurrency(), "WTI", ts, fx, sigma, kappa, times, seasonality, false, Array(), 1.0, std::vector<Array>(), driftFreeState);
+        aParametrization = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(
+            USDCurrency(), "WTI", ts, fx, sigma[0][0], sigma[1][1], 0.5, kappa[0], times, seasonality1F, false, Array(),
+            1.0, Array(), driftFreeState);
+
         pwParametrization = QuantLib::ext::make_shared<CommoditySchwartzNfPiecewiseParametrization>(USDCurrency(), "WTI", ts, fx, times,
                                                              std::vector<Matrix>(times.size() + 1, sigma),
                                                              std::vector<Array>(times.size() + 1, kappa), driftFreeState);
@@ -373,7 +374,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngine1fNfTest2) {
     Array times = {1.0, 2.0, 3.0};
     Array seasonality1F = {0.0, 0.0, 0.0};
     auto andersenParams = ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, kappa, 
-                                                                                          times, seasonality1F, false);                                             
+                                                                                          times, seasonality1F, false, Array(), 1.0, Array(), false);                                             
     auto andersenModel = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(andersenParams, CommoditySchwartzNfModel::Discretization::Euler);
     
     // option data
@@ -466,9 +467,10 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfConstantWithSeasonalityConstructor) 
     Handle<QuantExt::PriceTermStructure> ts(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(periods, 
                             prices, ActualActual(ActualActual::ISDA), USDCurrency()));
     Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
-       
-    auto csParams = ext::make_shared<CommoditySchwartzNfConstantParametrizationWithSeasonality>(USDCurrency(), "WTI", ts, fx, sigma, kappa, times, seasonality, false);
-   
+
+    auto csParams = ext::make_shared<CommoditySchwartzNfConstantParametrizationWithSeasonality>(
+        USDCurrency(), "WTI", ts, fx, sigma, kappa, times, seasonality, false, Array(), 1.0, std::vector<Array>(), false);
+
     Array kappaArray = csParams->kappa(0.0);
     Matrix sigmaMatrix = csParams->sigma_x(0.0);
     Array s0 = csParams->seasonality(0.0);
@@ -524,9 +526,10 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfAndersenConstructor) {
     Handle<QuantExt::PriceTermStructure> ts(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(periods, 
                             prices, ActualActual(ActualActual::ISDA), USDCurrency()));
     Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
-       
-    auto andersenParams = ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, meanReversion, times, seasonality, false);
-   
+
+    auto andersenParams = ext::make_shared<CommoditySchwartz2fAndersenParametrization>(
+        USDCurrency(), "WTI", ts, fx, sigmaShort, sigmaLong, correlation, meanReversion, times, seasonality, false,
+        Array(), 1.0, Array(), false);
 
     Array kappaArray = andersenParams->kappa(0.0);
     Matrix sigmaMatrix = andersenParams->sigma_x(0.0);

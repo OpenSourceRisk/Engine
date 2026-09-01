@@ -207,9 +207,11 @@ models/cdsoptionhelper.cpp
 models/cirppimplieddefaulttermstructure.cpp
 models/cmscaphelper.cpp
 models/commodelcalibrationinfo.cpp
+models/commodityschwartz2fandersenparametrization.cpp
 models/commodityschwartzconstantparametrization.cpp
 models/commodityschwartzmodel.cpp
 models/commodityschwartznfmodel.cpp
+models/commodityschwartznfconstantparametrizationwithseasonality.cpp
 models/commodityschwartzparametrization.cpp
 models/commodityschwartzpiecewiseconstantparametrization.cpp
 models/cpicapfloorhelper.cpp

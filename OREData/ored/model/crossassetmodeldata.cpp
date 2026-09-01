@@ -805,16 +805,19 @@ void CrossAssetModelData::buildComConfigs(
                     def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(), def->periodLength(),
                     def->periodicInitialValues());
 
-            } else if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comDataMap["default"])) {
+            } else if (auto def = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(
+                           comDataMap["default"])) {
                 comConfigs_[i] = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenData>(
-                name, def->currency(), def->calibrationType(), def->calibrateSigmaShort(), def->sigmaShortValue(),
-                def->calibrateSigmaLong(), def->sigmaLongValue(), def->calibrateRho(), def->rhoValue(),
-                def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(), def->seasonalityTimes(),
-                def->seasonalityValues(),
-                def->optionExpiries(), def->optionStrikes());
+                    name, def->currency(), def->calibrationType(), def->calibrateSigmaShort(), def->sigmaShortValue(),
+                    def->calibrateSigmaLong(), def->sigmaLongValue(), def->calibrateRho(), def->rhoValue(),
+                    def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
+                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
+                    def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
+                    def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(), def->periodLength(),
+                    def->periodicInitialValues());
             } else {
                 QL_FAIL("Unexpected model data type,expect either HwModelData or IrLgmData");
-            } 
+            }
         }
         LOG("CrossAssetModelData: COM config added for name " << name);
     }
