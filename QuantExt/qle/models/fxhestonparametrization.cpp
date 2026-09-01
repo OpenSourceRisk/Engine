@@ -127,7 +127,6 @@ FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency
     : Parametrization(foreignCurrency), fxSpotToday_(fxSpotToday), heston_(heston) {}
 
 void FxHestonParametrization::performCalculations() const {
-    QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::performCalculations(): got empty model handle");
     if (heston_.empty())
         arguments_.clear();
     else
