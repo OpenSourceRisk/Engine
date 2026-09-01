@@ -33,8 +33,12 @@ void VolatilityFromVarianceSwapEngine::calculate() const {
     const Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
     const Real volatility = sqrt(QuantLib::ext::any_cast<Real>(results_.additionalResults.at("totalVariance")));
     const Real volatilityStrike = sqrt(arguments_.strike);
+        const Real payoffReference = arguments_.nakedOption
+                 ? sqrt(QuantLib::ext::any_cast<Real>(
+                   results_.additionalResults.at("unboundedTotalVariance")))
+                 : volatilityStrike;
 
-    results_.value = multiplier * df * arguments_.notional * 100.0 * (volatility - volatilityStrike);
+        results_.value = multiplier * df * arguments_.notional * 100.0 * (volatility - payoffReference);
     results_.additionalResults["VarianceNotional"] = arguments_.notional / (2.0 * 100.0 * volatilityStrike);
     results_.additionalResults["VegaNotional"] = arguments_.notional;
 }

@@ -104,19 +104,21 @@ void GeneralisedReplicatingVarianceSwapEngine::calculate() const {
         variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
     }
 
+    const Real unboundedVariance = variance;
     if (!close_enough(arguments_.floor, 0.0))
         variance = std::max(variance, arguments_.floor);
     if (!close_enough(arguments_.cap, 0.0))
         variance = std::min(variance, arguments_.cap);
 
     results_.additionalResults["totalVariance"] = variance;
+    results_.additionalResults["unboundedTotalVariance"] = unboundedVariance;
 
     DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
     Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
 
     results_.variance = variance;
     results_.value = multiplier * df * arguments_.notional * 10000.0 *
-                     (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
+                     (variance - (arguments_.nakedOption ? unboundedVariance : arguments_.strike));
 
     Real volStrike = std::sqrt(arguments_.strike);
     if (generateAdditionalResults_) {
