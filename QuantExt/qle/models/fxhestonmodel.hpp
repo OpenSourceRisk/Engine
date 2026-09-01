@@ -71,6 +71,7 @@ public:
     const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization() const { return parametrization_; }
 
 private:
+    void generateArguments() override;
     QuantLib::ext::shared_ptr<FxHestonParametrization> parametrization_;
     IrModel::Measure measure_;
     Discretization disc_;

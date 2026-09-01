@@ -32,7 +32,11 @@ template <class... Ts> struct overloaded : Ts... {
 } // namespace
 
 GenericHestonModel::GenericHestonModel(const ext::shared_ptr<HestonModel>& model) : model_(model) {
-    registerWith(model);
+    /* We do _not_ directly register with model here, because we need to call generateArguments() on the underlying
+       model from our generateArguments() here. However, since generateArguments() is protected, so we have to use
+       update() instead and with the registration this would cause circular calls.
+       We instead register with the observables of the model. */
+    registerWithObservables(model);
     arguments_.resize(5);
     for (Size i = 0; i < 5; ++i) {
         arguments_[i] = ext::shared_ptr<Parameter>(const_cast<Parameter*>(&model->arguments()[i]), null_deleter());
@@ -41,7 +45,7 @@ GenericHestonModel::GenericHestonModel(const ext::shared_ptr<HestonModel>& model
 
 GenericHestonModel::GenericHestonModel(const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& model)
     : model_(model) {
-    registerWith(model);
+    registerWithObservables(model);
     arguments_.resize(5);
     for (Size i = 0; i < 5; ++i)
         arguments_[i] = ext::shared_ptr<Parameter>(const_cast<Parameter*>(&model->arguments()[i]), null_deleter());
@@ -93,7 +97,7 @@ GenericHestonModel::operator ext::shared_ptr<HestonModel>() {
     return std::visit(
         overloaded{
             [](const ext::shared_ptr<HestonModel>& m) { return m; },
-            [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) ->ext::shared_ptr<HestonModel> {
+            [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) -> ext::shared_ptr<HestonModel> {
                 QL_FAIL("GenericHetonModel::operator shared_ptr<HestonModel>(): got PiecewiseTimeDependentHestonModel");
             }},
         model_);
@@ -108,6 +112,15 @@ GenericHestonModel::operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>(
             [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) { return m; }},
         model_);
 }
+
+void GenericHestonModel::generateArguments() {
+    return std::visit(
+        overloaded{[](const ext::shared_ptr<HestonModel>& m) { m->update(); },
+                   [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) { m->update(); }},
+        model_);
+}
+
+void FxHestonParametrization::update() const { heston_->update(); }
 
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
                                                  const Handle<GenericHestonModel>& heston)

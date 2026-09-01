@@ -55,6 +55,7 @@ public:
     explicit operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>();
 
 private:
+    void generateArguments();
     using Model = std::variant<ext::shared_ptr<HestonModel>, ext::shared_ptr<PiecewiseTimeDependentHestonModel>>;
     Model model_;
 };
@@ -72,8 +73,8 @@ public:
     virtual Real sigma(const Time t) const;
     virtual Real rho(const Time t) const;
 
+    void update() const override;
     Size numberOfParameters() const override { return arguments_.size(); }
-
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
 
 protected:
