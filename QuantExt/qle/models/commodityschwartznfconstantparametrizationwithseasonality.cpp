@@ -85,9 +85,11 @@ QuantLib::Size
 CommoditySchwartzNfConstantParametrizationWithSeasonality::periodicSeasonalityTimeIndex(QuantLib::Time t) const {
     double tau = std::fmod(t, periodLength_);
     Time effective = tau <= periodicSeasonalityTimes_.back() ? tau : 0.0;
-    return std::distance(
-        periodicSeasonalityTimes_.begin(),
-        std::upper_bound(periodicSeasonalityTimes_.begin(), periodicSeasonalityTimes_.end(), effective)); // lcll
+    return std::min<Size>(
+        std::distance(
+            periodicSeasonalityTimes_.begin(),
+            std::upper_bound(periodicSeasonalityTimes_.begin(), periodicSeasonalityTimes_.end(), effective)),
+        periodicSeasonalityTimes_.size() - 1);
 }
 
 QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::periodicSeasonalityIndex(
@@ -101,7 +103,8 @@ QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::season
 }
 
 QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::timeIndex(const QuantLib::Time t) const {
-    return std::distance(times_.begin(), std::upper_bound(times_.begin(), times_.end(), t)); // lcll
+    return std::min<Size>(std::distance(times_.begin(), std::upper_bound(times_.begin(), times_.end(), t)),
+                          times_.size() - 1);
 }
 
 QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality_ind(const QuantLib::Size k) const {
