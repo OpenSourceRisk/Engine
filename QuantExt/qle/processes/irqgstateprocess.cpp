@@ -69,7 +69,7 @@ void IrQGStateProcess::resetCache(const Size timeSteps) const {
     timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
     cache_drift_.clear();
     cache_diffusion_.clear();
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 } // namespace QuantExt

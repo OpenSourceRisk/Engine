@@ -190,7 +190,7 @@ typedef LinearGaussMarkovModel LGM;
 // inline
 
 inline void LinearGaussMarkovModel::generateArguments() {
-    parametrization_->update();
+    parametrization_->updateParametrization();
     notifyObservers();
     numeraireCacheReady_ = discountBondCacheReady_ = false;
     discountBondCacheCounter_ = 0;

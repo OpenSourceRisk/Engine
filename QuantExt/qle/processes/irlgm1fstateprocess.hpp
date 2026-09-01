@@ -111,7 +111,7 @@ inline void IrLgm1fStateProcess::resetCache(const Size timeSteps) const {
     timeStepCache_d_ = timeStepCache_v_ = 0;
     cache_d_.clear();
     cache_v_.clear();
-    p_->update();
+    p_->updateParametrization();
 }
 
 } // namespace QuantExt

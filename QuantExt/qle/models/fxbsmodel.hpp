@@ -85,7 +85,7 @@ inline Array FxBsModel::marginalStep(const Time t0, const Array& x0, const Time 
 }
 
 inline void FxBsModel::generateArguments() {
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 inline void FxBsModel::calibrateVolatilitiesIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,

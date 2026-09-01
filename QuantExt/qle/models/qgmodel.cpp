@@ -119,7 +119,7 @@ Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
 }
 
 void QGModel::generateArguments() {
-    parametrization_->update();
+    parametrization_->updateParametrization();
     initabc();
 }
 

@@ -234,7 +234,7 @@ void CrossAssetModel::generateArguments() {
     cache_crlgm1fS_.clear();
     cache_infdkI_.clear();
     for (Size i = 0; i < p_.size(); ++i) {
-        p_[i]->update();
+        p_[i]->updateParametrization();
     }
     stateProcess()->resetCache(0); // disable cache
 }

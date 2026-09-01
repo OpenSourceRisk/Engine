@@ -110,6 +110,6 @@ QuantLib::HestonProcess::Discretization FxHestonModel::disc2ql(const Discretizat
     return m.at(d);
 }
 
-void FxHestonModel::generateArguments() { parametrization_->update(); }
+void FxHestonModel::generateArguments() { parametrization_->Parametrization::updateParametrization(); }
 
 } // namespace QuantExt

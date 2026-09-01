@@ -71,7 +71,7 @@ Array HwModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
 }
 
 void HwModel::generateArguments() {
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 Size HwModel::n() const { return parametrization_->n(); }

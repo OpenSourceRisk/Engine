@@ -33,7 +33,7 @@ void IrLgm1fBaStateProcess::resetCache(const Size timeSteps) const {
     timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
     cache_drift_.clear();
     cache_diffusion_.clear();
-    p_->update();
+    p_->updateParametrization();
 }
 
 Size IrLgm1fBaStateProcess::size() const { return 1 + (evaluateBankAccount_ ? 1 : 0); }

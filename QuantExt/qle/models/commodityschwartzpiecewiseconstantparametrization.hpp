@@ -106,7 +106,7 @@ public:
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
     //! Inspector for parameter time grid
     const Array& parameterTimes(const Size i) const override;
-    void update() const override;
+    void updateParametrization() const override;
 protected:
     Real direct(const Size i, const Real x) const override;
     Real inverse(const Size i, const Real y) const override;
@@ -136,8 +136,8 @@ CommoditySchwartzPiecewiseConstantParametrization::initialize(const Array& a,
     }
 }
 
-inline void CommoditySchwartzPiecewiseConstantParametrization::update() const {
-    Parametrization::update();
+inline void CommoditySchwartzPiecewiseConstantParametrization::updateParametrization() const {
+    Parametrization::updateParametrization();
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::direct(const Size i, const Real x) const { 

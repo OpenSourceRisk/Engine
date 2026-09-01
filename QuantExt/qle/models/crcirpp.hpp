@@ -77,7 +77,7 @@ private:
     QuantLib::ext::shared_ptr<CrCirppStateProcess> stateProcess_;
 }; // class CrCirpp
 
-inline void CrCirpp::generateArguments() { parametrization_->update(); }
+inline void CrCirpp::generateArguments() { parametrization_->updateParametrization(); }
 
 inline const QuantLib::ext::shared_ptr<CrCirppParametrization> CrCirpp::parametrization() const {
     return parametrization_;
