@@ -18,6 +18,8 @@
 
 #include <qle/instruments/varianceswap.hpp>
 
+#include <ql/math/comparison.hpp>
+
 namespace QuantExt {
 
 VarianceSwap2::VarianceSwap2(Position::Type position, Real strike, Real notional, const Date& startDate,
