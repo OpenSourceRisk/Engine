@@ -24,17 +24,11 @@
 #pragma once
 
 #include <ored/portfolio/convertiblebonddata.hpp>
-#include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
-
-#include <ql/cashflow.hpp>
-
-#include <ql/shared_ptr.hpp>
 
 namespace ore {
 namespace data {
 
-using QuantLib::Leg;
 using std::map;
 using std::pair;
 using std::string;

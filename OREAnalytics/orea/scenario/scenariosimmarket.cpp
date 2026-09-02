@@ -22,7 +22,13 @@
 #include <orea/scenario/scenarioutilities.hpp>
 #include <orea/scenario/simplescenario.hpp>
 
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
 #include <ored/configuration/conventions.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
 #include <ored/configuration/inflationcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -33,6 +39,7 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
+
 
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
@@ -46,6 +53,8 @@
 #include <qle/termstructures/blackvariancesurfacestddevs.hpp>
 #include <qle/termstructures/blackvolconstantspread.hpp>
 #include <qle/termstructures/commoditybasispricecurvewrapper.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
 #include <qle/termstructures/credit/basecorrelationstructure.hpp>
 #include <qle/termstructures/credit/spreadedbasecorrelationcurve.hpp>
 #include <qle/termstructures/dynamicblackvoltermstructure.hpp>
@@ -276,6 +285,16 @@ ext::shared_ptr<PriceTermStructure> makePriceCurve(const vector<Period>& tenors,
     return ext::make_shared<QuantExt::InterpolatedPriceCurve<Interpolator>>(tenors, quotes, dayCounter, currency);
 }
 
+template <class Interpolator>
+ext::shared_ptr<PriceTermStructure>
+makePriceCurve(const std::vector<QuantLib::Natural>& continuationIndices,
+               QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator> expiryCalculator,
+               const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes, const QuantLib::DayCounter& dayCounter,
+               const QuantLib::Currency& currency) {
+    return QuantLib::ext::make_shared<QuantExt::InterpolatedPriceCurve<Interpolator>>(
+        continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+}
+
 ext::shared_ptr<PriceTermStructure> makeInterpolatedPriceCurve(const vector<Period>& tenors,
     const QuoteVec& quotes, const DayCounter& dayCounter, const Currency& currency, const string& interpolation) {
 
@@ -291,6 +310,28 @@ ext::shared_ptr<PriceTermStructure> makeInterpolatedPriceCurve(const vector<Peri
         return makePriceCurve<QuantLib::LogLinear>(tenors, quotes, dayCounter, currency);
     else if (interpolation == "LogLinearFlat")
         return makePriceCurve<QuantExt::LogLinearFlat>(tenors, quotes, dayCounter, currency);
+    else
+        QL_FAIL("makeInterpolatedPriceCurve: interpolation '" << interpolation << "' not recognised.");
+}
+
+
+QuantLib::ext::shared_ptr<QuantExt::PriceTermStructure> makeInterpolatedPriceCurve(
+    const std::vector<QuantLib::Natural>& continuationIndices,
+    QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator> expiryCalculator,
+    const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes, const QuantLib::DayCounter& dayCounter,
+    const QuantLib::Currency& currency, const std::string& interpolation) {
+    if (interpolation == "Linear" || interpolation == "LinearFlat")
+        return makePriceCurve<QuantExt::LinearFlat>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+    else if (interpolation == "Cubic" || interpolation == "CubicFlat")
+        return makePriceCurve<QuantExt::CubicFlat>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+    else if (interpolation == "BackwardFlat")
+        return makePriceCurve<QuantLib::BackwardFlat>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+    else if (interpolation == "ForwardFlat")
+        return makePriceCurve<QuantLib::ForwardFlat>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+    else if (interpolation == "LogLinear")
+        return makePriceCurve<QuantLib::LogLinear>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
+    else if (interpolation == "LogLinearFlat")
+        return makePriceCurve<QuantExt::LogLinearFlat>(continuationIndices, expiryCalculator, quotes, dayCounter, currency);
     else
         QL_FAIL("makeInterpolatedPriceCurve: interpolation '" << interpolation << "' not recognised.");
 }
@@ -2975,13 +3016,24 @@ void ScenarioSimMarket::createCommodityCurve(RiskFactorKey::KeyType rfKeyType, c
 
     // Get the configured simulation tenors. Simulation tenors being empty at this point means
     // that we wish to use the pillar date points from the t_0 market PriceTermStructure.
-    vector<Period> tenors = parameters_->commodityCurveTenors(name);
-    if (tenors.empty()) {
-        DLOG("ScenarioSimMarket: simulation tenors are empty for " << name << ", use T0 pillar dates for ssm curve.");
-        tenors = simTenorsFromPriceCurve(initPts, asof_);
-        // It isn't great to be updating parameters here. However, actual tenors are requested
-        // downstream from parameters and they need to be populated.
-        parameters_->setCommodityCurveTenors(name, tenors);
+    DayCounter commodityCurveDayCounter = initPts->dayCounter();
+    const auto& curvePillars = parameters_->commodityCurveTenors(name);
+    std::vector<Period> tenors;
+    QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator> expiryCalculator;
+    if (auto periods = std::get_if<std::vector<Period>>(&curvePillars)) {
+        tenors = *periods;
+        if (tenors.empty()) {
+            DLOG("simulation tenors are empty, use pillar dates from T0 curve to build ssm curve.");
+            tenors = simTenorsFromPriceCurve(initPts, asof_);
+            // It isn't great to be updating parameters here. However, actual tenors are requested
+            // downstream from parameters and they need to be populated.
+            parameters_->setCommodityCurveTenors(name, tenors);
+        }
+    } else if (auto indices = std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+        QL_REQUIRE(!indices->empty(),
+                   "if using continuation indices for " << name << " at least one value should be provided");
+        expiryCalculator = commodityFutureExpiryCalculatorFromConvention(name);
+        tenors = expiryCalculator->tenorsFromContinuationIndices(asof_, *indices, false);
     }
     Size nTenors = tenors.size();
 
@@ -3020,18 +3072,25 @@ void ScenarioSimMarket::createCommodityCurve(RiskFactorKey::KeyType rfKeyType, c
     const string& interp = parameters_->commodityCurveInterpolation(name);
     ext::shared_ptr<PriceTermStructure> ssmPts;
     if (simulate && useSpreadedTermStructures_) {
-        vector<Real> simTimes;
-        for (const auto& tenor : tenors)
-            simTimes.push_back(dc.yearFraction(asof_, asof_ + tenor));
-        if (simTimes.front() != 0.0) {
-            simTimes.insert(simTimes.begin(), 0.0);
-            quotes.insert(quotes.begin(), quotes.front());
-        }
         auto rollDown = parsePriceCurveRollDown(parameters_->commodityCurveRollDown());
-        const string& interp = parameters_->commodityCurveInterpolation(name);
-        ssmPts = ext::make_shared<SpreadedPriceTermStructure>(initPts, simTimes, quotes, rollDown, interp);
+        if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+            ssmPts = QuantLib::ext::make_shared<SpreadedPriceTermStructure>(initPts, *continuationIndices,
+                                                                            expiryCalculator, quotes, rollDown, interp);
+        } else {
+            vector<Real> simTimes;
+            for (const auto& tenor : tenors)
+                simTimes.push_back(dc.yearFraction(asof_, asof_ + tenor));
+            if (simTimes.front() != 0.0) {
+                simTimes.insert(simTimes.begin(), 0.0);
+                quotes.insert(quotes.begin(), quotes.front());
+            }
+            ssmPts = ext::make_shared<SpreadedPriceTermStructure>(initPts, simTimes, quotes, rollDown, interp);
+        }
+    } else if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&curvePillars)) {
+        ssmPts = makeInterpolatedPriceCurve(*continuationIndices, expiryCalculator, quotes, initPts->dayCounter(),
+                                            initPts->currency(), interp);
     } else {
-        ssmPts = makeInterpolatedPriceCurve(tenors, quotes, dc, initPts->currency(), interp);
+        ssmPts = makeInterpolatedPriceCurve(tenors, quotes, initPts->dayCounter(), initPts->currency(), interp);
     }
 
     // If the initial market curve is a basis curve, get pointer to it and update the SSM price curve.

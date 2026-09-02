@@ -18,11 +18,12 @@
 
 #pragma once
 
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 
 namespace ore {
 namespace data {
+
+class Underlying;
 
 class BestEntryOption : public ScriptedTrade {
 public:

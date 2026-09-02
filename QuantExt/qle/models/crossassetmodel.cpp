@@ -900,6 +900,20 @@ void CrossAssetModel::calibrateComSchwartz1fSeasonalityIterative(
     update();
 }
 
+void CrossAssetModel::calibrateComSchwartz1fPeriodicSeasonalityIterative(
+    const AssetType& assetType, const Size aIdx, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
+    const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
+               "Unsupported AssetType for COM cyclic seasonality calibration");
+    // helper k calibrates cyclic seasonality pillar k (parameter block 3)
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 3, aIdx, i));
+    }
+    update();
+}
+
 void CrossAssetModel::calibrateComSchwartz1fGlobal(
     const AssetType& assetType, const Size aIdx, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
     OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,

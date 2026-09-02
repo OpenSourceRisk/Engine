@@ -28,19 +28,25 @@
 #include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/powerloadprofiledata.hpp>
 #include <ql/quotes/deltavolquote.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <ql/instruments/overnightindexfuture.hpp>
+#include <ql/cashflows/rateaveraging.hpp>
+#include <ql/indexes/region.hpp>
 #include <ql/instruments/bond.hpp>
 #include <ql/option.hpp>
 #include <qle/cashflows/subperiodscoupon.hpp> // SubPeriodsCouponType
-#include <qle/indexes/bmaindexwrapper.hpp>
-#include <qle/indexes/commodityindex.hpp>
 #include <qle/time/fxdategeneration.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+
+namespace QuantLib {
+class IborIndex;
+class OvernightIndex;
+class ZeroInflationIndex;
+} // namespace QuantLib
+
+namespace QuantExt {
+class BMAIndexWrapper;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {

@@ -899,6 +899,18 @@ void CrossAssetModelBuilder::buildModel() const {
                 QL_REQUIRE( comData->seasonalityParamType() == ParamType::Piecewise,
                            "CommoditySchwartzModel: Bootstrap calibration implemented only for time dependent seasonality");
                 // reset to initial params to ensure identical calibration outcomes for identical baskets
+                if (comData->periodicExtrapolation()) {
+                    // calibrate the periodic seasonality pillars first (parameter block 3)
+                    Size n = comData->periodPillars();
+                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
+                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
+                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                    resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
+                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
+                                                                             *optimizationMethod_, endCriteria_);
+                }
                 resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                 // calibrate the model.
                 model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
@@ -921,6 +933,17 @@ void CrossAssetModelBuilder::buildModel() const {
                 }
                 //2. Bootstrap
                 resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
+                if (comData->periodicExtrapolation()) {
+                    // calibrate the periodic seasonality pillars first (parameter block 3)
+                    Size n = comData->periodPillars();
+                    QL_REQUIRE(comOptionBaskets_[i].size() >= n, "CommoditySchwartzModel: periodPillars="
+                               << n << " exceeds number of calibration options " << comOptionBaskets_[i].size());
+                    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                        comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                    resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                    model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i, pillarHelpers,
+                                                                             *optimizationMethod_, endCriteria_);
+                }
                 model_->calibrateComSchwartz1fSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                    *optimizationMethod_, endCriteria_);
             }

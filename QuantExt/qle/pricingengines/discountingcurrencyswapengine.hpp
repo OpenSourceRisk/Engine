@@ -48,11 +48,13 @@ public:
     /*! The FX spots must be given as units of npvCurrency per respective
       currency. The spots must be given w.r.t. a settlement date equal
       to the npv date. */
-    DiscountingCurrencySwapEngine(const std::vector<Handle<YieldTermStructure> >& discountCurves,
-                                  const std::vector<Handle<Quote> >& fxQuotes, const std::vector<Currency>& currencies,
+    DiscountingCurrencySwapEngine(const std::vector<Handle<YieldTermStructure>>& discountCurves,
+                                  const std::vector<Handle<Quote>>& fxQuotes, const std::vector<Currency>& currencies,
                                   const Currency& npvCurrency,
                                   QuantLib::ext::optional<bool> includeSettlementDateFlows = QuantLib::ext::nullopt,
-                                  Date settlementDate = Date(), Date npvDate = Date(),
+                                  std::variant<std::monostate, Date, Period> settlementDate = {},
+                                  std::variant<std::monostate, Date, Period> npvDate = {},
+                                  const Calendar& settlementCalendar = {},
                                   const std::vector<Date>& spotFXSettleDateVec = std::vector<Date>());
     void calculate() const override;
     std::vector<Handle<YieldTermStructure> > discountCurves() { return discountCurves_; }
@@ -68,8 +70,8 @@ private:
     std::vector<Currency> currencies_;
     Currency npvCurrency_;
     QuantLib::ext::optional<bool> includeSettlementDateFlows_;
-    Date settlementDate_;
-    Date npvDate_;
+    std::variant<std::monostate, Date, Period> settlementDate_, npvDate_;
+    Calendar settlementCalendar_;
     std::vector<Date> spotFXSettleDateVec_;
 };
 } // namespace QuantExt

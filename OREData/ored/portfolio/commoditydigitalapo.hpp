@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <qle/indexes/commodityindex.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/trade.hpp>

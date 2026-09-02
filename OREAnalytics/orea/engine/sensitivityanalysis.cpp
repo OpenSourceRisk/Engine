@@ -17,6 +17,11 @@
 */
 
 #include <orea/cube/jointnpvsensicube.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/cube/sensicube.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/parmarket.hpp>
@@ -614,7 +619,7 @@ Real getShiftSize(const RiskFactorKey& key, const SensitivityScenarioData& sensi
             Period p_exp = expiries[expIdx];
             Size strIdx = keyIdx % strikes.size();
             Real strike = strikes[strIdx];
-            Handle<QuantExt::YoYOptionletVolatilitySurface> vts = simMarket->yoyCapFloorVol(name, marketConfiguration);
+            Handle<QuantLib::YoYOptionletVolatilitySurface> vts = simMarket->yoyCapFloorVol(name, marketConfiguration);
             Real vol = vts->volatility(p_exp, strike, vts->observationLag());
             shiftMult = vol;
         }

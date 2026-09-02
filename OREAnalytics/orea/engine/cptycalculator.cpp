@@ -22,6 +22,7 @@
 */
 
 #include <orea/engine/cptycalculator.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/utilities/log.hpp>
 

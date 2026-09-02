@@ -46,7 +46,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
     Date bondSettlementDate = arguments_.underlying->settlementDate(arguments_.fwdMaturityDate);
     Real accruedAmount = arguments_.underlying->accruedAmount(bondSettlementDate) / 100.0;
-    Real accruedAmountDollar =
+    Real accruedAmountCash =
         accruedAmount * arguments_.underlying->notional(bondSettlementDate) * arguments_.bondNotional;
 
     std::vector<CashFlowResults> cfResults;
@@ -57,7 +57,7 @@ void DiscountingForwardBondEngine::calculate() const {
                         arguments_.bondNotional;
 
     if (!conversionFactor_.empty()) {
-        forwardPrice = (forwardPrice - accruedAmountDollar) / conversionFactor_->value() + accruedAmountDollar;
+        forwardPrice = (forwardPrice - accruedAmountCash) / conversionFactor_->value() + accruedAmountCash;
     }
 
     Real strikeAmount;
@@ -66,7 +66,7 @@ void DiscountingForwardBondEngine::calculate() const {
 
         // plain vanilla payoff
 
-        strikeAmount = arguments_.strikeAmount + (arguments_.settlementDirty ? 0.0 : accruedAmountDollar);
+        strikeAmount = arguments_.strikeAmount + (arguments_.settlementDirty ? 0.0 : accruedAmountCash);
 
     } else {
 
@@ -99,19 +99,23 @@ void DiscountingForwardBondEngine::calculate() const {
     }
 
     Date effSettlementDate = arguments_.isPhysicallySettled ? bondSettlementDate : arguments_.fwdSettlementDate;
-
     Real effDiscount = discountCurve_->discount(effSettlementDate);
+    bool isNonDeliverable = !arguments_.settlementCurrency.empty() && arguments_.bondCurrency != arguments_.settlementCurrency;
+    Real fxRate = isNonDeliverable ? arguments_.fxIndex->fixing(arguments_.fixingDate) : 1.0;
+  
     if (arguments_.knockOut)
         effDiscount *= creditCurve_.empty() ? 1.0 : creditCurve_->survivalProbability(arguments_.fwdMaturityDate);
 
-    results_.value = (arguments_.isLong ? 1.0 : -1.0) * (forwardPrice - strikeAmount) * effDiscount;
+    Real payoff = (arguments_.isLong ? 1.0 : -1.0) * (forwardPrice - strikeAmount);
+    results_.value = payoff * fxRate * effDiscount;
+
 
     Real effCmpPayment = arguments_.compensationPayment == Null<Real>() ? 0.0 : arguments_.compensationPayment;
     Date effCmpPaymentDate = arguments_.compensationPaymentDate == Null<Date>() ? arguments_.fwdMaturityDate
                                                                                 : arguments_.compensationPaymentDate;
     if (effCmpPaymentDate > discountCurve_->referenceDate()) {
         results_.value +=
-            (arguments_.isLong ? -1.0 : 1.0) * effCmpPayment * discountCurve_->discount(effCmpPaymentDate);
+            (arguments_.isLong ? -1.0 : 1.0) * effCmpPayment * discountCurve_->discount(effCmpPaymentDate) * fxRate;
         results_.additionalResults["compensationPayment"] = effCmpPayment;
         results_.additionalResults["compensationPaymentDate"] = effCmpPaymentDate;
         results_.additionalResults["compensationPaymentDiscount"] = discountCurve_->discount(effCmpPaymentDate);
@@ -121,6 +125,8 @@ void DiscountingForwardBondEngine::calculate() const {
 
     for (auto& r : cfResults) {
         r.type = "Bond_" + r.type;
+        if (r.currency.empty())
+            r.currency = arguments_.bondCurrency.code();
         if (r.amount != Null<Real>())
             r.amount *= arguments_.bondNotional;
         if (r.notional != Null<Real>())
@@ -133,8 +139,10 @@ void DiscountingForwardBondEngine::calculate() const {
 
     // add cashflow for forward
 
-    CashFlowResults tmp;
-    tmp.amount = results_.value / effDiscount;
+    CashFlowResults tmp; 
+    tmp.currency =
+        arguments_.settlementCurrency.empty() ? arguments_.bondCurrency.code() : arguments_.settlementCurrency.code();
+    tmp.amount = payoff * fxRate;
     tmp.payDate = effSettlementDate;
     tmp.legNumber = 1;
     tmp.type = "ForwardPayoff";
@@ -147,15 +155,21 @@ void DiscountingForwardBondEngine::calculate() const {
 
     results_.additionalResults["forwardPrice"] = forwardPrice;
     results_.additionalResults["strikeAmount"] = strikeAmount;
-    results_.additionalResults["accruedAmount"] = accruedAmountDollar;
+    results_.additionalResults["accruedAmount"] = accruedAmountCash;
     results_.additionalResults["position"] = (std::string)(arguments_.isLong ? "long" : "short");
     results_.additionalResults["settlement"] = (std::string)(arguments_.isPhysicallySettled ? "physical" : "cash");
     results_.additionalResults["forwardContractDiscountFactor"] = discountCurve_->discount(effSettlementDate);
     results_.additionalResults["fowardContractSettlementDate"] = effSettlementDate;
     results_.additionalResults["bondSettlementDate"] = bondSettlementDate;
     results_.additionalResults["contractNotional"] = arguments_.bondNotional;
+    results_.additionalResults["notionalCurrency"] = arguments_.bondCurrency.code();
     results_.additionalResults["effectiveNotional"] =
         arguments_.underlying->notional(bondSettlementDate) * arguments_.bondNotional;
+
+    if (isNonDeliverable) {
+        results_.additionalResults["isNonDeliverable"] = true;
+        results_.additionalResults["fxRate"] = fxRate;
+    }
 }
 
 std::pair<QuantLib::Real, QuantLib::Real> DiscountingForwardBondEngine::forwardPrice(

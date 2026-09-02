@@ -71,12 +71,18 @@ public:
                           EndCriteria endCriteria = EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8),
                           Constraint constraint = Constraint(),
                           BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
-                          bool driftFreeState = false)
+                          bool driftFreeState = false,
+                          bool periodicExtrapolation = false,
+                          Size periodPillars = 0,
+                          Real periodLength = 1.0,
+                          std::vector<Real> periodicInitialValues = std::vector<Real>())
         : name_(name), ccy_(currency), calibrationType_(calibrationType),
           calibrateSigma_(calibrateSigma), sigmaType_(ParamType::Constant), sigmaValue_(sigma),
           calibrateKappa_(calibrateKappa),kappaType_(ParamType::Constant), kappaValue_(kappa),
-          calibrateSeasonality_(calibrateSeasonality), seasonalityType_(seasonalityType), 
+          calibrateSeasonality_(calibrateSeasonality), seasonalityType_(seasonalityType),
           seasonalityTimes_(seasonalityTimes), seasonalityValues_(seasonalityValues),
+          periodicExtrapolation_(periodicExtrapolation), periodPillars_(periodPillars),
+          periodLength_(periodLength), periodicInitialValues_(periodicInitialValues),
           optionExpiries_(optionExpiries), optionStrikes_(optionStrikes),
           driftFreeState_(driftFreeState), optimizationMethod_(optimizationMethod),
           endCriteria_(endCriteria), constraint_(constraint), calibrationErrorType_(calibrationErrorType) {}
@@ -96,6 +102,10 @@ public:
     ParamType& seasonalityParamType() { return seasonalityType_; }
     std::vector<Time>& seasonalityTimes() { return seasonalityTimes_; }
     std::vector<Real>& seasonalityValues() { return seasonalityValues_; }
+    bool& periodicExtrapolation() { return periodicExtrapolation_; }
+    Size& periodPillars() { return periodPillars_; }
+    Real& periodLength() { return periodLength_; }
+    std::vector<Real>& periodicInitialValues() { return periodicInitialValues_; }
     std::vector<std::string>& optionExpiries() { return optionExpiries_; }
     std::vector<std::string>& optionStrikes() { return optionStrikes_; }
     bool& driftFreeState() { return driftFreeState_; }
@@ -131,6 +141,10 @@ private:
     ParamType seasonalityType_ = ParamType::Constant;
     std::vector<Time> seasonalityTimes_;
     std::vector<Real> seasonalityValues_ = {0.0};
+    bool periodicExtrapolation_ = false;
+    Size periodPillars_ = 0;
+    Real periodLength_ = 1.0;
+    std::vector<Real> periodicInitialValues_;
     std::vector<std::string> optionExpiries_;
     std::vector<std::string> optionStrikes_;
     bool driftFreeState_ = false;

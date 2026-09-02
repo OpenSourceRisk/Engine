@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <ored/portfolio/schedule.hpp>
+#include <ored/utilities/xmlutils.hpp>
 
 namespace ore {
 namespace data {

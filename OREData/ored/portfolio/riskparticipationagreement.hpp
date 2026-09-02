@@ -28,8 +28,6 @@
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/trade.hpp>
 
-#include <ql/instruments/bond.hpp>
-
 namespace ore {
 namespace data {
 

@@ -27,9 +27,6 @@
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/tradefactory.hpp>
-
-#include <qle/indexes/commodityindex.hpp>
 
 namespace ore {
 namespace data {

@@ -20,7 +20,8 @@
 
  #pragma once
 
- #include <ored/portfolio/asianoption.hpp>
+ #include <ored/portfolio/schedule.hpp>
+ #include <ored/portfolio/trade.hpp>
 
  namespace ore {
  namespace data {

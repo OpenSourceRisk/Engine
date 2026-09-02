@@ -22,6 +22,7 @@
 */
 
 #include <ored/portfolio/cashflowutils.hpp>
+#include <ored/marketdata/market.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/to_string.hpp>
 

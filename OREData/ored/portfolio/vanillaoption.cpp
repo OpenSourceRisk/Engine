@@ -25,6 +25,7 @@
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/parsers.hpp>
 #include <ql/instruments/vanillaoption.hpp>
 #include <ql/instruments/quantovanillaoption.hpp>
 #include <qle/instruments/vanillaforwardoption.hpp>
@@ -396,7 +397,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
         configuration = quantoVanillaOptionBuilder->configuration(MarketContext::pricing);
     }
 
-    setInstrumentWrapper(vanilla, discountCurve, npvCurrency, configuration, engineFactory);
+    setInstrumentWrapper(vanilla, discountCurve, npvCurrency, configuration, engineFactory, builder);
 }
 
 void VanillaOptionTrade::setNotionalAndCurrencies() {
@@ -458,17 +459,19 @@ pair<Option::Type, ext::shared_ptr<StrikedTypePayoff>> VanillaOptionTrade::payof
 }
 
 void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>& mainInstrument,
-    const string& discountCurve, const Currency& npvCurrency, const string& configuration,
-    const ext::shared_ptr<EngineFactory>& engineFactory)
-{
+                                              const string& discountCurve, const Currency& npvCurrency,
+                                              const string& configuration,
+                                              const ext::shared_ptr<EngineFactory>& engineFactory,
+                                              const ext::shared_ptr<EngineBuilder>& builder) {
     Real longShortIndicator = parsePositionType(option_.longShort()) == Position::Long ? 1.0 : -1.0;
     Real mainMultiplier = quantity_ * longShortIndicator;
 
     // Get any premiums that need to be added to the wrapper.
     vector<ext::shared_ptr<Instrument>> additionalInstruments;
     vector<Real> additionalMultipliers;
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mainMultiplier,
-        option_.premiumData(), -longShortIndicator, npvCurrency, discountCurve, engineFactory, configuration);
+    Date lastPremiumDate =
+        addPremiums(additionalInstruments, additionalMultipliers, mainMultiplier, option_.premiumData(),
+                    -longShortIndicator, npvCurrency, discountCurve, engineFactory, configuration, builder);
 
     // Update maturity if necessary.
     maturity_ = std::max(maturity_, lastPremiumDate);

@@ -112,7 +112,7 @@ public:
     capFloorVolIndexBase(const string& key, const string& configuration = Market::defaultConfiguration) const override;
 
     //! YoY Inflation CapFloor volatilities
-    Handle<QuantExt::YoYOptionletVolatilitySurface>
+    Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& name, const string& configuration = Market::defaultConfiguration) const override;
 
     //! Inflation Indexes
