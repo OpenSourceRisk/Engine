@@ -383,13 +383,13 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         // Update Cross Asset Model Data: COM
         for (Size i = 0; i < data->comConfigs().size(); ++i) {
             ext::shared_ptr<CommoditySchwartzData> comConfig = data->comConfigs()[i];
-            if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)){
+            if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)) {
                 ext::shared_ptr<Parametrization> para = model_->com(i);
                 if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
-                    LOG("CamData, updating CommoditySchwartzParametrization:"
-                        << " ccy=" << comData->currency() << " name=" << comData->name());
+                    LOG("CamData, updating CommoditySchwartzParametrization:" << " ccy=" << comData->currency()
+                                                                              << " name=" << comData->name());
                     QL_REQUIRE(comPara->numberOfParameters() == 3 || comPara->numberOfParameters() == 4,
-                       "3 or 4 model parameters for COM");
+                               "3 or 4 model parameters for COM");
                     // overwrite initial values with calibration results
                     comData->sigmaValue() = comPara->parameterValues(0).front();
                     comData->kappaValue() = comPara->parameterValues(1).front();
@@ -398,11 +398,11 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                     comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
                     comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
                     if (comPara->numberOfParameters() == 4) {
-                // cyclic seasonality extrapolation active: store calibrated pillar factors
-                Array cycleValues = comPara->parameterValues(3);
-                comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
-            }
-            comData->calibrateSigma() = false;
+                        // cyclic seasonality extrapolation active: store calibrated pillar factors
+                        Array cycleValues = comPara->parameterValues(3);
+                        comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+                    }
+                    comData->calibrateSigma() = false;
                     comData->calibrateKappa() = false;
                     comData->calibrateSeasonality() = false;
                 } else {
@@ -417,7 +417,8 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
                     LOG("CamData, updating CommoditySchwartz2fAndersenParametrization:"
                         << " ccy=" << comData->currency() << " name=" << comData->name());
-                    QL_REQUIRE(comPara->numberOfParameters() == 5, "5 model parameters for COM 2-factor Andersen");
+                    QL_REQUIRE(comPara->numberOfParameters() == 5 || comPara->numberOfParameters() == 6,
+                               "5 or 6 model parameters for COM 2-factor Andersen");
                     // overwrite initial values with calibration results
                     comData->sigmaShortValue() = comPara->sigmaShort();
                     comData->sigmaLongValue() = comPara->sigmaLong();
@@ -427,6 +428,10 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                     values = comPara->seasonality2fAndersen();
                     comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
                     comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
+                    if (comPara->numberOfParameters() == 6) {
+                        Array cycleValues = comPara->parameterValues(5);
+                        comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+                    }
                     comData->calibrateSigmaShort() = false;
                     comData->calibrateSigmaLong() = false;
                     comData->calibrateRho() = false;
@@ -441,7 +446,6 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 }
             }
         }
-
 
         // CAM supports two types of CR model data with associated parametrizations (LGM and CIR++)
         // So we loop over these two types separately
