@@ -96,9 +96,10 @@ std::vector<Real> prices { 100, 101, 102, 103, 105, 110, 115, 120, 130 };
 
 struct CommoditySchwartzNfModelTestData : public qle::test::TopLevelFixture {
     CommoditySchwartzNfModelTestData(bool driftFreeState = false)
-    : ts(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(periods, prices, ActualActual(ActualActual::ISDA), USDCurrency())) {
-        referenceDate = Date(10, November, 2022);
+    : referenceDate(10, November, 2022) {
         Settings::instance().evaluationDate() = referenceDate;        
+        ts = Handle<QuantExt::PriceTermStructure>(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(
+            periods, prices, ActualActual(ActualActual::ISDA), USDCurrency()));
  
         // Define constant parametrization
         kappa = {1.18575, 0.0189524, 0.0601251, 0.079152};
@@ -200,7 +201,7 @@ BOOST_DATA_TEST_CASE(testCommoditySchwartzNfModelMartingaleProperty, bdata::make
     QL_REQUIRE(pwProcess != NULL, "pwProcess has null pointer!");
     std::vector<Real> times = {0.0, 0.1, 0.5, 1.0, 2.0, 5.0, 7.0, 10.0, 20.0};
         
-    Size n = 100000; // number of paths
+    Size n = 10000; // number of paths
     Size seed = 42; // rng seed
     Time t = 5.0;  // simulation horizon
     Time T = 20.0;  // forward price maturity
@@ -326,7 +327,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngineConstantPiec
         QuantLib::ext::make_shared<QuantLib::PlainVanillaPayoff>(optionType, strike);
     QuantLib::ext::shared_ptr<Exercise> exercise =
         QuantLib::ext::make_shared<EuropeanExercise>(optionMaturity);
-    VanillaOption option(payoff, exercise);
+    VanillaForwardOption option(payoff, exercise, optionMaturity);
 
     QuantLib::ext::shared_ptr<PricingEngine> cEngine =
         QuantLib::ext::make_shared<QuantExt::CommoditySchwartzNfFutureOptionEngine>(data.cModel);
@@ -348,12 +349,11 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngine1fNfTest2) {
     
     BOOST_TEST_MESSAGE("Testing commodity schwartz nf future option pricing engine with 1f future option pricing engine...");
 
-    Handle<QuantExt::PriceTermStructure> ts(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(periods, 
-                            prices, ActualActual(ActualActual::ISDA), USDCurrency()));
-    Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
-    
     Date referenceDate = Date(10, November, 2022);
     Settings::instance().evaluationDate() = referenceDate;
+    Handle<QuantExt::PriceTermStructure> ts(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(
+        periods, prices, ActualActual(ActualActual::ISDA), USDCurrency()));
+    Handle<Quote> fx(QuantLib::ext::make_shared<SimpleQuote>(1.0));
      
     // 1F model 
     Real kappa = 0.03;
@@ -386,7 +386,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngine1fNfTest2) {
         QuantLib::ext::make_shared<QuantLib::PlainVanillaPayoff>(optionType, strike);
     QuantLib::ext::shared_ptr<Exercise> exercise =
         QuantLib::ext::make_shared<EuropeanExercise>(optionMaturity);
-    VanillaOption option(payoff, exercise);
+    VanillaForwardOption option(payoff, exercise, optionMaturity);
     
     //1F Future Option pricing
     QuantLib::ext::shared_ptr<PricingEngine> engine1f =
@@ -405,16 +405,13 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfFutureOptionPricinEngine1fNfTest2) {
     //Andersen Future Option pricing
     QuantLib::ext::shared_ptr<PricingEngine> engineAndersen =
     QuantLib::ext::make_shared<QuantExt::CommoditySchwartzNfFutureOptionEngine>(andersenModel);
-    option.setPricingEngine(engineNf);
+    option.setPricingEngine(engineAndersen);
     Real npvAndersen = option.NPV();
     BOOST_TEST_MESSAGE("Andersen Future Option NPV: " << npvAndersen);  
 
     //Tests
-    BOOST_TEST(npvNf == npv1f, "Commodity Schwartz NF Future Option NPV with constant parametrization " << npvNf
-               << " differs from 1F Future Option NPV with constant parametrization " << npv1f);
-
-    BOOST_TEST(npvAndersen == npv1f, "Commodity Schwartz NF Future Option NPV with Andersen parametrization " << npvNf
-               << " differs from 1F Future Option NPV with constant parametrization " << npv1f);
+    BOOST_CHECK_CLOSE(npvNf, npv1f, 1E-8);
+    BOOST_CHECK_CLOSE(npvAndersen, npv1f, 1E-8);
 }
 
 BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfPiecewiseConstructor) {

@@ -115,9 +115,6 @@ QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seaso
 }
 
 QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality(const QuantLib::Time t) const {
-    std::cout << "seasonality: t = " << t << std::endl;
-    std::cout << "seasonality: timeIndex(t) = " << timeIndex(t) << std::endl;
-    std::cout << "seasonality: seasonality_ind(timeIndex(t)) = " << seasonality_ind(timeIndex(t)) << std::endl;
     return seasonality_ind(timeIndex(t));
 }
 
