@@ -298,21 +298,6 @@ void TodaysMarket::buildNode(const std::string& configuration, ReducedNode& redu
             ycspecs.push_back(ycspec);
         }
 
-        // Some lazy-build paths reach YieldPlusDefault curves before the dependency graph has
-        // materialized the referenced default curves. Ensure they are required here so the
-        // YieldCurve constructor sees a complete requiredDefaultCurves_ set.
-        for (auto const& ycspec : ycspecs) {
-            auto requiredIds = curveConfigs_->requiredCurveIds(ycspec->baseType(), ycspec->curveConfigID());
-            auto defaultIds = requiredIds.find(CurveSpec::CurveType::Default);
-            if (defaultIds == requiredIds.end())
-                continue;
-            for (auto const& defaultCurveId : defaultIds->second) {
-                if (requiredDefaultCurves_.find(defaultCurveId) == requiredDefaultCurves_.end()) {
-                    require(MarketObject::DefaultCurve, defaultCurveId, configuration, true);
-                }
-            }
-        }
-
         QuantLib::ext::shared_ptr<YieldCurve> yieldCurve;
         if (std::any_of(ycspecs.begin(), ycspecs.end(), [this](const auto& s) {
                 return requiredYieldCurves_.find(s->name()) == requiredYieldCurves_.end();
