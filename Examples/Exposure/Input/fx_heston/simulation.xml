@@ -61,8 +61,14 @@
         <CalibrationMoneyness>-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0 ,4.0</CalibrationMoneyness>
         <CalibrationGrid>5Y</CalibrationGrid>
         <CalibrationMethod>ConstantBestFit</CalibrationMethod>
-        <InitialValues>0.04,1.0,0.5,-0.5,0.04</InitialValues>
-        <FixedValues>false,false,false,false,false</FixedValues>
+
+        <!-- calibration with constant heston parameters: -->
+        <!-- <InitialValues>0.04,1.0,0.5,-0.5,0.04</InitialValues> -->
+        <!-- <FixedValues>false,false,false,false,false</FixedValues> -->
+
+        <!-- pre-calibrated values using 8192 mc paths -->
+        <InitialValues>0.00708334, 4.67247, 0.374745, 0.109455, 0.0900346</InitialValues>
+        <FixedValues>true,true,true,true,true</FixedValues>
       </Heston>
 
     </ForeignExchangeModels>
