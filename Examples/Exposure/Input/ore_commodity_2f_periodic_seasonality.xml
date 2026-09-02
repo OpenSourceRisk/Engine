@@ -3,7 +3,7 @@
   <Setup>
     <Parameter name="asofDate">2025-03-03</Parameter>
     <Parameter name="inputPath">Input/commodity</Parameter>
-    <Parameter name="outputPath">Output/commodity/2F_continuation</Parameter>
+    <Parameter name="outputPath">Output/commodity/2F_periodic_seasonality</Parameter>
     <Parameter name="logFile">log2f.txt</Parameter>
     <Parameter name="logMask">255</Parameter>
     <Parameter name="marketDataFile">marketdata.csv</Parameter>
@@ -43,7 +43,7 @@
     </Analytic>
     <Analytic type="sensitivity">
       <Parameter name="active">N</Parameter>
-      <Parameter name="marketConfigFile">simulation2f_continuation.xml</Parameter>
+      <Parameter name="marketConfigFile">simulation2f_periodic_seasonality.xml</Parameter>
       <Parameter name="sensitivityConfigFile">sensitivity.xml</Parameter>
       <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
       <Parameter name="scenarioOutputFile">scenario.csv</Parameter>
@@ -53,7 +53,7 @@
     </Analytic>
     <Analytic type="simulation">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="simulationConfigFile">simulation2f_continuation.xml</Parameter>
+      <Parameter name="simulationConfigFile">simulation2f_periodic_seasonality.xml</Parameter>
       <Parameter name="pricingEnginesFile">pricingengine.xml</Parameter>
       <Parameter name="baseCurrency">USD</Parameter>
       <Parameter name="scenariodump">scenariodump2f.csv</Parameter>
@@ -62,7 +62,7 @@
     </Analytic>
     <Analytic type="calibration">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="configFile">simulation2f_continuation.xml</Parameter>
+      <Parameter name="configFile">simulation2f_periodic_seasonality.xml</Parameter>
       <Parameter name="outputFile">calibration.csv</Parameter>
     </Analytic>
     <Analytic type="xva">
