@@ -65,21 +65,11 @@ CommoditySchwartz2fAndersenParametrization::CommoditySchwartz2fAndersenParametri
     }
 }
 
-QuantLib::Size CommoditySchwartz2fAndersenParametrization::seasonalityIndex(const QuantLib::Size i,
-                                                                               const QuantLib::Size timeIndex) const {
-    return timeIndex == 0 ? timeIndex : timeIndex - 1;
-}
-
-double CommoditySchwartz2fAndersenParametrization::seasonalityComp(const QuantLib::Size i,
-                                                                     const QuantLib::Size timeIndex) const {
-    return std::exp(season_->params()[seasonalityIndex(0, timeIndex)]);
-}
-
-double CommoditySchwartz2fAndersenParametrization::periodicSeasonalityComp(const QuantLib::Size i,
-                                                                              const QuantLib::Time t) const {
-    return extrapolateSeasonality_
-               ? std::exp(periodicSeasonality_->params()[seasonalityIndex(0, periodicSeasonalityTimeIndex(t))])
-               : 1.0;
+double CommoditySchwartz2fAndersenParametrization::seasonalityComp(const QuantLib::Size i, const QuantLib::Size k,
+                                                                   const QuantLib::Size l) const {
+    double a = season_->params()[seasonalityIndex(0, k)];
+    double s = extrapolateSeasonality_ ? periodicSeasonality_->params()[seasonalityIndex(0, l)] : 0.0;
+    return std::exp(a + s);
 }
 
 double CommoditySchwartz2fAndersenParametrization::sigmaComp(const QuantLib::Size i, const QuantLib::Size j) const {

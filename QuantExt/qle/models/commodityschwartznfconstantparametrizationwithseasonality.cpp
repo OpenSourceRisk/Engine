@@ -84,59 +84,58 @@ CommoditySchwartzNfConstantParametrizationWithSeasonality::CommoditySchwartzNfCo
 QuantLib::Size
 CommoditySchwartzNfConstantParametrizationWithSeasonality::periodicSeasonalityTimeIndex(QuantLib::Time t) const {
     double tau = std::fmod(t, periodLength_);
-    Time effective = tau <= periodicSeasonalityTimes_.back() ? tau : 0.0;
-    return std::min<Size>(
-        std::distance(
-            periodicSeasonalityTimes_.begin(),
-            std::upper_bound(periodicSeasonalityTimes_.begin(), periodicSeasonalityTimes_.end(), effective)),
-        periodicSeasonalityTimes_.size() - 1);
+    if (tau > periodicSeasonalityTimes_.back())
+        return 0;
+    return std::distance(periodicSeasonalityTimes_.begin(),
+                         std::lower_bound(periodicSeasonalityTimes_.begin(), periodicSeasonalityTimes_.end(), tau));
 }
 
 QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::periodicSeasonalityIndex(
     const QuantLib::Size i, const QuantLib::Size timeIndex) const {
-    return periodicSeasonalityTimes_.size() * i + timeIndex;
+    return periodicSeasonalityTimes_.size() * i + std::min(timeIndex, periodicSeasonalityTimes_.size() - 1);
 }
 
 QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonalityIndex(
     const QuantLib::Size i, const QuantLib::Size timeIndex) const {
-    return times_.size() * i + timeIndex;
+    return times_.size() * i + std::min(timeIndex, times_.size() - 1);
 }
 
 QuantLib::Size CommoditySchwartzNfConstantParametrizationWithSeasonality::timeIndex(const QuantLib::Time t) const {
-    return std::min<Size>(std::distance(times_.begin(), std::upper_bound(times_.begin(), times_.end(), t)),
+    return std::min<Size>(std::distance(times_.begin(), std::lower_bound(times_.begin(), times_.end(), t)),
                           times_.size() - 1);
 }
 
-QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality_ind(const QuantLib::Size k) const {
+QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality_ind(const QuantLib::Time t) const {
     Array res(this->n_);
+    Size k = timeIndex(t);
+    Size l = extrapolateSeasonality_ ? periodicSeasonalityTimeIndex(t) : 0;
     for (Size i = 0; i < this->n_; ++i)
-        res[i] = seasonalityComp(i, k);
+        res[i] = seasonalityComp(i, k, l);
     return res;
 }
 
 QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonality(const QuantLib::Time t) const {
-    return seasonality_ind(timeIndex(t));
+    return seasonality_ind(t);
 }
 
-double CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonalityComp(
-    const QuantLib::Size i, const QuantLib::Size timeIndex) const {
-    return std::exp(seasonality_->params()[seasonalityIndex(i, timeIndex)]);
-}
-
-double CommoditySchwartzNfConstantParametrizationWithSeasonality::periodicSeasonalityComp(
-    const QuantLib::Size i, const QuantLib::Time t) const {
-    return extrapolateSeasonality_
-               ? std::exp(periodicSeasonality_->params()[periodicSeasonalityIndex(i, periodicSeasonalityTimeIndex(t))])
-               : 1.0;
+double CommoditySchwartzNfConstantParametrizationWithSeasonality::seasonalityComp(const QuantLib::Size i,
+                                                                                  const QuantLib::Size k,
+                                                                                  const QuantLib::Size l) const {
+    double a = seasonality_->params()[seasonalityIndex(i, k)];
+    double s = extrapolateSeasonality_
+                   ? periodicSeasonality_->params()[periodicSeasonalityIndex(i, l)]
+                   : 0.0;
+    return std::exp(a + s);
 }
 
 QuantLib::Array CommoditySchwartzNfConstantParametrizationWithSeasonality::M(const QuantLib::Time t,
                                                                                const QuantLib::Time T) const {
     QL_REQUIRE(t <= T, "CommoditySchwartzNfConstantParametrization::m(" << t << "," << T << ") invalid, expected t < T");
     QuantLib::Array g(this->n_, 1.0);
-    Size timeIdx = timeIndex(T);
+    Size k = timeIndex(T);
+    Size l = extrapolateSeasonality_ ? periodicSeasonalityTimeIndex(T) : 0;
     for (Size i = 0; i < this->n_; ++i)
-        g[i] = std::exp(-this->kappaComp(i) * (T - t)) * seasonalityComp(i, timeIdx) * periodicSeasonalityComp(i, T);
+        g[i] = std::exp(-this->kappaComp(i) * (T - t)) * seasonalityComp(i, k, l);
     return g;
 }
 

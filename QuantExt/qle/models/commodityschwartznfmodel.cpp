@@ -42,12 +42,14 @@ CommoditySchwartzNfModel::CommoditySchwartzNfModel(const QuantLib::ext::shared_p
         arguments_[1] = parametrization_->parameter(1);
         arguments_[2] = parametrization_->parameter(2);
     } else if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization)){
-        arguments_.resize(5);
+        arguments_.resize(parametrization_->numberOfParameters());
         arguments_[0] = parametrization_->parameter(0);
         arguments_[1] = parametrization_->parameter(1);
         arguments_[2] = parametrization_->parameter(2);
         arguments_[3] = parametrization_->parameter(3);
         arguments_[4] = parametrization_->parameter(4);
+        if (parametrization_->numberOfParameters() == 6)
+            arguments_[5] = parametrization_->parameter(5);
     } else
         QL_FAIL("Parametrization for CommoditySchwartzNfModel is not supported");
 
@@ -73,54 +75,5 @@ QuantLib::Real CommoditySchwartzNfModel::forwardPrice(const QuantLib::Time t, co
 }
 
 void CommoditySchwartzNfModel::generateArguments() { parametrization_->update(); }
-
-void CommoditySchwartzNfModel::calibrateAndersenSeasonalityIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
-                                                            OptimizationMethod& method,
-                                                            const EndCriteria& endCriteria, 
-                                                            const Constraint& constraint, 
-                                                            const std::vector<Real>& weights) {
-    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
-    QL_REQUIRE(params, "calibrateAndersenSeasonalityIterative supports only CommoditySchwartz2fAndersenParametrization");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
-        calibrate(h, method, endCriteria, constraint, weights, MoveSeasonalityParameter(i));
-    }
-    update();
-}
-
-std::vector<bool> CommoditySchwartzNfModel::MoveSeasonalityParameter(const Size i) {
-    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
-    QL_REQUIRE(params, "MoveSeasonalityParameter only works for CommoditySchwartz2fAndersenParametrization");
-    QL_REQUIRE(i < parametrization_->parameter(4)->size(),
-                "seasonality index (" << i << ") out of range 0..." << parametrization_->parameter(4)->size() - 1);
-    Size numberOfParams = parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() + parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() + parametrization_->parameter(4)->size();
-    std::vector<bool> res(numberOfParams, true);
-    res[numberOfParams -  parametrization_->parameter(4)->size() + i] = false;
-    return res;
-}
-
-void CommoditySchwartzNfModel::calibrateAndersenGlobal(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
-                            OptimizationMethod& method,
-                            const EndCriteria& endCriteria,
-                            const std::map<Size, bool>& toCalibrate, 
-                            const Constraint& constraint,
-                            const std::vector<Real>& weights){                             
-    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
-    QL_REQUIRE(params, "calibrateAndersenGlobal only works for CommoditySchwartz2fAndersenParametrization"); 
-    
-    Size numberOfParams = parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() + parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() + parametrization_->parameter(4)->size();
-    std::vector<bool> fixedParams(numberOfParams, true);
-    // Update fixedParams with parameters that need to be calibrated.
-    for (const auto& kv : toCalibrate) {
-        if (kv.second) {
-            for (Size i = 0; i < parametrization_->parameter(kv.first)->size(); i++){
-                fixedParams[parametrization_->parameter(kv.first)->size() * kv.first + i] = false;
-            }
-        }
-    }
-    // Perform the calibration
-    calibrate(helpers, method, endCriteria, constraint, weights, fixedParams);
-    update();
-}
 
 } // namespace QuantExt

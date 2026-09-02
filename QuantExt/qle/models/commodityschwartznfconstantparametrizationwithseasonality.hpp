@@ -59,13 +59,12 @@ protected:
                                                const Handle<QuantExt::PriceTermStructure>& priceCurve,
                                                const Handle<Quote>& fxSpotToday,
                                                bool driftFreeState = false);
-    QuantLib::Size timeIndex(const QuantLib::Time t) const;
-    virtual QuantLib::Array seasonality_ind(const QuantLib::Size timeIndex) const;
-    virtual QuantLib::Size seasonalityIndex(const QuantLib::Size i, const QuantLib::Size timeIndex) const;
-    virtual double seasonalityComp(const QuantLib::Size i, const QuantLib::Size timeIndex) const;
-    virtual double periodicSeasonalityComp(const QuantLib::Size i, const QuantLib::Time t) const;
+    virtual QuantLib::Size timeIndex(const QuantLib::Time t) const;
+    virtual QuantLib::Array seasonality_ind(const QuantLib::Time t) const;
+    virtual QuantLib::Size seasonalityIndex(const QuantLib::Size i, const QuantLib::Size k) const;
+    virtual double seasonalityComp(const QuantLib::Size i, const QuantLib::Size k, const QuantLib::Size l   ) const;
     //! Reduce t into [0, periodLength) by modulo.
-    QuantLib::Size periodicSeasonalityTimeIndex(QuantLib::Time t) const;
+    virtual QuantLib::Size periodicSeasonalityTimeIndex(QuantLib::Time t) const;
     virtual QuantLib::Size periodicSeasonalityIndex(const QuantLib::Size i, const QuantLib::Size timeIndex) const;
 
     QuantLib::Array times_; 

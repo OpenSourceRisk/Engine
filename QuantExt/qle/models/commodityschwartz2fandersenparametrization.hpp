@@ -67,9 +67,7 @@ public:
 private:
     double sigmaComp(const QuantLib::Size i, const QuantLib::Size j) const override;
     double kappaComp(const QuantLib::Size i) const override;
-    double seasonalityComp(const QuantLib::Size i, const QuantLib::Size timeIndex) const override;
-    double periodicSeasonalityComp(const QuantLib::Size i, const QuantLib::Time t) const override;
-    QuantLib::Size seasonalityIndex(const QuantLib::Size i, const QuantLib::Size timeIndex) const override;
+    double seasonalityComp(const QuantLib::Size i, const QuantLib::Size k, QuantLib::Size l) const override;
     
     Real direct(const Size i, const Real x) const override;
     Real inverse(const Size i, const Real y) const override;

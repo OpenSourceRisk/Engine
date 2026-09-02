@@ -286,7 +286,7 @@ void CommoditySchwartz2fAndersenModelBuilder::buildOptionBasket() const {
                 expiryDate, futureExpiryDate, strikeValue, curve_, volQuote, data_->calibrationErrorType());
             optionBasket_.push_back(helper);
             helper->performCalculations();
-            expiryTimes.push_back(curve_->timeFromReference(helper->option()->exercise()->date(0)));
+            expiryTimes.push_back(curve_->timeFromReference(futureExpiryDate));
             DLOG("Added FutureOptionHelper " << data_->name() << " " << QuantLib::io::iso_date(expiryDate) << " "
                                              << volQuote->value());
             if (refCalDate != referenceCalibrationDates.end())

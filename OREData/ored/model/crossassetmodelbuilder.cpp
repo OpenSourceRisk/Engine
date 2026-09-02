@@ -1097,6 +1097,11 @@ void CrossAssetModelBuilder::buildModel() const {
                         resetModelParams(CrossAssetModel::AssetType::COM, 1, i, Null<Size>());
                         resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
                         resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
+                        /*
+                        resetModelParams(CrossAssetModel::AssetType::COM, 4, i, Null<Size>());
+                        if (com2fAndersenData->periodicExtrapolation())
+                            resetModelParams(CrossAssetModel::AssetType::COM, 5, i, Null<Size>());
+                        */
                         // calibrate the model.
                         model_->calibrateAndersenGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_, toCalibrate);
                     } else {
@@ -1116,6 +1121,7 @@ void CrossAssetModelBuilder::buildModel() const {
                             CrossAssetModel::AssetType::COM, i, periodicSeasonalityHelpers,
                             *optimizationMethod_, endCriteria_);
                     }
+                    
                     model_->calibrateAndersenSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                     *optimizationMethod_, endCriteria_);
                 }
