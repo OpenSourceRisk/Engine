@@ -10,4 +10,5 @@ print("+------------------------------------------------------------------------
 print("| Exposures: FX Forward with Heston                                                                   |")
 print("+-----------------------------------------------------------------------------------------------------+")
 
-oreex.run("Input/ore_fx_localvol_heston.xml")
+oreex.run("Input/ore_fx_heston.xml")
+oreex.run("Input/ore_fx_heston_npv.xml")
