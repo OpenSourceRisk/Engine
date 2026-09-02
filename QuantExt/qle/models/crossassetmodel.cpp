@@ -1267,9 +1267,4 @@ std::vector<bool> CrossAssetModel::MoveParameter(const AssetType t, const Size p
     return res;
 }
 
-void CrossAssetModel::refreshParametrizations() {
-    arguments_.clear();
-    initializeArguments();
-}
-
 } // namespace QuantExt

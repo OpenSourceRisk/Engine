@@ -90,13 +90,12 @@ namespace ore {
 namespace data {
 
 CrossAssetModelBuilder::CrossAssetModelBuilder(
-    const QuantLib::ObservableValue<QuantLib::ext::shared_ptr<Market>>& market,
-    const QuantLib::ext::shared_ptr<CrossAssetModelData>& config, const std::string& configurationLgmCalibration,
-    const std::string& configurationFxCalibration, const std::string& configurationEqCalibration,
-    const std::string& configurationInfCalibration, const std::string& configurationCrCalibration,
-    const std::string& configurationFinalModel, const bool dontCalibrate, const bool continueOnError,
-    const std::string& referenceCalibrationGrid, const std::string& id, const bool allowChangingFallbacksUnderScenarios,
-    const bool allowModelFallbacks)
+    const QuantLib::ext::shared_ptr<Market>& market, const QuantLib::ext::shared_ptr<CrossAssetModelData>& config,
+    const std::string& configurationLgmCalibration, const std::string& configurationFxCalibration,
+    const std::string& configurationEqCalibration, const std::string& configurationInfCalibration,
+    const std::string& configurationCrCalibration, const std::string& configurationFinalModel, const bool dontCalibrate,
+    const bool continueOnError, const std::string& referenceCalibrationGrid, const std::string& id,
+    const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks)
     : market_(market), config_(config), configurationLgmCalibration_(configurationLgmCalibration),
       configurationFxCalibration_(configurationFxCalibration), configurationEqCalibration_(configurationEqCalibration),
       configurationInfCalibration_(configurationInfCalibration),
@@ -117,11 +116,6 @@ CrossAssetModelBuilder::CrossAssetModelBuilder(
             registerWith(ikv.second);
         }
     }
-
-    // register with market handle (will be notified when handle is relinked)
-    marketHandleObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    marketHandleObserver_->addObservable(market_);
-    registerWith(marketHandleObserver_);
 
     // register market observer with correlations
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
@@ -174,17 +168,25 @@ void CrossAssetModelBuilder::newCalcWithoutRecalibration() const {
 bool CrossAssetModelBuilder::requiresRecalibration() const {
     for (auto okv : subBuilders_)
         for (auto ikv : okv.second)
-            if (ikv.second->requiresRecalibration())
+            if (ikv.second->requiresRecalibration()) {
+                DLOG("CrossAssetModelBuilder::requiresRecalbration(): builder for asset type "
+                     << okv.first << ", #" << ikv.first << " requires recalibration.");
                 return true;
-    return marketHandleObserver_->hasUpdated(false) || marketObserver_->hasUpdated(false);
+            }
+    bool u = marketObserver_->hasUpdated(false);
+    if (u) {
+        DLOG("CrossAssetModelBuilder::requiresRecalbration(): marketObserver requires recalibration");
+        return true;
+    }
+    DLOG("CrossAssetModelBuilder::requiresRecalbration(): no recalibration required.");
+    return false;
 }
 
 void CrossAssetModelBuilder::performCalculations() const {
     // if any of the sub models requires a recalibration, we rebuilt the model
     // TODO we could do this more selectively
     if (!dontCalibrate_ && requiresRecalibration() && !suspendCalibration_) {
-        // reset market / market handle observer update flags
-        marketHandleObserver_->hasUpdated(true);
+        // reset market observer update flags
         marketObserver_->hasUpdated(true);
         buildModel();
     }
@@ -237,7 +239,7 @@ void CrossAssetModelBuilder::relinkIrDiscountCurves(const std::vector<QuantLib::
         auto p = irParametrizations[i];
         Handle<YieldTermStructure> yts;
         try {
-            yts = market_.value()->discountCurve(p->currency().code(), configuration);
+            yts = market_->discountCurve(p->currency().code(), configuration);
         } catch (const std::exception& e) {
             StructuredModelErrorMessage("Error while relinking '" + p->currency().code() + "' discount curve, context '" +
                 context + "'. Using a fallback, results depending on this object will be invalid.",
@@ -253,8 +255,8 @@ void CrossAssetModelBuilder::relinkIrDiscountCurves(const std::vector<QuantLib::
 void CrossAssetModelBuilder::buildModel() const {
 
     DLOG("Start building CrossAssetModel");
-    
-    QL_REQUIRE(market_.value() != NULL, "CrossAssetModelBuilder: no market given");
+
+    QL_REQUIRE(market_ != nullptr, "CrossAssetModelBuilder: no market given");
 
     DLOG("configurations: LgmCalibration "
          << configurationLgmCalibration_ << ", FxCalibration " << configurationFxCalibration_ << ", EqCalibration "
@@ -332,7 +334,7 @@ void CrossAssetModelBuilder::buildModel() const {
             DLOG("Got LGM Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<LgmBuilder>(
-                    market_.value(), ir, configurationLgmCalibration_, config_->bootstrapTolerance(), continueOnError_,
+                    market_, ir, configurationLgmCalibration_, config_->bootstrapTolerance(), continueOnError_,
                     referenceCalibrationGrid_, false, id_, BlackCalibrationHelper::RelativePriceError,
                     allowChangingFallbacksUnderScenarios_, allowModelFallbacks_, dontCalibrate_);
             }
@@ -356,7 +358,7 @@ void CrossAssetModelBuilder::buildModel() const {
             DLOG("Got QG Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<QGBuilder>(
-                    market_.value(), ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
+                    market_, ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
                     config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
                     BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
                     allowModelFallbacks_, dontCalibrate_);
@@ -381,7 +383,7 @@ void CrossAssetModelBuilder::buildModel() const {
             DLOG("Got HW Model.");
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<HwBuilder>(
-                    market_.value(), ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
+                    market_, ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
                     config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
                     BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
                     allowModelFallbacks_, dontCalibrate_);
@@ -430,7 +432,7 @@ void CrossAssetModelBuilder::buildModel() const {
         if (auto fx = QuantLib::ext::dynamic_pointer_cast<FxBsData>(config_->fxConfigs()[i])) {
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::FX][i] = QuantLib::ext::make_shared<FxBsBuilder>(
-                    market_.value(), fx, configurationFxCalibration_, referenceCalibrationGrid_, id_);
+                    market_, fx, configurationFxCalibration_, referenceCalibrationGrid_, id_);
             }
             auto builder =
                 QuantLib::ext::dynamic_pointer_cast<FxBsBuilder>(subBuilders_[CrossAssetModel::AssetType::FX][i]);
@@ -442,17 +444,17 @@ void CrossAssetModelBuilder::buildModel() const {
             processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 1);
         } else if(auto fx = QuantLib::ext::dynamic_pointer_cast<FxLvData>(config_->fxConfigs()[i])) {
             if (!buildersAreInitialized) {
-                auto fxVol = market_.value()->fxVol(pair, configurationFxCalibration_);
+                auto fxVol = market_->fxVol(pair, configurationFxCalibration_);
                 DateGrid calibrationGrid(fx->calibrationGrid(),
                                          fxVol->calendar().empty() ? NullCalendar() : fxVol->calendar());
                 auto tmp = calibrationGrid.dates();
                 std::set<QuantLib::Date> calibrationDates(tmp.begin(), tmp.end());
                 subBuilders_[CrossAssetModel::AssetType::FX][i] = QuantLib::ext::make_shared<LocalVolModelBuilder>(
-                    market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_),
+                    market_->discountCurve(domCcy.code(), configurationFxCalibration_),
                     QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
-                        market_.value()->fxSpot(pair, configurationFxCalibration_),
-                        market_.value()->discountCurve(ccy.code(), configurationFxCalibration_),
-                        market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_), fxVol),
+                        market_->fxSpot(pair, configurationFxCalibration_),
+                        market_->discountCurve(ccy.code(), configurationFxCalibration_),
+                        market_->discountCurve(domCcy.code(), configurationFxCalibration_), fxVol),
                     calibrationDates, std::set<QuantLib::Date>{}, 0, parseLocalVolType(fx->model()),
                     parseListOfValues<Real>(fx->calibrationMoneyness(), parseReal), std::string(), dontCalibrate_,
                     Handle<YieldTermStructure>(), true);
@@ -464,22 +466,23 @@ void CrossAssetModelBuilder::buildModel() const {
             fxGenericHestonModel.push_back({});
             fxOptionBaskets_[i].clear();
             fxParametrizations.push_back(QuantLib::ext::make_shared<FxLvParametrization>(
-                ccy, market_.value()->fxSpot(pair, configurationFxCalibration_), fxLocalVolHandle.back()));
+                ccy, market_->fxSpot(pair, configurationFxCalibration_), fxLocalVolHandle.back()));
             processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 1);
         } else if (auto fx = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(config_->fxConfigs()[i])) {
+
             if (!buildersAreInitialized) {
-                auto fxVol = market_.value()->fxVol(pair, configurationFxCalibration_);
+                auto fxVol = market_->fxVol(pair, configurationFxCalibration_);
                 DateGrid calibrationGrid(fx->calibrationGrid(),
                                          fxVol->calendar().empty() ? NullCalendar() : fxVol->calendar());
                 auto tmp = calibrationGrid.dates();
                 std::set<QuantLib::Date> calibrationDates(tmp.begin(), tmp.end());
                 subBuilders_[CrossAssetModel::AssetType::FX][i] = QuantLib::ext::make_shared<HestonModelBuilder>(
                     "FX-GENERIC-" + ccy.code() + "-" + domCcy.code(),
-                    market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_),
+                    market_->discountCurve(domCcy.code(), configurationFxCalibration_),
                     QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
-                        market_.value()->fxSpot(pair, configurationFxCalibration_),
-                        market_.value()->discountCurve(ccy.code(), configurationFxCalibration_),
-                        market_.value()->discountCurve(domCcy.code(), configurationFxCalibration_), fxVol),
+                        market_->fxSpot(pair, configurationFxCalibration_),
+                        market_->discountCurve(ccy.code(), configurationFxCalibration_),
+                        market_->discountCurve(domCcy.code(), configurationFxCalibration_), fxVol),
                     calibrationDates, std::set<QuantLib::Date>{}, 0, std::vector<Period>{},
                     parseListOfValues<Real>(fx->calibrationMoneyness(), parseReal), std::vector<Period>{},
                     parseListOfValues<Real>(fx->initialValues(), parseReal),
@@ -494,7 +497,7 @@ void CrossAssetModelBuilder::buildModel() const {
             fxGenericHestonModel.push_back({});
             fxOptionBaskets_[i].clear();
             fxParametrizations.push_back(QuantLib::ext::make_shared<FxHestonParametrization>(
-                ccy, market_.value()->fxSpot(pair, configurationFxCalibration_), fxGenericHestonModel.back()));
+                ccy, market_->fxSpot(pair, configurationFxCalibration_), fxGenericHestonModel.back()));
             processInfo[CrossAssetModel::AssetType::FX].emplace_back(pair, 2);
         }
     }
@@ -512,7 +515,7 @@ void CrossAssetModelBuilder::buildModel() const {
                    "Currency (" << eqCcy << ") for equity " << eqName << " not covered by CrossAssetModelData");
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::EQ][i] = QuantLib::ext::make_shared<EqBsBuilder>(
-                market_.value(), eq, domesticCcy, configurationEqCalibration_, referenceCalibrationGrid_, id_);
+                market_, eq, domesticCcy, configurationEqCalibration_, referenceCalibrationGrid_, id_);
         }
         QuantLib::ext::shared_ptr<EqBsBuilder> builder =
             QuantLib::ext::dynamic_pointer_cast<EqBsBuilder>(subBuilders_[CrossAssetModel::AssetType::EQ][i]);
@@ -534,7 +537,7 @@ void CrossAssetModelBuilder::buildModel() const {
         if (auto dkData = QuantLib::ext::dynamic_pointer_cast<InfDkData>(imData)) {
             if (!buildersAreInitialized) {
                 subBuilders_[CrossAssetModel::AssetType::INF][i] = QuantLib::ext::make_shared<InfDkBuilder>(
-                    market_.value(), dkData, configurationInfCalibration_, referenceCalibrationGrid_, dontCalibrate_);
+                    market_, dkData, configurationInfCalibration_, referenceCalibrationGrid_, dontCalibrate_);
             }
             QuantLib::ext::shared_ptr<InfDkBuilder> builder =
                 QuantLib::ext::dynamic_pointer_cast<InfDkBuilder>(subBuilders_[CrossAssetModel::AssetType::INF][i]);
@@ -564,7 +567,7 @@ void CrossAssetModelBuilder::buildModel() const {
                     jyData->setRealRateVolatility(rrVol);
                 }
                 subBuilders_[CrossAssetModel::AssetType::INF][i] = QuantLib::ext::make_shared<InfJyBuilder>(
-                    market_.value(), jyData, configurationInfCalibration_, referenceCalibrationGrid_, dontCalibrate_);
+                    market_, jyData, configurationInfCalibration_, referenceCalibrationGrid_, dontCalibrate_);
             }
             auto builder =
                 QuantLib::ext::dynamic_pointer_cast<InfJyBuilder>(subBuilders_[CrossAssetModel::AssetType::INF][i]);
@@ -587,7 +590,7 @@ void CrossAssetModelBuilder::buildModel() const {
         string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
-                QuantLib::ext::make_shared<CrLgmBuilder>(market_.value(), cr, configurationCrCalibration_);
+                QuantLib::ext::make_shared<CrLgmBuilder>(market_, cr, configurationCrCalibration_);
         }
         auto builder =
             QuantLib::ext::dynamic_pointer_cast<CrLgmBuilder>(subBuilders_[CrossAssetModel::AssetType::CR][i]);
@@ -605,7 +608,7 @@ void CrossAssetModelBuilder::buildModel() const {
         string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
-                QuantLib::ext::make_shared<CrCirBuilder>(market_.value(), cr, configurationCrCalibration_);
+                QuantLib::ext::make_shared<CrCirBuilder>(market_, cr, configurationCrCalibration_);
         }
         auto builder =
             QuantLib::ext::dynamic_pointer_cast<CrCirBuilder>(subBuilders_[CrossAssetModel::AssetType::CR][i]);
@@ -629,7 +632,7 @@ void CrossAssetModelBuilder::buildModel() const {
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::COM][i] =
                 QuantLib::ext::make_shared<CommoditySchwartzModelBuilder>(
-                    market_.value(), com, domesticCcy, configurationComCalibration_, referenceCalibrationGrid_);
+                    market_, com, domesticCcy, configurationComCalibration_, referenceCalibrationGrid_);
         }
         auto builder = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModelBuilder>(
             subBuilders_[CrossAssetModel::AssetType::COM][i]);
@@ -872,17 +875,29 @@ void CrossAssetModelBuilder::buildModel() const {
                 QL_FAIL("FxLv model: StochasticRatesCorrection '" << config->stochasticRatesCorrection()
                                                                   << "' not known, expected 'None', 'SimpleMc'");
             }
-        } else if (hestonBuilder) {
 
+        } else if (hestonBuilder) {
             auto corr = getProjectedCrossAssetModelCorrelations(*model_, {{CrossAssetModel::AssetType::IR, 0},
                                                                           {CrossAssetModel::AssetType::IR, i + 1},
                                                                           {CrossAssetModel::AssetType::FX, i}});
-
             hestonBuilder->setStochasticIrParameters(model_->irModel(0), model_->irModel(i + 1), corr);
-
             fxGenericHestonModel[i].linkTo(hestonBuilder->model()->genericHestonModels().front());
         }
     }
+
+    /*************************
+     * Rebuild cross asset model
+     */
+
+    /* Make sure, everything is up to date. For example, the arguments of an fx heston components will not be reflected
+       in the CrossAssetModel arguments at this point, because the FxHestonParametrization did not provide them
+       at construction time. Also, the FxHestonModel needs to be rebuilt to make sure the calibrated arguments are
+       set in this model component. */
+
+    model_.linkTo(QuantLib::ext::make_shared<QuantExt::CrossAssetModel>(
+        parametrizations, corrMatrix, config_->getSalvagingAlgorithm(), measure, config_->discretization(),
+        parseIntegrationPolicy(config_->integrationPolicy()), config_->piecewiseIntegration()));
+
 
     /*************************
      * Relink IR discount curves to curves used for EQ calibration
@@ -1136,7 +1151,7 @@ void CrossAssetModelBuilder::calibrateInflation(
     }
 
     Handle<ZeroInflationIndex> zInfIndex =
-        market_.value()->zeroInflationIndex(model_->infdk(modelIdx)->name(), configurationInfCalibration_);
+        market_->zeroInflationIndex(model_->infdk(modelIdx)->name(), configurationInfCalibration_);
     Real baseCPI = dontCalibrate_ ? 100. : zInfIndex->fixing(zInfIndex->zeroInflationTermStructure()->baseDate());
     auto engine = QuantLib::ext::make_shared<QuantExt::AnalyticDkCpiCapFloorEngine>(model_, modelIdx, baseCPI);
     for (Size j = 0; j < cb.size(); j++)
@@ -1210,7 +1225,7 @@ void CrossAssetModelBuilder::calibrateInflation(
     }
 
     Handle<ZeroInflationIndex> zInfIndex =
-        market_.value()->zeroInflationIndex(model_->infjy(modelIdx)->name(), configurationInfCalibration_);
+        market_->zeroInflationIndex(model_->infjy(modelIdx)->name(), configurationInfCalibration_);
 
     // We will need the 2 baskets of helpers
     auto rrBasket = jyBuilder->realRateBasket();

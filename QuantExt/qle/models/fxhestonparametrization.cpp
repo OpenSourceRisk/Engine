@@ -114,13 +114,15 @@ GenericHestonModel::operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>(
 }
 
 void GenericHestonModel::generateArguments() {
-    return std::visit(
-        overloaded{[](const ext::shared_ptr<HestonModel>& m) { m->update(); },
-                   [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) { m->update(); }},
-        model_);
+    return std::visit(overloaded{[](const ext::shared_ptr<HestonModel>& m) { m->update(); },
+                                 [](const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& m) { m->update(); }},
+                      model_);
 }
 
-void FxHestonParametrization::updateParametrization() const { heston_->update(); }
+void FxHestonParametrization::updateParametrization() const {
+    if (!heston_.empty())
+        heston_->update();
+}
 
 FxHestonParametrization::FxHestonParametrization(const Currency& foreignCurrency, const Handle<Quote>& fxSpotToday,
                                                  const Handle<GenericHestonModel>& heston)
@@ -147,12 +149,12 @@ Real FxHestonParametrization::theta(const Time t) const {
 
 Real FxHestonParametrization::kappa(const Time t) const {
     QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::kappa(): empty model handle");
-    return heston_->rho(t);
+    return heston_->kappa(t);
 }
 
 Real FxHestonParametrization::sigma(const Time t) const {
     QL_REQUIRE(!heston_.empty(), "FxHestonParametrization::sigma(): empty model handle");
-    return heston_->rho(t);
+    return heston_->sigma(t);
 }
 
 Real FxHestonParametrization::rho(const Time t) const {
@@ -160,14 +162,11 @@ Real FxHestonParametrization::rho(const Time t) const {
     return heston_->rho(t);
 }
 
-Size FxHestonParametrization::numberOfParameters() const {
-    return 5;
-}
+Size FxHestonParametrization::numberOfParameters() const { return 5; }
 
 const QuantLib::ext::shared_ptr<Parameter> FxHestonParametrization::parameter(const Size i) const {
     calculate();
-    QL_REQUIRE(i < arguments_.size(), "FxHestonParametrization::parameter(" << i << "): out of bounds, expected 0..."
-                                                                            << arguments_.size() - 1);
+    QL_REQUIRE(i < 5, "FxHestonParametrization::parameter(" << i << "): out of bounds, expected 0...4");
     if (arguments_.empty())
         return Parametrization::parameter(i);
     else

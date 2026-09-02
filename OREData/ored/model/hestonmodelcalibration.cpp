@@ -205,13 +205,13 @@ void HestonModelCalibration::logCalibration(AssetModelCalibrationResults& result
     results.clear();
     Size count = 0;
     DLOG("helperCount,expiry,moneyness,strike,error,marketValue,modelValue,diffValue,marketVol,modelVol");
-    for (Size j = 0; j < expiries_.size(); j++) {
+    for (Size j = 0; j < expiryDates_.size(); j++) {
         for (Size k = 0; k < moneyness_.size(); k++) {
             auto option = ext::dynamic_pointer_cast<BlackCalibrationHelper>(helpers_[count]);
             const Real err = option->calibrationError();
             results.rmse += err * err;
 	    AssetModelCalibrationResults::InstrumentResults result;
-            result.expiry = expiries_[j];
+            result.expiry = expiryDates_[j];
             result.moneyness = moneyness_[k];
             result.strike = strikes_[moneyness_.size() * j + k];
             result.marketValue = option->marketValue();
@@ -219,10 +219,10 @@ void HestonModelCalibration::logCalibration(AssetModelCalibrationResults& result
             result.marketVol = option->volatility()->value();
             result.modelVol =
                 option->impliedVolatility(result.modelValue, 1e-8, 1000, 1e-4, 3.0); // FIXME: expose parameters?
-            DLOG(++count << "/" << helpers_.size() << "," << result.expiry << "," << result.moneyness << ","
-                         << result.strike << "," << err << "," << result.marketValue << "," << result.modelValue << ","
-                         << result.modelValue - result.marketValue << "," << result.marketVol << "," << result.modelVol
-                         << "," << result.marketVol - result.modelVol);
+            DLOG(++count << "/" << helpers_.size() << "," << ore::data::to_string(result.expiry) << ","
+                         << result.moneyness << "," << result.strike << "," << err << "," << result.marketValue << ","
+                         << result.modelValue << "," << result.modelValue - result.marketValue << ","
+                         << result.marketVol << "," << result.modelVol << "," << result.marketVol - result.modelVol);
             results.data.push_back(result);
         }
     }
@@ -373,7 +373,8 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
         ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
     auto model = ext::make_shared<HestonModel>(hestonProcess);
     auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
-        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
 
     buildHelpers();
 
@@ -453,7 +454,8 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
         ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
     auto model = ext::make_shared<HestonModel>(hestonProcess);
     auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
-        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
     ext::shared_ptr<PricingEngine> pricingEngine;
     if(ir_r_ != nullptr) {
         // mc pricing, because we have stochastic (and generic) ir models
@@ -596,7 +598,8 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
         ext::make_shared<PiecewiseTimeDependentHestonModel>(yts, dts, s0, m->v0(), ptdTheta, ptdKappa,
                                                               ptdSigma, ptdRho, timeGrid);
     auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
-        Currency(), s0, Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(ptdModel))));
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(ptdModel))));
 
     std::set<Date> allExpiries;
     std::for_each(helpers_.begin(), helpers_.end(), [&allExpiries](auto& h) {

@@ -36,7 +36,7 @@ using namespace QuantLib;
 
 struct AssetModelCalibrationResults {
     struct InstrumentResults {
-        Period expiry;
+        Date expiry;
         Real moneyness;
         Real strike;
         Real marketValue;
