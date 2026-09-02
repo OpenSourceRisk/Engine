@@ -927,6 +927,19 @@ void CrossAssetModel::calibrateAndersenSeasonalityIterative(
     update();
 }
 
+void CrossAssetModel::calibrateAndersenPeriodicSeasonalityIterative(
+    const AssetType& assetType, const Size name,
+    const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+    const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
+               "Unsupported AssetType for SCHWARTZNF periodic seasonality calibration");
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> helper(1, helpers[i]);
+        calibrate(helper, method, endCriteria, constraint, weights, MoveParameter(assetType, 5, name, i));
+    }
+    update();
+}
+
 void CrossAssetModel::calibrateAndersenGlobal(
     const AssetType& assetType, const Size name, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
     OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,

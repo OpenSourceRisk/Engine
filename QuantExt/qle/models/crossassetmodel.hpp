@@ -409,6 +409,12 @@ public:
                                           const Constraint& constraint = Constraint(),
                                           const std::vector<Real>& weights = std::vector<Real>());
 
+    void calibrateAndersenPeriodicSeasonalityIterative(
+        const AssetType& assetType, const Size name,
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
+
     /*! calibrate com parameters globally to a set of com options */
     void calibrateAndersenGlobal(const AssetType& assetType, const Size name,
                             const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,

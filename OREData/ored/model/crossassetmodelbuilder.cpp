@@ -1068,6 +1068,17 @@ void CrossAssetModelBuilder::buildModel() const {
                             "CommoditySchwartzNfModel: Bootstrap calibration implemented only for time dependent seasonaltiy");
                     // reset to initial params to ensure identical calibration outcomes for identical baskets
                     resetModelParams(CrossAssetModel::AssetType::COM, 4, i, Null<Size>());
+                    if (com2fAndersenData->periodicExtrapolation()) {
+                        Size periodPillars = com2fAndersenData->periodPillars();
+                        QL_REQUIRE(comOptionBaskets_[i].size() >= periodPillars,
+                                   "CommoditySchwartzNfModel: insufficient calibration helpers for periodic seasonality");
+                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> periodicSeasonalityHelpers(
+                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + periodPillars);
+                        resetModelParams(CrossAssetModel::AssetType::COM, 5, i, Null<Size>());
+                        model_->calibrateAndersenPeriodicSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, periodicSeasonalityHelpers,
+                            *optimizationMethod_, endCriteria_);
+                    }
                     // calibrate the model.
                     model_->calibrateAndersenSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                     *optimizationMethod_, endCriteria_);
@@ -1094,6 +1105,17 @@ void CrossAssetModelBuilder::buildModel() const {
                     //2. Bootstrap
                     WLOG("CommoditySchwartzNfModel: Second, BOOTSTRAP calibration for name " << com2fAndersenData->name());
                     resetModelParams(CrossAssetModel::AssetType::COM, 4, i, Null<Size>());
+                    if (com2fAndersenData->periodicExtrapolation()) {
+                        Size periodPillars = com2fAndersenData->periodPillars();
+                        QL_REQUIRE(comOptionBaskets_[i].size() >= periodPillars,
+                                   "CommoditySchwartzNfModel: insufficient calibration helpers for periodic seasonality");
+                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> periodicSeasonalityHelpers(
+                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + periodPillars);
+                        resetModelParams(CrossAssetModel::AssetType::COM, 5, i, Null<Size>());
+                        model_->calibrateAndersenPeriodicSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, periodicSeasonalityHelpers,
+                            *optimizationMethod_, endCriteria_);
+                    }
                     model_->calibrateAndersenSeasonalityIterative(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
                                                                     *optimizationMethod_, endCriteria_);
                 }
