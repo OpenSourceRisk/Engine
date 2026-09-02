@@ -125,9 +125,9 @@ public:
 
     /*! add an override to the conventions */
     void setConventionsOverride(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride) {
-		boost::unique_lock<boost::shared_mutex> lock(mutex_);
-		conventionsOverride_ = conventionsOverride;
-	}
+        boost::unique_lock<boost::shared_mutex> lock(mutex_);
+        conventionsOverride_ = conventionsOverride;
+    }
 
     /*! Returns the convention if found and throws if not */
     QuantLib::ext::shared_ptr<Convention> get(const string& id) const;
@@ -166,6 +166,16 @@ public:
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     //@}
+
+    //! Get convention with ID `id` of specific type `T`.
+    template <class T>
+    QuantLib::ext::shared_ptr<T> get(const std::string& id) const {
+        auto conv = get(id);
+        QL_REQUIRE(conv, "No convention found with ID: " << id);
+        auto result = QuantLib::ext::dynamic_pointer_cast<T>(conv);
+        QL_REQUIRE(result, "Convention with ID '" << id << "' has type " << conv->type() << ", not the expected type");
+        return result;
+    }
 
 private:
     mutable map<string, QuantLib::ext::shared_ptr<Convention>> data_;

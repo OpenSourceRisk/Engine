@@ -554,7 +554,8 @@ ScenarioSimMarket::ScenarioSimMarket(const ext::shared_ptr<Market>& initMarket,
     const CurveConfigurations& curveConfigs, const TodaysMarketParameters& todaysMarketParams,
     const bool continueOnError, const bool useSpreadedTermStructures, const bool cacheSimData,
     const bool allowPartialScenarios, const ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-    const bool handlePseudoCurrencies, const ext::shared_ptr<Scenario>& offSetScenario)
+    const bool handlePseudoCurrencies, const ext::shared_ptr<Scenario>& offSetScenario,
+    const ext::shared_ptr<const ParMarket>& parMarket)
     : SimMarket(handlePseudoCurrencies), parameters_(parameters), filter_(ext::make_shared<ScenarioFilter>()),
       useSpreadedTermStructures_(useSpreadedTermStructures), cacheSimData_(cacheSimData),
       allowPartialScenarios_(allowPartialScenarios), iborFallbackConfig_(iborFallbackConfig),
@@ -567,7 +568,7 @@ ScenarioSimMarket::ScenarioSimMarket(const ext::shared_ptr<Market>& initMarket,
     validateParameters();
 
     // Create all of the market structures and populate the SSM quote containers.
-    BuildContext bc{ initMarket, configuration, curveConfigs, todaysMarketParams, continueOnError };
+    BuildContext bc{ initMarket, configuration, curveConfigs, todaysMarketParams, parMarket, continueOnError };
     createMarketStructures(bc);
 
     // If specified, modify curves following the curve algebra specs.
@@ -1454,11 +1455,26 @@ void ScenarioSimMarket::createYieldCurve(RiskFactorKey::KeyType rfKeyType, const
     DLOG("ScenarioSimMarket: start adding yield curve for " << name);
 
     auto yct = riskFactorYieldCurve(rfKeyType);
-    Handle<YieldTermStructure> initYts = yct == YieldCurveType::Discount ?
-        bc.initMarket->discountCurve(name, bc.configuration) : bc.initMarket->yieldCurve(yct, name, bc.configuration);
-    const vector<Period>& tenors = yct == YieldCurveType::EquityDividend ?
-        parameters_->equityDividendTenors(name) : parameters_->yieldCurveTenors(name);
-    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initYts, TARGET(), tenors);
+    Handle<YieldTermStructure> ych;
+
+    // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
+    if (bc.parMarket) {
+        if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
+            ych = createParYts(name, rfKeyType, simulate, simDataWritten, data->get());
+        }
+    }
+
+    // If we didn't have a par curve, ych will still be empty so we use the usual approach to populate it.
+    if (ych.empty()) {
+        Handle<YieldTermStructure> initYts = yct == YieldCurveType::Discount ?
+            bc.initMarket->discountCurve(name, bc.configuration) :
+            bc.initMarket->yieldCurve(yct, name, bc.configuration);
+        const vector<Period>& tenors = yct == YieldCurveType::EquityDividend ?
+            parameters_->equityDividendTenors(name) : parameters_->yieldCurveTenors(name);
+        ych = createYts(name, rfKeyType, simulate, simDataWritten, initYts, TARGET(), tenors);
+    }
+
+    // Add the SSM yield curve handle to the market container.
     yieldCurves_.try_emplace(std::tuple{ Market::defaultConfiguration, yct, name }, ych);
 
     DLOG("ScenarioSimMarket: finished adding yield curve for " << name);
@@ -1482,10 +1498,21 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
     QL_REQUIRE(!index.empty(), "ScenarioSimMarket: Ibor index handle for " << name << " is empty");
 
     // Create the new SSM yield term structure handle.
-    Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
-    const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
-    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts,
-        index->fixingCalendar(), tenors);
+    Handle<YieldTermStructure> ych;
+
+    // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
+    if (bc.parMarket) {
+        if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
+            ych = createParYts(name, rfKeyType, simulate, simDataWritten, data->get());
+        }
+    }
+
+    // If we didn't have a par curve, ych will still be empty so we use the usual approach to populate it.
+    if (ych.empty()) {
+        Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
+        const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
+        ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts, index->fixingCalendar(), tenors);
+    }
 
     // Get the original index if `index` is a fallback index.
     if (auto fallbackIndex = ext::dynamic_pointer_cast<FallbackOvernightIndex>(*index))
@@ -3499,6 +3526,40 @@ Handle<YieldTermStructure> ScenarioSimMarket::createYts(const string& name, Risk
         dc, ytsCal, parameters_->interpolation(), parameters_->extrapolation(), ycrd, initYts->allowsExtrapolation()));
 
     return ych;
+}
+
+Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, RiskFactorKey::KeyType rfKeyType,
+    bool simulate, bool& simDataWritten, const ParMarket::YieldCurveData& ycd) {
+
+    // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // Populate pillar times and par quotes.
+    vector<Time> ycSsmTimes;
+    ycSsmTimes.reserve(ycd.nodeInfo.size());
+    for (Size i = 0; i < ycd.nodeInfo.size(); ++i) {
+
+        const auto& nodeInfo = ycd.nodeInfo[i];
+
+        // Add the pillar time.
+        ycSsmTimes.push_back(nodeInfo.mainPillarTime);
+
+        // We know that a MarketDatum stores a SimpleQuote but we use dynamic pointer cast and check in case.
+        const Handle<Quote>& qh = nodeInfo.marketDatum->quote();
+        auto q = dynamic_pointer_cast<SimpleQuote>(*qh);
+        QL_REQUIRE(q, "ScenarioSimMarket: could not generate simple quote while adding par yield curve quote "
+            << nodeInfo.marketDatum->name() << " for (" << rfKeyType << ", " << name << ").");
+
+        RiskFactorKey riskFactorKey(rfKeyType, name, i);
+        simDataTmp.try_emplace(riskFactorKey, q);
+    }
+
+    // Write the simulation data for the yield curve to the global containers.
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { ycSsmTimes });
+    simDataWritten = true;
+
+    return ycd.ytsh;
 }
 
 ext::shared_ptr<SwaptionVolatilityStructure> ScenarioSimMarket::createNonSimYieldSwaptionVol(const string& name,

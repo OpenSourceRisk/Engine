@@ -19,6 +19,7 @@
 #include <orea/cube/jointnpvsensicube.hpp>
 #include <orea/cube/sensicube.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
+#include <orea/engine/parmarket.hpp>
 #include <orea/engine/sensitivityanalysis.hpp>
 #include <orea/engine/valuationcalculator.hpp>
 #include <orea/engine/valuationengine.hpp>
@@ -181,26 +182,28 @@ void SensitivityAnalysis::generateSensitivities() {
     if (useSingleThreadedEngine_) {
 
         // handle single threaded sensi analysis
-
         LOG("SensitivitiyAnalysis::generateSensitivities(): use single-threaded engine to generate sensi cube. Using "
-            "configuration '"
-            << marketConfiguration_ << "'");
+            "configuration '" << marketConfiguration_ << "'");
 
-        if (offsetScenario_ == nullptr) {
-            simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, simMarketData_, marketConfiguration_,
-                curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
-                todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
-                sensitivityData_->useSpreadedTermStructures(), continueOnError_, overrideTenors_, iborFallbackConfig_,
-                true);
-        } else {
-            simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, offsetSimMarketParams_ == nullptr ? simMarketData_ : offsetSimMarketParams_,
-                marketConfiguration_, curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
-                todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
-                sensitivityData_->useSpreadedTermStructures(), continueOnError_, overrideTenors_, iborFallbackConfig_,
-                true, offsetScenario_);
+        // If sensitivity was configured with direct par curves, attempt to populate a ParMarket.
+        ext::shared_ptr<ParMarket> parMarket;
+        if (sensitivityData_->directPar()) {
+            auto todaysMarket = ext::dynamic_pointer_cast<TodaysMarket>(market_);
+            if (todaysMarket) {
+                parMarket = ext::make_shared<ParMarket>(todaysMarket, parCurveConfigs_, *sensitivityData_);
+            } else {
+                WLOG("SensitivitiyAnalysis: the sensitivity configuration data has direct par data but it cannot be used "
+                    "because the base market is not of type TodaysMarket.");
+            }
         }
+
+        const auto& simMktParams = offsetScenario_ && offsetSimMarketParams_ ? offsetSimMarketParams_ : simMarketData_;
+        const auto& curveConfigs = curveConfigs_ ? *curveConfigs_ : CurveConfigurations();
+        const auto& todaysMarketParams = todaysMarketParams_ ? *todaysMarketParams_ : TodaysMarketParameters();
+
+        simMarket_ = ext::make_shared<ScenarioSimMarket>(market_, simMktParams, marketConfiguration_, curveConfigs,
+            todaysMarketParams, continueOnError_, sensitivityData_->useSpreadedTermStructures(), continueOnError_,
+            overrideTenors_, iborFallbackConfig_, true, offsetScenario_, parMarket);
 
         std::vector<QuantLib::ext::shared_ptr<SensitivityScenarioGenerator>> scenarioGenerators(sensiTemplateIds.size());
         for (Size i = 0; i < sensiTemplateIds.size(); ++i) {
@@ -251,31 +254,31 @@ void SensitivityAnalysis::generateSensitivities() {
                                                                       scenarioGenerator_->shiftSizes(),
                                                                       scenGen->shiftSizes(), scenGen->shiftSchemes()));
         }
+
     } else {
 
         // handle request to use multi-threaded engine
-
         LOG("SensitivitiyAnalysis::generateSensitivities(): use multi-threaded engine to generate sensi cube. Using "
-            "configuration '"
-            << marketConfiguration_ << "'");
+            "configuration '" << marketConfiguration_ << "'");
 
-        market_ = QuantLib::ext::make_shared<ore::data::TodaysMarket>(
+        auto todaysMarket = QuantLib::ext::make_shared<ore::data::TodaysMarket>(
             asof_, todaysMarketParams_, loader_, curveConfigs_, true, true, false, referenceData_, false,
             iborFallbackConfig_, false, true, useAtParCouponsCurves_);
-        if (offsetScenario_ == nullptr) {
-            simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, simMarketData_, marketConfiguration_,
-                curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
-                todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
-                sensitivityData_->useSpreadedTermStructures(), false, false, iborFallbackConfig_);
-        } else {
-            simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-                market_, offsetSimMarketParams_ == nullptr ? simMarketData_ : offsetSimMarketParams_,
-                marketConfiguration_, curveConfigs_ ? *curveConfigs_ : ore::data::CurveConfigurations(),
-                todaysMarketParams_ ? *todaysMarketParams_ : ore::data::TodaysMarketParameters(), continueOnError_,
-                sensitivityData_->useSpreadedTermStructures(), false, false, iborFallbackConfig_, true,
-                offsetScenario_);
+        market_ = todaysMarket;
+
+        // If sensitivity was configured with direct par curves, attempt to populate a ParMarket.
+        ext::shared_ptr<ParMarket> parMarket;
+        if (sensitivityData_->directPar()) {
+            parMarket = ext::make_shared<ParMarket>(todaysMarket, parCurveConfigs_, *sensitivityData_);
         }
+
+        const auto& simMktParams = offsetScenario_ && offsetSimMarketParams_ ? offsetSimMarketParams_ : simMarketData_;
+        const auto& curveConfigs = curveConfigs_ ? *curveConfigs_ : CurveConfigurations();
+        const auto& todaysMarketParams = todaysMarketParams_ ? *todaysMarketParams_ : TodaysMarketParameters();
+
+        simMarket_ = ext::make_shared<ScenarioSimMarket>(market_, simMktParams, marketConfiguration_, curveConfigs,
+            todaysMarketParams, continueOnError_, sensitivityData_->useSpreadedTermStructures(), false,
+            false, iborFallbackConfig_, true, offsetScenario_, parMarket);
 
         std::vector<QuantLib::ext::shared_ptr<SensitivityScenarioGenerator>> scenarioGenerators(sensiTemplateIds.size());
         for (Size i = 0; i < sensiTemplateIds.size(); ++i) {
