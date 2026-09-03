@@ -107,6 +107,11 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
 
     DecRef decRefResult(result);
 
+    if (PyErr_Occurred()) {
+        std::cerr << "PythonFunctions::conditionalExpectation(): an error occured." << std::endl;
+        PyErr_Print();
+    }
+
     RandomVariable tmp;
 
     if (result != nullptr && PyList_Check(result)) {
@@ -117,11 +122,6 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
         }
     } else {
         QL_FAIL("PythonFunctions::conditionalExpectation(): no result returned.");
-    }
-
-    if (PyErr_Occurred()) {
-        std::cerr << "PythonFunctions::conditionalExpectation(): an error occured." << std::endl;
-        PyErr_Print();
     }
 
     return tmp;
@@ -150,17 +150,17 @@ void PythonFunctions::setScriptedTradeData(const std::string& id,
 
     PyObject* result = PyObject_CallObject(pSetScriptedTradeData_, pArgs);
 
+    if (PyErr_Occurred()) {
+        std::cerr << "PythonFunctions::setScriptedTradeData(): an error occured." << std::endl;
+        PyErr_Print();
+    }
+
     DecRef decRefResult(result);
 
     if (result != nullptr && PyLong_Check(result)) {
         QL_REQUIRE(PyLong_AsLong(result) == 0, "PythonFunctions::setScriptedTradeData(" << id << "): return code " << PyLong_AsLong(result));
     } else {
         QL_FAIL("PythonFunctions::conditionalExpectation(): no result returned.");
-    }
-
-    if (PyErr_Occurred()) {
-        std::cerr << "PythonFunctions::setScriptedTradeData(): an error occured." << std::endl;
-        PyErr_Print();
     }
 
     return;
