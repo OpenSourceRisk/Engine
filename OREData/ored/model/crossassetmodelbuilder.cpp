@@ -672,7 +672,9 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < crStateParametrizations.size(); i++)
         parametrizations.push_back(crStateParametrizations[i]);
 
-    QL_REQUIRE(fxParametrizations.size() == irParametrizations.size() - 1, "mismatch in IR/FX parametrization sizes");
+    QL_REQUIRE(fxParametrizations.size() == irParametrizations.size() - 1,
+               "mismatch in IR (" << irParametrizations.size() << ") / FX (" << fxParametrizations.size()
+                                  << ") parametrization sizes");
 
     /******************************
      * Build the correlation matrix
