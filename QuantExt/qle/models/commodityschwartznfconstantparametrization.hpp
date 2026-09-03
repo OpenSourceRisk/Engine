@@ -123,11 +123,8 @@ inline QuantLib::Matrix CommoditySchwartzNfConstantParametrization::sigma_x(cons
 inline QuantLib::Matrix CommoditySchwartzNfConstantParametrization::g(const QuantLib::Time t) const {
     Matrix res(this->m_, this->n_);
     for (Size i = 0; i < this->m_; ++i)
-        for (Size j = 0; j < this->n_; ++j){
-            res(i, j) = sigmaComp(i, j);
-            if (i==j)
-                res(i, j) *= std::exp(kappaComp(i) *  t);
-        }
+        for (Size j = 0; j < this->n_; ++j)
+            res(i, j) = sigmaComp(i, j) * std::exp(kappaComp(j) * t);
     return res;
 }
 
