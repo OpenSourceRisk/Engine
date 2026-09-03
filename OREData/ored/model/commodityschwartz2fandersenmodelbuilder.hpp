@@ -31,6 +31,7 @@
 #include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <qle/models/marketobserver.hpp>
 #include <qle/models/modelbuilder.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 #include <qle/models/crossassetmodel.hpp>
 
