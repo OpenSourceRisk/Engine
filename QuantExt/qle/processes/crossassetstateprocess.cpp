@@ -573,7 +573,7 @@ void applyFxDriftAdjustment(Array& state, const Array& x0,
             model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
         Real driftAdj = dt * fxVol * m->parametrization()->alpha(t0) * corrTmp;
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
-        *s += driftAdj;
+        *s -= driftAdj;
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
         auto m = model->hw(i);
         Matrix corrTmp(m->m(), 1);
@@ -584,7 +584,7 @@ void applyFxDriftAdjustment(Array& state, const Array& x0,
         Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::QG) {
         auto m = model->QG(i);
@@ -596,7 +596,7 @@ void applyFxDriftAdjustment(Array& state, const Array& x0,
         Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else {
         QL_FAIL("applyFxDriftAdjustment(): ir model type not handled, expected LGM1F, HW or QG.");
