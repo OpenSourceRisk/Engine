@@ -67,7 +67,7 @@
         <!-- <FixedValues>false,false,false,false,false</FixedValues> -->
 
         <!-- pre-calibrated values using 8192 mc paths -->
-        <InitialValues>0.00708334, 4.67247, 0.374745, 0.109455, 0.0900346</InitialValues>
+        <InitialValues>0.00844053, 0.833782, 0.0950875, 0.0766552, 0.00878459</InitialValues>
         <FixedValues>true,true,true,true,true</FixedValues>
       </Heston>
 
