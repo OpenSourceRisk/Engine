@@ -139,7 +139,10 @@ void PythonFunctions::setScriptedTradeData(const std::string& id,
         for (auto const& v2 : v) {
             PyList_SetItem(list, counter++, PyUnicode_FromString(v2.c_str()));
         }
-        PyDict_SetItem(arg_dict, PyUnicode_FromString(k.c_str()), list);
+        PyObject* key = PyUnicode_FromString(k.c_str());
+        PyDict_SetItem(arg_dict, key, list);
+        DecRef decRefKey(key);
+        DecRef decRefVal(list);
     }
 
     PyObject* pArgs = PyTuple_New(2);
