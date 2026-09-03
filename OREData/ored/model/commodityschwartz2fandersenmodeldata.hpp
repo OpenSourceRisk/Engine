@@ -16,7 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file model/commodityschwartznfandersenmodeldata.hpp
+/*! \file model/commodityschwartz2fandersenmodeldata.hpp
     \brief COM (with 2F-Andersen parametrisation) component data for the cross asset model
     \ingroup models
 */
