@@ -1746,6 +1746,18 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
                 } else
                     ++it;
             }
+
+            for (const auto& [pillarDate, positions] : instrumentsByPillar) {
+                applyDuplicatePillarPolicy(pillarDate, positions);
+            }
+
+            vector<RateHelperData> filteredInstruments;
+            filteredInstruments.reserve(instruments.size());
+            for (Size j = 0; j < instruments.size(); ++j) {
+                if (keep[j])
+                    filteredInstruments.push_back(std::move(instruments[j]));
+            }
+            instruments.swap(filteredInstruments);
         }
 
         /* Determine min and max pillar date in each segment */
