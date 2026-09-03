@@ -29,6 +29,7 @@
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/nettingsetmanager.hpp>
+#include <ored/portfolio/nettingsetdefinition.hpp>
 #include <ored/portfolio/portfolio.hpp>
 #include <ored/portfolio/swaption.hpp>
 #include <ored/utilities/log.hpp>
@@ -38,6 +39,7 @@
 #include <orea/engine/saccrcrifgenerator.hpp>
 #include <orea/engine/saccrtradedata.hpp>
 #include <ored/portfolio/collateralbalance.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <orea/simm/simmbasicnamemapper.hpp>
 #include <orea/simm/simmbucketmapperbase.hpp>
 #include <ored/portfolio/builders/commodityswap.hpp>

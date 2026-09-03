@@ -29,6 +29,7 @@
 #include <ored/portfolio/commodityspreadoption.hpp>
 #include <ored/portfolio/commodityswap.hpp>
 #include <ored/portfolio/commodityswaption.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/portfolio/counterpartymanager.hpp>
 #include <ored/portfolio/equitybarrieroption.hpp>
 #include <ored/portfolio/equitydigitaloption.hpp>
@@ -72,6 +73,7 @@
 #include <ql/cashflows/coupon.hpp>
 #include <ql/errors.hpp>
 #include <ql/instruments/doublebarrieroption.hpp>
+#include <ql/instruments/vanillaoption.hpp>
 #include <ql/position.hpp>
 #include <ql/settings.hpp>
 #include <qle/cashflows/commodityindexedaveragecashflow.hpp>

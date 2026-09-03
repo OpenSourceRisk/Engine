@@ -24,9 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/referencedata.hpp>
-#include <ored/portfolio/schedule.hpp>
-#include <ored/portfolio/underlying.hpp>
 
 namespace ore {
 namespace data {

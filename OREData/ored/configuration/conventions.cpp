@@ -32,6 +32,12 @@
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 using namespace QuantLib;
 using namespace std;

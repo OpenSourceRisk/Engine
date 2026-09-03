@@ -22,6 +22,7 @@
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/indexes/compoequityindex.hpp>

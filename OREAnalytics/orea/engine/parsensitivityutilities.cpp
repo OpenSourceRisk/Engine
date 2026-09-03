@@ -40,6 +40,7 @@
 #include <ql/instruments/makecapfloor.hpp>
 #include <ql/instruments/makeois.hpp>
 #include <ql/instruments/makevanillaswap.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
 #include <ql/instruments/yearonyearinflationswap.hpp>
 #include <ql/instruments/zerocouponinflationswap.hpp>
 #include <ql/math/solvers1d/newtonsafe.hpp>

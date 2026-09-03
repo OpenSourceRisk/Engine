@@ -23,6 +23,7 @@
 
 #include <qle/cashflows/fixedratefxlinkednotionalcoupon.hpp>
 #include <qle/cashflows/floatingratefxlinkednotionalcoupon.hpp>
+#include <qle/indexes/fxindex.hpp>
 #include <qle/indexes/iborindexfixingoverride.hpp>
 
 using namespace QuantExt;

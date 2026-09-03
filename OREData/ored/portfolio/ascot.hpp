@@ -23,7 +23,6 @@
 #pragma once
 
 #include <ored/portfolio/convertiblebond.hpp>
-#include <ored/portfolio/convertiblebonddata.hpp>
 
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/trade.hpp>

@@ -24,10 +24,6 @@
 
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/schedule.hpp>
-#include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/referencedata.hpp>
-
-#include <qle/indexes/bondindex.hpp>
 
 namespace ore {
 namespace data {

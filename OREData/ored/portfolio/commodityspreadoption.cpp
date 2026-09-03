@@ -17,6 +17,7 @@
 */
 #include <ored/portfolio/builders/commodityspreadoption.hpp>
 #include <ored/portfolio/commoditylegbuilder.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityspreadoption.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>

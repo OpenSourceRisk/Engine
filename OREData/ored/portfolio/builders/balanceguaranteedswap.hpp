@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <ored/portfolio/builders/flexiswap.hpp>
+#include <ored/portfolio/builders/cachingenginebuilder.hpp>
 
 namespace ore {
 namespace data {

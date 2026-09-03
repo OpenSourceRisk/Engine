@@ -310,14 +310,17 @@ string XMLUtils::getAnyChildValue(XMLNode* node, const vector<string> names, boo
     
 }
 
-
 string XMLUtils::getChildValue(XMLNode* node, const string& name, bool mandatory, const string& defaultValue) {
     QL_REQUIRE(node, "XMLNode is NULL (was looking for child " << name << ")");
     xml_node<>* child = node->first_node(name.c_str());
     if (mandatory) {
         QL_REQUIRE(child, "Error: No XML Child Node " << name << " found.");
     }
-    return child ? getNodeValue(child) : defaultValue;
+    if (child) {
+        string childVal = getNodeValue(child);
+        return childVal.empty() ? defaultValue : childVal;
+    }
+    return defaultValue;
 }
 
 Real XMLUtils::getChildValueAsDouble(XMLNode* node, const string& name, bool mandatory, double defaultValue) {

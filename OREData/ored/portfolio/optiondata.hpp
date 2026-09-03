@@ -29,12 +29,14 @@
 #include <ored/portfolio/schedule.hpp>
 
 #include <ql/cashflow.hpp>
-#include <ql/currency.hpp>
-#include <ql/exercise.hpp>
 #include <ql/time/businessdayconvention.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/period.hpp>
+
+namespace QuantLib {
+class Exercise;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {
