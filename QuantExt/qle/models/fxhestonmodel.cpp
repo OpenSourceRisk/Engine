@@ -41,12 +41,17 @@ FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametriza
 }
 
 double FxHestonModel::volatility(const Time t, const Array& s) const {
+    QL_REQUIRE(s.size() == 2, "FxHestonModel::volatility(" << t << "," << s << "): state array of size 2 required.");
     return s[1] > 0.0 ? std::sqrt(s[1])
                       : (disc_ == FxHestonModel::Discretization::Reflection ? Real(-std::sqrt(s[1])) : 0.0);
 }
 
 Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                                   const Real r_for, const bool enforceEuler) const {
+
+    QL_REQUIRE(x0.size() == 2, "FxHestonModel::marginalStep(" << t0 << ", " << x0 << "," << dt << "," << dw << ","
+                                                              << r_dom << "," << r_for << "," << std::boolalpha
+                                                              << enforceEuler << "): x0 and dw must have size 2");
 
     /* dw[0] might be correlated with other brownians in the enclosing cam to represent a correlation between
        the log-spot of this heston instance and the log-spot of another heston component of the cam (or also other
