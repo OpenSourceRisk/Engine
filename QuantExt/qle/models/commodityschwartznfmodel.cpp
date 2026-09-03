@@ -76,4 +76,83 @@ QuantLib::Real CommoditySchwartzNfModel::forwardPrice(const QuantLib::Time t, co
 
 void CommoditySchwartzNfModel::generateArguments() { parametrization_->update(); }
 
+void CommoditySchwartzNfModel::calibrateAndersenSeasonalityIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
+                                                            OptimizationMethod& method,
+                                                            const EndCriteria& endCriteria, 
+                                                            const Constraint& constraint, 
+                                                            const std::vector<Real>& weights) {
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
+    QL_REQUIRE(params, "calibrateAndersenSeasonalityIterative supports only CommoditySchwartz2fAndersenParametrization");
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MoveSeasonalityParameter(i));
+    }
+    update();
+}
+
+std::vector<bool> CommoditySchwartzNfModel::MoveSeasonalityParameter(const Size i) {
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
+    QL_REQUIRE(params, "MoveSeasonalityParameter only works for CommoditySchwartz2fAndersenParametrization");
+    QL_REQUIRE(i < parametrization_->parameter(4)->size(),
+                "seasonality index (" << i << ") out of range 0..." << parametrization_->parameter(4)->size() - 1);
+    Size numberOfParams = parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() + parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size();
+    Size numberOfSeasonalityParams = parametrization_->parameter(4)->size() + (parametrization_->numberOfParameters() == 6 ? parametrization_->parameter(5)->size() : 0);
+    std::vector<bool> res(numberOfParams + numberOfSeasonalityParams, true);
+    res[numberOfParams + i] = false;
+    return res;
+}
+    
+void CommoditySchwartzNfModel::calibrateAndersenPeriodicSeasonalityIterative(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
+                                                            OptimizationMethod& method,
+                                                            const EndCriteria& endCriteria, 
+                                                            const Constraint& constraint, 
+                                                            const std::vector<Real>& weights) {
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
+    QL_REQUIRE(params, "calibrateAndersenPeriodicSeasonalityIterative supports only CommoditySchwartz2fAndersenParametrization");
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MovePeriodicSeasonalityParameter(i));
+    }
+    update();
+}
+
+std::vector<bool> CommoditySchwartzNfModel::MovePeriodicSeasonalityParameter(const Size i) {
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
+    QL_REQUIRE(params, "MovePeriodicSeasonalityParameter only works for CommoditySchwartz2fAndersenParametrization");
+    QL_REQUIRE(parametrization_->numberOfParameters() == 6, "MovePeriodicSeasonalityParameter only works for parametrizations with periodic seasonality (6 parameters)");
+    QL_REQUIRE(i < parametrization_->parameter(5)->size(),
+                "periodic seasonality index (" << i << ") out of range 0..." << parametrization_->parameter(5)->size() - 1);
+    Size numberOfParams = parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() + parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() + parametrization_->parameter(4)->size();
+    Size numberOfPeriodicSeasonalityParams = parametrization_->parameter(5)->size();
+    std::vector<bool> res(numberOfParams + numberOfPeriodicSeasonalityParams, true);
+    res[numberOfParams + i] = false;
+    return res;
+}
+
+void CommoditySchwartzNfModel::calibrateAndersenGlobal(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, 
+                            OptimizationMethod& method,
+                            const EndCriteria& endCriteria,
+                            const std::map<Size, bool>& toCalibrate, 
+                            const Constraint& constraint,
+                            const std::vector<Real>& weights){                             
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> params = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(parametrization_);
+    QL_REQUIRE(params, "calibrateAndersenGlobal only works for CommoditySchwartz2fAndersenParametrization"); 
+    
+    Size numberOfParams = parametrization_->parameter(0)->size() + parametrization_->parameter(1)->size() + parametrization_->parameter(2)->size() + parametrization_->parameter(3)->size() + parametrization_->parameter(4)->size();
+    if (parametrization_->numberOfParameters() == 6)
+        numberOfParams += parametrization_->parameter(5)->size();
+    std::vector<bool> fixedParams(numberOfParams, true);
+    // Update fixedParams with parameters that need to be calibrated.
+    for (const auto& kv : toCalibrate) {
+        if (kv.second) {
+            for (Size i = 0; i < parametrization_->parameter(kv.first)->size(); i++){
+                fixedParams[parametrization_->parameter(kv.first)->size() * kv.first + i] = false;
+            }
+        }
+    }
+    // Perform the calibration
+    calibrate(helpers, method, endCriteria, constraint, weights, fixedParams);
+    update();
+}
+
 } // namespace QuantExt

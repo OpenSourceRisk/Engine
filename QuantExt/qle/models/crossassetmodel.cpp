@@ -923,10 +923,7 @@ void CrossAssetModel::calibrateAndersenSeasonalityIterative(
     OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> helper(1, helpers[i]);
-        calibrate(helper, method, endCriteria, constraint, weights, MoveParameter(assetType, 4, name, i));
-    }
+    comschwartznf(name)->calibrateAndersenSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
     update();
 }
 
@@ -936,10 +933,7 @@ void CrossAssetModel::calibrateAndersenPeriodicSeasonalityIterative(
     const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
                "Unsupported AssetType for SCHWARTZNF periodic seasonality calibration");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> helper(1, helpers[i]);
-        calibrate(helper, method, endCriteria, constraint, weights, MoveParameter(assetType, 5, name, i));
-    }
+    comschwartznf(name)->calibrateAndersenPeriodicSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
     update();
 }
 
@@ -948,18 +942,7 @@ void CrossAssetModel::calibrateAndersenGlobal(
     OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,
     const Constraint& constraint, const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
-    vector<bool> fixedParams = MoveParameter(assetType, 0, name, Null<Size>());
-    std::fill(fixedParams.begin(), fixedParams.end(), true);
-
-    for (const auto& [parameter, calibrateParameter] : toCalibrate) {
-        if (calibrateParameter) {
-            vector<bool> parameterMask = MoveParameter(assetType, parameter, name, Null<Size>());
-            std::transform(fixedParams.begin(), fixedParams.end(), parameterMask.begin(), fixedParams.begin(),
-                           std::logical_and<bool>());
-        }
-    }
-
-    calibrate(helpers, method, endCriteria, constraint, weights, fixedParams);
+    comschwartznf(name)->calibrateAndersenGlobal(helpers, method, endCriteria, toCalibrate, constraint, weights);
     update();
 }
 

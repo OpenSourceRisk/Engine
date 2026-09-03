@@ -68,7 +68,7 @@ CommoditySchwartz2fAndersenParametrization::CommoditySchwartz2fAndersenParametri
 double CommoditySchwartz2fAndersenParametrization::seasonalityComp(const QuantLib::Size i, const QuantLib::Size k,
                                                                    const QuantLib::Size l) const {
     double a = season_->params()[seasonalityIndex(0, k)];
-    double s = extrapolateSeasonality_ ? periodicSeasonality_->params()[seasonalityIndex(0, l)] : 0.0;
+    double s = extrapolateSeasonality_ ? periodicSeasonality_->params()[periodicSeasonalityIndex(0, l)] : 0.0;
     return std::exp(a + s);
 }
 
@@ -143,7 +143,7 @@ double CommoditySchwartz2fAndersenParametrization::seasonality2fAndersen(const Q
 
 const Array& CommoditySchwartz2fAndersenParametrization::parameterTimes(const Size i) const {
     QL_REQUIRE(i < 6, "parameter " << i << " does not exist, only have 0, 1, 2, 3, 4 and 5");
-    return times_;
+    return i == 5 ? periodicSeasonalityTimes_ : times_;
 }
 
 } // namespace QuantExt

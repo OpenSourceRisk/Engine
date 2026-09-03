@@ -61,6 +61,29 @@ public:
     //! observer and linked calibrated model interface
     void generateArguments() override;
 
+    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the parametrization */
+    void calibrateAndersenSeasonalityIterative(
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = {}, const std::vector<Real>& weights = {});
+
+    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the parametrization */
+    void calibrateAndersenPeriodicSeasonalityIterative(
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = {}, const std::vector<Real>& weights = {});
+
+    /*! calibration constraints, these can be used directly, or
+        through the customized calibrate methods above */
+    std::vector<bool> MoveSeasonalityParameter(const Size i);
+
+    /*! calibration constraints, these can be used directly, or
+        through the customized calibrate methods above */
+    std::vector<bool> MovePeriodicSeasonalityParameter(const Size i);
+
+    /*! calibrate parameters globally to a set of com options */
+    void calibrateAndersenGlobal(
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate, const Constraint& constraint = {}, const std::vector<Real>& weights = {});
+    
     /*! set info on how the model was calibrated */
     void setCalibrationInfo(const CommoditySchwartzNfAndersenCalibrationInfo& calibrationInfo) { calibrationInfo_ = calibrationInfo; }
     
