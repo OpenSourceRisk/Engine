@@ -1714,33 +1714,51 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
         /* Handle instruments with duplicate (main) pillar dates */
 
         for (Size i = 0; i < curveSegments_[index].size(); ++i) {
-            for (auto it = instrumentsPerSegment[i].begin(); it != instrumentsPerSegment[i].end();) {
-                if (std::next(it, 1) != instrumentsPerSegment[i].end() && (*it).mainPillarDate != Date() &&
-                    it->mainPillarDate == std::next(it, 1)->mainPillarDate) {
-                    DLOG("Found instruments with identical pillar date "
-                         << it->mainPillarDate << " in segment #" << i << ", apply policy "
-                         << curveSegments_[index][i]->duplicatePillarPolicy());
-                    switch (curveSegments_[index][i]->duplicatePillarPolicy()) {
-                    case YieldCurveSegment::DuplicatePillarPolicy::KeepLast:
-                        it = instrumentsPerSegment[i].erase(it);
-                        break;
-                    case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
-                        instrumentsPerSegment[i].erase(std::next(it, 1));
-                        break;
-                    case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
-                        ++it;
-                        break;
-                    case YieldCurveSegment::DuplicatePillarPolicy::ThrowError:
-                        QL_FAIL("Found instruments with identical pillar date "
-                                << it->mainPillarDate << " in segment #" << i << ". Abort, since policy is "
-                                << curveSegments_[index][i]->duplicatePillarPolicy());
-                    default:
-                        QL_FAIL("unhandled duplicate pillar policy "
-                                << curveSegments_[index][i]->duplicatePillarPolicy());
-                    }
-                } else
-                    ++it;
+            auto& instruments = instrumentsPerSegment[i];
+            std::vector<bool> keep(instruments.size(), true);
+            const auto policy = curveSegments_[index][i]->duplicatePillarPolicy();
+            auto applyDuplicatePillarPolicy = [&](const Date& pillarDate, const std::vector<Size>& positions) {
+                if (positions.size() < 2)
+                    return;
+
+                DLOG("Found instruments with identical pillar date "
+                     << pillarDate << " in segment #" << i << ", apply policy " << policy);
+                switch (policy) {
+                case YieldCurveSegment::DuplicatePillarPolicy::KeepLast:
+                    for (Size j = 0; j + 1 < positions.size(); ++j)
+                        keep[positions[j]] = false;
+                    break;
+                case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
+                    for (Size j = 1; j < positions.size(); ++j)
+                        keep[positions[j]] = false;
+                    break;
+                case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
+                    break;
+                case YieldCurveSegment::DuplicatePillarPolicy::ThrowError:
+                    QL_FAIL("Found instruments with identical pillar date "
+                            << pillarDate << " in segment #" << i << ". Abort, since policy is " << policy);
+                default:
+                    QL_FAIL("unhandled duplicate pillar policy " << policy);
+                }
+            };
+
+            std::map<Date, std::vector<Size>> instrumentsByPillar;
+            for (Size j = 0; j < instruments.size(); ++j) {
+                if (instruments[j].mainPillarDate != Date())
+                    instrumentsByPillar[instruments[j].mainPillarDate].push_back(j);
             }
+
+            for (const auto& [pillarDate, positions] : instrumentsByPillar) {
+                applyDuplicatePillarPolicy(pillarDate, positions);
+            }
+
+            vector<RateHelperData> filteredInstruments;
+            filteredInstruments.reserve(instruments.size());
+            for (Size j = 0; j < instruments.size(); ++j) {
+                if (keep[j])
+                    filteredInstruments.push_back(std::move(instruments[j]));
+            }
+            instruments.swap(filteredInstruments);
         }
 
         /* Determine min and max pillar date in each segment */
