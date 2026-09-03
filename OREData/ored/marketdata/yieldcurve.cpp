@@ -1714,10 +1714,10 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
         /* Handle instruments with duplicate (main) pillar dates */
 
         for (Size i = 0; i < curveSegments_[index].size(); ++i) {
-            std::sort(instrumentsPerSegment[i].begin(), instrumentsPerSegment[i].end(),
-                      [](const RateHelperData& x, const RateHelperData& y) {
-                          return x.mainPillarDate < y.mainPillarDate;
-                      });
+            std::stable_sort(instrumentsPerSegment[i].begin(), instrumentsPerSegment[i].end(),
+                             [](const RateHelperData& x, const RateHelperData& y) {
+                                 return x.mainPillarDate < y.mainPillarDate;
+                             });
 
             for (auto it = instrumentsPerSegment[i].begin(); it != instrumentsPerSegment[i].end();) {
                 if (std::next(it, 1) != instrumentsPerSegment[i].end() && (*it).mainPillarDate != Date() &&
