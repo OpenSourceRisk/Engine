@@ -24,7 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/legdata.hpp>
-#include <ored/utilities/xmlutils.hpp>
 
 namespace ore {
 namespace data {

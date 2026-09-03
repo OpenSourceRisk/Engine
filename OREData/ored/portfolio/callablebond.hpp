@@ -24,7 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 
 namespace ore {

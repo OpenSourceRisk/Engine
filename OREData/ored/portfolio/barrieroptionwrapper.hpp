@@ -21,13 +21,17 @@
 
 #pragma once
 
-#include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
+#include <ql/currency.hpp>
+#include <ql/handle.hpp>
 #include <ql/instruments/doublebarriertype.hpp>
 #include <ql/instruments/barriertype.hpp>
 #include <ql/index.hpp>
-#include <qle/instruments/payment.hpp>
 #include <optional>
+
+namespace QuantLib {
+class Quote;
+}
 
 namespace ore {
 namespace data {

@@ -25,6 +25,10 @@
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 
+#include <qle/instruments/multiccycompositeinstrument.hpp>
+
+#include <ql/instruments/compositeinstrument.hpp>
+
 namespace ore {
 namespace data {
 

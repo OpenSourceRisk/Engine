@@ -18,8 +18,6 @@
 
 #pragma once
 
-#include <ored/portfolio/creditlinkedswap.hpp>
-
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 
 namespace ore {

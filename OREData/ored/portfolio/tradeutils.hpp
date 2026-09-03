@@ -25,9 +25,8 @@
 
 #include <ored/portfolio/instrumentwrapper.hpp>
 
-#include <qle/instruments/multiccycompositeinstrument.hpp>
-
-#include <ql/instruments/compositeinstrument.hpp>
+#include <set>
+#include <utility>
 
 namespace ore {
 namespace data {

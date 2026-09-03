@@ -25,7 +25,10 @@
 
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <qle/indexes/commodityindex.hpp>
+
+namespace QuantExt {
+class CommodityIndex;
+}
 
 namespace ore {
 namespace data {

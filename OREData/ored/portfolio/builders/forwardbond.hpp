@@ -25,12 +25,10 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 
-#include <qle/instruments/impliedbondspread.hpp>
 #include <qle/pricingengines/discountingforwardbondengine.hpp>
 #include <qle/pricingengines/discountingriskybondengine.hpp>
 #include <qle/indexes/fxindex.hpp>

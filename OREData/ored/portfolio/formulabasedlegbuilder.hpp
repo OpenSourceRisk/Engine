@@ -23,9 +23,7 @@
 
 #pragma once
 
-#include <ored/configuration/conventions.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/legbuilders.hpp>
 
 #include <ql/cashflow.hpp>
 

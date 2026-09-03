@@ -18,12 +18,14 @@
 
 #include <ored/portfolio/builders/cbo.hpp>
 #include <ored/portfolio/cbo.hpp>
-#include <qle/instruments/bondbasket.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/tranche.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <qle/indexes/genericindex.hpp>
+#include <qle/instruments/bondbasket.hpp>
+#include <qle/instruments/cbo.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;

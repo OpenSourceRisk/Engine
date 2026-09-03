@@ -33,8 +33,6 @@
 #include <ql/pricingengines/credit/midpointcdsengine.hpp>
 #include <ql/pricingengines/credit/isdacdsengine.hpp>
 
-#include <boost/make_shared.hpp>
-
 #include <regex>
 
 namespace ore {

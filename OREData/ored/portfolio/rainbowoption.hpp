@@ -26,7 +26,6 @@
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/portfolio/underlying.hpp>
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
 
 namespace ore {
 namespace data {

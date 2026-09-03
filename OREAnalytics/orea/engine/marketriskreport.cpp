@@ -160,7 +160,7 @@ void MarketRiskReport::initialise() {
 
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, fullRevalArgs_->simMarket_,
-                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_);
+                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_, includePeriodCashflow_);
         } else {
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, hisScenGen_,
@@ -169,7 +169,7 @@ void MarketRiskReport::initialise() {
                 multiThreadArgs_->curveConfigs_, multiThreadArgs_->todaysMarketParams_,
                 multiThreadArgs_->configuration_, multiThreadArgs_->simMarketData_, fullRevalArgs_->referenceData_,
                 fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, multiThreadArgs_->context_,
-                useSimulationSpreadedTermStructures_);
+                useSimulationSpreadedTermStructures_, includePeriodCashflow_);
         }
     }
 

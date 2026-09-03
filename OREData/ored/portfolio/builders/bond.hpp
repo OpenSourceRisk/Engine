@@ -32,10 +32,6 @@
 #include <qle/pricingengines/discountingriskybondengine.hpp>
 #include <qle/pricingengines/discountingriskybondenginemultistate.hpp>
 
-#include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
-
-#include <boost/make_shared.hpp>
-
 #include <regex>
 
 namespace ore {

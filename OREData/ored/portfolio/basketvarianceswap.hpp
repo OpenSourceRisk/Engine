@@ -23,13 +23,14 @@
 
 #pragma once
 
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 
 namespace ore {
 namespace data {
 
 using namespace ore::data;
+
+class Underlying;
 
 class BasketVarianceSwap : public ScriptedTrade {
 public:
