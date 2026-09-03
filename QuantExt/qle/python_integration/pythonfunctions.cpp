@@ -55,23 +55,36 @@ PythonFunctions::PythonFunctions() {
         return;
     }
 
-    pConditionalExpectation_ = PyObject_GetAttrString(pModule_, "conditional_expectation");
-
-    if (pConditionalExpectation_ == nullptr || !PyCallable_Check(pConditionalExpectation_)) {
-        std::cerr << "conditional_expectation is null or not callable" << std::endl;
-        return;
-    }
+    addFunction(pConditionalExpectation_, "conditional_expectation");
+    addFunction(pSetScriptedTradeData_, "set_scripted_trade_data");
 
     initialized_ = true;
 }
 
 PythonFunctions::~PythonFunctions() {
     Py_XDECREF(pConditionalExpectation_);
+    Py_XDECREF(pSetScriptedTradeData_);
     Py_XDECREF(pModule_);
     if (Py_FinalizeEx() < 0) {
         std::cerr << "PythonFunctions: error in destructor." << std::endl;
     }
 }
+
+void PythonFunctions::addFunction(PyObject*& f, const std::string& name) {
+    f = PyObject_GetAttrString(pModule_, name.c_str());
+    if (f == nullptr || !PyCallable_Check(f)) {
+        std::cerr << name << "PythonFunctions: is null or not callable" << std::endl;
+        return;
+    }
+}
+
+namespace {
+struct DecRef {
+    DecRef(PyObject* p) : p(p) {}
+    ~DecRef() { Py_XDECREF(p); }
+    PyObject* p;
+};
+} // namespace
 
 RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
                                                        const std::vector<const RandomVariable*>& regressor,
@@ -80,12 +93,6 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
     QL_REQUIRE(initialized_, "PythonFunctions::conditionalExpectation(): not initialized.");
     QL_REQUIRE(!filter.initialised(), "PythonFunctions::conditionalExpectation() does not support non-empty filter");
     QL_REQUIRE(!regressor.empty(), "PythonFunctions::conditionalExpectation(): empty regressor not allowed.");
-
-    struct DecRef {
-        DecRef(PyObject* p) : p(p) {}
-        ~DecRef() { Py_XDECREF(p); }
-        PyObject* p;
-    };
 
     PyObject* xl = toPythonList(regressor);
     PyObject* yl = toPythonList({&r});
@@ -118,6 +125,45 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
     }
 
     return tmp;
+}
+
+void PythonFunctions::setScriptedTradeData(const std::string& id,
+                                           const std::map<std::string, std::vector<std::string>>& initialContext) {
+
+    PyObject* arg_id = PyUnicode_FromString(id.c_str());
+    PyObject* arg_dict = PyDict_New();
+
+    for (auto const& [k, v] : initialContext) {
+        PyObject* list = PyList_New(v.size());
+        Size counter = 0;
+        for (auto const& v2 : v) {
+            PyList_SetItem(list, counter++, PyUnicode_FromString(v2.c_str()));
+        }
+        PyDict_SetItem(arg_dict, PyUnicode_FromString(k.c_str()), list);
+    }
+
+    PyObject* pArgs = PyTuple_New(2);
+    PyTuple_SetItem(pArgs, 0, arg_id);
+    PyTuple_SetItem(pArgs, 1, arg_dict);
+
+    DecRef decRefpArgs(pArgs);
+
+    PyObject* result = PyObject_CallObject(pSetScriptedTradeData_, pArgs);
+
+    DecRef decRefResult(result);
+
+    if (result != nullptr && PyLong_Check(result)) {
+        QL_REQUIRE(PyLong_AsLong(result) == 0, "PythonFunctions::setScriptedTradeData(" << id << "): return code " << PyLong_AsLong(result));
+    } else {
+        QL_FAIL("PythonFunctions::conditionalExpectation(): no result returned.");
+    }
+
+    if (PyErr_Occurred()) {
+        std::cerr << "PythonFunctions::setScriptedTradeData(): an error occured." << std::endl;
+        PyErr_Print();
+    }
+
+    return;
 }
 
 #else

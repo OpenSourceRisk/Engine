@@ -41,12 +41,16 @@ public:
     RandomVariable conditionalExpectation(const RandomVariable& r, const std::vector<const RandomVariable*>& regressor,
                                           const Filter& filter = Filter());
 
+    void setScriptedTradeData(const std::string& id,
+                              const std::map<std::string, std::vector<std::string>>& initialContext);
 
 private:
     bool initialized_ = false;
 #ifdef ORE_PYTHON_INTEGRATION
+    void addFunction(PyObject*& f, const std::string& name);
     PyObject* pModule_;
     PyObject* pConditionalExpectation_;
+    PyObject* pSetScriptedTradeData_;
 #endif
 
 
