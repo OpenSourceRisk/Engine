@@ -139,3 +139,14 @@ def conditional_expectation(x,y):
     model = Earth(use_fast=True, fast_K=20, fast_h=1, max_degree=1, max_terms=20)
     model.fit(X,Y)
     return model.predict(X).tolist()
+
+tradeData = {}
+
+def set_scripted_trade_data(id, dict):
+    print("set_scripted_trade_data " + id + ": " + str(dict));
+    tradeData[id] = dict
+    return 0;
+
+def price_scripted_trade(id, md):
+    print("price scripted trade " + id);
+
