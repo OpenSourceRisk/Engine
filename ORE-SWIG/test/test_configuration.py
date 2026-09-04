@@ -183,7 +183,8 @@ class CurveConfigPhase1BindingsTest(unittest.TestCase):
     # FXVolatilityCurveConfig
     # ------------------------------------------------------------------
 
-    def test_fx_volatility_config_time_interpolation_variants(self):
+    def test_fx_volatility_config_time_interpolation_variants(self) -> None:
+        """Verify both explicit time interpolation modes reach XML output."""
         smile_delta = ore.SizeVector()
         smile_delta.push_back(25)
 
@@ -214,12 +215,18 @@ class CurveConfigPhase1BindingsTest(unittest.TestCase):
             )
 
             self.assertEqual(cfg.timeInterpolation(), mode)
+            xml = cfg.toXMLString()
             self.assertIn(
                 "<TimeInterpolation>{}</TimeInterpolation>".format(xml_value),
-                cfg.toXMLString(),
+                xml,
             )
 
-    def test_fx_volatility_config_time_interpolation_defaults_to_v(self):
+            clone = ore.FXVolatilityCurveConfig()
+            clone.fromXMLString(xml)
+            self.assertEqual(clone.timeInterpolation(), mode)
+
+    def test_fx_volatility_config_time_interpolation_defaults_to_v(self) -> None:
+        """Verify the existing constructor argument list defaults to V."""
         smile_delta = ore.SizeVector()
         smile_delta.push_back(25)
 
