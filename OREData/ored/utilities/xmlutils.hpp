@@ -251,6 +251,7 @@ public:
 
     static void addAttribute(XMLDocument& doc, XMLNode* node, const string& attrName, const string& attrValue);
     static string getAttribute(XMLNode* node, const string& attrName);
+    static bool hasAttribute(XMLNode* node, const string& attrName);
 
     //! Returns all the children with a given name
     // To get all children, set name equal to ""

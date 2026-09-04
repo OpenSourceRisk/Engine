@@ -35,6 +35,9 @@
 
 namespace ore {
 namespace analytics {
+
+class ParMarket;
+
 using namespace data;
 
 //! Sensitivity Scenario Generator
@@ -112,9 +115,8 @@ public:
                                  const QuantLib::ext::shared_ptr<ScenarioFactory>& sensiScenarioFactory,
                                  const bool overrideTenors, const std::string& sensitivityTemplate = std::string(),
                                  const bool continueOnError = false,
-                                 const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute = nullptr);
-    //! Default destructor
-    ~SensitivityScenarioGenerator(){};
+                                 const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute = nullptr,
+                                 QuantLib::ext::shared_ptr<const ParMarket> parMarket = nullptr);
 
     /*! Return the map of absolute shift sizes by risk factor key for this generator
 
@@ -212,6 +214,26 @@ private:
     ScenarioDescription bondFutureVolScenarioDescription(const std::string& contractName, QuantLib::Size expiryBucket,
         QuantLib::Size strikeBucket, bool up, ShiftScheme shiftScheme);
 
+    // Scenario generation with direct par yield curve shift data.
+    void generateParYieldScenarios(bool up,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        const std::string& rfName);
+    void generateParPointwiseYieldScenarios(bool up,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues);
+    void generateParGroupedYieldScenarios(bool up,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues);
+    ScenarioDescription parYieldScenarioDescription(QuantExt::RiskFactorKey rfKey, bool up,
+        const std::string& quoteName);
+
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;
     std::string sensitivityTemplate_;
@@ -225,6 +247,9 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> baseValues_;
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
+
+    //! Provides information on par quotes if direct par quotes are configured.
+    QuantLib::ext::shared_ptr<const ParMarket> parMarket_;
 
     //! Track settlement decisions that have already been logged across up/down generation.
     std::set<std::pair<std::string, QuantLib::Date>> settledCommodityBuckets_;

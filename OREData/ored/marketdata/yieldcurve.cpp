@@ -686,8 +686,6 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                     else
                         calibrationInfo_[index]->rateHelperQuoteErrors.push_back({});
                 }
-
-                populateNodeInfo(index);
             }
 
         } catch (const std::exception& e) {
@@ -1864,6 +1862,7 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
     for (auto const index : indices) {
         p_[index] = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i], instrumentSets[i],
                                           curvePillarDates[i]);
+        populateNodeInfo(index, instrumentSets[i]);
         ++i;
     }
 }
@@ -3846,12 +3845,11 @@ YieldCurve::RateHelperData YieldCurve::makeRateHelperData(const ext::shared_ptr<
     return data;
 }
 
-void YieldCurve::populateNodeInfo(Size index) {
+void YieldCurve::populateNodeInfo(Size index, const vector<RateHelperData>& rateHelperData) {
 
+    // In future, we may want a separate flag for finer control over whether to populate node information or not.
     if (!preserveQuoteLinkage_)
         return;
-
-    const auto& rateHelperData = rateHelperData_.at(index);
 
     vector<NodeInfo> tmpNodes;
     tmpNodes.reserve(rateHelperData.size());

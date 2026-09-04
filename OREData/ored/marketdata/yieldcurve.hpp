@@ -358,7 +358,7 @@ private:
         const std::string& instrumentType, const ext::shared_ptr<MarketDatum>& marketQuote, Real qeScaling = 1.0);
 
     // Populate Node information if necessary.
-    void populateNodeInfo(QuantLib::Size index);
+    void populateNodeInfo(QuantLib::Size index, const std::vector<RateHelperData>& rateHelperData);
 };
 
 //! Helper function for parsing interpolation method

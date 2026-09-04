@@ -3612,6 +3612,9 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
 
         RiskFactorKey riskFactorKey(rfKeyType, name, i);
         simDataTmp.try_emplace(riskFactorKey, q);
+        // Store the absolute value for now to "maintain symmetry" but we will need to shift the par quote.
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, q->value());
     }
 
     // Write the simulation data for the yield curve to the global containers.

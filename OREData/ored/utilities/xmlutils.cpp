@@ -466,6 +466,11 @@ string XMLUtils::getAttribute(XMLNode* node, const string& attrName) {
         return "";
 }
 
+bool XMLUtils::hasAttribute(XMLNode* node, const string& attrName) {
+    QL_REQUIRE(node, "XMLUtils::hasAttribute(" << attrName << ") node is NULL");
+    return node->first_attribute(attrName.c_str()) != nullptr;
+}
+
 vector<XMLNode*> XMLUtils::getChildrenNodes(XMLNode* node, const string& name) {
     QL_REQUIRE(node, "XMLUtils::getChildrenNodes(" << name << ") node is NULL");
     vector<XMLNode*> res;

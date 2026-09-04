@@ -29,6 +29,7 @@
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
 
+#include <regex>
 #include <set>
 #include <optional>
 
@@ -62,6 +63,11 @@ public:
         map<string, ShiftType> keyedShiftType;
         map<string, QuantLib::Real> keyedShiftSize;
         map<string, ShiftScheme> keyedShiftScheme;
+
+        // Simple methods to return the shift size, type and scheme for a given key.
+        ShiftType getShiftType(const string& key) const;
+        QuantLib::Real getShiftSize(const string& key) const;
+        ShiftScheme getShiftScheme(const string& key) const;
     };
 
     struct CurveShiftData : ShiftData {
@@ -148,19 +154,34 @@ public:
 
     // Structs for configuring direct par instrument quotes as opposed to par via par conversion.
     struct ParDefinition : ShiftData {
-        ParDefinition(std::string quoteRegex) : quoteRegex(std::move(quoteRegex)) {}
-        ParDefinition(std::set<std::string> quotes) : quotes(std::move(quotes)) {}
+        ParDefinition(std::string quoteRegexStr, QuantLib::ext::optional<std::string> name = QuantLib::ext::nullopt);
+        ParDefinition(std::set<std::string> quotes, QuantLib::ext::optional<std::string> name = QuantLib::ext::nullopt)
+            : quotes(std::move(quotes)), name(std::move(name)) {}
 
-        std::string quoteRegex;
+        // Check if this ParDefinition applies to the given quote name.
+        bool appliesToQuote(const std::string& quoteName) const;
+
+        std::string quoteRegexStr;
         std::set<std::string> quotes;
+        QuantLib::ext::optional<std::regex> quoteRegex;
+        // Optional name for logging and diagnostic purposes.
+        QuantLib::ext::optional<std::string> name;
     };
 
     struct CurveShiftDirectParData : CurveShiftData {
-        CurveShiftDirectParData(std::string curveId, std::vector<ParDefinition> parDefinitions = {})
-            : curveId(std::move(curveId)), parDefinitions(std::move(parDefinitions)) {}
+
+        using ParDefinitions = std::vector<ParDefinition>;
+        using Groupings = std::map<std::string, ParDefinitions>;
+
+        CurveShiftDirectParData(std::string curveId, Groupings groupings = {});
+
+        void validate() const;
+        bool isPointwise() const;
+        std::pair<ShiftType, QuantLib::Real> getShift(const std::string& quoteName,
+            const std::string& shiftKey, const std::string& groupName = "") const;
 
         std::string curveId;
-        std::vector<ParDefinition> parDefinitions;
+        Groupings groupings;
     };
     // End of structs for direct par configuration.
 
@@ -387,17 +408,20 @@ public:
     //@}
 
 protected:
-    void shiftDataFromXML(XMLNode* child, ShiftData& data);
+    void shiftDataFromXML(XMLNode* child, ShiftData& data, bool ignoreShiftScheme = false);
     void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data);
     void yieldCurveShiftDataFromXML(ore::data::XMLNode* node, const std::string& containerName,
         const std::string& childName, const std::string& keyAttr,
         std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
     void intradayPowerShiftDataFromXML(XMLNode* child, IntradayPowerShiftData& data);
     void volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes = true);
+    QuantLib::ext::shared_ptr<CurveShiftDirectParData> curveShiftDataFromXML(XMLNode* parentNode,
+        XMLNode* parShiftNode, const std::string& name);
 
     //! toXML helper methods
     //@{
-    void shiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const ShiftData& data) const;
+    void shiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const ShiftData& data,
+        bool ignoreShiftScheme = false) const;
     void curveShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const;
     void yieldCurveShiftDataToXML(ore::data::XMLDocument& doc, ore::data::XMLNode* root,
         const std::string& containerName, const std::string& childName, const std::string& keyAttr,
@@ -405,6 +429,7 @@ protected:
     void intradayPowerShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node,
                                      const IntradayPowerShiftData& data) const;
     void volShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const VolShiftData& data) const;
+    void curveShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftDirectParData& data) const;
     //@}
 
     map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShiftData_;     // key: ccy

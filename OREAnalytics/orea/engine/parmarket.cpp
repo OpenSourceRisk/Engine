@@ -216,7 +216,7 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
     // Iterate over configured curves for different risk factor types, generate par rates and populate loader_.
     generateCurveData(reorderCurveKeys(curveSetupKeys));
 
-    // Build the yield curves to update `requiredYieldCurves_` with `YieldCurve` instances based on this ParMarket.
+    // Build the requested yield curves using par rates that have been generated and added to loader_.
     buildYieldCurves();
 }
 
@@ -391,7 +391,7 @@ void ParMarket::generateYieldCurveData(const CurveSetupKey& curveSetupKey) {
     // Process the yield curve to generate par rates and add them to the loader_.
     processYieldCurve(curveConfig, baseYtsh, ycSpec);
 
-    // Add the mapping from
+    // Add the mapping from curve key to yield curve spec name.
     curveKeyToSpecName_.try_emplace(CurveKey{ curveSetupKey.type, curveSetupKey.name }, ycSpec->name());
 }
 
@@ -466,7 +466,11 @@ void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curve
     const string& curveId = curveConfig->curveID();
 
     // Add the yield curve spec name of the yield curve we are processing as a key to the `yieldCurveDependencies_`.
-    yieldCurveDependencies_.try_emplace(ycSpec->name());
+    auto [_, inserted] = yieldCurveDependencies_.try_emplace(ycSpec->name());
+
+    // If we have already processed this yield curve spec name, return early.
+    if (!inserted)
+        return;
 
     // If the curve is configured with an explicit discount curve, that is not itself, get a Handle to it.
     Handle<YieldTermStructure> discYtsh;
@@ -634,12 +638,12 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
             auto oiFutureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(md);
             QL_REQUIRE(oiFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is an overnight index so expected an 'OIFutureQuote' while processing futures for " << curveId);
-            auto helper = createOiFutureHelper(asof, oiFutureQuote, futureConvention, onIndex, pillarChoice);
+            helper = createOiFutureHelper(asof, oiFutureQuote, futureConvention, onIndex, pillarChoice);
         } else {
             auto mmFutureQuote = ext::dynamic_pointer_cast<MMFutureQuote>(md);
             QL_REQUIRE(mmFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is not an overnight index so expected a 'MMFutureQuote' while processing futures for " << curveId);
-            auto helper = createMmFutureHelper(asof, mmFutureQuote, futureConvention, pillarChoice);
+            helper = createMmFutureHelper(asof, mmFutureQuote, futureConvention, pillarChoice);
         }
 
         // Note helper may be null if date implied from future quote is not sensible relative to the `asof` date.
@@ -1229,10 +1233,8 @@ void ParMarket::processCrossCcyBasisSwaps(const ext::shared_ptr<ore::data::Yield
     bool curveIsFlatLeg = curveCcy == flatCcy;
 
     // Need to retrieve the base market FX spot rate
-    Date asof = baseMarket_->asofDate();
-    auto baseLoader = baseMarket_->loader();
-    auto baseFxTri = baseMarket_->fxTriangulation();
-    auto fxSpotQuote = getFxSpotQuote(ccbsSegment->spotRateID(), asof, *baseLoader, *baseFxTri);
+    auto fxSpotQuote = getFxSpotQuote(ccbsSegment->spotRateID(), baseMarket_->asofDate(),
+        *baseMarket_->loader(), *baseMarket_->fxTriangulation());
     const string& fxSpotForCcy = fxSpotQuote->unitCcy();
     const string& fxSpotDomCcy = fxSpotQuote->ccy();
 

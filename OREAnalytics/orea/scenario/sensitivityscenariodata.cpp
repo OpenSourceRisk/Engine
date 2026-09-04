@@ -59,89 +59,160 @@ void updateFutureExpiries(ore::analytics::SensitivityScenarioData::CurveShiftPar
     }
 }
 
-using CSDPD = SensitivityScenarioData::CurveShiftDirectParData;
-using ParDefinition = SensitivityScenarioData::ParDefinition;
-ext::shared_ptr<CSDPD> createDirectParData(ore::data::XMLNode* parShiftNode, const string& name) {
-
-    string curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
-    QL_REQUIRE(!curveId.empty(), "ParShift node for " << name << " does not provide a non-empty 'CurveId' value.");
-
-    XMLNode* definitionsNode = XMLUtils::getChildNode(parShiftNode, "Definitions");
-    if (!definitionsNode)
-        return ext::make_shared<CSDPD>(curveId);
-
-    vector<ParDefinition> definitions;
-    for (XMLNode* definitionNode : XMLUtils::children(definitionsNode, "Definition")) {
-        string quoteRegex = XMLUtils::getChildValue(definitionNode, "QuoteRegex");
-        vector<string> quotesVec = XMLUtils::getChildrenValues(definitionNode, "Quotes", "Quote");
-        QL_REQUIRE(!quoteRegex.empty() || !quotesVec.empty(), "ParShift node for " << name
-            << " has a 'Definition' without a 'QuoteRegex' or 'Quotes'.");
-        if (!quoteRegex.empty()) {
-            definitions.emplace_back(quoteRegex);
-        } else {
-            definitions.emplace_back(set<string>{quotesVec.begin(), quotesVec.end()});
-        }
-    }
-
-    return ext::make_shared<CSDPD>(curveId, definitions);
-}
+void checkUniqueKeys(const vector<string>& keys, const string& shiftAttr, const string& nodeName) {
+    QL_REQUIRE(keys.size() == set<string>(keys.begin(), keys.end()).size(), "SensitivityScenarioData: non-unique "
+        "attributes for " << shiftAttr << " in node '" << nodeName << "'");
+};
 
 } // namespace
 
 using RFType = RiskFactorKey::KeyType;
 using ShiftData = SensitivityScenarioData::ShiftData;
+using ParDefinition = SensitivityScenarioData::ParDefinition;
+using CurveShiftDirectParData = SensitivityScenarioData::CurveShiftDirectParData;
 
-void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data) {
 
-    // read in the shift types, sizes, schemes for all keys
+ShiftType ShiftData::getShiftType(const string& key) const {
+    if (auto it = keyedShiftType.find(key); it != keyedShiftType.end())
+        return it->second;
+    return shiftType;
+}
 
+Real ShiftData::getShiftSize(const string& key) const {
+    if (auto it = keyedShiftSize.find(key); it != keyedShiftSize.end())
+        return it->second;
+    return shiftSize;
+}
+
+ShiftScheme ShiftData::getShiftScheme(const string& key) const {
+    if (auto it = keyedShiftScheme.find(key); it != keyedShiftScheme.end())
+        return it->second;
+    return shiftScheme;
+}
+
+ParDefinition::ParDefinition(std::string quoteRegexStr, ext::optional<string> name)
+    : quoteRegexStr(std::move(quoteRegexStr)), name(std::move(name)) {
+
+    try {
+        quoteRegex.emplace(this->quoteRegexStr);
+    } catch (const std::regex_error& e) {
+        string optReference = this->name ? " (" + *this->name + ") " : " ";
+        WLOG("ParDefinition: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
+            "Par definition" << optReference << "will not match any quotes.");
+    }
+}
+
+bool SensitivityScenarioData::ParDefinition::appliesToQuote(const string& quoteName) const {
+    if (quoteRegex)
+        return std::regex_match(quoteName, *quoteRegex);
+    return quotes.contains(quoteName);
+}
+
+CurveShiftDirectParData::CurveShiftDirectParData(std::string curveId, Groupings groupings)
+    : curveId(std::move(curveId)), groupings(std::move(groupings)) {
+    validate();
+}
+
+void CurveShiftDirectParData::validate() const {
+    if (groupings.empty())
+        return;
+
+    // A grouping with an empty name means shift each par rate in the grouping pointwise and the sensitivity 
+    // description is then the par rate quote name. If a grouping has a name, it means shift all par rates in the 
+    // grouping _simultaneously_ and the sensitivity description is the group name.
+    if (groupings.contains("")) {
+        QL_REQUIRE(groupings.size() == 1, "If CurveShiftDirectParData has a grouping with an empty name,"
+            " it should be the only grouping.");
+    }
+}
+
+bool CurveShiftDirectParData::isPointwise() const {
+    return groupings.empty() || (groupings.size() == 1 && groupings.contains(""));
+}
+
+pair<ShiftType, Real> CurveShiftDirectParData::getShift(const string& quoteName, const string& shiftKey,
+    const string& groupName) const {
+
+    if (!groupName.empty() && groupings.empty()) {
+        WLOG("CurveShiftDirectParData: group name '" << groupName << "' is not empty but there are no groupings."
+            " Will use default 0 shift.");
+        return {};
+    }
+
+    if (!groupings.empty() && !groupings.contains(groupName)) {
+        WLOG("CurveShiftDirectParData: group name '" << groupName << "' not found in groupings."
+            " Will use default 0 shift.");
+        return {};
+    }
+
+    // If there are no groupings, take the single top level shift type and shift size.
+    if (groupings.empty()) {
+        return { getShiftType(shiftKey), getShiftSize(shiftKey) };
+    }
+
+    // If there are groupings, get the Definition for the requested group.
+    const auto& defns = groupings.at(groupName);
+
+    // Determine the definitions within `defns` that apply to our `quoteName`.
+    // Store the index into the vector `defns` for each such definition in `applicableDefnIndices`.
+    set<Size> applicableDefnIndices;
+    for (Size i = 0; i < defns.size(); ++i) {
+        if (defns.at(i).appliesToQuote(quoteName)) {
+            applicableDefnIndices.insert(i);
+        }
+    }
+
+    // We expect the set `applicableDefnIndices` to contain exactly one element i.e. that our quote is covered by
+    // exactly one definition. We log a warning if this is not the case and return the default 0 shift for `quoteName`.
+    if (applicableDefnIndices.size() != 1) {
+
+        vector<string> defnNames;
+        defnNames.reserve(applicableDefnIndices.size());
+        for (auto defnIdx : applicableDefnIndices) {
+            const auto& optName = defns.at(defnIdx).name;
+            defnNames.emplace_back(optName ? *optName : "defn_" + to_string(defnIdx));
+        }
+
+        WLOG("CurveShiftDirectParData: quote name '" << quoteName << "' is covered by " << applicableDefnIndices.size()
+            << " definitions in group '" << groupName << "' (" << to_string(defnNames)
+            << ") but exactly one is expected. Will use default 0 shift.");
+
+        return {};
+    }
+
+    // Return the shift scheme, shift type and shift value from the relevant group and definition.
+    const auto& defn = defns.at(*applicableDefnIndices.begin());
+    return { defn.getShiftType(shiftKey), defn.getShiftSize(shiftKey)};
+}
+
+void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data, bool ignoreShiftScheme) {
+
+    // Read in the shift types, sizes, schemes for all keys
     vector<string> shiftTypeKeys;
     vector<string> shiftSizeKeys;
     vector<string> shiftSchemeKeys;
 
-    auto shiftTypes =
-        XMLUtils::getChildrenValuesWithAttributes(child, std::string(), "ShiftType", "key", shiftTypeKeys);
-    auto shiftSizes = XMLUtils::getChildrenValuesWithAttributes<Real>(child, std::string(), "ShiftSize", "key",
-                                                                      shiftSizeKeys, &ore::data::parseReal);
-    auto shiftSchemes =
-        XMLUtils::getChildrenValuesWithAttributes(child, std::string(), "ShiftScheme", "key", shiftSchemeKeys);
+    auto shiftTypes = XMLUtils::getChildrenValuesWithAttributes(child, "", "ShiftType", "key", shiftTypeKeys);
+    auto shiftSizes = XMLUtils::getChildrenValuesWithAttributes<Real>(child, "", "ShiftSize", "key", shiftSizeKeys,
+        &ore::data::parseReal);
+    auto shiftSchemes = XMLUtils::getChildrenValuesWithAttributes(child, "", "ShiftScheme", "key", shiftSchemeKeys);
 
-    // check that attributes are unique
+    string nodeName = XMLUtils::getNodeName(child);
+    checkUniqueKeys(shiftTypeKeys, "ShiftType", nodeName);
+    checkUniqueKeys(shiftSizeKeys, "ShiftSize", nodeName);
+    checkUniqueKeys(shiftSchemeKeys, "ShiftScheme", nodeName);
 
-    QL_REQUIRE(shiftTypeKeys.size() == std::set<string>(shiftTypeKeys.begin(), shiftTypeKeys.end()).size(),
-               "SensitivityScenarioData::shiftDataFromXML(): non-unique attributes for ShiftType in node '"
-                   << XMLUtils::getNodeName(child) << "'");
-    QL_REQUIRE(shiftSizeKeys.size() == std::set<string>(shiftSizeKeys.begin(), shiftSizeKeys.end()).size(),
-               "SensitivityScenarioData::shiftDataFromXML(): non-unique attributes for ShiftSize in node '"
-                   << XMLUtils::getNodeName(child) << "'");
-    QL_REQUIRE(shiftSchemeKeys.size() == std::set<string>(shiftSchemeKeys.begin(), shiftSchemeKeys.end()).size(),
-               "SensitivityScenarioData::shiftDataFromXML(): non-unique attributes for ShiftScheme in node '"
-                   << XMLUtils::getNodeName(child) << "'");
+    // Extract the parameter without attribute for ShiftType and ShiftSize. These nodes without attribute are mandatory.
+    auto noAttrValue = [&nodeName](const auto& keys, const auto& values, const string& name) {
+        auto it = std::find(keys.begin(), keys.end(), "");
+        QL_REQUIRE(it != keys.end(), "SensitivityScenarioData: no " << name
+            << " without attribute defined in node '" << nodeName << "'");
+        return values.at(std::distance(keys.begin(), it));
+    };
+    data.shiftType = QuantExt::parseShiftType(noAttrValue(shiftTypeKeys, shiftTypes, "ShiftType"));
+    data.shiftSize = noAttrValue(shiftSizeKeys, shiftSizes, "ShiftSize");
 
-    // extract the parameter without attribute, shift type and size are mandatory, scheme is optional
-
-    auto shiftTypeEmptyKey = std::find(shiftTypeKeys.begin(), shiftTypeKeys.end(), std::string());
-    auto shiftSizeEmptyKey = std::find(shiftSizeKeys.begin(), shiftSizeKeys.end(), std::string());
-    auto shiftSchemeEmptyKey = std::find(shiftSchemeKeys.begin(), shiftSchemeKeys.end(), std::string());
-
-    QL_REQUIRE(shiftTypeEmptyKey != shiftTypeKeys.end(),
-               "SensitivityScenarioData::shiftDataFromXML(): no ShiftType without attribute defined in node '"
-                   << XMLUtils::getNodeName(child) << "'");
-    QL_REQUIRE(shiftSizeEmptyKey != shiftSizeKeys.end(),
-               "SensitivityScenarioData::shiftDataFromXML(): no ShiftSize without attribute defined in node '"
-                   << XMLUtils::getNodeName(child) << "'");
-
-    data.shiftType = QuantExt::parseShiftType(shiftTypes.at(std::distance(shiftTypeKeys.begin(), shiftTypeEmptyKey)));
-    data.shiftSize = shiftSizes.at(std::distance(shiftSizeKeys.begin(), shiftSizeEmptyKey));
-
-    if (shiftSchemeEmptyKey == shiftSchemeKeys.end())
-        data.shiftScheme = ShiftScheme::Forward;
-    else
-        data.shiftScheme =
-            QuantExt::parseShiftScheme(shiftSchemes.at(std::distance(shiftSchemeKeys.begin(), shiftSchemeEmptyKey)));
-
-    // extract the parameters with attribute
-
+    // Extract the parameter with attribute for ShiftType and ShiftSize.
     for (Size i = 0; i < shiftTypeKeys.size(); ++i) {
         if (!shiftTypeKeys[i].empty()) {
             data.keyedShiftType[shiftTypeKeys[i]] = QuantExt::parseShiftType(shiftTypes[i]);
@@ -152,6 +223,22 @@ void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data) 
             data.keyedShiftSize[shiftSizeKeys[i]] = shiftSizes[i];
         }
     }
+
+    // If asked to ignore the ShiftScheme, return now with warning if a ShiftScheme is defined in the XML.
+    if (ignoreShiftScheme) {
+        if (!shiftSchemeKeys.empty()) {
+            WLOG("SensitivityScenarioData: ShiftScheme should not be defined in node '" << nodeName << "'. "
+                "It will be ignored anyway.");
+        }
+        return;
+    }
+
+    // Extract the parameter without attribute for ShiftScheme if present.
+    auto schemeIt = std::find(shiftSchemeKeys.begin(), shiftSchemeKeys.end(), "");
+    data.shiftScheme = schemeIt == shiftSchemeKeys.end() ? ShiftScheme::Forward
+        : QuantExt::parseShiftScheme(shiftSchemes.at(std::distance(shiftSchemeKeys.begin(), schemeIt)));
+
+    // Extract the parameter with attribute for ShiftScheme.
     for (Size i = 0; i < shiftSchemeKeys.size(); ++i) {
         if (!shiftSchemeKeys[i].empty()) {
             data.keyedShiftScheme[shiftSchemeKeys[i]] = QuantExt::parseShiftScheme(shiftSchemes[i]);
@@ -165,6 +252,87 @@ void SensitivityScenarioData::curveShiftDataFromXML(XMLNode* child, CurveShiftDa
         XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
 }
 
+ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivityScenarioData::curveShiftDataFromXML(
+    XMLNode* parentNode, XMLNode* parShiftNode, const string& name) {
+
+    // Node name, e.g. IndexCurve, DiscountCurve, etc., for error messages below.
+    string nodeName = XMLUtils::getNodeName(parentNode);
+
+    // Must supply a curve ID. This is the curve ID that is used to look up the curve defn. in curve configurations.
+    string curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
+    QL_REQUIRE(!curveId.empty(), "ParShift node for " << name << " in node " << nodeName
+        << " does not provide a non-empty 'CurveId' value.");
+
+    // Create the partial result to be updated below depending on whether or not there is a Definitions node.
+    auto result = ext::make_shared<CurveShiftDirectParData>(curveId);
+
+    XMLNode* groupingsNode = XMLUtils::getChildNode(parShiftNode, "Groupings");
+    if (!groupingsNode) {
+        // It there is no Groupings node, the same ShiftType, ShiftSize and ShiftScheme is used for all par quotes 
+        // and should be read from main node as usual.
+        shiftDataFromXML(parentNode, *result);
+        return result;
+    }
+
+    // If we have a Groupings node containing a Grouping for different blocks of par rates, we still need to 
+    // determine the ShiftScheme from the main node - this ensures that we only have one value for it. We log a warning 
+    // below if a Definition node within Grouping provides its own ShiftScheme node.
+    vector<string> schemeKeys;
+    auto schemes = XMLUtils::getChildrenValuesWithAttributes(parentNode, "", "ShiftScheme", "key", schemeKeys);
+    checkUniqueKeys(schemeKeys, "ShiftScheme", nodeName);
+    for (Size i = 0; i < schemeKeys.size(); ++i) {
+        if (!schemeKeys[i].empty()) {
+            result->keyedShiftScheme[schemeKeys[i]] = QuantExt::parseShiftScheme(schemes[i]);
+        }
+    }
+
+    // Read the Definition nodes within each Grouping node.
+    bool ignoreShiftScheme = true;
+    for (XMLNode* groupingNode : XMLUtils::children(groupingsNode, "Grouping")) {
+
+        // Name of the grouping. May be empty if there is only one Grouping.
+        string groupingName = XMLUtils::getAttribute(groupingNode, "name");
+
+        XMLNode* definitionsNode = XMLUtils::getChildNode(groupingNode, "Definitions");
+        QL_REQUIRE(definitionsNode, "ParShift node for " << name << " in node " << nodeName
+            << " has a Grouping node ('" << groupingName << "') with no child Definitions nodes.");
+
+        vector<ParDefinition> definitions;
+        for (XMLNode* definitionNode : XMLUtils::children(definitionsNode, "Definition")) {
+
+            // Definition node has an optional attribute "name" that can be used for diagnostics.
+            ext::optional<string> defnName;
+            if (XMLUtils::hasAttribute(definitionNode, "name"))
+                defnName = XMLUtils::getAttribute(definitionNode, "name");
+
+            // Need either a QuoteRegex or Quotes node to construct a ParDefinition.
+            string quoteRegex = XMLUtils::getChildValue(definitionNode, "QuoteRegex");
+            vector<string> quotesVec = XMLUtils::getChildrenValues(definitionNode, "Quotes", "Quote");
+            QL_REQUIRE(!quoteRegex.empty() || !quotesVec.empty(), "ParShift node for " << name << " in node " << nodeName
+                << " has a 'Definition' without a 'QuoteRegex' or 'Quotes'.");
+            if (!quoteRegex.empty()) {
+                definitions.emplace_back(quoteRegex, defnName);
+            } else {
+                definitions.emplace_back(set<string>{quotesVec.begin(), quotesVec.end()}, defnName);
+            }
+
+            // Now update the ParDefinition with ShiftType and ShiftSize.
+            shiftDataFromXML(definitionNode, definitions.back(), ignoreShiftScheme);
+        }
+
+        QL_REQUIRE(definitions.size() > 0, "ParShift node for " << name << " in node " << nodeName << " has a Grouping "
+            "node ('" << groupingName << "') with a Definitions node but it has no child Definition nodes.");
+
+        auto [it, inserted] = result->groupings.try_emplace(groupingName, std::move(definitions));
+        QL_REQUIRE(inserted, "ParShift node for " << name << " in node " << nodeName << " has multiple Grouping "
+            "nodes with the same name '" << groupingName << "'.");
+    }
+
+    result->validate();
+
+    return result;
+}
+
 void SensitivityScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const string& containerName,
     const string& childName, const string& keyAttr, map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) {
 
@@ -176,7 +344,7 @@ void SensitivityScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const st
         string key = XMLUtils::getAttribute(child, keyAttr);
         ext::shared_ptr<CurveShiftData> data;
         if (XMLNode* psNode = XMLUtils::getChildNode(child, "ParShift"); psNode) {
-            data = createDirectParData(psNode, key);
+            data = curveShiftDataFromXML(child, psNode, key);
             // We cannot have par conversion and direct par shifts in the same run.
             directPar_ = true;
             parConversion_ = false;
@@ -206,13 +374,19 @@ void SensitivityScenarioData::volShiftDataFromXML(XMLNode* child, VolShiftData& 
     }
 }
 
-void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, const ShiftData& data) const {
+void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, const ShiftData& data,
+    bool ignoreShiftScheme) const {
+
     XMLUtils::addChild(doc, node, "ShiftType", ore::data::to_string(data.shiftType));
     for (auto const& [k, v] : data.keyedShiftType)
         XMLUtils::addChild(doc, node, "ShiftType", ore::data::to_string(v), "key", k);
     XMLUtils::addChild(doc, node, "ShiftSize", data.shiftSize);
     for (auto const& [k, v] : data.keyedShiftSize)
         XMLUtils::addChild(doc, node, "ShiftSize", XMLUtils::convertToString(v), "key", k);
+
+    if (ignoreShiftScheme)
+        return;
+
     XMLUtils::addChild(doc, node, "ShiftScheme", ore::data::to_string(data.shiftScheme));
     for (auto const& [k, v] : data.keyedShiftScheme)
         XMLUtils::addChild(doc, node, "ShiftScheme", ore::data::to_string(v), "key", k);
@@ -221,6 +395,50 @@ void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, co
 void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const {
     shiftDataToXML(doc, node, data);
     XMLUtils::addGenericChildAsList(doc, node, "ShiftTenors", data.shiftTenors);
+}
+
+void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node,
+    const CurveShiftDirectParData& data) const {
+
+    XMLNode* parShiftNode = XMLUtils::addChild(doc, node, "ParShift");
+    XMLUtils::addChild(doc, parShiftNode, "CurveId", data.curveId);
+
+    if (data.groupings.empty()) {
+        shiftDataToXML(doc, node, data);
+        return;
+    }
+
+    XMLUtils::addChild(doc, node, "ShiftScheme", to_string(data.shiftScheme));
+    for (const auto& [k, v] : data.keyedShiftScheme)
+        XMLUtils::addChild(doc, node, "ShiftScheme", to_string(v), "key", k);
+
+    XMLNode* groupingsNode = XMLUtils::addChild(doc, parShiftNode, "Groupings");
+    bool ignoreShiftScheme = true;
+    for (const auto& [groupingName, parDefinitions] : data.groupings) {
+
+        XMLNode* groupingNode = XMLUtils::addChild(doc, groupingsNode, "Grouping");
+        XMLUtils::addAttribute(doc, groupingNode, "name", groupingName);
+
+        XMLNode* defnsNode = XMLUtils::addChild(doc, groupingsNode, "Definitions");
+
+        for (const auto& defn : parDefinitions) {
+
+            XMLNode* defnNode = XMLUtils::addChild(doc, defnsNode, "Definition");
+
+            if (defn.name)
+                XMLUtils::addAttribute(doc, defnNode, "name", *defn.name);
+
+            if (defn.quoteRegex) {
+                XMLUtils::addChild(doc, defnNode, "QuoteRegex", defn.quoteRegexStr);
+            } else {
+                XMLNode* quotesNode = XMLUtils::addChild(doc, defnNode, "Quotes");
+                for (const string& quote : defn.quotes)
+                    XMLUtils::addChild(doc, quotesNode, "Quote", quote);
+            }
+
+            shiftDataToXML(doc, defnNode, defn, ignoreShiftScheme);
+        }
+    }
 }
 
 void SensitivityScenarioData::yieldCurveShiftDataToXML(XMLDocument& doc, XMLNode* root, const string& containerName,
@@ -235,7 +453,10 @@ void SensitivityScenarioData::yieldCurveShiftDataToXML(XMLDocument& doc, XMLNode
     for (const auto& [keyName, csd] : shiftDataMap) {
         XMLNode* node = XMLUtils::addChild(doc, parent, childName);
         XMLUtils::addAttribute(doc, node, keyAttr, keyName);
-        curveShiftDataToXML(doc, node, *csd);
+        if (auto csdpd = ext::dynamic_pointer_cast<CurveShiftDirectParData>(csd))
+            curveShiftDataToXML(doc, node, *csdpd);
+        else
+            curveShiftDataToXML(doc, node, *csd);
     }
 }
 

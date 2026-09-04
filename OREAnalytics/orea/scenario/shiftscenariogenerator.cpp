@@ -402,6 +402,20 @@ void ShiftScenarioGenerator::applyShift(Size i, Size j, Real shiftSize, bool up,
     }
 }
 
+Real ShiftScenarioGenerator::applyShift(Real baseValue, bool up, ShiftType shiftType, Real shiftValue) const {
+
+    if (shiftType == ShiftType::Absolute)
+        return up ? baseValue + shiftValue : baseValue - shiftValue;
+
+    if (shiftType == ShiftType::Relative)
+        return up ? baseValue * (1.0 + shiftValue) : baseValue * (1.0 - shiftValue);
+
+    if (shiftType == ShiftType::EqualTo)
+        return up ? shiftValue : baseValue - (shiftValue - baseValue);
+
+    QL_FAIL("ShiftScenarioGenerator: shift type (" << static_cast<int>(shiftType) << ") not recognised.");
+}
+
 ShiftScenarioLoaderGenerator::ShiftScenarioLoaderGenerator(
     const QuantLib::ext::shared_ptr<ScenarioReader>& scenarioReader,
     const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
