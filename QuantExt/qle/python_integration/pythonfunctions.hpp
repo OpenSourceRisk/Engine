@@ -33,16 +33,23 @@
 
 namespace QuantExt {
 
+struct ScriptedTradeMarketData;
+
 class PythonFunctions : public QuantLib::Singleton<PythonFunctions> {
 public:
     PythonFunctions();
     ~PythonFunctions();
 
+    // for external calculation of conditional expectatations
     RandomVariable conditionalExpectation(const RandomVariable& r, const std::vector<const RandomVariable*>& regressor,
                                           const Filter& filter = Filter());
 
+    // for external pricing of scripted trades, e.g. using neural networks
     void setScriptedTradeData(const std::string& id,
                               const std::map<std::string, std::vector<std::string>>& initialContext);
+    void setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData);
+    Real scriptedTradePricing(const std::string& id, const Date& valuationDate,
+                              const ScriptedTradeMarketData& marketData);
 
 private:
     bool initialized_ = false;
@@ -51,6 +58,8 @@ private:
     PyObject* pModule_;
     PyObject* pConditionalExpectation_;
     PyObject* pSetScriptedTradeData_;
+    PyObject* pSetScriptedTradeMarketMetaData_;
+    PyObject* pScriptedTradePricing_;
 #endif
 
 

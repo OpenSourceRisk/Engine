@@ -17,6 +17,7 @@
 */
 
 #include <qle/math/randomvariable.hpp>
+#include <qle/models/scriptedtrademarketdata.hpp>
 #include <qle/python_integration/pythonfunctions.hpp>
 
 #include <ql/errors.hpp>
@@ -57,6 +58,8 @@ PythonFunctions::PythonFunctions() {
 
     addFunction(pConditionalExpectation_, "conditional_expectation");
     addFunction(pSetScriptedTradeData_, "set_scripted_trade_data");
+    addFunction(pSetScriptedTradeMarketMetaData_, "set_scripted_trade_market_metadata");
+    addFunction(pScriptedTradePricing_, "scripted_trade_pricing");
 
     initialized_ = true;
 }
@@ -64,6 +67,8 @@ PythonFunctions::PythonFunctions() {
 PythonFunctions::~PythonFunctions() {
     Py_XDECREF(pConditionalExpectation_);
     Py_XDECREF(pSetScriptedTradeData_);
+    Py_XDECREF(pSetScriptedTradeMarketMetaData_);
+    Py_XDECREF(pScriptedTradePricing_);
     Py_XDECREF(pModule_);
     if (Py_FinalizeEx() < 0) {
         std::cerr << "PythonFunctions: error in destructor." << std::endl;
@@ -161,12 +166,122 @@ void PythonFunctions::setScriptedTradeData(const std::string& id,
     DecRef decRefResult(result);
 
     if (result != nullptr && PyLong_Check(result)) {
-        QL_REQUIRE(PyLong_AsLong(result) == 0, "PythonFunctions::setScriptedTradeData(" << id << "): return code " << PyLong_AsLong(result));
+        QL_REQUIRE(PyLong_AsLong(result) == 0,
+                   "PythonFunctions::setScriptedTradeData(" << id << "): return code " << PyLong_AsLong(result));
     } else {
         QL_FAIL("PythonFunctions::conditionalExpectation(): no result returned.");
     }
 
     return;
+}
+
+void PythonFunctions::setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData) {
+
+    PyObject* arg_id = PyUnicode_FromString(id.c_str());
+
+    PyObject* arg_curveTimes = PyList_New(marketData.curveTimes.size());
+    for (Size i = 0; i < marketData.curveTimes.size(); ++i) {
+        PyObject* tmp = PyList_New(marketData.curveTimes[i].size());
+        Size counter = 0;
+        for (auto const& t : marketData.curveTimes[i])
+            PyList_SetItem(tmp, counter++, PyFloat_FromDouble(t));
+        PyList_SetItem(arg_curveTimes, i, tmp);
+    }
+
+    PyObject* arg_volTimesStrikes = PyList_New(marketData.volTimesStrikes.size());
+    for (Size i = 0; i < marketData.volTimesStrikes.size(); ++i) {
+        PyObject* tmp = PyList_New(marketData.volTimesStrikes[i].size());
+        Size counter = 0;
+        for (auto const& p : marketData.volTimesStrikes[i]) {
+            PyObject* tmp2 = PyList_New(2);
+            PyList_SetItem(tmp2, 0, PyFloat_FromDouble(p.first));
+            PyList_SetItem(tmp2, 1, PyFloat_FromDouble(p.second));
+            PyList_SetItem(tmp, counter++, tmp2);
+        }
+        PyList_SetItem(arg_volTimesStrikes, i, tmp);
+    }
+
+    PyObject* pArgs = PyTuple_New(3);
+    PyTuple_SetItem(pArgs, 0, arg_id);
+    PyTuple_SetItem(pArgs, 1, arg_curveTimes);
+    PyTuple_SetItem(pArgs, 2, arg_volTimesStrikes);
+
+    DecRef decRefpArgs(pArgs);
+
+    PyObject* result = PyObject_CallObject(pSetScriptedTradeMarketMetaData_, pArgs);
+
+    if (PyErr_Occurred()) {
+        std::cerr << "PythonFunctions::setScriptedTradeMarketMetaData(): an error occured." << std::endl;
+        PyErr_Print();
+    }
+
+    DecRef decRefResult(result);
+
+    if (result != nullptr && PyLong_Check(result)) {
+        QL_REQUIRE(PyLong_AsLong(result) == 0, "PythonFunctions::setScriptedTradeMarketMetaData("
+                                                   << id << "): return code " << PyLong_AsLong(result));
+    } else {
+        QL_FAIL("PythonFunctions::setScriptedTradeMarketMetaData(): no result returned.");
+    }
+
+    return;
+}
+
+Real PythonFunctions::scriptedTradePricing(const std::string& id, const Date& valuationDate,
+                                           const ScriptedTradeMarketData& marketData) {
+
+    PyObject* arg_id = PyUnicode_FromString(id.c_str());
+
+    std::ostringstream d;
+    d << QuantLib::io::iso_date(valuationDate);
+    PyObject* arg_date = PyUnicode_FromString(d.str().c_str());
+
+    PyObject* arg_curveData = PyList_New(marketData.curveTimes.size());
+    for (Size i = 0; i < marketData.curveTimes.size(); ++i) {
+        PyObject* tmp = PyList_New(marketData.curveTimes[i].size());
+        Size counter = 0;
+        for (auto const& d : marketData.curveData[i])
+            PyList_SetItem(tmp, counter++, PyFloat_FromDouble(d));
+        PyList_SetItem(arg_curveData, i, tmp);
+    }
+
+    PyObject* arg_volData = PyList_New(marketData.volTimesStrikes.size());
+    for (Size i = 0; i < marketData.volTimesStrikes.size(); ++i) {
+        PyObject* tmp = PyList_New(marketData.volTimesStrikes[i].size());
+        Size counter = 0;
+        for (auto const& d : marketData.volData[i])
+            PyList_SetItem(tmp, counter++, PyFloat_FromDouble(d));
+        PyList_SetItem(arg_volData, i, tmp);
+    }
+
+    PyObject* arg_spotData = PyList_New(marketData.spotData.size());
+    for (Size i = 0; i < marketData.spotData.size(); ++i) {
+        PyList_SetItem(arg_spotData, i, PyFloat_FromDouble(marketData.spotData[i]));
+    }
+
+    PyObject* pArgs = PyTuple_New(5);
+    PyTuple_SetItem(pArgs, 0, arg_id);
+    PyTuple_SetItem(pArgs, 1, arg_date);
+    PyTuple_SetItem(pArgs, 2, arg_curveData);
+    PyTuple_SetItem(pArgs, 3, arg_volData);
+    PyTuple_SetItem(pArgs, 4, arg_spotData);
+
+    DecRef decRefpArgs(pArgs);
+
+    PyObject* result = PyObject_CallObject(pScriptedTradePricing_, pArgs);
+
+    if (PyErr_Occurred()) {
+        std::cerr << "PythonFunctions::scriptedTradePricing(): an error occured." << std::endl;
+        PyErr_Print();
+    }
+
+    DecRef decRefResult(result);
+
+    if (result != nullptr && PyFloat_Check(result)) {
+        return PyFloat_AsDouble(result);
+    } else {
+        QL_FAIL("PythonFunctions::scriptedTradePricing(): no result returned.");
+    }
 }
 
 #else
@@ -178,6 +293,15 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
                                                        const std::vector<const RandomVariable*>& regressor,
                                                        const Filter& filter) {
     QL_FAIL("PythonFunctions::conditionalExpectation(): not available, compile with ORE_PYTHON_INTEGRATION");
+}
+
+void PythonFunctions::setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData) {
+    QL_FAIL("PythonFunctions::setScriptedTradeMarketMetaData(): not available, compile with ORE_PYTHON_INTEGRATION");
+}
+
+Real PythonFunctions::scriptedTradePricing(const std::string& id, const Date& valuationDate,
+                                           const ScriptedTradeMarketData& marketData) {
+    QL_FAIL("PythonFunctions::scriptedTradePricing(): not available, compile with ORE_PYTHON_INTEGRATION");
 }
 
 #endif
