@@ -24,6 +24,8 @@
 
 #include <iostream>
 
+using namespace QuantLib;
+
 namespace QuantExt {
 
 #ifdef ORE_PYTHON_INTEGRATION

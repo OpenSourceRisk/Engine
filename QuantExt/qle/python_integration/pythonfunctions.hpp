@@ -31,6 +31,10 @@
 
 #endif
 
+namespace QuantLib {
+class Date;
+}
+
 namespace QuantExt {
 
 struct ScriptedTradeMarketData;
@@ -48,7 +52,7 @@ public:
     void setScriptedTradeData(const std::string& id,
                               const std::map<std::string, std::vector<std::string>>& initialContext);
     void setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData);
-    Real scriptedTradePricing(const std::string& id, const Date& valuationDate,
+    Real scriptedTradePricing(const std::string& id, const QuantLib::Date& valuationDate,
                               const ScriptedTradeMarketData& marketData);
 
 private:
