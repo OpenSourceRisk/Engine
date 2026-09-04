@@ -112,6 +112,8 @@ public:
     const std::string& style() const;
     bool payoffAtExpiry() const;
     const std::vector<std::string>& exerciseDates() const;
+    const std::vector<std::string>& exerciseFeeCurrencies() const;
+    QuantLib::ext::optional<bool> automaticExercise() const;
     const std::string& settlement() const;
     const std::string& settlementMethod() const;
     void setExerciseDates(const std::vector<std::string>& exerciseDates);

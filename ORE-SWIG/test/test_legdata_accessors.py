@@ -198,10 +198,9 @@ class LegDataAccessorTest(unittest.TestCase):
 
 
 class OptionDataAccessorTest(unittest.TestCase):
-    """Tests for OptionData getter methods.
+    """Tests for OptionData accessors and setters.
 
-    Covers acceptance criteria: longShort(), callPut(), style(),
-    exerciseDates(), and settlement().
+    Covers constructor value semantics and the exposed OptionData mutators.
     """
 
     def setUp(self) -> None:
@@ -289,6 +288,7 @@ class OptionDataAccessorTest(unittest.TestCase):
             ["EUR"],
         )
 
+        self.assertEqual(list(option.exerciseFeeCurrencies()), ["EUR"])
         self.assertIn('currency="EUR"', option.toXMLString())
 
     @staticmethod
@@ -326,9 +326,13 @@ class OptionDataAccessorTest(unittest.TestCase):
         expected_values = ((None, None), (False, "false"), (True, "true"))
         for automatic_exercise, xml_value in expected_values:
             with self.subTest(automatic_exercise=automatic_exercise):
-                xml = self._make_option_with_automatic_exercise(
+                option = self._make_option_with_automatic_exercise(
                     automatic_exercise
-                ).toXMLString()
+                )
+                self.assertEqual(
+                    option.automaticExercise(), automatic_exercise
+                )
+                xml = option.toXMLString()
                 if xml_value is None:
                     self.assertNotIn("<AutomaticExercise>", xml)
                 else:
@@ -360,6 +364,9 @@ class OptionDataAccessorTest(unittest.TestCase):
         self.option.setExerciseFeeCurrencies(["EUR"])
 
         xml = self.option.toXMLString()
+        self.assertEqual(
+            list(self.option.exerciseFeeCurrencies()), ["EUR"]
+        )
         self.assertIn("<ExerciseSchedule>", xml)
         self.assertIn("<StartDate>2028-01-15</StartDate>", xml)
         self.assertIn("<ExerciseFee", xml)
@@ -383,6 +390,7 @@ class OptionDataAccessorTest(unittest.TestCase):
         self.assertEqual(self.option.style(), "Bermudan")
         self.assertFalse(self.option.payoffAtExpiry())
         self.assertEqual(self.option.settlement(), "Physical")
+        self.assertFalse(self.option.automaticExercise())
 
         xml = self.option.toXMLString()
         self.assertIn("<AutomaticExercise>false</AutomaticExercise>", xml)
