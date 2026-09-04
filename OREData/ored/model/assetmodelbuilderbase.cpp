@@ -65,12 +65,14 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     alwaysForwardNotifications();
 
     allCurves_ = curves_;
-    if (!baseCurve_.empty())
+    if (!baseCurve_.empty() && std::find(allCurves_.begin(), allCurves_.end(), baseCurve_) == allCurves_.end())
         allCurves_.push_back(baseCurve_);
     for (auto const& p : processes_) {
         vols_.push_back(p->blackVolatility());
-        allCurves_.push_back(p->riskFreeRate());
-        allCurves_.push_back(p->dividendYield());
+        if (std::find(allCurves_.begin(), allCurves_.end(), p->riskFreeRate()) == allCurves_.end())
+            allCurves_.push_back(p->riskFreeRate());
+        if (std::find(allCurves_.begin(), allCurves_.end(), p->dividendYield()) == allCurves_.end())
+            allCurves_.push_back(p->dividendYield());
     }
 }
 
