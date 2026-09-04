@@ -140,13 +140,18 @@ def conditional_expectation(x,y):
     model.fit(X,Y)
     return model.predict(X).tolist()
 
+
 tradeData = {}
 
 def set_scripted_trade_data(id, dict):
-    print("set_scripted_trade_data " + id + ": " + str(dict));
+    print("set_scripted_trade_data(" + id + "," + str(dict));
     tradeData[id] = dict
     return 0;
 
-def price_scripted_trade(id, md):
-    print("price scripted trade " + id);
+def set_scripted_trade_market_metadata(id, curveInfo, volInfo):
+    print("set_scripted_trade_market_metadata(" + id + "," + str(curveInfo) + "," + str(volInfo));
+    return 0;
 
+def scripted_trade_pricing(id, valdate, curveData, volData, spotData):
+    print("scripted_trade_pricing(" + id + "," + valdate + "," + str(curveData) + "," + str(volData)+ "," + str(spotData))
+    return 42.0;
