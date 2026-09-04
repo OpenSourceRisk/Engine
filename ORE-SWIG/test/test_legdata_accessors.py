@@ -9,6 +9,9 @@ via getter methods — covering the acceptance criteria for the SWIG
 trade representation ticket.
 """
 
+import unittest
+from typing import Optional
+
 from ORE import (
     ScheduleRules,
     ScheduleDates,
@@ -22,8 +25,6 @@ from ORE import (
     LegType_Fixed,
     LegType_Floating,
 )
-import unittest
-from typing import Optional
 
 
 class ScheduleRulesAccessorTest(unittest.TestCase):
@@ -336,8 +337,10 @@ class OptionDataAccessorTest(unittest.TestCase):
                         xml,
                     )
 
-    def test_exercise_date_and_fee_setters_update_serialized_values(self) -> None:
-        """Exercise date and fee setters update the serialized OptionData."""
+    def test_exercise_date_and_fee_setters_update_serialized_values(
+        self,
+    ) -> None:
+        """Exercise date and fee setters update OptionData XML."""
         self.option.setExerciseDates(["2030-01-15"])
         self.assertEqual(list(self.option.exerciseDates()), ["2030-01-15"])
 
@@ -359,6 +362,8 @@ class OptionDataAccessorTest(unittest.TestCase):
         xml = self.option.toXMLString()
         self.assertIn("<ExerciseSchedule>", xml)
         self.assertIn("<StartDate>2028-01-15</StartDate>", xml)
+        self.assertIn("<ExerciseFee", xml)
+        self.assertIn(">1.25</ExerciseFee>", xml)
         self.assertIn('type="Absolute"', xml)
         self.assertIn('startDate="2028-01-15"', xml)
         self.assertIn('currency="EUR"', xml)
