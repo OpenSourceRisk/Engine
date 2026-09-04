@@ -25,6 +25,7 @@
 
 #include <qle/processes/ptdhestonprocess.hpp>
 #include <qle/models/fxhestonparametrization.hpp>
+#include <qle/models/scriptedtrademarketdata.hpp>
 
 #include <ql/processes/blackscholesprocess.hpp>
 #include <ql/processes/hestonprocess.hpp>
@@ -62,7 +63,8 @@ struct AssetModelCalibrationResults {
 /* This class acts as an intermediate class between the model builder and the script model. The motivation to have a
    builder and this wrapper at all is to filter notifications from the vol surfaces and curves so that a recalculations
    only happens when relevant market data has changed */
-class AssetModelWrapper : public Observer, public Observable {
+class AssetModelWrapper : public Observer,
+                          public Observable {
 public:
   enum class ProcessType { None, BlackScholes, LocalVol, Heston, PiecewiseHeston };
     AssetModelWrapper();
@@ -70,7 +72,8 @@ public:
                       const std::vector<QuantLib::ext::shared_ptr<StochasticProcess>>& processes,
                       const std::set<Date>& effectiveSimulationDates, const TimeGrid& discretisationTimeGrid,
                       const std::vector<AssetModelCalibrationResults>& calibrationResults =
-                          std::vector<AssetModelCalibrationResults>());
+                          std::vector<AssetModelCalibrationResults>(),
+                      const ScriptedTradeMarketData& marketData = {});
 
     const std::vector<QuantLib::ext::shared_ptr<StochasticProcess>>& processes() const;
     const std::set<Date>& effectiveSimulationDates() const;
@@ -87,6 +90,8 @@ public:
 
     const std::vector<AssetModelCalibrationResults>& calibration() const { return calibrationResults_; }
 
+    const ScriptedTradeMarketData& marketData() const { return marketData_; }
+
 private:
     void update() override;
     ProcessType processType_ = ProcessType::None;
@@ -98,6 +103,7 @@ private:
     std::set<Date> effectiveSimulationDates_;
     TimeGrid discretisationTimeGrid_;
     std::vector<AssetModelCalibrationResults> calibrationResults_;
+    ScriptedTradeMarketData marketData_;
 };
 
 } // namespace QuantExt
