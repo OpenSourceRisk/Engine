@@ -175,7 +175,10 @@ Date CrLgmBuilder::optionExpiry(const Size j) const {
     Period expiryPb;
     Date expiryDb;
     parseDateOrPeriod(data_->optionExpiries()[j], expiryDb, expiryPb, expiryDateBased);
-    return expiryDateBased ? expiryDb : today + expiryPb;
+    if (expiryDateBased)
+        return expiryDb;
+    Calendar cal = !cdsVol_.empty() && !cdsVol_->calendar().empty() ? cdsVol_->calendar() : WeekendsOnly();
+    return cal.advance(today, expiryPb);
 }
 
 Period CrLgmBuilder::optionTerm(const Size j) const { return parsePeriod(data_->optionTerms()[j]); }
@@ -220,10 +223,8 @@ void CrLgmBuilder::buildOptionBasket() const {
     if (!referenceCalibrationGrid_.empty())
         referenceCalibrationDates = DateGrid(referenceCalibrationGrid_).dates();
 
-    Calendar cal = cdsVol_->calendar();
-    if (cal.empty())
-        cal = WeekendsOnly();
-
+    // single name cds conventions; the option exercises into a cds of the given term starting at the option expiry
+    Calendar cal = cdsVol_->calendar().empty() ? WeekendsOnly() : cdsVol_->calendar();
     Real recovery = recovery_->value();
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
@@ -247,12 +248,13 @@ void CrLgmBuilder::buildOptionBasket() const {
         Real atmStrike = cdsVol_->atmStrike(expiryDate, term);
         Real vol = cdsVol_->volatility(expiryDate, term, atmStrike, QuantExt::CreditVolCurve::Type::Spread);
 
-        Schedule schedule(expiryDate, expiryDate + term, 3 * Months, cal, Following, Following, DateGeneration::CDS,
-                          false);
-        // ensure the cds starts on or after the option expiry
+        // the option exercises into a cds of the given term starting at the option expiry (2y into 5y matures in 7y)
+        Date maturity = expiryDate + term;
+        Schedule schedule(expiryDate, maturity, 3 * Months, cal, Following, Following, DateGeneration::CDS, false);
+        // ensure the cds starts on or after the option expiry (cds date rules may roll the first date back)
         if (schedule.date(0) < expiryDate)
-            schedule = Schedule(schedule.date(1), expiryDate + term, 3 * Months, cal, Following, Following,
-                                DateGeneration::CDS, false);
+            schedule = Schedule(schedule.date(1), maturity, 3 * Months, cal, Following, Following, DateGeneration::CDS,
+                                false);
 
         auto helper = QuantLib::ext::make_shared<QuantExt::CdsOptionHelper>(
             expiryDate, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(vol)), Protection::Buyer, schedule,
