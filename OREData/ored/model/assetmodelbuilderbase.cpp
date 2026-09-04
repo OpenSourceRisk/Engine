@@ -181,8 +181,19 @@ bool AssetModelBuilderBase::calibrationPointsChanged(const bool updateCache) con
 
     buildCacheData(curveTimes_, volTimesStrikes_, curveData, volData);
 
-    return cache_.hasChanged(std::vector<std::set<Real>>(curveData.size(), curveTimes_), curveData, volTimesStrikes_,
-                               volData, updateCache);
+    auto tmp = cache_.hasChanged(std::vector<std::set<Real>>(curveData.size(), curveTimes_), curveData,
+                                 volTimesStrikes_, volData, updateCache);
+
+    // update market data associated to this model
+    marketData_.curveTimes = std::vector<std::set<Real>>(curveData.size(), curveTimes_);
+    marketData_.curveData = curveData;
+    marketData_.volTimesStrikes = volTimesStrikes_;
+    marketData_.volData = volData;
+    marketData_.spotData.clear();
+    for (auto const& p : processes_)
+        marketData_.spotData.push_back(p->stateVariable()->value());
+
+    return tmp;
 }
 
 } // namespace data
