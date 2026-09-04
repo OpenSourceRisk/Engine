@@ -225,7 +225,7 @@ class CurveConfigPhase1BindingsTest(unittest.TestCase):
             clone.fromXMLString(xml)
             self.assertEqual(clone.timeInterpolation(), mode)
 
-    def test_fx_volatility_config_time_interpolation_defaults_to_v(self) -> None:
+    def test_fx_volatility_config_defaults_to_v(self) -> None:
         """Verify the existing constructor argument list defaults to V."""
         smile_delta = ore.SizeVector()
         smile_delta.push_back(25)
