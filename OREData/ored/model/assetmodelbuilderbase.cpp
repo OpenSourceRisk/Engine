@@ -126,17 +126,19 @@ void AssetModelBuilderBase::performCalculations() const {
             curveTimes_.insert(discretisationTimeGrid_[j]);
         }
 
+        // get calibrated processes (this will add to curveTimes_ and volTimesStrikes_, too)
 
-        // setup model
+        auto processes = getCalibratedProcesses();
 
-        model_.linkTo(QuantLib::ext::make_shared<AssetModelWrapper>(processType(), getCalibratedProcesses(),
-                                                                    effectiveSimulationDates_, discretisationTimeGrid_,
-                                                                    calibrationResults_));
-
-        // update vol and curves cache
+        // update vol and curves cache (this also updates marketData_)
 
         calibrationPointsChanged(true);
 
+        // setup model
+
+        model_.linkTo(QuantLib::ext::make_shared<AssetModelWrapper>(processType(), processes, effectiveSimulationDates_,
+                                                                    discretisationTimeGrid_, calibrationResults_,
+                                                                    marketData_));
         // reset market observer's updated flag
 
         marketObserver_->hasUpdated(true);
