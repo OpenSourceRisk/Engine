@@ -622,7 +622,7 @@ void FixingDateGetter::visit(YoYInflationCoupon& c) {
 
 void FixingDateGetter::visit(QuantLib::OvernightIndexedCoupon& c) {
     requiredFixings_.addFixingDates(c.fixingDates(), IndexNameTranslator::instance().oreName(c.index()->name()),
-                                    c.date());
+                                    c.date(), true);
 }
 
 void FixingDateGetter::visit(QuantExt::OvernightIndexedCoupon& c) {
@@ -632,7 +632,8 @@ void FixingDateGetter::visit(QuantExt::OvernightIndexedCoupon& c) {
         indexName = fallback->rfrIndex()->name();
     else
         indexName = c.index()->name();
-    requiredFixings_.addFixingDates(c.fixingDates(), IndexNameTranslator::instance().oreName(indexName), c.date());
+    requiredFixings_.addFixingDates(c.fixingDates(), IndexNameTranslator::instance().oreName(indexName), c.date(),
+                                    true);
 }
 
 void FixingDateGetter::visit(QuantExt::CappedFlooredOvernightIndexedCoupon& c) { 
