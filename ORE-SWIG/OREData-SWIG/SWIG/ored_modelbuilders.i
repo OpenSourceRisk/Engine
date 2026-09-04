@@ -192,6 +192,7 @@ public:
         const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::vector<QuantLib::Period>& expiries = {},
         const std::set<QuantLib::Date>& effectiveSimulationDates = {},
+        const std::string& referenceCalibrationGrid = {},
         const std::vector<QuantLib::Real>& moneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::vector<QuantLib::Period>& varianceTerms = {},
         const std::vector<QuantLib::Real>& initialValues = {0.04, 1.0, 0.5, -0.9, 0.04},
