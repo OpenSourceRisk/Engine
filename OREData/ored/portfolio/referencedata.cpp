@@ -18,6 +18,7 @@
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/portfolio.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/tradefactory.hpp>
@@ -568,6 +569,8 @@ void PortfolioBasketReferenceDatum::fromXML(XMLNode* node) {
          }
 
         tradecomponents_ = portfolio->toXMLString();
+
+        fxTerms_ = XMLUtils::getChildrenValues(innerNode, "FXTerms", "FXIndex", false);
 }
 
 vector<QuantLib::ext::shared_ptr<Trade>> PortfolioBasketReferenceDatum::getTrades() const {
@@ -588,7 +591,8 @@ XMLNode* PortfolioBasketReferenceDatum::toXML(XMLDocument& doc) const {
         for (auto& u : getTrades()) {
             XMLUtils::appendNode(cNode, u->toXML(doc));
         }
-
+        if (!fxTerms_.empty())
+            XMLUtils::addChildren(doc, rdNode, "FXTerms", "FXIndex", fxTerms_);
         return node;
 }
 

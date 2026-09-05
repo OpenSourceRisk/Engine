@@ -67,7 +67,7 @@ public:
  */
 class NPVCalculator : public ValuationCalculator {
 public:
-    //! base ccy and index to write to,add aggregate flows between sim dates [d(i), d(i+1)] to npv at d(i+1)
+    //! base ccy and index to write to, add aggregate flows between sim dates (d(i), d(i+1)] to npv at d(i+1)
     NPVCalculator(const std::string& baseCcyCode, Size index = 0, bool laxFxConversion = false,
                   bool includeAggregateFlows = false)
         : baseCcyCode_(baseCcyCode), index_(index), laxFxConversion_(laxFxConversion),

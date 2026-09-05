@@ -17,6 +17,7 @@
 */
 
 #include <boost/algorithm/string/find.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/historicalscenariogenerator.hpp>
 #include <orea/scenario/scenarioutilities.hpp>
 #include <orea/scenario/simplescenario.hpp>

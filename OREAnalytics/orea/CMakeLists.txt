@@ -22,6 +22,7 @@ aggregation/simmhelper.cpp
 aggregation/staticcreditxvacalculator.cpp
 aggregation/xvacalculator.cpp
 app/analytic.cpp
+app/analytics/addbermudanclones.cpp
 app/analytics/analyticfactory.cpp
 app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
@@ -139,6 +140,7 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
 scenario/crossassetmodelscenariogenerator.cpp
@@ -200,6 +202,7 @@ simm/simmconcentrationisdav2_6_5.cpp
 simm/simmconcentrationisdav2_7_2412.cpp
 simm/simmconcentrationisdav2_8_2506.cpp
 simm/simmconcentrationisdav2_8_2512.cpp
+simm/simmconcentrationisdav2_9_2512.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -218,6 +221,7 @@ simm/simmconfigurationisdav2_6_5.cpp
 simm/simmconfigurationisdav2_7_2412.cpp
 simm/simmconfigurationisdav2_8_2506.cpp
 simm/simmconfigurationisdav2_8_2512.cpp
+simm/simmconfigurationisdav2_9_2512.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -248,6 +252,7 @@ aggregation/simmhelper.hpp
 aggregation/staticcreditxvacalculator.hpp
 aggregation/xvacalculator.hpp
 app/analytic.hpp
+app/analytics/addbermudanclones.hpp
 app/analytics/analyticfactory.hpp
 app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
@@ -378,6 +383,7 @@ engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
 scenario/aggregationscenariodata.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
 scenario/clonescenariofactory.hpp
 scenario/crossassetmodelscenariogenerator.hpp
@@ -444,6 +450,7 @@ simm/simmconcentrationisdav2_6_5.hpp
 simm/simmconcentrationisdav2_7_2412.hpp
 simm/simmconcentrationisdav2_8_2506.hpp
 simm/simmconcentrationisdav2_8_2512.hpp
+simm/simmconcentrationisdav2_9_2512.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -462,6 +469,7 @@ simm/simmconfigurationisdav2_6_5.hpp
 simm/simmconfigurationisdav2_7_2412.hpp
 simm/simmconfigurationisdav2_8_2506.hpp
 simm/simmconfigurationisdav2_8_2512.hpp
+simm/simmconfigurationisdav2_9_2512.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp

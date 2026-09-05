@@ -24,8 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/creditdefaultswapdata.hpp>
-#include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <vector>
 
 namespace ore {

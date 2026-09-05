@@ -23,12 +23,13 @@
 #pragma once
 
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/tradefactory.hpp>
-#include <ored/portfolio/referencedata.hpp>
 #include <ostream>
 
 namespace ore {
 namespace data {
+
+class PortfolioBasketReferenceDatum;
+
 using QuantLib::Date;
 using std::string;
 

@@ -26,9 +26,7 @@
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 
-#include <ql/cashflows/conundrumpricer.hpp>
 #include <ql/cashflows/couponpricer.hpp>
-#include <ql/cashflows/lineartsrpricer.hpp>
 
 namespace ore {
 namespace data {

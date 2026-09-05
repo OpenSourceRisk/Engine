@@ -77,7 +77,7 @@ public:
     /*! this method should be called when input parameters
         linked via references or pointers change in order
         to ensure consistent results */
-    virtual void update() const;
+    virtual void updateParametrization() const;
 
     /*! return a name (inflation index, equity name, credit name, etc.) */
     const std::string& name() const { return name_; }
@@ -105,7 +105,7 @@ private:
 
 // inline
 
-inline void Parametrization::update() const {}
+inline void Parametrization::updateParametrization() const {}
 
 inline Time Parametrization::tr(const Time t) const { return t > 0.5 * h_ ? t + 0.5 * h_ : h_; }
 

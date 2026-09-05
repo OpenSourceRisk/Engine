@@ -504,10 +504,14 @@ The meanings and allowable values of the elements in the \lstinline!ConstantMatu
 
 \subsubsection{Forward Volatility Agreement}
 
-% we only have a scripted trade representation for this at the moment
+Forward Volatility Agreements can be represented as {\em scripted trades}; refer to Section
+\ref{app:scriptedtrade} for an introduction. See the listing below for the scripted trade representation.
 
-Forward Volatility Agreements are represented as {\em scripted trades}, refer to Section
-\ref{app:scriptedtrade} for an introduction.
+Forward Volatility Agreements can also be set up as non-scripted (wrapped) trades using
+\emph{FxForwardVolatilityAgreement}, \emph{EquityForwardVolatilityAgreement}, or
+\emph{CommodityForwardVolatilityAgreement}, as described in Section \ref{input:forwardvolatilityagreement}.
+The scripted trade representation has been superseded by these wrapped trade types but is retained for backward
+compatibility.
 
 \begin{minted}[fontsize=\footnotesize]{xml}
 <Trade id="FX_ForwardVolatilityAgreement">

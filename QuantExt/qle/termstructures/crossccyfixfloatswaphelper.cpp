@@ -43,7 +43,8 @@ CrossCcyFixFloatSwapHelper::CrossCcyFixFloatSwapHelper(
     const std::vector<Calendar>& spotFXSettleCalendarVec, QuantLib::ext::optional<bool> includeSpread,
     QuantLib::ext::optional<Period> lookback, QuantLib::ext::optional<Size> fixingDays,
     QuantLib::ext::optional<Size> rateCutoff, QuantLib::ext::optional<bool> isAveraged,
-    QuantLib::ext::optional<bool> observationShift)
+    QuantLib::ext::optional<bool> observationShift,
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention)
     : RelativeDateRateHelper(rate), spotFx_(spotFx), settlementDays_(settlementDays), paymentCalendar_(paymentCalendar),
       paymentConvention_(paymentConvention), tenor_(tenor), fixedCurrency_(fixedCurrency),
       fixedFrequency_(fixedFrequency), fixedConvention_(fixedConvention), fixedDayCount_(fixedDayCount), index_(index),
@@ -51,7 +52,8 @@ CrossCcyFixFloatSwapHelper::CrossCcyFixFloatSwapHelper(
       telescopicValueDates_(telescopicValueDates), pillarChoice_(pillarChoice),
       spotFXSettleDaysVec_(spotFXSettleDaysVec), spotFXSettleCalendarVec_(spotFXSettleCalendarVec),
       includeSpread_(includeSpread), lookback_(lookback), fixingDays_(fixingDays), rateCutoff_(rateCutoff),
-      isAveraged_(isAveraged), observationShift_(observationShift) {
+      isAveraged_(isAveraged), observationShift_(observationShift),
+      settlementConvention_(std::move(settlementConvention)) {
 
     QL_REQUIRE(!spotFx_.empty(), "Spot FX quote cannot be empty.");
     QL_REQUIRE(fixedCurrency_ != index_->currency(), "Fixed currency should not equal float leg currency.");
@@ -108,11 +110,17 @@ void CrossCcyFixFloatSwapHelper::initializeDates() {
     Date end = start + tenor_;
 
     // calc spotFXSettleDate
-    Date spotFXSettleDate = referenceDate;
-    Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
-    for (Size i = 0; i < numSpotFXSettleDays; i++) {
-        // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
-        spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+    Date spotFXSettleDate;
+    if (!settlementConvention_) {
+        spotFXSettleDate = referenceDate;
+        Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
+        for (Size i = 0; i < numSpotFXSettleDays; i++) {
+            // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
+            spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+        }
+    } else {
+        // Note, no adjustment of the evaluation date here.
+        spotFXSettleDate = spotDate(*settlementConvention_, evaluationDate_);
     }
 
     // Nominals

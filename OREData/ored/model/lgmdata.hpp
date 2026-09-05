@@ -43,6 +43,43 @@ using namespace QuantLib;
 class VolatilityParameter;
 class ReversionParameter;
 
+/*! LGM reversion transformation.
+
+    This class holds values for possibly transforming the reversion parameter of the LGM model. The use of this is
+    outlined in <em>Modern Derivatives Pricing and Credit Exposure Analysis</em>, Section 16.4.
+
+    \ingroup models
+ */
+class LgmReversionTransformation : public XMLSerializable {
+public:
+    LgmReversionTransformation();
+    LgmReversionTransformation(QuantLib::Time horizon, QuantLib::Real scaling);
+
+    //! \name Inspectors
+    //@{
+    QuantLib::Time horizon() const;
+    QuantLib::Real scaling() const;
+    //@}
+
+    //! \name Setters
+    //@{
+    void setHorizon(const Real v);
+    void setScaling(const Real v);
+    //@}
+
+    //! \name Serialisation
+    //@{
+    void fromXML(XMLNode* node) override;
+    XMLNode* toXML(XMLDocument& doc) const override;
+    //@}
+
+    bool operator==(const LgmReversionTransformation& rhs) const = default;
+
+private:
+    QuantLib::Time horizon_ = 0.0;
+    QuantLib::Real scaling_ = 1.0;
+};
+
 //! Linear Gauss Markov Model Parameters
 /*!
   This class contains the description of a Linear Gauss Markov interest rate model
@@ -75,7 +112,7 @@ public:
     LgmData()
         : IrModelData("LGM", "", CalibrationType::None), revType_(ReversionType::Hagan),
           volType_(VolatilityType::Hagan), calibrateH_(false), hType_(ParamType::Constant), calibrateA_(false),
-          aType_(ParamType::Constant), shiftHorizon_(0.0), scaling_(1.0) {}
+          aType_(ParamType::Constant) {}
 
     //! Detailed constructor
     LgmData(std::string qualifier, CalibrationType calibrationType, ReversionType revType, VolatilityType volType,
@@ -85,16 +122,12 @@ public:
             std::vector<std::string> optionTerms = std::vector<std::string>(),
             std::vector<std::string> optionStrikes = std::vector<std::string>(),
             const QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping inputFloatSpreadMapping =
-	    QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping::proRata)
+                QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping::proRata)
         : IrModelData("LGM", qualifier, calibrationType), revType_(revType), volType_(volType), calibrateH_(calibrateH),
           hType_(hType), hTimes_(hTimes), hValues_(hValues), calibrateA_(calibrateA), aType_(aType), aTimes_(aTimes),
-          aValues_(aValues), shiftHorizon_(shiftHorizon), scaling_(scaling), optionExpiries_(optionExpiries),
+          aValues_(aValues), parameterTransformation_(shiftHorizon, scaling), optionExpiries_(optionExpiries),
           optionTerms_(optionTerms), optionStrikes_(optionStrikes), floatSpreadMapping_(inputFloatSpreadMapping) {}
 
-    //! Clear list of calibration instruments
-    void clear() override;
-
-    //! Reset member variables to defaults
     void reset() override;
 
     //! \name Serialisation
@@ -107,31 +140,41 @@ public:
     //@{
     ReversionType& reversionType() { return revType_; }
     VolatilityType& volatilityType() { return volType_; }
+
     bool& calibrateH() { return calibrateH_; }
     ParamType& hParamType() { return hType_; }
     std::vector<Time>& hTimes() { return hTimes_; }
     std::vector<Real>& hValues() { return hValues_; }
+
     bool& calibrateA() { return calibrateA_; }
     ParamType& aParamType() { return aType_; }
     std::vector<Time>& aTimes() { return aTimes_; }
     std::vector<Real>& aValues() { return aValues_; }
-    Real& shiftHorizon() { return shiftHorizon_; }
-    Real& scaling() { return scaling_; }
+
+    Real shiftHorizon() const { return parameterTransformation_.horizon(); }
+    Real scaling() const { return parameterTransformation_.scaling(); }
+    void setShiftHorizon(const Real v) { parameterTransformation_.setHorizon(v); }
+    void setScaling(const Real v) { parameterTransformation_.setScaling(v); }
+
     QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping& floatSpreadMapping() { return floatSpreadMapping_; }
-    std::vector<std::string>& optionExpiries() const { return optionExpiries_; }
-    std::vector<std::string>& optionTerms() const { return optionTerms_; }
-    std::vector<std::string>& optionStrikes() const { return optionStrikes_; }
+
+    std::vector<std::string>& optionExpiries() { return optionExpiries_; }
+    std::vector<std::string>& optionTerms() { return optionTerms_; }
+    std::vector<std::string>& optionStrikes() { return optionStrikes_; }
+
+    const std::vector<std::string>& optionExpiries() const { return optionExpiries_; }
+    const std::vector<std::string>& optionTerms() const { return optionTerms_; }
+    const std::vector<std::string>& optionStrikes() const { return optionStrikes_; }
     ReversionParameter reversionParameter() const;
     VolatilityParameter volatilityParameter() const;
     //@}
 
     //! \name Operators
     //@{
-    bool operator==(const LgmData& rhs);
-    bool operator!=(const LgmData& rhs);
+    bool operator==(const LgmData& rhs) const = default;
     //@}
 
-private:
+protected:
     ReversionType revType_;
     VolatilityType volType_;
     bool calibrateH_;
@@ -142,10 +185,10 @@ private:
     ParamType aType_;
     std::vector<Time> aTimes_;
     std::vector<Real> aValues_;
-    Real shiftHorizon_, scaling_;
-    mutable std::vector<std::string> optionExpiries_;
-    mutable std::vector<std::string> optionTerms_;
-    mutable std::vector<std::string> optionStrikes_;
+    LgmReversionTransformation parameterTransformation_;
+    std::vector<std::string> optionExpiries_;
+    std::vector<std::string> optionTerms_;
+    std::vector<std::string> optionStrikes_;
     QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping floatSpreadMapping_ =
         QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping::proRata;
 };
@@ -158,38 +201,6 @@ QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping parseFloatSpreadMapping(
 //! Enum to string
 std::ostream& operator<<(std::ostream& oss, const LgmData::ReversionType& type);
 std::ostream& operator<<(std::ostream& oss, const LgmData::VolatilityType& type);
-
-/*! LGM reversion transformation.
-    
-    This class holds values for possibly transforming the reversion parameter of the LGM model. The use of this is 
-    outlined in <em>Modern Derivatives Pricing and Credit Exposure Analysis</em>, Section 16.4.
-
-    \ingroup models
- */
-class LgmReversionTransformation : public XMLSerializable {
-public:
-    //! Default constructor setting the horizon to 0.0 and the scaling to 1.0.
-    LgmReversionTransformation();
-
-    //! Detailed constructor
-    LgmReversionTransformation(QuantLib::Time horizon, QuantLib::Real scaling);
-
-    //! \name Inspectors
-    //@{
-    QuantLib::Time horizon() const;
-    QuantLib::Real scaling() const;
-    //@}
-
-    //! \name Serialisation
-    //@{
-    void fromXML(XMLNode* node) override;
-    XMLNode* toXML(XMLDocument& doc) const override;
-    //@}
-
-private:
-    QuantLib::Time horizon_;
-    QuantLib::Real scaling_;
-};
 
 } // namespace data
 } // namespace ore

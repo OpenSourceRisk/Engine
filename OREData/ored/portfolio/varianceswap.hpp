@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include <ored/portfolio/builders/varianceswap.hpp>
-
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
 

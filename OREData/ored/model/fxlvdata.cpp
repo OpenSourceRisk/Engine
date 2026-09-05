@@ -17,7 +17,6 @@
 */
 
 #include <ored/model/fxlvdata.hpp>
-#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 
 namespace ore {

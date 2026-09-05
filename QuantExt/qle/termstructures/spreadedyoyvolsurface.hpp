@@ -33,7 +33,7 @@
 namespace QuantExt {
 using namespace QuantLib;
 
-class SpreadedYoYVolatilitySurface : public QuantExt::YoYOptionletVolatilitySurface, public LazyObject {
+class SpreadedYoYVolatilitySurface : public QuantLib::YoYOptionletVolatilitySurface, public LazyObject {
 public:
     // warning we assume that volatilities are retrieved with obLag = -1D, i.e. using the standard lag from the ts
     SpreadedYoYVolatilitySurface(const Handle<YoYOptionletVolatilitySurface>& baseVol,

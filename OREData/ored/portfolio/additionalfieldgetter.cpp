@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/additionalfieldgetter.hpp>
+#include <ored/portfolio/portfolio.hpp>
 #include <ored/portfolio/trade.hpp>
 
 using ore::data::Portfolio;

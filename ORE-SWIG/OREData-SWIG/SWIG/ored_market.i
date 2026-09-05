@@ -136,7 +136,7 @@ class MarketImpl {
                            const std::string& configuration = Market::defaultConfiguration) const;
 
     // YoY Inflation CapFloor volatilities
-    QuantLib::Handle<QuantExt::YoYOptionletVolatilitySurface>
+    QuantLib::Handle<QuantLib::YoYOptionletVolatilitySurface>
       yoyCapFloorVol(const std::string& ccy,
                      const std::string& configuration = Market::defaultConfiguration) const;
 

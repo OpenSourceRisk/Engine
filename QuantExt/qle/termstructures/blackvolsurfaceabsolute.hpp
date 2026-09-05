@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <qle/time/fxdategeneration.hpp>
 #include <ql/quotes/deltavolquote.hpp>
 #include <ql/math/interpolation.hpp>
 #include <ql/option.hpp>
@@ -46,7 +47,8 @@ public:
         const DeltaVolQuote::AtmType at = DeltaVolQuote::AtmType::AtmDeltaNeutral,
         const Period& switchTenor = 2 * Years, const DeltaVolQuote::DeltaType ltdt = DeltaVolQuote::DeltaType::Fwd,
         const DeltaVolQuote::AtmType ltat = DeltaVolQuote::AtmType::AtmDeltaNeutral,
-        const SmileInterpolation smileInterpolation = SmileInterpolation::Cubic, const bool flatExtrapolation = true);
+        const SmileInterpolation smileInterpolation = SmileInterpolation::Cubic, const bool flatExtrapolation = true,
+        QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention = QuantLib::ext::nullopt);
 
     Date maxDate() const override { return Date::maxDate(); }
     Real minStrike() const override { return 0; }
@@ -85,6 +87,7 @@ private:
     SmileInterpolation smileInterpolation_;
     std::vector<QuantLib::ext::shared_ptr<Interpolation>> interpolation_;
     bool flatExtrapolation_;
+    QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention_;
 
     mutable std::vector<Real> expiryTimes_;
     mutable std::vector<Date> settlementDates_;

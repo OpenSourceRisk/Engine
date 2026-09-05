@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/nettingsetmanager.hpp>
+#include <ored/portfolio/nettingsetdefinition.hpp>
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <ored/utilities/log.hpp>

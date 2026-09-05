@@ -16,6 +16,7 @@
 */
 
 #include <ored/utilities/inflationstartdate.hpp>
+#include <ql/indexes/inflationindex.hpp>
 
 namespace ore {
 namespace data {

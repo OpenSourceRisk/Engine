@@ -104,10 +104,7 @@ public:
     IrModelData(const std::string& name,const std::string& qualifier, CalibrationType calibrationType)
         : name_(name), qualifier_(qualifier), calibrationType_(calibrationType) {}
 
-    //! Clear list of calibration instruments
-    virtual void clear();
-
-    //! Reset member variables to defaults
+    //! Reset member variables
     virtual void reset();
 
     //! \name Serialisation
@@ -126,6 +123,8 @@ public:
     // ccy associated to qualifier, which might be an ibor / ois index name or a currency
     virtual std::string ccy() const;       
     //@}
+
+    bool operator==(const IrModelData& rhs) const = default;
 
 protected:
     std::string name_;

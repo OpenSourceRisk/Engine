@@ -143,6 +143,7 @@
       <DayCounter>A365</DayCounter>
       <Lag>3M</Lag>
       <Frequency>Monthly</Frequency>
+      <UseLastFixingDate>false</UseLastFixingDate>
       <Tolerance>0.000000000001</Tolerance>
     </InflationCurve>
     <InflationCurve>
@@ -201,4 +202,3 @@
     </Correlation>
   </Correlations>
 </CurveConfiguration>
-

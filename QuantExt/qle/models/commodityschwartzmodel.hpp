@@ -77,7 +77,6 @@ public:
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> parametrization() const { return parametrization_; }
 
     //! observer and linked calibrated model interface
-    void update() override;
     void generateArguments() override;
 
 private:

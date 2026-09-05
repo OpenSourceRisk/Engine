@@ -37,16 +37,18 @@ Array IrHwStateProcess::drift(Time t, const Array& s) const {
             timeStepCache_drift_ = 0;
     }
 
+    bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
+    Array result(parametrization_->n() + (ba ? 1 : 0), 0.0);
+
     Array ones(parametrization_->n(), 1.0);
     Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
     Array drift_x = y * ones - parametrization_->kappa(t) * x;
-    if (!(evaluateBankAccount_ && measure_ == IrModel::Measure::BA)) {
-        return drift_x;
-    }
-    Array drift_int_x = x;
-    Array result(2 * parametrization_->n());
+
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
-    std::copy(drift_int_x.begin(), drift_int_x.end(), std::next(result.begin(), parametrization_->n()));
+
+    if (ba) {
+        result[parametrization_->n()] = std::accumulate(x.begin(), x.end(), 0.0);
+    }
     return result;
 }
 
@@ -79,9 +81,10 @@ Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
 void IrHwStateProcess::resetCache(const Size timeSteps) const {
     cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
     timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
+    timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
     cache_drift_.clear();
     cache_diffusion_.clear();
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 } // namespace QuantExt

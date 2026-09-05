@@ -27,9 +27,13 @@
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
 
-#include <qle/indexes/genericindex.hpp>
+namespace QuantExt {
+class GenericIndex;
+}
 
-#include <ql/instruments/vanillaoption.hpp>
+namespace QuantLib {
+class VanillaOption;
+}
 
 namespace ore {
 namespace data {

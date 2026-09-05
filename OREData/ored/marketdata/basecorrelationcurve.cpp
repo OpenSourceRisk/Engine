@@ -17,6 +17,7 @@
 */
 
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
@@ -177,7 +178,7 @@ BaseCorrelationCurve::BaseCorrelationCurve(
             } else if (quoteType == MarketDatum::QuoteType::PRICE) {
                 buildFromUpfronts(asof, config, qData);
             } else {
-                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or TRANCHE_UPFRONT");
+                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or PRICE");
             }
             break;
         } catch (std::exception& e) {
@@ -299,6 +300,16 @@ BaseCorrelationCurve::adjustForLosses(const vector<Real>& detachPoints) const {
         Real newTranche = tranche - std::max(std::min(recovered - above, tranche), 0.0) -
                           std::max(std::min(lost - below, tranche), 0.0);
         Real newDetach = (newBelow + newTranche) / totalRemainingWeight;
+        if (newDetach > 1.0) {
+            Real originalDetach = newDetach;
+            newDetach = 1.0;
+            std::ostringstream detail;
+            detail << std::fixed << std::setprecision(9) << "Adjusted detachment point " << originalDetach
+                   << " exceeded 1.0 and was clamped to " << newDetach
+                   << ". This can happen when the constituent weights in the CreditIndexReferenceDatum do not sum to 1.";
+            StructuredCurveWarningMessage(spec_.curveConfigID(), "Clamped adjusted detachment point", detail.str())
+                .log();
+        }
 
         TLOG("Quoted detachment point " << detachPoints[i] << " adjusted to " << newDetach << ".");
 

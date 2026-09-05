@@ -21,12 +21,7 @@
 
 #pragma once
 
-#include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/barrieroption.hpp>
-#include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
-
-#include <ql/instruments/barriertype.hpp>
 
 namespace ore {
 namespace data {

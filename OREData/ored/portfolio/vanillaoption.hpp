@@ -26,7 +26,6 @@
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/tradestrike.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
@@ -76,8 +75,13 @@ protected:
     std::pair<QuantLib::Option::Type, QuantLib::ext::shared_ptr<QuantLib::StrikedTypePayoff>> payoffDetails() const;
 
     void setInstrumentWrapper(const QuantLib::ext::shared_ptr<Instrument>& mainInstrument,
-        const std::string& discountCurve, const QuantLib::Currency& npvCurrency,
-        const std::string& configuration, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory);
+                              const std::string& discountCurve, const QuantLib::Currency& npvCurrency,
+                              const std::string& configuration,
+                              const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                              const QuantLib::ext::shared_ptr<EngineBuilder>& builder,
+                              QuantLib::Exercise::Type exerciseType = QuantLib::Exercise::European,
+                              const QuantLib::Date& cashSettlementPaymentDate = QuantLib::Date(),
+                              const QuantLib::ext::shared_ptr<Instrument>& cashSettlementExerciseInstrument = nullptr);
 
     AssetClass assetClassUnderlying_;
     OptionData option_;

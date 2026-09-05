@@ -67,7 +67,8 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
             if (date > d0) {
                 flows = getAggregateTradeFlows(
-                            d0, date, trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false),
+                            d0, date,
+                            trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true),
                             simMarket, Market::defaultConfiguration, baseCcyCode_) /
                         simMarket->numeraire();
             }

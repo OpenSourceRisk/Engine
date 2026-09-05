@@ -56,7 +56,7 @@ public:
     //! IrModel interface
 
     Measure measure() const override { return measure_; }
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
     Size n() const override;
     Size m() const override;
@@ -125,8 +125,7 @@ public:
                              const Constraint& constraint = Constraint(),
                              const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
 
     /*! calibration constraints, these can be used directly, or
@@ -152,7 +151,8 @@ public:
     /*! get info on how the model was calibrated */
     const LgmCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    void enableCache(const bool enable, const std::vector<Size>& loopSizes = {0, 0}) override {
+    bool supportsCache() const override { return true; }
+    void enableCache(const bool enable, const std::vector<Size>& loopSizes = {0, 0}) const override {
         enableCache_ = enable;
         numeraireCacheReady_ = discountBondCacheReady_ = false;
         discountBondCacheSize_ = loopSizes[0];
@@ -171,12 +171,12 @@ private:
     Measure measure_;
     Discretization discretization_;
     bool evaluateBankAccount_;
-    QuantLib::ext::shared_ptr<StochasticProcess1D> stateProcess_;
+    QuantLib::ext::shared_ptr<StochasticProcess> stateProcess_;
     LgmCalibrationInfo calibrationInfo_;
 
-    bool enableCache_ = false;
-    Size discountBondCacheSize_ = 0;
-    Size numeraireCacheSize_ = 0;
+    mutable bool enableCache_ = false;
+    mutable Size discountBondCacheSize_ = 0;
+    mutable Size numeraireCacheSize_ = 0;
     mutable bool discountBondCacheReady_ = false;
     mutable bool numeraireCacheReady_ = false;
     mutable Size discountBondCacheCounter_ = 0;
@@ -189,19 +189,16 @@ typedef LinearGaussMarkovModel LGM;
 
 // inline
 
-inline void LinearGaussMarkovModel::update() {
-    parametrization_->update();
+inline void LinearGaussMarkovModel::generateArguments() {
+    parametrization_->updateParametrization();
     notifyObservers();
     numeraireCacheReady_ = discountBondCacheReady_ = false;
     discountBondCacheCounter_ = 0;
     numeraireCacheCounter_ = 0;
 }
 
-inline void LinearGaussMarkovModel::generateArguments() { update(); }
-
 inline QuantLib::ext::shared_ptr<StochasticProcess> LinearGaussMarkovModel::stateProcess() const {
-    // implementation only supports LGM measure, therefore return nullptr for other measures
-    return measure_ == Measure::LGM ? stateProcess_ : nullptr;
+    return stateProcess_;
 }
 
 inline QuantLib::Real
@@ -282,7 +279,9 @@ inline Real LinearGaussMarkovModel::discountBond(const Time t, const Time T, con
 inline QuantLib::Real
 LinearGaussMarkovModel::shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    return discountCurve->forwardRate(t, t, QuantLib::Compounding::Continuous) + x[0] * parametrization_->Hprime(t) +
+    return (discountCurve.empty() ? parametrization_->termStructure() : discountCurve)
+               ->forwardRate(t, t, QuantLib::Compounding::Continuous) +
+           x[0] * parametrization_->Hprime(t) +
            parametrization_->zeta(t) * parametrization_->Hprime(t) * parametrization_->H(t);
 }
 

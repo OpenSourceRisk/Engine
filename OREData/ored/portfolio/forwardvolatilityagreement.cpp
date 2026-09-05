@@ -106,7 +106,7 @@ void ForwardVolatilityAgreement::build(const QuantLib::ext::shared_ptr<EngineFac
 
     script_ = {{"", ScriptedTradeScriptData(
                         isStraddle ? straddleScript : putScript,
-                        "FVA",
+                        "FVA", {},
                         {{"currentNotional", "Quantity"}, {"notionalCurrency", "PayCcy"}}, {})}};
     ScriptedTrade::build(factory);
 }

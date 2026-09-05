@@ -72,6 +72,8 @@ protected:
 
     mutable Matrix sqrtCorrelation_;
 
+    bool useLegacyPath_;
+
     class ExactDiscretization : public StochasticProcess::discretization {
     public:
         ExactDiscretization(QuantLib::ext::shared_ptr<const CrossAssetModel> model,

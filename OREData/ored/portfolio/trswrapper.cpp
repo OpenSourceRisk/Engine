@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/trswrapper.hpp>
+#include <ql/utilities/dataformatters.hpp>
 #include <ored/portfolio/bondposition.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <qle/indexes/compositeindex.hpp>

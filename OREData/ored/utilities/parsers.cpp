@@ -150,6 +150,14 @@ Integer parseInteger(const string& s) {
     }
 }
 
+Natural parseNatural(const string& s) {
+    try {
+        return boost::lexical_cast<Natural>(s.c_str());
+    } catch (std::exception& ex) {
+        QL_FAIL("Failed to parseNatural(\"" << s << "\") " << ex.what());
+    }
+}
+
 bool parseBool(const string& s) {
     static map<string, bool> b = {{"Y", true},      {"YES", true},    {"TRUE", true},   {"True", true},
                                   {"true", true},   {"1", true},      {"N", false},     {"NO", false},
@@ -267,6 +275,8 @@ DayCounter parseDayCounter(const string& s) {
                                         {"Actual/Actual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ACT/ACT.ISMA", ActualActual(ActualActual::ISMA)},
+                                        {"ACTB/ACTB", ActualActual(ActualActual::ISMA)},
+                                        {"ActB/ActB", ActualActual(ActualActual::ISMA)},
                                         {"ActActICMA", ActualActual(ActualActual::ISMA)},
                                         {"Actual/Actual (ICMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ICMA)", ActualActual(ActualActual::ISMA)},
@@ -292,7 +302,6 @@ DayCounter parseDayCounter(const string& s) {
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-
     } else {
         QL_FAIL("DayCounter \"" << s << "\" not recognized");
     }
@@ -306,6 +315,10 @@ QuantExt::ConfigurableCurrency::Type parseCurrencyType(const string& s) {
         {"Fiat", QuantExt::ConfigurableCurrency::Type::Major}, {"Metal", QuantExt::ConfigurableCurrency::Type::Metal}, 
         {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
         {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
+
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
 
     auto it = m.find(s);
     if (it != m.end()) {

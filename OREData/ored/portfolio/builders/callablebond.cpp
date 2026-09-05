@@ -17,6 +17,7 @@
 */
 
 #include <ored/model/lgmbuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/portfolio/builders/callablebond.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -91,7 +92,7 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
     data->aTimes() = sigmaTimes;
     data->volatilityType() = volatilityType;
     data->calibrationType() = calibration;
-    data->shiftHorizon() = shiftHorizon;
+    data->setShiftHorizon(shiftHorizon);
     data->floatSpreadMapping() = floatSpreadMapping;
 
     std::vector<Date> effExpiries;
@@ -219,7 +220,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
     data->aTimes() = sigmaTimes;
     data->volatilityType() = volatilityType;
     data->calibrationType() = calibration;
-    data->shiftHorizon() = shiftHorizon;
+    data->setShiftHorizon(shiftHorizon);
     data->floatSpreadMapping() = floatSpreadMapping;
 
     std::vector<Date> effExpiries;
@@ -285,7 +286,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
                                                                                          << creditSigmaTimes.size() << ")");
         auto creditLgmData = ext::make_shared<CrLgmData>();
         creditLgmData->reset();
-        creditLgmData->name() = creditCurveId;
+        creditLgmData->qualifier() = creditCurveId;
         creditLgmData->ccy() = ccy;
         creditLgmData->calibrationType() = CalibrationType::None;
         creditLgmData->hParamType() = ParamType::Constant;
