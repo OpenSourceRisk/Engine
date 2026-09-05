@@ -20,8 +20,6 @@
 
 #include <ored/portfolio/basketdata.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
-#include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ql/instruments/creditdefaultswap.hpp>
 
 namespace ore {

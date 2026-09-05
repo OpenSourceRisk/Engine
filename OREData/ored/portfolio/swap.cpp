@@ -27,6 +27,7 @@
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
+#include <ql/termstructures/yieldtermstructure.hpp>
 
 #include <ql/indexes/inflation/euhicp.hpp>
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>

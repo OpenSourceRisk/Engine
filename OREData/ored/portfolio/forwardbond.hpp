@@ -23,7 +23,6 @@
 #pragma once
 
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/trade.hpp>
 
 namespace ore {
 namespace data {

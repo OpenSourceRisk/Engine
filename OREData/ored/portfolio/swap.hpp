@@ -26,7 +26,10 @@
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ql/handle.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
+
+namespace QuantLib {
+class YieldTermStructure;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {

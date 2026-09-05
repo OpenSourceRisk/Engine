@@ -25,6 +25,8 @@
 
 #include <ored/portfolio/instrumentwrapper.hpp>
 
+#include <ql/instrument.hpp>
+
 namespace ore {
 namespace data {
 
@@ -118,10 +120,12 @@ protected:
     Real undMultiplier_;
     mutable bool exercised_;
     bool exercisable_;
+    QuantLib::Date initialisationDate_;
     mutable QuantLib::Date exerciseDate_;
     mutable QuantLib::Date settlementDate_;
     mutable Real cachedNpv_;
     mutable Real cachedExerciseValue_ = QuantLib::Null<Real>();
+    mutable std::map<std::string, QuantLib::ext::any> exerciseAdditionalResults_;
 };
 
 //! European Option Wrapper

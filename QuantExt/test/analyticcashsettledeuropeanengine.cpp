@@ -29,7 +29,11 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 #include <qle/indexes/commodityindex.hpp>
+#include <qle/instruments/cashsettledamericanoption.hpp>
+#include <qle/instruments/cashflowresults.hpp>
 #include <qle/pricingengines/analyticcashsettledeuropeanengine.hpp>
+#include <qle/pricingengines/baroneadesiwhaleyengine.hpp>
+#include <qle/pricingengines/cashsettledamericanengine.hpp>
 #include <qle/termstructures/pricecurve.hpp>
 
 using namespace boost::unit_test_framework;
@@ -474,6 +478,55 @@ BOOST_DATA_TEST_CASE(testOptionAutomaticExerciseOnPayment, bdata::make(strikes) 
     for (const auto& kv : cashSettledResults) {
         BOOST_TEST_CONTEXT("With result " << kv.first) { BOOST_CHECK(close(kv.second, 0.0)); }
     }
+}
+
+BOOST_AUTO_TEST_CASE(testOptionSettlementCashflowOnPaymentDate) {
+
+    Date payment(3, Sep, 2020);
+    Settings::instance().evaluationDate() = payment;
+    Settings::instance().includeReferenceDateEvents() = false;
+
+    Real strike = 55.0;
+    Real spot = 60.0;
+    CashSettledEuropeanOption option(Option::Call, strike, payment, payment, false);
+    option.setPricingEngine(
+        QuantLib::ext::make_shared<AnalyticCashSettledEuropeanEngine>(getProcess(spot, 0.30, 0.02, 0.01)));
+
+    BOOST_CHECK_SMALL(option.NPV(), 1e-12);
+
+    const auto& additionalResults = option.additionalResults();
+    auto cashflows = additionalResults.find("cashFlowResults");
+    BOOST_REQUIRE(cashflows != additionalResults.end());
+    const auto& results = QuantLib::ext::any_cast<const vector<CashFlowResults>&>(cashflows->second);
+    BOOST_REQUIRE_EQUAL(results.size(), 1);
+    BOOST_CHECK_EQUAL(results.front().payDate, payment);
+    BOOST_CHECK_SMALL(results.front().amount - (spot - strike), 1e-12);
+}
+
+BOOST_AUTO_TEST_CASE(testAmericanOptionSettlementCashflowOnPaymentDate) {
+
+    Date payment(3, Sep, 2020);
+    Settings::instance().evaluationDate() = payment;
+    Settings::instance().includeReferenceDateEvents() = false;
+
+    Real strike = 55.0;
+    Real spot = 60.0;
+    Rate r = 0.02;
+    auto process = getProcess(spot, 0.30, r, 0.01);
+    CashSettledAmericanOption option(Option::Call, strike, payment, payment, false);
+    auto underlyingEngine = QuantLib::ext::make_shared<BaroneAdesiWhaleyApproximationEngine>(process);
+    option.setPricingEngine(
+        QuantLib::ext::make_shared<CashSettledAmericanEngine>(underlyingEngine, flatYts(r), process));
+
+    BOOST_CHECK_SMALL(option.NPV(), 1e-12);
+
+    const auto& additionalResults = option.additionalResults();
+    auto cashflows = additionalResults.find("cashFlowResults");
+    BOOST_REQUIRE(cashflows != additionalResults.end());
+    const auto& results = QuantLib::ext::any_cast<const vector<CashFlowResults>&>(cashflows->second);
+    BOOST_REQUIRE_EQUAL(results.size(), 1);
+    BOOST_CHECK_EQUAL(results.front().payDate, payment);
+    BOOST_CHECK_SMALL(results.front().amount - (spot - strike), 1e-12);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

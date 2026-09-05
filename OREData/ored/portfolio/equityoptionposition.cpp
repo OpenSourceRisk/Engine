@@ -22,6 +22,8 @@
 
 #include <qle/indexes/genericindex.hpp>
 
+#include <ql/instruments/vanillaoption.hpp>
+
 namespace ore {
 namespace data {
     

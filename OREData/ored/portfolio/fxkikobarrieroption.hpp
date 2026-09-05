@@ -26,7 +26,6 @@
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/fxderivative.hpp>
 #include <ored/portfolio/barrierdata.hpp>
-#include <ql/instruments/barriertype.hpp>
 
 namespace ore {
 namespace data {

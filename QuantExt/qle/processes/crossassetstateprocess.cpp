@@ -557,23 +557,23 @@ Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const 
 }
 
 namespace {
-void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i,
-                            Time t0, Time dt) {
+void applyFxDriftAdjustment(Array& state, const Array& x0,
+                            const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0, Time dt) {
 
     QL_REQUIRE(model->measure() == IrModel::Measure::BA, "CrossAssetStateProcess::applyFxDriftAdjustment(): measure ("
                                                              << static_cast<int>(model->measure())
                                                              << ") must be bank account");
 
+    Real fxVol = model->fxModel(i - 1)->volatility(
+        t0, getProjectedArray(x0, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0), model->fxModel(i - 1)->n()));
+
     if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::LGM1F) {
         auto m = model->lgm(i);
-        Real corrTmp = model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
-        Real driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          m->parametrization()->alpha(t0) * corrTmp;
+        Real corrTmp =
+            model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
+        Real driftAdj = dt * fxVol * m->parametrization()->alpha(t0) * corrTmp;
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
-        *s += driftAdj;
+        *s -= driftAdj;
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
         auto m = model->hw(i);
         Matrix corrTmp(m->m(), 1);
@@ -581,14 +581,10 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
-        Matrix driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::QG) {
         auto m = model->QG(i);
@@ -597,14 +593,10 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
-        Matrix driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          (transpose(m->parametrization()->sigma(t0)) * corrTmp);
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else {
         QL_FAIL("applyFxDriftAdjustment(): ir model type not handled, expected LGM1F, HW or QG.");
@@ -639,7 +631,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // apply drift adjustment to ir processes in non-domestic currency
 
         for (Size i = 1; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-            applyFxDriftAdjustment(res, model_, i, t0, dt);
+            applyFxDriftAdjustment(res, x0, model_, i, t0, dt);
         }
 
         // eolve fx processes

@@ -17,6 +17,8 @@
 */
 
 #include <ored/portfolio/counterpartymanager.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
+#include <ored/portfolio/counterpartycorrelationmatrix.hpp>
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <ored/utilities/log.hpp>
 

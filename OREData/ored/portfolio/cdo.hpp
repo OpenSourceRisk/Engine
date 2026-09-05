@@ -24,7 +24,6 @@
 #pragma once
 
 #include <ored/portfolio/basketdata.hpp>
-#include <ored/portfolio/referencedata.hpp>
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/trade.hpp>

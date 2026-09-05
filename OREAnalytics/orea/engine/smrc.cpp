@@ -21,9 +21,11 @@
 #include <ored/portfolio/bondoption.hpp>
 #include <ored/portfolio/capfloor.hpp>
 #include <ored/portfolio/commodityforward.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/commodityswap.hpp>
 #include <ored/portfolio/convertiblebond.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/portfolio/envelope.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityoptionposition.hpp>
