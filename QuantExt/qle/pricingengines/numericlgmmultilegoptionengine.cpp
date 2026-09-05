@@ -657,7 +657,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                         exerciseFeeNpvByDate[i] = applyInverseFilter(exerciseFeeNpvByDate[i], exerciseNow);
                     exerciseFeeNpvByDate[europeanOptionCounter] = applyFilter(-rebateNpv, exerciseNow);
                 }
->>>>>>> a64416410c (Merge branch 'master' into 'feature/ACADIAQPR-12879')
             }
             exerciseValue += rebateNpv;
             optionNpv = max(optionNpv, exerciseValue);
