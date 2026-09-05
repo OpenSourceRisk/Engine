@@ -674,11 +674,9 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                     exerciseFeeNpvByDate[europeanOptionCounter] = applyFilter(-rebateNpv, exerciseNow);
                 }
             }
-            exerciseValue += rebateNpv;
             optionNpv = max(optionNpv, exerciseValue);
             if(generateAdditionalResults_) {
-                europeanOptionNpv[europeanOptionCounter--] =
-                    max(0.0, exerciseValue);
+                europeanOptionNpv[europeanOptionCounter--] = max(0.0, exerciseValue);
             }
         }
 
