@@ -60,18 +60,19 @@ FxQuoteBase::FxQuoteBase(
     registerWith(quote_);
     registerWith(sourceYts_);
     registerWith(targetYts_);
-    calculate();
 }
 
 Real FxQuoteBase::value() const {
-    QL_ENSURE(isValid(), "FxQuoteBase: invalid FX quote");
+    if (value_ == Null<Real>())
+        calculate();
+    QL_ENSURE(value_ != Null<Real>(), "FxQuoteBase: invalid FX quote");
     return value_;
 }
 
 void FxQuoteBase::calculate() const {
+    value_ = Null<Real>();
 
     if (quote_.empty() || !quote_->isValid()) {
-        value_ = Null<Real>();
         return;
     }
 
@@ -100,17 +101,25 @@ void FxQuoteBase::calculate() const {
         break;
 
     default:
-        QL_FAIL("FxQuoteBase: unknown FX quote conversion");
+        break;
     }
 }
 
-bool FxQuoteBase::isValid() const { return !quote_.empty() && quote_->isValid() && value_ != Null<Real>(); }
+bool FxQuoteBase::isValid() const {
+    if (value_ == Null<Real>())
+        calculate();
+    return value_ != Null<Real>();
+}
 
 void FxQuoteBase::update() {
     Real tmp = value_;
-    calculate();
-    if (tmp != value_)
+    try {
+        calculate();
+        if (tmp != value_)
+            notifyObservers();
+    } catch (...) {
         notifyObservers();
+    }
 }
 
 FxRateQuote::FxRateQuote(
