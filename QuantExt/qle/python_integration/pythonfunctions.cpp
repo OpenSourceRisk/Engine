@@ -298,11 +298,16 @@ RandomVariable PythonFunctions::conditionalExpectation(const RandomVariable& r,
     QL_FAIL("PythonFunctions::conditionalExpectation(): not available, compile with ORE_PYTHON_INTEGRATION");
 }
 
-void PythonFunctions::setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData) {
-    QL_FAIL("PythonFunctions::setScriptedTradeMarketMetaData(): not available, compile with ORE_PYTHON_INTEGRATION");
+void PythonFunctions::setScriptedTradeData(const std::string& id,
+                                           const std::map<std::string, std::vector<std::string>>& initialContext) {
+    QL_FAIL("PythonFunctions::setScriptedTradeData(): not available, compile with ORE_PYTHON_INTEGRATION");
 }
 
-Real PythonFunctions::scriptedTradePricing(const std::string& id, const Date& valuationDate,
+void PythonFunctions::setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData) {
+    QL_FAIL("PythonFunctions::setScriptedTradeMetaData(): not available, compile with ORE_PYTHON_INTEGRATION");
+}
+
+Real PythonFunctions::scriptedTradePricing(const std::string& id, const QuantLib::Date& valuationDate,
                                            const ScriptedTradeMarketData& marketData) {
     QL_FAIL("PythonFunctions::scriptedTradePricing(): not available, compile with ORE_PYTHON_INTEGRATION");
 }
