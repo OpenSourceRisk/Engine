@@ -225,6 +225,11 @@ void AssetModel::performCalculations() const {
     performModelCalculations();
 }
 
+const ScriptedTradeMarketData& AssetModel::marketData() const {
+    calculate();
+    return model_->marketData();
+}
+
 void AssetModel::initUnderlyingPathsMc() const {
     for (auto const& d : effectiveSimulationDates_) {
         underlyingPaths_[d] = std::vector<RandomVariable>(model_->processes().size(), RandomVariable(size(), 0.0));

@@ -123,7 +123,7 @@ void HestonModelCalibration::buildHelpers() {
     // The NullCalendar is needed below to convert Periods in Days into Dates
     Calendar cal = NullCalendar(); 
     Date refDate = yts->referenceDate();
-    
+
     expiryDates_.clear();
     if (expiries_.size() > 0) {
         // explicit expiries provided: use these to compile expiry date vector
@@ -131,11 +131,21 @@ void HestonModelCalibration::buildHelpers() {
             expiryDates_.push_back(cal.advance(refDate, e));
     } else {
         // explicit expiries missing: use effective simulation dates
-        // FIXME: This may need to be cut down, e.g. imagine daily observation/simulation dates in a barrier option
-        // -> this is the purpose of referenceGrid, which is ignored in this class so far, will tidy this up
-        for (auto d : effectiveSimulationDates_)
-            if (d > refDate)
+        std::vector<Date> referenceCalibrationDates;
+        if (!referenceCalibrationGrid_.empty())
+            referenceCalibrationDates = ore::data::DateGrid(referenceCalibrationGrid_).dates();
+        Date lastRefCalDate = Date::minDate();
+        for (auto d : effectiveSimulationDates_) {
+            if (d <= refDate)
+                continue;
+            auto refCalDate = std::lower_bound(referenceCalibrationDates.begin(), referenceCalibrationDates.end(), d);
+            if (refCalDate == referenceCalibrationDates.end() || *refCalDate > lastRefCalDate) {
                 expiryDates_.push_back(d);
+                if (refCalDate != referenceCalibrationDates.end()) {
+                    lastRefCalDate = *refCalDate;
+                }
+            }
+        }
     }
 
     // FIXME: Expose the error type ?
