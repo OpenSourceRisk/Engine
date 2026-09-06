@@ -77,7 +77,8 @@ public:
                             const Calendar& calendar = QuantLib::TARGET(),
                             const SmileInterpolation& interp = SmileInterpolation::VannaVolga2,
                             const string& conventionsID = "", const std::vector<Size>& smileDelta = {25},
-                            const string& smileExtrapolation = "Flat");
+                            const string& smileExtrapolation = "Flat",
+                            const TimeInterpolation& timeInterpolation = TimeInterpolation::V);
     //! Overload accepting string interpolation (supports SVI variants)
     FXVolatilityCurveConfig(const string& curveID, const string& curveDescription, const Dimension& dimension,
                             const vector<string>& expiries, const vector<string>& deltas = vector<string>(),
@@ -87,7 +88,8 @@ public:
                             const Calendar& calendar = QuantLib::TARGET(),
                             const string& interp = "VannaVolga2",
                             const string& conventionsID = "", const std::vector<Size>& smileDelta = {25},
-                            const string& smileExtrapolation = "Flat");
+                            const string& smileExtrapolation = "Flat",
+                            const TimeInterpolation& timeInterpolation = TimeInterpolation::V);
 
     FXVolatilityCurveConfig(const string& curveID, const string& curveDescription, const Dimension& dimension,
                             const string& baseVolatility1, const string& baseVolatility2,
@@ -169,7 +171,7 @@ private:
     string smileInterpolationStr_;
     SmileInterpolation smileInterpolation_;
     string smileExtrapolation_;
-    TimeInterpolation timeInterpolation_;
+    TimeInterpolation timeInterpolation_ = TimeInterpolation::V;
     string timeWeighting_;
     string baseVolatility1_;
     string baseVolatility2_;
