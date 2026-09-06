@@ -315,7 +315,7 @@ void HistoricalSimulationVarAnalyticImpl::setVarReport(
             benchmarkVarPeriod, scenarios, std::move(fullRevalArgs), std::move(multiThreadsArgs),
             varVars->varBreakDown_, varVars->includeExpectedShortfall_, varVars->tradePnL_, riskFactorBreakdown_,
             inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(), riskClassBreakdown_,
-            varVars->useSimulationSpreadedTermStructures_);
+            varVars->useSimulationSpreadedTermStructures_, varVars->includePeriodCashflow_);
     }
 }
 

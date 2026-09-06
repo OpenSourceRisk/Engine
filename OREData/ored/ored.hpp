@@ -106,6 +106,7 @@
 #include <ored/model/fxbsbuilder.hpp>
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/fxdata.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/fxlvdata.hpp>
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>

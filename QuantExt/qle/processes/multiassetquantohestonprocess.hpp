@@ -30,9 +30,9 @@
 namespace QuantExt {
 using namespace QuantLib;
 
-//! Multi-Asset Quanto Heston Process 
+//! Multi-Asset Quanto Heston Process
 /*!
-  This class models a system of n Heston processes for EQ/COM indices (possibly quanto) and FX indices, 
+  This class models a system of n Heston processes for EQ/COM indices (possibly quanto) and FX indices,
   generalising the Quanto Heston Process that covers two processes, one EQ/COM process and
   one FX process.
 
@@ -54,16 +54,15 @@ using namespace QuantLib;
   proportional to sqrt(V). The evolve method allows all schemes. In case of the non-Euler
   schemes it enforces positive variance by reflection.
 */
-  
+
 class MultiAssetQuantoHestonProcess : public StochasticProcess {
 public:
     MultiAssetQuantoHestonProcess(const std::vector<QuantLib::ext::shared_ptr<HestonProcess>>& processes,
-				  const std::vector<Size>& fxProcessIndices,
-				  const Matrix& spotCorrelation);
+                                  const std::vector<Size>& fxProcessIndices, const Matrix& spotCorrelation);
 
-    MultiAssetQuantoHestonProcess(const std::vector<QuantLib::ext::shared_ptr<PiecewiseTimeDependentHestonProcess>>& processes,
-				  const std::vector<Size>& fxProcessIndices,
-				  const Matrix& spotCorrelation);
+    MultiAssetQuantoHestonProcess(
+        const std::vector<QuantLib::ext::shared_ptr<PiecewiseTimeDependentHestonProcess>>& processes,
+        const std::vector<Size>& fxProcessIndices, const Matrix& spotCorrelation);
 
     Size size() const override;
     Size factors() const override;
@@ -73,47 +72,35 @@ public:
     Array drift(Time t, const Array& x) const override;
     Array evolve(Time t0, const Array& x0, Time dt, const Array& dw) const override;
 
-    Matrix spotCorrelation() { return spotCorrelation_; }
-    Matrix parsimoniousCorrelation() { return correlation_; }
-    //! Allow checking whether the parsimonious correlation matrix is positive definite
-    bool parsimoniousCorrelationNeededSalvaging() { return salvaging_; }
-    std::vector<Real> parsimoniousEigenvalues() { return eigenvalues_; }
-    // Cholesky decomposition of the parsimonious correlation matrix
-    Matrix sqrtCorrelation() { return sqrtCorrelation_; }
+    const Matrix& spotCorrelation() const { return spotCorrelation_; }
+    const Matrix& sqrtSpotCorrelation() const { return sqrtSpotCorrelation_; }
 
 private:
-    //! Updates correlations (Salvaging) if required
-    bool checkCorrelations(Matrix& C);
-    Matrix decorrelationMatrix(const Real& rho, const HestonProcess::Discretization& discretization) const;
-    // Adjustment with constant parameter Heston processes
+    void buildSqrtSpotCorrelation();
+    Matrix correctionMatrix(const Real& rho, const HestonProcess::Discretization& discretization) const;
     Array driftAdjustment(Time t, const Array& x) const;
-    // Adjustment with piecewise constant time-dependent Heston parameters, evaluate at segment midpoint
     Array ptdDriftAdjustment(Time tm, const Array& x) const;
-    // Find the index of the next grid point with grid_[idx] > t
     Size locate(Time t) const;
 
-    Size size_; // Dimensions of the resulting stochastic process, 2 * models
-    Size models_; // number of input processes resp. models
     std::vector<QuantLib::ext::shared_ptr<HestonProcess>> processes_;
     std::vector<QuantLib::ext::shared_ptr<PiecewiseTimeDependentHestonProcess>> ptdProcesses_;
     std::vector<Size> fxProcessIndices_;
     Matrix spotCorrelation_;
-    Array initialValues_;
-
-    // constant paramter processes
-    Matrix correlation_;
-    Matrix sqrtCorrelation_;
-    bool salvaging_;
-    std::vector<Real> eigenvalues_;
-    std::vector<Matrix> decorrelationMatrices_;
-
-    // piecewise processes
     bool isPTD_;
+
+    Size size_;   // Dimensions of the resulting stochastic process, 2 * models
+    Size models_; // number of input processes resp. models
+
+    Array initialValues_;
+    Matrix sqrtSpotCorrelation_;
+
+    // for constant paramter processes:
+    std::vector<Matrix> correctionMatrices_;
+
+    // for piecewise processes:
     TimeGrid grid_;
     Size segments_; // number of piecewise segments, grid_.size() - 1
-    std::vector<Matrix> ptdCorrelations_;
-    std::vector<Matrix> ptdSqrtCorrelations_;
-    std::vector<std::vector<Matrix>> ptdDecorrelationMatrices_;
+    std::vector<std::vector<Matrix>> ptdCorrectionMatrices_;
 };
 
 } // namespace QuantExt

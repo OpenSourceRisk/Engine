@@ -18,7 +18,10 @@
 
 #include <qle/models/crossassetanalytics.hpp>
 #include <qle/models/crossassetmodel.hpp>
+#include <qle/processes/irlgm1fstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irqgstateprocess.hpp>
 #include <qle/utilities/inflation.hpp>
 #include <qle/utilities/time.hpp>
 
@@ -68,12 +71,49 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
                                                const std::optional<DayCounter>& gridDayCounter)
     : StochasticProcess(), model_(std::move(model)), gridDayCounter_(gridDayCounter), cirppCount_(0) {
 
+    /* We have two paths of processing
+       - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
+                 Some model types for other components are also not supported, e.g. FX Heston
+                 Exact evolution is supported here (and only here), but in this case the other asset classes are
+                 restricted to a fixed set of model types, e.g. fx must be "bs", etc.
+                 The only alternative is Euler for all components, i.e. there are no better marginal discretizations
+                 usable, e.g. PC for LV or QEM for Heston
+       - New   : Supports all interest rate components, but is restricted to Euler or BestMarginalDiscretization, i.e.,
+                 it does not support (global) exact evolution.  It does support specific schemes for components like
+                 PC for LV or QEM for Heston though. Supports all model types for other model components.
+                 Not fully implemented yet, though. */
+
+    useLegacyPath_ = true;
+    useLegacyPath_ =
+        useLegacyPath_ && model_->discretization() != CrossAssetModel::Discretization::BestMarginalDiscretization;
+    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
+        useLegacyPath_ =
+            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::IR, c) == CrossAssetModel::ModelType::LGM1F;
+    }
+    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
+        useLegacyPath_ =
+            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::FX, c) != CrossAssetModel::ModelType::HESTON;
+    }
+
+    QL_REQUIRE(useLegacyPath_ || model_->discretization() != CrossAssetModel::Discretization::Exact,
+               "CrossAssetStateProcess: new code path does not support exact discretization.");
+
+    QL_REQUIRE(useLegacyPath_ || model_->components(CrossAssetModel::AssetType::IR) +
+                                         model_->components(CrossAssetModel::AssetType::FX) +
+                                         model_->components(CrossAssetModel::AssetType::COM) ==
+                                     model_->parametrizations().size(),
+               "CrossAssetStateProcess: currently only IR, FX, COM supported in new evolve-path");
+
+    // set discretization
+
     if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
         discretization_ = QuantLib::ext::make_shared<EulerDiscretization>();
     } else {
         discretization_ = QuantLib::ext::make_shared<CrossAssetStateProcess::ExactDiscretization>(
             model_, gridDayCounter_, model_->salvagingAlgorithm());
     }
+
+    // set sqrt correlation
 
     updateSqrtCorrelation();
 
@@ -114,7 +154,13 @@ void CrossAssetStateProcess::resetCache(const Size timeSteps) const {
     if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess::ExactDiscretization>(discretization_))
         tmp->resetCache(timeSteps);
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->irModel(i)->stateProcess()))
+            p->resetCache(timeSteps);
+        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fBaStateProcess>(model_->irModel(i)->stateProcess()))
+            p->resetCache(timeSteps);
         if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwStateProcess>(model_->irModel(i)->stateProcess()))
+            p->resetCache(timeSteps);
+        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGStateProcess>(model_->irModel(i)->stateProcess()))
             p->resetCache(timeSteps);
     }
 }
@@ -511,23 +557,23 @@ Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const 
 }
 
 namespace {
-void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i,
-                            Time t0, Time dt) {
+void applyFxDriftAdjustment(Array& state, const Array& x0,
+                            const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0, Time dt) {
 
     QL_REQUIRE(model->measure() == IrModel::Measure::BA, "CrossAssetStateProcess::applyFxDriftAdjustment(): measure ("
                                                              << static_cast<int>(model->measure())
                                                              << ") must be bank account");
 
+    Real fxVol = model->fxModel(i - 1)->volatility(
+        t0, getProjectedArray(x0, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0), model->fxModel(i - 1)->n()));
+
     if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::LGM1F) {
         auto m = model->lgm(i);
-        Real corrTmp = model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
-        Real driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          m->parametrization()->alpha(t0) * corrTmp;
+        Real corrTmp =
+            model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
+        Real driftAdj = dt * fxVol * m->parametrization()->alpha(t0) * corrTmp;
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
-        *s += driftAdj;
+        *s -= driftAdj;
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
         auto m = model->hw(i);
         Matrix corrTmp(m->m(), 1);
@@ -535,14 +581,10 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
-        Matrix driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::QG) {
         auto m = model->QG(i);
@@ -551,14 +593,10 @@ void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const 
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
-        Matrix driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          (transpose(m->parametrization()->sigma(t0)) * corrTmp);
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
     } else {
         QL_FAIL("applyFxDriftAdjustment(): ir model type not handled, expected LGM1F, HW or QG.");
@@ -570,29 +608,8 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
     Array res;
 
-    /* We have two paths of processing
-       - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
-                 Exact evolution is supported here (and only here), but in this case the other asset classes are
-                 restricted to a fixed set of model types, e.g. fx must be "bs", etc.
-       - New   : Supports all interest rate components, but is restricted to Euler or BestMarginalDiscretization, i.e.,
-                 it does not support (global) exact evolution. Supports all model types for other model components.
-                 Not fully implemented yet, though. */
-
-    bool useLegacyPath = true;
-    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
-        useLegacyPath = useLegacyPath &&
-                          model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::LGM1F;
-    }
-
-    // new path
-
-    if (!useLegacyPath) {
-
-        QL_REQUIRE(model_->discretization() != CrossAssetModel::Discretization::Exact,
-                   "CrossAssetStateProcess::evolve(): hw-based model does not support exact discretization.");
-
+    if (!useLegacyPath_) {
         const Array dz = sqrtCorrelation_ * dw;
-
         res = Array(model_->dimension());
 
         // eolve ir processes and store current short rates which are needed to evolve the fx components below
@@ -614,7 +631,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // apply drift adjustment to ir processes in non-domestic currency
 
         for (Size i = 1; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-            applyFxDriftAdjustment(res, model_, i, t0, dt);
+            applyFxDriftAdjustment(res, x0, model_, i, t0, dt);
         }
 
         // eolve fx processes
@@ -639,12 +656,10 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
             std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
         }
 
+        // apply drift adjustment to com processes in non-domestic currency
+        // TODO, also add measure to com model class
+
         // TODO other components ...
-        QL_REQUIRE(model_->components(CrossAssetModel::AssetType::IR) +
-                           model_->components(CrossAssetModel::AssetType::FX) +
-                           model_->components(CrossAssetModel::AssetType::COM) ==
-                       model_->parametrizations().size(),
-                   "CrossAssetStateProcess::evolve(): currently only IR, FX, COM supported.");
 
         return res;
     }

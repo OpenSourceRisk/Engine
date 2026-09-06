@@ -118,13 +118,10 @@ Array QGModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
     return stateProcess_->evolve(t0, x0, dt, dw);
 }
 
-void QGModel::update() {
-    parametrization_->update();
+void QGModel::generateArguments() {
+    parametrization_->updateParametrization();
     initabc();
-    notifyObservers();
 }
-
-void QGModel::generateArguments() { update(); }
 
 Size QGModel::n() const { return parametrization_->n() + 1; }
 Size QGModel::m() const { return parametrization_->m() + 1; }

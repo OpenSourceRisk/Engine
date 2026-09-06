@@ -77,7 +77,8 @@ const std::map<std::string, QuantLib::ext::any>& CompositeInstrumentWrapper::add
         for (auto const& r : cmpResults) {
             additionalResults_[r.first + postFix] = r.second;
         }
-        additionalResults_["__multiplier" + postFix] = wrappers_[i]->multiplier();
+        additionalResults_["__multiplier" + postFix] =
+            wrappers_[i]->multiplier() * wrappers_[i]->multiplier2();
         additionalResults_["__fx_conversion" + postFix] = fxRates_.empty() ? 1.0 : fxRates_[i]->value();
         additionalResults_["__npv" + postFix] = wrappers_[i]->NPV();
     }

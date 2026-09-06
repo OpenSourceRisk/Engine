@@ -117,7 +117,10 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
         Time delta_tp = dts->timeFromReference(arguments_.paymentDate);
 
         // Only value, rho and theta are meaningful now.
-        results_.value = df_tp * payoffAmount * fxRate;
+        Real settlementAmount = payoffAmount * fxRate;
+        results_.value = arguments_.paymentDate == today && !Settings::instance().includeReferenceDateEvents()
+                             ? 0.0
+                             : df_tp * settlementAmount;
         results_.rho = -delta_tp * results_.value * fxRate;
         results_.theta = 0.0;
         if (delta_tp > 0.0 && !close(delta_tp, 0.0)) {
@@ -135,6 +138,18 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
         results_.additionalResults["discountFactor"] = df_tp;
         results_.additionalResults["timeToExpiry"] = delta_tp;
         results_.additionalResults["settlementFxFwd"] = fxRate;
+        if (!close(settlementAmount, 0.0)) {
+            std::vector<QuantExt::CashFlowResults> cfResults(1);
+            cfResults.front().amount = settlementAmount;
+            cfResults.front().payDate = arguments_.paymentDate;
+            cfResults.front().legNumber = 0;
+            cfResults.front().type = "Exercise";
+            if (fixingDate != Date()) {
+                cfResults.front().fixingDate = fixingDate;
+                cfResults.front().fixingValue = fxRate;
+            }
+            results_.additionalResults["cashFlowResults"] = cfResults;
+        }
 
     } else {
 
