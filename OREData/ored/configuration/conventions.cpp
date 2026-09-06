@@ -2702,10 +2702,11 @@ bool CommodityFutureConvention::validateBdc(const ProhibitedExpiry& pe) const {
     return true;
 }
 
-FxOptionConvention::FxOptionConvention(const string& id, const string& atmType, const string& deltaType,
+FxOptionConvention::FxOptionConvention(const string& id, const string& fxConventionID,
+                                       const string& atmType, const string& deltaType,
                                        const string& switchTenor, const string& longTermAtmType,
                                        const string& longTermDeltaType, const string& riskReversalInFavorOf,
-                                       const string& butterflyStyle, const string& fxConventionID)
+                                       const string& butterflyStyle)
     : Convention(id, Type::FxOption), fxConventionID_(fxConventionID), strAtmType_(atmType), strDeltaType_(deltaType),
       strSwitchTenor_(switchTenor), strLongTermAtmType_(longTermAtmType), strLongTermDeltaType_(longTermDeltaType),
       strRiskReversalInFavorOf_(riskReversalInFavorOf), strButterflyStyle_(butterflyStyle) {

@@ -97,11 +97,11 @@ public:
                std::string noticePeriod = std::string(), std::string noticeCalendar = std::string(), std::string noticeConvention = std::string(),
                const std::vector<std::string>& exerciseFeeDates = std::vector<std::string>(),
                const std::vector<std::string>& exerciseFeeTypes = std::vector<std::string>(),
-               const vector<string>& exerciseFeeCurrencies = vector<string>(),
+               const std::vector<std::string>& exerciseFeeCurrencies = std::vector<std::string>(),
                std::string exerciseFeeSettlementPeriod = std::string(),
                std::string exerciseFeeSettlementCalendar = std::string(), std::string exerciseFeeSettlementConvention = std::string(),
                std::string payoffType = std::string(), std::string payoffType2 = std::string(),
-               const QuantLib::ext::optional<bool>& automaticExercise = QuantLib::ext::nullopt,
+               QuantLib::ext::optional<bool> automaticExercise = QuantLib::ext::nullopt,
                const QuantLib::ext::optional<OptionExerciseData>& exerciseData = QuantLib::ext::nullopt,
                const QuantLib::ext::optional<OptionPaymentData>& paymentData = QuantLib::ext::nullopt,
                const bool midCouponExercise = false, const std::string& cashSettlementCurrency = std::string(),
@@ -112,8 +112,27 @@ public:
     const std::string& style() const;
     bool payoffAtExpiry() const;
     const std::vector<std::string>& exerciseDates() const;
+    const std::vector<std::string>& exerciseFeeCurrencies() const;
+    QuantLib::ext::optional<bool> automaticExercise() const;
     const std::string& settlement() const;
     const std::string& settlementMethod() const;
+    void setExerciseDates(const std::vector<std::string>& exerciseDates);
+    void setExerciseDates(const ScheduleData& exerciseDatesSchedule);
+    void setExerciseFees(const std::vector<double>& exerciseFees);
+    void setExerciseFeeTypes(const std::vector<std::string>& exerciseFeeTypes);
+    void setExerciseFeeDates(const std::vector<std::string>& exerciseFeeDates);
+    void setExerciseFeeCurrencies(const std::vector<std::string>& exerciseFeeCurrencies);
+    void setAutomaticExercise(bool automaticExercise);
+    void setPaymentData(const OptionPaymentData& paymentData);
+    void setCallPut(const std::string& callPut);
+    void setLongShort(const std::string& longShort);
+    void setStyle(const std::string& style);
+    void setPayoffAtExpiry(bool payoffAtExpiry);
+    void setNoticePeriod(const std::string& noticePeriod);
+    void setSettlement(const std::string& settlement);
+    void setCashSettlementCurrency(const std::string& cashSettlementCurrency);
+    void setCashSettlementFxIndex(const std::string& cashSettlementFxIndex);
+    void setCashSettlementFixingDate(const std::string& cashSettlementFixingDate);
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
 };
