@@ -75,7 +75,7 @@ public:
     HestonModelCalibration(
         const std::string& indexName, const ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::vector<Period>& expiries = {3 * Months, 6 * Months, 1 * Years, 2 * Years, 3 * Years, 5 * Years},
-        const std::set<Date>& effectiveSimulationDates = {},
+        const std::set<Date>& effectiveSimulationDates = {}, const std::string& referenceCalibrationGrid = {},
         const std::vector<Real>& moneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::vector<Period>& varianceTerms = {1 * Months, 2 * Months, 3 * Months, 6 * Months, 9 * Months,
                                                     1 * Years, 15 * Months, 18 * Months, 21 * Months, 2 * Years,
@@ -90,12 +90,13 @@ public:
         const ext::shared_ptr<IrModel>& ir_r = {}, const ext::shared_ptr<IrModel>& ir_q = {},
         const Matrix& ir_h_corr = {}, const bool dontCalibrate = false)
         : indexName_(indexName), process_(process), expiries_(expiries),
-          effectiveSimulationDates_(effectiveSimulationDates), moneyness_(moneyness), varianceTerms_(varianceTerms),
-          initialValues_(initialValues), fixedValues_(fixedValues), calibrationMethod_(calibrationMethod),
-          maximumInitialValues_(maximumInitialValues), relaxedFellerConstraint_(relaxedFellerConstraint),
-          maxCalibrationAttempts_(maxCalibrationAttempts), earlyExitThreshold_(earlyExitThreshold),
-          maxAcceptableError_(maxAcceptableError), discretization_(discretization), ir_r_(ir_r), ir_q_(ir_q),
-          ir_h_corr_(ir_h_corr), dontCalibrate_(dontCalibrate) {}
+          effectiveSimulationDates_(effectiveSimulationDates), referenceCalibrationGrid_(referenceCalibrationGrid),
+          moneyness_(moneyness), varianceTerms_(varianceTerms), initialValues_(initialValues),
+          fixedValues_(fixedValues), calibrationMethod_(calibrationMethod), maximumInitialValues_(maximumInitialValues),
+          relaxedFellerConstraint_(relaxedFellerConstraint), maxCalibrationAttempts_(maxCalibrationAttempts),
+          earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError),
+          discretization_(discretization), ir_r_(ir_r), ir_q_(ir_q), ir_h_corr_(ir_h_corr),
+          dontCalibrate_(dontCalibrate) {}
 
     ext::shared_ptr<HestonModel> model();
 
@@ -140,6 +141,7 @@ private:
     ext::shared_ptr<GeneralizedBlackScholesProcess> process_;
     std::vector<Period> expiries_;
     std::set<Date> effectiveSimulationDates_;
+    std::string referenceCalibrationGrid_;
     std::vector<Date> expiryDates_;
     std::vector<Real> moneyness_;
     std::vector<Real> strikes_; // expiryDates * moneyness
