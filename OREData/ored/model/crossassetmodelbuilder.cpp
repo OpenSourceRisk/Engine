@@ -58,6 +58,7 @@
 #include <qle/pricingengines/analyticdkcpicapfloorengine.hpp>
 #include <qle/pricingengines/analyticjycpicapfloorengine.hpp>
 #include <qle/pricingengines/analyticjyyoycapfloorengine.hpp>
+#include <qle/pricingengines/analyticlgmcdsoptionengine.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
@@ -153,6 +154,10 @@ const std::vector<Real>& CrossAssetModelBuilder::inflationCalibrationErrors() {
 const std::vector<Real>& CrossAssetModelBuilder::comOptionCalibrationErrors() {
     calculate();
     return comOptionCalibrationErrors_;
+}
+const std::vector<Real>& CrossAssetModelBuilder::crLgmCalibrationErrors() {
+    calculate();
+    return crLgmCalibrationErrors_;
 }
 
 void CrossAssetModelBuilder::recalibrate() const {
@@ -291,6 +296,8 @@ void CrossAssetModelBuilder::buildModel() const {
         comOptionBaskets_.resize(config_->comConfigs().size());
         comOptionExpiries_.resize(config_->comConfigs().size());
         comOptionCalibrationErrors_.resize(config_->comConfigs().size());
+        crLgmOptionBaskets_.resize(config_->crLgmConfigs().size());
+        crLgmCalibrationErrors_.resize(config_->crLgmConfigs().size(), Null<Real>());
     }
 
     // Store information on the number of factors for each process. This is used when requesting a correlation matrix
@@ -325,6 +332,7 @@ void CrossAssetModelBuilder::buildModel() const {
     std::vector<QuantExt::RelinkableHandle<QuantExt::GenericHestonModel>> fxGenericHestonModel;
     std::vector<QuantLib::ext::shared_ptr<EqBsBuilder>> eqBuilder;
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzModelBuilder>> csBuilder;
+    std::vector<QuantLib::ext::shared_ptr<CrLgmBuilder>> crLgmBuilder;
 
     std::set<std::string> recalibratedCurrencies;
     for (Size i = 0; i < config_->irConfigs().size(); i++) {
@@ -590,11 +598,14 @@ void CrossAssetModelBuilder::buildModel() const {
         string crName = cr->qualifier();
         if (!buildersAreInitialized) {
             subBuilders_[CrossAssetModel::AssetType::CR][i] =
-                QuantLib::ext::make_shared<CrLgmBuilder>(market_, cr, configurationCrCalibration_);
+                QuantLib::ext::make_shared<CrLgmBuilder>(market_, cr, configurationCrCalibration_,
+                                                         referenceCalibrationGrid_, id_);
         }
         auto builder =
             QuantLib::ext::dynamic_pointer_cast<CrLgmBuilder>(subBuilders_[CrossAssetModel::AssetType::CR][i]);
+        crLgmBuilder.push_back(builder);
         QuantLib::ext::shared_ptr<QuantExt::CrLgm1fParametrization> parametrization = builder->parametrization();
+        crLgmOptionBaskets_[i] = builder->optionBasket();
         crLgmParametrizations.push_back(parametrization);
         crNames.push_back(crName);
         processInfo[CrossAssetModel::AssetType::CR].emplace_back(crName, 1);
@@ -1073,6 +1084,73 @@ void CrossAssetModelBuilder::buildModel() const {
 
         }
         csBuilder[i]->setCalibrationDone();
+    }
+
+    /*************************
+     * Relink IR discount curves to curves used for CR calibration
+     */
+    relinkIrDiscountCurves(irParametrizations, "CR calibration", configurationCrCalibration_, irDiscountCurves);
+
+    /*************************
+     * Calibrate CR LGM components
+     */
+    for (Size i = 0; i < crLgmParametrizations.size(); ++i) {
+        QuantLib::ext::shared_ptr<CrLgmData> crData = config_->crLgmConfigs()[i];
+
+        if (crData->calibrationType() == CalibrationType::None ||
+            (!crData->calibrateA() && !crData->calibrateH())) {
+            LOG("CR LGM calibration is deactivated in the CrLgmData for name " << crData->qualifier());
+            continue;
+        }
+
+        if (crLgmOptionBaskets_[i].empty()) {
+            DLOG("CR LGM Calibration " << i << " skipped, empty calibration basket");
+            continue;
+        }
+
+        DLOG("CR LGM Calibration " << i);
+
+        std::string crName = crData->qualifier();
+        Currency crCcy = crData->ccy().empty() ? domesticCcy : parseCurrency(crData->ccy());
+        Size crCcyIdx = model_->ccyIndex(crCcy);
+        Real recovery = market_->recoveryRate(crName, configurationCrCalibration_)->value();
+
+        // attach pricing engines to helpers, i is the credit component index (LGM components come first)
+        auto engine = QuantLib::ext::make_shared<QuantExt::AnalyticLgmCdsOptionEngine>(model_, i, crCcyIdx, recovery);
+        for (Size j = 0; j < crLgmOptionBaskets_[i].size(); ++j)
+            crLgmOptionBaskets_[i][j]->setPricingEngine(engine);
+
+        if (!dontCalibrate_) {
+            if (crData->calibrateA() && !crData->calibrateH()) {
+                resetModelParams(CrossAssetModel::AssetType::CR, 0, i, Null<Size>());
+                model_->calibrateCrLgm1fVolatilitiesIterative(i, crLgmOptionBaskets_[i], *optimizationMethod_,
+                                                              endCriteria_);
+            } else if (!crData->calibrateA() && crData->calibrateH()) {
+                resetModelParams(CrossAssetModel::AssetType::CR, 1, i, Null<Size>());
+                model_->calibrateCrLgm1fReversionsIterative(i, crLgmOptionBaskets_[i], *optimizationMethod_,
+                                                            endCriteria_);
+            } else {
+                QL_FAIL("CR LGM " << crName
+                                  << ": simultaneous calibration of volatility and reversion is not supported");
+            }
+
+            DLOG("CR LGM " << crName << " calibration errors:");
+            crLgmCalibrationErrors_[i] = getCalibrationError(crLgmOptionBaskets_[i]);
+            if (crData->calibrationType() == CalibrationType::Bootstrap) {
+                if (fabs(crLgmCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
+                    TLOGGERSTREAM("rmse = " << crLgmCalibrationErrors_[i]);
+                } else {
+                    std::string exceptionMessage = "CR LGM " + crName + " index " + std::to_string(i) +
+                                                   " calibration error " + std::to_string(crLgmCalibrationErrors_[i]) +
+                                                   " exceeds tolerance " + std::to_string(config_->bootstrapTolerance());
+                    StructuredModelWarningMessage("Failed to calibrate CR LGM Model", exceptionMessage, id_).log();
+                    WLOGGERSTREAM("rmse = " << crLgmCalibrationErrors_[i]);
+                    if (!continueOnError_)
+                        QL_FAIL(exceptionMessage);
+                }
+            }
+        }
+        crLgmBuilder[i]->setCalibrationDone();
     }
 
     /*************************
