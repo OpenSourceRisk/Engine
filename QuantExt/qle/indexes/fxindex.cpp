@@ -60,18 +60,21 @@ FxQuoteBase::FxQuoteBase(
     registerWith(quote_);
     registerWith(sourceYts_);
     registerWith(targetYts_);
+    calculate();
 }
 
 Real FxQuoteBase::value() const {
-   if(value_ == Null<Real>())
-       calculate();
-   QL_ENSURE(isValid(), "FxQuoteBase: invalid FX quote");
-   return value_;
+    QL_ENSURE(isValid(), "FxQuoteBase: invalid FX quote");
+    return value_;
 }
 
 void FxQuoteBase::calculate() const {
-    if (quote_.empty() || !quote_->isValid())
+
+    if (quote_.empty() || !quote_->isValid()) {
+        value_ = Null<Real>();
         return;
+    }
+
     bool hasNoSettlementLag = settlementConvention_ ? settlementConvention_->maxLag() == 0 : fixingDays_ == 0;
     if (hasNoSettlementLag || sourceYts_.empty() || targetYts_.empty()) {
         value_ = quote_->value();
@@ -80,7 +83,7 @@ void FxQuoteBase::calculate() const {
 
     const Date& today = sourceYts_->referenceDate();
     Date valueDate = settlementConvention_ ? spotDate(*settlementConvention_, today)
-        : fixingCalendar_.advance(today, fixingDays_, Days);
+                                           : fixingCalendar_.advance(today, fixingDays_, Days);
 
     Real sourceDiscount = sourceYts_->discount(valueDate);
     Real targetDiscount = targetYts_->discount(valueDate);
