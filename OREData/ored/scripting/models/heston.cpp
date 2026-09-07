@@ -123,8 +123,6 @@ void Heston::performCalculationsFd() const {
                 TLOG("added critical point at strike " << f->second[j] << " with concentration "
                                                        << params_.mesherConcentration);
             }
-	    cPoints.back().push_back(
-		    std::make_tuple(std::log(4350), params_.mesherConcentration, false));
         }
     }
 
