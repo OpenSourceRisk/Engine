@@ -97,6 +97,8 @@ public:
     const map<string, string>& yieldCurveCurrencies() const { return yieldCurveCurrencies_; }
     const vector<Period>& yieldCurveTenors(const string& key) const;
     bool hasYieldCurveTenors(const string& key) const { return yieldCurveTenors_.count(key) > 0; }
+    QuantLib::ext::optional<std::reference_wrapper<const std::vector<QuantLib::Period>>> findYieldCurveTenors(
+        const std::string& key) const;
     vector<string> indices() const { return paramsLookup(RiskFactorKey::KeyType::IndexCurve); }
     const map<string, string>& swapIndices() const { return swapIndices_; }
     const string& interpolation() const { return interpolation_; }

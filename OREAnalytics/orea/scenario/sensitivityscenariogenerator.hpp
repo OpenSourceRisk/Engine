@@ -146,12 +146,11 @@ private:
     void storeShiftData(const RiskFactorKey& key, const Real rate, const Real newRate);
 
     void generateScenarios();
-    void generateYieldCurveScenarios(bool up);
-    void generateDiscountCurveScenarios(bool up);
-    void generateIndexCurveScenarios(bool up);
+    void generateYieldScenarios(QuantExt::RiskFactorKey::KeyType rfType,
+        const std::map<std::string, QuantLib::ext::shared_ptr<SensitivityScenarioData::CurveShiftData>>& sensiShiftData,
+        const std::vector<std::string>& simMarketNames);
     void generateFxScenarios(bool up);
     void generateEquityScenarios(bool up);
-    void generateDividendYieldScenarios(bool up);
     void generateSwaptionVolScenarios(bool up);
     void generateYieldVolScenarios(bool up);
     void generateFxVolScenarios(bool up);
@@ -174,9 +173,6 @@ private:
     // common helper for generateSwaptionVolScenarios(), generateYieldVolScenarios()
     void generateGenericYieldVolScenarios(bool up, RiskFactorKey::KeyType rfType);
 
-    ScenarioDescription discountScenarioDescription(string ccy, Size bucket, bool up, ShiftScheme shiftScheme);
-    ScenarioDescription indexScenarioDescription(string index, Size bucket, bool up, ShiftScheme shiftScheme);
-    ScenarioDescription yieldScenarioDescription(string name, Size bucket, bool up, ShiftScheme shiftScheme);
     ScenarioDescription fxScenarioDescription(string ccypair, bool up, ShiftScheme shiftScheme);
     ScenarioDescription fxVolScenarioDescription(string ccypair, Size expiryBucket, Size strikeBucket, bool up,
                                                  ShiftScheme shiftScheme);
@@ -215,8 +211,7 @@ private:
         QuantLib::Size strikeBucket, bool up, ShiftScheme shiftScheme);
 
     // Scenario generation with direct par yield curve shift data.
-    void generateParYieldScenarios(bool up,
-        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+    void generateParYieldScenarios(const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
         QuantExt::RiskFactorKey::KeyType rfKeyType,
         const std::string& rfName);
     void generateParPointwiseYieldScenarios(bool up,
@@ -231,8 +226,9 @@ private:
         const std::string& rfName,
         const std::vector<std::string>& quoteNames,
         const std::vector<QuantLib::Real>& baseQuoteValues);
-    ScenarioDescription parYieldScenarioDescription(QuantExt::RiskFactorKey rfKey, bool up,
-        const std::string& quoteName);
+
+    // Get day counter from simulation market for the given risk factor key and name.
+    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName);
 
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;
