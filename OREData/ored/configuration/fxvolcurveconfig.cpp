@@ -35,10 +35,11 @@ FXVolatilityCurveConfig::FXVolatilityCurveConfig(const string& curveID, const st
                                                  const string& fxForeignCurveID, const string& fxDomesticCurveID,
                                                  const DayCounter& dayCounter, const Calendar& calendar,
                                                  const SmileInterpolation& interp, const string& conventionsID,
-                                                 const std::vector<Size>& smileDelta, const string& smileExtrapolation)
+                                                 const std::vector<Size>& smileDelta, const string& smileExtrapolation,
+                                                 const TimeInterpolation& timeInterpolation)
     : FXVolatilityCurveConfig(curveID, curveDescription, dimension, expiries, strikes, fxSpotID,
                               fxForeignCurveID, fxDomesticCurveID, dayCounter, calendar,
-                              to_string(interp), conventionsID, smileDelta, smileExtrapolation) {}
+                              to_string(interp), conventionsID, smileDelta, smileExtrapolation, timeInterpolation) {}
 
 FXVolatilityCurveConfig::FXVolatilityCurveConfig(const string& curveID, const string& curveDescription,
                                                  const Dimension& dimension, const vector<string>& expiries,
@@ -46,11 +47,13 @@ FXVolatilityCurveConfig::FXVolatilityCurveConfig(const string& curveID, const st
                                                  const string& fxForeignCurveID, const string& fxDomesticCurveID,
                                                  const DayCounter& dayCounter, const Calendar& calendar,
                                                  const string& interp, const string& conventionsID,
-                                                 const std::vector<Size>& smileDelta, const string& smileExtrapolation)
+                                                 const std::vector<Size>& smileDelta, const string& smileExtrapolation,
+                                                 const TimeInterpolation& timeInterpolation)
     : CurveConfig(curveID, curveDescription), dimension_(dimension), expiries_(expiries), dayCounter_(dayCounter),
       calendar_(calendar), fxSpotID_(fxSpotID), fxForeignYieldCurveID_(fxForeignCurveID),
       fxDomesticYieldCurveID_(fxDomesticCurveID), conventionsID_(conventionsID), smileDelta_(smileDelta),
-      smileInterpolationStr_(interp), smileInterpolation_(SmileInterpolation::Linear), smileExtrapolation_(smileExtrapolation) {
+      smileInterpolationStr_(interp), smileInterpolation_(SmileInterpolation::Linear),
+      smileExtrapolation_(smileExtrapolation), timeInterpolation_(timeInterpolation) {
     syncSmileInterpolation();
 }
 

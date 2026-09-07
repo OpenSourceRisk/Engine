@@ -25,8 +25,11 @@
 
 #include <ored/model/assetmodelbuilderbase.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>
-#include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 
+#include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/models/irmodel.hpp>
+
+#include <ql/math/matrix.hpp>
 
 namespace ore {
 namespace data {
@@ -35,7 +38,7 @@ using namespace QuantLib;
 
 /*!
   This class delegates calibration of individual Heston models for each asset to
-  the HestonModelCalibration class. 
+  the HestonModelCalibration class.
  */
 class HestonModelBuilder final : public AssetModelBuilderBase {
 public:
@@ -87,6 +90,11 @@ public:
                              maximumInitialValues, relaxedFellerConstraint, maxCalibrationAttempts, earlyExitThreshold,
                              maxAcceptableError, discretization, referenceCalibrationGrid, dontCalibrate, baseCurve) {}
 
+    // only for single model case, calibrate the heston model w.r.t. stochastic ir components
+    void setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r, ext::shared_ptr<QuantExt::IrModel> ir_q,
+                                   Matrix ir_h_corr);
+    bool requiresRecalibration() const override;
+
     std::vector<ext::shared_ptr<StochasticProcess>> getCalibratedProcesses() const override;
 
     AssetModelWrapper::ProcessType processType() const override;
@@ -107,7 +115,11 @@ private:
     HestonProcess::Discretization discretization_;
     std::string referenceCalibrationGrid_;
     bool dontCalibrate_;
-    mutable AssetModelWrapper::ProcessType processType_;
+    AssetModelWrapper::ProcessType processType_;
+
+    ext::shared_ptr<IrModel> ir_r_, ir_q_;
+    Matrix ir_h_corr_;
+    mutable bool recalibrateOnce_ = false;
 };
 
 } // namespace data

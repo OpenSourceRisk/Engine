@@ -33,14 +33,14 @@ typedef boost::variant<QuantLib::Period, QuantLib::Integer> PaymentLag;
 
 struct PaymentLagPeriod : public boost::static_visitor<QuantLib::Period> {
 public:
-    QuantLib::Period operator()(const QuantLib::Integer& n) const { return Period(n, Days); }
+    QuantLib::Period operator()(const QuantLib::Integer& n) const { return QuantLib::Period(n, QuantLib::Days); }
     QuantLib::Period operator()(const QuantLib::Period& p) const { return p; }
 };
 
 struct PaymentLagInteger : public boost::static_visitor<QuantLib::Integer> {
 public:
     QuantLib::Integer operator()(const QuantLib::Integer& n) const { return n; }
-    QuantLib::Integer operator()(const QuantLib::Period& p) const { return static_cast<QuantLib::Integer>(days(p)); }
+    QuantLib::Integer operator()(const QuantLib::Period& p) const { return static_cast<QuantLib::Integer>(QuantLib::days(p)); }
 };
 
 } // namespace data

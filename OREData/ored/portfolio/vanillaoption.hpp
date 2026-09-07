@@ -78,7 +78,10 @@ protected:
                               const std::string& discountCurve, const QuantLib::Currency& npvCurrency,
                               const std::string& configuration,
                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                              const QuantLib::ext::shared_ptr<EngineBuilder>& builder);
+                              const QuantLib::ext::shared_ptr<EngineBuilder>& builder,
+                              QuantLib::Exercise::Type exerciseType = QuantLib::Exercise::European,
+                              const QuantLib::Date& cashSettlementPaymentDate = QuantLib::Date(),
+                              const QuantLib::ext::shared_ptr<Instrument>& cashSettlementExerciseInstrument = nullptr);
 
     AssetClass assetClassUnderlying_;
     OptionData option_;

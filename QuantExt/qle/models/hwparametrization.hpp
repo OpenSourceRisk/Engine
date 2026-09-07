@@ -65,7 +65,7 @@ public:
     QuantLib::Size n() const { return n_; }
     QuantLib::Size m() const { return m_; }
 
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     QuantLib::Size n_, m_;
@@ -82,7 +82,7 @@ HwParametrization<TS>::HwParametrization(const QuantLib::Size n, const QuantLib:
                                          const std::string& name)
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
 
-template <class TS> void HwParametrization<TS>::update() const { Parametrization::update(); }
+template <class TS> void HwParametrization<TS>::updateParametrization() const { Parametrization::updateParametrization(); }
 
 template <class TS> QuantLib::Matrix HwParametrization<TS>::g(const QuantLib::Time t) const {
     Matrix res(m(), n(), 0.0);
