@@ -642,26 +642,55 @@ void CrossAssetModelBuilder::buildModel() const {
 
     for (Size i = 0; i < config_->comConfigs().size(); i++) {
         DLOG("COM Parametrization " << i);
-        QuantLib::ext::shared_ptr<CommoditySchwartzData> com = config_->comConfigs()[i];
-        string comName = com->name();
-        QuantLib::Currency comCcy = ore::data::parseCurrency(com->currency());
-        QL_REQUIRE(std::find(currencies.begin(), currencies.end(), comCcy.code()) != currencies.end(),
-                   "Currency (" << comCcy << ") for commodity " << comName << " not covered by CrossAssetModelData");
-        if (!buildersAreInitialized) {
-            subBuilders_[CrossAssetModel::AssetType::COM][i] =
-                QuantLib::ext::make_shared<CommoditySchwartzModelBuilder>(
-                    market_, com, domesticCcy, configurationComCalibration_, referenceCalibrationGrid_);
+        QuantLib::ext::shared_ptr<CommoditySchwartzData> comConfig = config_->comConfigs()[i];
+
+        if (auto com = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)){
+            string comName = com->name();
+            DLOG("COM 1f Parametrization for name " << comName);
+            QuantLib::Currency comCcy = ore::data::parseCurrency(com->currency());
+            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), comCcy.code()) != currencies.end(),
+                    "Currency (" << comCcy << ") for commodity " << comName << " not covered by CrossAssetModelData");
+            if (!buildersAreInitialized) {
+                subBuilders_[CrossAssetModel::AssetType::COM][i] =
+                    QuantLib::ext::make_shared<CommoditySchwartzModelBuilder>(
+                        market_, com, domesticCcy, configurationComCalibration_, referenceCalibrationGrid_);
+            }
+            auto builder = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModelBuilder>(
+                subBuilders_[CrossAssetModel::AssetType::COM][i]);
+            if (dontCalibrate_)
+                builder->freeze();
+            csBuilder.push_back(builder);
+            QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzParametrization> parametrization =
+                builder->parametrization();
+            comOptionBaskets_[i] = builder->optionBasket();
+            comParametrizations.push_back(parametrization);
+            comNames.push_back(comName);
+            processInfo[CrossAssetModel::AssetType::COM].emplace_back(comName, 1);
+        } else if (auto com = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfig)) {
+            string comName = com->name();
+            DLOG("COM 2f Andersen Parametrization for name " << comName);
+            QuantLib::Currency comCcy = ore::data::parseCurrency(com->currency());
+            QL_REQUIRE(std::find(currencies.begin(), currencies.end(), comCcy.code()) != currencies.end(),
+                    "Currency (" << comCcy << ") for commodity " << comName << " not covered by CrossAssetModelData");
+            if (!buildersAreInitialized) {
+                subBuilders_[CrossAssetModel::AssetType::COM][i] =
+                    QuantLib::ext::make_shared<CommoditySchwartz2fAndersenModelBuilder>(
+                        market_, com, domesticCcy, configurationComCalibration_, referenceCalibrationGrid_);
+            }
+            auto builder = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenModelBuilder>(
+                subBuilders_[CrossAssetModel::AssetType::COM][i]);
+            if (dontCalibrate_)
+                builder->freeze();
+            com2fAndersenBuilder.push_back(builder);
+            QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartz2fAndersenParametrization> parametrization =
+                builder->parametrization();
+            comOptionBaskets_[i] = builder->optionBasket();
+            com2fAndersenParametrizations.push_back(parametrization);
+            comNames.push_back(comName);
+            processInfo[CrossAssetModel::AssetType::COM].emplace_back(comName, parametrization->m());
         }
-        auto builder = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModelBuilder>(
-            subBuilders_[CrossAssetModel::AssetType::COM][i]);
-        csBuilder.push_back(builder);
-        QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzParametrization> parametrization =
-            builder->parametrization();
-        comOptionBaskets_[i] = builder->optionBasket();
-        comParametrizations.push_back(parametrization);
-        comNames.push_back(comName);
-        processInfo[CrossAssetModel::AssetType::COM].emplace_back(comName, 1);
     }
+
 
     /*******************************************************
      * Build the CrState parametrizations

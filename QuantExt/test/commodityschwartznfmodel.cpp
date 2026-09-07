@@ -530,6 +530,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfAndersenConstructor) {
 
     Array kappaArray = andersenParams->kappa(0.0);
     Matrix sigmaMatrix = andersenParams->sigma_x(0.0);
+    Matrix driftFreeDiffusion = andersenParams->g(1.0);
 
     //Array times = {1.0, 2.0, 3.0};
     Array s0 = andersenParams->seasonality(0.0);
@@ -548,6 +549,7 @@ BOOST_AUTO_TEST_CASE(testCommoditySchwartzNfAndersenConstructor) {
     BOOST_TEST((sigmaMatrix[0][1] - 0.17) < err);
     BOOST_TEST((sigmaMatrix[1][0] - 0.4330127) < err);
     BOOST_TEST((sigmaMatrix[1][1] - 0.0) < err);
+    BOOST_TEST((driftFreeDiffusion[1][0] - 0.4330127 * std::exp(meanReversion)) < err);
 
     BOOST_TEST((s0[0] - exp(0.1)) < err);
     BOOST_TEST((s05[0] - exp(0.1)) < err);

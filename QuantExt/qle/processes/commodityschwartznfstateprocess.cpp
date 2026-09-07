@@ -88,7 +88,7 @@ void CommoditySchwartzNfStateProcess::resetCache(const Size timeSteps) const {
     timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
     cache_drift_.clear();
     cache_diffusion_.clear();
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 
