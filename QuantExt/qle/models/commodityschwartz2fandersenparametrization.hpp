@@ -55,7 +55,6 @@ public:
 
     //! 5 parameters sigmaS, sigmaL, rho, kappa, seasonality and optional 6th parameter for periodic seasonality
     Size numberOfParameters() const override;
-    void update() const override;
     double sigmaShort() const;
     double sigmaLong() const;
     double correlation() const;

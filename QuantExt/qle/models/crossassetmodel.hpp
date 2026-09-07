@@ -431,26 +431,6 @@ public:
                                  const std::map<Size, bool>& toCalibrate, const Constraint& constraint = Constraint(),
                                  const std::vector<Real>& weights = std::vector<Real>());
 
-    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the parametrization */
-    void calibrateAndersenSeasonalityIterative(const AssetType& assetType, const Size name,
-                                          const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                                          OptimizationMethod& method, const EndCriteria& endCriteria,
-                                          const Constraint& constraint = Constraint(),
-                                          const std::vector<Real>& weights = std::vector<Real>());
-
-    void calibrateAndersenPeriodicSeasonalityIterative(
-        const AssetType& assetType, const Size name,
-        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
-        const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
-        const std::vector<Real>& weights = std::vector<Real>());
-
-    /*! calibrate com parameters globally to a set of com options */
-    void calibrateAndersenGlobal(const AssetType& assetType, const Size name,
-                            const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
-                            OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,
-                            const Constraint& constraint = Constraint(),
-                            const std::vector<Real>& weights = std::vector<Real>());
-
     /*! calibrate infdk volatilities to a sequence of cpi options with
         expiry times equal to step times in the parametrization */
     void calibrateInfDkVolatilitiesIterative(
@@ -741,20 +721,6 @@ inline const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> CrossAs
                "model at " << name << " is not COM-BS");
     return QuantLib::ext::static_pointer_cast<CommoditySchwartzParametrization>(
         p_[idx(CrossAssetModel::AssetType::COM, name)]);
-}
-
-inline const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> CrossAssetModel::comschwartznf(const Size name) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(comModels_[name]);
-    QL_REQUIRE(tmp, "model at " << name << " is not COM-SCHWARTZNF");
-    return tmp;
-}
-
-inline const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>
-CrossAssetModel::comschwartz2fandersen(const Size name) const {
-    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(
-        comschwartznf(name)->parametrization());
-    QL_REQUIRE(tmp, "parametrisation at " << name << " is not CommoditySchwartz2fAndersenParametrization");
-    return tmp;
 }
 
 inline const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> CrossAssetModel::comschwartznf(const Size name) const {

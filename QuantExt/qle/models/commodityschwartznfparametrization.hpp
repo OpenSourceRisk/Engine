@@ -66,7 +66,6 @@ public:
     virtual QuantLib::Size n() const { return n_; }
     virtual QuantLib::Size m() const { return m_; }
 
-    void update() const override;
     bool driftFreeState() const { return driftFreeState_; }
 protected:
     QuantLib::Size n_;
@@ -98,6 +97,5 @@ inline QuantLib::Array CommoditySchwartzNfParametrization::M(const QuantLib::Tim
     QL_FAIL("HwParametrization::m(t, T) not implemented");
 }
 
-inline void CommoditySchwartzNfParametrization::update() const { Parametrization::update(); }
 
 } // namespace QuantExt

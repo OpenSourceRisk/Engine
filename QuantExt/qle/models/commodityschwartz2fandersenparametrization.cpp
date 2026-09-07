@@ -113,10 +113,6 @@ Size CommoditySchwartz2fAndersenParametrization::numberOfParameters() const {
     return !extrapolateSeasonality_ ? 5 : 6;
 }
 
-void CommoditySchwartz2fAndersenParametrization::update() const {
-    Parametrization::update();
-}
-
 double CommoditySchwartz2fAndersenParametrization::sigmaShort() const {
     return direct(0, sigmaShort_->params()[0]);
 }
