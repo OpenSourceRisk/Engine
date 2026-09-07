@@ -136,36 +136,18 @@ AssetModel::AssetModel(
                        << indices_.size() << " indices and can not apply quanto-adjustment to reduce dimension to 1");
     }
 
-    // both FD and MC: set volTimesStrikes and curve times functors
+    // set volTimesStrikes and curve times functors
 
-    volTimesStrikes_ = [this](const TimeGrid timeGrid) {
+    volTimesStrikes_ = [this](const TimeGrid& timeGrid) {
         std::vector<std::set<std::pair<Real, Real>>> result(indices_.size());
-        if (type_ == Type::FD) {
-            if (!params_.staticMesher) {
-                auto calibrationStrikes = getCalibrationStrikes();
-                for (Size i = 0; i < indices_.size(); ++i)
-                    result[i].insert({{timeGrid.back(), calibrationStrikes[0]}});
-            }
-            if (applyQuantoAdjustment_) {
-                std::set<std::pair<Real, Real>> tmp;
-                for (Size i = 0; i < timeGrid_.size(); ++i) {
-                    tmp.insert(std::make_pair(timeGrid[i], Null<Real>()));
-                }
-                for (Size i = 0; i < indices_.size(); ++i)
-                    result[i].insert(tmp.begin(), tmp.end());
-            }
-        }
+        this->addToVolTimesStrikes(timeGrid, result);
         return result;
     };
 
     curveTimes_ = [this](const TimeGrid& timeGrid) {
-        std::set<Real> curveTimes;
-        for (auto const& d : addDates_) {
-            if (d > curves_.front()->referenceDate()) {
-                curveTimes.insert(curves_.front()->timeFromReference(d));
-            }
-        }
-        return curveTimes;
+        std::set<Real> result;
+        this->addToCurveTimes(timeGrid, result);
+        return result;
     };
 
 } // AssetModel ctor

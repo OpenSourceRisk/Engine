@@ -39,6 +39,9 @@ protected:
     Real initialValue(const Size indexNo) const override;
     Real atmForward(const Size indexNo, const Real t) const override;
     Real compoundingFactor(const Size indexNo, const Date& d1, const Date& d2) const override;
+    void addToVolTimesStrikes(const TimeGrid& timeGrid,
+                              std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const override;
+    void addToCurveTimes(const TimeGrid& timeGrid, std::set<Real>& curveTimes) const override;
 
     void performCalculationsFd() const;
     

@@ -124,6 +124,9 @@ protected:
     virtual Real initialValue(const Size indexNo) const = 0;
     virtual Real atmForward(const Size indexNo, const Real t) const = 0;
     virtual Real compoundingFactor(const Size indexNo, const Date& d1, const Date& d2) const = 0;
+    virtual void addToVolTimesStrikes(const TimeGrid& timeGrid,
+                                      std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {}
+    virtual void addToCurveTimes(const TimeGrid& timeGrid, std::set<Real>& curveTimes) const {}
 
     // ModelImpl interface implementation
     void performCalculations() const override;
