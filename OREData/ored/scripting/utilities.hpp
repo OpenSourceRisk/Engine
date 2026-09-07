@@ -79,6 +79,8 @@ QuantLib::ext::shared_ptr<Context> makeContext(const Size nPaths, const std::str
                                        const std::vector<ScriptedTradeValueTypeData>& currencies,
                                        const std::vector<ScriptedTradeValueTypeData>& daycounters);
 
+std::map<std::string, std::vector<std::string>> context2dict(const Context& c);
+
 /*! add new schedules (as specified in the script node) to schedules */
 void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
                               const std::vector<ScriptedTradeScriptData::NewScheduleData>& newSchedules);

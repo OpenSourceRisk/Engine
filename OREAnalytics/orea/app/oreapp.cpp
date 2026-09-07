@@ -459,6 +459,7 @@ void OREApp::run() {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -488,6 +489,7 @@ void OREApp::run() {
         analytics();
     } catch (std::exception& e) {
         StructuredAnalyticsWarningMessage("OREApp::run()", "Error", e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         CONSOLE("Error: " << e.what());
         return;
     }
@@ -514,6 +516,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -572,6 +575,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
 
         // Run the requested analytics
         analyticsManager_->runAnalytics(mcr);
+        errorMessages_ = structuredLogger_->messages();
 
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         // Leave any report writing to the calling aplication
@@ -579,6 +583,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         ostringstream oss;
         oss << "Error in ORE analytics: " << e.what();
         StructuredAnalyticsWarningMessage("OREApp::run()", oss.str(), e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         CONSOLE(oss.str());
         QL_FAIL(oss.str());

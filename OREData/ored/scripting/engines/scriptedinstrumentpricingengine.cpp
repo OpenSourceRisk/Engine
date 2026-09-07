@@ -26,6 +26,7 @@
 #include <qle/instruments/cashflowresults.hpp>
 #include <qle/instruments/pathlevelresult.hpp>
 #include <qle/math/randomvariable.hpp>
+#include <qle/python_integration/pythonfunctions.hpp>
 
 namespace ore {
 namespace data {
@@ -69,6 +70,24 @@ void ScriptedInstrumentPricingEngine::calculate() const {
 
     lastCalculationWasValid_ = false;
 
+    Date referenceDate = model_->referenceDate();
+
+    // handle external pricing via python function calls, if desired
+    if (usePythonIntegrationPricing_) {
+        DLOG("pricing via python function call");
+        ScriptedTradeMarketData marketData = model_->marketData();
+        if (marketData.curveTimes != lastMarketData_.curveTimes ||
+            marketData.volTimesStrikes != lastMarketData_.volTimesStrikes) {
+            PythonFunctions::instance().setScriptedTradeMarketMetaData(id_, marketData);
+            lastMarketData_.curveTimes = marketData.curveTimes;
+            lastMarketData_.volTimesStrikes = marketData.volTimesStrikes;
+        }
+        lastCalculationWasValid_ = true;
+        results_.value = PythonFunctions::instance().scriptedTradePricing(id_, referenceDate, marketData);
+        DLOG("got npv " << results_.value);
+        return;
+    }
+
     // make sure we release the memory allocated by the model after the pricing
     struct MemoryReleaser {
         ~MemoryReleaser() { model->releaseMemory(); }
@@ -83,7 +102,6 @@ void ScriptedInstrumentPricingEngine::calculate() const {
     // set TODAY in the context
 
     checkDuplicateName(workingContext, "TODAY");
-    Date referenceDate = model_->referenceDate();
     workingContext->scalars["TODAY"] = EventVec{model_->size(), referenceDate};
     workingContext->constants.insert("TODAY");
 

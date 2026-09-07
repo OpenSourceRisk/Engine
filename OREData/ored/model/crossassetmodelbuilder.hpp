@@ -104,6 +104,7 @@ public:
     const std::vector<Real>& eqOptionCalibrationErrors();
     const std::vector<Real>& inflationCalibrationErrors();
     const std::vector<Real>& comOptionCalibrationErrors();
+    const std::vector<Real>& crLgmCalibrationErrors();
     //@}
 
     //! \name ModelBuilder interface
@@ -130,6 +131,7 @@ private:
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> fxOptionBaskets_;
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> eqOptionBaskets_;
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> comOptionBaskets_;
+    mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> crLgmOptionBaskets_;
     mutable std::vector<Array> optionExpiries_;
     mutable std::vector<Array> swaptionMaturities_;
     mutable std::vector<Array> fxOptionExpiries_;
@@ -140,6 +142,7 @@ private:
     mutable std::vector<Real> eqOptionCalibrationErrors_;
     mutable std::vector<Real> inflationCalibrationErrors_;
     mutable std::vector<Real> comOptionCalibrationErrors_;
+    mutable std::vector<Real> crLgmCalibrationErrors_;
 
     //! Store model builders for each asset under each asset type.
     mutable std::map<QuantExt::CrossAssetModel::AssetType,
