@@ -39,9 +39,9 @@ using namespace std;
 namespace ore {
 namespace data {
 
-EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market, const QuantLib::ext::shared_ptr<EqBsData>& data,
-                         const QuantLib::Currency& baseCcy, const std::string& configuration,
-                         const std::string& referenceCalibrationGrid,
+EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+                         const QuantLib::ext::shared_ptr<EqBsData>& data, const QuantLib::Currency& baseCcy,
+                         const std::string& configuration, const std::string& referenceCalibrationGrid,
                          const std::string& id)
     : market_(market), configuration_(configuration), data_(data), referenceCalibrationGrid_(referenceCalibrationGrid),
       baseCcy_(baseCcy), id_(id) {
@@ -127,7 +127,6 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
     alwaysForwardNotifications();
 }
 
-
 void EqBsBuilder::initParametrization() const {
 
     QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
@@ -160,16 +159,16 @@ void EqBsBuilder::initParametrization() const {
         parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsPiecewiseConstantParametrization>(
             ccy, data_->eqName(), eqSpot_, fxSpot_, sigmaTimes, sigma, ytsRate_, ytsDiv_);
     else if (data_->sigmaParamType() == ParamType::Constant)
-        parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsConstantParametrization>(ccy, data_->eqName(), eqSpot_, fxSpot_,
-                                                                                     sigma[0], ytsRate_, ytsDiv_);
+        parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsConstantParametrization>(
+            ccy, data_->eqName(), eqSpot_, fxSpot_, sigma[0], ytsRate_, ytsDiv_);
     else
         QL_FAIL("parametrization type not supported for Equity");
 }
 
 void EqBsBuilder::processException(const std::string& s, const std::exception& e) {
     const std::string& qualifier = data_->eqName();
-    StructuredModelErrorMessage("Error while building EQ-BS model for qualifier '" + qualifier + "', context '" +
-                                s + "'. Using a fallback, results depending on this object will be invalid.",
+    StructuredModelErrorMessage("Error while building EQ-BS model for qualifier '" + qualifier + "', context '" + s +
+                                    "'. Using a fallback, results depending on this object will be invalid.",
                                 e.what(), id_)
         .log();
 }
@@ -279,8 +278,9 @@ void EqBsBuilder::buildOptionBasket() const {
             optionActive_[j] = true;
             Real strikeValue = optionStrike(j);
             Handle<Quote> volQuote(QuantLib::ext::make_shared<SimpleQuote>(eqVol_->blackVol(expiryDate, strikeValue)));
-            QuantLib::ext::shared_ptr<QuantExt::FxEqOptionHelper> helper = QuantLib::ext::make_shared<QuantExt::FxEqOptionHelper>(
-                expiryDate, strikeValue, eqSpot_, volQuote, ytsRate_, ytsDiv_);
+            QuantLib::ext::shared_ptr<QuantExt::FxEqOptionHelper> helper =
+                QuantLib::ext::make_shared<QuantExt::FxEqOptionHelper>(expiryDate, strikeValue, eqSpot_, volQuote,
+                                                                       ytsRate_, ytsDiv_);
             optionBasket_.push_back(helper);
             helper->performCalculations();
             expiryTimes.push_back(ytsRate_->timeFromReference(helper->option()->exercise()->date(0)));
