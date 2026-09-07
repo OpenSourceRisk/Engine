@@ -16,7 +16,8 @@ cases = [
     "run_fx.py",               # 7
     "run_ccs.py",              # 8, 9
     "run_equity.py",           # 16
-    "run_commodity.py",            "run_commodity_andersen2f.py",
+    "run_commodity.py",            
+    "run_commodity_andersen2f.py",
       # 24
     "run_inflation.py",        # 17, 32
     "run_credit.py",           # 33
