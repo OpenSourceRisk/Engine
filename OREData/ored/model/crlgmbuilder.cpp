@@ -248,13 +248,8 @@ void CrLgmBuilder::buildOptionBasket() const {
         Real atmStrike = cdsVol_->atmStrike(expiryDate, term);
         Real vol = cdsVol_->volatility(expiryDate, term, atmStrike, QuantExt::CreditVolCurve::Type::Spread);
 
-        // the option exercises into a cds of the given term starting at the option expiry (2y into 5y matures in 7y)
-        Date maturity = expiryDate + term;
-        Schedule schedule(expiryDate, maturity, 3 * Months, cal, Following, Following, DateGeneration::CDS, false);
-        // ensure the cds starts on or after the option expiry (cds date rules may roll the first date back)
-        if (schedule.date(0) < expiryDate)
-            schedule = Schedule(schedule.date(1), maturity, 3 * Months, cal, Following, Following, DateGeneration::CDS,
-                                false);
+        Date maturity = cdsMaturity(expiryDate, term, DateGeneration::CDS2015);
+        Schedule schedule(expiryDate, maturity, 3 * Months, cal, Following, Unadjusted, DateGeneration::CDS2015, false);
 
         auto helper = QuantLib::ext::make_shared<QuantExt::CdsOptionHelper>(
             expiryDate, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(vol)), Protection::Buyer, schedule,
