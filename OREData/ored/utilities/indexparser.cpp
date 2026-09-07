@@ -40,6 +40,7 @@
 #include <ql/time/daycounters/all.hpp>
 #include <qle/indexes/behicp.hpp>
 #include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/indexes/cacpi.hpp>
 #include <qle/indexes/commoditybasisfutureindex.hpp>
 #include <qle/indexes/commodityindex.hpp>
@@ -102,6 +103,7 @@
 #include <qle/indexes/ibor/thor.hpp>
 #include <qle/indexes/ibor/tonar.hpp>
 #include <qle/indexes/ibor/twdtaibor.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
 #include <qle/indexes/offpeakpowerindex.hpp>
 #include <qle/indexes/secpi.hpp>
 #include <qle/termstructures/commoditybasispricecurve.hpp>
