@@ -63,8 +63,7 @@ FxQuoteBase::FxQuoteBase(
 }
 
 Real FxQuoteBase::value() const {
-    if (value_ == Null<Real>())
-        calculate();
+    calculate();
     QL_ENSURE(value_ != Null<Real>(), "FxQuoteBase: invalid FX quote");
     return value_;
 }
