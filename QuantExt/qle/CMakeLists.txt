@@ -1291,18 +1291,11 @@ if(ORE_BUILD_QL_SEPARATELY AND QL_USE_PCH)
         $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
     )
-
-    # Causes a compile error on MSVC. boost/numeric/ublas/vector_sparse.hpp temporarily redefines _ITERATOR_DEBUG_LEVEL 
-    # using _BACKUP_ITERATOR_DEBUG_LEVEL, which can interfere with MSVC STL headers when used in a precompiled header.
-    if (NOT MSVC)
-        list(APPEND QL_PCH_HEADERS
-            $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
-        )
-    endif()
 
     target_precompile_headers(ql_library PUBLIC ${QL_PCH_HEADERS})
 endif()
