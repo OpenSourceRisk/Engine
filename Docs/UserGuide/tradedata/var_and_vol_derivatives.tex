@@ -27,6 +27,8 @@ Corridor Variance Swap with KI/KO Barrier & \lstinline!KIKOCorridorVarianceSwap!
 \hline
 Indexed Corridor Variance Swap & \lstinline!IndexedCorridorVarianceSwap! \\
 \hline
+Lagged Variance/Volatility Swap & \lstinline!LaggedVarianceSwap! \\
+\hline
 Conditional Variance/Volatility Swap &  \begin{tabular}{@{}l@{}} \lstinline!ConditionalVarianceSwap01!\\\lstinline!ConditionalVarianceSwap02!\\\lstinline!ConditionalVarianceSwap03!
                                         \end{tabular} \\
 \hline
@@ -52,7 +54,7 @@ Basket Variance Swap & \lstinline!BasketVarianceSwap! \\
 \label{tab:exotic_variance_swap}
 \end{table}
 
-Trade input and the associated payoff script are described in the following for 12 supported variations.
+Trade input and the associated payoff script are described in the following for the supported variations.
 
 \subsubsection{Variance Option}
 
@@ -1230,6 +1232,7 @@ The traditional trade representation is as follows, using an FX underlying in th
     <Strike type="number">0.02</Strike>
     <Notional type="number">50000</Notional>
     <VarianceReference type="number">0.03</VarianceReference>
+    <Lag type="number">3</Lag>
     <Underlying type="index">FX-ECB-EUR-USD</Underlying>
     <ValuationSchedule type="event">
       <ScheduleData>
@@ -1356,6 +1359,11 @@ The meanings and allowable values for the \lstinline!ConditionalVarianceSwapData
   vega notional in order to obtain the variance amount. If the swap was struck in terms of variance, the square root of that
   variance should be used here. \\
   Allowable values: Any non-negative number.
+  \item{}[number] \lstinline!Lag!: The number of business-day observations between the underlying values used to
+  calculate each return. For example, a value of 3 calculates each return from underlying values three business days
+  apart. Business days are determined by the calendar specified in the \lstinline!ValuationSchedule!. If omitted, the
+  value defaults to 1, corresponding to returns between consecutive business-day observations. \\
+  Allowable values: Any positive integer.
   \item{}[index] \lstinline!Underlying!: Underlying index. \\
   Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
   \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the (daily) observation period for the variance accrual. \\
@@ -1531,6 +1539,81 @@ The meanings and allowable values for the \lstinline!ConditionalVarianceSwap03Da
       be \lstinline!CCY2!. If \lstinline!CCY1! or the currency of the underlying (for EQ and
       COMM underlyings), this will result in a quanto payoff. Notice section ``Payment Currency'' in ore/Docs/ScriptedTrade. \\
         Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+\end{itemize}
+
+\subsubsection{Lagged Variance Swap}
+
+\emph{LaggedVarianceSwap} calculates realised variance or volatility from returns whose underlying observations are
+separated by a configurable number of business days. The traditional trade representation is as follows, using an
+equity underlying in this example:
+
+\begin{minted}[fontsize=\scriptsize]{xml}
+<Trade id="LaggedVarianceSwap">
+  <TradeType>ScriptedTrade</TradeType>
+  <Envelope>
+    .....
+  </Envelope>
+  <LaggedVarianceSwapData>
+    <ReturnDay type="number">3</ReturnDay>
+    <LongShort type="number">1</LongShort>
+    <VarianceAmount type="number">47619.05</VarianceAmount>
+    <Strike type="number">0.275625</Strike>
+
+    <!-- Omit for variance; true/1 selects volatility -->
+    <SquaredPayoff type="bool">true</SquaredPayoff>
+    <Underlying type="index">EQ-FIGI:BBG000HS1999</Underlying>
+    <SettlementDate type="event">2024-08-23</SettlementDate>
+    <PayCcy type="currency">USD</PayCcy>
+    <ValuationSchedule type="event">
+      <ScheduleData>
+        <Rules>
+          <StartDate>2023-05-16</StartDate>
+          <EndDate>2024-08-21</EndDate>
+          <Tenor>1D</Tenor>
+          <Calendar>USD</Calendar>
+          <Convention>Following</Convention>
+          <TermConvention>Following</TermConvention>
+          <Rule>Forward</Rule>
+        </Rules>
+      </ScheduleData>
+    </ValuationSchedule>
+  </LaggedVarianceSwapData>
+</Trade>
+\end{minted}
+
+The meanings and allowable values for the \lstinline!LaggedVarianceSwapData! node follow.
+
+\begin{itemize}
+  \item{}[number] \lstinline!ReturnDay!: The number of business-day observations between the underlying values used to
+  calculate each return. For example, a value of 3 calculates each return from underlying values three business days
+  apart. Business days are determined by the calendar specified in the \lstinline!ValuationSchedule!; this is the
+  \lstinline!USD! calendar in the example above. \\
+  Allowable values: Any positive integer smaller than the number of business-day observations in the
+  \lstinline!ValuationSchedule!.
+  \item{}[number] \lstinline!LongShort!: Own party position in the swap. A value of 1 is long, corresponding to paying
+  the fixed strike and receiving the realised variance or volatility. A value of -1 is short and reverses the payoff. \\
+  Allowable values: \emph{1, -1}.
+  \item{}[number] \lstinline!VarianceAmount!: The notional amount applied to the difference between the realised value
+  and the strike. \\
+  Allowable values: Any non-negative number.
+  \item{}[number] \lstinline!Strike!: The agreed variance or volatility strike, according to the payoff selected by
+  \lstinline!SquaredPayoff!. \\
+  Allowable values: Any non-negative number.
+  \item{}[bool] \lstinline!SquaredPayoff! [Optional]: Flag selecting a volatility payoff when set to \emph{True}.
+  The trade has a variance payoff when this parameter is set to \emph{False} or omitted. \\
+  Allowable values: Boolean node, allowing \emph{Y}, \emph{N}, \emph{1}, \emph{0}, \emph{true}, \emph{false}, etc.
+  The full set of allowable values is given in Table \ref{tab:boolean_allowable}.
+  \item{}[index] \lstinline!Underlying!: The underlying index whose lagged returns determine the realised variance or
+  volatility. \\
+  Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
+  \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
+  Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
+  \item{}[currency] \lstinline!PayCcy!: The payment currency. If this differs from the currency of the underlying, the
+  payoff is quanto. \\
+  Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+  \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the observation period for the lagged variance or
+  volatility calculation. \\
+  Allowable values: See Section \ref{ss:schedule_data}.
 \end{itemize}
 
 \subsubsection{Pairwise Variance Swap}
