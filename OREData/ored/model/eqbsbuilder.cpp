@@ -74,6 +74,20 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
     }
 
     try {
+        ytsDom_ = market_->discountCurve(baseCcy_.code(), configuration_);
+    } catch (const std::exception& e) {
+        processException("domestic rate curve", e);
+        ytsDom_ = dummyYts;
+    }
+
+    try {
+        ytsFor_ = market_->discountCurve(ccy.code(), configuration_);
+    } catch (const std::exception& e) {
+        processException("foreign rate curve", e);
+        ytsFor_ = dummyYts;
+    }
+
+    try {
         ytsRate_ = market_->equityForecastCurve(data_->eqName(), configuration_);
     } catch (const std::exception& e) {
         processException("equity forecast curve", e);
@@ -99,6 +113,9 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
 
     // register with market observables except vols
     marketObserver_->registerWith(eqSpot_);
+    marketObserver_->registerWith(fxSpot_);
+    marketObserver_->registerWith(ytsDom_);
+    marketObserver_->registerWith(ytsFor_);
     marketObserver_->registerWith(fxSpot_);
     marketObserver_->registerWith(ytsRate_);
     marketObserver_->registerWith(ytsDiv_);
