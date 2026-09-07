@@ -59,13 +59,14 @@ public:
         \param cube              an NPV cube that will be populated by each call to generateCube
         \param modelBuilders     model builders to update during a val engine run
         \param dryRun            for testing - limit the number of scenarios to one and fill the cube with random data
+        \param includePeriodCashflow include cashflows between the base and scenario dates in P&L
     */
     HistoricalPnlGenerator(const std::string& baseCurrency, const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
                            const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
                            const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen,
                            const QuantLib::ext::shared_ptr<NPVCube>& cube,
                            const set<std::pair<string, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>& modelBuilders = {},
-                           bool dryRun = false);
+                           bool dryRun = false, bool includePeriodCashflow = false);
 
     /*! Constructor to use a multi-threaded valuation engine */
     HistoricalPnlGenerator(const string& baseCurrency, const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
@@ -81,7 +82,8 @@ public:
                                QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
                            bool dryRun = false,
                            const std::string& context = "historical pnl generation",
-                           bool useSimulationSpreadedTermStructures = false);
+                           bool useSimulationSpreadedTermStructures = false,
+                           bool includePeriodCashflow = false);
 
     /*! Generate a "cube" of P&L values for the trades in the portfolio on each of
         the scenarios provided by the historical scenario generator. The historical

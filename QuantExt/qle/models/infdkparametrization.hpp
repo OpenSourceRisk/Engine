@@ -59,7 +59,7 @@ public:
         return dkLgmParam_->parameter(i);
     }
 
-    virtual void update() const override { dkLgmParam_->update(); }
+    virtual void updateParametrization() const override { dkLgmParam_->updateParametrization(); }
 
 private:
     QuantLib::ext::shared_ptr<Lgm1fParametrization<ZeroInflationTermStructure>> dkLgmParam_;

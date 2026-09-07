@@ -98,7 +98,7 @@ protected:
 
     std::vector<Handle<BlackVolTermStructure>> vols_;
     std::vector<Handle<YieldTermStructure>> allCurves_;
-    mutable CalibrationPointCache cache_, cacheModel_;
+    mutable CalibrationPointCache cache_;
     mutable std::function<std::set<Real>(const TimeGrid&)> curveTimesBase_;
     mutable std::set<Real> curveTimes_;
     mutable std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikesBase_;
@@ -106,6 +106,7 @@ protected:
     mutable Date referenceDate_;
 
     mutable std::vector<AssetModelCalibrationResults> calibrationResults_;
+    mutable ScriptedTradeMarketData marketData_;
 };
 
 } // namespace data

@@ -20,12 +20,10 @@
 
 namespace QuantExt {
 
-FxBsPiecewiseConstantParametrization::FxBsPiecewiseConstantParametrization(const Currency& currency,
-                                                                           const Handle<Quote>& fxSpotToday,
-                                                                           const Array& times, const Array& sigma,
+FxBsPiecewiseConstantParametrization::FxBsPiecewiseConstantParametrization(
+    const Currency& currency, const Handle<Quote>& fxSpotToday, const Array& times, const Array& sigma,
     const QuantLib::ext::shared_ptr<Constraint>& sigmaConstraint)
-    : FxBsParametrization(currency, fxSpotToday),
-      PiecewiseConstantHelper1(times, sigmaConstraint) {
+    : FxBsParametrization(currency, fxSpotToday), PiecewiseConstantHelper1(times, sigmaConstraint) {
     initialize(sigma);
 }
 

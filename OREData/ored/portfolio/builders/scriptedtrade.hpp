@@ -193,6 +193,8 @@ protected:
     Real indicatorSmoothingForValues_, indicatorSmoothingForDerivatives_, sqrtSmoothingForDerivatives_;
     bool generateAdditionalResultsPathLevel_;
     bool enableCgOptimization_;
+    bool usePythonIntegrationPricing_;
+
     // Heston related
     std::vector<Period> hestonCalibrationExpiries_;
     std::vector<Period> hestonCalibrationVarianceTerms_;

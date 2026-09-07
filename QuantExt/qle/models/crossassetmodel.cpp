@@ -65,6 +65,8 @@ std::ostream& operator<<(std::ostream& out, const CrossAssetModel::ModelType& v)
         return out << "BS";
     case CrossAssetModel::ModelType::LV:
         return out << "LV";
+    case CrossAssetModel::ModelType::HESTON:
+        return out << "HESTON";
     case CrossAssetModel::ModelType::DK:
         return out << "DK";
     case CrossAssetModel::ModelType::CIRPP:
@@ -113,12 +115,16 @@ static std::map<std::pair<DI, MT>, int> discMap{
     {{DI::BestMarginalDiscretization, MT::QG}, static_cast<int>(QGModel::Discretization::Euler)},
     // {{DI::Exact, MT::HW}, /* no impl */},
     // BS
-    {{DI::Euler, MT::BS}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxModel::Discretization::Exact)},
-    {{DI::Exact, MT::BS}, static_cast<int>(FxModel::Discretization::ExactGlobal)},
+    {{DI::Euler, MT::BS}, static_cast<int>(FxBsModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxBsModel::Discretization::Exact)},
+    {{DI::Exact, MT::BS}, static_cast<int>(FxBsModel::Discretization::ExactGlobal)},
     // LV
-    {{DI::Euler, MT::LV}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxModel::Discretization::PC)},
+    {{DI::Euler, MT::LV}, static_cast<int>(FxLvModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxLvModel::Discretization::PC)},
+    // {{DI::Exact, MT::LV}, /* no impl */)},
+    // Heston
+    {{DI::Euler, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::PartialTruncation)},
+    {{DI::BestMarginalDiscretization, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::QuadraticExponentialMartingale)},
     // {{DI::Exact, MT::LV}, /* no impl */)},
     // DK
     // {{DI::Euler, MT::DK}, /* TODO */},
@@ -224,17 +230,14 @@ Size CrossAssetModel::crName(const std::string& name) const {
     return i;
 }
 
-void CrossAssetModel::update() {
+void CrossAssetModel::generateArguments() {
     cache_crlgm1fS_.clear();
     cache_infdkI_.clear();
     for (Size i = 0; i < p_.size(); ++i) {
-        p_[i]->update();
+        p_[i]->updateParametrization();
     }
     stateProcess()->resetCache(0); // disable cache
-    notifyObservers();
 }
-
-void CrossAssetModel::generateArguments() { update(); }
 
 Size CrossAssetModel::brownians(const AssetType t, const Size i) const {
     QL_REQUIRE(brownians_[(Size)t].size() > i,
@@ -281,7 +284,7 @@ Size CrossAssetModel::cIdx(const AssetType t, const Size i, const Size offset) c
 }
 
 Size CrossAssetModel::wIdx(const AssetType t, const Size i, const Size offset) const {
-    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "c-offset (" << offset << ") for asset class " << t
+    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "w-offset (" << offset << ") for asset class " << t
                                                                            << " and index " << i << " must be in 0..."
                                                                            << brownians(t, i) + auxBrownians(t, i) - 1);
     QL_REQUIRE(wIdx_[(Size)t].size() > i,
@@ -367,6 +370,8 @@ CrossAssetModel::getComponentType(const Size i) const {
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::BS);
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::LV);
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::HESTON);
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::INF, CrossAssetModel::ModelType::DK);
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -401,6 +406,8 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -441,9 +448,10 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
     if (QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]))
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i])) {
-        getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV);
         return 0;
     }
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return discretization_ == Discretization::Exact ? 1 : 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -483,6 +491,8 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -574,12 +584,16 @@ void CrossAssetModel::initializeParametrizations() {
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::FX) {
         if (getComponentType(i).second == ModelType::BS) {
-            fxModels_.push_back(
-                QuantLib::ext::make_shared<FxBsModel>(QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i])));
+            fxModels_.push_back(QuantLib::ext::make_shared<FxBsModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]), measure_));
         } else if (getComponentType(i).second == ModelType::LV) {
             fxModels_.push_back(QuantLib::ext::make_shared<FxLvModel>(
-                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]),
-                getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]), measure_,
+                getDiscretization<FxLvModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+        } else if (getComponentType(i).second == ModelType::HESTON) {
+            fxModels_.push_back(QuantLib::ext::make_shared<FxHestonModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]), measure_,
+                getDiscretization<FxHestonModel::Discretization>(discretization_, CrossAssetModel::ModelType::HESTON)));
         } else {
             fxModels_.push_back(nullptr);
         }
@@ -871,9 +885,14 @@ void CrossAssetModel::calibrateBsVolatilitiesIterative(
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
-        calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(idx)->calibrateVolatilitiesIterative(helpers, method, endCriteria, constraint, weights);
+    } else {
+        // for equity we want to delegate to fxeq(idx) as well, once we have that
+        for (Size i = 0; i < helpers.size(); ++i) {
+            std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+            calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+        }
     }
     update();
 }
@@ -884,7 +903,11 @@ void CrossAssetModel::calibrateBsVolatilitiesGlobal(
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(aIdx)->calibrateVolatilitiesGlobal(helpers, method, endCriteria, constraint, weights);
+    } else {
+        calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    }
     update();
 }
 

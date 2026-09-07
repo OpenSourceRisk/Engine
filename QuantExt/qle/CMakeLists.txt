@@ -228,7 +228,9 @@ models/futureoptionhelper.cpp
 models/fxbsconstantparametrization.cpp
 models/fxbsparametrization.cpp
 models/fxbspiecewiseconstantparametrization.cpp
+models/fxhestonparametrization.cpp
 models/fxeqoptionhelper.cpp
+models/fxhestonmodel.cpp
 models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
@@ -328,6 +330,7 @@ pricingengines/fdconvertiblebondevents.cpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.cpp
 pricingengines/forwardenabledbondengine.cpp
 pricingengines/forwardriskyannuitystrike.cpp
+pricingengines/genericmcirfxoptionengine.cpp
 pricingengines/indexcdsoptionbaseengine.cpp
 pricingengines/indexcdstrancheengine.cpp
 pricingengines/inflationcapfloorengines.cpp
@@ -365,6 +368,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irlgm1fbastateprocess.cpp
 processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
@@ -824,6 +828,8 @@ models/fxbsmodel.hpp
 models/fxbsparametrization.hpp
 models/fxbspiecewiseconstantparametrization.hpp
 models/fxeqoptionhelper.hpp
+models/fxhestonparametrization.hpp
+models/fxhestonmodel.hpp
 models/fxlvmodel.hpp
 models/fxlvparametrization.hpp
 models/fxmodel.hpp
@@ -949,6 +955,7 @@ pricingengines/fdconvertiblebondevents.hpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.hpp
 pricingengines/forwardenabledbondengine.hpp
 pricingengines/forwardriskyannuitystrike.hpp
+pricingengines/genericmcirfxoptionengine.hpp
 pricingengines/indexcdsoptionbaseengine.hpp
 pricingengines/indexcdstrancheengine.hpp
 pricingengines/inflationcapfloorengines.hpp
@@ -988,6 +995,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irlgm1fbastateprocess.hpp
 processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp

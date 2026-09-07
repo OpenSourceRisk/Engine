@@ -80,6 +80,7 @@ lgmpricingedgecases.cpp
 logquote.cpp
 mclgmswaptionengine.cpp
 multilegoption.cpp
+multihestoncorrelation.cpp
 normalfreeboundarysabr.cpp
 onindexcouponutils.cpp
 optionletstripper.cpp

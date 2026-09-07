@@ -392,7 +392,7 @@ protected:
                 ? market_->discountCurve(discountingCurrency, configuration(MarketContext::pricing))
                 : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
 
-        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve);
+        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve, gbsp);
     }
 };
 
@@ -445,7 +445,7 @@ protected:
                 ? market_->discountCurve(ccy.code(), configuration(MarketContext::pricing))
                 : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
 
-        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve);
+        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve, gbsp);
     }
 };
 
