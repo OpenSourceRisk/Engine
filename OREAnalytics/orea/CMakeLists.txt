@@ -506,6 +506,11 @@ if (QL_USE_PCH)
     set(OREA_PCH_HEADERS
         $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifrecord.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crif.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmbucketmapper.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifconfiguration.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmconfiguration.hpp$<ANGLE-R>>
     )
 
     # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
