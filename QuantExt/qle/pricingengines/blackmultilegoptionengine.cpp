@@ -306,6 +306,9 @@ void BlackMultiLegOptionEngineBase::calculate() const {
     Real annuity = 0.0;
     if (settlementType_ == Settlement::Physical ||
         (settlementType_ == Settlement::Cash && settlementMethod_ == Settlement::CollateralizedCashPrice)) {
+        // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
+        // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date. Hence we reuse 
+        // the physical-settled annuity here.
         annuity = std::abs(fixedBps);
     } else if (settlementType_ == Settlement::Cash && settlementMethod_ == Settlement::ParYieldCurve) {
         // we assume that the cash settlement date is equal to the swap start date if not directly provided
@@ -315,6 +318,8 @@ void BlackMultiLegOptionEngineBase::calculate() const {
             cashSettlementDate = settlementDates_.front();
         }
 
+        // Static swap rate (the T0 forward swap rate) is used here to build the annuity, rather than building from a
+        // dynamic swap rate model. This is a simplification from computing the ParYieldCurve from a replication model.
         InterestRate sr(effectiveAtmForward, fixedDayCount, Compounded, Annual);
         for (auto const& c : cfInfo) {
             if (c.fixedRate != Null<Real>()) {

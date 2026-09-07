@@ -463,6 +463,13 @@ bool NumericLgmMultiLegOptionEngineBase::instrumentIsHandled(
 
 void NumericLgmMultiLegOptionEngineBase::calculate() const {
 
+    // Cash Settlement:
+    // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
+    // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date, so the value is 
+    // identical to physical-settled exercise value.
+    // For ParYieldCurve, we approximate it by taking the physical-settled exercise value and applying an additional discount 
+    // factor from the exercise time to the cash settlement time.
+
     std::vector<std::string> messages;
     QL_REQUIRE(
         instrumentIsHandled(legs_, payer_, currency_, exercise_, settlementType_, settlementMethod_, messages),
@@ -660,9 +667,11 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 getRebatePv(lgm, t_from, state, discountCurve_, rebatedExercise,
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
             RandomVariable exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached;
-            if (auto s = cashSettlementTimes.find(t_from);
-                s != cashSettlementTimes.end() && !QuantLib::close_enough(s->second, t_from)) {
-                exerciseValue *= lgm.discountBond(t_from, s->second, state, discountCurve_);
+            if (settlementMethod_ != Settlement::CollateralizedCashPrice) {
+                if (auto s = cashSettlementTimes.find(t_from);
+                    s != cashSettlementTimes.end() && !QuantLib::close_enough(s->second, t_from)) {
+                    exerciseValue *= lgm.discountBond(t_from, s->second, state, discountCurve_);
+                }
             }
             exerciseValue += rebateNpv;
             if (generateExerciseFeeNpv) {
