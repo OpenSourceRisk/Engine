@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/utilities.hpp>
 #include <qle/termstructures/flatcorrelation.hpp>

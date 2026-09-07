@@ -16,7 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file model/fxbsdata.hpp
+/*! \file model/fxlvdata.hpp
     \brief FX component data for the cross asset model
     \ingroup models
 */

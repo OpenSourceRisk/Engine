@@ -41,8 +41,6 @@ public:
             const Real tStepSize = 0.04, const Real odeEps = 1e-6, Real odeH1 = 1e-4, Real odeHMin = 0.0);
 
     // observer and linked calibrated model interface
-
-    void update() override;
     void generateArguments() override;
 
     // IrModel interface
@@ -50,7 +48,7 @@ public:
     Measure measure() const override { return measure_; }
     Discretization discretization() const { return discretization_; }
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
 

@@ -58,7 +58,7 @@ public:
     Real hullWhiteSigma(const Time t) const override;
     const Array& parameterTimes(const Size) const override;
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     Real direct(const Size i, const Real x) const override;
@@ -110,7 +110,7 @@ void Lgm1fPiecewiseConstantHullWhiteAdaptor<TS>::initialize(const Array& sigma, 
     for (Size i = 0; i < PiecewiseConstantHelper3::y2_->size(); ++i) {
         PiecewiseConstantHelper3::y2_->setParam(i, inverse(1, kappa[i]));
     }
-    update();
+    updateParametrization();
 }
 
 // inline
@@ -151,8 +151,8 @@ template <class TS> inline Real Lgm1fPiecewiseConstantHullWhiteAdaptor<TS>::hull
     return PiecewiseConstantHelper3::y1(t);
 }
 
-template <class TS> inline void Lgm1fPiecewiseConstantHullWhiteAdaptor<TS>::update() const {
-    Lgm1fParametrization<TS>::update();
+template <class TS> inline void Lgm1fPiecewiseConstantHullWhiteAdaptor<TS>::updateParametrization() const {
+    Lgm1fParametrization<TS>::updateParametrization();
     PiecewiseConstantHelper3::update();
     PiecewiseConstantHelper2::update();
 }

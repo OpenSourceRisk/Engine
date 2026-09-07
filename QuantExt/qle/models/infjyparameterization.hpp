@@ -41,7 +41,7 @@ public:
     //@{
     const QuantLib::Array& parameterTimes(const QuantLib::Size i) const override;
     const QuantLib::ext::shared_ptr<QuantLib::Parameter> parameter(const QuantLib::Size i) const override;
-    void update() const override;
+    void updateParametrization() const override;
     //@}
 
     //! \name Inspectors

@@ -342,6 +342,8 @@
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
+#include <qle/models/fxhestonmodel.hpp>
+#include <qle/models/fxhestonparametrization.hpp>
 #include <qle/models/fxlvmodel.hpp>
 #include <qle/models/fxlvparametrization.hpp>
 #include <qle/models/fxmodel.hpp>
@@ -469,6 +471,7 @@
 #include <qle/pricingengines/forwardenabledbondengine.hpp>
 #include <qle/pricingengines/forwardriskyannuitystrike.hpp>
 #include <qle/pricingengines/fxdigitalcallspreadengine.hpp>
+#include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 #include <qle/pricingengines/indexcdsoptionbaseengine.hpp>
 #include <qle/pricingengines/indexcdstrancheengine.hpp>
 #include <qle/pricingengines/inflationcapfloorengines.hpp>
@@ -507,6 +510,7 @@
 #include <qle/processes/crossassetstateprocess.hpp>
 #include <qle/processes/hestonprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/processes/irqgstateprocess.hpp>
 #include <qle/processes/multiassetquantohestonprocess.hpp>

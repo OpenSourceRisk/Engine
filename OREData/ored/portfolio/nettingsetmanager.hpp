@@ -23,15 +23,16 @@
 
 #pragma once
 
-#include <ored/portfolio/nettingsetdefinition.hpp>
+#include <ored/portfolio/nettingsetdetails.hpp>
 #include <ored/utilities/xmlutils.hpp>
-#include <ored/portfolio/envelope.hpp>
 #include <ql/shared_ptr.hpp>
 
 namespace ore {
 namespace data {
 
 using ore::data::NettingSetDetails;
+
+class NettingSetDefinition;
 
 //! Netting Set Manager
 /*!

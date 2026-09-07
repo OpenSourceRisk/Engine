@@ -23,8 +23,8 @@
 
 #pragma once
 
-#include <ored/portfolio/schedule.hpp>
-#include <ql/cashflows/cpicoupon.hpp>
+#include <ored/utilities/xmlutils.hpp>
+#include <ql/indexes/inflationindex.hpp>
 
 namespace ore {
 namespace data {

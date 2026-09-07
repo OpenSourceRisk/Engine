@@ -32,6 +32,12 @@
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 using namespace QuantLib;
 using namespace std;
@@ -2696,10 +2702,11 @@ bool CommodityFutureConvention::validateBdc(const ProhibitedExpiry& pe) const {
     return true;
 }
 
-FxOptionConvention::FxOptionConvention(const string& id, const string& atmType, const string& deltaType,
+FxOptionConvention::FxOptionConvention(const string& id, const string& fxConventionID,
+                                       const string& atmType, const string& deltaType,
                                        const string& switchTenor, const string& longTermAtmType,
                                        const string& longTermDeltaType, const string& riskReversalInFavorOf,
-                                       const string& butterflyStyle, const string& fxConventionID)
+                                       const string& butterflyStyle)
     : Convention(id, Type::FxOption), fxConventionID_(fxConventionID), strAtmType_(atmType), strDeltaType_(deltaType),
       strSwitchTenor_(switchTenor), strLongTermAtmType_(longTermAtmType), strLongTermDeltaType_(longTermDeltaType),
       strRiskReversalInFavorOf_(riskReversalInFavorOf), strButterflyStyle_(butterflyStyle) {

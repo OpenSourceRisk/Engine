@@ -96,6 +96,7 @@ model/eqbsdata.cpp
 model/fxbsbuilder.cpp
 model/fxbsdata.cpp
 model/fxdata.cpp
+model/fxhestondata.cpp
 model/fxlvdata.cpp
 model/hestonmodelbuilder.cpp
 model/hestonmodelcalibration.cpp
@@ -539,6 +540,7 @@ model/eqbsdata.hpp
 model/fxbsbuilder.hpp
 model/fxbsdata.hpp
 model/fxdata.hpp
+model/fxhestondata.hpp
 model/fxlvdata.hpp
 model/hestonmodelbuilder.hpp
 model/hestonmodelcalibration.hpp
@@ -926,12 +928,20 @@ if(ORE_USE_ZLIB)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${ORED_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+    set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
     )
+
+    # These headers transitively pull Boost uBLAS sparse headers into the PCH.
+    # On MSVC this interferes with the STL iterator debug state and can cause _BACKUP_ITERATOR_DEBUG_LEVEL errors.
+    if (NOT MSVC)
+        list(APPEND ORED_PCH_HEADERS
+            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
+            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+        )
+    endif()
+
+    target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
 endif()
 
 # Installation properties.

@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include <qle/cashflows/durationadjustedcmscoupon.hpp>
-
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 

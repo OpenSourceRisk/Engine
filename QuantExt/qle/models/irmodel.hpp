@@ -38,7 +38,7 @@ public:
     virtual Measure measure() const = 0;
 
     /*! parametrization (as base class) */
-    virtual const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
+    virtual QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
 
     /*! yield term structure to which the IrModel is (initially) calibrated */
     virtual Handle<YieldTermStructure> termStructure() const = 0;

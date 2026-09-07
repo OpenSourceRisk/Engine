@@ -21,6 +21,7 @@
 #include <qle/instruments/indexcreditdefaultswap.hpp>
 
 #include <ored/portfolio/legbuilders.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>

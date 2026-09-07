@@ -23,13 +23,12 @@
 
 #pragma once
 
-#include <ored/marketdata/market.hpp>
-
 #include <ql/any.hpp>
 #include <ql/time/date.hpp>
 #include <ql/types.hpp>
 #include <ql/handle.hpp>
 #include <ql/cashflow.hpp>
+#include <ql/utilities/null.hpp>
 
 namespace QuantLib {
 class CashFlow;
@@ -40,6 +39,12 @@ class OptionletVolatilityStructure;
 
 namespace ore {
 namespace data {
+
+using QuantLib::Date;
+using QuantLib::Null;
+using QuantLib::Real;
+
+class Market;
 
 struct TradeCashflowReportData {
     QuantLib::Size cashflowNo;

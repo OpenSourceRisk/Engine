@@ -232,7 +232,9 @@ models/futureoptionhelper.cpp
 models/fxbsconstantparametrization.cpp
 models/fxbsparametrization.cpp
 models/fxbspiecewiseconstantparametrization.cpp
+models/fxhestonparametrization.cpp
 models/fxeqoptionhelper.cpp
+models/fxhestonmodel.cpp
 models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
@@ -333,6 +335,7 @@ pricingengines/fdconvertiblebondevents.cpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.cpp
 pricingengines/forwardenabledbondengine.cpp
 pricingengines/forwardriskyannuitystrike.cpp
+pricingengines/genericmcirfxoptionengine.cpp
 pricingengines/indexcdsoptionbaseengine.cpp
 pricingengines/indexcdstrancheengine.cpp
 pricingengines/inflationcapfloorengines.cpp
@@ -371,6 +374,7 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irlgm1fbastateprocess.cpp
 processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
@@ -837,6 +841,8 @@ models/fxbsmodel.hpp
 models/fxbsparametrization.hpp
 models/fxbspiecewiseconstantparametrization.hpp
 models/fxeqoptionhelper.hpp
+models/fxhestonparametrization.hpp
+models/fxhestonmodel.hpp
 models/fxlvmodel.hpp
 models/fxlvparametrization.hpp
 models/fxmodel.hpp
@@ -963,6 +969,7 @@ pricingengines/fdconvertiblebondevents.hpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.hpp
 pricingengines/forwardenabledbondengine.hpp
 pricingengines/forwardriskyannuitystrike.hpp
+pricingengines/genericmcirfxoptionengine.hpp
 pricingengines/indexcdsoptionbaseengine.hpp
 pricingengines/indexcdstrancheengine.hpp
 pricingengines/inflationcapfloorengines.hpp
@@ -1003,6 +1010,7 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irlgm1fbastateprocess.hpp
 processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
@@ -1288,22 +1296,30 @@ endif()
 
 
 if(ORE_BUILD_QL_SEPARATELY AND QL_USE_PCH)
-    target_precompile_headers(ql_library
-        PUBLIC
-            $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
+    set(QL_PCH_HEADERS
+        $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
     )
+
+    # Causes a compile error on MSVC. boost/numeric/ublas/vector_sparse.hpp temporarily redefines _ITERATOR_DEBUG_LEVEL 
+    # using _BACKUP_ITERATOR_DEBUG_LEVEL, which can interfere with MSVC STL headers when used in a precompiled header.
+    if (NOT MSVC)
+        list(APPEND QL_PCH_HEADERS
+            $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
+        )
+    endif()
+
+    target_precompile_headers(ql_library PUBLIC ${QL_PCH_HEADERS})
 endif()
 
 # Installation properties.

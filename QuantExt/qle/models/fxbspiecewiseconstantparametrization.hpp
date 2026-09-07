@@ -55,7 +55,7 @@ public:
     Real sigma(const Time t) const override;
     const Array& parameterTimes(const Size) const override;
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     Real direct(const Size i, const Real x) const override;
@@ -91,7 +91,7 @@ inline const QuantLib::ext::shared_ptr<Parameter> FxBsPiecewiseConstantParametri
     return PiecewiseConstantHelper1::y_;
 }
 
-inline void FxBsPiecewiseConstantParametrization::update() const { PiecewiseConstantHelper1::update(); }
+inline void FxBsPiecewiseConstantParametrization::updateParametrization() const { PiecewiseConstantHelper1::update(); }
 
 } // namespace QuantExt
 

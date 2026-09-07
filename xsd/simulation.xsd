@@ -154,6 +154,7 @@
             <xs:choice>
               <xs:element type="crossCurrencyLGM" name="CrossCcyLGM" maxOccurs="unbounded" minOccurs="0"/>
               <xs:element type="localVol" name="LocalVol" maxOccurs="unbounded" minOccurs="0"/>
+              <xs:element type="heston" name="Heston" maxOccurs="unbounded" minOccurs="0"/>
             </xs:choice>
           </xs:sequence>
         </xs:complexType>
@@ -824,6 +825,18 @@
       <xs:element type="xs:string" name="CalibrationMoneyness"/>
       <xs:element type="xs:string" name="CalibrationGrid"/>
       <xs:element type="localVolSimpleMcParameters" name="SimpleMcParameters" minOccurs="0"/>
+    </xs:all>
+    <xs:attribute type="currencyCodeWithDefault" name="foreignCcy" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="heston">
+    <xs:all>
+      <xs:element type="currencyCode" name="DomesticCcy" />
+      <xs:element type="xs:string" name="CalibrationMoneyness"/>
+      <xs:element type="xs:string" name="CalibrationGrid"/>
+      <xs:element type="xs:string" name="CalibrationMethod"/>
+      <xs:element type="xs:string" name="InitialValues"/>
+      <xs:element type="xs:string" name="FixedValues"/>
     </xs:all>
     <xs:attribute type="currencyCodeWithDefault" name="foreignCcy" use="required"/>
   </xs:complexType>

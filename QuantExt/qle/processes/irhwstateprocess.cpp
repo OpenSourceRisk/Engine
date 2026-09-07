@@ -81,9 +81,10 @@ Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
 void IrHwStateProcess::resetCache(const Size timeSteps) const {
     cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
     timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
+    timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
     cache_drift_.clear();
     cache_diffusion_.clear();
-    parametrization_->update();
+    parametrization_->updateParametrization();
 }
 
 } // namespace QuantExt

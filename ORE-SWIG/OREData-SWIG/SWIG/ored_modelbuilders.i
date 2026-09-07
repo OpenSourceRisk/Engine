@@ -191,6 +191,8 @@ public:
         const std::string& indexName,
         const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::vector<QuantLib::Period>& expiries = {},
+        const std::set<QuantLib::Date>& effectiveSimulationDates = {},
+        const std::string& referenceCalibrationGrid = {},
         const std::vector<QuantLib::Real>& moneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::vector<QuantLib::Period>& varianceTerms = {},
         const std::vector<QuantLib::Real>& initialValues = {0.04, 1.0, 0.5, -0.9, 0.04},
@@ -202,7 +204,8 @@ public:
         QuantLib::Real earlyExitThreshold = 0.005,
         QuantLib::Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
-        const bool dontCalibrate = false);
+        const ext::shared_ptr<QuantExt::IrModel>& ir_r = {}, const ext::shared_ptr<QuantExt::IrModel>& ir_q = {},
+        const Matrix& ir_h_corr = {}, const bool dontCalibrate = false);
 
     QuantLib::ext::shared_ptr<QuantLib::HestonModel> model();
 };
@@ -243,6 +246,8 @@ public:
 
     std::vector<QuantLib::ext::shared_ptr<QuantLib::StochasticProcess>> getCalibratedProcesses() const;
     void forceRecalculate() override;
+    void setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r, ext::shared_ptr<QuantExt::IrModel> ir_q,
+                                   Matrix ir_h_corr);
     bool requiresRecalibration() const override;
 };
 } // namespace data

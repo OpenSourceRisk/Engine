@@ -22,7 +22,6 @@
 
 #pragma once
 #include <ored/portfolio/trs.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <qle/cashflows/overnightindexedcouponbase.hpp>
 #include <qle/cashflows/zerofixedcoupon.hpp>
 #include <qle/indexes/fxindex.hpp>

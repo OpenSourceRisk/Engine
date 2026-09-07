@@ -25,7 +25,6 @@
 
 #include <ql/optional.hpp>
 #include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/trade.hpp>
 
 #include <ql/instruments/creditdefaultswap.hpp>
 

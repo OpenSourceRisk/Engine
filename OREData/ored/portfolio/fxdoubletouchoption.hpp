@@ -22,7 +22,6 @@
 #pragma once
 
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/fxderivative.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 
