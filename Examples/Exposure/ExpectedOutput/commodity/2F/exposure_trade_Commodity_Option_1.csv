@@ -1,14 +1,8 @@
 #TradeId,Date,Time,EPE,ENE,AllocatedEPE,AllocatedENE,PFE,BaselEE,BaselEEE,TimeWeightedBaselEPE,TimeWeightedBaselEEPE
 Commodity_Option_1,2025-03-03,0.000000,24083,0,0,0,24083,24083,24083,24083.24,24083.24
-<<<<<<< HEAD:ore/Examples/Exposure/ExpectedOutput/commodity/2F/exposure_trade_Commodity_Option_1.csv
 Commodity_Option_1,2025-03-10,0.019178,22648,0,0,0,58155,22648,24083,22648.49,24083.24
 Commodity_Option_1,2025-03-17,0.038356,21940,0,0,0,80931,21940,24083,22294.25,24083.24
 Commodity_Option_1,2025-03-24,0.057534,19214,0,0,0,77301,19214,24083,21267.63,24083.24
-=======
-Commodity_Option_1,2025-03-10,0.019178,23410,0,0,0,53306,23410,24083,23409.76,24083.24
-Commodity_Option_1,2025-03-17,0.038356,22374,0,0,0,68326,22374,24083,22891.97,24083.24
-Commodity_Option_1,2025-03-24,0.057534,22007,0,0,0,73134,22007,24083,22596.91,24083.24
->>>>>>> origin/master:ore/Examples/Exposure/ExpectedOutput/commodity/exposure_trade_Commodity_Option_1.csv
 Commodity_Option_1,2025-03-31,0.076712,0,0,0,0,0,0,24083,0.00,0.00
 Commodity_Option_1,2025-04-07,0.095890,0,0,0,0,0,0,24083,0.00,0.00
 Commodity_Option_1,2025-04-14,0.115068,0,0,0,0,0,0,24083,0.00,0.00
