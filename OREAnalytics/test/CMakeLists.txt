@@ -43,6 +43,10 @@ if (ORE_ENABLE_PARALLEL_UNIT_TEST_RUNNER)
     endif()
 endif()
 
+if (QL_USE_PCH)
+    target_precompile_headers(orea-test-suite REUSE_FROM ${OREA_LIB_NAME})
+endif()
+
 add_test(NAME orea-test-suite WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR} COMMAND orea-test-suite -- --base_data_path=.)
 
 install(TARGETS orea-test-suite
