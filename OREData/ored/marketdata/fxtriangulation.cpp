@@ -19,6 +19,7 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/fxtriangulation.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>

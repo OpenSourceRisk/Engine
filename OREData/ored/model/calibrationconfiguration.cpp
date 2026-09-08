@@ -18,6 +18,7 @@
 
 #include <ored/model/calibrationconfiguration.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 using QuantLib::BoundaryConstraint;
 using QuantLib::Constraint;

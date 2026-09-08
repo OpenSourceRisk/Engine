@@ -20,6 +20,7 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/utilities/credit.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
