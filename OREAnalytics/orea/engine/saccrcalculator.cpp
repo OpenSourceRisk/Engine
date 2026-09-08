@@ -106,6 +106,9 @@ void SaccrCalculator::clear() {
     addOn_.clear();
     addOnAssetClass_.clear();
     addOnHedgingSet_.clear();
+    effectiveNotional_.clear();
+    irBucketEffectiveNotional_.clear();
+    subsetEffectiveNotional_.clear();
     nettingSets_.clear();
     isIndex_.clear();
     basisHedgingSets_.clear();
@@ -226,14 +229,21 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
         //     addOnHedgingSet_[hedgingSetKey] = 0.0;
         string hedgingSubset = assetClass == AssetClass::Commodity ? record.bucket : record.qualifier;
         HedgingSetKey hedgingSetKey(record.nettingSetDetails, assetClass, record.hedgingSet);
-        if (effectiveNotional_.find(hedgingSetKey) == effectiveNotional_.end()) {
-            effectiveNotional_[hedgingSetKey] = 0.0;
+        if (addOnHedgingSet_.find(hedgingSetKey) == addOnHedgingSet_.end())
             addOnHedgingSet_[hedgingSetKey] = 0.0;
-        }
         AssetClassKey assetClassKey(record.nettingSetDetails, assetClass);
         if (addOnAssetClass_.find(assetClassKey) == addOnAssetClass_.end())
             addOnAssetClass_[assetClassKey] = 0.0;
-        effectiveNotional_[hedgingSetKey] += effectiveNotionalBase;
+
+        if (record.riskType == RiskType::IR) {
+            QL_REQUIRE(record.bucket == "1" || record.bucket == "2" || record.bucket == "3",
+                       "SaccrCalculator::processCrifRecord(): IR maturity bucket must be 1, 2 or 3, got '"
+                           << record.bucket << "'");
+            const Size bucketIndex = static_cast<Size>(record.bucket[0] - '1');
+            irBucketEffectiveNotional_[hedgingSetKey][bucketIndex] += effectiveNotionalBase;
+        } else {
+            effectiveNotional_[hedgingSetKey] += effectiveNotionalBase;
+        }
 
         HedgingSubsetKey hedgingSubsetKey(record.nettingSetDetails, assetClass, record.hedgingSet, hedgingSubset);
         if (subsetEffectiveNotional_.find(hedgingSubsetKey) == subsetEffectiveNotional_.end())
@@ -275,10 +285,20 @@ void SaccrCalculator::aggregate() {
         const AssetClass& assetClass = std::get<1>(it->first);
         const string& hedgingSet = std::get<2>(it->first);
         if (assetClass == AssetClass::IR) {
-            // effectiveNotional_[it->first] =
-            //     sqrt(D1 * D1 + D2 * D2 + D3 * D3 + 1.4 * (D1 * D2 + D2 * D3) + 0.6 * D1 * D3);
-            Real supervisoryFactor = 0.005; // 0.5%
-            addOnHedgingSet_[it->first] = supervisoryFactor * effectiveNotional_[it->first];
+            const auto bucketNotionals = irBucketEffectiveNotional_.at(it->first);
+            const Real D1 = bucketNotionals[0];
+            const Real D2 = bucketNotionals[1];
+            const Real D3 = bucketNotionals[2];
+            const Real radicand = D1 * D1 + D2 * D2 + D3 * D3 + 1.4 * (D1 * D2 + D2 * D3) + 0.6 * D1 * D3;
+            const Real tolerance = 100.0 * QL_EPSILON *
+                                   std::max({1.0, D1 * D1, D2 * D2, D3 * D3});
+            QL_REQUIRE(radicand >= -tolerance,
+                       "SaccrCalculator::aggregate(): negative IR SA-CCR aggregation radicand "
+                           << radicand << " for [" << nettingSetDetails << "]/" << hedgingSet);
+
+            const Real effectiveNotional = std::sqrt(std::max(radicand, 0.0));
+            const Real supervisoryFactor = 0.005; // 0.5%
+            addOnHedgingSet_[it->first] = supervisoryFactor * effectiveNotional;
             DLOG("AddOn for [" << nettingSetDetails << "]/" << assetClass << "/" << hedgingSet << ": "
                                << addOnHedgingSet_[it->first]);
         } else if (assetClass == AssetClass::FX) {
@@ -347,6 +367,10 @@ void SaccrCalculator::aggregate() {
 
         if (volatilityHedgingSets_.find(hedgingSet) != volatilityHedgingSets_.end())
             addOnHedgingSet_[it->first] *= 5;
+
+        QL_REQUIRE(addOnHedgingSet_[it->first] >= 0.0,
+                   "SaccrCalculator::aggregate(): negative SA-CCR hedging set add-on for ["
+                       << nettingSetDetails << "]/" << assetClass << "/" << hedgingSet);
     }
 
     // Asset class AddOn calculation, pure aggregation across matching hedging sets
