@@ -102,7 +102,8 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
                                    referenceCalibrationGrid_, calibrationMoneyness_, calibrationVarianceTerms_,
                                    initialValues_, fixedValues_, calibrationMethod_, maximumInitialValues_,
                                    relaxedFellerConstraint_, maxCalibrationAttempts_, earlyExitThreshold_,
-                                   maxAcceptableError_, discretization_, ir_r_, ir_q_, ir_h_corr_, dontCalibrate_);
+                                   maxAcceptableError_, discretization_, ir_r_, ir_q_, ir_h_corr_,
+                                   genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, dontCalibrate_);
 
         curveTimes_.insert(hmc.curveTimes().begin(), hmc.curveTimes().end());
         volTimesStrikes_[i].insert(hmc.volTimesStrikes().begin(), hmc.volTimesStrikes().end());
@@ -130,7 +131,9 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
 AssetModelWrapper::ProcessType HestonModelBuilder::processType() const { return processType_; }
 
 void HestonModelBuilder::setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r,
-                                                   ext::shared_ptr<QuantExt::IrModel> ir_q, Matrix ir_h_corr) {
+                                                   ext::shared_ptr<QuantExt::IrModel> ir_q, Matrix ir_h_corr,
+                                                   const std::size_t genericMcEngineSamples,
+                                                   const std::size_t genericMcEngineTimeStepsPerYear) {
     QL_REQUIRE(
         processes_.size() == 1,
         "HestonModelBuilder::setStochasticIrParameters(): only applicable when 1 heston component is calibrated, got "
@@ -140,6 +143,8 @@ void HestonModelBuilder::setStochasticIrParameters(ext::shared_ptr<QuantExt::IrM
     ir_r_ = std::move(ir_r);
     ir_q_ = std::move(ir_q);
     ir_h_corr_ = std::move(ir_h_corr);
+    genericMcEngineSamples_ = genericMcEngineSamples;
+    genericMcEngineTimeStepsPerYear_ = genericMcEngineTimeStepsPerYear;
 }
 
 bool HestonModelBuilder::requiresRecalibration() const {
