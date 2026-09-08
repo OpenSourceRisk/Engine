@@ -22,6 +22,8 @@
 
 #include <qle/termstructures/creditcurve.hpp>
 
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
 #include <ql/termstructures/credit/flathazardrate.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 

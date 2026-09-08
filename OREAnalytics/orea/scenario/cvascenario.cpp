@@ -19,6 +19,7 @@
 #include <orea/scenario/cvascenario.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <vector>
+#include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/split.hpp>
 #include <boost/assign.hpp>
 #include <boost/bimap.hpp>

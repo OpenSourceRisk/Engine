@@ -17,6 +17,7 @@
  */
 
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/portfolio/europeanoptionbarrier.hpp>
 #include <ored/scripting/utilities.hpp>
 

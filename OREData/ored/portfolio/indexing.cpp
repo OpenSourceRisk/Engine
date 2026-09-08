@@ -19,6 +19,7 @@
 #include <ored/portfolio/indexing.hpp>
 
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 namespace ore {
 namespace data {
