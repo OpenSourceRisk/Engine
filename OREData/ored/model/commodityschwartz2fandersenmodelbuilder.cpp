@@ -120,7 +120,7 @@ CommoditySchwartz2fAndersenModelBuilder::CommoditySchwartz2fAndersenModelBuilder
             periodicSeasonalityValues = Array(n, 0.0);
             QL_REQUIRE(periodicSeasonalityValues.size() == n,
                        "CommoditySchwartzModelBuilder: periodicInitialValues size mismatch");
-        }
+        } 
     }
     //TODO: intoduce also other parametrizations, e.g. constant, piecewise
     QL_REQUIRE(data_->seasonalityParamType() == ParamType::Piecewise, 

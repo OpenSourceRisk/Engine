@@ -1025,6 +1025,7 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < comParametrizations.size() + com2fAndersenParametrizations.size(); i++) {
         QuantLib::ext::shared_ptr<CommoditySchwartzData> comConfig = config_->comConfigs()[i];
         if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)) {
+            const Size comIndex = csBuilderIndex++;
             QuantLib::ext::shared_ptr<CommoditySchwartzModel> comModel =
                 QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzModel>(model_->comModel(i));
 
@@ -1043,7 +1044,7 @@ void CrossAssetModelBuilder::buildModel() const {
                 comOptionBaskets_[i][j]->setPricingEngine(engine);
 
             // reset to initial params to ensure identical calibration outcomes for identical baskets
-            for (Size p = 0; p < comParametrizations[i]->numberOfParameters(); ++p)
+            for (Size p = 0; p < comParametrizations[comIndex]->numberOfParameters(); ++p)
                 resetModelParams(CrossAssetModel::AssetType::COM, p, i, Null<Size>());
 
             if (!dontCalibrate_) {
@@ -1094,6 +1095,11 @@ void CrossAssetModelBuilder::buildModel() const {
                         WLOG("CommoditySchwartzModel: skip sigma and kappa calibration for name "
                              << comData->name() << " in BESTFIT mode");
                     }
+                    TLOGGERSTREAM("Calibration details:");
+                    TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[comIndex]));
+                    TLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
+                    WLOG("CommoditySchwartzModel: BESTFIT rmse for name " << comData->name() << " = "
+                                                                          << getCalibrationError(comOptionBaskets_[i]));
                     // 2. Bootstrap
                     WLOG("CommoditySchwartzModel: second, BOOTSTRAP calibration for name " << comData->name());
                     if (comData->calibrateSeasonality()) {
@@ -1121,7 +1127,7 @@ void CrossAssetModelBuilder::buildModel() const {
                 comOptionCalibrationErrors_[i] = getCalibrationError(comOptionBaskets_[i]);
                 if (fabs(comOptionCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
                     TLOGGERSTREAM("Calibration details:");
-                    TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
+                    TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[comIndex]));
                     TLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                 } else {
                     std::string exceptionMessage =
@@ -1130,16 +1136,16 @@ void CrossAssetModelBuilder::buildModel() const {
                         std::to_string(config_->bootstrapTolerance());
                     StructuredModelWarningMessage("Failed to calibrate COM Model", exceptionMessage, id_).log();
                     WLOGGERSTREAM("Calibration details:");
-                    WLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[i]));
+                    WLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], comParametrizations[comIndex]));
                     WLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                     if (!continueOnError_)
                         QL_FAIL(exceptionMessage);
                 }
             }
-            csBuilder[csBuilderIndex]->setCalibrationDone();
-            csBuilderIndex++;
+            csBuilder[comIndex]->setCalibrationDone();
         } else if (auto com2fAndersenData =
                        QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfig)) {
+            const Size com2fIndex = com2fAndersenBuilderIndex++;
             QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comNfModel =
                 QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(model_->comModel(i));
 
@@ -1160,13 +1166,9 @@ void CrossAssetModelBuilder::buildModel() const {
             for (Size j = 0; j < comOptionBaskets_[i].size(); j++)
                 comOptionBaskets_[i][j]->setPricingEngine(engine);
 
-            resetModelParams(CrossAssetModel::AssetType::COM, 0, i, Null<Size>());
-            resetModelParams(CrossAssetModel::AssetType::COM, 1, i, Null<Size>());
-            resetModelParams(CrossAssetModel::AssetType::COM, 2, i, Null<Size>());
-            resetModelParams(CrossAssetModel::AssetType::COM, 3, i, Null<Size>());
-            resetModelParams(CrossAssetModel::AssetType::COM, 4, i, Null<Size>());
-            if (com2fAndersenData->periodicExtrapolation())
-                resetModelParams(CrossAssetModel::AssetType::COM, 5, i, Null<Size>());
+            // reset to initial params to ensure identical calibration outcomes for identical baskets
+            for (Size p = 0; p < com2fAndersenParametrizations[com2fIndex]->numberOfParameters(); ++p)
+                resetModelParams(CrossAssetModel::AssetType::COM, p, i, Null<Size>());
 
             if (!dontCalibrate_) {
                 if (com2fAndersenData->calibrationType() == CalibrationType::BestFit) {
@@ -1218,6 +1220,7 @@ void CrossAssetModelBuilder::buildModel() const {
                     toCalibrate[1] = com2fAndersenData->calibrateSigmaLong();
                     toCalibrate[2] = com2fAndersenData->calibrateRho();
                     toCalibrate[3] = com2fAndersenData->calibrateKappa();
+                    
                     if (toCalibrate[0] || toCalibrate[1] || toCalibrate[2] || toCalibrate[3]) {
                         // calibrate the model.
                         model_->calibrateAndersenGlobal(CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i],
@@ -1226,6 +1229,10 @@ void CrossAssetModelBuilder::buildModel() const {
                         WLOG("CommoditySchwartzNfModel: skip sigma and kappa calibration for name "
                              << com2fAndersenData->name() << " in BESTFIT mode");
                     }
+                    WLOG("CommoditySchwartzNfModel: BESTFIT rmse for name " << com2fAndersenData->name() << " = "
+                                                                            << getCalibrationError(comOptionBaskets_[i]));
+                    TLOGGERSTREAM("Calibration details:");
+                    TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i], com2fAndersenParametrizations[com2fIndex]));
                     // 2. Bootstrap
                     WLOG("CommoditySchwartzNfModel: Second, BOOTSTRAP calibration for name "
                          << com2fAndersenData->name());
@@ -1255,7 +1262,7 @@ void CrossAssetModelBuilder::buildModel() const {
                 if (fabs(comOptionCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
                     TLOGGERSTREAM("Calibration details:");
                     TLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i],
-                                                        com2fAndersenParametrizations[i - comParametrizations.size()]));
+                                                        com2fAndersenParametrizations[com2fIndex]));
                     TLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                 } else {
                     std::string exceptionMessage =
@@ -1265,14 +1272,13 @@ void CrossAssetModelBuilder::buildModel() const {
                     StructuredModelWarningMessage("Failed to calibrate COM Model", exceptionMessage, id_).log();
                     WLOGGERSTREAM("Calibration details:");
                     WLOGGERSTREAM(getCalibrationDetails(comOptionBaskets_[i],
-                                                        com2fAndersenParametrizations[i - comParametrizations.size()]));
+                                                        com2fAndersenParametrizations[com2fIndex]));
                     WLOGGERSTREAM("rmse = " << comOptionCalibrationErrors_[i]);
                     if (!continueOnError_)
                         QL_FAIL(exceptionMessage);
                 }
             }
-            com2fAndersenBuilder[com2fAndersenBuilderIndex]->setCalibrationDone();
-            com2fAndersenBuilderIndex++;
+            com2fAndersenBuilder[com2fIndex]->setCalibrationDone();
         } else {
             LOG("" << i << "th COM parametrization is neither 1f nor 2f-Andersen, skipping calibration.");
         }

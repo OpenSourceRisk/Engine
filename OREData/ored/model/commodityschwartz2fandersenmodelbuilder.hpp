@@ -101,7 +101,7 @@ private:
     QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
 
     // computed
-    mutable Real error_;
+    mutable Real error_ = QL_MAX_REAL;
     mutable QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartz2fAndersenParametrization> parametrization_;
     mutable QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzNfModel> model_;
 

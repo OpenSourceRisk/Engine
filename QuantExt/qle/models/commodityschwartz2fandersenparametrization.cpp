@@ -52,14 +52,15 @@ CommoditySchwartz2fAndersenParametrization::CommoditySchwartz2fAndersenParametri
                                                      << times.size() << ") not consistent with seasonality size ("
                                                      << seasonality.size() << ")");
     extrapolateSeasonality_ = extrapolateSeasonality;
+    periodLength_ = periodLength;
     times_ = times;
     season_ = QuantLib::ext::make_shared<PseudoParameter>(times.size());
     for (Size i = 0; i < seasonality.size(); ++i)
         season_->setParam(i, inverse(4 + i, seasonality[i]));
 
+    periodicSeasonalityTimes_ = periodicSeasonalityPillars;
+    periodicSeasonality_ = QuantLib::ext::make_shared<PseudoParameter>(periodicSeasonalityTimes_.size());
     if (extrapolateSeasonality_) {
-        periodicSeasonalityTimes_ = periodicSeasonalityPillars;
-        periodicSeasonality_ = QuantLib::ext::make_shared<PseudoParameter>(periodicSeasonalityPillars.size());
         for (Size i = 0; i < periodicSeasonalityPillars.size(); ++i)
             periodicSeasonality_->setParam(i, periodicSeasonalityInitialValues[i]);
     }
