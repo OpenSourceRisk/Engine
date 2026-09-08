@@ -49,6 +49,8 @@ public:
     static void testParConversionDeferObs();
     //! Test par conversion of sensitivities ("Unregister" observation mode)
     static void testParConversionUnregisterObs();
+    //! Test XFF dependencies with a separately simulated cross-currency curve
+    static void testCrossCcyFixFloatDependencies();
     static boost::unit_test_framework::test_suite* suite();
 };
 } // namespace testsuite

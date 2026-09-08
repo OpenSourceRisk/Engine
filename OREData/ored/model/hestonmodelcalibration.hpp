@@ -88,7 +88,8 @@ public:
         Size maxCalibrationAttempts = 0, Real earlyExitThreshold = 0.005, Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const ext::shared_ptr<IrModel>& ir_r = {}, const ext::shared_ptr<IrModel>& ir_q = {},
-        const Matrix& ir_h_corr = {}, const bool dontCalibrate = false)
+        const Matrix& ir_h_corr = {}, const std::size_t genericMcEngineSamples = 8192,
+        const std::size_t genericMcEngineTimeStepsPerYear = 24, const bool dontCalibrate = false)
         : indexName_(indexName), process_(process), expiries_(expiries),
           effectiveSimulationDates_(effectiveSimulationDates), referenceCalibrationGrid_(referenceCalibrationGrid),
           moneyness_(moneyness), varianceTerms_(varianceTerms), initialValues_(initialValues),
@@ -96,7 +97,8 @@ public:
           relaxedFellerConstraint_(relaxedFellerConstraint), maxCalibrationAttempts_(maxCalibrationAttempts),
           earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError),
           discretization_(discretization), ir_r_(ir_r), ir_q_(ir_q), ir_h_corr_(ir_h_corr),
-          dontCalibrate_(dontCalibrate) {}
+          genericMcEngineSamples_(genericMcEngineSamples),
+          genericMcEngineTimeStepsPerYear_(genericMcEngineTimeStepsPerYear), dontCalibrate_(dontCalibrate) {}
 
     ext::shared_ptr<HestonModel> model();
 
@@ -159,6 +161,8 @@ private:
     // for stoch ir calibration (and only for this case)
     ext::shared_ptr<IrModel> ir_r_,ir_q_;
     Matrix ir_h_corr_;
+    std::size_t genericMcEngineSamples_ = 8192;
+    std::size_t genericMcEngineTimeStepsPerYear_ = 24;
     //
     bool dontCalibrate_;
 
