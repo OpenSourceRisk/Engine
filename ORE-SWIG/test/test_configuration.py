@@ -180,6 +180,82 @@ class CurveConfigPhase1BindingsTest(unittest.TestCase):
         self._assert_roundtrip(cfg, ore.FXSpotConfig)
 
     # ------------------------------------------------------------------
+    # FXVolatilityCurveConfig
+    # ------------------------------------------------------------------
+
+    def test_fx_volatility_config_time_interpolation_variants(self) -> None:
+        """Verify both explicit time interpolation modes reach XML output."""
+        smile_delta = ore.SizeVector()
+        smile_delta.push_back(25)
+
+        for mode, xml_value, smile_interpolation in (
+            (ore.FXVolatilityCurveConfig.TimeInterpolation_V, "V", "Linear"),
+            (
+                ore.FXVolatilityCurveConfig.TimeInterpolation_V2T,
+                "V2T",
+                ore.FXVolatilityCurveConfig.SmileInterpolation_Linear,
+            ),
+        ):
+            cfg = ore.FXVolatilityCurveConfig(
+                "EURUSD_VOL",
+                "EUR/USD volatility",
+                ore.FXVolatilityCurveConfig.Dimension_SmileDelta,
+                ["1M"],
+                ["25P", "25C"],
+                "FX/EUR/USD",
+                "EUR-YIELD",
+                "USD-YIELD",
+                ore.Actual365Fixed(),
+                ore.TARGET(),
+                smile_interpolation,
+                "FXVOL",
+                smile_delta,
+                "Flat",
+                mode,
+            )
+
+            self.assertEqual(cfg.timeInterpolation(), mode)
+            xml = cfg.toXMLString()
+            self.assertIn(
+                "<TimeInterpolation>{}</TimeInterpolation>".format(xml_value),
+                xml,
+            )
+
+            clone = ore.FXVolatilityCurveConfig()
+            clone.fromXMLString(xml)
+            self.assertEqual(clone.timeInterpolation(), mode)
+
+    def test_fx_volatility_config_defaults_to_v(self) -> None:
+        """Verify the existing constructor argument list defaults to V."""
+        smile_delta = ore.SizeVector()
+        smile_delta.push_back(25)
+
+        cfg = ore.FXVolatilityCurveConfig(
+            "EURUSD_VOL",
+            "EUR/USD volatility",
+            ore.FXVolatilityCurveConfig.Dimension_SmileDelta,
+            ["1M"],
+            ["25P", "25C"],
+            "FX/EUR/USD",
+            "EUR-YIELD",
+            "USD-YIELD",
+            ore.Actual365Fixed(),
+            ore.TARGET(),
+            "Linear",
+            "FXVOL",
+            smile_delta,
+            "Flat",
+        )
+
+        self.assertEqual(
+            cfg.timeInterpolation(),
+            ore.FXVolatilityCurveConfig.TimeInterpolation_V,
+        )
+        self.assertIn(
+            "<TimeInterpolation>V</TimeInterpolation>", cfg.toXMLString()
+        )
+
+    # ------------------------------------------------------------------
     # InflationCurveConfig / InflationCurveSegment
     # ------------------------------------------------------------------
 

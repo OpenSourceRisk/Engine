@@ -118,6 +118,8 @@ public:
     const std::function<std::set<Real>()> curveTimes() const;
     const std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes() const;
 
+    const ScriptedTradeMarketData& marketData() const override;
+
 protected:
     // to be implemented by derived classes
     virtual void performModelCalculations() const = 0;

@@ -480,6 +480,29 @@ QuantLib::ext::shared_ptr<Context> makeContext(
     return context;
 }
 
+namespace {
+std::string getStringRepresentation(const ValueType& v) {
+    if (v.which() == ValueTypeWhich::Number) {
+        auto r = boost::get<RandomVariable>(v);
+        return boost::lexical_cast<std::string>(r.at(0)); // only handle deterministic rvs
+    } else {
+        return ore::data::to_string(v);
+    }
+}
+} // namespace
+
+std::map<std::string, std::vector<std::string>> context2dict(const Context& c) {
+    std::map<std::string, std::vector<std::string>> res;
+    for (auto const& [k, v] : c.scalars) {
+        res[k] = {getStringRepresentation(v)};
+    }
+    for (auto const& [k, v] : c.arrays) {
+        for (auto const& v2 : v)
+            res[k].push_back(getStringRepresentation(v2));
+    }
+    return res;
+}
+
 void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
                               const std::vector<ScriptedTradeScriptData::NewScheduleData>& newSchedules) {
     for (auto const& x : newSchedules) {
