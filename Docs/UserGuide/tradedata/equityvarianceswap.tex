@@ -54,7 +54,10 @@ The \lstinline!EqutiyVarianceSwapData! node is the trade data container for the 
     <Calendar>US</Calendar>
     <MomentType>Variance</MomentType>
     <AddPastDividends>true</AddPastDividends>
-</EqutiyVarianceSwapData>
+	<Cap>1.25</Cap>
+	<Floor>1.00</Floor>
+	<NakedOption>false</NakedOption>
+</EquityVarianceSwapData>
     \end{minted}
     \caption{Variance Swap data}
 	\label{lst:varswap_data}
@@ -83,5 +86,11 @@ The meanings and allowable values of the elements in the \lstinline!EquityVarian
 	\item MomentType[Optional]: A flag to distinguish if the swap is struck in terms of volatility or variance. The MomentType should be set to \emph{Volatility} or \emph{Variance} depending on the payoff.  Note that MomentType does not necessarily need to be equivalent to the way the Strike is quoted which is always as a Volatility. \\
 	Allowable values: \emph{Volatility} or \emph{Variance}. Defaults to \emph{Variance} if left blank or omitted.
 	\item AddPastDividends[Optional]: A flag to distinguish if past dividend payments should be added to the fixings when calculating accrued variance. \\
+	Allowable values: \emph{true} or \emph{false}. Defaults to \emph{false} if left blank or omitted.
+	\item Cap[Optional]: The cap on the realised variance expressed as a non-negative volatility multiplier of the strike. \\
+	Allowable values: Any non-negative real number. Defaults to no cap if left blank or omitted.
+	\item Floor[Optional]: The floor on the realised variance expressed as a non-negative volatility multiplier of the strike. \\
+	Allowable values: Any non-negative real number. Defaults to no floor if left blank or omitted.
+	\item NakedOption[Optional]: A flag to indicate if only the cap/floor component should be priced. \\
 	Allowable values: \emph{true} or \emph{false}. Defaults to \emph{false} if left blank or omitted.
 \end{itemize}
