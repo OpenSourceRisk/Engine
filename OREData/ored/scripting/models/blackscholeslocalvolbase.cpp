@@ -46,26 +46,28 @@ Real BlackScholesLocalVolBase::compoundingFactor(const Size indexNo, const Date&
 }
 
 void BlackScholesLocalVolBase::addToVolTimesStrikes(
-    const TimeGrid& timeGrid, std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {
-    if (!params_.staticMesher) {
-        // from FdmBlackScholesMesher, which uses this point to determine sigmaSqrtT
-        auto calibrationStrikes = getCalibrationStrikes();
-        for (Size i = 0; i < indices_.size(); ++i)
-            volTimesStrikes[i].insert({{timeGrid.back(), calibrationStrikes[0]}});
-    }
-    if (applyQuantoAdjustment_) {
-        // from QuantoTermStructure, which uses vols to calculate the quanto drift
-        auto calibrationStrikes = getCalibrationStrikes();
-        std::set<std::pair<Real, Real>> tmp;
-        for (Size i = 0; i < timeGrid_.size(); ++i) {
-            tmp.insert(std::make_pair(timeGrid[i], calibrationStrikes[0]));
+    std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {
+    if (type_ == Type::FD) {
+        if (!params_.staticMesher) {
+            // from FdmBlackScholesMesher, which uses this point to determine sigmaSqrtT
+            auto calibrationStrikes = getCalibrationStrikes();
+            for (Size i = 0; i < indices_.size(); ++i)
+                volTimesStrikes[i].insert({{timeGrid_.back(), calibrationStrikes[0]}});
         }
-        for (Size i = 0; i < indices_.size(); ++i)
-            volTimesStrikes[i].insert(tmp.begin(), tmp.end());
+        if (applyQuantoAdjustment_) {
+            // from QuantoTermStructure, which uses vols to calculate the quanto drift
+            auto calibrationStrikes = getCalibrationStrikes();
+            std::set<std::pair<Real, Real>> tmp;
+            for (Size i = 0; i < timeGrid_.size(); ++i) {
+                tmp.insert(std::make_pair(timeGrid_[i], calibrationStrikes[0]));
+            }
+            for (Size i = 0; i < indices_.size(); ++i)
+                volTimesStrikes[i].insert(tmp.begin(), tmp.end());
+        }
     }
 }
 
-void BlackScholesLocalVolBase::addToCurveTimes(const TimeGrid& timeGrid, std::set<Real>& curveTimes) const {
+void BlackScholesLocalVolBase::addToCurveTimes(std::set<Real>& curveTimes) const {
     for (auto const& d : addDates_) {
         if (d > curves_.front()->referenceDate()) {
             curveTimes.insert(curves_.front()->timeFromReference(d));

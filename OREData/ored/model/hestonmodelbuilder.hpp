@@ -61,8 +61,8 @@ public:
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {},
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {});
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {});
     HestonModelBuilder(
         const std::string& index, const Handle<YieldTermStructure>& curve,
         const ext::shared_ptr<GeneralizedBlackScholesProcess>& process, const std::set<Date>& simulationDates = {},
@@ -81,8 +81,8 @@ public:
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {},
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {})
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {})
         : HestonModelBuilder({index}, std::vector<Handle<YieldTermStructure>>{curve},
                              std::vector<ext::shared_ptr<GeneralizedBlackScholesProcess>>{process}, simulationDates,
                              addDates, timeStepsPerYear, calibrationExpiries, calibrationMoneyness,

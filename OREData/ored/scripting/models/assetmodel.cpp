@@ -138,23 +138,23 @@ AssetModel::AssetModel(
 
     // set volTimesStrikes and curve times functors
 
-    volTimesStrikes_ = [this](const TimeGrid& timeGrid) {
+    volTimesStrikes_ = [this]() {
         std::vector<std::set<std::pair<Real, Real>>> result(indices_.size());
-        this->addToVolTimesStrikes(timeGrid, result);
+        this->addToVolTimesStrikes(result);
         return result;
     };
 
-    curveTimes_ = [this](const TimeGrid& timeGrid) {
+    curveTimes_ = [this]() {
         std::set<Real> result;
-        this->addToCurveTimes(timeGrid, result);
+        this->addToCurveTimes(result);
         return result;
     };
 
 } // AssetModel ctor
 
-const std::function<std::set<Real>(const TimeGrid&)> AssetModel::curveTimes() const { return curveTimes_; }
+const std::function<std::set<Real>()> AssetModel::curveTimes() const { return curveTimes_; }
 
-const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> AssetModel::volTimesStrikes() const {
+const std::function<std::vector<std::set<std::pair<Real, Real>>>()> AssetModel::volTimesStrikes() const {
     return volTimesStrikes_;
 };
 
