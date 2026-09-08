@@ -212,23 +212,36 @@ private:
 
     // Scenario generation with direct par yield curve shift data.
     void generateParYieldScenarios(const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
-        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        QuantExt::RiskFactorKey::KeyType rfType,
         const std::string& rfName);
     void generateParPointwiseYieldScenarios(bool up,
         const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
-        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        QuantExt::RiskFactorKey::KeyType rfType,
         const std::string& rfName,
         const std::vector<std::string>& quoteNames,
         const std::vector<QuantLib::Real>& baseQuoteValues);
     void generateParGroupedYieldScenarios(bool up,
         const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
-        QuantExt::RiskFactorKey::KeyType rfKeyType,
+        QuantExt::RiskFactorKey::KeyType rfType,
         const std::string& rfName,
         const std::vector<std::string>& quoteNames,
         const std::vector<QuantLib::Real>& baseQuoteValues);
+    void generateParGriddedYieldScenarios(bool generateUp,
+        bool generateDown,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues,
+        const std::vector<QuantLib::Time>& baseTimes);
 
     // Get day counter from simulation market for the given risk factor key and name.
-    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName);
+    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const;
+
+    // Get effective yield curve shift tenors.
+    std::vector<QuantLib::Period> getYieldShiftTenors(const SensitivityScenarioData::CurveShiftData& curveShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName,
+        const std::vector<QuantLib::Period>& simMarketTenors) const;
 
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;

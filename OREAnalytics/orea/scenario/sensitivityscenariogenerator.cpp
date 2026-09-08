@@ -556,7 +556,7 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
         auto optSimMktTenors = simMarketData_->findYieldCurveTenors(rfName);
         if (!optSimMktTenors) {
             ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
-                << " since there are no tenors configured");
+                << " since there are no tenors configured in simulation market.");
             continue;
         }
         const auto& simMktTenors = optSimMktTenors->get();
@@ -590,17 +590,7 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
         }
 
         // Get the shift tenors.
-        const auto& sensiConfigTenors = crvShiftData->shiftTenors;
-        bool useSimMktTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(rfName);
-        vector<Period> shiftTenors = useSimMktTenors ? simMktTenors :
-            scenarioPillarsToPeriodVector(asof, crvShiftData->shiftTenors, true);
-        QL_REQUIRE(!shiftTenors.empty(), "Shift tenors are empty for risk factor name "
-            << rfName << " of type " << rfType);
-
-        // Not sure why we check simulation effective tenors vs. sensitivity config tenors here when we allow the
-        // sensitivity config tenors to be overridden by the simulation market tenors.
-        string crvLabel = to_string(rfType) + " " + rfName;
-        checkShiftTenors(shiftTenors, sensiConfigTenors, crvLabel, continueOnError_);
+        vector<Period> shiftTenors = getYieldShiftTenors(*crvShiftData, rfType, rfName, simMktTenors);
 
         // Get the shift times.
         vector<Time> shiftTimes;
@@ -636,13 +626,12 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
 
                 // Populate the scenario with the shifted discount factors.
                 for (Size k = 0; k < numSimMktTenors; ++k) {
-                    const RiskFactorKey rfKey{ rfType, rfName, k };
+                    RiskFactorKey rfKey{ rfType, rfName, k };
 
                     if (!close_enough(shiftedZeros[k], zeros[k])) {
-                        const Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-
+                        Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
                         if (sensitivityData_->useSpreadedTermStructures()) {
-                            const Real discount = std::exp(-zeros[k] * times[k]);
+                            Real discount = std::exp(-zeros[k] * times[k]);
                             scenario->add(rfKey, shiftedDiscount / discount * offsets[k]);
                         } else {
                             scenario->add(rfKey, shiftedDiscount);
@@ -655,8 +644,8 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
                 }
 
                 // Add the scenario and its description.
-                const RiskFactorKey rfKey{ rfType, rfName, i };
-                const ScenarioDescription scenDesc(scenDescType, rfKey, to_string(shiftTenors[i]));
+                RiskFactorKey rfKey{ rfType, rfName, i };
+                ScenarioDescription scenDesc(scenDescType, rfKey, to_string(shiftTenors[i]));
 
                 scenarios_.push_back(scenario);
                 scenarioDescriptions_.push_back(scenDesc);
@@ -3162,7 +3151,7 @@ SensitivityScenarioGenerator::bondFutureVolScenarioDescription(const string& con
 }
 
 void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDirectParData& parShiftData,
-    RiskFactorKey::KeyType rfKeyType, const string& rfName) {
+    RiskFactorKey::KeyType rfType, const string& rfName) {
 
     // Check do we need up scenarios, down scenarios or both.
     bool generateUp = isScenarioRelevant(true, parShiftData);
@@ -3173,9 +3162,9 @@ void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDir
         return;
 
     // Par market needs to have yield curve data for the risk factor type and name.
-    auto optYcData = parMarket_->yieldCurveData(rfKeyType, rfName);
+    auto optYcData = parMarket_->yieldCurveData(rfType, rfName);
     QL_REQUIRE(optYcData, "Par market to have yield curve data for risk factor key and name pair ("
-        << rfKeyType << ", " << rfName << ").");
+        << rfType << ", " << rfName << ").");
     const auto& ycData = optYcData->get();
 
     // Get the ordered vector of quote names from the par yield curve data.
@@ -3185,35 +3174,45 @@ void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDir
     Size numYcNodes = ycData.nodeInfo.size();
     vector<string> quoteNames;
     vector<Real> baseQuoteValues;
+    vector<Time> baseTimes;
     quoteNames.reserve(numYcNodes);
     baseQuoteValues.reserve(numYcNodes);
+    baseTimes.reserve(numYcNodes);
 
     for (Size i = 0; i < numYcNodes; ++i) {
         const auto& ycNode = ycData.nodeInfo[i];
 
-        // Add the quote name.
+        // Add the quote name and time.
         quoteNames.emplace_back(ycNode.marketDatum->name());
+        baseTimes.push_back(ycNode.mainPillarTime);
 
         // Try to get the quote value from base scenario and more importantly check that the base scenario provides a 
         // value for the all of the risk factor keys i.e. haveValidBase switched to false if failure for any key.
         // We could check the retrieved value against ycNode.marketDatum->quote()->value() but not necessary.
         double& value = baseQuoteValues.emplace_back(0.0);
-        RiskFactorKey rfKey{ rfKeyType, rfName, i };
+        RiskFactorKey rfKey{ rfType, rfName, i };
         isValidBase = isValidBase && tryGetBaseScenarioValue(baseScenarioAbsolute_, rfKey, value, continueOnError_);
     }
 
     if (!isValidBase) {
         WLOG("Base scenario does not have all par market rates for risk factor key and name pair ("
-            << rfKeyType << ", " << rfName << "). Skipping this curve in scenario generation.");
+            << rfType << ", " << rfName << "). Skipping this curve in scenario generation.");
+        return;
+    }
+
+    // If the sensitivity config has explicit tenors, we delegate to `generateParGriddedYieldScenarios`.
+    if (!parShiftData.shiftTenors.empty()) {
+        generateParGriddedYieldScenarios(generateUp, generateDown, parShiftData, rfType,
+            rfName, quoteNames, baseQuoteValues, baseTimes);
         return;
     }
 
     // Lambda to generate all scenarios for one direction.
     auto generateDirection = [&](bool up) {
         if (parShiftData.isPointwise()) {
-            generateParPointwiseYieldScenarios(up, parShiftData, rfKeyType, rfName, quoteNames, baseQuoteValues);
+            generateParPointwiseYieldScenarios(up, parShiftData, rfType, rfName, quoteNames, baseQuoteValues);
         } else {
-            generateParGroupedYieldScenarios(up, parShiftData, rfKeyType, rfName, quoteNames, baseQuoteValues);
+            generateParGroupedYieldScenarios(up, parShiftData, rfType, rfName, quoteNames, baseQuoteValues);
         }
     };
 
@@ -3226,7 +3225,7 @@ void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDir
 }
 
 void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
-    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfKeyType, const string& rfName,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
     const vector<string>& quoteNames, const vector<Real>& baseQuoteValues) {
 
     // There will be a scenario for every par rate quote name in quoteNames.
@@ -3239,13 +3238,21 @@ void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
 
     for (Size i = 0; i < quoteNames.size(); ++i) {
 
-        // Create a new scenario and add the shifted value for the quote name to it.
+        // Create a new scenario to be populated below.
         auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
-        auto [shiftType, shiftSize] = parShiftData.getShift(quoteNames[i], sensitivityTemplate_);
-        Real shiftedValue = applyShift(baseQuoteValues[i], up, shiftType, shiftSize);
-        RiskFactorKey rfKey{ rfKeyType, rfName, i };
-        scenario->add(rfKey, shiftedValue);
-        storeShiftData(rfKey, baseQuoteValues[i], shiftedValue);
+
+        // Get the shift type, size and whether we found a valid shift or not.
+        auto [shiftType, shiftSize, isValid] = parShiftData.getShift(quoteNames[i], sensitivityTemplate_);
+
+        // Update scenario if we have a valid shift. Otherwise, no shift is applied.
+        RiskFactorKey rfKey{ rfType, rfName, i };
+        if (isValid) {
+            Real shiftedValue = applyShift(baseQuoteValues[i], up, shiftType, shiftSize);
+            scenario->add(rfKey, shiftedValue);
+            storeShiftData(rfKey, baseQuoteValues[i], shiftedValue);
+        } else {
+            storeShiftData(rfKey, baseQuoteValues[i], baseQuoteValues[i]);
+        }
 
         // Add the scenario to the vector of scenarios and create a description.
         scenarios_.push_back(scenario);
@@ -3260,13 +3267,165 @@ void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
 }
 
 void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
-    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfKeyType, const string& rfName,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
     const vector<string>& quoteNames, const vector<Real>& baseQuoteValues) {
 
     // There will be a scenario for every group in the named groupings in `parShiftData`.
+
+    const Date& asof = baseScenario_->asof();
+    bool isAbsolute = true;
+    bool isPar = true;
+    auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
+    ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+    Size groupIdx = 0;
+    for (const auto& [groupName, parDefns] : parShiftData.groupings) {
+
+        // Create a new scenario and add shifts in the quotes covered by the group to it.
+        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
+
+        // For each quote, check if it is covered by the current group.
+        for (Size i = 0; i < quoteNames.size(); ++i) {
+
+            // Get the shift type and size.
+            auto [shiftType, shiftSize, isValid] = parShiftData.getShift(quoteNames[i],
+                sensitivityTemplate_, parDefns, groupName);
+
+            // If the shift is not valid, we continue to the next quote.
+            if (!isValid)
+                continue;
+
+            // Apply shift and add to scenario.
+            Real shiftedValue = applyShift(baseQuoteValues[i], up, shiftType, shiftSize);
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            scenario->add(rfKey, shiftedValue);
+        }
+
+        // Add the scenario to the vector of scenarios and create a description.
+        scenarios_.push_back(scenario);
+        RiskFactorKey rfKey{ rfType, rfName, groupIdx };
+        ScenarioDescription scenDesc{ scenDescType, rfKey, groupName };
+        scenarioDescriptions_.push_back(scenDesc);
+        scenario->label(to_string(scenDesc));
+        DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
+
+        // Populate the shift scheme for this risk factor key in the map.
+        shiftSchemes_[rfKey] = shiftScheme;
+
+        // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
+        storeShiftData(rfKey, 0.0, 0.0);
+
+        ++groupIdx;
+    }
 }
 
-DayCounter SensitivityScenarioGenerator::getDayCounter(RiskFactorKey::KeyType rfType, const string& rfName) {
+void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generateUp, bool generateDown,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
+    const vector<string>& quoteNames, const vector<Real>& baseQuoteValues, const vector<Time>& baseTimes) {
+
+    // There will be a scenario for every shift tenor in `parShiftData`.
+    // This is similar to the non-par zero sensitivity where an exogenous set of tenors is provided in the sensitivity
+    // config along with a shift type, size and scheme. Then shifting at one of the tenors induces a shift in the par 
+    // rate quote values in the base scenario.
+
+    // Get the tenors configured in simulation market parameters.
+    auto optSimMktTenors = simMarketData_->findYieldCurveTenors(rfName);
+    if (!optSimMktTenors) {
+        ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
+            << " since there are no tenors configured in simulation market.");
+        return;
+    }
+    const auto& simMktTenors = optSimMktTenors->get();
+    Size numSimMktTenors = simMktTenors.size();
+
+    if (baseQuoteValues.size() != numSimMktTenors) {
+        ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
+            << " since the number of base quote values (" << baseQuoteValues.size() << ") does not match "
+            "the number of simulation market tenors (" << numSimMktTenors << ").");
+        return;
+    }
+
+    // Get the shift tenors.
+    vector<Period> shiftTenors = getYieldShiftTenors(parShiftData, rfType, rfName, simMktTenors);
+
+    // Get the curve day counter from simulation market.
+    DayCounter simMktDc = getDayCounter(rfType, rfName);
+
+    // Get the shift times.
+    const Date& asof = baseScenario_->asof();
+    vector<Time> shiftTimes;
+    shiftTimes.reserve(shiftTenors.size());
+    for (const auto& shiftTenor : shiftTenors)
+        shiftTimes.push_back(simMktDc.yearFraction(asof, asof + shiftTenor));
+
+    // We can store a valid shift size if the shift times are a subset of the simulation market times.
+    // This is unlikely when we have par instruments in SSM and a separate set of shift tenors in sensitivity config.
+    bool validShiftSize = vectorSubset(baseTimes, shiftTimes);
+
+    // Get configured shift type and size for the scenario creation loop below.
+    ShiftType shiftType = parShiftData.getShiftType(sensitivityTemplate_);
+    Real shiftSize = parShiftData.getShiftSize(sensitivityTemplate_);
+    auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
+
+    // Whether we create an absolute or relative scenario below.
+    bool isAbsolute = true;
+    bool isPar = true;
+
+    // Lambda to generate all scenarios for one direction.
+    auto generateDirection = [&](bool up) {
+
+        ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+        vector<Real> shiftedQuoteValues(numSimMktTenors);
+
+        for (Size i = 0; i < shiftTenors.size(); ++i) {
+
+            // Create a new scenario for this shift tenor.
+            auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
+
+            // Apply zero rate shift at tenor point i.
+            applyShift(i, shiftSize, up, shiftType, shiftTimes, baseQuoteValues, baseTimes, shiftedQuoteValues, true);
+
+            // Populate the scenario with the shifted quote values.
+            for (Size k = 0; k < numSimMktTenors; ++k) {
+                RiskFactorKey rfKey{ rfType, rfName, k };
+
+                if (!close_enough(shiftedQuoteValues[k], baseQuoteValues[k])) {
+                    scenario->add(rfKey, shiftedQuoteValues[k]);
+                }
+
+                // Possibly store valid shift size.
+                if (validShiftSize && shiftTimes[i] == baseTimes[k])
+                    storeShiftData(rfKey, baseQuoteValues[k], shiftedQuoteValues[k]);
+            }
+
+            // Add the scenario and its description.
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            ScenarioDescription scenDesc(scenDescType, rfKey, to_string(shiftTenors[i]));
+
+            scenarios_.push_back(scenario);
+            scenarioDescriptions_.push_back(scenDesc);
+            scenario->label(to_string(scenDesc));
+
+            // Add the shift scheme for this risk factor key.
+            shiftSchemes_[rfKey] = shiftScheme;
+
+            // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
+            storeShiftData(rfKey, 0.0, 0.0);
+
+            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created.");
+        }
+    };
+
+    // Now, use the lambda to generate the up and or down scenarios.
+    if (generateUp)
+        generateDirection(true);
+
+    if (generateDown)
+        generateDirection(false);
+}
+
+DayCounter SensitivityScenarioGenerator::getDayCounter(RiskFactorKey::KeyType rfType, const string& rfName) const {
 
     try {
         // We keep the behaviour from the original code that failure to lock simMarket_ is caught, a warning issued and 
@@ -3296,6 +3455,23 @@ DayCounter SensitivityScenarioGenerator::getDayCounter(RiskFactorKey::KeyType rf
 
         return Actual365Fixed();
     }
+}
+
+vector<Period> SensitivityScenarioGenerator::getYieldShiftTenors(const CurveShiftData& curveShiftData,
+    RiskFactorKey::KeyType rfType, const string& rfName, const vector<Period>& simMarketTenors) const {
+
+    const auto& sensiConfigTenors = curveShiftData.shiftTenors;
+    bool useSimMktTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(rfName);
+    vector<Period> shiftTenors = useSimMktTenors ? simMarketTenors :
+        scenarioPillarsToPeriodVector(baseScenario_->asof(), sensiConfigTenors, true);
+    QL_REQUIRE(!shiftTenors.empty(), "Shift tenors are empty for risk factor name " << rfName << " of type " << rfType);
+
+    // Not sure why we check simulation effective tenors vs. sensitivity config tenors here when we allow the
+    // sensitivity config tenors to be overridden by the simulation market tenors.
+    string crvLabel = to_string(rfType) + " " + rfName;
+    checkShiftTenors(shiftTenors, sensiConfigTenors, crvLabel, continueOnError_);
+
+    return shiftTenors;
 }
 
 } // namespace analytics

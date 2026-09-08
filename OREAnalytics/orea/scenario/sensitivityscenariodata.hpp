@@ -168,6 +168,12 @@ public:
         QuantLib::ext::optional<std::string> name;
     };
 
+    struct ShiftDetails {
+        ShiftType type = ShiftType::Absolute;
+        QuantLib::Real value = 0.0;
+        bool valid = false;
+    };
+
     struct CurveShiftDirectParData : CurveShiftData {
 
         using ParDefinitions = std::vector<ParDefinition>;
@@ -177,8 +183,10 @@ public:
 
         void validate() const;
         bool isPointwise() const;
-        std::pair<ShiftType, QuantLib::Real> getShift(const std::string& quoteName,
-            const std::string& shiftKey, const std::string& groupName = "") const;
+        ShiftDetails getShift(const std::string& quoteName, const std::string& shiftKey,
+            const std::string& groupName = "") const;
+        ShiftDetails getShift(const std::string& quoteName, const std::string& shiftKey,
+            const ParDefinitions& defns, const std::string& groupName = "") const;
 
         std::string curveId;
         Groupings groupings;

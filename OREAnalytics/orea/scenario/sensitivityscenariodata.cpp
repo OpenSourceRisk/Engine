@@ -70,7 +70,7 @@ using RFType = RiskFactorKey::KeyType;
 using ShiftData = SensitivityScenarioData::ShiftData;
 using ParDefinition = SensitivityScenarioData::ParDefinition;
 using CurveShiftDirectParData = SensitivityScenarioData::CurveShiftDirectParData;
-
+using ShiftDetails = SensitivityScenarioData::ShiftDetails;
 
 ShiftType ShiftData::getShiftType(const string& key) const {
     if (auto it = keyedShiftType.find(key); it != keyedShiftType.end())
@@ -130,7 +130,7 @@ bool CurveShiftDirectParData::isPointwise() const {
     return groupings.empty() || (groupings.size() == 1 && groupings.contains(""));
 }
 
-pair<ShiftType, Real> CurveShiftDirectParData::getShift(const string& quoteName, const string& shiftKey,
+ShiftDetails CurveShiftDirectParData::getShift(const string& quoteName, const string& shiftKey,
     const string& groupName) const {
 
     if (!groupName.empty() && groupings.empty()) {
@@ -147,11 +147,15 @@ pair<ShiftType, Real> CurveShiftDirectParData::getShift(const string& quoteName,
 
     // If there are no groupings, take the single top level shift type and shift size.
     if (groupings.empty()) {
-        return { getShiftType(shiftKey), getShiftSize(shiftKey) };
+        return { getShiftType(shiftKey), getShiftSize(shiftKey), true };
     }
 
-    // If there are groupings, get the Definition for the requested group.
-    const auto& defns = groupings.at(groupName);
+    // If there are groupings, return the shift type and value from the grouping with groupName.
+    return getShift(quoteName, shiftKey, groupings.at(groupName), groupName);
+}
+
+ShiftDetails CurveShiftDirectParData::getShift(const string& quoteName, const string& shiftKey,
+    const ParDefinitions& defns, const string& groupName) const {
 
     // Determine the definitions within `defns` that apply to our `quoteName`.
     // Store the index into the vector `defns` for each such definition in `applicableDefnIndices`.
@@ -182,7 +186,7 @@ pair<ShiftType, Real> CurveShiftDirectParData::getShift(const string& quoteName,
 
     // Return the shift scheme, shift type and shift value from the relevant group and definition.
     const auto& defn = defns.at(*applicableDefnIndices.begin());
-    return { defn.getShiftType(shiftKey), defn.getShiftSize(shiftKey)};
+    return { defn.getShiftType(shiftKey), defn.getShiftSize(shiftKey), true };
 }
 
 void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data, bool ignoreShiftScheme) {
@@ -263,8 +267,15 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
     QL_REQUIRE(!curveId.empty(), "ParShift node for " << name << " in node " << nodeName
         << " does not provide a non-empty 'CurveId' value.");
 
-    // Create the partial result to be updated below depending on whether or not there is a Definitions node.
+    // Create the partial result to be updated below.
     auto result = ext::make_shared<CurveShiftDirectParData>(curveId);
+
+    // If the parent node has a 'ShiftTenors' node, we use it and it overrides everything else.
+    XMLNode* shiftTenorsNode = XMLUtils::getChildNode(parentNode, "ShiftTenors");
+    if (shiftTenorsNode) {
+        curveShiftDataFromXML(parentNode, *result);
+        return result;
+    }
 
     XMLNode* groupingsNode = XMLUtils::getChildNode(parShiftNode, "Groupings");
     if (!groupingsNode) {
@@ -402,6 +413,11 @@ void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* nod
 
     XMLNode* parShiftNode = XMLUtils::addChild(doc, node, "ParShift");
     XMLUtils::addChild(doc, parShiftNode, "CurveId", data.curveId);
+
+    if (!data.shiftTenors.empty()) {
+        curveShiftDataToXML(doc, node, data);
+        return;
+    }
 
     if (data.groupings.empty()) {
         shiftDataToXML(doc, node, data);
