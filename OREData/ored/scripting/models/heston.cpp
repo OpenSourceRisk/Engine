@@ -84,6 +84,32 @@ Real Heston::compoundingFactor(const Size indexNo, const Date& d1, const Date& d
     }
 }
 
+void Heston::addToVolTimesStrikes(std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {
+    if (type_ == Type::FD) {
+        // if (!params_.staticMesher) {
+        // the equity mesher does not depend on the input vol
+        // }
+        if (applyQuantoAdjustment_) {
+            // from QuantoTermStructure, which uses vols to calculate the quanto drift
+            auto calibrationStrikes = getCalibrationStrikes();
+            std::set<std::pair<Real, Real>> tmp;
+            for (Size i = 0; i < timeGrid_.size(); ++i) {
+                tmp.insert(std::make_pair(timeGrid_[i], calibrationStrikes[0]));
+            }
+            for (Size i = 0; i < indices_.size(); ++i)
+                volTimesStrikes[i].insert(tmp.begin(), tmp.end());
+        }
+    }
+}
+
+void Heston::addToCurveTimes(std::set<Real>& curveTimes) const {
+    for (auto const& d : addDates_) {
+        if (d > curves_.front()->referenceDate()) {
+            curveTimes.insert(curves_.front()->timeFromReference(d));
+        }
+    }
+}
+
 void Heston::performCalculationsMc() const {
     initUnderlyingPathsMc();
     setReferenceDateValuesMc();
@@ -163,7 +189,6 @@ void Heston::performCalculationsFd() const {
             *curves_[quantoTargetCcyIndex_], *curves_[quantoSourceCcyIndex_],
             *model_->generalizedBlackScholesProcesses()[1]->blackVolatility(), quantoCorr, Null<Real>(),
             model_->generalizedBlackScholesProcesses()[1]->x0(), false, true);
-        // once this is working, dobule check additional volTimesStrikes in AssetModel ctor
     }
 
     operator_ = QuantLib::ext::make_shared<QuantExt::FdmHestonOp>(mesher_, process, quantoHelper, nullptr,

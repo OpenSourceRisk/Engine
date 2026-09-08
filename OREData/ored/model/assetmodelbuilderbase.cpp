@@ -124,7 +124,6 @@ void AssetModelBuilderBase::performCalculations() const {
             curveTimes_.insert(discretisationTimeGrid_[j]);
         }
 
-
         // setup model
 
         model_.linkTo(QuantLib::ext::make_shared<AssetModelWrapper>(processType(), getCalibratedProcesses(),
