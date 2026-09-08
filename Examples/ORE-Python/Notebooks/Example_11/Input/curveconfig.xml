@@ -77,7 +77,7 @@
 					<Conventions>USD-FedFunds-OIS</Conventions>
 					<PillarChoice>LastRelevantDate</PillarChoice>
 					<Priority>0</Priority>
-					<MinDistance>1</MinDistance>o
+					<MinDistance>1</MinDistance>
 				</Simple>
 				<AverageOIS>
 					<Type>Average OIS</Type>

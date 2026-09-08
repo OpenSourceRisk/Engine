@@ -15,9 +15,6 @@
         </Currencies>
         <Discretization>Euler</Discretization>
         <Measure>BA</Measure>
-        <Currencies>
-          <Currency>USD</Currency>
-        </Currencies>
         <Commodities>
           <Commodity>NYMEX:NG</Commodity>
         </Commodities>
