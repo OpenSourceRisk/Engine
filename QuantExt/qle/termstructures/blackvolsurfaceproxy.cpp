@@ -34,9 +34,12 @@ BlackVolatilitySurfaceProxy::BlackVolatilitySurfaceProxy(
     if (proxySurface->allowsExtrapolation())
         this->enableExtrapolation();
 
-    registerWith(proxySurface);
-    registerWith(index);
-    registerWith(proxyIndex);
+    registerWith(proxySurface_);
+    registerWith(index_);
+    registerWith(proxyIndex_);
+    registerWith(fxSurface_);
+    registerWith(fxIndex_);
+    registerWith(correlation_);
 }
 
 Volatility BlackVolatilitySurfaceProxy::blackVolImpl(Time t, Real strike) const {

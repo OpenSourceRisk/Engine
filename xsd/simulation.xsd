@@ -778,6 +778,8 @@
     <xs:all>
       <xs:element type="currencyCode" name="DomesticCcy"/>
       <xs:element type="xs:string" name="CalibrationType"/>
+      <xs:element type="xs:integer" name="GenericMcEngine.Samples" minOccurs="0"/>
+      <xs:element type="xs:integer" name="GenericMcEngine.TimeStepsPerYear" minOccurs="0"/>
       <xs:element name="Sigma">
         <xs:complexType>
           <xs:all>
@@ -836,6 +838,8 @@
       <xs:element type="xs:string" name="CalibrationMethod"/>
       <xs:element type="xs:string" name="InitialValues"/>
       <xs:element type="xs:string" name="FixedValues"/>
+      <xs:element type="xs:integer" name="GenericMcEngine.Samples" minOccurs="0"/>
+      <xs:element type="xs:integer" name="GenericMcEngine.TimeStepsPerYear" minOccurs="0"/>
     </xs:all>
     <xs:attribute type="currencyCodeWithDefault" name="foreignCcy" use="required"/>
   </xs:complexType>
