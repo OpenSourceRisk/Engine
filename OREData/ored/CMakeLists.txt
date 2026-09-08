@@ -929,16 +929,15 @@ endif()
 
 if (QL_USE_PCH)
     set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
     )
 
-    # These headers transitively pull Boost uBLAS sparse headers into the PCH.
-    # On MSVC this interferes with the STL iterator debug state and can cause _BACKUP_ITERATOR_DEBUG_LEVEL errors.
-    if (NOT MSVC)
-        list(APPEND ORED_PCH_HEADERS
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
-        )
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND ORED_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
     endif()
 
     target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
