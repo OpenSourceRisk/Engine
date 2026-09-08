@@ -110,6 +110,7 @@ private:
     Handle<Quote> eqSpot_, fxSpot_;
     Handle<YieldTermStructure> ytsRate_, ytsDiv_;
     Handle<BlackVolTermStructure> eqVol_;
+    Handle<YieldTermStructure> ytsDom_, ytsFor_;
 
     // Cache the fx volatilities
     mutable std::vector<QuantLib::Real> eqVolCache_;

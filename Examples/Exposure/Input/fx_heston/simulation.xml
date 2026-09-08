@@ -66,6 +66,10 @@
         <!-- <InitialValues>0.04,1.0,0.5,-0.5,0.04</InitialValues> -->
         <!-- <FixedValues>false,false,false,false,false</FixedValues> -->
 
+        <!-- lower samples / time steps for faster calibration -->
+        <!-- <GenericMcEngineSamples>1024</GenericMcEngineSamples> -->
+        <!-- <GenericMcEngineTimeStepsPerYear>12</GenericMcEngineTimeStepsPerYear> -->
+
         <!-- pre-calibrated values using 8192 mc paths -->
         <InitialValues>0.00844053, 0.833782, 0.0950875, 0.0766552, 0.00878459</InitialValues>
         <FixedValues>true,true,true,true,true</FixedValues>
