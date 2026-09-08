@@ -1,0 +1,84 @@
+<CrossAssetModel>
+	<DomesticCcy>USD</DomesticCcy>
+	<Currencies>
+		<Currency>USD</Currency>
+	</Currencies>
+	<Equities/>
+	<InflationIndices/>
+	<CreditNames/>
+	<Commodities>
+		<Commodity>NYMEX:NG</Commodity>
+	</Commodities>
+	<BootstrapTolerance>0.0001</BootstrapTolerance>
+	<Measure>BA</Measure>
+	<Discretization>Euler</Discretization>
+	<SalvagingAlgorithm>None</SalvagingAlgorithm>
+	<IntegrationPolicy/>
+	<PiecewiseIntegration>true</PiecewiseIntegration>
+	<InterestRateModels>
+		<HWModel>
+			<CalibrationType>None</CalibrationType>
+			<Reversion>
+				<Calibrate>false</Calibrate>
+				<ParamType>Constant</ParamType>
+				<TimeGrid/>
+				<InitialValue>
+					<Kappa>-4.8673e-08, -0.245321, -0.0564279, 0.51059</Kappa>
+				</InitialValue>
+			</Reversion>
+			<Volatility>
+				<Calibrate>false</Calibrate>
+				<ParamType>Constant</ParamType>
+				<TimeGrid/>
+				<InitialValue>
+					<Sigma>
+						<Row>0.00247487, 0.00247487, 0, 0, 0</Row>
+						<Row>0, 0, 0, 0.000706612, -0.00298902</Row>
+					</Sigma>
+				</InitialValue>
+			</Volatility>
+		</HWModel>
+	</InterestRateModels>
+	<ForeignExchangeModels/>
+	<EquityModels/>
+	<InflationIndexModels/>
+	<CreditModels/>
+	<CommodityModels>
+		<CommoditySchwartz2fAndersen name="NYMEX:NG">
+			<Currency>USD</Currency>
+			<SigmaShort>
+				<Calibrate>false</Calibrate>
+				<InitialValue>0.55966352379823192</InitialValue>
+			</SigmaShort>
+			<SigmaLong>
+				<Calibrate>false</Calibrate>
+				<InitialValue>0.0017675323043630214</InitialValue>
+			</SigmaLong>
+			<Rho>
+				<Calibrate>false</Calibrate>
+				<InitialValue>0.5</InitialValue>
+			</Rho>
+			<Kappa>
+				<Calibrate>false</Calibrate>
+				<InitialValue>0.68794362091743078</InitialValue>
+			</Kappa>
+			<Seasonality>
+				<Calibrate>false</Calibrate>
+				<ParamType>Piecewise</ParamType>
+				<TimeGrid>0.0657534, 0.15342465753424658, 0.23561643835616439, 0.31506849315068491, 0.40547945205479452, 0.48493150684931507, 0.56712328767123288, 0.65753424657534243, 0.73150684931506849, 0.8246575342465754, 0.9068493150684932, 0.98356164383561639, 1.0657534246575342, 1.1534246575342466, 1.2328767123287672, 1.3150684931506849, 1.4054794520547946, 1.484931506849315, 1.5726027397260274, 1.6547945205479453, 1.7315068493150685, 1.8246575342465754, 1.904109589041096, 1.9808219178082191</TimeGrid>
+				<InitialValue>0.0504174, -0.027795256479158717, -0.041171677123238035, -0.036291028514863426, -0.0070861880933579492, 0.017399831316331219, 0.035485077195039787, 0.0099871478618165609, 0.021341247167939312, 0.11563238316303744, 0.20576107229070445, 0.19634022516745503, -0.04660881616120225, -0.11352382010308865, -0.11263452927558167, -0.10110672932890796, -0.083579045557990922, -0.065909000474097229, -0.04348701486898527, -0.022000198320357364, 0.0029785087160723858, 0.063001867235776998, 0.094986346993537002, 0.11552504739639477</InitialValue>
+			</Seasonality>
+			<CalibrationType>FirstBestFitThenBootsrap</CalibrationType>
+			<CalibrationOptions>
+				<Expiries>c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24</Expiries>
+				<Strikes>ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF, ATMF</Strikes>
+			</CalibrationOptions>
+			<DriftFreeState>true</DriftFreeState>
+		</CommoditySchwartz2fAndersen>
+	</CommodityModels>
+	<CreditStates>
+		<NumberOfFactors>0</NumberOfFactors>
+	</CreditStates>
+	<InstantaneousCorrelations/>
+</CrossAssetModel>
+
