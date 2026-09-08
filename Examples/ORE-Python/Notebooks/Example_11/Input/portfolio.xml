@@ -135,7 +135,6 @@ Trade id="Commodity_Swap_flt_flt">
 <Trade id="Commodity_Forward">
     <TradeType>CommodityForward</TradeType>
     <Envelope>
-      <Id>P3547752</Id>
       <CounterParty>CPTY_A</CounterParty>
       <NettingSetId>CPTY_A</NettingSetId>
       <AdditionalFields>
