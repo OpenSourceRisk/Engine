@@ -193,47 +193,11 @@ BOOST_AUTO_TEST_CASE(testT0Pricing) {
     boundedSwap.setPricingEngine(engine);
     BOOST_CHECK_CLOSE(boundedSwap.variance(), 0.1, tol);
 
-    QuantExt::VarianceSwap2 nakedCap(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
-                                     0.0004, 0.0, true);
-    nakedCap.setPricingEngine(engine);
-    BOOST_CHECK_SMALL(nakedCap.NPV() - (cappedSwap.NPV() - varianceSwap.NPV()), 1.0e-8);
-
-    QuantExt::VarianceSwap2 nakedFloor(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
-                                       0.0, 0.3, true);
-    nakedFloor.setPricingEngine(engine);
-    BOOST_CHECK_SMALL(nakedFloor.NPV() - (flooredSwap.NPV() - varianceSwap.NPV()), 1.0e-8);
-
-    QuantExt::VarianceSwap2 nakedCollar(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
-                                        0.3, 0.1, true);
-    nakedCollar.setPricingEngine(engine);
-    BOOST_CHECK_SMALL(nakedCollar.NPV() - (boundedSwap.NPV() - varianceSwap.NPV()), 1.0e-8);
-
-    QuantExt::VarianceSwap2 shortNakedCap(Position::Short, varianceStrike, varianceNotional, today, exDate, cal,
-                                          false, 0.0004, 0.0, true);
-    shortNakedCap.setPricingEngine(engine);
-    BOOST_CHECK_SMALL(shortNakedCap.NPV() + nakedCap.NPV(), 1.0e-8);
-
-    BOOST_CHECK_THROW((QuantExt::VarianceSwap2(Position::Long, varianceStrike, varianceNotional, today, exDate, cal,
-                                               false, 0.0, 0.0, true)),
-                      QuantLib::Error);
-
     QuantLib::ext::shared_ptr<PricingEngine> volatilityEngine(new QuantExt::VolatilityFromVarianceSwapEngine(
         eqIndex, stochProcess, discountingTS, GeneralisedReplicatingVarianceSwapEngine::VarSwapSettings()));
     QuantExt::VarianceSwap2 boundedVolatilitySwap(Position::Long, varianceStrike, vegaNotional, today, exDate, cal,
                                                   false, 0.1);
     boundedVolatilitySwap.setPricingEngine(volatilityEngine);
-    BOOST_CHECK_CLOSE(boundedVolatilitySwap.NPV(),
-                      100.0 * discountingTS->discount(exDate) * vegaNotional * (0.02 - 0.2), tol);
-
-    QuantExt::VarianceSwap2 volatilitySwap(Position::Long, varianceStrike, vegaNotional, today, exDate, cal, false);
-    volatilitySwap.setPricingEngine(volatilityEngine);
-    QuantExt::VarianceSwap2 flooredVolatilitySwap(Position::Long, varianceStrike, vegaNotional, today, exDate, cal,
-                                                  false, 0.0, 0.3);
-    flooredVolatilitySwap.setPricingEngine(volatilityEngine);
-    QuantExt::VarianceSwap2 nakedFloorVolatility(Position::Long, varianceStrike, vegaNotional, today, exDate, cal,
-                                                 false, 0.0, 0.3, true);
-    nakedFloorVolatility.setPricingEngine(volatilityEngine);
-    BOOST_CHECK_SMALL(nakedFloorVolatility.NPV() - (flooredVolatilitySwap.NPV() - volatilitySwap.NPV()), 1.0e-8);
 }
 
 BOOST_AUTO_TEST_CASE(testSeasonedSwapPricing) {

@@ -88,17 +88,20 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
     // The quantlib strike and notional are in terms of variance, not volatility, so we convert here.
     Real varianceStrike = strike_ * strike_;
     Real varianceNotional = notional_ / (2 * 100 * strike_);
-    Real varianceCap = close_enough(cap_, 0.0) ? 0.0 : cap_ * cap_ * varianceStrike;
-    Real varianceFloor = close_enough(floor_, 0.0) ? 0.0 : floor_ * floor_ * varianceStrike;
+    Real varianceCapMultiple = close_enough(cap_, 0.0) ? 0.0 : cap_ * cap_;
+    Real varianceFloorMultiple = close_enough(floor_, 0.0) ? 0.0 : floor_ * floor_;
 
     QuantLib::ext::shared_ptr<QuantExt::VarianceSwap2> varSwap(new QuantExt::VarianceSwap2(
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
-        cal_, addPastDividends_, varianceCap, varianceFloor, nakedOption_));
+        cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
 
     // Pricing Engine
     QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeType_);
     QL_REQUIRE(builder, "No builder found for " << tradeType_);
     QuantLib::ext::shared_ptr<VarSwapEngineBuilder> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilder>(builder);
+
+    bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
+    QL_REQUIRE(!isCapOrFloor, "Builder engine for capped/floored variance swaps are not supported yet");
 
     varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
     setSensitivityTemplate(*varSwapBuilder);
