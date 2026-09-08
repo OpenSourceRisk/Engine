@@ -96,6 +96,7 @@
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/utilities/inflation.hpp>
+#include <qle/utilities/time.hpp>
 
 #include <ql/currencies/america.hpp>
 #include <ql/currencies/europe.hpp>
@@ -5410,32 +5411,41 @@ BOOST_DATA_TEST_CASE(testIrHwFxBsComNfMartingaleProperty,
 
     BOOST_TEST_MESSAGE("Model dimension is: " << d.modelEuler->dimension());
 
+    // state layout depends on the number of aux (numeraire) states per HW component, so look up offsets
+    // dynamically instead of hard-coding them (aux state count differs between domestic and foreign ccy)
+    Size eurN = d.modelEuler->stateVariables(CrossAssetModel::AssetType::IR, 0);
+    Size usdN = d.modelEuler->stateVariables(CrossAssetModel::AssetType::IR, 1);
+    Size eurP = d.modelEuler->pIdx(CrossAssetModel::AssetType::IR, 0);
+    Size usdP = d.modelEuler->pIdx(CrossAssetModel::AssetType::IR, 1);
+    Size fxP = d.modelEuler->pIdx(CrossAssetModel::AssetType::FX, 0);
+    Size comAP = d.modelEuler->pIdx(CrossAssetModel::AssetType::COM, 0);
+    Size comBP = d.modelEuler->pIdx(CrossAssetModel::AssetType::COM, 1);
+    Size eurHwN = d.modelEuler->hw(0)->n();
+    Size usdHwN = d.modelEuler->hw(1)->n();
     for (Size j = 0; j < n; ++j) {
         Sample<MultiPath> path = pg.next();
         Size l = path.value[0].length() - 1;
-        Real zeur1 = path.value[0][l];
-        Real zeur2 = path.value[1][l];
-        Real numeur1 = path.value[0][l];
-        Real numeur2 = path.value[1][l];
-        Real zusd1 = path.value[4][l];
-        Real zusd2 = path.value[5][l];
-        Real fxusd = std::exp(path.value[6][l]);
-        Real coma1 = path.value[7][l];
-        Real coma2 = path.value[8][l];
-        Real comb1 = path.value[9][l];
-        Real comb2 = path.value[10][l];
-        
+        Array eurState(eurN), usdState(usdN);
+        for (Size k = 0; k < eurN; ++k)
+            eurState[k] = path.value[eurP + k][l];
+        for (Size k = 0; k < usdN; ++k)
+            usdState[k] = path.value[usdP + k][l];
+        Real fxusd = std::exp(path.value[fxP][l]);
+        Real coma1 = path.value[comAP][l];
+        Real coma2 = path.value[comAP + 1][l];
+        Real comb1 = path.value[comBP][l];
+        Real comb2 = path.value[comBP + 1][l];
+
+        Array eurX(eurState.begin(), eurState.begin() + eurHwN);
+        Array usdX(usdState.begin(), usdState.begin() + usdHwN);
+
         // EUR zerobond
-        //eurzb(d.modelEuler->hw(0)->discountBond(T, T2, {zeur1, zeur2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
-        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, {zeur1, zeur2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2, numeur1, numeur2}, d.eurYts));
+        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, eurX) / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
         // USD zerobond
-        //usdzb(d.modelEuler->hw(1)->discountBond(T, T2, {zusd1, zusd2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
-        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, {zusd1, zusd2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2, numeur1, numeur2}, d.eurYts));
+        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, usdX) * fxusd / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
         // commodity forward prices
-        //commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
-        //commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2}, d.eurYts, {numeur1, numeur2}));
-        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraire(0, T, {zeur1, zeur2, numeur1, numeur2}, d.eurYts));
-        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraire(0, T, {zeur1, zeur2, numeur1, numeur2}, d.eurYts));
+        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
+        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
     }
 
     BOOST_TEST_MESSAGE("\nEULER:");
@@ -5497,8 +5507,9 @@ BOOST_AUTO_TEST_CASE(testComNfAndersenCalibration) {
 
     std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper> > helpersFutOpt;
     for (Size i = 0; i < d.seasonalityTimes.size(); ++i) {
+        Date maturity = lowerDate(d.seasonalityTimes[i], d.referenceDate, d.dc);
         QuantLib::ext::shared_ptr<BlackCalibrationHelper> tmpFutOpt = QuantLib::ext::make_shared<FutureOptionHelper>(
-            d.referenceDate + Period(int(d.seasonalityTimes[i]), Years), 100, d.comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.20)));
+            maturity, 100, d.comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.20)));
         tmpFutOpt->setPricingEngine(engine);
         helpersFutOpt.push_back(tmpFutOpt);
     }
