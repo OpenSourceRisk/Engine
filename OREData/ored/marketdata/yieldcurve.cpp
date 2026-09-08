@@ -3820,6 +3820,10 @@ Handle<YieldTermStructure> YieldCurve::getDiscountCurve(Size index, const string
         return it->second;
     }
 
+    QL_REQUIRE(market_, "YieldCurve: while building curve " << curveSpec_[index]->name() << " an attempt is being "
+        "made to look up the discount curve for currency " << discCurveCcy.code() << " but there is no market. "
+        "Provide the explicit discount curve ID in the curve configuration.");
+
     // Fall back on the discount curve in the discount curve currency if no discount curve ID given.
     // Look up the `inccy` configuration discount curve. It falls back to `default` if no `inccy`.
     DLOG("YieldCurve: no discount curve provided for building curve " << curveSpec_[index]->name()
