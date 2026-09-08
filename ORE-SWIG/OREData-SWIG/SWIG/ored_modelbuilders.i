@@ -205,7 +205,8 @@ public:
         QuantLib::Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const ext::shared_ptr<QuantExt::IrModel>& ir_r = {}, const ext::shared_ptr<QuantExt::IrModel>& ir_q = {},
-        const Matrix& ir_h_corr = {}, const bool dontCalibrate = false);
+        const Matrix& ir_h_corr = {}, const std::size_t genericMcEngineSamples = 8192,
+        const std::size_t genericMcEngineTimeStepsPerYear = 24, const bool dontCalibrate = false);
 
     QuantLib::ext::shared_ptr<QuantLib::HestonModel> model();
 };
@@ -247,7 +248,8 @@ public:
     std::vector<QuantLib::ext::shared_ptr<QuantLib::StochasticProcess>> getCalibratedProcesses() const;
     void forceRecalculate() override;
     void setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r, ext::shared_ptr<QuantExt::IrModel> ir_q,
-                                   Matrix ir_h_corr);
+                                   Matrix ir_h_corr, const std::size_t genericMcEngineSamples = 8192,
+                                   const std::size_t genericMcEngineTimeStepsPerYear = 24, );
     bool requiresRecalibration() const override;
 };
 } // namespace data

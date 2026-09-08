@@ -25,6 +25,8 @@
 #include <ored/utilities/log.hpp>
 
 #include <ql/errors.hpp>
+#include <ql/time/date.hpp>
+#include <ql/time/period.hpp>
 
 #include <iostream>
 #include <stdio.h>

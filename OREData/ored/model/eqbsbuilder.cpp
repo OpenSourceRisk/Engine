@@ -39,9 +39,9 @@ using namespace std;
 namespace ore {
 namespace data {
 
-EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market, const QuantLib::ext::shared_ptr<EqBsData>& data,
-                         const QuantLib::Currency& baseCcy, const std::string& configuration,
-                         const std::string& referenceCalibrationGrid,
+EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+                         const QuantLib::ext::shared_ptr<EqBsData>& data, const QuantLib::Currency& baseCcy,
+                         const std::string& configuration, const std::string& referenceCalibrationGrid,
                          const std::string& id)
     : market_(market), configuration_(configuration), data_(data), referenceCalibrationGrid_(referenceCalibrationGrid),
       baseCcy_(baseCcy), id_(id) {
@@ -74,6 +74,20 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
     }
 
     try {
+        ytsDom_ = market_->discountCurve(baseCcy_.code(), configuration_);
+    } catch (const std::exception& e) {
+        processException("domestic rate curve", e);
+        ytsDom_ = dummyYts;
+    }
+
+    try {
+        ytsFor_ = market_->discountCurve(ccy.code(), configuration_);
+    } catch (const std::exception& e) {
+        processException("foreign rate curve", e);
+        ytsFor_ = dummyYts;
+    }
+
+    try {
         ytsRate_ = market_->equityForecastCurve(data_->eqName(), configuration_);
     } catch (const std::exception& e) {
         processException("equity forecast curve", e);
@@ -100,6 +114,9 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
     // register with market observables except vols
     marketObserver_->registerWith(eqSpot_);
     marketObserver_->registerWith(fxSpot_);
+    marketObserver_->registerWith(ytsDom_);
+    marketObserver_->registerWith(ytsFor_);
+    marketObserver_->registerWith(fxSpot_);
     marketObserver_->registerWith(ytsRate_);
     marketObserver_->registerWith(ytsDiv_);
 
@@ -109,7 +126,6 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
     // notify observers of all market data changes, not only when not calculated
     alwaysForwardNotifications();
 }
-
 
 void EqBsBuilder::initParametrization() const {
 
@@ -143,16 +159,16 @@ void EqBsBuilder::initParametrization() const {
         parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsPiecewiseConstantParametrization>(
             ccy, data_->eqName(), eqSpot_, fxSpot_, sigmaTimes, sigma, ytsRate_, ytsDiv_);
     else if (data_->sigmaParamType() == ParamType::Constant)
-        parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsConstantParametrization>(ccy, data_->eqName(), eqSpot_, fxSpot_,
-                                                                                     sigma[0], ytsRate_, ytsDiv_);
+        parametrization_ = QuantLib::ext::make_shared<QuantExt::EqBsConstantParametrization>(
+            ccy, data_->eqName(), eqSpot_, fxSpot_, sigma[0], ytsRate_, ytsDiv_);
     else
         QL_FAIL("parametrization type not supported for Equity");
 }
 
 void EqBsBuilder::processException(const std::string& s, const std::exception& e) {
     const std::string& qualifier = data_->eqName();
-    StructuredModelErrorMessage("Error while building EQ-BS model for qualifier '" + qualifier + "', context '" +
-                                s + "'. Using a fallback, results depending on this object will be invalid.",
+    StructuredModelErrorMessage("Error while building EQ-BS model for qualifier '" + qualifier + "', context '" + s +
+                                    "'. Using a fallback, results depending on this object will be invalid.",
                                 e.what(), id_)
         .log();
 }
@@ -262,8 +278,9 @@ void EqBsBuilder::buildOptionBasket() const {
             optionActive_[j] = true;
             Real strikeValue = optionStrike(j);
             Handle<Quote> volQuote(QuantLib::ext::make_shared<SimpleQuote>(eqVol_->blackVol(expiryDate, strikeValue)));
-            QuantLib::ext::shared_ptr<QuantExt::FxEqOptionHelper> helper = QuantLib::ext::make_shared<QuantExt::FxEqOptionHelper>(
-                expiryDate, strikeValue, eqSpot_, volQuote, ytsRate_, ytsDiv_);
+            QuantLib::ext::shared_ptr<QuantExt::FxEqOptionHelper> helper =
+                QuantLib::ext::make_shared<QuantExt::FxEqOptionHelper>(expiryDate, strikeValue, eqSpot_, volQuote,
+                                                                       ytsRate_, ytsDiv_);
             optionBasket_.push_back(helper);
             helper->performCalculations();
             expiryTimes.push_back(ytsRate_->timeFromReference(helper->option()->exercise()->date(0)));

@@ -20,6 +20,7 @@
 #include <orea/engine/parmarket.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <qle/termstructures/credit/basecorrelationstructure.hpp>
 #include <qle/termstructures/correlationtermstructure.hpp>

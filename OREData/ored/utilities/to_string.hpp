@@ -23,11 +23,16 @@
 
 #pragma once
 
-#include <ql/time/date.hpp>
-#include <ql/time/period.hpp>
-
+#include <cstddef>
 #include <set>
 #include <sstream>
+#include <string>
+#include <vector>
+
+namespace QuantLib {
+class Date;
+class Period;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {

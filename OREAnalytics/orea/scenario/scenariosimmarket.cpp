@@ -45,6 +45,7 @@
 #include <qle/indexes/fallbackovernightindex.hpp>
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
 #include <qle/instruments/makeoiscapfloor.hpp>
 #include <qle/quotes/derivedquote.hpp>
 #include <qle/quotes/compositevectorquote.hpp>

@@ -21,6 +21,7 @@
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgpiecewisestatisticalparametrization.hpp>

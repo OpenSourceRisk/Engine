@@ -27,6 +27,8 @@ void FxData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, name_);
     foreignCcy_ = XMLUtils::getAttribute(node, "foreignCcy");
     domesticCcy_ = XMLUtils::getChildValue(node, "DomesticCcy", true);
+    genericMcEngineSamples_ = XMLUtils::getChildValueAsInt(node, "GenericMcEngineSamples", false, 8192);
+    genericMcEngineTimeStepsPerYear_ = XMLUtils::getChildValueAsInt(node, "GenericMcEngineTimeStepsPerYear", false, 24);
     DLOG("foreignCcy = " << foreignCcy_ << ", domesticCcy = " << domesticCcy_);
 }
 
@@ -34,6 +36,9 @@ XMLNode* FxData::toXML(XMLDocument& doc) const {
     XMLNode* baseNode = doc.allocNode(name_);
     XMLUtils::addAttribute(doc, baseNode, "foreignCcy", foreignCcy_);
     XMLUtils::addChild(doc, baseNode, "DomesticCcy", domesticCcy_);
+    XMLUtils::addChild(doc, baseNode, "GenericMcEngineSamples", static_cast<int>(genericMcEngineSamples_));
+    XMLUtils::addChild(doc, baseNode, "GenericMcEngineTimeStepsPerYear",
+                       static_cast<int>(genericMcEngineTimeStepsPerYear_));
     return baseNode;
 }
 

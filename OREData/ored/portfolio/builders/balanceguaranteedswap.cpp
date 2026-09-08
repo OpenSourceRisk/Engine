@@ -19,6 +19,7 @@
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/portfolio/builders/balanceguaranteedswap.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/pricingengines/numericlgmbgsflexiswapengine.hpp>

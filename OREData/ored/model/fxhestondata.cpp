@@ -42,7 +42,8 @@ XMLNode* FxHestonData::toXML(XMLDocument& doc) const {
 
 QuantLib::ext::shared_ptr<FxData> FxHestonData::clone(std::string foreignCcy) const {
     return QuantLib::ext::make_shared<FxHestonData>(std::move(foreignCcy), domesticCcy_, calibrationMoneyness_,
-                                                    calibrationGrid_, calibrationMethod_, initialValues_, fixedValues_);
+                                                    calibrationGrid_, calibrationMethod_, initialValues_, fixedValues_,
+                                                    genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_);
 }
 
 } // namespace data

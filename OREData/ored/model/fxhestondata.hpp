@@ -37,10 +37,11 @@ public:
     FxHestonData() : FxData({}, {}, "Heston") {}
     FxHestonData(std::string foreignCcy, std::string domesticCcy, std::string calibrationMoneyness,
                  std::string calibrationGrid, std::string calibrationMethod, std::string initialValues,
-                 std::string fixedValues)
-        : FxData(foreignCcy, domesticCcy, "Heston"), calibrationMoneyness_(calibrationMoneyness),
-          calibrationGrid_(calibrationGrid), calibrationMethod_(calibrationMethod), initialValues_(initialValues),
-          fixedValues_(fixedValues) {}
+                 std::string fixedValues, const std::size_t genericMcEngineSamples = 8192,
+                 const std::size_t genericMcEngineTimeStepsPerYear = 24)
+        : FxData(foreignCcy, domesticCcy, "Heston", genericMcEngineSamples, genericMcEngineTimeStepsPerYear),
+          calibrationMoneyness_(calibrationMoneyness), calibrationGrid_(calibrationGrid),
+          calibrationMethod_(calibrationMethod), initialValues_(initialValues), fixedValues_(fixedValues) {}
 
     //! \name Setters/Getters
     //@{

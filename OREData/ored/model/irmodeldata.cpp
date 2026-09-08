@@ -21,6 +21,7 @@
 #include <boost/lexical_cast.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ql/indexes/iborindex.hpp>
 
 namespace ore {
 namespace data {

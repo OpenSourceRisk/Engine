@@ -19,6 +19,7 @@
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
