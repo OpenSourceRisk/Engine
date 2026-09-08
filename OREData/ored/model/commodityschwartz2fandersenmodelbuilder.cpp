@@ -96,8 +96,8 @@ CommoditySchwartz2fAndersenModelBuilder::CommoditySchwartz2fAndersenModelBuilder
         if (data_->calibrateSeasonality()) { // override
             QL_REQUIRE(optionExpiries_.size() > 0, "optionExpiries is empty");
             // the last expiry is taken, as a(T) is calibrated not \int_{0}^T \sigma_{T-1}(u)du
-            seasonalityTimes_a = Array(optionExpiries_.begin(), optionExpiries_.end()); 
-            seasonalityValues_a = Array(seasonalityTimes_a.size(), data_->seasonalityValues().front()); // initial guess
+            seasonalityTimes_a = Array(optionExpiries_.begin(), optionExpiries_.end());
+            seasonalityValues_a = Array(seasonalityTimes_a.size(), 0.0); // initial guess
         } else {
             // use input time grid and input alpha array otherwise
             seasonalityTimes_a = Array(data_->seasonalityTimes().begin(), data_->seasonalityTimes().end());
@@ -117,8 +117,7 @@ CommoditySchwartz2fAndersenModelBuilder::CommoditySchwartz2fAndersenModelBuilder
                                                       << periodicSeasonalityTimes.back() << " exceeds periodLength "
                                                       << data_->periodLength()
                                                       << "; pillars beyond periodLength are unreachable");
-            const auto& iv = data_->periodicInitialValues();
-            periodicSeasonalityValues = iv.empty() ? Array(n, 0.0) : Array(iv.begin(), iv.end());
+            periodicSeasonalityValues = Array(n, 0.0);
             QL_REQUIRE(periodicSeasonalityValues.size() == n,
                        "CommoditySchwartzModelBuilder: periodicInitialValues size mismatch");
         }

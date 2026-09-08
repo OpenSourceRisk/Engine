@@ -1096,20 +1096,25 @@ void CrossAssetModelBuilder::buildModel() const {
                     }
                     // 2. Bootstrap
                     WLOG("CommoditySchwartzModel: second, BOOTSTRAP calibration for name " << comData->name());
-                    if (comData->periodicExtrapolation()) {
-                        // calibrate the periodic seasonality pillars first (parameter block 3)
-                        Size n = comData->periodPillars();
-                        QL_REQUIRE(comOptionBaskets_[i].size() >= n,
-                                   "CommoditySchwartzModel: periodPillars=" << n
-                                                                            << " exceeds number of calibration options "
-                                                                            << comOptionBaskets_[i].size());
-                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
-                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
-                        model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(
-                            CrossAssetModel::AssetType::COM, i, pillarHelpers, *optimizationMethod_, endCriteria_);
+                    if (comData->calibrateSeasonality()) {
+                        if (comData->periodicExtrapolation()) {
+                            // calibrate the periodic seasonality pillars first (parameter block 3)
+                            Size n = comData->periodPillars();
+                            QL_REQUIRE(comOptionBaskets_[i].size() >= n,
+                                       "CommoditySchwartzModel: periodPillars=" << n
+                                                                                << " exceeds number of calibration options "
+                                                                                << comOptionBaskets_[i].size());
+                            std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> pillarHelpers(
+                                comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + n);
+                            model_->calibrateComSchwartz1fPeriodicSeasonalityIterative(
+                                CrossAssetModel::AssetType::COM, i, pillarHelpers, *optimizationMethod_, endCriteria_);
+                        }
+                        model_->calibrateComSchwartz1fSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_);
+                    } else {
+                        WLOG("CommoditySchwartzModel: skip seasonality calibration for name " << comData->name()
+                                                                                              << " in BESTFIT mode");
                     }
-                    model_->calibrateComSchwartz1fSeasonalityIterative(
-                        CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_);
                 }
 
                 DLOG("COM " << comData->name() << " calibration errors:");
@@ -1224,19 +1229,25 @@ void CrossAssetModelBuilder::buildModel() const {
                     // 2. Bootstrap
                     WLOG("CommoditySchwartzNfModel: Second, BOOTSTRAP calibration for name "
                          << com2fAndersenData->name());
-                    if (com2fAndersenData->periodicExtrapolation()) {
-                        Size periodPillars = com2fAndersenData->periodPillars();
-                        QL_REQUIRE(
-                            comOptionBaskets_[i].size() >= periodPillars,
-                            "CommoditySchwartzNfModel: insufficient calibration helpers for periodic seasonality");
-                        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> periodicSeasonalityHelpers(
-                            comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + periodPillars);
-                        model_->calibrateAndersenPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i,
-                                                                              periodicSeasonalityHelpers,
-                                                                              *optimizationMethod_, endCriteria_);
+                    if (com2fAndersenData->calibrateSeasonality()) {
+                        if (com2fAndersenData->periodicExtrapolation()) {
+                            Size periodPillars = com2fAndersenData->periodPillars();
+                            QL_REQUIRE(
+                                comOptionBaskets_[i].size() >= periodPillars,
+                                "CommoditySchwartzNfModel: insufficient calibration helpers for periodic seasonality");
+                            std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> periodicSeasonalityHelpers(
+                                comOptionBaskets_[i].begin(), comOptionBaskets_[i].begin() + periodPillars);
+                            model_->calibrateAndersenPeriodicSeasonalityIterative(CrossAssetModel::AssetType::COM, i,
+                                                                                  periodicSeasonalityHelpers,
+                                                                                  *optimizationMethod_, endCriteria_);
+                        }
+                        model_->calibrateAndersenSeasonalityIterative(
+                            CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_,
+                            endCriteria_);
+                    } else {
+                        WLOG("CommoditySchwartzNfModel: skip seasonality calibration for name "
+                             << com2fAndersenData->name() << " in BESTFIT mode");
                     }
-                    model_->calibrateAndersenSeasonalityIterative(
-                        CrossAssetModel::AssetType::COM, i, comOptionBaskets_[i], *optimizationMethod_, endCriteria_);
                 }
 
                 DLOG("COM " << com2fAndersenData->name() << " calibration errors:");

@@ -145,8 +145,12 @@ void CommoditySchwartzNfModel::calibrateAndersenGlobal(const std::vector<QuantLi
     // Update fixedParams with parameters that need to be calibrated.
     for (const auto& kv : toCalibrate) {
         if (kv.second) {
+            // offset is the cumulative size of all preceding parameter blocks, which are not uniformly sized
+            Size offset = 0;
+            for (Size p = 0; p < kv.first; ++p)
+                offset += parametrization_->parameter(p)->size();
             for (Size i = 0; i < parametrization_->parameter(kv.first)->size(); i++){
-                fixedParams[parametrization_->parameter(kv.first)->size() * kv.first + i] = false;
+                fixedParams[offset + i] = false;
             }
         }
     }
