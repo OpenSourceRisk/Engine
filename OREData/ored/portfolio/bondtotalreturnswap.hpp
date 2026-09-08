@@ -50,6 +50,7 @@ public:
 
     const ScheduleData& scheduleData() const { return scheduleData_; }
     const LegData& fundingLegData() const { return fundingLegData_; }
+    const LegData& additionalCashflowLegData() const { return additionalCashflowLegData_; }
     const bool payTotalReturnLeg() const { return payTotalReturnLeg_; }
     const Real initialPrice() const { return initialPrice_; }
     const bool useDirtyPrices() const { return useDirtyPrices_; }
@@ -70,6 +71,8 @@ private:
     // total return data
     ScheduleData scheduleData_;
     LegData fundingLegData_;
+    LegData additionalCashflowLegData_;
+    bool hasAdditionalCashflowData_ = false;
     bool payTotalReturnLeg_ = false;
     Real initialPrice_ = Null<Real>();
     bool useDirtyPrices_ = true;
@@ -87,6 +90,7 @@ private:
     // optional fx terms for composite bond trs
     string fxIndex_ = "";
     bool applyFxIndexFixingDays_ = false;
+
 };
 } // namespace data
 } // namespace ore

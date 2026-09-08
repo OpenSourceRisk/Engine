@@ -54,5 +54,6 @@ private:
     const Handle<YieldTermStructure> discountCurve_;
     bool treatSecuritySpreadAsCreditSpread_;
     bool survivalWeightedFundingReturnCashflows_;
+    
 };
 } // namespace QuantExt
