@@ -466,9 +466,7 @@ bool tryParseCdsInformation(string strInfo, CdsReferenceInformation& cdsInfo) {
     }
 
     Currency ccy;
-    try {
-        ccy = CurrencyParser::instance().parseCurrency(tokens[2]);
-    } catch (...) {
+    if (!CurrencyParser::instance().tryParseCurrency(tokens[2], ccy)) {
         return false;
     }
 

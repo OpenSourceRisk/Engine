@@ -40,6 +40,7 @@ public:
     CurrencyParser();
 
     QuantLib::Currency parseCurrency(const std::string& name) const;
+    bool tryParseCurrency(const std::string& name, QuantLib::Currency& currency) const;
     QuantExt::ConfigurableCurrency::Type parseCurrencyType(const std::string& name) const;
     QuantLib::Currency parseMinorCurrency(const std::string& name) const;
     QuantLib::Currency parseCurrencyWithMinors(const std::string& name) const;

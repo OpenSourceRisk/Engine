@@ -65,6 +65,15 @@ QuantLib::Currency CurrencyParser::parseCurrency(const std::string& name) const 
     QL_FAIL("Currency \"" << name << "\" not recognized");
 }
 
+bool CurrencyParser::tryParseCurrency(const std::string& name, QuantLib::Currency& currency) const {
+    try {
+        currency = parseCurrency(name);
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
 QuantExt::ConfigurableCurrency::Type CurrencyParser::parseCurrencyType(const std::string& s) const {
     static const std::map<std::string, QuantExt::ConfigurableCurrency::Type> m = {
         {"Major", QuantExt::ConfigurableCurrency::Type::Major}, {"Fiat Currency", QuantExt::ConfigurableCurrency::Type::Major},

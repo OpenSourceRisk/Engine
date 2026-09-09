@@ -273,7 +273,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         QuantExt::BondTRS::AdditionalCashFlowInput acf;
 
         acf.additionalCashFlowLeg = aCashFlowLeg;
-        acf.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
+        acf.additionalCFCurrency = CurrencyParser::instance().parseCurrency(additionalCashflowLegData_.currency());
         acf.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
 
         additional = acf;
