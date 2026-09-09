@@ -348,19 +348,24 @@ Date FxIndex::fixingDate(const Date& valueDate) const {
     // calculate the spot date accurately. We just use an IR fixing style approach to get a unique date.
     // Using the new logic, when `settlementConvention_` is provided, we return the first date prior to `valueDate` 
     // that is a valid FX index fixing date such that it generates a spot date equal to `valueDate`.
-    if (!settlementConvention_) {
-        return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
-    } else {
-        Date refDate = valueDate;
-        Date spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
-        while (spotDate != valueDate) {
-            QL_REQUIRE(spotDate > valueDate, "FxIndex::fixingDate: expected spot date (" << io::iso_date(spotDate)
-                << ") greater than value date (" << io::iso_date(valueDate) << ") when determining fixing date.");
-            refDate = fixingCalendar().advance(refDate, -1, Days);
-            spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
-        }
-        return refDate;
-    }
+
+    // Just use the old logic for now.
+    return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
+
+    // New logic below breaks e.g. EUR/USD, valueDate = 19 Feb 2031.
+    // if (!settlementConvention_) {
+    //     return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
+    // } else {
+    //     Date refDate = valueDate;
+    //     Date spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
+    //     while (spotDate != valueDate) {
+    //         QL_REQUIRE(spotDate > valueDate, "FxIndex::fixingDate: expected spot date (" << io::iso_date(spotDate)
+    //             << ") greater than value date (" << io::iso_date(valueDate) << ") when determining fixing date.");
+    //         refDate = fixingCalendar().advance(refDate, -1, Days);
+    //         spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
+    //     }
+    //     return refDate;
+    // }
 }
 
 Date FxIndex::valueDate(const Date& fixingDate) const {

@@ -50,6 +50,7 @@ using namespace QuantExt;
 namespace ore {
 namespace data {
 
+
 void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     DLOG("BondTRS::build() called for trade " << id());
@@ -201,6 +202,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
                          engineFactoryOverride->configuration(MarketContext::pricing));
     }
 
+
     // compute initial price taking into account the possible scaling with priceQuoteBaseValue and 100.0
     Real effectiveInitialPrice = bondIndexBuilder.priceAdjustment(initialPrice_);
     if (effectiveInitialPrice != Null<Real>())
@@ -251,13 +253,40 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
                             parseCalendar(fundingLegData_.paymentCalendar()));
     }
 
+    QuantLib::ext::shared_ptr<QuantExt::BondTRS> bondTRS;
+    std::optional<QuantExt::BondTRS::AdditionalCashFlowInput> additional;
+
+    // build (possibly) additional cash flow leg
+    if (hasAdditionalCashflowData_) {
+        QL_REQUIRE(additionalCashflowLegData_.legType() == LegType::Cashflow,
+                   "BondTRS: additional cash flow leg must have type Cashflow");
+
+        QL_REQUIRE(additionalCashflowLegData_.currency() == bondData_.currency() ||
+                       additionalCashflowLegData_.currency() == fundingLegData_.currency(),
+                    "BondTRS: additional cash flow currency (" << additionalCashflowLegData_.currency() 
+                    << ") must be either bond currency (" << bondData_.currency() 
+                    << ") or funding leg currency (" << fundingLegData_.currency() << ")");
+
+        Leg aCashFlowLeg =
+            legBuilder->buildLeg(additionalCashflowLegData_, engineFactoryOverride, requiredFixings_, configuration);
+
+        QuantExt::BondTRS::AdditionalCashFlowInput acf;
+
+        acf.additionalCashFlowLeg = aCashFlowLeg;
+        acf.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
+        acf.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
+
+        additional = acf;
+    }
+
     QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
                "funding leg and total return lag are both rec or both pay");
-    auto bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
+    bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
         CurrencyParser::instance().parseCurrency(fundingLegData_.currency()), CurrencyParser::instance().parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
-        payLagPeriod, paymentCalendar);
+        payLagPeriod, paymentCalendar, additional);
+
 
     QuantLib::ext::shared_ptr<BondTRSEngineBuilder> trsBondBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondTRSEngineBuilder>(builder_trs);
@@ -362,6 +391,17 @@ void BondTRS::fromXML(XMLNode* node) {
     XMLNode* fLegNode = XMLUtils::getChildNode(bondTRSFundingNode, "LegData");
     fundingLegData_ = LegData();
     fundingLegData_.fromXML(fLegNode);
+
+    // extract additional cash flow leg if present
+    XMLNode* bondTRSAdditionalCashFlowNode = XMLUtils::getChildNode(bondTRSNode, "AdditionalCashflowData");
+    additionalCashflowLegData_ = LegData();
+    if (bondTRSAdditionalCashFlowNode) {
+        hasAdditionalCashflowData_ = true;
+        XMLNode* acfLegNode = XMLUtils::getChildNode(bondTRSAdditionalCashFlowNode, "LegData");
+
+        QL_REQUIRE(acfLegNode, "BondTRS: No LegData node in AdditionalCashflowData");
+        additionalCashflowLegData_.fromXML(acfLegNode);
+    }
 }
 
 XMLNode* BondTRS::toXML(XMLDocument& doc) const {
@@ -413,6 +453,13 @@ XMLNode* BondTRS::toXML(XMLDocument& doc) const {
     XMLNode* fundingDataNode = doc.allocNode("FundingData");
     XMLUtils::appendNode(bondTRSNode, fundingDataNode);
     XMLUtils::appendNode(fundingDataNode, fundingLegData_.toXML(doc));
+
+    if (hasAdditionalCashflowData_) {
+        XMLNode* additionalCFDataNode = doc.allocNode("AdditionalCashflowData");
+        XMLUtils::appendNode(bondTRSNode, additionalCFDataNode);
+        XMLUtils::appendNode(additionalCFDataNode, additionalCashflowLegData_.toXML(doc));
+    }
+    
     return node;
 }
 
