@@ -12,7 +12,7 @@
 		<BusinessDayConvention>Preceding</BusinessDayConvention>
 		<AdjustBeforeOffset>true</AdjustBeforeOffset>
 		<IsAveraging>false</IsAveraging>
-		<OptionExpiryOffset>0</OptionExpiryOffset>
+		<OptionExpiryOffset>1</OptionExpiryOffset>
 		<OptionExpiryMonthLag>0</OptionExpiryMonthLag>
 		<SavingsTime>US</SavingsTime>
 	</CommodityFuture>

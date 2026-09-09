@@ -2,9 +2,9 @@
 <ORE>
   <Setup>
     <Parameter name="asofDate">2025-03-03</Parameter>
-    <Parameter name="inputPath">Input/commodity</Parameter>
-    <Parameter name="outputPath">Output/commodity</Parameter>
-    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="inputPath">Input</Parameter>
+    <Parameter name="outputPath">Output</Parameter>
+    <Parameter name="logFile">log1F.txt</Parameter>
     <Parameter name="logMask">255</Parameter>
     <Parameter name="marketDataFile">marketdata.csv</Parameter>
     <Parameter name="fixingDataFile">fixings.csv</Parameter>
