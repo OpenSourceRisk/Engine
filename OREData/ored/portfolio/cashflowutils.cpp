@@ -54,6 +54,14 @@ namespace data {
 using namespace QuantLib;
 using namespace QuantExt;
 
+CashflowWindow::CashflowWindow(const Date& startDate, const Date& endDate)
+    : startDate(startDate), endDate(endDate) {
+    QL_REQUIRE(startDate <= endDate, "CashflowWindow: start date (" << startDate << ") must not be after end date ("
+                                                                   << endDate << ")");
+}
+
+bool CashflowWindow::contains(const Date& payDate) const { return startDate < payDate && payDate <= endDate; }
+
 void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData>& result,
                                              std::map<Size, Size>& cashflowNumber,
                                              const std::map<std::string, QuantLib::ext::any>& addResults,
@@ -551,6 +559,18 @@ Real getAggregateTradeFlows(const Date& d0, const Date& d1,
     for (const auto& cf : cashflows) {
         if (cf.payDate <= d0 || cf.payDate > d1)
             continue;
+        flow +=
+            cf.amount *
+            (cf.currency == baseCurrency ? 1.0 : market->fxRate(cf.currency + baseCurrency, configuration)->value());
+    }
+    return flow;
+}
+
+Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowValue>& cashflows,
+                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+                            const std::string& configuration, const std::string& baseCurrency) {
+    Real flow = 0.0;
+    for (const auto& cf : cashflows) {
         flow +=
             cf.amount *
             (cf.currency == baseCurrency ? 1.0 : market->fxRate(cf.currency + baseCurrency, configuration)->value());

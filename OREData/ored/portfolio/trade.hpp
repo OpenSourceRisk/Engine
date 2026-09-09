@@ -47,6 +47,8 @@ class ReferenceDataManager;
 class PremiumData;
 class Market;
 struct TradeCashflowReportData;
+struct CashflowWindow;
+struct TradeCashflowValue;
 
 
 //! Trade base class
@@ -227,6 +229,9 @@ public:
                                                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                            const std::string& configuration,
                                                            const bool includePastCashflows) const;
+
+    /* get effective signed local cashflow values in the required window */
+    virtual std::vector<TradeCashflowValue> cashflowValues(const CashflowWindow& window) const;
 
     /* set build status, this flag is maintained in buildTrade() and Trade::reset(), i.e. _not_ in Trade::build() */
     void setBuilt(const bool b = true) const { isBuilt_ = b; }

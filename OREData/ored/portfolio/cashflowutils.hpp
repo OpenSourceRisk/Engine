@@ -46,6 +46,21 @@ using QuantLib::Real;
 
 class Market;
 
+struct CashflowWindow {
+    CashflowWindow(const QuantLib::Date& startDate, const QuantLib::Date& endDate);
+
+    bool contains(const QuantLib::Date& payDate) const;
+
+    QuantLib::Date startDate;
+    QuantLib::Date endDate;
+};
+
+struct TradeCashflowValue {
+    QuantLib::Date payDate;
+    QuantLib::Real amount;
+    std::string currency;
+};
+
 struct TradeCashflowReportData {
     QuantLib::Size cashflowNo;
     QuantLib::Size legNo;
@@ -113,6 +128,11 @@ void populateReportDataFromAdditionalResults(
 // get the aggregated trade flows paid in [d0, d1], converted to baseCurrency using the given market and market configuration
 Real getAggregateTradeFlows(const Date& d0, const Date& d1,
                             const std::vector<ore::data::TradeCashflowReportData>& cashflows,
+                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+                            const std::string& configuration, const std::string& baseCurrency);
+
+// get the aggregated already-windowed trade flows, converted to baseCurrency
+Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowValue>& cashflows,
                             const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                             const std::string& configuration, const std::string& baseCurrency);
 

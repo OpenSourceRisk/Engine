@@ -30,6 +30,7 @@
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/fxlinkedcashflow.hpp>
 #include <qle/cashflows/indexedcoupon.hpp>
+#include <qle/instruments/cashflowresults.hpp>
 #include <qle/instruments/payment.hpp>
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 
@@ -38,6 +39,36 @@ namespace data {
 
 using ore::data::XMLUtils;
 using namespace QuantExt;
+
+namespace {
+
+bool appendCashflowValuesFromAdditionalResults(std::vector<TradeCashflowValue>& result,
+                                               const std::map<std::string, QuantLib::ext::any>& addResults,
+                                               const Real multiplier, const std::string& npvCurrency,
+                                               const CashflowWindow& window) {
+    bool haveEngineCashflows = false;
+    auto lower = addResults.lower_bound("cashFlowResults");
+    auto upper = addResults.lower_bound("cashFlowResults_:");
+    for (auto cashFlowResults = lower; cashFlowResults != upper; ++cashFlowResults) {
+        QL_REQUIRE(cashFlowResults->second.type() == typeid(std::vector<CashFlowResults>),
+                   "internal error: cashflowResults type does not match CashFlowResults: '"
+                       << cashFlowResults->second.type().name() << "'");
+        const auto& values = QuantLib::ext::any_cast<const std::vector<CashFlowResults>&>(cashFlowResults->second);
+        haveEngineCashflows = haveEngineCashflows || !values.empty();
+        for (const auto& value : values) {
+            if (!window.contains(value.payDate))
+                continue;
+            const std::string currency = value.currency.empty() ? npvCurrency : value.currency;
+            QL_REQUIRE(!currency.empty(), "Trade::cashflowValues(): could not resolve cashflow currency");
+            result.push_back({value.payDate,
+                              value.amount == Null<Real>() ? Null<Real>() : value.amount * multiplier,
+                              currency});
+        }
+    }
+    return haveEngineCashflows;
+}
+
+} // namespace
 
 void Trade::fromXML(XMLNode* node) {
     XMLUtils::checkAnyNode(node, {"Trade", "SubTrade"});
@@ -466,6 +497,40 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
                 result.back().cashflowNo = j + 1;
                 result.back().legNo = i + legNoOffset;
             }
+        }
+    }
+    return result;
+}
+
+std::vector<TradeCashflowValue> Trade::cashflowValues(const CashflowWindow& window) const {
+    std::vector<TradeCashflowValue> result;
+    const Real multiplier = instrument()->multiplier() * instrument()->multiplier2();
+
+    bool haveEngineCashflows = appendCashflowValuesFromAdditionalResults(
+        result, instrument()->additionalResults(), multiplier, npvCurrency(), window);
+    for (std::size_t i = 0; i < instrument()->additionalInstruments().size(); ++i) {
+        haveEngineCashflows =
+            appendCashflowValuesFromAdditionalResults(result,
+                                                      instrument()->additionalInstruments()[i]->additionalResults(),
+                                                      instrument()->additionalMultipliers()[i], npvCurrency(), window) ||
+            haveEngineCashflows;
+    }
+
+    for (Size i = 0; i < legs().size(); ++i) {
+        LegCashflowInclusion inclusion = LegCashflowInclusion::IfNoEngineCashflows;
+        if (auto configured = legCashflowInclusion().find(i); configured != legCashflowInclusion().end())
+            inclusion = configured->second;
+        if (inclusion == LegCashflowInclusion::Never ||
+            (inclusion == LegCashflowInclusion::IfNoEngineCashflows && haveEngineCashflows))
+            continue;
+
+        for (const auto& cashflow : legs()[i]) {
+            QL_REQUIRE(cashflow, "Trade::cashflowValues(): cashflow is null");
+            if (!window.contains(cashflow->date()))
+                continue;
+            QL_REQUIRE(!legCurrencies()[i].empty(), "Trade::cashflowValues(): could not resolve cashflow currency");
+            result.push_back({cashflow->date(), (legPayers()[i] ? -1.0 : 1.0) * cashflow->amount() * multiplier,
+                              legCurrencies()[i]});
         }
     }
     return result;

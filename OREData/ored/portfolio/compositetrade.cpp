@@ -352,5 +352,14 @@ std::vector<TradeCashflowReportData> CompositeTrade::cashflows(const std::string
     return cashflows;
 }
 
+std::vector<TradeCashflowValue> CompositeTrade::cashflowValues(const CashflowWindow& window) const {
+    std::vector<TradeCashflowValue> cashflows;
+    for (const auto& trade : trades_) {
+        auto tradeCashflows = trade->cashflowValues(window);
+        cashflows.insert(cashflows.end(), tradeCashflows.begin(), tradeCashflows.end());
+    }
+    return cashflows;
+}
+
 } // namespace data
 } // namespace ore
