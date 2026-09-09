@@ -65,8 +65,17 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
         Real flows = 0.0;
         if (includeAggregateFlows_) {
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
-            flows = getAggregateTradeFlows(trade->cashflowValues(CashflowWindow(d0, date)), simMarket,
-                                           Market::defaultConfiguration, baseCcyCode_) /
+            CashflowWindow window(d0, date);
+            // Preserve historical amount evaluation that initialises lazy fixing-dependent state between paths.
+            for (const auto& leg : trade->legs()) {
+                for (const auto& cashflow : leg) {
+                    QL_REQUIRE(cashflow, "NPVCalculator::calculate(): cashflow is null");
+                    if (cashflow->date() <= d0)
+                        (void)cashflow->amount();
+                }
+            }
+            flows = getAggregateTradeFlows(trade->cashflowValues(window), simMarket, Market::defaultConfiguration,
+                                           baseCcyCode_) /
                     simMarket->numeraire();
         }
         outputCube->set(npv(tradeIndex, trade, simMarket) + flows, tradeIndex, dateIndex, sample, index_);
