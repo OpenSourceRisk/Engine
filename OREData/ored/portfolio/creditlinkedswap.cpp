@@ -21,6 +21,7 @@
     \ingroup portfolio
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/creditlinkedswap.hpp>
 
 #include <ored/portfolio/builders/creditlinkedswap.hpp>
@@ -175,7 +176,7 @@ void CreditLinkedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
 
     auto qlInstr =
         QuantLib::ext::make_shared<QuantExt::CreditLinkedSwap>(legs_, legPayers_, legTypes, settlesAccrual_, fixedRecoveryRate_,
-                                                       defaultPaymentTime_, parseCurrency(npvCurrency_));
+                                                       defaultPaymentTime_, CurrencyParser::instance().parseCurrency(npvCurrency_));
 
     // wrap instrument
 

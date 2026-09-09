@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/builders/forwardbond.hpp>
@@ -148,8 +149,8 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real dv01 = dv01_.empty() ? Null<Real>() : parseReal(dv01_);
     DayCounter lockRateDayCounter = lockRateDayCounter_.empty() ? Actual360() : parseDayCounter(lockRateDayCounter_);
     bool settlementDirty = settlementDirty_.empty() ? true : parseBool(settlementDirty_);
-    Currency currency = parseCurrency(currency_);
-    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : parseCurrency(settlementCurrency_);
+    Currency currency = CurrencyParser::instance().parseCurrency(currency_);
+    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : CurrencyParser::instance().parseCurrency(settlementCurrency_);
     Real compensationPayment = parseReal(compensationPayment_);
     Date compensationPaymentDate = parseDate(compensationPaymentDate_);
     bool longInForward = parseBool(longInForward_);

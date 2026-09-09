@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -349,7 +350,7 @@ void CommodityOptionStrip::buildAPOs(const Leg& leg, const QuantLib::ext::shared
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, qlInstMult, premiumData_, 1.0,
-                                       parseCurrency(legData_.currency()), discountCurve, engineFactory,
+                                       CurrencyParser::instance().parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
@@ -473,7 +474,7 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, qlInstMult, premiumData_, 1.0,
-                                       parseCurrency(legData_.currency()), discountCurve, engineFactory,
+                                       CurrencyParser::instance().parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)

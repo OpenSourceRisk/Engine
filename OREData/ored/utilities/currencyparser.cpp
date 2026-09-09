@@ -65,6 +65,24 @@ QuantLib::Currency CurrencyParser::parseCurrency(const std::string& name) const 
     QL_FAIL("Currency \"" << name << "\" not recognized");
 }
 
+QuantExt::ConfigurableCurrency::Type CurrencyParser::parseCurrencyType(const std::string& s) const {
+    static const std::map<std::string, QuantExt::ConfigurableCurrency::Type> m = {
+        {"Major", QuantExt::ConfigurableCurrency::Type::Major}, {"Fiat Currency", QuantExt::ConfigurableCurrency::Type::Major},
+        {"Fiat", QuantExt::ConfigurableCurrency::Type::Major}, {"Metal", QuantExt::ConfigurableCurrency::Type::Metal},
+        {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
+        {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
+
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
+
+    auto it = m.find(s);
+    if (it != m.end()) {
+        return it->second;
+    }
+    QL_FAIL("Currency type \"" << s << "\" not recognised");
+}
+
 QuantLib::Currency CurrencyParser::parseMinorCurrency(const std::string& name) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
     auto it = minorCurrencies_.find(name);

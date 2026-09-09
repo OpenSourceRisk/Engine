@@ -3,6 +3,7 @@
  All rights reserved.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <regex>
 #include <boost/algorithm/string/case_conv.hpp>
@@ -185,8 +186,6 @@ using ore::data::LegData;
 using ore::data::NettingSetDefinition;
 using ore::data::OptionData;
 using ore::data::parseBarrierType;
-using ore::data::parseCurrency;
-using ore::data::parseCurrencyWithMinors;
 using ore::data::parseDate;
 using ore::data::parseDoubleBarrierType;
 using ore::data::parseIndex;
@@ -1183,11 +1182,11 @@ void SaccrTradeData::Impl::addHedgingData(vector<Contribution>& contributions) c
             string ccy;
             if (c.underlyingData.oreAssetClass == OREAssetClass::IR) {
                 try {
-                    ccy = parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
+                    ccy = ore::data::CurrencyParser::instance().parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
                 } catch (...) {
                     try {
                         Size n = c.underlyingData.qualifier.size();
-                        ccy = parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
+                        ccy = ore::data::CurrencyParser::instance().parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
                     } catch (...) {
                         QL_FAIL(name() << "::addHedgingData() Could not get currency from IR index '"
                                        << c.underlyingData.qualifier << "'");
@@ -1930,7 +1929,7 @@ vector<Contribution> CashPositionSaccrImpl::calculateImplContributions() const {
 
     vector<Contribution> contributions;
     auto underlyingData =
-        getUnderlyingData(parseCurrencyWithMinors(cashPosition->currency()).code(), OREAssetClass::IR);
+        getUnderlyingData(ore::data::CurrencyParser::instance().parseCurrencyWithMinors(cashPosition->currency()).code(), OREAssetClass::IR);
     Contribution contrib(underlyingData, trade_->npvCurrency(), 0.0, delta);
     contributions.push_back(contrib);
 

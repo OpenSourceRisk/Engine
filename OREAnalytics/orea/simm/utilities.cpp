@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/utilities.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/simmconfigurationisdav1_0.hpp>
@@ -70,7 +71,6 @@ using std::set;
 using std::string;
 using ore::data::parseReal;
 using ore::data::parseInteger;
-using ore::data::isPseudoCurrency;
 using ore::data::isSimmNonStandardCurrency;
 using ore::data::simmStandardCurrency;
 namespace ore {
@@ -329,7 +329,7 @@ productClassBond(QuantLib::ext::shared_ptr<const BondDerivative> bondDerivative,
 template <typename FxDerivative>
 CrifRecord::ProductClass productClassFX(QuantLib::ext::shared_ptr<const FxDerivative> fxDerivative) {
     // If either Bought or Sold currency is precious or crypto we return Commodity
-    if (isPseudoCurrency(fxDerivative->boughtCurrency()) || isPseudoCurrency(fxDerivative->soldCurrency())) {
+    if (ore::data::CurrencyParser::instance().isPseudoCurrency(fxDerivative->boughtCurrency()) || ore::data::CurrencyParser::instance().isPseudoCurrency(fxDerivative->soldCurrency())) {
         return CrifRecord::ProductClass::Commodity;
     } else {
         return CrifRecord::ProductClass::FX;
@@ -530,7 +530,7 @@ CrifRecord::ProductClass scheduleProductClassFromOreTrade(const QuantLib::ext::s
     } else if (trade->tradeType() == "FxSwap") {
         QuantLib::ext::shared_ptr<ore::data::FxSwap> fxSwap(
             QuantLib::ext::dynamic_pointer_cast<ore::data::FxSwap>(trade));
-        if (isPseudoCurrency(fxSwap->nearBoughtCurrency()) || isPseudoCurrency(fxSwap->nearSoldCurrency())) {
+        if (ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearBoughtCurrency()) || ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearSoldCurrency())) {
             return CrifRecord::ProductClass::Commodity;
         } else {
             return CrifRecord::ProductClass::FX;

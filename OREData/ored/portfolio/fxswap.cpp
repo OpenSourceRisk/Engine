@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxswap.hpp>
@@ -39,8 +40,8 @@ void FxSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory
     additionalData_["isdaSubProduct"] = string("");
     additionalData_["isdaTransaction"] = string("");  
 
-    Currency nearBoughtCcy = data::parseCurrency(nearBoughtCurrency_);
-    Currency nearSoldCcy = data::parseCurrency(nearSoldCurrency_);
+    Currency nearBoughtCcy = CurrencyParser::instance().parseCurrency(nearBoughtCurrency_);
+    Currency nearSoldCcy = CurrencyParser::instance().parseCurrency(nearSoldCurrency_);
     Date nearDate = data::parseDate(nearDate_);
     Date farDate = data::parseDate(farDate_);
     maturity_ = farDate;

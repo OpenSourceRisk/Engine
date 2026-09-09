@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/optiondata.hpp>
 
 #include <ored/portfolio/legdata.hpp>
@@ -480,7 +481,7 @@ ExerciseBuilder::ExerciseBuilder(const OptionData& optionData, const std::vector
 
             std::vector<Currency> rebateCcys;
             std::for_each(rebateCurrencies.begin(), rebateCurrencies.end(), [&rebateCcys](const std::string& s) {
-                rebateCcys.push_back(s.empty() ? Currency() : parseCurrency(s));
+                rebateCcys.push_back(s.empty() ? Currency() : CurrencyParser::instance().parseCurrency(s));
             });
 
             // log rebates

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/builders/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -47,7 +48,7 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
 
     // All underlyings share the same equity name and currency — use the first
     string assetName = underlyings_.front().equityUnderlying.name();
-    Currency ccy = parseCurrency(underlyings_.front().currency);
+    Currency ccy = CurrencyParser::instance().parseCurrency(underlyings_.front().currency);
     npvCurrency_ = notionalCurrency_ = ccy.code();
 
     // Build the instrument batches
@@ -88,8 +89,8 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
                                              << premData.size() << " for underlying " << i << " in trade " << id());
         auto pd = premData.front();
         QL_REQUIRE(pd.amount != Null<Real>(), "Invalid premium data for underlying " << i);
-        Real premAmount = convertMinorToMajorCurrency(pd.ccy, pd.amount);
-        Currency premCcy = parseCurrencyWithMinors(pd.ccy);
+        Real premAmount = CurrencyParser::instance().convertMinorToMajorCurrency(pd.ccy, pd.amount);
+        Currency premCcy = CurrencyParser::instance().parseCurrencyWithMinors(pd.ccy);
 
         QuantExt::UnderlyingOptionBatch batch;
         batch.type = type;

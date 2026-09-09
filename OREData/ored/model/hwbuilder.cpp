@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
@@ -63,7 +64,7 @@ void HwBuilder::initParametrization() const {
 
     auto hwData = QuantLib::ext::dynamic_pointer_cast<HwModelData>(data_);
 
-    Currency ccy = parseCurrency(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
 
     if (hwData->calibrationType() == CalibrationType::StatisticalWithRiskNeutralVolatility) {
 

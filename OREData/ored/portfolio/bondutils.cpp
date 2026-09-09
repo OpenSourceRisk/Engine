@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/callablebondreferencedata.hpp>
@@ -485,7 +486,7 @@ void BondFutureUtils::modifyToForwardBond(const Date& expiry, QuantLib::ext::sha
     QuantLib::ext::shared_ptr<BondEngineBuilder> bondBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondEngineBuilder>(builder);
     QL_REQUIRE(bondBuilder, "No Builder found for Bond: " << securityId);
-    modifiedBond->setPricingEngine(bondBuilder->engine(parseCurrency(data.currency()), data.creditCurveId(), securityId,
+    modifiedBond->setPricingEngine(bondBuilder->engine(CurrencyParser::instance().parseCurrency(data.currency()), data.creditCurveId(), securityId,
                                                        data.referenceCurveId(), data.incomeCurveId()));
 
     // store modified bond

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <boost/algorithm/string.hpp>
 #include <ored/marketdata/commoditycurve.hpp>
@@ -321,7 +322,7 @@ void CommodityCurve::buildCurve(const Date& asof, const map<Date, Handle<Quote>>
 
     // Build the curve using the data
     populateCurve<InterpolatedPriceCurve>(asof, curveDates, curvePrices, dayCounter_,
-                                          parseCurrency(config->currency()));
+                                          CurrencyParser::instance().parseCurrency(config->currency()));
 }
 
 void CommodityCurve::buildCrossCurrencyPriceCurve(
@@ -360,7 +361,7 @@ void CommodityCurve::buildCrossCurrencyPriceCurve(
     // Populate the commodityPriceCurve_ member
     commodityPriceCurve_ = QuantLib::ext::make_shared<CrossCurrencyPriceTermStructure>(
         asof, QuantLib::Handle<PriceTermStructure>(commIt->second->commodityPriceCurve()), fxSpot,
-        baseYtsIt->second->handle(baseYtsKey), ytsIt->second->handle(ytsKey), parseCurrency(config->currency()));
+        baseYtsIt->second->handle(baseYtsKey), ytsIt->second->handle(ytsKey), CurrencyParser::instance().parseCurrency(config->currency()));
 }
 
 void CommodityCurve::buildBasisPriceCurve(const Date& asof, const CommodityCurveConfig& config,
@@ -487,7 +488,7 @@ void CommodityCurve::buildPiecewiseCurve(const Date& asof, const CommodityCurveC
     Size noThrowSteps = bc.dontThrowSteps();
 
     // Create curve based on interpolation method provided.
-    Currency ccy = parseCurrency(config.currency());
+    Currency ccy = CurrencyParser::instance().parseCurrency(config.currency());
     if (interpolationMethod_ == "Linear") {
         BS<Crv<Linear>> bs(acc, globalAcc, noThrow, maxAttempts, maxF, minF, noThrowSteps);
         commodityPriceCurve_ = QuantLib::ext::make_shared<Crv<Linear>>(asof, instruments, dayCounter_, ccy, Linear(), bs);

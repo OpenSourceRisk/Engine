@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfig.hpp>
 #include <ored/configuration/onedimsolverconfig.hpp>
 #include <ored/configuration/volatilityconfig.hpp>
@@ -74,7 +75,7 @@ public:
     //! \name Inspectors
     //@{
     const string& equityId() const { return equityId_.empty() ? curveID_ : equityId_; }
-    const string& ccy() const { return parseCurrencyWithMinors(ccy_).code(); }
+    const string& ccy() const { return CurrencyParser::instance().parseCurrencyWithMinors(ccy_).code(); }
     const string& dayCounter() const { return dayCounter_; }
     const string& calendar() const { return calendar_; }
     const std::vector<QuantLib::ext::shared_ptr<VolatilityConfig>>& volatilityConfig() const { return volatilityConfig_; }

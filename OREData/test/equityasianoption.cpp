@@ -13,6 +13,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+ #include <ored/utilities/currencyparser.hpp>
  #include <boost/test/unit_test.hpp>
  #include <ored/utilities/toplevelfixture.hpp>
 
@@ -66,7 +67,7 @@
 
          // Add COMPANY equity curve
          equityCurves_[make_pair(Market::defaultConfiguration, "COMPANY")] = Handle<EquityIndex2>(
-             QuantLib::ext::make_shared<EquityIndex2>("COMPANY", TARGET(), parseCurrency("USD"), equitySpot("COMPANY"),
+             QuantLib::ext::make_shared<EquityIndex2>("COMPANY", TARGET(), CurrencyParser::instance().parseCurrency("USD"), equitySpot("COMPANY"),
                                              yieldCurve(YieldCurveType::Discount, "USD"),
                                              yieldCurve(YieldCurveType::EquityDividend, "COMPANY")));
 

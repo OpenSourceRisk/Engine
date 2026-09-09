@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
 #include <ored/portfolio/riskparticipationagreement.hpp>
 #include <qle/instruments/riskparticipationagreement.hpp>
@@ -353,9 +354,9 @@ CamAmcRiskParticipationAgreementEngineBuilder::engineImpl(const std::string& id,
 
     std::set<Currency, ore::data::detail::CcyComp> allCurrencies;
     std::for_each(rpa->underlying().begin(), rpa->underlying().end(),
-                  [&allCurrencies](const LegData& c) { allCurrencies.insert(parseCurrency(c.currency())); });
+                  [&allCurrencies](const LegData& c) { allCurrencies.insert(CurrencyParser::instance().parseCurrency(c.currency())); });
     std::for_each(rpa->protectionFee().begin(), rpa->protectionFee().end(),
-                  [&allCurrencies](const LegData& c) { allCurrencies.insert(parseCurrency(c.currency())); });
+                  [&allCurrencies](const LegData& c) { allCurrencies.insert(CurrencyParser::instance().parseCurrency(c.currency())); });
 
     // get projected model
 
@@ -383,7 +384,7 @@ CamAmcRiskParticipationAgreementEngineBuilder::engineImpl(const std::string& id,
     Handle<Quote> recoveryRate = market_->recoveryRate(rpa->creditCurveId(), configuration(MarketContext::pricing));
 
     return buildMcEngine(model, std::vector<Currency>(allCurrencies.begin(), allCurrencies.end()),
-                         parseCurrency(rpa->npvCurrency()), creditCurve, recoveryRate, externalModelIndices);
+                         CurrencyParser::instance().parseCurrency(rpa->npvCurrency()), creditCurve, recoveryRate, externalModelIndices);
 }
 
 } // namespace data

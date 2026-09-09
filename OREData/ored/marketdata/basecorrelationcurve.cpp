@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
 #include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -476,7 +477,7 @@ void BaseCorrelationCurve::buildFromUpfronts(const Date& asof, const BaseCorrela
 
     // Build curve calibration
 
-    Currency ccy = parseCurrency(config.currency());
+    Currency ccy = CurrencyParser::instance().parseCurrency(config.currency());
 
     for (const auto& term : terms) {
         try {

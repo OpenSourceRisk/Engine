@@ -14,6 +14,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
@@ -346,7 +347,7 @@ void EquityOptionWithBarrier::build(const QuantLib::ext::shared_ptr<ore::data::E
     // Notional - we really need todays spot to get the correct notional.
     // But rather than having it move around we use strike * quantity
     notional_ = tradeStrike_.value() * quantity_;
-    notionalCurrency_ = parseCurrencyWithMinors(tradeStrike_.currency()).code();
+    notionalCurrency_ = CurrencyParser::instance().parseCurrencyWithMinors(tradeStrike_.currency()).code();
 
     eqIndex_ = ef->market()->equityCurve(equityName()).currentLink();
 
@@ -364,7 +365,7 @@ void EquityOptionWithBarrier::additionalFromXml(XMLNode* node) {
         tmp = XMLUtils::getChildNode(node, "Name");
     equityUnderlying_.fromXML(tmp);
     currencyStr_ = XMLUtils::getChildValue(node, "Currency", true);
-    currency_ = parseCurrencyWithMinors(currencyStr_);
+    currency_ = CurrencyParser::instance().parseCurrencyWithMinors(currencyStr_);
     tradeStrike_.fromXML(node);
     quantity_ = XMLUtils::getChildValueAsDouble(node, "Quantity", true);
 }

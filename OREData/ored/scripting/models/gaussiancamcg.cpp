@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/models/gaussiancamcg.hpp>
 #include <ored/scripting/models/lgmcg.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -199,7 +200,7 @@ void GaussianCamCG::performCalculations() const {
     currencyPositionInCam_.clear();
     for (Size i = 0; i < currencies_.size(); ++i) {
         currencyPositionInCam_.push_back(
-            cam_->idx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(parseCurrency(currencies_[i]))));
+            cam_->idx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(CurrencyParser::instance().parseCurrency(currencies_[i]))));
     }
 
     irIndexPositionInCam_.clear();
@@ -217,7 +218,7 @@ void GaussianCamCG::performCalculations() const {
     for (Size i = 0; i < indices_.size(); ++i) {
         if (indices_[i].isFx()) {
             // FX
-            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[i]));
+            Size ccyIdx = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(indexCurrencies_[i]));
             QL_REQUIRE(ccyIdx > 0, "fx index '" << indices_[i] << "' has unexpected for ccy = base ccy");
             indexPositionInProcess_.push_back(cam_->pIdx(CrossAssetModel::AssetType::FX, ccyIdx - 1));
             eqIndexInCam_.push_back(Null<Size>());

@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
 #include <ored/portfolio/builders/fxdoublebarrieroption.hpp>
@@ -112,8 +113,8 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder("FxOption");
     QL_REQUIRE(builder, "No FxOption builder found");
 
-    Currency boughtCcy = parseCurrency(boughtCurrency_);
-    Currency soldCcy = parseCurrency(soldCurrency_);
+    Currency boughtCcy = CurrencyParser::instance().parseCurrency(boughtCurrency_);
+    Currency soldCcy = CurrencyParser::instance().parseCurrency(soldCurrency_);
 
     // Payoff
     Option::Type type = parseOptionType(option_.callPut());

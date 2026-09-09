@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -42,8 +43,8 @@ void FxAverageForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     QL_REQUIRE(!settlementCurrency_.empty(), "settlement currency must not be blank");
     QL_REQUIRE(!referenceCurrency_.empty(), "reference currency must not be blank");
     QL_REQUIRE(!fxIndex_.empty(), "fx index must not be blank");
-    Currency refCcy = parseCurrency(referenceCurrency_);
-    Currency payCcy = parseCurrency(settlementCurrency_);
+    Currency refCcy = CurrencyParser::instance().parseCurrency(referenceCurrency_);
+    Currency payCcy = CurrencyParser::instance().parseCurrency(settlementCurrency_);
     Date payDate = parseDate(paymentDate_);
     Schedule observationSchedule = makeSchedule(observationDates_);
     QL_REQUIRE(payDate >= observationSchedule.dates().back(),

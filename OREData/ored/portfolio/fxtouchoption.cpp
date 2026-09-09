@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxtouchoption.hpp>
@@ -100,8 +101,8 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     }
 
     // Parse trade data
-    Currency fgnCcy = parseCurrency(foreignCurrency_);
-    Currency domCcy = parseCurrency(domesticCurrency_);
+    Currency fgnCcy = CurrencyParser::instance().parseCurrency(foreignCurrency_);
+    Currency domCcy = CurrencyParser::instance().parseCurrency(domesticCurrency_);
     Real level = barrier_.levels()[0].value();
     Date expiryDate = parseDate(option_.exerciseDates().front());
     std::optional<bool> overrideTriggered = barrier_.overrideTriggered();
@@ -240,7 +241,7 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
         Date lastPremiumDate =
             addPremiums(additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_,
-                        option_.premiumData(), isLong ? -1.0 : 1.0, parseCurrency(payoffCurrency_), discountCurve,
+                        option_.premiumData(), isLong ? -1.0 : 1.0, CurrencyParser::instance().parseCurrency(payoffCurrency_), discountCurve,
                         engineFactory, builder->configuration(MarketContext::pricing));
 
         Handle<Quote> spot = market->fxRate(fgnCcy.code() + domCcy.code());

@@ -98,7 +98,7 @@ PseudoCurrencyMarketParameters buildPseudoCurrencyMarketParameters(const std::ma
             it = pegp.find("PseudoCurrency.BaseCurrency");
             QL_REQUIRE(it != pegp.end(), "No BaseCurrency field");
             params.baseCurrency = it->second;
-            parseCurrency(params.baseCurrency); // to check it is valid
+            CurrencyParser::instance().parseCurrency(params.baseCurrency); // to check it is valid
 
             // Now just search for the 4 precious metals and 7 crypto currencies
             for (const string& pm : CurrencyParser::instance().pseudoCurrencyCodes()) {

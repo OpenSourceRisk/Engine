@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/scenario/scenario.hpp>
@@ -51,7 +52,6 @@ using namespace ore::analytics;
 using ore::data::isSimmNonStandardCurrency;
 using ore::data::isUnidadeCurrency;
 using ore::data::simmStandardCurrency;
-using ore::data::checkCurrency;
 using ore::data::parseIborIndex;
 using ore::data::parseZeroInflationIndex;
 using ore::data::Report;
@@ -80,7 +80,7 @@ CrifGenerator::CrifGenerator(const QuantLib::ext::shared_ptr<SimmConfiguration>&
       referenceData_(referenceData), curveConfigs_(curveConfigs), discountIndex_(discountIndex),
       hasNettingSetDetails_(tradeData->hasNettingSetDetails()) {
 
-    QL_REQUIRE(checkCurrency(currency_), "Expected a valid base currency for crif generation but got " << currency_);
+    QL_REQUIRE(CurrencyParser::instance().isValidCurrency(currency_), "Expected a valid base currency for crif generation but got " << currency_);
     QL_REQUIRE(!isSimmNonStandardCurrency(currency_),
                "Expected a standard simm currency as base ccy for crif generation, got "
                    << currency_ << ". Consider using " << simmStandardCurrency(currency_) << " instead?");

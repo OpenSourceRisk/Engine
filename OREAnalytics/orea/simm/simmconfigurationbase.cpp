@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/simmconfigurationbase.hpp>
 #include <orea/simm/utilities.hpp>
 
@@ -30,7 +31,6 @@
 
 using namespace QuantLib;
 
-using ore::data::checkCurrency;
 using ore::data::parseInteger;
 using QuantLib::Integer;
 using std::map;
@@ -201,8 +201,8 @@ Real SimmConfigurationBase::sigma(const RiskType& rt, QuantLib::ext::optional<st
         ccy1 = (*qualifier).substr(0, 3);
         ccy2 = (*qualifier).substr(3, 3);
         // make sure they parse as currencies
-        ore::data::parseCurrency(ccy1);
-        ore::data::parseCurrency(ccy2);
+        ore::data::CurrencyParser::instance().parseCurrency(ccy1);
+        ore::data::CurrencyParser::instance().parseCurrency(ccy2);
         deltaRiskWeight = weight(RiskType::FX, ccy1, label_1, ccy2);
         result = sigmaMultiplier * deltaRiskWeight;
         break;
@@ -466,14 +466,14 @@ void SimmConfigurationBase::addLabels2Impl(const RiskType& rt, const string& lab
 
     // Expect label of the form "CCY" or "CCY,Sec"
     if (label_2.size() == 3) {
-        QL_REQUIRE(checkCurrency(label_2), "Expected a Label2 of size 3 to be a valid currency code");
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(label_2), "Expected a Label2 of size 3 to be a valid currency code");
     }
 
     if (label_2.size() == 7) {
-        QL_REQUIRE(checkCurrency(label_2.substr(0, 3)), "Expected first 3 characters of Label2 ("
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(label_2.substr(0, 3)), "Expected first 3 characters of Label2 ("
                                                             << label_2.substr(0, 3) << ") to be a valid currency code");
         QL_REQUIRE(label_2.substr(4) == "Sec", "Last 3 characters of Label2 should be 'Sec'");
-        QL_REQUIRE(checkCurrency(label_2.substr(3, 1)), "Delimiter should be a comma");
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(label_2.substr(3, 1)), "Delimiter should be a comma");
     }
 
     QL_FAIL("Label2 passed to addLabels2 is unusable for RiskType " << rt);

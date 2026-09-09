@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
@@ -110,7 +111,7 @@ void LgmBuilder::initParametrization() const {
     } else
         QL_FAIL("LgmBuilder: reversion parameter type case not covered");
 
-    Currency ccy = parseCurrency(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
 
     DLOG("before calibration: alpha times = " << aTimes << " values = " << alpha);
     DLOG("before calibration:     h times = " << hTimes << " values = " << h);

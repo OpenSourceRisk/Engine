@@ -17,6 +17,7 @@
 */
 
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondbasket.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -112,7 +113,7 @@ QuantLib::ext::shared_ptr<QuantExt::BondBasket> BondBasket::build(const QuantLib
 
         issuerPair.push_back(dummyIssuer(defaultTS));
         pool->add(bonds_[i]->id(), issuerPair[i]);
-        currencies_unique.insert(parseCurrency(bonds_[i]->bondData().currency()));
+        currencies_unique.insert(CurrencyParser::instance().parseCurrency(bonds_[i]->bondData().currency()));
         requiredFixings_.addData(bonds_[i]->requiredFixings());
 
         QuantLib::ext::shared_ptr<QuantLib::Bond> qlBond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(bonds_[i]->instrument()->qlInstrument());
@@ -121,7 +122,7 @@ QuantLib::ext::shared_ptr<QuantExt::BondBasket> BondBasket::build(const QuantLib
 
         multipliers[bonds_[i]->id()] = bonds_[i]->instrument()->multiplier();
         yieldTermStructures[bonds_[i]->id()] = market->discountCurve(bonds_[i]->bondData().currency());
-        currencies[bonds_[i]->id()] = parseCurrency(bonds_[i]->bondData().currency());
+        currencies[bonds_[i]->id()] = CurrencyParser::instance().parseCurrency(bonds_[i]->bondData().currency());
 
     }
 
@@ -144,7 +145,7 @@ QuantLib::ext::shared_ptr<QuantExt::BondBasket> BondBasket::build(const QuantLib
             string name = source + target + "Index";
 
             QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxi = QuantLib::ext::make_shared<QuantExt::FxIndex>(
-                name, fixingDays, parseCurrency(source), baseCcy, cal, spot, sorTS, tarTS);
+                name, fixingDays, CurrencyParser::instance().parseCurrency(source), baseCcy, cal, spot, sorTS, tarTS);
 
             fxIndexMap_[source] = fxi;
 

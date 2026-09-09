@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondtotalreturnswap.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
@@ -255,7 +256,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     auto bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
-        parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
+        CurrencyParser::instance().parseCurrency(fundingLegData_.currency()), CurrencyParser::instance().parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
         payLagPeriod, paymentCalendar);
 
     QuantLib::ext::shared_ptr<BondTRSEngineBuilder> trsBondBuilder =

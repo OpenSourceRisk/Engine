@@ -14,6 +14,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/fxdigitalbarrieroption.hpp>
@@ -66,8 +67,8 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
         return;
     }
 
-    Currency boughtCcy = parseCurrency(foreignCurrency_);
-    Currency soldCcy = parseCurrency(domesticCurrency_);
+    Currency boughtCcy = CurrencyParser::instance().parseCurrency(foreignCurrency_);
+    Currency soldCcy = CurrencyParser::instance().parseCurrency(domesticCurrency_);
     Real level = barrier_.levels()[0].value();
     Date start = ore::data::parseDate(startDate_);
     Real rebate = barrier_.rebate();

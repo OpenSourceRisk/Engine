@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/cdo.hpp>
@@ -116,7 +117,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     Real runningRate = fixedLegData->rates().front();
     DayCounter dayCounter = parseDayCounter(legData_.dayCounter());
     BusinessDayConvention bdc = parseBusinessDayConvention(legData_.paymentConvention());
-    Currency ccy = parseCurrency(legData_.currency());
+    Currency ccy = CurrencyParser::instance().parseCurrency(legData_.currency());
 
     // In general for CDS index trades, the standard day counter is Actual/360 and the final
     // period coupon accrual includes the maturity date.

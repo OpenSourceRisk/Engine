@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/imschedulecalculator.hpp>
 #include <orea/simm/imscheduleresults.hpp>
 
@@ -39,7 +40,6 @@ using std::string;
 using std::vector;
 using QuantLib::close_enough;
 
-using ore::data::checkCurrency;
 using ore::data::NettingSetDetails;
 using ore::data::parseDate;
 using ore::data::parseBool;
@@ -57,7 +57,7 @@ IMScheduleCalculator::IMScheduleCalculator(const QuantLib::ext::shared_ptr<Crif>
                                            const map<SimmSide, set<NettingSetDetails>>& hasSEC)
     : calculationCcy_(calculationCcy), market_(market), quiet_(quiet), hasSEC_(hasSEC) {
 
-    QL_REQUIRE(checkCurrency(calculationCcy_),
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(calculationCcy_),
                "The calculation currency (" << calculationCcy_ << ") must be a valid ISO currency code");
     if (!crif) {
         WLOG("IMScheduleCalculator(): CRIF input is null");

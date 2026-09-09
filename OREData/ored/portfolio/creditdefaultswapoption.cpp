@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/creditdefaultswapoption.hpp>
 #include <ored/portfolio/creditdefaultswapoption.hpp>
 #include <ored/portfolio/referencedata.hpp>
@@ -246,7 +247,7 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     QL_REQUIRE(cdsBuilder, "CreditDefaultSwapOption expected CDS engine " <<
         " builder for underlying while building trade " << id() << ".");
     npvCurrency_ = legData.currency();
-    auto ccy = parseCurrency(npvCurrency_);
+    auto ccy = CurrencyParser::instance().parseCurrency(npvCurrency_);
     cds->setPricingEngine(cdsBuilder->engine(ccy, swap_.creditCurveId(), swap_.recoveryRate()));
 
     // Check option data
@@ -339,7 +340,7 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
 
     // Use the add premiums method to add the payment.
     string marketConfig = Market::defaultConfiguration;
-    auto ccy = parseCurrency(notionalCurrency_);
+    auto ccy = CurrencyParser::instance().parseCurrency(notionalCurrency_);
     vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());

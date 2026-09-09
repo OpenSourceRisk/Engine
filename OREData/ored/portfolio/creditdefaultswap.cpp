@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/creditdefaultswap.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/creditdefaultswap.hpp>
@@ -163,7 +164,7 @@ void CreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         QuantLib::ext::dynamic_pointer_cast<CreditDefaultSwapEngineBuilder>(builder);
 
     QL_REQUIRE(cdsBuilder, "No Builder found for CreditDefaultSwap: " << id());
-    cds->setPricingEngine(cdsBuilder->engine(parseCurrency(npvCurrency_), swap_.creditCurveId(), swap_.recoveryRate()));
+    cds->setPricingEngine(cdsBuilder->engine(CurrencyParser::instance().parseCurrency(npvCurrency_), swap_.creditCurveId(), swap_.recoveryRate()));
     setSensitivityTemplate(*cdsBuilder);
     addProductModelEngine(*cdsBuilder);
 

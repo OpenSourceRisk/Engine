@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/indexcreditdefaultswap.hpp>
 #include <qle/instruments/indexcreditdefaultswap.hpp>
@@ -231,7 +232,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     maturity_ = cds->coupons().back()->date();
     maturityType_ = "Last Coupon Date";
     cds->setPricingEngine(cdsBuilder->engine(
-        parseCurrency(npvCurrency_), swap_.creditCurveIdWithTerm(), basketCreditCurves, QuantLib::ext::nullopt,
+        CurrencyParser::instance().parseCurrency(npvCurrency_), swap_.creditCurveIdWithTerm(), basketCreditCurves, QuantLib::ext::nullopt,
         QuantLib::ext::nullopt, basketNotionals, swap_.recoveryRate(), false));
     setSensitivityTemplate(*cdsBuilder);
     addProductModelEngine(*cdsBuilder);

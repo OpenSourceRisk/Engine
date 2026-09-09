@@ -21,6 +21,7 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 
@@ -35,7 +36,7 @@ namespace ore {
 namespace data {
 
 void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
-    Currency ccy = ore::data::parseCurrency(currency_);
+    Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(currency_);
     Position::Type longShort = ore::data::parsePositionType(longShort_);
     start_ = ore::data::parseDate(startDate_);
     Date endDate = ore::data::parseDate(endDate_);

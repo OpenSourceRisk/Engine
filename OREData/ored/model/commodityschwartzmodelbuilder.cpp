@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ql/math/optimization/levenbergmarquardt.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ql/quotes/simplequote.hpp>
@@ -51,7 +52,7 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
 
     LOG("Start building CommoditySchwartz model for " << data_->name());
 
@@ -81,7 +82,7 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
 
 void CommoditySchwartzModelBuilder::initParametrization() const {
 
-    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
 
     if (parametrizationInitializedOnAnchorDate_ == referenceDate_)
         return;

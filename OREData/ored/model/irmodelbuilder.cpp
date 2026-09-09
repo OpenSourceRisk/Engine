@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
@@ -139,7 +140,7 @@ IrModelBuilder::IrModelBuilder(
     }
     LOG("IrModelBuilder: calibration for " << modelLabel_ << " and qualifier " << qualifier << " (ccy=" << currency_
                                            << "), configuration is " << configuration_);
-    Currency ccy = parseCurrency(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
 
     // try to get market objects, if sth fails, we fall back to a default and log a structured error
 

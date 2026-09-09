@@ -50,7 +50,6 @@
 
 using namespace ore::analytics;
 
-using ore::data::checkCurrency;
 using ore::data::futureContractName;
 using ore::data::parseIborIndex;
 using ore::data::parseZeroInflationIndex;

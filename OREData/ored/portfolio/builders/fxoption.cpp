@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/model/crossassetmodeldata.hpp>
 #include <ored/model/fxbsdata.hpp>
@@ -41,7 +42,7 @@ CamAmcFxOptionEngineBuilderBase::engineImplBase(const string& assetName, const C
                                                 const bool useFxSpot) {
 
     QL_REQUIRE(assetClassUnderlying == AssetClass::FX, "FX Option required");
-    Currency forCcy = parseCurrency(assetName);
+    Currency forCcy = CurrencyParser::instance().parseCurrency(assetName);
 
     std::string ccysStr = forCcy.code() + "_" + domCcy.code();
 
@@ -114,7 +115,7 @@ AmcCgFxOptionEngineBuilderBase::engineImplBase(const string& assetName, const Cu
                                                const bool useFxSpot, const std::optional<Currency>&) {
 
     QL_REQUIRE(assetClassUnderlying == AssetClass::FX, "FX Option required");
-    Currency forCcy = parseCurrency(assetName);
+    Currency forCcy = CurrencyParser::instance().parseCurrency(assetName);
 
     std::string ccysStr = forCcy.code() + "_" + domCcy.code();
 

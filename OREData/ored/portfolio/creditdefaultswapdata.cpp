@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/lexical_cast.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/portfolio/legdata.hpp>
@@ -416,7 +417,7 @@ void CdsReferenceInformation::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "ReferenceInformation");
     referenceEntityId_ = XMLUtils::getChildValue(node, "ReferenceEntityId", true);
     tier_ = parseCdsTier(XMLUtils::getChildValue(node, "Tier", true));
-    currency_ = parseCurrency(XMLUtils::getChildValue(node, "Currency", true));
+    currency_ = CurrencyParser::instance().parseCurrency(XMLUtils::getChildValue(node, "Currency", true));
     if (auto s = XMLUtils::getChildValue(node, "DocClause", false); !s.empty()) {
         docClause_ = parseCdsDocClause(s);
     }
@@ -465,7 +466,9 @@ bool tryParseCdsInformation(string strInfo, CdsReferenceInformation& cdsInfo) {
     }
 
     Currency ccy;
-    if (!tryParseCurrency(tokens[2], ccy)) {
+    try {
+        ccy = CurrencyParser::instance().parseCurrency(tokens[2]);
+    } catch (...) {
         return false;
     }
 

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxforward.hpp>
@@ -52,15 +53,15 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     // If you Buy EURUSD forward, then you buy EUR and sell USD.
     // EUR = foreign, USD = Domestic.
     // You pay in USD, so the Domestic / Sold ccy is the "payer" currency
-    Currency boughtCcy = parseCurrency(boughtCurrency_);
-    Currency soldCcy = parseCurrency(soldCurrency_);
+    Currency boughtCcy = CurrencyParser::instance().parseCurrency(boughtCurrency_);
+    Currency soldCcy = CurrencyParser::instance().parseCurrency(soldCurrency_);
 
     Currency payCcy;
     if (payCurrency_.empty()) {
         // If settlement currency is not set, set it to the domestic currency.
         payCcy = soldCcy;
     } else {
-        payCcy = parseCurrency(payCurrency_);
+        payCcy = CurrencyParser::instance().parseCurrency(payCurrency_);
         QL_REQUIRE(payCcy == boughtCcy || payCcy == soldCcy,
                    "Settlement currency must be either " << boughtCcy.code() << " or " << soldCcy.code() << ".");
     }

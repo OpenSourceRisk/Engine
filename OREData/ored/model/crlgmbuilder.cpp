@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <qle/models/cdsoptionhelper.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -56,7 +57,7 @@ CrLgmBuilder::CrLgmBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
     marketObserver_->addObservable(defaultCurve_);
 
     if (data_->calibrateA() || data_->calibrateH()) {
-        auto currency = data_->ccy().empty() ? USDCurrency() : parseCurrency(data_->ccy());
+        auto currency = data_->ccy().empty() ? USDCurrency() : CurrencyParser::instance().parseCurrency(data_->ccy());
         recovery_ = market_->recoveryRate(name_, configuration_);
         discountCurve_ = market_->discountCurve(currency.code(), configuration_);
         cdsVol_ = market_->cdsVol(name_, configuration_);
@@ -118,7 +119,7 @@ void CrLgmBuilder::initParametrization() const {
         return;
     parametrizationInitializedOnAnchorDate_ = referenceDate_;
 
-    auto currency = data_->ccy().empty() ? USDCurrency() : parseCurrency(data_->ccy());
+    auto currency = data_->ccy().empty() ? USDCurrency() : CurrencyParser::instance().parseCurrency(data_->ccy());
 
     Array aTimes, alpha;
     if (data_->aParamType() == ParamType::Constant) {

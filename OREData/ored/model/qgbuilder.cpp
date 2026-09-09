@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
@@ -63,7 +64,7 @@ void QGBuilder::initParametrization() const {
 
     auto qgData = QuantLib::ext::dynamic_pointer_cast<QGModelData>(data_);
 
-    Currency ccy = parseCurrency(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
 
     QL_REQUIRE(!qgData->calibrateSigma1(), "QGBuilder: calibration of sigma1 is not supported.");
     QL_REQUIRE(!qgData->calibrateKappa1(), "QGBuilder: calibration of kappa1 is not supported.");

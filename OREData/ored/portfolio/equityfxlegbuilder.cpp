@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/equityfxlegbuilder.hpp>
@@ -49,7 +50,7 @@ Leg EquityMarginLegBuilder::buildLeg(
     string eqName = eqData->eqName();
     auto eqCurve = *engineFactory->market()->equityCurve(eqName, configuration);
 
-    Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+    Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     Currency eqCurrency = eqCurve->currency();
 
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex = nullptr;

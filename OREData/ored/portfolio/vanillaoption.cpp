@@ -21,6 +21,7 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
@@ -85,7 +86,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 
     // If underlying currency is empty, then set to payment currency by default.
     // If non-empty, then check if the currencies are different for a Quanto payoff
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     Currency underlyingCurrency = underlyingCurrency_.empty() ? ccy : underlyingCurrency_;
     bool sameCcy = underlyingCurrency == ccy;
     
@@ -122,7 +123,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
     string configuration = Market::defaultConfiguration;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
 
-    Currency npvCurrency = parseCurrencyWithMinors(npvCurrency_);
+    Currency npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_);
     std::optional<Currency> cashSettlementCurrency;
     Date cashSettlementPaymentDate;
     QuantLib::ext::shared_ptr<Instrument> cashSettlementExerciseInstrument;
@@ -457,7 +458,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 }
 
 void VanillaOptionTrade::setNotionalAndCurrencies() {
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     npvCurrency_ = ccy.code();
     // Cash settled option with settlementdata
     Settlement::Type settlementType = parseSettlementType(option_.settlement());

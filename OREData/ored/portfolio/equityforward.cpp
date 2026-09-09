@@ -22,6 +22,7 @@
   \ingroup portfolio
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equityforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -53,19 +54,19 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     additionalData_["underlyingSecurityId"] = eqName();
 
     // Payment Currency
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     Currency strikeCcy = ccy;
     Real strike;
     npvCurrency_ = ccy.code();
     
     // convert strike to the major currency if needed
     if (!strikeCurrency_.empty()) {
-        strikeCcy = parseCurrencyWithMinors(strikeCurrency_);
-        strike = convertMinorToMajorCurrency(strikeCurrency_, strike_);
+        strikeCcy = CurrencyParser::instance().parseCurrencyWithMinors(strikeCurrency_);
+        strike = CurrencyParser::instance().convertMinorToMajorCurrency(strikeCurrency_, strike_);
     } else {
         strikeCcy = ccy;
         WLOG("No Strike Currency provided for trade " << id() << ", assuming payment currency " << currency_);
-        strike = convertMinorToMajorCurrency(currency_, strike_);
+        strike = CurrencyParser::instance().convertMinorToMajorCurrency(currency_, strike_);
     }
     additionalData_["strike"] = strike;
     // Notional - we really need todays spot to get the correct notional.

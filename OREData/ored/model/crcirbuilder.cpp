@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/crcirbuilder.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 
@@ -58,7 +59,7 @@ CrCirBuilder::CrCirBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
 
     // shifted CIR model hard coded here
     parametrization_ = QuantLib::ext::make_shared<QuantExt::CrCirppConstantWithFellerParametrization>(
-        parseCurrency(data_->currency()), creditCurve_, data_->reversionValue(), data_->longTermValue(),
+        CurrencyParser::instance().parseCurrency(data_->currency()), creditCurve_, data_->reversionValue(), data_->longTermValue(),
         data_->volatility(), data_->startValue(), true, data_->relaxedFeller(), data_->fellerFactor(),
         data_->qualifier());
 

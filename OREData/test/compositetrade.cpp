@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/compositetrade.hpp>
 
 #include <boost/make_shared.hpp>
@@ -81,11 +82,11 @@ public:
         // add equity curve
         equityCurves_[make_pair(Market::defaultConfiguration, "eurCorp")] =
             Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-                "eurCorp", TARGET(), parseCurrency("EUR"), equitySpot("eurCorp"),
+                "eurCorp", TARGET(), CurrencyParser::instance().parseCurrency("EUR"), equitySpot("eurCorp"),
                 yieldCurve(YieldCurveType::Discount, "EUR"), yieldCurve(YieldCurveType::EquityDividend, "eurCorp")));
         equityCurves_[make_pair(Market::defaultConfiguration, "usdCorp")] =
             Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-                "usdCorp", TARGET(), parseCurrency("USD"), equitySpot("usdCorp"),
+                "usdCorp", TARGET(), CurrencyParser::instance().parseCurrency("USD"), equitySpot("usdCorp"),
                 yieldCurve(YieldCurveType::Discount, "USD"), yieldCurve(YieldCurveType::EquityDividend, "usdCorp")));
 
         // build equity vols

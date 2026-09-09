@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondoption.hpp>
 #include <ored/portfolio/builders/bondoption.hpp>
 
@@ -177,7 +178,7 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     bondoption.reset(new QuantExt::BondOption(qlBondInstr, callabilitySchedule, knocksOut_));
 
-    Currency currency = parseCurrency(bondData_.currency());
+    Currency currency = CurrencyParser::instance().parseCurrency(bondData_.currency());
 
     QuantLib::ext::shared_ptr<BondOptionEngineBuilder> bondOptionBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondOptionEngineBuilder>(builder);

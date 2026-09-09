@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <qle/currencies/configurablecurrency.hpp>
+
 #include <map>
 #include <ql/currency.hpp>
 #include <ql/patterns/singleton.hpp>
@@ -38,6 +40,7 @@ public:
     CurrencyParser();
 
     QuantLib::Currency parseCurrency(const std::string& name) const;
+    QuantExt::ConfigurableCurrency::Type parseCurrencyType(const std::string& name) const;
     QuantLib::Currency parseMinorCurrency(const std::string& name) const;
     QuantLib::Currency parseCurrencyWithMinors(const std::string& name) const;
     std::pair<QuantLib::Currency, QuantLib::Currency> parseCurrencyPair(const std::string& name,

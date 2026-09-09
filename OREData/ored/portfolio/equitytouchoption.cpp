@@ -14,6 +14,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/equitytouchoption.hpp>
 #include <ored/portfolio/builders/swap.hpp>
@@ -75,7 +76,7 @@ void EquityTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
 
     // Parse trade data
     string assetName = equityName();
-    Currency ccy = parseCurrency(payoffCurrency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
     Real level = barrier_.levels()[0].value();
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Barrier::Type barrierType = parseBarrierType(barrier_.type());

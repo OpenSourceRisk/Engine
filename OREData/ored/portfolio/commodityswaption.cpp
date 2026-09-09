@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ql/cashflows/coupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/exercise.hpp>
@@ -91,7 +92,7 @@ void CommoditySwaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     QuantLib::ext::shared_ptr<CommoditySwaptionEngineBuilder> engineBuilder =
         QuantLib::ext::dynamic_pointer_cast<CommoditySwaptionEngineBuilder>(builder);
     auto configuration = builder->configuration(MarketContext::pricing);
-    Currency currency = parseCurrency(ccy_);
+    Currency currency = CurrencyParser::instance().parseCurrency(ccy_);
     QuantLib::ext::shared_ptr<PricingEngine> engine = engineBuilder->engine(currency, name_);
     setSensitivityTemplate(*engineBuilder);
     addProductModelEngine(*engineBuilder);

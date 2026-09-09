@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/amcvaluationengine.hpp>
 
 #include <orea/app/structuredanalyticserror.hpp>
@@ -282,7 +283,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
     LOG("Collect information for aggregation scenario data...");
     // fx spots
     for (auto const& c : aggDataCurrencies) {
-        Currency cur = parseCurrency(c);
+        Currency cur = CurrencyParser::instance().parseCurrency(c);
         if (cur == model->irlgm1f(0)->currency())
             continue;
         Size ccyIndex = model->ccyIndex(cur);

@@ -22,6 +22,7 @@
     \ingroup utilities
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/algorithm/string.hpp>
 #include <boost/make_shared.hpp>
 #include <regex>
@@ -223,7 +224,7 @@ QuantLib::ext::shared_ptr<FxIndex> parseFxIndex(const string& s, const Handle<Qu
         fixingCalendar = fxConv->advanceCalendar();
         settlementConvention = fxConv->settlementConvention();
     }
-    auto index = ext::make_shared<FxIndex>(tokens[1], fixingDays, parseCurrency(tokens[2]), parseCurrency(tokens[3]),
+    auto index = ext::make_shared<FxIndex>(tokens[1], fixingDays, CurrencyParser::instance().parseCurrency(tokens[2]), CurrencyParser::instance().parseCurrency(tokens[3]),
         fixingCalendar, fxSpot, sourceYts, targetYts, true, settlementConvention);
 
     IndexNameTranslator::instance().add(index->name(), s);
@@ -287,7 +288,7 @@ QuantLib::ext::shared_ptr<IborIndex> parseIborIndex(const string& s, string& ten
     if (c) {
         QL_REQUIRE(c->id() == s, "ibor index convention id ('"
                                      << c->id() << "') not matching ibor index string to parse ('" << s << "'");
-        Currency ccy = parseCurrency(tokens[0]);
+        Currency ccy = CurrencyParser::instance().parseCurrency(tokens[0]);
         if (auto conv = QuantLib::ext::dynamic_pointer_cast<OvernightIndexConvention>(c)) {
             QL_REQUIRE(tenor.empty(), "no tenor allowed for convention based overnight index ('" << s << "')");
             auto res = QuantLib::ext::make_shared<OvernightIndex>(tokens[0] + "-" + tokens[1], conv->settlementDays(), ccy,
@@ -437,7 +438,7 @@ QuantLib::ext::shared_ptr<IborIndex> parseIborIndex(const string& s, string& ten
     // GENERIC indices
     if (tokens[1] == "GENERIC") {
         Period p = parsePeriod(tenor);
-        auto ccy = parseCurrency(tokens[0]);
+        auto ccy = CurrencyParser::instance().parseCurrency(tokens[0]);
         auto res = QuantLib::ext::make_shared<GenericIborIndex>(p, ccy, h);
         IndexNameTranslator::instance().add(res->name(), s);
         return res;
@@ -534,7 +535,7 @@ QuantLib::ext::shared_ptr<SwapIndex> parseSwapIndex(const string& s, const Handl
     Period p = parsePeriod(tokens.back());
     // use default family name, if none is given
     string familyName = tokens.size() == 4 ? tokens[0] + "-CMS-" + tokens[2] : tokens[0] + "LiborSwapIsdaFix";
-    Currency ccy = parseCurrency(tokens[0]);
+    Currency ccy = CurrencyParser::instance().parseCurrency(tokens[0]);
 
     const QuantLib::ext::shared_ptr<Conventions>& conventions = InstrumentConventions::instance().conventions();
     QuantLib::ext::shared_ptr<SwapIndexConvention> swapIndexConvention;

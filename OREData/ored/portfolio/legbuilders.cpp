@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legbuilders.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
@@ -339,11 +340,11 @@ Leg EquityLegBuilder::buildLeg(
                                  eqCurve->announcedDividendCurve());
     }
 
-    Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+    Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     Currency eqCurrency;
     // Set the equity currency if provided
     if (!eqData->eqCurrency().empty())
-        eqCurrency = parseCurrencyWithMinors(eqData->eqCurrency());
+        eqCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqData->eqCurrency());
 
     if (eqCurve->currency().empty()) {
         WLOG("No equity currency set in EquityIndex for equity " << eqCurve->name());

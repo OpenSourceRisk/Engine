@@ -27,7 +27,6 @@
 
 using namespace QuantLib;
 
-using ore::data::checkCurrency;
 using ore::data::BasicReferenceDataManager;
 using ore::data::XMLDocument;
 using ore::data::XMLNode;

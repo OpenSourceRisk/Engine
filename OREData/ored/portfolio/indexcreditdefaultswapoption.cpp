@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
@@ -293,7 +294,7 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
         lastPeriodDayCounter, true, underlyingTradeDate, swap_.cashSettlementDays());
 
     // Set engine on the underlying CDS.
-    auto ccy = parseCurrency(npvCurrency_);
+    auto ccy = CurrencyParser::instance().parseCurrency(npvCurrency_);
     std::string overrideCurve = iCdsOptionEngineBuilder->engineParameter("Curve", {}, false, "Underlying");
 
     auto creditCurveId = this->creditCurveId();

@@ -18,6 +18,7 @@
 
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/portfolio/builders/equityforward.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
@@ -69,7 +70,7 @@ public:
         // add equity curve
         equityCurves_[make_pair(Market::defaultConfiguration, "zzzCorp")] =
             Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-                "zzzCorp", TARGET(), parseCurrency("EUR"), equitySpot("zzzCorp"),
+                "zzzCorp", TARGET(), CurrencyParser::instance().parseCurrency("EUR"), equitySpot("zzzCorp"),
                 yieldCurve(YieldCurveType::Discount, "EUR"), yieldCurve(YieldCurveType::EquityDividend, "zzzCorp")));
 
         // build equity vols

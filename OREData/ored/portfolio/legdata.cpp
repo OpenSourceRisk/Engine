@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/builders/capflooredaveragebmacouponleg.hpp>
 #include <ored/portfolio/builders/capflooredaverageonindexedcouponleg.hpp>
@@ -2725,7 +2726,7 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
 
     Schedule bondSchedule = makeSchedule(bondData.coupons().front().schedule());
     DayCounter bondDayCounter = parseDayCounter(bondData.coupons().front().dayCounter());
-    Currency bondCurrency = parseCurrency(bondData.currency());
+    Currency bondCurrency = CurrencyParser::instance().parseCurrency(bondData.currency());
     Calendar bondCalendar = parseCalendar(bondData.calendar());
     Size bondSettlementDays = parseInteger(bondData.settlementDays());
     BusinessDayConvention bondConvention = bondSchedule.businessDayConvention();
@@ -3122,14 +3123,14 @@ Leg makeEquityLeg(const LegData& data, const QuantLib::ext::shared_ptr<EquityInd
     Real initialPrice = eqLegData->initialPrice();
     bool initialPriceIsInTargetCcy = false;
 
-    Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+    Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     if (!eqLegData->initialPriceCurrency().empty()) {
         // parse currencies to handle minor currencies
-        Currency initialPriceCurrency = parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
+        Currency initialPriceCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
         Currency eqCurrency;
         // set equity currency
         if (!eqLegData->eqCurrency().empty())
-            eqCurrency = parseCurrencyWithMinors(eqLegData->eqCurrency());
+            eqCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqLegData->eqCurrency());
         else if (!equityCurve->currency().empty())
             eqCurrency = equityCurve->currency();
         else
@@ -3141,7 +3142,7 @@ Leg makeEquityLeg(const LegData& data, const QuantLib::ext::shared_ptr<EquityInd
                                          << ") or equity ccy (if given, got '" << eqCurrency << "')");
         initialPriceIsInTargetCcy = initialPriceCurrency == dataCurrency;
         // adjust for minor currency
-        initialPrice = convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
+        initialPrice = CurrencyParser::instance().convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
     }
     bool notionalReset = eqLegData->notionalReset();
     Natural fixingDays = eqLegData->fixingDays();

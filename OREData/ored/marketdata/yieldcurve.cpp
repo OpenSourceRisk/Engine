@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/defaultcurve.hpp>
 #include <ored/marketdata/fittedbondcurvehelpermarket.hpp>
 #include <ored/marketdata/inflationcurve.hpp>
@@ -494,7 +495,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             QL_REQUIRE(curveConfig_.back(), "No yield curve configuration found "
                                             "for config ID "
                                                 << cs->curveConfigID());
-            currency_.push_back(parseCurrency(curveConfig_.back()->currency()));
+            currency_.push_back(CurrencyParser::instance().parseCurrency(curveConfig_.back()->currency()));
 
             /* If discount curve is not the curve being built, look for it in the map that is passed in. */
             string discountCurveID = curveConfig_.back()->discountCurveID();
@@ -1915,7 +1916,7 @@ void YieldCurve::buildDiscountRatioCurve(const std::size_t index, const CurveCon
 QuantLib::Handle<YieldTermStructure> YieldCurve::getYieldCurve(const std::size_t index, const string& ccy,
                                                                const string& id) const {
     if (id != curveConfig_[index]->curveID() && !id.empty()) {
-        string idLookup = yieldCurveKey(parseCurrency(ccy), id, asofDate_);
+        string idLookup = yieldCurveKey(CurrencyParser::instance().parseCurrency(ccy), id, asofDate_);
         auto it = requiredYieldCurveHandles_.find(idLookup);
         QL_REQUIRE(it != requiredYieldCurveHandles_.end(),
                    "The curve '" << idLookup << "' required in the building of the curve '" << curveSpec_[index]->name()
@@ -3202,8 +3203,8 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
     ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
 
     // Create an FX spot quote from the retrieved FX spot rate
-    Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
-    Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
+    Currency fxSpotSourceCcy = CurrencyParser::instance().parseCurrency(fxSpotQuote->unitCcy());
+    Currency fxSpotTargetCcy = CurrencyParser::instance().parseCurrency(fxSpotQuote->ccy());
 
     // Configured quotes and whether they are optional or not.
     const auto& fxForwardQuoteIDs = fxForwardSegment->quotes();
@@ -3640,8 +3641,8 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
 
     /* Create an FX spot quote from the retrieved FX spot rate */
-    Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
-    Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
+    Currency fxSpotSourceCcy = CurrencyParser::instance().parseCurrency(fxSpotQuote->unitCcy());
+    Currency fxSpotTargetCcy = CurrencyParser::instance().parseCurrency(fxSpotQuote->ccy());
 
     /* Determine FX spot date */
     auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
@@ -3938,8 +3939,8 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     // currency for 1 unit of float leg currency. We convert the market quote here if needed.
     string fxSpotId = swapSegment->spotRateID();
     QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotMd = getFxSpotQuote(fxSpotId);
-    Currency mdUnitCcy = parseCurrency(fxSpotMd->unitCcy());
-    Currency mdCcy = parseCurrency(fxSpotMd->ccy());
+    Currency mdUnitCcy = CurrencyParser::instance().parseCurrency(fxSpotMd->unitCcy());
+    Currency mdCcy = CurrencyParser::instance().parseCurrency(fxSpotMd->ccy());
     Currency fxSpotSourceCcy, fxSpotTargetCcy;
     Handle<Quote> fxSpotQuote;
     if (mdUnitCcy == floatLegCcy && mdCcy == currency_[index]) {

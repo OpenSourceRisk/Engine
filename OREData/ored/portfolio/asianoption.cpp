@@ -19,6 +19,7 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/asianoption.hpp>
 #include <ored/portfolio/builders/asianoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
@@ -55,7 +56,7 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     }
     additionalData_["isdaTransaction"] = string("");  
 
-    Currency payCcy = parseCurrency(currency_);
+    Currency payCcy = CurrencyParser::instance().parseCurrency(currency_);
 
     QL_REQUIRE(tradeActions().empty(), "TradeActions not supported for AsianOption");
 

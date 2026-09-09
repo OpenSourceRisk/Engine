@@ -18,6 +18,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/algorithm/string/join.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/bondutils.hpp>
@@ -296,7 +297,7 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         bond.reset(new QuantLib::Bond(settlementDays, calendar, issueDate, leg));
     }
 
-    Currency currency = parseCurrency(bondData_.currency());
+    Currency currency = CurrencyParser::instance().parseCurrency(bondData_.currency());
     QuantLib::ext::shared_ptr<BondEngineBuilder> bondBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondEngineBuilder>(builder);
     QL_REQUIRE(bondBuilder, "No Builder found for Bond: " << id());

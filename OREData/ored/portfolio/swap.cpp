@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/legbuilders.hpp>
@@ -58,7 +59,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     const QuantLib::ext::shared_ptr<Market> market = engineFactory->market();
 
     // allow minor currencies in case first leg is equity
-    Currency currency = parseCurrencyWithMinors(legData_[0].currency());
+    Currency currency = CurrencyParser::instance().parseCurrencyWithMinors(legData_[0].currency());
     string ccy_str = currency.code();
 
     Size numLegs = legData_.size();
@@ -75,9 +76,9 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         // allow minor currencies for Equity legs as some exchanges trade in these, e.g LSE in pence - GBX or GBp
         // minor currencies on other legs will fail here
         if (legData_[i].legType() == LegType::Equity)
-            currencies[i] = parseCurrencyWithMinors(legData_[i].currency());
+            currencies[i] = CurrencyParser::instance().parseCurrencyWithMinors(legData_[i].currency());
         else
-            currencies[i] = parseCurrency(legData_[i].currency());
+            currencies[i] = CurrencyParser::instance().parseCurrency(legData_[i].currency());
 
         if (currencies[i] != currency)
             isXCCY_ = true;
@@ -125,7 +126,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
 
     std::tie(notionalTakenFromLeg_, notional_, npvCurrency_, notionalCurrency_) = getSwapNpvAndNotionalInfo(legData_);
 
-    Currency npvCcy = parseCurrency(npvCurrency_);
+    Currency npvCcy = CurrencyParser::instance().parseCurrency(npvCurrency_);
     DLOG("npv currency is " << npvCurrency_);
 
     QuantLib::ext::shared_ptr<EngineBuilder> builder =
@@ -440,7 +441,7 @@ std::tuple<Size, Real, std::string, std::string> getSwapNpvAndNotionalInfo(const
         notional = Null<Real>();
         notionalCurrency = "";
         // parse for currency in case first leg is Equity, we only want the major currency for NPV
-        npvCurrency = parseCurrencyWithMinors(legData.front().currency()).code();
+        npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData.front().currency()).code();
     } else {
         if (legData[notionalTakenFromLeg].schedule().hasData()) {
             Schedule schedule = makeSchedule(legData[notionalTakenFromLeg].schedule());
@@ -462,8 +463,8 @@ std::tuple<Size, Real, std::string, std::string> getSwapNpvAndNotionalInfo(const
             notional = legData[notionalTakenFromLeg].notionals().at(0);
         }
         // parse for currency in case leg is Equity, we only want the major currency for NPV and Notional
-        notionalCurrency = parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
-        npvCurrency = parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
+        notionalCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
+        npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
     }
 
     DLOG("Notional is taken from leg " << notionalTakenFromLeg << ", notional is " << notional << ", npvCurrency is "

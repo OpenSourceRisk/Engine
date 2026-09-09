@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/correlationcurveconfig.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/model/blackscholesmodelbuilder.hpp>
@@ -496,7 +497,7 @@ void ScriptedTradeEngineBuilder::deriveProductClass(const std::vector<ScriptedTr
         for (auto const& i : fxIndices) {
             std::string f = i.fx()->sourceCurrency().code();
             std::string d = i.fx()->targetCurrency().code();
-            if (isPseudoCurrency(f) || isPseudoCurrency(d)) {
+            if (CurrencyParser::instance().isPseudoCurrency(f) || CurrencyParser::instance().isPseudoCurrency(d)) {
                 simmProductClass_ = "Commodity";
                 scheduleProductClass_ = "Commodity";
                 // in terms of the asset class replacement we stick with FX for precious metals
@@ -2053,7 +2054,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCamAMC(
     // IR configs
     for (Size i = 0; i < modelCcys_.size(); ++i) {
         selectedComponents.insert(
-            std::make_pair(CrossAssetModel::AssetType::IR, amcCam_->ccyIndex(parseCurrency(modelCcys_[i]))));
+            std::make_pair(CrossAssetModel::AssetType::IR, amcCam_->ccyIndex(CurrencyParser::instance().parseCurrency(modelCcys_[i]))));
     }
 
     // INF configs
@@ -2065,7 +2066,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCamAMC(
     // FX configs
     for (Size i = 1; i < modelCcys_.size(); ++i) {
         selectedComponents.insert(
-            std::make_pair(CrossAssetModel::AssetType::FX, amcCam_->ccyIndex(parseCurrency(modelCcys_[i])) - 1));
+            std::make_pair(CrossAssetModel::AssetType::FX, amcCam_->ccyIndex(CurrencyParser::instance().parseCurrency(modelCcys_[i])) - 1));
     }
 
     // EQ configs

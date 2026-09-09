@@ -89,12 +89,12 @@ string marketObjectToCurveSpec(const MarketObject& mo, const string& name, const
         break;
     }
     case CurveSpec::CurveType::FX: {
-        auto ccyPair = parseCurrencyPair(name, "");
+        auto ccyPair = CurrencyParser::instance().parseCurrencyPair(name, "");
         csName = FXSpotSpec(ccyPair.first.code(), ccyPair.second.code()).name();
         break;
     }
     case CurveSpec::CurveType::FXVolatility: {
-        auto ccyPair = parseCurrencyPair(name, "");
+        auto ccyPair = CurrencyParser::instance().parseCurrencyPair(name, "");
         csName = FXVolatilityCurveSpec(ccyPair.first.code(), ccyPair.second.code(), name).name();
         break;
     }

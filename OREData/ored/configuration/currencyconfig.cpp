@@ -66,7 +66,8 @@ void CurrencyConfig::fromXML(XMLNode* baseNode) {
             Integer precision = parseInteger(XMLUtils::getChildValue(node, "RoundingPrecision", false));
             // the digit where we switch form roundng down to rounding up, typically 5 and used across all
             // Integer digit = parseInteger(XMLUtils::getChildValue(node, "Digit", false))
-            QuantExt::ConfigurableCurrency::Type currencyType = parseCurrencyType(XMLUtils::getChildValue(node, "CurrencyType", false, "Major"));
+            QuantExt::ConfigurableCurrency::Type currencyType =
+                CurrencyParser::instance().parseCurrencyType(XMLUtils::getChildValue(node, "CurrencyType", false, "Major"));
             Rounding rounding(precision, roundingType);
             QuantExt::ConfigurableCurrency c(name, isoCode, numericCode, symbol, fractionSymbol, fractionsPerUnit,
                                              rounding, minorUnitCodes, currencyType);

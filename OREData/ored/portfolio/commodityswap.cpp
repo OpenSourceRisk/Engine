@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/commodityswap.hpp>
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityswap.hpp>
@@ -68,7 +69,7 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     notional_ = Null<Real>();
     notionalCurrency_ = legData_[0].currency();
     npvCurrency_ = envelope().additionalField("TradePnLCurrency", false, legData_[0].currency());
-    auto npvCurrency = parseCurrency(npvCurrency_);
+    auto npvCurrency = CurrencyParser::instance().parseCurrency(npvCurrency_);
     const QuantLib::ext::shared_ptr<Market> market = engineFactory->market();
     QuantLib::ext::shared_ptr<EngineBuilder> builder =
         isXCCY_ ? engineFactory->builder("CrossCurrencyCommoditySwap") : engineFactory->builder("CommoditySwap");
@@ -195,7 +196,7 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
     std::vector<Currency> currencies;
     for (const auto& legCurrency : legCurrencies_) {
-        currencies.push_back(parseCurrencyWithMinors(legCurrency));
+        currencies.push_back(CurrencyParser::instance().parseCurrencyWithMinors(legCurrency));
     }
 
     // Create the instrument and assign pricing engine
@@ -205,7 +206,7 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(legs_, legPayers_, currencies);
         auto xccyBuilder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencyCommoditySwapEngineBuilder>(builder);
         QL_REQUIRE(xccyBuilder, "No builder found for CrossCurrencyCommoditySwap " << id());
-        engine = xccyBuilder->engine(currencies, npvCurrency, parseCurrencyWithMinors(notionalCurrency_));
+        engine = xccyBuilder->engine(currencies, npvCurrency, CurrencyParser::instance().parseCurrencyWithMinors(notionalCurrency_));
     } else {
         swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
         auto engineBuilder = QuantLib::ext::dynamic_pointer_cast<CommoditySwapEngineBuilder>(builder);

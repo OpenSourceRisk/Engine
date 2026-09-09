@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/ratedigitaloption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/ratedigitaloption.hpp>
@@ -57,7 +58,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     Date fixDate = parseDate(fixingDate_);
     Date payDate = paymentDate_.empty() ? expiryDate : parseDate(paymentDate_);
 
-    Currency ccy = parseCurrency(payoffCurrency_);
+    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
 
     Option::Type type = parseOptionType(option_.callPut());
 

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
@@ -153,8 +154,8 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
             // option is expired, build an fx forward representing the physical underlying if exercised or null if not
 
-            Currency boughtCcy = parseCurrency(assetName_);
-            Currency soldCcy = parseCurrency(currency_);
+            Currency boughtCcy = CurrencyParser::instance().parseCurrency(assetName_);
+            Currency soldCcy = CurrencyParser::instance().parseCurrency(currency_);
             ext::shared_ptr<QuantLib::Instrument> qlinstr;
             if (option_.exerciseData()) {
                 QL_REQUIRE(option_.exerciseData()->date() <= expiryDate_,

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ql/math/optimization/levenbergmarquardt.hpp>
 #include <ql/pricingengines/blackdeltacalculator.hpp>
 #include <ql/quotes/simplequote.hpp>
@@ -49,8 +50,8 @@ FxBsBuilder::FxBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    QuantLib::Currency ccy = ore::data::parseCurrency(data_->foreignCcy());
-    QuantLib::Currency domesticCcy = ore::data::parseCurrency(data_->domesticCcy());
+    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->foreignCcy());
+    QuantLib::Currency domesticCcy = ore::data::CurrencyParser::instance().parseCurrency(data_->domesticCcy());
     std::string ccyPair = ccy.code() + domesticCcy.code();
 
     LOG("Start building FxBs model for " << ccyPair);
@@ -109,8 +110,8 @@ void FxBsBuilder::initParametrization() const {
         return;
     parametrizationInitializedOnAnchorDate_ = referenceDate_;
 
-    QuantLib::Currency ccy = ore::data::parseCurrency(data_->foreignCcy());
-    QuantLib::Currency domesticCcy = ore::data::parseCurrency(data_->domesticCcy());
+    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->foreignCcy());
+    QuantLib::Currency domesticCcy = ore::data::CurrencyParser::instance().parseCurrency(data_->domesticCcy());
     std::string ccyPair = ccy.code() + domesticCcy.code();
 
     Array sigmaTimes, sigma;

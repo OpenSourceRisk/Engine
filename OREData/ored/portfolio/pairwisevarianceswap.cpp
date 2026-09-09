@@ -21,6 +21,7 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/pairwisevarianceswap.hpp>
@@ -54,7 +55,7 @@ void PairwiseVarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFac
     // For the PairwiseVarSwap::toXML() to return an entry for LaggedValuationSchedule
     laggedValuationSchedule_ = laggedValuationScheduleData;
 
-    const Currency ccy = parseCurrency(currency_);
+    const Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
     const Position::Type longShort = parsePositionType(longShort_);
 
     QL_REQUIRE(valuationSchedule.dates().size() == laggedValuationSchedule.dates().size(),

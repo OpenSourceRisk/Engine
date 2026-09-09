@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/fxeuropeanbarrieroption.hpp>
 #include <ored/portfolio/builders/fxdigitaloption.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
@@ -57,8 +58,8 @@ void FxEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactor
     QL_REQUIRE(!barrier_.overrideTriggered(),
                "FxEuropeanBarrierOption::build(): OverrideTriggered not supported by this instrument type.");
 
-    Currency boughtCcy = parseCurrency(boughtCurrency_);
-    Currency soldCcy = parseCurrency(soldCurrency_);
+    Currency boughtCcy = CurrencyParser::instance().parseCurrency(boughtCurrency_);
+    Currency soldCcy = CurrencyParser::instance().parseCurrency(soldCurrency_);
     Real level = barrier_.levels()[0].value();
     Real rebate = barrier_.rebate();
     QL_REQUIRE(rebate >= 0, "Rebate must be non-negative");

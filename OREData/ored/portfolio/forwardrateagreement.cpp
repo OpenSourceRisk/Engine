@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/forwardrateagreement.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
@@ -60,7 +61,7 @@ void ForwardRateAgreement::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     }
     legs_.push_back({cpn});
 
-    Currency npvCcy = parseCurrency(currency_);
+    Currency npvCcy = CurrencyParser::instance().parseCurrency(currency_);
     legCurrencies_.push_back(npvCcy.code());
     legPayers_ = vector<bool>(1, positionType == Position::Type::Short);
     isXCCY_ = false;
