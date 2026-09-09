@@ -2408,6 +2408,7 @@
       <xs:element type="fxTermsData" name="FXTerms" minOccurs="0" maxOccurs="1"/>
       <xs:element type="scheduleData" name="ScheduleData" maxOccurs="1" minOccurs="1"/>
       <xs:element type="xs:boolean" name="PayBondCashFlowsImmediately" minOccurs="0"/>
+      <xs:element type="xs:boolean" name="PayBondCashFlowsOnFundingLegDates" minOccurs="0"/>
       <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
       <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
     </xs:all>

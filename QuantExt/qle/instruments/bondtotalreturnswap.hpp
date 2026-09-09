@@ -47,7 +47,8 @@ public:
             const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
             bool payBondCashFlowsImmediately = false, const Currency& fundingCurrency = Currency(),
             const Currency& bondCurrency = Currency(), const bool applyFXIndexFixingDays = false,
-            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly());
+            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly(),
+            const std::vector<Date>& bondCashflowPaymentDates = {});
 
     //! \name Instrument interface
     //@{
@@ -67,6 +68,7 @@ public:
     bool payBondCashFlowsImmediately() const { return payBondCashFlowsImmediately_; }
     const std::vector<Date>& valuationDates() const { return valuationDates_; }
     const std::vector<Date>& paymentDates() const { return paymentDates_; }
+        const std::vector<Date>& bondCashflowPaymentDates() const { return bondCashflowPaymentDates_; }
     Period paymentLag() const { return paymentLag_; }
     //@}
 
@@ -86,6 +88,7 @@ private:
     Calendar paymentCalendar_;
     std::vector<Date> valuationDates_;
     std::vector<Date> paymentDates_;
+    std::vector<Date> bondCashflowPaymentDates_;
     Period paymentLag_;
     //
     Leg returnLeg_;
@@ -106,6 +109,7 @@ public:
     Calendar paymentCalendar;
     void validate() const override {}
     std::vector<Date> paymentDates;
+    std::vector<Date> bondCashflowPaymentDates;
     std::vector<Date> valuationDates;
     Period paymentLag;
 };

@@ -216,7 +216,7 @@ void DiscountingBondTRSEngine::calculate() const {
             bondFlowPayDate = bd->calendar().advance(expectedCashflows[i]->date(), arguments_.paymentLag);
             bondFlowValuationDate = expectedCashflows[i]->date();
         } else {
-            const auto& payDates = arguments_.paymentDates;
+            const std::vector<Date>& payDates = arguments_.bondCashflowPaymentDates.empty() ? arguments_.paymentDates : arguments_.bondCashflowPaymentDates;
             auto nextPayDate = std::lower_bound(payDates.begin(), payDates.end(), expectedCashflows[i]->date());
             QL_REQUIRE(nextPayDate != payDates.end(), "DiscountingBondTRSEngine::calculate(): unexpected, could "
                                                       "not determine next pay date for bond cashflow date "
