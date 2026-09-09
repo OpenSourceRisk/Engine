@@ -173,6 +173,26 @@ BOOST_AUTO_TEST_CASE(testNpvCalculatorInitialisesHistoricalCashflowState) {
     BOOST_CHECK_EQUAL(cube->get(0, 0, 0, 0), 5.0);
 }
 
+BOOST_AUTO_TEST_CASE(testNpvCalculatorDoesNotInitialiseHistoricalStateAtT0) {
+    const Date asof(1, Jan, 2026);
+    auto initialised = QuantLib::ext::make_shared<bool>(false);
+    auto trade = QuantLib::ext::make_shared<InitialisingTestTrade>(asof, initialised);
+    auto portfolio = QuantLib::ext::make_shared<Portfolio>();
+    portfolio->add(trade);
+    auto simMarket = QuantLib::ext::make_shared<TestSimMarket>(asof, 2.0);
+    QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(
+        asof, std::set<std::string>{trade->id()}, std::vector<Date>{asof}, 1);
+    QuantLib::ext::shared_ptr<NPVCube> nettingSetCube;
+    NPVCalculator calculator("USD", 0, false, true);
+
+    calculator.init(portfolio, simMarket);
+    calculator.initScenario();
+    calculator.calculate(trade, 0, simMarket, cube, nettingSetCube, asof, 0, 0);
+
+    BOOST_CHECK(!*initialised);
+    BOOST_CHECK_EQUAL(cube->get(0, 0, 0, 0), 50.0);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE_END()
