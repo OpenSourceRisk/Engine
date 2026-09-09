@@ -72,20 +72,6 @@ private:
     mutable std::vector<Real> a_, b_;
 };
 
-class PiecewiseConstantHelper1withoutParametrisation: public PiecewiseConstantHelper1 {
-public:
-    PiecewiseConstantHelper1withoutParametrisation(const Array& t,
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(), 
-        const bool rcll = true);
-    PiecewiseConstantHelper1withoutParametrisation(const std::vector<Date>& dates, const Handle<YieldTermStructure>& yts,
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& constraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(), 
-        const bool rcll = true);
-
-    Real y(const Time t) const;
-    Real direct(const Real x) const;
-    Real inverse(const Real y) const;
-};
-
 //! Piecewise Constant Helper 11
 /*! this is PiecewiseConstantHelper1 with two sets of (t,y)
     \ingroup models
@@ -306,10 +292,6 @@ inline void PiecewiseConstantHelper3::update() const {
         }
         c_[i] = sum2;
     }
-}
-
-inline Real PiecewiseConstantHelper1withoutParametrisation::y(const Time t) const {
-    return rcll_ ? direct(QL_PIECEWISE_FUNCTION(t_, y_->params(), t)) : direct(QL_PIECEWISE_FUNCTION2(t_, y_->params(), t));
 }
 
 inline Real PiecewiseConstantHelper1::y(const Time t) const {

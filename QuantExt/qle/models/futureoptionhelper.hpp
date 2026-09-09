@@ -28,7 +28,6 @@
 #include <ql/models/calibrationhelper.hpp>
 #include <qle/instruments/vanillaforwardoption.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
-#include <qle/instruments/vanillaforwardoption.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;

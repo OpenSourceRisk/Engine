@@ -140,9 +140,7 @@
 #include <boost/make_shared.hpp>
 
 #include <iomanip> // Required for std::setw
-#include <cxxabi.h>
 #include <string>
-#include <iostream>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -5561,7 +5559,7 @@ BOOST_AUTO_TEST_CASE(testComNfAndersenCalibration) {
             BOOST_TEST_MESSAGE(std::fixed << std::setprecision(4) << sigmaShort[i] << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
     }
     catch (const std::bad_any_cast& e) {
-        std::cerr << "Bad any_cast: " << e.what() << std::endl;
+        BOOST_TEST_ERROR("Bad any_cast: " << e.what());
     }
     
     BOOST_TEST_MESSAGE("Bootstrapping of seasonality");
@@ -5605,7 +5603,7 @@ BOOST_AUTO_TEST_CASE(testComNfAndersenCalibration) {
             BOOST_TEST_MESSAGE(sigmaShort[i] << std::setprecision(4) << std::fixed << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
     }
     catch (const std::bad_any_cast& e) {
-        std::cerr << "Bad any_cast: " << e.what() << std::endl;
+        BOOST_TEST_ERROR("Bad any_cast: " << e.what());
     }
 } // testComNfAndersenCalibration
 

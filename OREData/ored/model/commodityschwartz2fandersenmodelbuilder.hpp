@@ -61,8 +61,6 @@ public:
         //! the reference calibration grid
         const std::string& referenceCalibrationGrid = "");
 
-    //! Return calibration error
-    Real error() const;
 
     //! \name Inspectors
     //@{
@@ -101,7 +99,6 @@ private:
     QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
 
     // computed
-    mutable Real error_ = QL_MAX_REAL;
     mutable QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartz2fAndersenParametrization> parametrization_;
     mutable QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzNfModel> model_;
 

@@ -146,10 +146,6 @@ QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzNfModel> CommoditySchwartz2
     return model_;
 }
 
-Real CommoditySchwartz2fAndersenModelBuilder::error() const {
-    calculate();
-    return error_;
-}
 
 QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartz2fAndersenParametrization> CommoditySchwartz2fAndersenModelBuilder::parametrization() const {
     calculate();
