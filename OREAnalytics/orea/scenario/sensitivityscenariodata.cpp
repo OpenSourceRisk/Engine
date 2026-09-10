@@ -62,7 +62,20 @@ void updateFutureExpiries(ore::analytics::SensitivityScenarioData::CurveShiftPar
 void checkUniqueKeys(const vector<string>& keys, const string& shiftAttr, const string& nodeName) {
     QL_REQUIRE(keys.size() == set<string>(keys.begin(), keys.end()).size(), "SensitivityScenarioData: non-unique "
         "attributes for " << shiftAttr << " in node '" << nodeName << "'");
-};
+}
+
+void validateLinkedCurveType(const string& type, const string& parentNodeName, const string& parentKey) {
+
+    static const set<string> validTypes{
+        "DiscountCurve",
+        "IndexCurve",
+        "YieldCurve",
+        "DividendYieldCurve"
+    };
+
+    QL_REQUIRE(validTypes.contains(type), "LinkedCurve node in " << parentNodeName << " " << parentKey
+        << " has an invalid 'type' attribute. Allowable values are: " << to_string(validTypes));
+}
 
 } // namespace
 
@@ -250,10 +263,40 @@ void SensitivityScenarioData::shiftDataFromXML(XMLNode* child, ShiftData& data, 
     }
 }
 
-void SensitivityScenarioData::curveShiftDataFromXML(XMLNode* child, CurveShiftData& data) {
+void SensitivityScenarioData::curveShiftDataFromXML(XMLNode* child, CurveShiftData& data, const string& key) {
+
     shiftDataFromXML(child, data);
     data.shiftTenors = ore::data::parseListOfValues<ScenarioCurvePillar>(
         XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
+
+    // Read in the linked curve if any.
+    XMLNode* linkedCurvesNode = XMLUtils::getChildNode(child, "LinkedCurves");
+    if (!linkedCurvesNode)
+        return;
+
+    string nodeName = XMLUtils::getNodeName(child);
+    for (XMLNode* linkedCurveNode : XMLUtils::children(linkedCurvesNode, "LinkedCurve")) {
+
+        QL_REQUIRE(XMLUtils::hasAttribute(linkedCurveNode, "type"), "LinkedCurve node in " << nodeName << " "
+            << key << " is missing the 'type' attribute.");
+        string type = XMLUtils::getAttribute(linkedCurveNode, "type");
+        validateLinkedCurveType(type, nodeName, key);
+
+        QL_REQUIRE(XMLUtils::hasAttribute(linkedCurveNode, "identifier"), "LinkedCurve node in " << nodeName << " "
+            << key << " is missing the 'identifier' attribute.");
+        string id = XMLUtils::getAttribute(linkedCurveNode, "identifier");
+        QL_REQUIRE(!id.empty(), "LinkedCurve node in " << nodeName << " " << key
+            << " has an empty 'identifier' attribute.");
+
+        CurveShiftData::CurveId curveId{ type, id };
+        if (auto it = linkedCurveToParentCurve_.find(curveId); it != linkedCurveToParentCurve_.end()) {
+            WLOG("Could not add linked curve (" << type << ", " << id << ") for (" << nodeName << ", " << key
+                << ") because it was linked to (" << it->second.first << ", " << it->second.second << ")");
+        } else {
+            data.linkedCurves.insert(curveId);
+            linkedCurveToParentCurve_.emplace(curveId, CurveShiftData::CurveId{ nodeName, key });
+        }
+    }
 }
 
 ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivityScenarioData::curveShiftDataFromXML(
@@ -264,7 +307,7 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
 
     // Must supply a curve ID. This is the curve ID that is used to look up the curve defn. in curve configurations.
     string curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
-    QL_REQUIRE(!curveId.empty(), "ParShift node for " << name << " in node " << nodeName
+    QL_REQUIRE(!curveId.empty(), "ParShift node for " << nodeName << " " << name
         << " does not provide a non-empty 'CurveId' value.");
 
     // Create the partial result to be updated below.
@@ -273,7 +316,7 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
     // If the parent node has a 'ShiftTenors' node, we use it and it overrides everything else.
     XMLNode* shiftTenorsNode = XMLUtils::getChildNode(parentNode, "ShiftTenors");
     if (shiftTenorsNode) {
-        curveShiftDataFromXML(parentNode, *result);
+        curveShiftDataFromXML(parentNode, *result, name);
         return result;
     }
 
@@ -305,7 +348,7 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
         string groupingName = XMLUtils::getAttribute(groupingNode, "name");
 
         XMLNode* definitionsNode = XMLUtils::getChildNode(groupingNode, "Definitions");
-        QL_REQUIRE(definitionsNode, "ParShift node for " << name << " in node " << nodeName
+        QL_REQUIRE(definitionsNode, "ParShift node for " << nodeName << " " << name
             << " has a Grouping node ('" << groupingName << "') with no child Definitions nodes.");
 
         vector<ParDefinition> definitions;
@@ -319,7 +362,7 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
             // Need either a QuoteRegex or Quotes node to construct a ParDefinition.
             string quoteRegex = XMLUtils::getChildValue(definitionNode, "QuoteRegex");
             vector<string> quotesVec = XMLUtils::getChildrenValues(definitionNode, "Quotes", "Quote");
-            QL_REQUIRE(!quoteRegex.empty() || !quotesVec.empty(), "ParShift node for " << name << " in node " << nodeName
+            QL_REQUIRE(!quoteRegex.empty() || !quotesVec.empty(), "ParShift node for " << nodeName << " " << name
                 << " has a 'Definition' without a 'QuoteRegex' or 'Quotes'.");
             if (!quoteRegex.empty()) {
                 definitions.emplace_back(quoteRegex, defnName);
@@ -331,11 +374,11 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
             shiftDataFromXML(definitionNode, definitions.back(), ignoreShiftScheme);
         }
 
-        QL_REQUIRE(definitions.size() > 0, "ParShift node for " << name << " in node " << nodeName << " has a Grouping "
+        QL_REQUIRE(definitions.size() > 0, "ParShift node for " << nodeName << " " << name << " has a Grouping "
             "node ('" << groupingName << "') with a Definitions node but it has no child Definition nodes.");
 
         auto [it, inserted] = result->groupings.try_emplace(groupingName, std::move(definitions));
-        QL_REQUIRE(inserted, "ParShift node for " << name << " in node " << nodeName << " has multiple Grouping "
+        QL_REQUIRE(inserted, "ParShift node for " << nodeName << " " << name << " has multiple Grouping "
             "nodes with the same name '" << groupingName << "'.");
     }
 
@@ -361,7 +404,7 @@ void SensitivityScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const st
             parConversion_ = false;
         } else {
             data = ext::make_shared<CurveShiftData>();
-            curveShiftDataFromXML(child, *data);
+            curveShiftDataFromXML(child, *data, key);
         }
         shiftDataMap[key] = data;
     }
@@ -406,6 +449,16 @@ void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, co
 void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const {
     shiftDataToXML(doc, node, data);
     XMLUtils::addGenericChildAsList(doc, node, "ShiftTenors", data.shiftTenors);
+
+    if (data.linkedCurves.empty())
+        return;
+
+    XMLNode* linkedCurvesNode = XMLUtils::addChild(doc, node, "LinkedCurves");
+    for (const auto& [type, id] : data.linkedCurves) {
+        XMLNode* linkedCurveNode = XMLUtils::addChild(doc, linkedCurvesNode, "LinkedCurve");
+        XMLUtils::addAttribute(doc, linkedCurveNode, "type", type);
+        XMLUtils::addAttribute(doc, linkedCurveNode, "identifier", id);
+    }
 }
 
 void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node,
@@ -665,7 +718,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
             string ccy = XMLUtils::getChildValue(child, "Currency", true);
             creditCcys_[name] = ccy;
             CurveShiftData data;
-            curveShiftDataFromXML(child, data);
+            curveShiftDataFromXML(child, data, name);
             creditCurveShiftData_[name] = QuantLib::ext::make_shared<CurveShiftData>(data);
         }
     }
@@ -728,7 +781,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
              child = XMLUtils::getNextSibling(child)) {
             string index = XMLUtils::getAttribute(child, "index");
             CurveShiftData data;
-            curveShiftDataFromXML(child, data);
+            curveShiftDataFromXML(child, data, index);
             zeroInflationCurveShiftData_[index] = QuantLib::ext::make_shared<CurveShiftData>(data);
         }
     }
@@ -740,7 +793,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
              child = XMLUtils::getNextSibling(child)) {
             string index = XMLUtils::getAttribute(child, "index");
             CurveShiftData data;
-            curveShiftDataFromXML(child, data);
+            curveShiftDataFromXML(child, data, index);
             yoyInflationCurveShiftData_[index] = QuantLib::ext::make_shared<CurveShiftData>(data);
         }
     }
@@ -777,7 +830,7 @@ void SensitivityScenarioData::fromXML(XMLNode* root) {
             string name = XMLUtils::getAttribute(child, "name");
             commodityCurrencies_[name] = XMLUtils::getChildValue(child, "Currency", true);
             CommodityCurveShiftData data;
-            curveShiftDataFromXML(child, data);
+            curveShiftDataFromXML(child, data, name);
             // Absence of Calendar preserves existing (unbucketed) behaviour and XML round trips.
             if (XMLNode* calNode = XMLUtils::getChildNode(child, "Calendar")) {
                 data.fixingCalendar = ore::data::parseCalendar(XMLUtils::getNodeValue(calNode));

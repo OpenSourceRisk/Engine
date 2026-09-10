@@ -75,6 +75,10 @@ public:
         CurveShiftData(const ShiftData& d) : ShiftData(d) {}
         virtual ~CurveShiftData() {}
         vector<ScenarioCurvePillar> shiftTenors;
+        // Linked curve concept only currently applies for yield curves with direct par shifts.
+        // Linked curve is identified by a pair of strings, first is the curve type and second the curve key.
+        using CurveId = std::pair<std::string, std::string>;
+        std::set<CurveId> linkedCurves;
     };
 
     //! Commodity curve shift data. An optional fixing calendar and business day convention allow
@@ -417,7 +421,7 @@ public:
 
 protected:
     void shiftDataFromXML(XMLNode* child, ShiftData& data, bool ignoreShiftScheme = false);
-    void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data);
+    void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data, const std::string& key);
     void yieldCurveShiftDataFromXML(ore::data::XMLNode* node, const std::string& containerName,
         const std::string& childName, const std::string& keyAttr,
         std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
@@ -476,6 +480,7 @@ protected:
     set<ore::analytics::RiskFactorKey::KeyType> parConversionExcludes_;
     std::string parConversionExcludeFixings_;
     ore::data::ParConversionMatrixRegularisation parConversionMatrixRegularisation_;
+
     /* If we have any direct par configurations, switch this to `true`. It is difficult to control this because we 
        have exposed all of the internal maps by reference, so we cannot detect if a user has added a direct par
        configuration. A similar comment applies to `parConversion_`. We rely on the user knowing what they are doing.
@@ -487,6 +492,9 @@ private:
 
     //! toXML helper method
     XMLNode* parDataToXML(ore::data::XMLDocument& doc, const QuantLib::ext::shared_ptr<CurveShiftData>& csd) const;
+
+    // A map from a linked curve to its parent curve e.g. { "IndexCurve", "USD-SOFR" } -> { "DiscountCurve", "USD" }
+    std::map<CurveShiftData::CurveId, CurveShiftData::CurveId> linkedCurveToParentCurve_;
 };
 
 // Utility to extract the set of keys that are used in a sensi config to qualiffy shift specs
