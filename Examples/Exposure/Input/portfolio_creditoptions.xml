@@ -29,8 +29,8 @@
           </Notionals>
           <ScheduleData>
           <Rules>
-            <StartDate>2016-06-01</StartDate>
-            <EndDate>2021-03-01</EndDate>
+            <StartDate>2016-12-20</StartDate>
+            <EndDate>2035-12-20</EndDate>
             <Tenor>3M</Tenor>
             <Calendar>WeekendsOnly</Calendar>
             <Convention>Following</Convention>
@@ -43,7 +43,7 @@
           </ScheduleData>
           <FixedLegData>
           <Rates>
-            <Rate>0.0058</Rate>
+            <Rate>0.00592669</Rate>
           </Rates>
           </FixedLegData>
         </LegData>
@@ -55,11 +55,12 @@
         <Settlement>Cash</Settlement>
         <PayOffAtExpiry>false</PayOffAtExpiry>
         <ExerciseDates>
-          <ExerciseDate>2016-06-01</ExerciseDate>
+          <ExerciseDate>2017-02-05</ExerciseDate>
         </ExerciseDates>
       </OptionData>
     </CreditDefaultSwapOptionData>
   </Trade>
+  
   <Trade id="CdsOption_02_18">
     <TradeType>CreditDefaultSwapOption</TradeType>
     <Envelope>
@@ -90,8 +91,8 @@
           </Notionals>
           <ScheduleData>
           <Rules>
-            <StartDate>2016-09-01</StartDate>
-            <EndDate>2021-03-01</EndDate>
+            <StartDate>2017-12-20</StartDate>
+            <EndDate>2035-12-20</EndDate>
             <Tenor>3M</Tenor>
             <Calendar>WeekendsOnly</Calendar>
             <Convention>Following</Convention>
@@ -104,7 +105,7 @@
           </ScheduleData>
           <FixedLegData>
           <Rates>
-            <Rate>0.0058</Rate>
+            <Rate>0.00592669</Rate>
           </Rates>
           </FixedLegData>
         </LegData>
@@ -116,11 +117,12 @@
         <Settlement>Cash</Settlement>
         <PayOffAtExpiry>false</PayOffAtExpiry>
         <ExerciseDates>
-          <ExerciseDate>2016-09-01</ExerciseDate>
+          <ExerciseDate>2018-02-05</ExerciseDate>
         </ExerciseDates>
       </OptionData>
     </CreditDefaultSwapOptionData>
   </Trade>
+  <!--
   <Trade id="CdsOption_03_17">
     <TradeType>CreditDefaultSwapOption</TradeType>
     <Envelope>
@@ -1158,4 +1160,5 @@
       </OptionData>
     </CreditDefaultSwapOptionData>
   </Trade>
+  -->
 </Portfolio>

@@ -8,28 +8,28 @@
       <AdditionalFields/>
     </Envelope>
     <CreditDefaultSwapData>
-      <IssuerId>CPTY_A</IssuerId>
-      <CreditCurveId>CPTY_A</CreditCurveId>
-      <SettlesAccrual>true</SettlesAccrual>
-      <ProtectionPaymentTime>atDefault</ProtectionPaymentTime>
-      <LegData>
-        <LegType>Fixed</LegType>
-        <Payer>true</Payer>
-        <Currency>EUR</Currency>
-        <PaymentConvention>F</PaymentConvention>
-        <DayCounter>A360</DayCounter>
-        <Notionals>
+        <IssuerId>CPTY_A</IssuerId>
+        <CreditCurveId>CPTY_A</CreditCurveId>
+        <SettlesAccrual>true</SettlesAccrual>
+        <ProtectionPaymentTime>atDefault</ProtectionPaymentTime>
+        <LegData>
+          <LegType>Fixed</LegType>
+          <Payer>true</Payer>
+          <Currency>EUR</Currency>
+          <PaymentConvention>F</PaymentConvention>
+          <DayCounter>A360</DayCounter>
+          <Notionals>
           <Notional>10000000.000000</Notional>
           <Exchanges>
             <NotionalInitialExchange>false</NotionalInitialExchange>
             <NotionalFinalExchange>false</NotionalFinalExchange>
             <NotionalAmortizingExchange>false</NotionalAmortizingExchange>
           </Exchanges>
-        </Notionals>
-        <ScheduleData>
+          </Notionals>
+          <ScheduleData>
           <Rules>
-            <StartDate>2016-03-01</StartDate>
-            <EndDate>2021-03-01</EndDate>
+            <StartDate>2015-12-20</StartDate>
+            <EndDate>2035-12-20</EndDate>
             <Tenor>3M</Tenor>
             <Calendar>WeekendsOnly</Calendar>
             <Convention>Following</Convention>
@@ -39,14 +39,14 @@
             <FirstDate/>
             <LastDate/>
           </Rules>
-        </ScheduleData>
-        <FixedLegData>
+          </ScheduleData>
+          <FixedLegData>
           <Rates>
-            <Rate>0.0059</Rate>
+            <Rate>0.00592669</Rate>
           </Rates>
-        </FixedLegData>
-      </LegData>
-    </CreditDefaultSwapData>
+          </FixedLegData>
+        </LegData>
+      </CreditDefaultSwapData>
   </Trade>
   <!--
   <Trade id="CdsOption_1_19">
@@ -110,6 +110,7 @@
       </OptionData>
     </CreditDefaultSwapOptionData>
   </Trade>
+
   <Trade id="CdsOption_2_18">
     <TradeType>CreditDefaultSwapOption</TradeType>
     <Envelope>

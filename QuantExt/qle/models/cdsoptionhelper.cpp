@@ -70,7 +70,7 @@ CdsOptionHelper::CdsOptionHelper(const Date& exerciseDate, const Handle<Quote>& 
 
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<EuropeanExercise>(exerciseDate);
 
-    option_ = QuantLib::ext::make_shared<CdsOption>(cds_, exercise, true);
+    option_ = QuantLib::ext::make_shared<CdsOption>(cds_, exercise, true,  strike);
     Handle<BlackVolTermStructure> h(
         QuantLib::ext::make_shared<BlackConstantVol>(0, NullCalendar(), Handle<Quote>(blackVol_), Actual365Fixed()));
 
