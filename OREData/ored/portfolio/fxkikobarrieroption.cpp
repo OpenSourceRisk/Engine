@@ -205,14 +205,13 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         QL_REQUIRE(fxIndex_ != "", "no fxIndex provided");
         QL_REQUIRE(calendar_ != "", "no calendar provided");
         if (fxIndex->sourceCurrency() == soldCcy && fxIndex->targetCurrency() == boughtCcy) {
-            DLOG("FxKikoBarrierOption build the inverse FX index, got index "
-                 << fxIndex_ << " but sold (domestic) currency is " << soldCcy.code()
-                 << " and bought (foreign) currency " << boughtCcy.code());
-            fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market, builder->configuration(MarketContext::pricing));
-        } else {
-            QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
-                       "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
+            std::string invertedName = "FX-" + fxIndex->familyName() + "-" + boughtCcy.code() + "-" + soldCcy.code();
+            auto tmp = market->fxIndex(invertedName);
+            QL_REQUIRE(!tmp.empty(), "Inverted FX Index " << invertedName << " not found");
+            fxIndex = tmp.currentLink();
         }
+        QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
+                   "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
 
         Date d = start;
         while (d < today && !knockedIn && !knockedOut) {
