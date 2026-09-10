@@ -218,9 +218,6 @@ public:
     const QuantLib::Period& noticePeriod() const { return noticePeriod_; }
     const QuantLib::Calendar& noticeCalendar() const { return noticeCalendar_; }
     const QuantLib::BusinessDayConvention& noticeConvention() const { return noticeConvention_; }
-    const QuantLib::Period& settlementLag() const { return settlementLag_; }
-    const QuantLib::Calendar& settlementCalendar() const { return settlementCalendar_; }
-    const QuantLib::BusinessDayConvention& settlementConvention() const { return settlementConvention_; }
 
 private:
     QuantLib::ext::shared_ptr<QuantLib::Exercise> exercise_;
@@ -231,9 +228,6 @@ private:
     QuantLib::Period noticePeriod_;
     QuantLib::Calendar noticeCalendar_;
     QuantLib::BusinessDayConvention noticeConvention_;
-    QuantLib::Period settlementLag_ = 0 * QuantLib::Days;
-    QuantLib::Calendar settlementCalendar_ = QuantLib::NullCalendar();
-    QuantLib::BusinessDayConvention settlementConvention_ = QuantLib::Following;
 
     bool isExercised_ = false;
     QuantLib::Date exerciseDate_;

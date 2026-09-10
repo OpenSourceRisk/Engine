@@ -467,8 +467,7 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
     // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
     // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date, so the value is 
     // identical to physical-settled exercise value.
-    // For ParYieldCurve, we approximate it by taking the physical-settled exercise value and applying an additional discount 
-    // factor from the exercise time to the cash settlement time.
+    // For ParYieldCurve, we approximate it by taking the physical-settled exercise value.
 
     std::vector<std::string> messages;
     QL_REQUIRE(
@@ -529,7 +528,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
 
     std::set<Real> optionTimes;
     std::map<Real, Date> optionDates;
-    std::map<Real, Real> cashSettlementTimes;
 
     if (exercise_->type() == Exercise::Bermudan || exercise_->type() == Exercise::European) {
         for (Size i = 0; i < exercise_->dates().size(); ++i) {
@@ -540,7 +538,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 optionDates[t] = d;
                 if (settlementType_ == Settlement::Cash) {
                     Date s = settlementDates_.empty() ? Null<Date>():settlementDates_[i];
-                    cashSettlementTimes[t] = (s == Null<Date>() || s <= d) ? t : ts->timeFromReference(s);
                 }
             }
         }
@@ -556,12 +553,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
         for (Size i = 0; i <= steps; ++i) {
             Real t = t1 + static_cast<Real>(i) * (t2 - t1) / static_cast<Real>(steps);
             optionTimes.insert(t);
-            // Convert time back to date to add settlement lag
-            if (settlementType_ == Settlement::Cash && settlementLag_ != 0 * Days) {
-                Date exerciseDate = lowerDate(t, refDate, ts->dayCounter());
-                Date settlementDate = settlementCalendar_.advance(exerciseDate, settlementLag_, settlementConvention_);
-                cashSettlementTimes[t] = settlementDate > exerciseDate ? ts->timeFromReference(settlementDate) : t;
-            }
         }
     } else {
         QL_FAIL("NumericLgmMultiLegOptionEngineBase::calculate(): internal error: exercise type "
@@ -667,12 +658,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
                 getRebatePv(lgm, t_from, state, discountCurve_, rebatedExercise,
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
             RandomVariable exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached;
-            if (settlementMethod_ != Settlement::CollateralizedCashPrice) {
-                if (auto s = cashSettlementTimes.find(t_from);
-                    s != cashSettlementTimes.end() && !QuantLib::close_enough(s->second, t_from)) {
-                    exerciseValue *= lgm.discountBond(t_from, s->second, state, discountCurve_);
-                }
-            }
             exerciseValue += rebateNpv;
             if (generateExerciseFeeNpv) {
                 auto exerciseNow = exerciseValue > optionNpv;
@@ -814,9 +799,6 @@ void NumericLgmMultiLegOptionEngine::calculate() const {
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
     settlementDates_ = arguments_.settlementDates;
-    settlementLag_ = arguments_.settlementLag;
-    settlementCalendar_ = arguments_.settlementCalendar;
-    settlementConvention_ = arguments_.settlementConvention;
     midCouponExercise_ = arguments_.midCouponExercise;
     noticePeriod_ = arguments_.noticePeriod;
     noticeCalendar_ = arguments_.noticeCalendar;
