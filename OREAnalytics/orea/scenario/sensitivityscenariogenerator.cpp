@@ -541,6 +541,8 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
 
         // If we have a direct par shift configured, delegate to specific method generateParYieldScenarios.
         if (auto csdpd = ext::dynamic_pointer_cast<CurveShiftDirectParData>(crvShiftData)) {
+            QL_REQUIRE(parMarket_, "The curve shift data for risk factor name " << rfName << " of type " << rfType
+                << " has direct par shifts and requires a par market but none is provided.");
             generateParYieldScenarios(*csdpd, rfType, rfName);
             continue;
         }
@@ -3190,9 +3192,12 @@ void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDir
         // Try to get the quote value from base scenario and more importantly check that the base scenario provides a 
         // value for the all of the risk factor keys i.e. haveValidBase switched to false if failure for any key.
         // We could check the retrieved value against ycNode.marketDatum->quote()->value() but not necessary.
+        // Important here to use baseScenario_ and not baseScenarioAbsolute_ because we don't want the returned value 
+        // "sanitized" i.e. for yield curves it assumes discount factors and floors at 0.0 which is not appropriate for
+        // par rates.
         double& value = baseQuoteValues.emplace_back(0.0);
         RiskFactorKey rfKey{ rfType, rfName, i };
-        isValidBase = isValidBase && tryGetBaseScenarioValue(baseScenarioAbsolute_, rfKey, value, continueOnError_);
+        isValidBase = isValidBase && tryGetBaseScenarioValue(baseScenario_, rfKey, value, continueOnError_);
     }
 
     if (!isValidBase) {
@@ -3232,7 +3237,7 @@ void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
     // There will be a scenario for every par rate quote name in quoteNames.
 
     const Date& asof = baseScenario_->asof();
-    bool isAbsolute = true;
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
     bool isPar = true;
     auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
     ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
@@ -3274,7 +3279,7 @@ void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
     // There will be a scenario for every group in the named groupings in `parShiftData`.
 
     const Date& asof = baseScenario_->asof();
-    bool isAbsolute = true;
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
     bool isPar = true;
     auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
     ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
@@ -3369,7 +3374,7 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
     auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
 
     // Whether we create an absolute or relative scenario below.
-    bool isAbsolute = true;
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
     bool isPar = true;
 
     // Lambda to generate all scenarios for one direction.

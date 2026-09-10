@@ -121,7 +121,7 @@ public:
     // Return a yield term structure handle for the given curve spec name `specName`.
     QuantLib::Handle<QuantLib::YieldTermStructure> yieldCurveBySpecName(const std::string& specName) const;
 
-    const QuantLib::ext::shared_ptr<const Loader>& loader() const { return loader_; }
+    QuantLib::ext::shared_ptr<const Loader> loader() const { return loader_; }
 
     // Return the map from curve spec name to set of MarketObjectKey instances.
     const std::map<std::string, std::set<MarketObjectKey>>& curveLookup() const { return curveLookup_; }

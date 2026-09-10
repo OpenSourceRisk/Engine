@@ -216,7 +216,7 @@ void SensitivityAnalysis::generateSensitivities() {
             scenarioGenerators[i] = QuantLib::ext::make_shared<SensitivityScenarioGenerator>(
                 sensitivityData_, simMarket_->baseScenario(), simMarketData_, simMarket_,
                 QuantLib::ext::make_shared<DeltaScenarioFactory>(simMarket_->baseScenario()), overrideTenors_,
-                sensiTemplateIds[i], continueOnError_, simMarket_->baseScenarioAbsolute());
+                sensiTemplateIds[i], continueOnError_, simMarket_->baseScenarioAbsolute(), parMarket);
         }
         scenarioGenerator_ = scenarioGenerators.front();
 
@@ -291,7 +291,7 @@ void SensitivityAnalysis::generateSensitivities() {
             scenarioGenerators[i] = QuantLib::ext::make_shared<SensitivityScenarioGenerator>(
                 sensitivityData_, simMarket_->baseScenario(), simMarketData_, simMarket_,
                 QuantLib::ext::make_shared<DeltaScenarioFactory>(simMarket_->baseScenario()), overrideTenors_,
-                sensiTemplateIds[i], continueOnError_, simMarket_->baseScenarioAbsolute());
+                sensiTemplateIds[i], continueOnError_, simMarket_->baseScenarioAbsolute(), parMarket);
         }
         scenarioGenerator_ = scenarioGenerators.front();
 

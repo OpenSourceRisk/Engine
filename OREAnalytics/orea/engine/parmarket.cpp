@@ -198,6 +198,17 @@ bool isYieldType(const RiskFactorKey::KeyType& rfKeyType) {
     }
 };
 
+// Internal helper class that can be passed in to the `YieldCurve` constructor.
+class ParMarketHelper : public MarketImpl {
+public:
+    ParMarketHelper() : MarketImpl(true) {}
+
+    void addYieldCurve(const YieldCurveType& type, const string& ycKey, Handle<YieldTermStructure> ytsh,
+        const string& configuration = Market::defaultConfiguration) const {
+        yieldCurves_.try_emplace({configuration, type, ycKey}, std::move(ytsh));
+    }
+};
+
 } // namespace
 
 ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
@@ -411,6 +422,14 @@ void ParMarket::buildYieldCurves() {
     for (const auto& [specName, _] : requiredYieldCurves_)
         alreadyBuilt.insert(specName);
 
+    // Create this helper to store the fallback discount curves to pass into the `YieldCurve` constructor.
+    auto helperMarket = ext::make_shared<ParMarketHelper>();
+    for (const auto& [ccy, ycSpecName] : fallbackDiscountSpecs_) {
+        if (auto it = requiredYieldCurves_.find(ycSpecName); it != requiredYieldCurves_.end()) {
+            helperMarket->addYieldCurve(YieldCurveType::Discount, ccy, it->second->handle(ycSpecName));
+        }
+    }
+
     // Get the ordered groups of yield curve spec names that need to be built.
     BuildOrder orderedYcSpecNameGroups = deriveBuildOrder(yieldCurveDependencies_, alreadyBuilt);
 
@@ -438,12 +457,22 @@ void ParMarket::buildYieldCurves() {
         // Create the yield curve.
         auto yieldCurve = ext::make_shared<YieldCurve>(asof, ycspecs, *curveConfigs_, *loader_, requiredYieldCurves_,
             emptyDefaultCurves, emptyInflationCurves, *fxTriangulation, nullptr, iborFallbackConfig,
-            preserveQuoteLinkage, buildCalibrationInfo);
+            preserveQuoteLinkage, buildCalibrationInfo, helperMarket.get());
 
-        for (const auto& ycSpecName : ycSpecNameGroup) {
+        for (Size i = 0; i < ycspecs.size(); ++i) {
+
+            const auto& ycSpecName = ycspecs[i]->name();
 
             // Update the `requiredYieldCurves_` map with the built `YieldCurve`.
             requiredYieldCurves_.try_emplace(ycSpecName, yieldCurve);
+
+            // If this spec is the fallback discount curve for its currency, add it to the helper market so that it can
+            // be used by subsequent yield curves that depend on it.
+            if (auto it = fallbackDiscountSpecs_.find(ycspecs[i]->ccy()); it != fallbackDiscountSpecs_.end()) {
+                if (it->second == ycSpecName) {
+                    helperMarket->addYieldCurve(YieldCurveType::Discount, it->first, yieldCurve->handle(ycSpecName));
+                }
+            }
 
             // Also, populate the yieldCurveData_ map.
             const auto& vYcNodeInfo = yieldCurve->nodeInfo(ycSpecName);
@@ -462,6 +491,8 @@ void ParMarket::buildYieldCurves() {
 
 void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
     const Handle<YieldTermStructure>& ytsh, const ext::shared_ptr<YieldCurveSpec>& ycSpec) {
+
+    DLOG("ParMarket: start processing yield curve: " << ycSpec->name());
 
     const string& curveId = curveConfig->curveID();
 
@@ -533,6 +564,8 @@ void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curve
                 << ") while processing curve configuration " << curveConfig->curveID());
         }
     }
+
+    DLOG("ParMarket: finished processing yield curve: " << ycSpec->name());
 }
 
 void ParMarket::processDeposits(const string& curveId, const ext::shared_ptr<YieldCurveSegment>& segment,
@@ -1179,7 +1212,7 @@ void ParMarket::processFxForwards(const ext::shared_ptr<YieldCurveConfig>& curve
     }
 
     // If we still have an ON quote.
-    if (auto onIt = shortFxCache.find(FXTenor::TN); onIt != shortFxCache.end()) {
+    if (auto onIt = shortFxCache.find(FXTenor::ON); onIt != shortFxCache.end()) {
 
         const Date& onStartDate = onDates->startDate;
         const Date& onEndDate = onDates->endDate;
