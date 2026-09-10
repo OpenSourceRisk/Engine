@@ -503,11 +503,23 @@ if(ORE_MULTITHREADING_CPU_AFFINITY)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${OREA_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+    set(OREA_PCH_HEADERS
+        $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifrecord.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crif.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmbucketmapper.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifconfiguration.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmconfiguration.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND OREA_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${OREA_LIB_NAME} PUBLIC ${OREA_PCH_HEADERS})
 endif()
 
 # Installation properties.

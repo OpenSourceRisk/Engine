@@ -43,10 +43,12 @@ public:
     FxBsData(std::string foreignCcy, std::string domesticCcy, CalibrationType calibrationType, bool calibrateSigma,
              ParamType sigmaType, const std::vector<Time>& sigmaTimes, const std::vector<Real>& sigmaValues,
              std::vector<std::string> optionExpiries = std::vector<std::string>(),
-             std::vector<std::string> optionStrikes = std::vector<std::string>())
-        : FxData(foreignCcy, domesticCcy, "CrossCcyLGM"), calibrationType_(calibrationType),
-          calibrateSigma_(calibrateSigma), sigmaType_(sigmaType), sigmaTimes_(sigmaTimes), sigmaValues_(sigmaValues),
-          optionExpiries_(optionExpiries), optionStrikes_(optionStrikes) {}
+             std::vector<std::string> optionStrikes = std::vector<std::string>(),
+             const std::size_t genericMcEngineSamples = 8192, const std::size_t genericMcEngineTimeStepsPerYear = 24)
+        : FxData(foreignCcy, domesticCcy, "CrossCcyLGM", genericMcEngineSamples, genericMcEngineTimeStepsPerYear),
+          calibrationType_(calibrationType), calibrateSigma_(calibrateSigma), sigmaType_(sigmaType),
+          sigmaTimes_(sigmaTimes), sigmaValues_(sigmaValues), optionExpiries_(optionExpiries),
+          optionStrikes_(optionStrikes) {}
 
     //! \name Setters/Getters
     //@{

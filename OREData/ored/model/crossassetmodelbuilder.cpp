@@ -805,7 +805,8 @@ void CrossAssetModelBuilder::buildModel() const {
                             ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
                     });
                     auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                        model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr, 1 << 13, 24, allExpiries);
+                        model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr,
+                        fx->genericMcEngineSamples(), fx->genericMcEngineTimeStepsPerYear(), allExpiries);
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         fxOptionBaskets_[i][k]->setPricingEngine(engine);
                     }
@@ -814,7 +815,8 @@ void CrossAssetModelBuilder::buildModel() const {
 
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                            model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr, 1 << 13, 24,
+                            model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr,
+                            fx->genericMcEngineSamples(), fx->genericMcEngineTimeStepsPerYear(),
                             std::set<Date>{ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
                                                ->option()
                                                ->exercise()
@@ -890,10 +892,13 @@ void CrossAssetModelBuilder::buildModel() const {
             }
 
         } else if (hestonBuilder) {
+            auto config = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(config_->fxConfigs()[i]);
             auto corr = getProjectedCrossAssetModelCorrelations(*model_, {{CrossAssetModel::AssetType::IR, 0},
                                                                           {CrossAssetModel::AssetType::IR, i + 1},
                                                                           {CrossAssetModel::AssetType::FX, i}});
-            hestonBuilder->setStochasticIrParameters(model_->irModel(0), model_->irModel(i + 1), corr);
+            hestonBuilder->setStochasticIrParameters(model_->irModel(0), model_->irModel(i + 1), corr,
+                                                     config->genericMcEngineSamples(),
+                                                     config->genericMcEngineTimeStepsPerYear());
             fxGenericHestonModel[i].linkTo(hestonBuilder->model()->genericHestonModels().front());
         }
     }

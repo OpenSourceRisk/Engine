@@ -21,6 +21,7 @@
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/currency.hpp>

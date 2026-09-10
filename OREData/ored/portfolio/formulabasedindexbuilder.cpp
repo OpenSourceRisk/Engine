@@ -22,6 +22,8 @@
 
 #include <ored/utilities/indexparser.hpp>
 
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/swapindex.hpp>
 #include <ql/time/calendars/jointcalendar.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 

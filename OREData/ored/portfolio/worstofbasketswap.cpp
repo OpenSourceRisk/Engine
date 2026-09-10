@@ -18,6 +18,7 @@
 
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/portfolio/worstofbasketswap.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/portfolio/schedule.hpp>

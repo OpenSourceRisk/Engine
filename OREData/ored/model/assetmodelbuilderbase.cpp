@@ -27,8 +27,8 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     const Handle<YieldTermStructure>& curve, const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
     const std::set<Date>& simulationDates, const std::set<Date>& addDates, const Size timeStepsPerYear,
     const Handle<YieldTermStructure>& baseCurve, const bool observeContinuum,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : AssetModelBuilderBase(std::vector<Handle<YieldTermStructure>>{curve},
                             std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>>{process},
                             simulationDates, addDates, timeStepsPerYear, baseCurve, observeContinuum) {}
@@ -38,8 +38,8 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     const std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>>& processes,
     const std::set<Date>& simulationDates, const std::set<Date>& addDates, const Size timeStepsPerYear,
     const Handle<YieldTermStructure>& baseCurve, const bool observeContinuum,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : curves_(curves), baseCurve_(baseCurve), processes_(processes), simulationDates_(simulationDates),
       addDates_(addDates), timeStepsPerYear_(timeStepsPerYear), observeContinuum_(observeContinuum),
       curveTimesBase_(curveTimes), volTimesStrikesBase_(volTimesStrikes) {
@@ -118,8 +118,8 @@ void AssetModelBuilderBase::performCalculations() const {
 
         // these are enhanced with additional points in getCalibratedProcesses() below
 
-        curveTimes_ = curveTimesBase_ ? curveTimesBase_(discretisationTimeGrid_) : std::set<Real>{};
-        volTimesStrikes_ = volTimesStrikesBase_ ? volTimesStrikesBase_(discretisationTimeGrid_)
+        curveTimes_ = curveTimesBase_ ? curveTimesBase_() : std::set<Real>{};
+        volTimesStrikes_ = volTimesStrikesBase_ ? volTimesStrikesBase_()
                                                 : std::vector<std::set<std::pair<Real, Real>>>(processes_.size());
 
         for (Size j = 1; j < discretisationTimeGrid_.size(); ++j) {
