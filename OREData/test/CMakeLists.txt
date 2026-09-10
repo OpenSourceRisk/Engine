@@ -91,6 +91,10 @@ if (ORE_ENABLE_PARALLEL_UNIT_TEST_RUNNER)
     endif()
 endif()
 
+if (QL_USE_PCH)
+    target_precompile_headers(ored-test-suite REUSE_FROM ${ORED_LIB_NAME})
+endif()
+
 # under windows our unit test code switches to .. since it assumes the test executable is run from /bin
 # we work around that by explicitly specifying the base_data_path to be the current directory
 add_test(NAME ored-test-suite WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR} COMMAND ored-test-suite -- --base_data_path=.)

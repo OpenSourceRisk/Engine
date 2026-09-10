@@ -17,6 +17,7 @@
  */
 #include <ored/utilities/indexparser.hpp>
 #include <ored/marketdata/adjustedinmemoryloader.hpp>
+#include <qle/indexes/equityindex.hpp>
 
 namespace ore {
 namespace data {

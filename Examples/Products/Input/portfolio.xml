@@ -2334,6 +2334,18 @@
                     </ScheduleData>
                 </LegData>
             </FundingData>
+			<AdditionalCashflowData>
+				<LegData>
+					<Payer>true</Payer>
+					<LegType>Cashflow</LegType>
+					<Currency>USD</Currency>
+					<CashflowData>
+						<Cashflow>
+							<Amount date="2024-01-02">748440</Amount>
+						</Cashflow>
+					</CashflowData>
+				</LegData>
+			</AdditionalCashflowData>
         </BondTRSData>
     </Trade>
 

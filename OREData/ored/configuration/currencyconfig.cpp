@@ -18,6 +18,7 @@
 
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/currency.hpp>

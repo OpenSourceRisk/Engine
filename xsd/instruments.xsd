@@ -480,6 +480,9 @@
       <xs:element type="calendar" name="Calendar"/>
       <xs:element type="momentType" name="MomentType" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:boolean" name="AddPastDividends" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:float" name="Cap" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:float" name="Floor" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 
@@ -2375,6 +2378,12 @@
       <xs:element type="legData" name="LegData" maxOccurs="1" minOccurs="1"/>
     </xs:all>
   </xs:complexType>
+  
+  <xs:complexType name="additionalCashflowData">
+    <xs:all>
+      <xs:element type="legData" name="LegData" maxOccurs="1" minOccurs="1"/>
+    </xs:all>
+  </xs:complexType>
 
   <xs:complexType name="fxTermsData">
     <xs:sequence>
@@ -2419,6 +2428,7 @@
       <xs:element type="bondData" name="BondData" maxOccurs="1" minOccurs="1"/>
       <xs:element type="totalReturnData" name="TotalReturnData" maxOccurs="1" minOccurs="1"/>
       <xs:element type="fundingData" name="FundingData" maxOccurs="1" minOccurs="1"/>
+      <xs:element type="additionalCashflowData" name="AdditionalCashflowData" maxOccurs="1" minOccurs="0"/>	  
     </xs:all>
   </xs:complexType>
 

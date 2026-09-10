@@ -55,6 +55,7 @@
 #include <ql/termstructures/yield/oisratehelper.hpp>
 #include <ql/termstructures/yield/ratehelpers.hpp>
 #include <ql/termstructures/yield/overnightindexfutureratehelper.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
 #include <qle/instruments/brlcdiswap.hpp>
 #include <qle/instruments/crossccybasismtmresetswap.hpp>
