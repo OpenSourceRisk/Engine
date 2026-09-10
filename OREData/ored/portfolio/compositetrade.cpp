@@ -345,11 +345,11 @@ std::vector<TradeCashflowReportData> CompositeTrade::cashflows(const std::string
     const std::string& configuration,
     const bool includePastCashflows,
     const CashflowWindow* window,
-    const bool includeOptionalData) const {
+    const CashflowDataMode mode) const {
     std::vector<TradeCashflowReportData> cashflows;
     for (const auto& t : trades_) {
 		auto tradeCashflows =
-            t->cashflows(baseCurrency, market, configuration, includePastCashflows, window, includeOptionalData);
+            t->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
 		cashflows.insert(cashflows.end(), tradeCashflows.begin(), tradeCashflows.end());
 	}
     return cashflows;

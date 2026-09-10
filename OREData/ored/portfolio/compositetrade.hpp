@@ -106,7 +106,7 @@ public:
                                                            const std::string& configuration,
                                                            const bool includePastCashflows,
                                                            const CashflowWindow* window = nullptr,
-                                                           const bool includeOptionalData = true) const override;
+                                                           const CashflowDataMode mode = CashflowDataMode::Report) const override;
     //@}
 
 private:

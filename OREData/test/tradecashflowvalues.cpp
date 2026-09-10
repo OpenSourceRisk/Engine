@@ -110,7 +110,7 @@ CashFlowResults cashflowResult(Real amount, const Date& payDate, const std::stri
 }
 
 std::vector<TradeCashflowReportData> coreCashflows(const Trade& trade, const CashflowWindow& window) {
-    return trade.cashflows("", nullptr, "", true, &window, false);
+    return trade.cashflows("", nullptr, "", true, &window, CashflowDataMode::Core);
 }
 
 } // namespace
@@ -160,9 +160,10 @@ BOOST_AUTO_TEST_CASE(testEnginePresenceControlsLegInclusionBeforeFiltering) {
     auto instrument = QuantLib::ext::make_shared<TestInstrument>(
         std::vector<CashFlowResults>{cashflowResult(5.0, end + 1, "EUR")});
     auto wrapper = QuantLib::ext::make_shared<VanillaInstrument>(instrument, 2.0);
+    auto neverIncludedFlow = QuantLib::ext::make_shared<CountingCashFlow>(30.0, start);
     std::vector<Leg> legs = {{QuantLib::ext::make_shared<SimpleCashFlow>(10.0, end)},
                              {QuantLib::ext::make_shared<SimpleCashFlow>(20.0, end)},
-                             {QuantLib::ext::make_shared<SimpleCashFlow>(30.0, end)}};
+                             {neverIncludedFlow}};
     TestTrade trade("EUR", wrapper, legs, {false, false, false}, {"EUR", "EUR", "EUR"},
                     {{1, Trade::LegCashflowInclusion::Always}, {2, Trade::LegCashflowInclusion::Never}});
 
@@ -170,6 +171,7 @@ BOOST_AUTO_TEST_CASE(testEnginePresenceControlsLegInclusionBeforeFiltering) {
 
     BOOST_REQUIRE_EQUAL(values.size(), 1);
     BOOST_CHECK_EQUAL(values.front().amount, 40.0);
+    BOOST_CHECK_EQUAL(neverIncludedFlow->amountCalls(), 0);
 }
 
 BOOST_AUTO_TEST_CASE(testEngineValuesPreserveMultipliersCurrenciesAndNulls) {

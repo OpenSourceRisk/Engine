@@ -48,6 +48,7 @@ class PremiumData;
 class Market;
 struct TradeCashflowReportData;
 struct CashflowWindow;
+enum class CashflowDataMode { Core, Report };
 
 
 //! Trade base class
@@ -229,7 +230,7 @@ public:
                                                            const std::string& configuration,
                                                            const bool includePastCashflows,
                                                            const CashflowWindow* window = nullptr,
-                                                           const bool includeOptionalData = true) const;
+                                                           const CashflowDataMode mode = CashflowDataMode::Report) const;
 
     /* set build status, this flag is maintained in buildTrade() and Trade::reset(), i.e. _not_ in Trade::build() */
     void setBuilt(const bool b = true) const { isBuilt_ = b; }

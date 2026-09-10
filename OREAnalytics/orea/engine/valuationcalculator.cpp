@@ -67,7 +67,8 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
             CashflowWindow window(d0, date);
             flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window, false),
+                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window,
+                                         CashflowDataMode::Core),
                         simMarket, Market::defaultConfiguration, baseCcyCode_) /
                     simMarket->numeraire();
         }
@@ -193,7 +194,8 @@ void NPVCalculatorFXT0::calculate(const QuantLib::ext::shared_ptr<Trade>& trade,
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
             CashflowWindow window(d0, date);
             flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window, false),
+                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window,
+                                         CashflowDataMode::Core),
                         t0Market_, Market::defaultConfiguration, baseCcyCode_) /
                     simMarket->numeraire();
         }

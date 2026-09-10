@@ -384,16 +384,20 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
                                                       const std::string& configuration,
                                                       const bool includePastCashflows,
                                                       const CashflowWindow* window,
-                                                      const bool includeOptionalData) const {
+                                                      const CashflowDataMode mode) const {
     std::vector<TradeCashflowReportData> result;
+    const bool includeOptionalData = mode == CashflowDataMode::Report;
 
     QL_REQUIRE(!includeOptionalData || market, "Trade::cashflows(): market is required for optional report data.");
 
     // Some path-dependent cashflows update state used by the pricing engine when amount() is evaluated.
     // The full report historically evaluated preceding cashflows before reading engine additional results.
     if (window && window->startDate < window->endDate) {
-        for (const auto& leg : legs()) {
-            for (const auto& cashflow : leg) {
+        for (Size i = 0; i < legs().size(); ++i) {
+            if (auto inclusion = legCashflowInclusion().find(i);
+                inclusion != legCashflowInclusion().end() && inclusion->second == LegCashflowInclusion::Never)
+                continue;
+            for (const auto& cashflow : legs()[i]) {
                 QL_REQUIRE(cashflow, "Trade::cashflows(): cashflow is null");
                 if (cashflow->date() <= window->startDate)
                     (void)cashflow->amount();

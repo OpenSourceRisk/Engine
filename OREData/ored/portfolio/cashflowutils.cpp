@@ -92,7 +92,9 @@ bool populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
                 continue;
 
             std::string ccy = cf.currency.empty() ? npvCurrency : cf.currency;
-            QL_REQUIRE(!ccy.empty(), "populateReportDataFromAdditionalResults(): could not resolve cashflow currency");
+            if (!includeOptionalData)
+                QL_REQUIRE(!ccy.empty(),
+                           "populateReportDataFromAdditionalResults(): could not resolve cashflow currency");
 
             result.emplace_back();
             result.back().cashflowNo = ++cashflowNumber[cf.legNumber];
