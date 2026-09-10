@@ -38,7 +38,8 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
       bondCurrency_(bondCurrency),
       applyFXIndexFixingDays_(applyFXIndexFixingDays),
       payLagPeriod_(payLagPeriod),
-      paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates) {
+    paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates),
+    bondCashflowPaymentDates_(bondCashflowPaymentDates) {
 
     QL_REQUIRE(bondIndex, "BondTRS: no bond index given");
 

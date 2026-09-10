@@ -78,7 +78,6 @@ public:
     const std::vector<Date>& valuationDates() const { return valuationDates_; }
     const std::vector<Date>& paymentDates() const { return paymentDates_; }
     const std::vector<Date>& bondCashflowPaymentDates() const { return bondCashflowPaymentDates_; }
-    Period paymentLag() const { return paymentLag_; }
     Period payLagPeriod() const { return payLagPeriod_; }
     //@}
 
@@ -99,7 +98,6 @@ private:
     std::vector<Date> valuationDates_;
     std::vector<Date> paymentDates_;
     std::vector<Date> bondCashflowPaymentDates_;
-    Period paymentLag_;
     Leg returnLeg_;
     std::optional<AdditionalCashFlowInput> additional_;
 };
