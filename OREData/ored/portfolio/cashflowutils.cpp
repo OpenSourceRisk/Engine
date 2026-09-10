@@ -62,16 +62,18 @@ CashflowWindow::CashflowWindow(const Date& startDate, const Date& endDate)
 
 bool CashflowWindow::contains(const Date& payDate) const { return startDate < payDate && payDate <= endDate; }
 
-void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData>& result,
+bool populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData>& result,
                                              std::map<Size, Size>& cashflowNumber,
                                              const std::map<std::string, QuantLib::ext::any>& addResults,
                                              const Real multiplier, const std::string& baseCurrency,
                                              const std::string& npvCurrency,
                                              QuantLib::ext::shared_ptr<ore::data::Market> market,
                                              const Handle<YieldTermStructure>& specificDiscountCurve,
-                                             const std::string& configuration, const bool includePastCashflows) {
+                                             const std::string& configuration, const bool includePastCashflows,
+                                             const CashflowWindow* window, const bool includeOptionalData) {
 
     Date asof = Settings::instance().evaluationDate();
+    bool haveEngineCashflows = false;
 
     // ensures all cashFlowResults from composite trades are being accounted for
     auto lower = addResults.lower_bound("cashFlowResults");
@@ -82,12 +84,25 @@ void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
         QL_REQUIRE(cashFlowResults->second.type() == typeid(std::vector<CashFlowResults>),
                    "internal error: cashflowResults type does not match CashFlowResults: '"
                        << cashFlowResults->second.type().name() << "'");
-        std::vector<CashFlowResults> cfResults =
-            QuantLib::ext::any_cast<std::vector<CashFlowResults>>(cashFlowResults->second);
+        const auto& cfResults = QuantLib::ext::any_cast<const std::vector<CashFlowResults>&>(cashFlowResults->second);
+        haveEngineCashflows = haveEngineCashflows || !cfResults.empty();
 
         for (auto const& cf : cfResults) {
+            if (window && !window->contains(cf.payDate))
+                continue;
 
-            Real effectiveAmount = Null<Real>();
+            std::string ccy = cf.currency.empty() ? npvCurrency : cf.currency;
+            QL_REQUIRE(!ccy.empty(), "populateReportDataFromAdditionalResults(): could not resolve cashflow currency");
+
+            result.emplace_back();
+            result.back().cashflowNo = ++cashflowNumber[cf.legNumber];
+            result.back().legNo = cf.legNumber;
+            result.back().payDate = cf.payDate;
+            result.back().amount = cf.amount == Null<Real>() ? Null<Real>() : cf.amount * multiplier;
+            result.back().currency = ccy;
+            if (!includeOptionalData)
+                continue;
+
             Real baseAmount = Null<Real>();
             Real discountFactor = Null<Real>();
             Real discountFactorBase = Null<Real>();
@@ -101,15 +116,6 @@ void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
             Real effectiveFloorVolatility = Null<Real>();
             Real effectiveCapVolatility = Null<Real>();
 
-            std::string ccy;
-            if (!cf.currency.empty()) {
-                ccy = cf.currency;
-            } else {
-                ccy = npvCurrency;
-            }
-
-            if (cf.amount != Null<Real>())
-                effectiveAmount = cf.amount * multiplier;
             if (cf.discountFactor != Null<Real>())
                 discountFactor = cf.discountFactor;
             else if (!ccy.empty() && cf.payDate != Null<Date>()) {
@@ -123,8 +129,8 @@ void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
             } 
             if (cf.presentValue != Null<Real>()) {
                 presentValue = cf.presentValue * multiplier;
-            } else if (effectiveAmount != Null<Real>() && discountFactor != Null<Real>()) {
-                presentValue = effectiveAmount * discountFactor;
+            } else if (result.back().amount != Null<Real>() && discountFactor != Null<Real>()) {
+                presentValue = result.back().amount * discountFactor;
             }
             if (cf.fxRateLocalBase != Null<Real>()) {
                 fxRateLocalBase = cf.fxRateLocalBase;
@@ -159,14 +165,8 @@ void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
             //     continue;
             // however, this changes a lot of results, so we output all cfs for the time being
 
-            result.emplace_back();
-            result.back().cashflowNo = ++cashflowNumber[cf.legNumber];
-            result.back().legNo = cf.legNumber;
-            result.back().payDate = cf.payDate;
             result.back().flowType = cf.type;
-            result.back().amount = effectiveAmount;
             result.back().baseAmount = baseAmount;
-            result.back().currency = ccy;
             result.back().coupon = cf.rate;
             result.back().accrual = cf.accrualPeriod;
             result.back().accrualStartDate = cf.accrualStartDate;
@@ -189,6 +189,7 @@ void populateReportDataFromAdditionalResults(std::vector<TradeCashflowReportData
             result.back().effectiveCapVolatility = effectiveCapVolatility;
         }
     }
+    return haveEngineCashflows;
 }
 
 TradeCashflowReportData getCashflowReportData(
@@ -566,7 +567,7 @@ Real getAggregateTradeFlows(const Date& d0, const Date& d1,
     return flow;
 }
 
-Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowValue>& cashflows,
+Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowReportData>& cashflows,
                             const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                             const std::string& configuration, const std::string& baseCurrency) {
     Real flow = 0.0;

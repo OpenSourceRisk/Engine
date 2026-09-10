@@ -55,20 +55,17 @@ struct CashflowWindow {
     QuantLib::Date endDate;
 };
 
-struct TradeCashflowValue {
+struct TradeCashflowData {
     QuantLib::Date payDate;
     QuantLib::Real amount;
     std::string currency;
 };
 
-struct TradeCashflowReportData {
+struct TradeCashflowReportData : TradeCashflowData {
     QuantLib::Size cashflowNo;
     QuantLib::Size legNo;
-    QuantLib::Date payDate;
     std::string flowType;
-    double amount;
     double baseAmount;
-    std::string currency;
     double coupon;
     double accrual;
     QuantLib::Date accrualStartDate;
@@ -117,13 +114,14 @@ std::vector<TradeCashflowReportData> getCashflowReportData(
     const std::vector<QuantLib::ext::shared_ptr<QuantLib::YieldTermStructure>>& discountCurvesBaseCcy = {});
 
 // Populate vector<TradeCashflowReportData> based on additional results map
-void populateReportDataFromAdditionalResults(
+bool populateReportDataFromAdditionalResults(
     std::vector<TradeCashflowReportData>& result, std::map<QuantLib::Size, QuantLib::Size>& cashflowNumber,
     const std::map<std::string, QuantLib::ext::any>& addResults, const QuantLib::Real multiplier,
     const std::string& baseCurrency, const std::string& npvCurrency,
     QuantLib::ext::shared_ptr<ore::data::Market> market,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& specificDiscountCurve, const std::string& configuration,
-    const bool includePastCashflows);
+    const bool includePastCashflows, const CashflowWindow* window = nullptr,
+    const bool includeOptionalData = true);
 
 // get the aggregated trade flows paid in [d0, d1], converted to baseCurrency using the given market and market configuration
 Real getAggregateTradeFlows(const Date& d0, const Date& d1,
@@ -132,7 +130,7 @@ Real getAggregateTradeFlows(const Date& d0, const Date& d1,
                             const std::string& configuration, const std::string& baseCurrency);
 
 // get the aggregated already-windowed trade flows, converted to baseCurrency
-Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowValue>& cashflows,
+Real getAggregateTradeFlows(const std::vector<ore::data::TradeCashflowReportData>& cashflows,
                             const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                             const std::string& configuration, const std::string& baseCurrency);
 

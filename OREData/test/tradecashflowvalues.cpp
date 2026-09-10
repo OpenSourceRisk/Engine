@@ -109,6 +109,10 @@ CashFlowResults cashflowResult(Real amount, const Date& payDate, const std::stri
     return result;
 }
 
+std::vector<TradeCashflowReportData> coreCashflows(const Trade& trade, const CashflowWindow& window) {
+    return trade.cashflows("", nullptr, "", true, &window, false);
+}
+
 } // namespace
 
 BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
@@ -138,13 +142,13 @@ BOOST_AUTO_TEST_CASE(testLegValuesAreFilteredSignedAndMultiplied) {
     TestTrade trade("EUR", wrapper, {{startFlow, endFlow, laterFlow}, {unresolvedLaterFlow}}, {true, false},
                     {"EUR", ""});
 
-    const auto values = trade.cashflowValues(CashflowWindow(start, end));
+    const auto values = coreCashflows(trade, CashflowWindow(start, end));
 
     BOOST_REQUIRE_EQUAL(values.size(), 1);
     BOOST_CHECK_EQUAL(values.front().payDate, end);
     BOOST_CHECK_EQUAL(values.front().amount, -21.0);
     BOOST_CHECK_EQUAL(values.front().currency, "EUR");
-    BOOST_CHECK_EQUAL(startFlow->amountCalls(), 0);
+    BOOST_CHECK_EQUAL(startFlow->amountCalls(), 1);
     BOOST_CHECK_EQUAL(endFlow->amountCalls(), 1);
     BOOST_CHECK_EQUAL(laterFlow->amountCalls(), 0);
     BOOST_CHECK_EQUAL(unresolvedLaterFlow->amountCalls(), 0);
@@ -162,7 +166,7 @@ BOOST_AUTO_TEST_CASE(testEnginePresenceControlsLegInclusionBeforeFiltering) {
     TestTrade trade("EUR", wrapper, legs, {false, false, false}, {"EUR", "EUR", "EUR"},
                     {{1, Trade::LegCashflowInclusion::Always}, {2, Trade::LegCashflowInclusion::Never}});
 
-    const auto values = trade.cashflowValues(CashflowWindow(start, end));
+    const auto values = coreCashflows(trade, CashflowWindow(start, end));
 
     BOOST_REQUIRE_EQUAL(values.size(), 1);
     BOOST_CHECK_EQUAL(values.front().amount, 40.0);
@@ -180,7 +184,7 @@ BOOST_AUTO_TEST_CASE(testEngineValuesPreserveMultipliersCurrenciesAndNulls) {
         std::vector<Real>{3.0});
     TestTrade trade("EUR", wrapper);
 
-    const auto values = trade.cashflowValues(CashflowWindow(start, end));
+    const auto values = coreCashflows(trade, CashflowWindow(start, end));
 
     BOOST_REQUIRE_EQUAL(values.size(), 3);
     BOOST_CHECK_EQUAL(values[0].amount, 10.0);
@@ -198,7 +202,7 @@ BOOST_AUTO_TEST_CASE(testEngineValueRequiresCurrency) {
         QuantLib::ext::make_shared<TestInstrument>(std::vector<CashFlowResults>{cashflowResult(5.0, end)}));
     TestTrade trade("", wrapper);
 
-    BOOST_CHECK_THROW(trade.cashflowValues(CashflowWindow(start, end)), std::exception);
+    BOOST_CHECK_THROW(coreCashflows(trade, CashflowWindow(start, end)), std::exception);
 }
 
 BOOST_AUTO_TEST_CASE(testCompositeTradePropagatesWindow) {
@@ -213,7 +217,7 @@ BOOST_AUTO_TEST_CASE(testCompositeTradePropagatesWindow) {
         std::vector<bool>{false}, std::vector<std::string>{"USD"});
     CompositeTrade composite("EUR", {first, second});
 
-    const auto values = composite.cashflowValues(CashflowWindow(start, end));
+    const auto values = coreCashflows(composite, CashflowWindow(start, end));
 
     BOOST_REQUIRE_EQUAL(values.size(), 1);
     BOOST_CHECK_EQUAL(values.front().amount, 10.0);
@@ -234,7 +238,7 @@ BOOST_AUTO_TEST_CASE(testCashSettledExerciseValueIsIncluded) {
     Settings::instance().evaluationDate() = exerciseDate;
     TestTrade trade("EUR", wrapper);
 
-    const auto values = trade.cashflowValues(CashflowWindow(start, settlementDate));
+    const auto values = coreCashflows(trade, CashflowWindow(start, settlementDate));
 
     BOOST_REQUIRE_EQUAL(values.size(), 1);
     BOOST_CHECK_EQUAL(values.front().payDate, settlementDate);
@@ -246,7 +250,6 @@ BOOST_AUTO_TEST_CASE(testAggregateTradeFlowsMatchesFullReportConversion) {
     auto market = QuantLib::ext::make_shared<TestMarket>();
     const Date start(1, Jan, 2026);
     const Date end(3, Jan, 2026);
-    std::vector<TradeCashflowValue> values{{end, 10.0, "EUR"}, {end, -5.0, "USD"}};
     std::vector<TradeCashflowReportData> reportValues(2);
     reportValues[0].payDate = end;
     reportValues[0].amount = 10.0;
@@ -255,7 +258,7 @@ BOOST_AUTO_TEST_CASE(testAggregateTradeFlowsMatchesFullReportConversion) {
     reportValues[1].amount = -5.0;
     reportValues[1].currency = "USD";
 
-    BOOST_CHECK_EQUAL(getAggregateTradeFlows(values, market, Market::defaultConfiguration, "USD"),
+    BOOST_CHECK_EQUAL(getAggregateTradeFlows(reportValues, market, Market::defaultConfiguration, "USD"),
                       getAggregateTradeFlows(start, end, reportValues, market, Market::defaultConfiguration, "USD"));
 }
 

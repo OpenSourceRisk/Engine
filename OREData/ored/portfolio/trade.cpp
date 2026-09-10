@@ -30,7 +30,6 @@
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/fxlinkedcashflow.hpp>
 #include <qle/cashflows/indexedcoupon.hpp>
-#include <qle/instruments/cashflowresults.hpp>
 #include <qle/instruments/payment.hpp>
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 
@@ -39,36 +38,6 @@ namespace data {
 
 using ore::data::XMLUtils;
 using namespace QuantExt;
-
-namespace {
-
-bool appendCashflowValuesFromAdditionalResults(std::vector<TradeCashflowValue>& result,
-                                               const std::map<std::string, QuantLib::ext::any>& addResults,
-                                               const Real multiplier, const std::string& npvCurrency,
-                                               const CashflowWindow& window) {
-    bool haveEngineCashflows = false;
-    auto lower = addResults.lower_bound("cashFlowResults");
-    auto upper = addResults.lower_bound("cashFlowResults_:");
-    for (auto cashFlowResults = lower; cashFlowResults != upper; ++cashFlowResults) {
-        QL_REQUIRE(cashFlowResults->second.type() == typeid(std::vector<CashFlowResults>),
-                   "internal error: cashflowResults type does not match CashFlowResults: '"
-                       << cashFlowResults->second.type().name() << "'");
-        const auto& values = QuantLib::ext::any_cast<const std::vector<CashFlowResults>&>(cashFlowResults->second);
-        haveEngineCashflows = haveEngineCashflows || !values.empty();
-        for (const auto& value : values) {
-            if (!window.contains(value.payDate))
-                continue;
-            const std::string currency = value.currency.empty() ? npvCurrency : value.currency;
-            QL_REQUIRE(!currency.empty(), "Trade::cashflowValues(): could not resolve cashflow currency");
-            result.push_back({value.payDate,
-                              value.amount == Null<Real>() ? Null<Real>() : value.amount * multiplier,
-                              currency});
-        }
-    }
-    return haveEngineCashflows;
-}
-
-} // namespace
 
 void Trade::fromXML(XMLNode* node) {
     XMLUtils::checkAnyNode(node, {"Trade", "SubTrade"});
@@ -413,17 +382,33 @@ void Trade::updateProductModelEngineAdditionalData() {
 std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCurrency,
                                                       const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                       const std::string& configuration,
-                                                      const bool includePastCashflows) const {
+                                                      const bool includePastCashflows,
+                                                      const CashflowWindow* window,
+                                                      const bool includeOptionalData) const {
     std::vector<TradeCashflowReportData> result;
 
-    QL_REQUIRE(market, "Trade::cashflows(): market is required.");
+    QL_REQUIRE(!includeOptionalData || market, "Trade::cashflows(): market is required for optional report data.");
+
+    // Some path-dependent cashflows update state used by the pricing engine when amount() is evaluated.
+    // The full report historically evaluated preceding cashflows before reading engine additional results.
+    if (window && window->startDate < window->endDate) {
+        for (const auto& leg : legs()) {
+            for (const auto& cashflow : leg) {
+                QL_REQUIRE(cashflow, "Trade::cashflows(): cashflow is null");
+                if (cashflow->date() <= window->startDate)
+                    (void)cashflow->amount();
+            }
+        }
+    }
 
     Date asof = Settings::instance().evaluationDate();
 
-    string specificDiscountStr = envelope().additionalField("discount_curve", false);
     Handle<YieldTermStructure> specificDiscountCurve;
-    if (!specificDiscountStr.empty())
-        specificDiscountCurve = indexOrYieldCurve(market, specificDiscountStr, configuration);
+    if (includeOptionalData) {
+        string specificDiscountStr = envelope().additionalField("discount_curve", false);
+        if (!specificDiscountStr.empty())
+            specificDiscountCurve = indexOrYieldCurve(market, specificDiscountStr, configuration);
+    }
 
     Real multiplier = instrument()->multiplier() * instrument()->multiplier2();
 
@@ -431,30 +416,33 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
 
     std::map<Size, Size> cashflowNumber;
 
-    populateReportDataFromAdditionalResults(result, cashflowNumber, instrument()->additionalResults(), multiplier,
-                                            baseCurrency, npvCurrency(), market, specificDiscountCurve, configuration,
-                                            includePastCashflows);
+    bool haveEngineCashflows = populateReportDataFromAdditionalResults(
+        result, cashflowNumber, instrument()->additionalResults(), multiplier, baseCurrency, npvCurrency(), market,
+        specificDiscountCurve, configuration, includePastCashflows, window, includeOptionalData);
 
     for (std::size_t i = 0; i < instrument()->additionalInstruments().size(); ++i) {
-        populateReportDataFromAdditionalResults(result, cashflowNumber,
-                                                instrument()->additionalInstruments()[i]->additionalResults(),
-                                                instrument()->additionalMultipliers()[i], baseCurrency, npvCurrency(),
-                                                market, specificDiscountCurve, configuration, includePastCashflows);
+        haveEngineCashflows =
+            populateReportDataFromAdditionalResults(
+                result, cashflowNumber, instrument()->additionalInstruments()[i]->additionalResults(),
+                instrument()->additionalMultipliers()[i], baseCurrency, npvCurrency(), market, specificDiscountCurve,
+                configuration, includePastCashflows, window, includeOptionalData) ||
+            haveEngineCashflows;
     }
 
     // determine offset for leg numbering to avoid conflicting leg numbers from add results and leg-based results
 
     Size legNoOffset = 0;
-    if (auto l = std::max_element(
-            result.begin(), result.end(),
-            [](const TradeCashflowReportData& d1, const TradeCashflowReportData& d2) { return d1.legNo < d2.legNo; });
-        l != result.end()) {
-        legNoOffset = l->legNo;
+    if (includeOptionalData) {
+        if (auto l = std::max_element(
+                result.begin(), result.end(),
+                [](const TradeCashflowReportData& d1, const TradeCashflowReportData& d2) { return d1.legNo < d2.legNo; });
+            l != result.end()) {
+            legNoOffset = l->legNo;
+        }
     }
 
     // add cashflows from trade legs, if no cashflows were added so far or if a leg is marked as mandatory for cashflows
 
-    bool haveEngineCashflows = !result.empty();
     for (size_t i = 0; i < legs().size(); i++) {
         Trade::LegCashflowInclusion cashflowInclusion = Trade::LegCashflowInclusion::IfNoEngineCashflows;
         if (auto incl = legCashflowInclusion().find(i); incl != legCashflowInclusion().end()) {
@@ -467,26 +455,33 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
 
         const QuantLib::Leg& leg = legs()[i];
         bool payer = legPayers()[i];
-
         string ccy = legCurrencies()[i];
-
-        Handle<YieldTermStructure> discountCurve = specificDiscountCurve;
-        if (discountCurve.empty()) 
-            discountCurve = market->discountCurve(ccy, configuration);
-            
-        Handle<YieldTermStructure> baseDiscountCurve = market->discountCurve(baseCurrency, configuration);
-
-        auto fxRateCcyBase = market->fxRate(npvCurrency_ + baseCurrency, configuration)->value();
-        auto fxRateLocalCcy = market->fxRate(ccy + npvCurrency_, configuration)->value();
-        auto fxRateLocalBase = fxRateCcyBase * fxRateLocalCcy;
+        Handle<YieldTermStructure> discountCurve, baseDiscountCurve;
+        Real fxRateLocalBase = Null<Real>();
+        if (includeOptionalData) {
+            QL_REQUIRE(!ccy.empty(), "Trade::cashflows(): could not resolve cashflow currency");
+            discountCurve =
+                specificDiscountCurve.empty() ? market->discountCurve(ccy, configuration) : specificDiscountCurve;
+            baseDiscountCurve = market->discountCurve(baseCurrency, configuration);
+            fxRateLocalBase = market->fxRate(npvCurrency_ + baseCurrency, configuration)->value() *
+                              market->fxRate(ccy + npvCurrency_, configuration)->value();
+        }
 
         for (size_t j = 0; j < leg.size(); j++) {
             QuantLib::ext::shared_ptr<QuantLib::CashFlow> ptrFlow = leg[j];
-            if (!ptrFlow->hasOccurred(asof) || includePastCashflows) {
+            QL_REQUIRE(ptrFlow, "Trade::cashflows(): cashflow is null");
+            if (window ? !window->contains(ptrFlow->date()) : (ptrFlow->hasOccurred(asof) && !includePastCashflows))
+                continue;
+
+            if (!includeOptionalData) {
+                QL_REQUIRE(!ccy.empty(), "Trade::cashflows(): could not resolve cashflow currency");
+                result.emplace_back();
+                result.back().payDate = ptrFlow->date();
+                result.back().amount = (payer ? -1.0 : 1.0) * ptrFlow->amount() * multiplier;
+                result.back().currency = ccy;
+            } else {
                 result.push_back(getCashflowReportData(
-                    ptrFlow, payer, multiplier, baseCurrency, ccy, asof,
-                    specificDiscountCurve.empty() ? *discountCurve : *specificDiscountCurve, 
-                    fxRateLocalBase,
+                    ptrFlow, payer, multiplier, baseCurrency, ccy, asof, *discountCurve, fxRateLocalBase,
                     [&market, &configuration](const std::string qualifier) {
                         return *market->swaptionVol(qualifier, configuration);
                     },
@@ -497,40 +492,6 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
                 result.back().cashflowNo = j + 1;
                 result.back().legNo = i + legNoOffset;
             }
-        }
-    }
-    return result;
-}
-
-std::vector<TradeCashflowValue> Trade::cashflowValues(const CashflowWindow& window) const {
-    std::vector<TradeCashflowValue> result;
-    const Real multiplier = instrument()->multiplier() * instrument()->multiplier2();
-
-    bool haveEngineCashflows = appendCashflowValuesFromAdditionalResults(
-        result, instrument()->additionalResults(), multiplier, npvCurrency(), window);
-    for (std::size_t i = 0; i < instrument()->additionalInstruments().size(); ++i) {
-        haveEngineCashflows =
-            appendCashflowValuesFromAdditionalResults(result,
-                                                      instrument()->additionalInstruments()[i]->additionalResults(),
-                                                      instrument()->additionalMultipliers()[i], npvCurrency(), window) ||
-            haveEngineCashflows;
-    }
-
-    for (Size i = 0; i < legs().size(); ++i) {
-        LegCashflowInclusion inclusion = LegCashflowInclusion::IfNoEngineCashflows;
-        if (auto configured = legCashflowInclusion().find(i); configured != legCashflowInclusion().end())
-            inclusion = configured->second;
-        if (inclusion == LegCashflowInclusion::Never ||
-            (inclusion == LegCashflowInclusion::IfNoEngineCashflows && haveEngineCashflows))
-            continue;
-
-        for (const auto& cashflow : legs()[i]) {
-            QL_REQUIRE(cashflow, "Trade::cashflowValues(): cashflow is null");
-            if (!window.contains(cashflow->date()))
-                continue;
-            QL_REQUIRE(!legCurrencies()[i].empty(), "Trade::cashflowValues(): could not resolve cashflow currency");
-            result.push_back({cashflow->date(), (legPayers()[i] ? -1.0 : 1.0) * cashflow->amount() * multiplier,
-                              legCurrencies()[i]});
         }
     }
     return result;

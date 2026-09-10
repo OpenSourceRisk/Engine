@@ -104,8 +104,9 @@ public:
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
                                                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                            const std::string& configuration,
-                                                           const bool includePastCashflows) const override;
-    std::vector<TradeCashflowValue> cashflowValues(const CashflowWindow& window) const override;
+                                                           const bool includePastCashflows,
+                                                           const CashflowWindow* window = nullptr,
+                                                           const bool includeOptionalData = true) const override;
     //@}
 
 private:
