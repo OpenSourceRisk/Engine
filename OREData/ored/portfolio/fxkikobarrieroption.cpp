@@ -25,6 +25,7 @@
 #include <ored/portfolio/fxdoublebarrieroption.hpp>
 #include <ored/portfolio/fxkikobarrieroption.hpp>
 #include <ored/portfolio/fxoption.hpp>
+#include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
@@ -203,9 +204,11 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
         QL_REQUIRE(fxIndex_ != "", "no fxIndex provided");
         QL_REQUIRE(calendar_ != "", "no calendar provided");
-        bool inverted = false;
         if (fxIndex->sourceCurrency() == soldCcy && fxIndex->targetCurrency() == boughtCcy) {
-            inverted = true;
+            DLOG("FxKikoBarrierOption build the inverse FX index, got index "
+                 << fxIndex_ << " but sold (domestic) currency is " << soldCcy.code()
+                 << " and bought (foreign) currency " << boughtCcy.code());
+            fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market, builder->configuration(MarketContext::pricing));
         } else {
             QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
                        "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
@@ -221,10 +224,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
                 ALOG("Got invalid FX fixing for index " << fxIndex_ << " on " << d
                                                         << "Skipping this date, assuming no trigger");
             } else {
-                if (inverted)
-                    fixing = 1.0 / fixing;
                 LOG("Checking FX fixing for index " << fxIndex_ << " on " << d << ", value " << fixing);
-
                 if (!knockedIn)
                     knockedIn = QuantExt::checkBarrier(fixing, knockInType, knockInLevel, strictBarrier);
                 if (!knockedOut)
@@ -345,8 +345,9 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     }
 
     if (start != Date()) {
+        string oreIndexName = IndexNameTranslator::instance().oreName(fxIndex->name());
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))
-            requiredFixings_.addFixingDate(d, fxIndex_, expiryDate);
+            requiredFixings_.addFixingDate(d, oreIndexName, expiryDate);
     }
 }
 
