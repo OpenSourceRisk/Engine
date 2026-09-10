@@ -95,7 +95,7 @@ void initBuilders(const bool registerOREAnalytics) {
         ORE_REGISTER_ANALYTIC_BUILDER("SMRC", {}, SmrcAnalytic, false);
         ORE_REGISTER_ANALYTIC_BUILDER("CRIF", {}, CrifAnalytic, false);
         ORE_REGISTER_ANALYTIC_BUILDER("SENSITIVITY_STRESS", {}, SensitivityStressAnalytic, false);
-        ORE_REGISTER_ANALYTIC_BUILDER("FRTB", {}, ore::analytics::FrtbAnalytic, false);
+        ORE_REGISTER_ANALYTIC_BUILDER("FRTB", {}, FrtbAnalytic, false);
     }
 }
 
