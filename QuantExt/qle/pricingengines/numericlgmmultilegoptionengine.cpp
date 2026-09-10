@@ -494,12 +494,6 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
 
     // we have a non-empty exercise
 
-    // If settlement dates are given, it must have the same size as exericise dates
-    QL_REQUIRE(settlementDates_.empty() || settlementDates_.size() == exercise_->dates().size(),
-               "NumericLgmMultiLegOptionEngineBase::calculate(): settlement dates ("
-                   << settlementDates_.size() << ") must be either empty or have the same length as exercise dates ("
-                   << exercise_->dates().size() << ").");
-
     auto rebatedExercise = QuantLib::ext::dynamic_pointer_cast<QuantExt::RebatedExercise>(exercise_);
 
     /* Build the cashflow info */
@@ -530,15 +524,10 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
     std::map<Real, Date> optionDates;
 
     if (exercise_->type() == Exercise::Bermudan || exercise_->type() == Exercise::European) {
-        for (Size i = 0; i < exercise_->dates().size(); ++i) {
-            const Date& d = exercise_->dates()[i];
+        for (auto const& d : exercise_->dates()) {
             if (d > refDate) {
-                Real t = ts->timeFromReference(d);
-                optionTimes.insert(t);
-                optionDates[t] = d;
-                if (settlementType_ == Settlement::Cash) {
-                    Date s = settlementDates_.empty() ? Null<Date>():settlementDates_[i];
-                }
+                optionTimes.insert(ts->timeFromReference(d));
+                optionDates[ts->timeFromReference(d)] = d;
             }
         }
     } else if (exercise_->type() == Exercise::American) {
@@ -551,8 +540,7 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             std::max<Size>(1, static_cast<Size>((t2 - t1) * static_cast<Real>(americanExerciseTimeStepsPerYear_)));
         optionTimes.insert(t1);
         for (Size i = 0; i <= steps; ++i) {
-            Real t = t1 + static_cast<Real>(i) * (t2 - t1) / static_cast<Real>(steps);
-            optionTimes.insert(t);
+            optionTimes.insert(t1 + static_cast<Real>(i) * (t2 - t1) / static_cast<Real>(steps));
         }
     } else {
         QL_FAIL("NumericLgmMultiLegOptionEngineBase::calculate(): internal error: exercise type "
@@ -798,7 +786,6 @@ void NumericLgmMultiLegOptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
-    settlementDates_ = arguments_.settlementDates;
     midCouponExercise_ = arguments_.midCouponExercise;
     noticePeriod_ = arguments_.noticePeriod;
     noticeCalendar_ = arguments_.noticeCalendar;
@@ -849,7 +836,6 @@ void NumericLgmSwaptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
-    settlementDates_.clear();
     midCouponExercise_ = false;
     noticePeriod_ = 0 * Days;
     noticeCalendar_ = NullCalendar();
@@ -896,7 +882,6 @@ void NumericLgmNonstandardSwaptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
-    settlementDates_.clear();
     midCouponExercise_ = false;
     noticePeriod_ = 0 * Days;
     noticeCalendar_ = NullCalendar();

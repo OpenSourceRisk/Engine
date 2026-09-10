@@ -33,7 +33,7 @@ MultiLegOption::MultiLegOption(const std::vector<Leg>& legs, const std::vector<b
                                const BusinessDayConvention noticeConvention)
     : legs_(legs), payer_(payer), currency_(currency), exercise_(exercise), settlementType_(settlementType),
       settlementMethod_(settlementMethod), settlementDates_(settlementDates), midCouponExercise_(midCouponExercise),
-      noticePeriod_(noticePeriod), noticeCalendar_(noticeCalendar), noticeConvention_(noticeConvention){
+      noticePeriod_(noticePeriod), noticeCalendar_(noticeCalendar), noticeConvention_(noticeConvention) {
 
     QL_REQUIRE(legs_.size() > 0, "MultiLegOption: No legs are given");
     QL_REQUIRE(payer_.size() == legs_.size(),
