@@ -408,7 +408,7 @@ FrtbCalculator::crossBucket(const std::map<BucketKey, FrtbCalculator::IntraBucke
                     total = std::pow(total, 2.0);
                 }
                 total = isCurvature ? std::max(total, 0.0) : total;
-                total = sqrt(total);
+                total = std::sqrt(total);
                 results[{scenario, riskClass, capitalReq, "ALL"}] = total;
             }
         }

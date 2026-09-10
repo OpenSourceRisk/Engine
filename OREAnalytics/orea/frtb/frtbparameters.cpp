@@ -72,7 +72,7 @@ const bm<FrtbParameters::CapitalRequirement> capitalRequirementMap =
 
 typedef std::pair<FrtbParameters::RiskClass, FrtbParameters::CapitalRequirement> RiskClassCapRequirmentPair;
 
-struct RiskTypeTag{};
+struct FrtbRiskTypeTag{};
 struct RiskClassCapitalRequirementPairTag{};
 struct RiskClassCapitalRequirementPairComp {
     bool operator()(const RiskClassCapRequirmentPair& lhs, const RiskClassCapRequirmentPair& rhs) const {
@@ -85,7 +85,7 @@ struct RiskClassCapitalRequirementPairComp {
 };
 
 typedef boost::bimap<
-    boost::bimaps::tagged<CrifRecord::RiskType, RiskTypeTag>,
+    boost::bimaps::tagged<CrifRecord::RiskType, FrtbRiskTypeTag>,
     boost::bimaps::set_of<boost::bimaps::tagged<RiskClassCapRequirmentPair, RiskClassCapitalRequirementPairTag>, RiskClassCapitalRequirementPairComp>
     > riskTypeToRiskClassCapReqMap;
 
@@ -132,16 +132,16 @@ ostream& operator<<(ostream& out, const FrtbParameters::CapitalRequirement capRe
     return out << capitalRequirementMap.left.at(capReq);
 }
 
-ostream& operator<<(std::ostream& os, const oreplus::analytics::FrtbParameters::CorrelationScenario scenario) {
-    if (scenario == oreplus::analytics::FrtbParameters::CorrelationScenario::Low) {
+ostream& operator<<(std::ostream& os, const ore::analytics::FrtbParameters::CorrelationScenario scenario) {
+    if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::Low) {
         return os << "Low";
-    } else if (scenario == oreplus::analytics::FrtbParameters::CorrelationScenario::Medium) {
+    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::Medium) {
         return os << "Medium";
-    } else if (scenario == oreplus::analytics::FrtbParameters::CorrelationScenario::High) {
+    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::High) {
         return os << "High";
-    } else if (scenario == oreplus::analytics::FrtbParameters::CorrelationScenario::Empty) {
+    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::Empty) {
         return os << "";
-    } else if (scenario == oreplus::analytics::FrtbParameters::CorrelationScenario::ALL) {
+    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::ALL) {
         return os << "MAX";
     } else {
         QL_FAIL("Do not recognise FrtbCorrelationScenario " << static_cast<int>(scenario));
@@ -150,8 +150,8 @@ ostream& operator<<(std::ostream& os, const oreplus::analytics::FrtbParameters::
 
 std::pair<FrtbParameters::RiskClass, FrtbParameters::CapitalRequirement>
 riskTypeToRiskClassAndCapitalReq(CrifRecord::RiskType rt) {
-    QL_REQUIRE(riskTypeToClassCapitalRequirement.by<RiskTypeTag>().count(rt) == 1, "No mapping found for " << rt);
-    return riskTypeToClassCapitalRequirement.by<RiskTypeTag>().at(rt);
+    QL_REQUIRE(riskTypeToClassCapitalRequirement.by<FrtbRiskTypeTag>().count(rt) == 1, "No mapping found for " << rt);
+    return riskTypeToClassCapitalRequirement.by<FrtbRiskTypeTag>().at(rt);
 }
 
 CrifRecord::RiskType riskTypeFromRiskClassAndCapitalRequirement(FrtbParameters::RiskClass rc,
@@ -539,7 +539,7 @@ double FrtbCorrelationParameters::computeRhoOptionMaturity(const CrifRecord& rec
     QuantLib::Real Tk, Tl;
     Tk = std::min(10.0, tenor1);
     Tl = std::min(10.0, tenor2);
-    rhoOptionMaturity = exp(-alpha * fabs(Tk - Tl) / min(Tk, Tl));
+    rhoOptionMaturity = std::exp(-alpha * std::fabs(Tk - Tl) / std::min(Tk, Tl));
     return rhoOptionMaturity;
 }
 
@@ -554,7 +554,7 @@ double FrtbCorrelationParameters::computeRhoUnderlyingExpiry(const CrifRecord& r
     } else {
         auto TkUnd = std::min(10.0, parseReal(record1.label2));
         auto TlUnd = std::min(10.0, parseReal(record2.label2));
-        rhoOptionUnderlying = exp(-alpha * fabs(TkUnd - TlUnd) / min(TkUnd, TlUnd));
+        rhoOptionUnderlying = std::exp(-alpha * std::fabs(TkUnd - TlUnd) / std::min(TkUnd, TlUnd));
     }
     return rhoOptionUnderlying;
 }
@@ -731,13 +731,13 @@ FrtbCorrelationParameters::applyScenarioToCorrelation(double rho,
     QL_FAIL("Frtb: Correlation Scenario not recognized.");
 }
 
-oreplus::analytics::FrtbParameters::CorrelationScenario parseFrtbCorrelationScenario(const std::string& s) {
-    static map<string, oreplus::analytics::FrtbParameters::CorrelationScenario> m = {
-        {"Empty", oreplus::analytics::FrtbParameters::CorrelationScenario::Empty},
-        {"High", oreplus::analytics::FrtbParameters::CorrelationScenario::High},
-        {"Low", oreplus::analytics::FrtbParameters::CorrelationScenario::Low},
-        {"Medium", oreplus::analytics::FrtbParameters::CorrelationScenario::Medium},
-        {"ALL", oreplus::analytics::FrtbParameters::CorrelationScenario::ALL}};
+ore::analytics::FrtbParameters::CorrelationScenario parseFrtbCorrelationScenario(const std::string& s) {
+    static map<string, ore::analytics::FrtbParameters::CorrelationScenario> m = {
+        {"Empty", ore::analytics::FrtbParameters::CorrelationScenario::Empty},
+        {"High", ore::analytics::FrtbParameters::CorrelationScenario::High},
+        {"Low", ore::analytics::FrtbParameters::CorrelationScenario::Low},
+        {"Medium", ore::analytics::FrtbParameters::CorrelationScenario::Medium},
+        {"ALL", ore::analytics::FrtbParameters::CorrelationScenario::ALL}};
 
     auto it = m.find(s);
     if (it != m.end()) {
@@ -747,12 +747,12 @@ oreplus::analytics::FrtbParameters::CorrelationScenario parseFrtbCorrelationScen
     }
 }
 
-oreplus::analytics::FrtbParameters::RiskClass parseFrtbRiskClass(const std::string& str) {
+ore::analytics::FrtbParameters::RiskClass parseFrtbRiskClass(const std::string& str) {
     QL_REQUIRE(riskClassMap.right.count(str) == 1, "No mapping found for " << str);
     return riskClassMap.right.at(str);
 }
 
-oreplus::analytics::FrtbParameters::CapitalRequirement parseFrtbCapitalRequirement(const std::string& str) {
+ore::analytics::FrtbParameters::CapitalRequirement parseFrtbCapitalRequirement(const std::string& str) {
     QL_REQUIRE(capitalRequirementMap.right.count(str) == 1, "No mapping found for " << str);
     return capitalRequirementMap.right.at(str);
 }
@@ -763,4 +763,4 @@ FrtbParameters::CapitalRequirement parseFrtbCapitalRequirements(const std::strin
 }
 
 } // namespace analytics
-} // namespace oreplus
+} // namespace ore
