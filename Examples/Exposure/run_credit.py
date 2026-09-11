@@ -10,16 +10,14 @@ print("+--------------------------------------------------+")
 print("| Exposure: Credit                                 |")
 print("+--------------------------------------------------+")
 
-# Legacy example 33
+oreex.run("Input/ore_creditoptions.xml")
 
 oreex.run("Input/ore_credit.xml")
-
-oreex.run("Input/ore_creditoptions.xml")
 
 # This is a bit hacky - get NPVs from the npv report and timeToExpiry from the additional results
 # because maturity in the NPV report is fixed at the underlying maturity
 
-npvreport = open("Output/credit/npv.csv")
+npvreport = open("Output/credit/options/npv.csv")
 npv = []
 npvCol = 4
 for line in npvreport.readlines():
@@ -27,7 +25,7 @@ for line in npvreport.readlines():
         npv.append(float(line.split(',')[npvCol]))
 #print (npv)
 
-results = open("Output/credit/additional_results.csv")
+results = open("Output/credit/options/additional_results.csv")
 time = []
 valueCol = 3
 for line in results.readlines():
