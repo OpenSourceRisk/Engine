@@ -23,6 +23,9 @@
 #pragma once
 
 #include <ql/patterns/singleton.hpp>
+#include <map>
+#include <string>
+#include <vector>
 
 #ifdef ORE_PYTHON_INTEGRATION
 

@@ -183,6 +183,7 @@ void HestonModelCalibration::buildHelpers() {
             volTimesStrikes_.push_back(std::make_pair(vts->timeFromReference(mat),strikePrice));
             curveTimes_.push_back(vts->timeFromReference(mat));
         }
+        // add atm point used for calculating the strikes (usually included above anyway)
         volTimesStrikes_.push_back(std::make_pair(vts->timeFromReference(mat), Null<Real>()));
     }
 }
@@ -395,8 +396,8 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
         std::for_each(helpers_.begin(), helpers_.end(), [&expiries](auto& h) {
             expiries.insert(ext::static_pointer_cast<HestonModelHelper>(h)->option()->exercise()->lastDate());
         });
-        pricingEngine =
-            ext::make_shared<GenericMcIrFxOptionEngine>(ir_r_, ir_q_, hmodel, ir_h_corr_, 1 << 13, 24, expiries);
+        pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+            ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, expiries);
     } else {
         // anaytical pricing
         pricingEngine = ext::make_shared<AnalyticHestonEngine>(model, 64);
@@ -468,14 +469,16 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
         Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
     ext::shared_ptr<PricingEngine> pricingEngine;
     if(ir_r_ != nullptr) {
+        std::cout << "heston mc mc pricing" << std::endl;
         // mc pricing, because we have stochastic (and generic) ir models
         std::set<Date> expiries;
         std::for_each(helpers_.begin(), helpers_.end(), [&expiries](auto& h) {
             expiries.insert(ext::static_pointer_cast<HestonModelHelper>(h)->option()->exercise()->lastDate());
         });
-        pricingEngine =
-            ext::make_shared<GenericMcIrFxOptionEngine>(ir_r_, ir_q_, hmodel, ir_h_corr_, 1 << 13, 24, expiries);
+        pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+            ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, expiries);
     } else {
+        std::cout << "hestom mc analytical pricing" << std::endl;
         // anaytical pricing
         pricingEngine = ext::make_shared<AnalyticHestonEngine>(model, 64);
     }
@@ -625,7 +628,7 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
                 if (calibrationMethod_ == "PiecewiseBootstrap") {
                     // engine can assume one maturity and fix model params until previous expiry
                     pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                        ir_r_, ir_q_, hmodel, ir_h_corr_, 1 << 13, 24,
+                        ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_,
                         std::set<Date>{ext::static_pointer_cast<HestonModelHelper>(helpers_[idx])
                                            ->option()
                                            ->exercise()
@@ -634,8 +637,9 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
                                : ext::static_pointer_cast<HestonModelHelper>(helpers_[moneyness_.size() * (i - 1) + k])
                                      ->maturity());
                 } else {
-                    pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(ir_r_, ir_q_, hmodel, ir_h_corr_,
-                                                                                1 << 13, 24, allExpiries);
+                    pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+                        ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_,
+                        allExpiries);
                 }
             } else {
                 // anaytical pricing

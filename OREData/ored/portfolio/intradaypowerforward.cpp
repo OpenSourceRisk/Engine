@@ -19,7 +19,9 @@
 #include <boost/make_shared.hpp>
 
 #include <ql/errors.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
 #include <qle/instruments/commodityforward.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/portfolio/builders/intradaypowerforward.hpp>

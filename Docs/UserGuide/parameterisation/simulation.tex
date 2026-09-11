@@ -244,6 +244,8 @@ Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configu
         <Expiries>1Y,2Y,3Y,4Y,5Y,10Y</Expiries>
         <Strikes/>
       </CalibrationOptions>
+      <GenericMcEngineSamples>8192</GenericMcEngineSamples>
+      <GenericMcEngineTimeStepsPerYear>24</GenericMcEngineTimeStepsPerYear>
     </CrossCcyLGM>
     <CrossCcyLGM foreignCcy="USD">
       <!-- ... -->
@@ -295,6 +297,8 @@ Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configu
         <CalibrationMethod>PiecewiseBootstrap</CalibrationMethod>
         <InitialValues>0.04,1.0,0.5,-0.5,0.04</InitialValues>
         <FixedValues>false,false,false,false,false</FixedValues>
+        <GenericMcEngineSamples>8192</GenericMcEngineSamples>
+        <GenericMcEngineTimeStepsPerYear>24</GenericMcEngineTimeStepsPerYear>
     </Heston>
     <!-- ... -->
   </ForeignExchangeModels>
@@ -318,6 +322,8 @@ model parametrisations.  Within each CrossCcyLGM section, the interpretation of 
 \item {\tt CalibrationOptions: } Choice of calibration instruments by expiry and strike, strikes can be empty (implying
 the default, ATMF options), or explicitly specified (in terms of FX rates as absolute strike values, in delta notation
 such as $\pm 25D$, $ATMF$ for at the money). There have to be at least one more calibration options configured than {\tt Sigma/TimeGrid} entries were given
+\item {\tt GenericMcEngineSamples: } If the MC engine is used to calibrate the fx component (because the ir model is not LGM1F), the number of samples to use. Optional, defaults to 8192.
+\item {\tt GenericMcEngineTimeStepsPerYear: } If the MC engine is used to calibrate the fx component, the number of time steps to use. Optional, defaults to 24.
 \end{itemize}
 
 The parameters for the local volatility specification have the following meaning:
@@ -343,6 +349,8 @@ The parameters for the Heston specification have the following meaning:
 \item {\tt FixedValues: } Comma-separated list of booleans to indicate which of the five parameters above shall be kept
   fixed in the ``ConstantBestFit'' calibration (see below), same order as the parmeters above, e.g. none fixed = ``N, N,
   N, N, N''
+\item {\tt GenericMcEngineSamples: } The number of samples to use in the MC engine used for calibration. Optional, defaults to 8192.
+\item {\tt GenericMcEngineTimeStepsPerYear: } The number of time steps to use in the MC engine used for calibration. Optional, defaults to 24.
 \end{itemize}
 
 \medskip
