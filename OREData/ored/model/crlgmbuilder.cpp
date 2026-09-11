@@ -240,20 +240,23 @@ void CrLgmBuilder::buildOptionBasket() const {
         if (refCalDate != referenceCalibrationDates.end() && *refCalDate <= lastRefCalDate)
             continue;
 
-        // only ATM supported currently, helper computes the fair spread as strike
         ore::data::Strike strike = ore::data::parseStrike(data_->optionStrikes()[j]);
-        QL_REQUIRE(strike.type == ore::data::Strike::Type::ATM || strike.type == ore::data::Strike::Type::ATMF,
-                   "CrLgmBuilder: only ATM cds option strikes supported, got '" << data_->optionStrikes()[j] << "'");
+        QL_REQUIRE(strike.type == ore::data::Strike::Type::ATM || strike.type == ore::data::Strike::Type::ATMF ||
+                       strike.type == ore::data::Strike::Type::Absolute,
+                   "CrLgmBuilder: expected ATM, ATMF or absolute cds option strike, got '"
+                       << data_->optionStrikes()[j] << "'");
 
         Real atmStrike = cdsVol_->atmStrike(expiryDate, term);
-        Real vol = cdsVol_->volatility(expiryDate, term, atmStrike, QuantExt::CreditVolCurve::Type::Spread);
+        Real calibrationStrike = strike.type == ore::data::Strike::Type::Absolute ? strike.value : atmStrike;
+        Real vol = cdsVol_->volatility(expiryDate, term, calibrationStrike, QuantExt::CreditVolCurve::Type::Spread);
 
         Date maturity = cdsMaturity(expiryDate, term, DateGeneration::CDS2015);
         Schedule schedule(expiryDate, maturity, 3 * Months, cal, Following, Unadjusted, DateGeneration::CDS2015, false);
 
         auto helper = QuantLib::ext::make_shared<QuantExt::CdsOptionHelper>(
             expiryDate, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(vol)), Protection::Buyer, schedule,
-            Following, Actual360(), defaultCurve_, recovery, discountCurve_, discountCurve_);
+            Following, Actual360(), defaultCurve_, recovery, discountCurve_, discountCurve_,
+            strike.type == ore::data::Strike::Type::Absolute ? calibrationStrike : Null<Rate>());
 
         optionActive_[j] = true;
         optionBasket_.push_back(helper);
