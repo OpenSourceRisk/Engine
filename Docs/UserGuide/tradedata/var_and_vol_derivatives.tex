@@ -29,7 +29,7 @@ Indexed Corridor Variance Swap & \lstinline!IndexedCorridorVarianceSwap! \\
 \hline
 Lagged Variance/Volatility Swap & \lstinline!LaggedVarianceSwap! \\
 \hline
-Conditional Variance/Volatility Swap &  \begin{tabular}{@{}l@{}} \lstinline!ConditionalVarianceSwap01!\\\lstinline!ConditionalVarianceSwap02!
+Conditional Variance/Volatility Swap &  \begin{tabular}{@{}l@{}} \lstinline!ConditionalVarianceSwap01!\\\lstinline!ConditionalVarianceSwap02!\\\lstinline!ConditionalVarianceSwap03!
                                         \end{tabular} \\
 \hline
 Pairwise Variance Swap & \lstinline!PairwiseVarianceSwap! \\
@@ -1399,6 +1399,139 @@ The meanings and allowable values for the \lstinline!ConditionalVarianceSwapData
   \lstinline!Floor! to zero. \\
   Allowable values: Any non-negative number.
   The full set of allowable values is given in Table \ref{tab:boolean_allowable}.
+  \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
+  Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
+  \item{}[currency] \lstinline!PayCcy!: The payment currency. For FX, where the underlying is provided
+      in the form \lstinline!FX-SOURCE-CCY1-CCY2! (see Table \ref{tab:fxindex_data}) this should
+      be \lstinline!CCY2!. If \lstinline!CCY1! or the currency of the underlying (for EQ and
+      COMM underlyings), this will result in a quanto payoff. Notice section ``Payment Currency'' in ore/Docs/ScriptedTrade. \\
+        Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+\end{itemize}
+
+\subsubsection{Conditional Variance Swap 03}
+
+\emph{ConditionalVarianceSwap03} (also referred to as an \emph{Index Up Variance Swap}) is an up-variance swap on
+overlapping lagged returns. Unlike the \emph{01} and \emph{02} variants, variance is accrued on the log-return over a
+fixed lag $k$ (\lstinline!LaggedInterval!) rather than a one-day return, and the accrual condition is a single
+up-barrier applied to the \emph{lagged} fixing, expressed as a fraction of the initial level. The notional is scaled from
+a vega notional using a spot volatility reference.
+
+The traditional trade representation is as follows, using an EQ underlying in this example:
+
+\begin{minted}[fontsize=\scriptsize]{xml}
+<Trade id="EQ_VarianceSwap_Conditional_03">
+  <TradeType>ScriptedTrade</TradeType>
+  <Envelope>
+    .....
+  </Envelope>
+  <ConditionalVarianceSwap03Data>
+    <LongShort type="longShort">Long</LongShort>
+    <VegaNotional type="number">50000</VegaNotional>
+    <Underlying type="index">EQ-RIC:.SPX</Underlying>
+    <LaggedInterval type="number">5</LaggedInterval>
+    <ValuationSchedule type="event">
+      <ScheduleData>
+        <Rules>
+          <StartDate>2021-01-29</StartDate>
+          <EndDate>2025-01-29</EndDate>
+          <Tenor>1D</Tenor>
+          <Convention>F</Convention>
+          <TermConvention>F</TermConvention>
+          <Calendar>US</Calendar>
+          <Rule>Forward</Rule>
+        </Rules>
+      </ScheduleData>
+    </ValuationSchedule>
+    <BarrierLevel type="number">1.0</BarrierLevel>
+    <UpVarStrike type="number">0.1</UpVarStrike>
+    <VolSpotPrice type="number">0.1</VolSpotPrice>
+    <SettlementDate type="event">2025-01-29</SettlementDate>
+    <PayCcy type="currency">USD</PayCcy>
+  </ConditionalVarianceSwap03Data>
+</Trade>
+\end{minted}
+
+The \emph{ConditionalVarianceSwap03} script referenced in the trade above is shown in listing
+\ref{lst:conditional_variance_swap_03}
+
+\begin{listing}[hbt]
+\begin{minted}[fontsize=\scriptsize]{Basic}
+NUMBER d, expectedN, nUp;
+NUMBER equityNotionalAmount, spot_t_k, spot_t, return, sum_ln;
+NUMBER upVar, upSideVarSwap, equityAmount;
+
+expectedN = SIZE(ValuationSchedule) - 1;
+equityNotionalAmount = VegaNotional / 0.02 / VolSpotPrice;
+
+FOR d IN (LaggedInterval + 1, SIZE(ValuationSchedule), 1) DO
+  spot_t_k = Underlying(ValuationSchedule[d - LaggedInterval]);
+  spot_t   = Underlying(ValuationSchedule[d]);
+  return   = spot_t / spot_t_k;
+  IF spot_t_k >= BarrierLevel * Underlying(ValuationSchedule[1]) THEN
+    nUp = nUp + 1;
+    sum_ln = sum_ln + pow(ln(return), 2);
+  END;
+END;
+
+upVar = 252 * sum_ln / (nUp - LaggedInterval + 1);
+upSideVarSwap = nUp * (upVar - pow(UpVarStrike, 2)) / expectedN;
+equityAmount = equityNotionalAmount * upSideVarSwap;
+
+Swap = PAY(LongShort * equityAmount, ValuationSchedule[SIZE(ValuationSchedule)],
+           SettlementDate, PayCcy);
+\end{minted}
+\caption{Payoff script for a ConditionalVarianceSwap03.}
+\label{lst:conditional_variance_swap_03}
+\end{listing}
+
+Let $t_0, t_1, \ldots, t_N$ be the observation dates (with $t_0$ the observation start date), $S(t)$ the fixing on
+date $t$, $S_0 = S(t_0)$ the initial level, $k$ the lag (\lstinline!LaggedInterval!), $B$ the barrier
+(\lstinline!BarrierLevel!) and $K$ the up-variance strike (\lstinline!UpVarStrike!). The number of accrued days, the
+annualised up-variance and the up-side variance swap rate are given by
+
+\begin{align*}
+  N_{Up} &= \sum_{t=k}^{N} \mathbb{1}\!\left\{ S(t-k) \ge B \cdot S_0 \right\}, \\
+  \text{UpVar} &= \frac{252}{N_{Up} - (k-1)} \sum_{t=k}^{N}
+                  \mathbb{1}\!\left\{ S(t-k) \ge B \cdot S_0 \right\}
+                  \left( \ln \frac{S(t)}{S(t-k)} \right)^{2}, \\
+  \text{UpSideVarSwap} &= \frac{N_{Up}}{\text{ExpectedN}} \left( \text{UpVar} - K^{2} \right),
+\end{align*}
+
+where \text{ExpectedN} is the (expected) number of observation dates $N$. The final equity amount is
+
+\begin{equation*}
+  \text{Equity Amount} = \frac{\text{\lstinline!VegaNotional!}}{0.02 \cdot \text{\lstinline!VolSpotPrice!}} \cdot \text{UpSideVarSwap},
+\end{equation*}
+
+paid on the \lstinline!SettlementDate!, with the sign determined by the \lstinline!LongShort! flag.
+
+The meanings and allowable values for the \lstinline!ConditionalVarianceSwap03Data! node below.
+
+\begin{itemize}
+  \item{}[longShort] \lstinline!LongShort!: Own party position in the swap. \emph{Long} corresponds to paying out on the
+  fixed/strike up-variance and receiving on the realised up-variance. In other words, a long position has positive
+  value if the realised up-variance exceeds the up-variance strike squared. \\
+  Allowable values: \emph{Long, Short}.
+  \item{}[number] \lstinline!VegaNotional!: The vega notional amount. The equity (variance) notional is derived as
+  $\text{\lstinline!VegaNotional!} / (0.02 \cdot \text{\lstinline!VolSpotPrice!})$. \\
+  Allowable values: Any non-negative number.
+  \item{}[index] \lstinline!Underlying!: Underlying index. \\
+  Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
+  \item{}[number] \lstinline!LaggedInterval!: The lag $k$ (in observation dates) of the overlapping return over which
+  variance is accrued. For a classic one-day return, set this to \emph{1}. \\
+  Allowable values: Any positive integer.
+  \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the (daily) observation period. The first date is the
+  observation start date $t_0$ used for the initial level $S_0$. \\
+  Allowable values: See Section \ref{ss:schedule_data}.
+  \item{}[number] \lstinline!BarrierLevel!: The up-barrier $B$, expressed as a fraction of the initial level $S_0$. Variance
+  is accrued on an observation date only when the lagged fixing $S(t-k) \ge B \cdot S_0$. \\
+  Allowable values: Any non-negative real number.
+  \item{}[number] \lstinline!UpVarStrike!: The up-variance strike $K$, quoted in absolute (volatility) terms; it enters the
+  payoff as $K^2$. \\
+  Allowable values: Any non-negative number, as a percentage expressed in decimal form.
+  \item{}[number] \lstinline!VolSpotPrice!: The spot volatility reference used to convert the vega notional into the equity
+  (variance) notional. \\
+  Allowable values: Any positive number, as a percentage expressed in decimal form.
   \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
   Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
   \item{}[currency] \lstinline!PayCcy!: The payment currency. For FX, where the underlying is provided
