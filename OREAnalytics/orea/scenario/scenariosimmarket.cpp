@@ -1502,7 +1502,7 @@ void ScenarioSimMarket::createYieldCurve(RiskFactorKey::KeyType rfKeyType, const
     // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
     if (bc.parMarket) {
         if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
-            ych = createParYts(name, rfKeyType, simulate, simDataWritten, data->get());
+            ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
         }
     }
 
@@ -1545,7 +1545,7 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
     // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
     if (bc.parMarket) {
         if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
-            ych = createParYts(name, rfKeyType, simulate, simDataWritten, data->get());
+            ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
         }
     }
 
@@ -3589,7 +3589,23 @@ Handle<YieldTermStructure> ScenarioSimMarket::createYts(const string& name, Risk
 }
 
 Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, RiskFactorKey::KeyType rfKeyType,
-    bool simulate, bool& simDataWritten, const ParMarket::YieldCurveData& ycd) {
+    bool simulate, bool& simDataWritten, const ParMarket::YieldCurveDataResult& ycdResult) {
+
+    const auto& ycd = ycdResult.data.get();
+
+    // If this is a linked yield curve, we don't write any quotes for it. The quotes that will be bumped will be 
+    // written for the top-level parent curve from ParMarket. We return the yield curve handle and it will be added to
+    // the yieldCurves_ container or linked to an IR index and added to iborIndices_ at the call site so that SSM can 
+    // still be queried for the yield curve or index.
+    //
+    // As a concrete example. The parent curve could DiscountCurve, USD and the linked curve could be 
+    // IndexCurve, USD-SOFR. The yield curve handles for both have a handle to the same USD-SOFR yield term structure.
+    // A handle will be added to `yieldCurves_` for YieldCurveType=Discount, Key=USD. An Ibor index will be linked to 
+    // the handle and added to `iborIndices_` with name USD-SOFR. Quotes will only be added in SSM under 
+    // RiskFactorKey's { DiscountCurve, USD, <RiskFactorIndex> }. Bumping these quotes will impact both the USD 
+    // discount curve and the USD-SOFR forwarding term structure.
+    if (ycdResult.linked)
+        return ycd.ytsh;
 
     // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
     map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;

@@ -209,17 +209,117 @@ public:
     }
 };
 
+// Build a modified loader with the same quotes as `loader` except that for each market datum in `marketDatums`, 
+// replace it with its clone.
+ext::shared_ptr<InMemoryLoader> buildModifiedLoader(const Date& asof, const InMemoryLoader& loader,
+    const set<ext::shared_ptr<MarketDatum>, SharedPtrMarketDatumComparator>& marketDatumsToClone) {
+
+    auto modifiedLoader = ext::make_shared<InMemoryLoader>();
+
+    for (const auto& md : loader.loadQuotes(asof)) {
+        if (marketDatumsToClone.contains(md)) {
+            modifiedLoader->add(md->clone());
+        } else {
+            modifiedLoader->add(md);
+        }
+    }
+
+    return modifiedLoader;
+}
+
 } // namespace
 
 ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
-    const set<CurveSetupKey>& curveSetupKeys)
+    const set<CurveSetupKey>& curveSetupKeys, const map<CurveKey, set<CurveKey>>& curveKeyToLinkedCurveKeys)
     : baseMarket_(std::move(baseMarket)), curveConfigs_(std::move(curveConfigs)),
       loader_(ext::make_shared<InMemoryLoader>()) {
 
+    // Check that for all keys in `curveKeyToLinkedCurveKeys`, there is a corresponding key in `curveSetupKeys`.
+    set<CurveKey> curveKeys;
+    for (const auto& curveSetupKey : curveSetupKeys)
+        curveKeys.insert(CurveKey{ curveSetupKey.type, curveSetupKey.name });
+
+    for (const auto& [curveKey, linkedCurveKeys] : curveKeyToLinkedCurveKeys) {
+        QL_REQUIRE(curveKeys.contains(curveKey), "The curve key " << curveKey << " is not present in the curve set "
+            "up keys but it is a parent key for a number of linked keys " << to_string(linkedCurveKeys));
+    }
+
+    init(curveSetupKeys, curveKeyToLinkedCurveKeys);
+}
+
+ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
+    const SensitivityScenarioData& sensiConfig)
+    : baseMarket_(std::move(baseMarket)), curveConfigs_(std::move(curveConfigs)),
+      loader_(ext::make_shared<InMemoryLoader>()) {
+
+    QL_REQUIRE(sensiConfig.directPar(), "ParMarket: the sensitivity configuration needs at least one par curve.");
+
+    using RFKT = RiskFactorKey::KeyType;
+    using CSDPData = SensitivityScenarioData::CurveShiftDirectParData;
+
+    // Result to be populated.
+    set<CurveSetupKey> curveSetupKeys;
+    map<CurveKey, set<CurveKey>> curveKeyToLinkedCurveKeys;
+
+    // Lambda to populate `curveSetupKeys` for different risk factor key types.
+    auto addDirectParCurveSetupKeys = [&curveSetupKeys, &curveKeyToLinkedCurveKeys](
+        const auto& curveShiftData, RFKT type) {
+
+        for (const auto& [name, csd] : curveShiftData) {
+            if (auto parCsd = ext::dynamic_pointer_cast<CSDPData>(csd)) {
+                QL_REQUIRE(!parCsd->curveId.empty(), "ParMarket: direct par data configured for (" << type << ", "
+                    << name << ") but the curve ID is empty.");
+                curveSetupKeys.insert(CurveSetupKey{ type, name, parCsd->curveId });
+
+                if (parCsd->linkedCurves.empty())
+                    continue;
+
+                CurveKey curveKey{ type, name };
+                for (const auto& [linkedCurveTypeStr, linkedCurveId] : parCsd->linkedCurves) {
+                    RFKT linkedCurveType = parseRiskFactorKeyType(linkedCurveTypeStr);
+                    curveKeyToLinkedCurveKeys[curveKey].insert(CurveKey{linkedCurveType, linkedCurveId});
+                }
+
+            }
+        }
+    };
+
+    // Populate `curveSetupKeys` where any of the yield shift data has a direct par configured.
+    addDirectParCurveSetupKeys(sensiConfig.discountCurveShiftData(), RFKT::DiscountCurve);
+    addDirectParCurveSetupKeys(sensiConfig.indexCurveShiftData(), RFKT::IndexCurve);
+    addDirectParCurveSetupKeys(sensiConfig.yieldCurveShiftData(), RFKT::YieldCurve);
+    addDirectParCurveSetupKeys(sensiConfig.dividendYieldShiftData(), RFKT::DividendYield);
+
+    init(curveSetupKeys, curveKeyToLinkedCurveKeys);
+}
+
+void ParMarket::init(const set<CurveSetupKey>& curveSetupKeys,
+    const map<CurveKey, set<CurveKey>>& curveKeyToLinkedCurveKeys) {
+
     QL_REQUIRE(!curveSetupKeys.empty(), "ParMarket: curve setup keys should not be empty.");
 
-    for (const auto& curveSetupKey : curveSetupKeys)
-        requestedKeys_.insert(CurveKey{ curveSetupKey.type, curveSetupKey.name });
+    // Populate all linked curve keys. Check that a linked key does not point at multiple parents or itself.
+    for (const auto& [parentKey, linkedKeys] : curveKeyToLinkedCurveKeys) {
+        for (const auto& linkedKey : linkedKeys) {
+            QL_REQUIRE(linkedKey != parentKey, "ParMarket: the linked key " << linkedKey << " is pointing at itself.");
+            auto [it, inserted] = linkedCurveToParentCurve_.emplace(linkedKey, parentKey);
+            QL_REQUIRE(inserted, "ParMarket: the linked key " << linkedKey << " with parent key " << parentKey
+                << "already has another parent key. The configuration should be checked.");
+        }
+    }
+
+    // Populate the set of requested keys.
+    for (const auto& curveSetupKey : curveSetupKeys) {
+        auto [it, inserted] = requestedKeys_.insert(CurveKey{ curveSetupKey.type, curveSetupKey.name });
+        QL_REQUIRE(inserted, "ParMarket: the curve set-up key " << curveSetupKey << " is duplicated with a different "
+            "'curveId'. The configuration should be checked.");
+    }
+
+    // Check that none of the linked curve keys appear in the top level requested keys.
+    for (const auto& [linkedCurveKey, _] : linkedCurveToParentCurve_) {
+        QL_REQUIRE(!requestedKeys_.contains(linkedCurveKey), "ParMarket: the linked curve key " << linkedCurveKey
+            << " is also in the top level request keys. The configuration should be checked.");
+    }
 
     // Populate map from currency code to fallback discount curve spec name for that currency.
     populateFallbackDiscountSpecs();
@@ -231,73 +331,36 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
     buildYieldCurves();
 }
 
-ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
-    const SensitivityScenarioData& sensiConfig)
-    : ParMarket(std::move(baseMarket), std::move(curveConfigs), makeCurveSetupKeys(sensiConfig)) {}
-
-set<ParMarket::CurveSetupKey> ParMarket::makeCurveSetupKeys(const SensitivityScenarioData& sensiConfig) {
-
-    QL_REQUIRE(sensiConfig.directPar(), "ParMarket: the sensitivity configuration needs at least one par curve.");
-
-    using RFKT = RiskFactorKey::KeyType;
-    using CSDPData = SensitivityScenarioData::CurveShiftDirectParData;
-
-    // Result to be populated.
-    set<CurveSetupKey> curveSetupKeys;
-
-    // Lambda to populate `curveSetupKeys` for different risk factor key types.
-    auto addDirectParCurveSetupKeys = [&curveSetupKeys](const auto& curveShiftData, RFKT type) {
-        for (const auto& [name, csd] : curveShiftData) {
-            if (auto parCsd = ext::dynamic_pointer_cast<CSDPData>(csd)) {
-                QL_REQUIRE(!parCsd->curveId.empty(), "ParMarket: direct par data configured for (" << type << ", "
-                    << name << ") but the curve ID is empty.");
-                curveSetupKeys.insert(CurveSetupKey{ type, name, parCsd->curveId });
-            }
-        }
-    };
-
-    // Populate `curveSetupKeys` where any of the yield shift data has a direct par configured.
-    addDirectParCurveSetupKeys(sensiConfig.discountCurveShiftData(), RFKT::DiscountCurve);
-    addDirectParCurveSetupKeys(sensiConfig.indexCurveShiftData(), RFKT::IndexCurve);
-    addDirectParCurveSetupKeys(sensiConfig.yieldCurveShiftData(), RFKT::YieldCurve);
-    addDirectParCurveSetupKeys(sensiConfig.dividendYieldShiftData(), RFKT::DividendYield);
-
-    return curveSetupKeys;
-}
-
-ext::optional<std::reference_wrapper<const ParMarket::YieldCurveData>> ParMarket::yieldCurveData(
-    RiskFactorKey::KeyType type, const string& name) const {
+ext::optional<ParMarket::YieldCurveDataResult> ParMarket::yieldCurveData(RiskFactorKey::KeyType type,
+    const string& name) const {
 
     // If the risk factor key is not of yield type, log a warning and return nothing.
     if (!isYieldType(type)) {
         WLOG("ParMarket: yield curve data requested for risk factor type " << type << " and name " << name
-            << " but they risk factor type does not map to a yield curve type.");
-        return {};
+            << " but the risk factor type does not map to a yield curve type.");
+        return ext::nullopt;
     }
 
-    CurveKey lookupKey{type, name};
+    CurveKey dataKey{ type, name };
 
-    // If it wasn't asked for during construction, we don't have it.
-    if (!requestedKeys_.contains(lookupKey))
-        return {};
-
-    // We should have a curve spec name stored against the lookup key.
-    auto itSpecName = curveKeyToSpecName_.find(lookupKey);
-    if (itSpecName == curveKeyToSpecName_.end()) {
-        WLOG("ParMarket: risk factor type " << type << " and name " << name << " was requested during construction "
-            "but they are not mapped to a curve spec.");
-        return {};
+    // Update `dataKey` to the parent key if it is a linked key.
+    bool linked = false;
+    if (auto it = linkedCurveToParentCurve_.find(dataKey); it != linkedCurveToParentCurve_.end()) {
+        dataKey = it->second;
+        linked = true;
     }
 
-    // Get the yield curve data via the curve spec name assuming it exists.
-    auto itYcData = yieldCurveData_.find(itSpecName->second);
-    if (itYcData == yieldCurveData_.end()) {
-        WLOG("ParMarket: risk factor type " << type << " and name " << name << " was requested during construction "
-            "and map to curve spec " << itSpecName->second << " but there is no yield curve data.");
-        return {};
+    // After the update, if `dataKey` is not in the top-level keys, we don't have it.
+    if (!requestedKeys_.contains(dataKey))
+        return ext::nullopt;
+
+    // Return the yield curve data if it is found via the top-level key dataKey.
+    if (auto it = yieldCurveData_.find(dataKey); it != yieldCurveData_.end()) {
+        return YieldCurveDataResult{ std::cref(it->second), dataKey, linked };
     }
 
-    return std::cref(itYcData->second);
+    WLOG("ParMarket: curve key " << dataKey << " was requested during construction but there is no yield curve data.");
+    return ext::nullopt;
 }
 
 void ParMarket::populateFallbackDiscountSpecs() {
@@ -402,8 +465,9 @@ void ParMarket::generateYieldCurveData(const CurveSetupKey& curveSetupKey) {
     // Process the yield curve to generate par rates and add them to the loader_.
     processYieldCurve(curveConfig, baseYtsh, ycSpec);
 
-    // Add the mapping from curve key to yield curve spec name.
-    curveKeyToSpecName_.try_emplace(CurveKey{ curveSetupKey.type, curveSetupKey.name }, ycSpec->name());
+    // Update the mapping from curve spec name to curve keys.
+    CurveKey curveKey{ curveSetupKey.type, curveSetupKey.name };
+    specNameToCurveKeys_[ycSpec->name()].insert(curveKey);
 }
 
 void ParMarket::buildYieldCurves() {
@@ -463,6 +527,36 @@ void ParMarket::buildYieldCurves() {
 
             const auto& ycSpecName = ycspecs[i]->name();
 
+            // Is this yield curve spec name associated with more than one top-level curve keys. If so, we need to 
+            // build a new yield term structure linked to new quotes for each.
+            const auto& curveKeys = specNameToCurveKeys_.at(ycSpecName);
+            QL_REQUIRE(!curveKeys.empty(), "ParMarket: no curve keys found for yield curve spec name " << ycSpecName);
+
+            // Standard case is that there is one curve key for the yield curve spec.
+            // However, need to cover the case where there are multiple.
+
+            // Use the first curve key as the primary one and populate yieldCurveData_.
+            auto it = curveKeys.begin();
+            populateYieldCurveData(yieldCurve, ycSpecName, *it);
+
+            // Create set of market datums that we need to clone in a modified loader (only if more than one key).
+            set<ext::shared_ptr<MarketDatum>, SharedPtrMarketDatumComparator> marketDatumsToClone;
+            if (curveKeys.size() > 1) {
+                const auto& ycData = yieldCurveData_.at(*it);
+                for (const auto& nodeInfo : ycData.nodeInfo) {
+                    marketDatumsToClone.insert(nodeInfo.marketDatum);
+                }
+            }
+
+            // Create a separate yield curve for the remaining curve keys (again, only if more than one key).
+            for (++it; it != curveKeys.end(); ++it) {
+                auto modifiedLoader = buildModifiedLoader(asof, *loader_, marketDatumsToClone);
+                auto modifiedYieldCurve = ext::make_shared<YieldCurve>(asof, ycspecs, *curveConfigs_, *modifiedLoader,
+                    requiredYieldCurves_, emptyDefaultCurves, emptyInflationCurves, *fxTriangulation, nullptr,
+                    iborFallbackConfig, preserveQuoteLinkage, buildCalibrationInfo, helperMarket.get());
+                populateYieldCurveData(modifiedYieldCurve, ycSpecName, *it);
+            }
+
             // Update the `requiredYieldCurves_` map with the built `YieldCurve`.
             requiredYieldCurves_.try_emplace(ycSpecName, yieldCurve);
 
@@ -474,19 +568,23 @@ void ParMarket::buildYieldCurves() {
                 }
             }
 
-            // Also, populate the yieldCurveData_ map.
-            const auto& vYcNodeInfo = yieldCurve->nodeInfo(ycSpecName);
-
-            vector<YieldCurveNodeInfo> nodeInfo;
-            nodeInfo.reserve(vYcNodeInfo.size());
-
-            for (const auto& ycNodeInfo : vYcNodeInfo)
-                nodeInfo.emplace_back(ycNodeInfo.mainPillarTime, ycNodeInfo.marketDatum);
-
-            YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo) };
-            yieldCurveData_.try_emplace(ycSpecName, std::move(ycd));
         }
     }
+}
+
+void ParMarket::populateYieldCurveData(const ext::shared_ptr<YieldCurve>& yieldCurve, const string& ycSpecName,
+    const CurveKey& curveKey) {
+
+    // Create the ParMarket yield curve node info from the YieldCurve node info.
+    const auto& vYcNodeInfo = yieldCurve->nodeInfo(ycSpecName);
+    vector<YieldCurveNodeInfo> nodeInfo;
+    nodeInfo.reserve(vYcNodeInfo.size());
+    for (const auto& ycNodeInfo : vYcNodeInfo)
+        nodeInfo.emplace_back(ycNodeInfo.mainPillarTime, ycNodeInfo.marketDatum);
+
+    // Add it to yieldCurveData_, for the given curve key.
+    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo) };
+    yieldCurveData_.try_emplace(curveKey, std::move(ycd));
 }
 
 void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
@@ -1638,6 +1736,10 @@ Handle<YieldTermStructure> ParMarket::getDiscountCurve(const string& discCurveId
 
 std::ostream& operator<<(std::ostream& os, const ParMarket::CurveSetupKey& k) {
     return os << '(' << k.type << ", " << k.name << ", " << k.curveId << ')';
+}
+
+std::ostream& operator<<(std::ostream& os, const ParMarket::CurveKey& k) {
+    return os << '(' << k.type << ", " << k.name << ')';
 }
 
 } // namespace analytics

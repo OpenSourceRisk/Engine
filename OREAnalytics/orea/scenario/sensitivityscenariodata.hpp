@@ -429,6 +429,7 @@ protected:
     void volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes = true);
     QuantLib::ext::shared_ptr<CurveShiftDirectParData> curveShiftDataFromXML(XMLNode* parentNode,
         XMLNode* parShiftNode, const std::string& name);
+    void populateLinkedCurves(XMLNode* child, CurveShiftData& data, const std::string& key);
 
     //! toXML helper methods
     //@{

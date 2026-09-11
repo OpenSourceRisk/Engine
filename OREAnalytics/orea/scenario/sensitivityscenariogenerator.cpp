@@ -3165,10 +3165,10 @@ void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDir
         return;
 
     // Par market needs to have yield curve data for the risk factor type and name.
-    auto optYcData = parMarket_->yieldCurveData(rfType, rfName);
-    QL_REQUIRE(optYcData, "Par market to have yield curve data for risk factor key and name pair ("
+    auto optYcdResult = parMarket_->yieldCurveData(rfType, rfName);
+    QL_REQUIRE(optYcdResult, "Par market needs to have yield curve data for risk factor key and name pair ("
         << rfType << ", " << rfName << ").");
-    const auto& ycData = optYcData->get();
+    const auto& ycData = optYcdResult->data.get();
 
     // Get the ordered vector of quote names from the par yield curve data.
     // Check that our base scenario contains a value for each quote, based on risk factor key.

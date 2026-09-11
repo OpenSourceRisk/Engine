@@ -309,7 +309,7 @@ private:
 
     QuantLib::Handle<QuantLib::YieldTermStructure> createParYts(const std::string& name,
         QuantExt::RiskFactorKey::KeyType rfKeyType, bool simulate, bool& simDataWritten,
-        const ParMarket::YieldCurveData& ycd);
+        const ParMarket::YieldCurveDataResult& ycdResult);
 
     // Helpers for creating swaption and yield volatilities.
     struct SwaptionVolBuildContext {
