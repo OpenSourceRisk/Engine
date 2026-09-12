@@ -2679,7 +2679,7 @@ void YieldCurve::addAverageOISs(const std::size_t index, const ext::shared_ptr<Y
     const auto& conventions = InstrumentConventions::instance().conventions();
     auto avgOisConvention = conventions->get<AverageOisConvention>(segment->conventionsID());
 
-    auto avgOisSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    auto avgOisSegment = ext::dynamic_pointer_cast<AverageOISYieldCurveSegment>(segment);
     QL_REQUIRE(avgOisSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
         "processing average overnight indexed swaps for curve " << curveConfig_[index]->curveID());
 
