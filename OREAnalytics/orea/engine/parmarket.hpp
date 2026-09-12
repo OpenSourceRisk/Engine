@@ -197,11 +197,13 @@ private:
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& ytsh,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& discYtsh,
+        bool discYtsGiven,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
     void processAvgOiSwaps(const QuantLib::ext::shared_ptr<ore::data::YieldCurveConfig>& curveConfig,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& ytsh,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& discYtsh,
+        bool discYtsGiven,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
     void processSwaps(const QuantLib::ext::shared_ptr<ore::data::YieldCurveConfig>& curveConfig,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
@@ -211,11 +213,13 @@ private:
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& ytsh,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& discYtsh,
+        bool discYtsGiven,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
     void processTenorBasisTwoSwaps(const QuantLib::ext::shared_ptr<ore::data::YieldCurveConfig>& curveConfig,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& ytsh,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& discYtsh,
+        bool discYtsGiven,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
     void processBmaSwaps(const QuantLib::ext::shared_ptr<ore::data::YieldCurveConfig>& curveConfig,
         const QuantLib::ext::shared_ptr<ore::data::YieldCurveSegment>& segment,
@@ -296,10 +300,10 @@ private:
 
     // Given a `projCurveId`, if it is not empty and not equal to this curve's ID, return a clone of `iborIndex` or 
     // `onIndex` linked to the yield term structure for `projCurveId`.
-    QuantLib::ext::shared_ptr<QuantLib::IborIndex> getIndexWithTs(
+    std::pair<QuantLib::ext::shared_ptr<QuantLib::IborIndex>, bool> getIndexWithTs(
         const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& iborIndex, const std::string& projCurveId,
         const std::string& projCurveCcy, const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
-    QuantLib::ext::shared_ptr<QuantLib::OvernightIndex> getIndexWithTs(
+    std::pair<QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>, bool> getIndexWithTs(
         const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex, const std::string& projCurveId,
         const std::string& projCurveCcy, const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
 

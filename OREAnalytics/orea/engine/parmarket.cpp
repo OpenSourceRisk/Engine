@@ -603,9 +603,12 @@ void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curve
 
     // If the curve is configured with an explicit discount curve, that is not itself, get a Handle to it.
     Handle<YieldTermStructure> discYtsh;
+    bool discYtsGiven = false;
     const string& discCurveId = curveConfig->discountCurveID();
-    if (!discCurveId.empty() && discCurveId != curveId)
+    if (!discCurveId.empty() && discCurveId != curveId) {
         discYtsh = getBaseMarketYts(discCurveId, curveConfig->currency(), ycSpec->name());
+        discYtsGiven = true;
+    }
 
     for (const auto& segment : curveConfig->curveSegments()) {
         switch (segment->type())
@@ -620,19 +623,19 @@ void ParMarket::processYieldCurve(const ext::shared_ptr<YieldCurveConfig>& curve
             processFutures(curveId, segment, ytsh);
             break;
         case YieldCurveSegment::Type::OIS:
-            processOiSwaps(curveConfig, segment, ytsh, discYtsh, ycSpec);
+            processOiSwaps(curveConfig, segment, ytsh, discYtsh, discYtsGiven, ycSpec);
             break;
         case YieldCurveSegment::Type::AverageOIS:
-            processAvgOiSwaps(curveConfig, segment, ytsh, discYtsh, ycSpec);
+            processAvgOiSwaps(curveConfig, segment, ytsh, discYtsh, discYtsGiven, ycSpec);
             break;
         case YieldCurveSegment::Type::Swap:
             processSwaps(curveConfig, segment, ytsh, discYtsh);
             break;
         case YieldCurveSegment::Type::TenorBasis:
-            processTenorBasisSwaps(curveConfig, segment, ytsh, discYtsh, ycSpec);
+            processTenorBasisSwaps(curveConfig, segment, ytsh, discYtsh, discYtsGiven, ycSpec);
             break;
         case YieldCurveSegment::Type::TenorBasisTwo:
-            processTenorBasisTwoSwaps(curveConfig, segment, ytsh, discYtsh, ycSpec);
+            processTenorBasisTwoSwaps(curveConfig, segment, ytsh, discYtsh, discYtsGiven, ycSpec);
             break;
         case YieldCurveSegment::Type::BMABasis:
             processBmaSwaps(curveConfig, segment, ytsh, discYtsh, ycSpec);
@@ -793,7 +796,7 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
 
 void ParMarket::processOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
     const ext::shared_ptr<YieldCurveSegment>& segment, const Handle<YieldTermStructure>& ytsh,
-    const Handle<YieldTermStructure>& discYtsh, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
+    const Handle<YieldTermStructure>& discYtsh, bool discYtsGiven, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     const string& curveId = curveConfig->curveID();
     const string& curveCcy = curveConfig->currency();
@@ -808,7 +811,8 @@ void ParMarket::processOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curveCon
         "processing overnight indexed swaps for curve " << curveId);
 
     // If the curve is configured with an explicit projection curve, that is not itself, link the ON index to it.
-    auto onIndex = getIndexWithTs(oisConvention->index(), oisSegment->projectionCurveID(), curveCcy, parentYcs);
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(oisConvention->index(), oisSegment->projectionCurveID(),
+        curveCcy, parentYcs);
 
     // BRL CDI overnight needs a specialised rate helper so we use this below to switch.
     auto brlCdiIndex = ext::dynamic_pointer_cast<BRLCdi>(onIndex);
@@ -831,11 +835,14 @@ void ParMarket::processOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curveCon
         // The type of helper built depends on the index and the quote.
         ext::shared_ptr<RateHelper> helper;
         if (brlCdiIndex) {
-            helper = createBrlCdiHelper(swapQuote, oisConvention, brlCdiIndex, discYtsh, pillarChoice);
+            helper = createBrlCdiHelper(swapQuote, oisConvention, brlCdiIndex, onIndexTsGiven,
+                discYtsh, discYtsGiven, pillarChoice);
         } else if (swapQuote->startDate() == Null<Date>() || swapQuote->maturityDate() == Null<Date>()) {
-            helper = createOisHelper(swapQuote, oisConvention, onIndex, discYtsh, pillarChoice);
+            helper = createOisHelper(swapQuote, oisConvention, onIndex, onIndexTsGiven,
+                discYtsh, discYtsGiven, pillarChoice);
         } else {
-            helper = createDatedOisHelper(swapQuote, oisConvention, onIndex, discYtsh, pillarChoice);
+            helper = createDatedOisHelper(swapQuote, oisConvention, onIndex, onIndexTsGiven,
+                discYtsh, discYtsGiven, pillarChoice);
         }
 
         // Get the par rate using our existing termstructure.
@@ -850,7 +857,7 @@ void ParMarket::processOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curveCon
 
 void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
     const ext::shared_ptr<YieldCurveSegment>& segment, const Handle<YieldTermStructure>& ytsh,
-    const Handle<YieldTermStructure>& discYtsh, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
+    const Handle<YieldTermStructure>& discYtsh, bool discYtsGiven, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     const string& curveId = curveConfig->curveID();
     const string& curveCcy = curveConfig->currency();
@@ -870,7 +877,8 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
         << quoteIds.size() << " for curve " << curveId);
 
     // If the curve is configured with an explicit projection curve, that is not itself, link the ON index to it.
-    auto onIndex = getIndexWithTs(avgOisConvention->index(), avgOisSegment->projectionCurveID(), curveCcy, parentYcs);
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(avgOisConvention->index(), avgOisSegment->projectionCurveID(),
+        curveCcy, parentYcs);
 
     // Additional variables used in the loop below.
     Date asof = baseMarket_->asofDate();
@@ -902,7 +910,8 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
             "processing average overnight indexed swaps for curve " << curveId);
 
         // Create the average OIS helper.
-        auto helper = createAverageOisHelper(swapQuote, spreadQuote, avgOisConvention, onIndex, discYtsh, pillarChoice);
+        auto helper = createAverageOisHelper(swapQuote, spreadQuote, avgOisConvention, onIndex, onIndexTsGiven,
+            discYtsh, discYtsGiven, pillarChoice);
 
         // Get the par spread. Not as straightforward here since the average OIS helper's implied quote gives the fair 
         // fixed rate on the fixed leg of the underlying average OIS swap. We want to determine the fair spread on the 
@@ -978,7 +987,7 @@ void ParMarket::processSwaps(const ext::shared_ptr<YieldCurveConfig>& curveConfi
 
 void ParMarket::processTenorBasisSwaps(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
     const ext::shared_ptr<YieldCurveSegment>& segment, const Handle<YieldTermStructure>& ytsh,
-    const Handle<YieldTermStructure>& discYtsh, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
+    const Handle<YieldTermStructure>& discYtsh, bool discYtsGiven, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     const string& curveId = curveConfig->curveID();
     const string& curveCcy = curveConfig->currency();
@@ -993,9 +1002,9 @@ void ParMarket::processTenorBasisSwaps(const ext::shared_ptr<YieldCurveConfig>& 
         "processing tenor basis swaps for curve " << curveId);
 
     // Link pay and receive legs to their associated yield term structures, if given.
-    auto recIndex = getIndexWithTs(tbsConvention->receiveIndex(),
+    auto [recIndex, recIndexTsGiven] = getIndexWithTs(tbsConvention->receiveIndex(),
         tbsSegment->receiveProjectionCurveID(), curveCcy, parentYcs);
-    auto payIndex = getIndexWithTs(tbsConvention->payIndex(),
+    auto [payIndex, payIndexTsGiven] = getIndexWithTs(tbsConvention->payIndex(),
         tbsSegment->payProjectionCurveID(), curveCcy, parentYcs);
 
     // Additional variables used in the loop below.
@@ -1014,7 +1023,8 @@ void ParMarket::processTenorBasisSwaps(const ext::shared_ptr<YieldCurveConfig>& 
             "processing tenor basis swaps for curve " << curveId);
 
         // Create the helper.
-        auto helper = createTenorBasisSwapHelper(tbsQuote, tbsConvention, discYtsh, payIndex, recIndex, pillarChoice);
+        auto helper = createTenorBasisSwapHelper(tbsQuote, tbsConvention, discYtsh, discYtsGiven, payIndex,
+            payIndexTsGiven, recIndex, recIndexTsGiven, pillarChoice);
 
         // Get the par rate using our existing termstructure.
         helper->setTermStructure(yts.get());
@@ -1028,7 +1038,7 @@ void ParMarket::processTenorBasisSwaps(const ext::shared_ptr<YieldCurveConfig>& 
 
 void ParMarket::processTenorBasisTwoSwaps(const ext::shared_ptr<YieldCurveConfig>& curveConfig,
     const ext::shared_ptr<YieldCurveSegment>& segment, const Handle<YieldTermStructure>& ytsh,
-    const Handle<YieldTermStructure>& discYtsh, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
+    const Handle<YieldTermStructure>& discYtsh, bool discYtsGiven, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     const string& curveId = curveConfig->curveID();
     const string& curveCcy = curveConfig->currency();
@@ -1043,9 +1053,9 @@ void ParMarket::processTenorBasisTwoSwaps(const ext::shared_ptr<YieldCurveConfig
         "processing tenor basis swaps for curve " << curveId);
 
     // Link short and long indices to their associated yield term structures, if given.
-    auto shortIndex = getIndexWithTs(tbsConvention->shortIndex(),
+    auto [shortIndex, shortIndexTsGiven] = getIndexWithTs(tbsConvention->shortIndex(),
         tbsSegment->receiveProjectionCurveID(), curveCcy, parentYcs);
-    auto longIndex = getIndexWithTs(tbsConvention->longIndex(),
+    auto [longIndex, longIndexTsGiven] = getIndexWithTs(tbsConvention->longIndex(),
         tbsSegment->payProjectionCurveID(), curveCcy, parentYcs);
 
     // Additional variables used in the loop below.
@@ -1064,7 +1074,8 @@ void ParMarket::processTenorBasisTwoSwaps(const ext::shared_ptr<YieldCurveConfig
             "processing tenor basis two swaps for curve " << curveId);
 
         // Create the helper.
-        auto helper = createBasisTwoSwapHelper(tbsQuote, tbsConvention, discYtsh, shortIndex, longIndex, pillarChoice);
+        auto helper = createBasisTwoSwapHelper(tbsQuote, tbsConvention, discYtsh, discYtsGiven, shortIndex,
+            shortIndexTsGiven, longIndex, longIndexTsGiven, pillarChoice);
 
         // Get the par rate using our existing termstructure.
         helper->setTermStructure(yts.get());
@@ -1380,7 +1391,7 @@ void ParMarket::processCrossCcyBasisSwaps(const ext::shared_ptr<ore::data::Yield
 
     // Link the index projection curve on this curve's currency leg of the xccy basis swap if required.
     auto thisIndex = curveIsFlatLeg ? ccbsConvention->flatIndex() : ccbsConvention->spreadIndex();
-    thisIndex = getIndexWithTs(thisIndex, ccbsSegment->domesticProjectionCurveID(), curveCcy, parentYcs);
+    thisIndex = getIndexWithTs(thisIndex, ccbsSegment->domesticProjectionCurveID(), curveCcy, parentYcs).first;
 
     // Get FX convention.
     auto fxConvention = getFxConvention(fxSpotForCcy + fxSpotDomCcy);
@@ -1500,6 +1511,8 @@ void ParMarket::processCrossCcyNonResettingBasisSwaps(
     Handle<YieldTermStructure> thisDisc;
     const auto& flatDiscCurve = curveIsFlatLeg ? thisDisc : otherDisc;
     const auto& spreadDiscCurve = curveIsFlatLeg ? otherDisc : thisDisc;
+    bool flatDiscCurveGiven = !curveIsFlatLeg;
+    bool spreadDiscCurveGiven = curveIsFlatLeg;
 
     // Additional variables used in the loop below.
     Date asof = baseMarket_->asofDate();
@@ -1520,7 +1533,8 @@ void ParMarket::processCrossCcyNonResettingBasisSwaps(
 
         // Create the helper.
         auto helper = createXccyBasisNonResettingHelper(ccbsQuote, ccbsConvention, fxQuote, fxConvention,
-            flatDiscCurve, spreadDiscCurve, flatIndex, spreadIndex, flatIsDomestic, pillarChoice);
+            flatDiscCurve, flatDiscCurveGiven, spreadDiscCurve, spreadDiscCurveGiven, flatIndex, spreadIndex,
+            flatIsDomestic, pillarChoice);
 
         // Get the par rate using our existing termstructure.
         helper->setTermStructure(yts.get());
@@ -1558,8 +1572,13 @@ void ParMarket::processCrossCcyResettingBasisSwaps(
     Handle<YieldTermStructure> thisDisc;
     const auto& flatDiscCurve = curveIsFlatLeg ? thisDisc : otherDisc;
     const auto& spreadDiscCurve = curveIsFlatLeg ? otherDisc : thisDisc;
+    bool flatDiscCurveGiven = !curveIsFlatLeg;
+    bool spreadDiscCurveGiven = curveIsFlatLeg;
+
     const auto& domDiscCurve = resetsOnFlatLeg ? flatDiscCurve : spreadDiscCurve;
     const auto& forDiscCurve = resetsOnFlatLeg ? spreadDiscCurve : flatDiscCurve;
+    bool domDiscCurveGiven = resetsOnFlatLeg ? flatDiscCurveGiven : spreadDiscCurveGiven;
+    bool forDiscCurveGiven = resetsOnFlatLeg ? spreadDiscCurveGiven : flatDiscCurveGiven;
 
     // Domestic and foreign tenors i.e. the Ibor / ON index tenor on the "domestic" and "foreign" leg for the helper.
     const Period& domTenor = resetsOnFlatLeg ? ccbsConvention->flatTenor() : ccbsConvention->spreadTenor();
@@ -1587,7 +1606,8 @@ void ParMarket::processCrossCcyResettingBasisSwaps(
 
         // Create the helper.
         auto helper = createXccyBasisResettingHelper(ccbsQuote, ccbsConvention, finalFxSpotQuote, fxConvention,
-            domDiscCurve, forDiscCurve, domIndex, forIndex, domTenor, forTenor, resetsOnFlatLeg, pillarChoice);
+            domDiscCurve, domDiscCurveGiven, forDiscCurve, forDiscCurveGiven, domIndex, forIndex, domTenor, forTenor,
+            resetsOnFlatLeg, pillarChoice);
 
         // Get the par rate using our existing termstructure.
         helper->setTermStructure(yts.get());
@@ -1688,26 +1708,26 @@ Handle<YieldTermStructure> ParMarket::getBaseMarketYts(const string& curveId, co
     return baseMarket_->yieldCurveBySpecName(curveSpecName);
 }
 
-ext::shared_ptr<IborIndex> ParMarket::getIndexWithTs(const ext::shared_ptr<IborIndex>& iborIndex,
+pair<ext::shared_ptr<IborIndex>, bool> ParMarket::getIndexWithTs(const ext::shared_ptr<IborIndex>& iborIndex,
     const string& projCurveId, const string& projCurveCcy, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     if (projCurveId.empty() || projCurveId == parentYcs->curveConfigID())
-        return iborIndex;
+        return {iborIndex, false};
 
-    return iborIndex->clone(getBaseMarketYts(projCurveId, projCurveCcy, parentYcs->name()));
+    return {iborIndex->clone(getBaseMarketYts(projCurveId, projCurveCcy, parentYcs->name())), true};
 }
 
-ext::shared_ptr<OvernightIndex> ParMarket::getIndexWithTs(const ext::shared_ptr<OvernightIndex>& onIndex,
+pair<ext::shared_ptr<OvernightIndex>, bool> ParMarket::getIndexWithTs(const ext::shared_ptr<OvernightIndex>& onIndex,
     const std::string& projCurveId, const std::string& projCurveCcy, const ext::shared_ptr<YieldCurveSpec>& parentYcs) {
 
     if (projCurveId.empty() || projCurveId == parentYcs->curveConfigID())
-        return onIndex;
+        return {onIndex, false};
 
     auto projYtsh = getBaseMarketYts(projCurveId, projCurveCcy, parentYcs->name());
     auto cloned = ext::dynamic_pointer_cast<OvernightIndex>(onIndex->clone(projYtsh));
     QL_REQUIRE(cloned, "ParMarket: expected the cloned index for the projection curve, " << projCurveId <<
         ", required in the building of the curve, " << parentYcs->curveConfigID() << ", to be an overnight index.");
-    return cloned;
+    return {cloned, true};
 }
 
 ext::shared_ptr<IborIndex> ParMarket::getIndexWithTs(const ext::shared_ptr<IborIndex>& iborIndex,

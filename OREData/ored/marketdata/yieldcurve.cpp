@@ -2528,7 +2528,7 @@ void YieldCurve::addOISs(const std::size_t index, const ext::shared_ptr<YieldCur
         "processing overnight indexed swaps for curve " << curveConfig_[index]->curveID());
 
     // If projection curve ID is not this curve, need to look it up and link the overnight index to it.
-    auto onIndex = getIndexWithTs(index, oisConvention->index(), oisSegment->projectionCurveID());
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(index, oisConvention->index(), oisSegment->projectionCurveID());
 
     // BRL CDI overnight needs a specialised rate helper so we use this below to switch
     auto brlCdiIndex = ext::dynamic_pointer_cast<BRLCdi>(onIndex);
@@ -2551,17 +2551,20 @@ void YieldCurve::addOISs(const std::size_t index, const ext::shared_ptr<YieldCur
 
         // Create the relevant helper.
         if (brlCdiIndex) {
-            auto brlCdihelper = createBrlCdiHelper(oisQuote, oisConvention, brlCdiIndex, discountCurve_[index], pc);
+            auto brlCdihelper = createBrlCdiHelper(oisQuote, oisConvention, brlCdiIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
             swap = brlCdihelper->swap();
             helper = brlCdihelper;
             helperType = "OIS BRL-CDI";
         } else if (oisQuote->startDate() == Null<Date>() || oisQuote->maturityDate() == Null<Date>()) {
-            auto oishelper = createOisHelper(oisQuote, oisConvention, onIndex, discountCurve_[index], pc);
+            auto oishelper = createOisHelper(oisQuote, oisConvention, onIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
             swap = oishelper->swap();
             helper = oishelper;
             helperType = "OIS";
         } else {
-            auto oishelper = createDatedOisHelper(oisQuote, oisConvention, onIndex, discountCurve_[index], pc);
+            auto oishelper = createDatedOisHelper(oisQuote, oisConvention, onIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
             swap = oishelper->swap();
             helper = oishelper;
             helperType = "OIS Dated";
@@ -2684,7 +2687,8 @@ void YieldCurve::addAverageOISs(const std::size_t index, const ext::shared_ptr<Y
         "processing average overnight indexed swaps for curve " << curveConfig_[index]->curveID());
 
     // If projection curve ID is not this curve, need to look it up and link the overnight index to it.
-    auto onIndex = getIndexWithTs(index, avgOisConvention->index(), avgOisSegment->projectionCurveID());
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(index, avgOisConvention->index(),
+        avgOisSegment->projectionCurveID());
 
     // Average OIS quote is a composite of a swap quote and a basis spread quote. So we expect an even number of quote
     // IDs in the segment. We assume below, with checks, that `i` gives the swap rate and `i + 1` gives the spread.
@@ -2716,8 +2720,8 @@ void YieldCurve::addAverageOISs(const std::size_t index, const ext::shared_ptr<Y
         QL_REQUIRE(spreadQuote, "Market quote, " << spreadMd->name() << ", not of type basis in average OIS segment.");
 
         // Create the average OIS helper.
-        auto helper = createAverageOisHelper(swapQuote, spreadQuote, avgOisConvention, onIndex,
-            discountCurve_[index], pc);
+        auto helper = createAverageOisHelper(swapQuote, spreadQuote, avgOisConvention, onIndex, onIndexTsGiven,
+            discountCurve_[index], discountCurveGiven_[index], pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, "Average OIS", spreadQuote);
@@ -2756,8 +2760,10 @@ void YieldCurve::addTenorBasisSwaps(const std::size_t index, const ext::shared_p
         "processing tenor basis swaps for curve " << curveConfig_[index]->curveID());
 
     // Link pay and receive indices to their associated yield term structures, if given.
-    auto recIndex = getIndexWithTs(index, tbsConvention->receiveIndex(), tbsSegment->receiveProjectionCurveID());
-    auto payIndex = getIndexWithTs(index, tbsConvention->payIndex(), tbsSegment->payProjectionCurveID());
+    auto [recIndex, recIndexTsGiven] = getIndexWithTs(index, tbsConvention->receiveIndex(),
+        tbsSegment->receiveProjectionCurveID());
+    auto [payIndex, payIndexTsGiven] = getIndexWithTs(index, tbsConvention->payIndex(),
+        tbsSegment->payProjectionCurveID());
 
     auto pc = segment->pillarChoice();
     for (const auto& quoteId : tbsSegment->quotes()) {
@@ -2770,7 +2776,7 @@ void YieldCurve::addTenorBasisSwaps(const std::size_t index, const ext::shared_p
         QL_REQUIRE(tbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type basis swap.");
 
         auto helper = createTenorBasisSwapHelper(tbsQuote, tbsConvention, discountCurve_[index],
-            payIndex, recIndex, pc);
+            discountCurveGiven_[index], payIndex, payIndexTsGiven, recIndex, recIndexTsGiven, pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, "Tenor Basis Swap", marketQuote);
@@ -2815,8 +2821,10 @@ void YieldCurve::addTenorBasisTwoSwaps(const std::size_t index, const ext::share
         "processing tenor basis swaps for curve " << curveConfig_[index]->curveID());
 
     // Link short and long indices to their associated yield term structures, if given.
-    auto shortIndex = getIndexWithTs(index, tbsConvention->shortIndex(), tbsSegment->receiveProjectionCurveID());
-    auto longIndex = getIndexWithTs(index, tbsConvention->longIndex(), tbsSegment->payProjectionCurveID());
+    auto [shortIndex, shortIndexTsGiven] = getIndexWithTs(index, tbsConvention->shortIndex(),
+        tbsSegment->receiveProjectionCurveID());
+    auto [longIndex, longIndexTsGiven] = getIndexWithTs(index, tbsConvention->longIndex(),
+        tbsSegment->payProjectionCurveID());
 
     auto pc = segment->pillarChoice();
     for (const auto& quoteId : tbsSegment->quotes()) {
@@ -2829,7 +2837,7 @@ void YieldCurve::addTenorBasisTwoSwaps(const std::size_t index, const ext::share
         QL_REQUIRE(tbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type basis swap.");
 
         auto helper = createBasisTwoSwapHelper(tbsQuote, tbsConvention, discountCurve_[index],
-            shortIndex, longIndex, pc);
+            discountCurveGiven_[index], shortIndex, shortIndexTsGiven, longIndex, longIndexTsGiven, pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, "Tenor Basis Two Swaps", marketQuote);
@@ -3413,7 +3421,7 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index, const ext::share
 
     // Link the index projection curve on this curve's currency leg of the xccy basis swap if required.
     auto thisIndex = thisCurveIsFlatLeg ? ccbsConvention->flatIndex() : ccbsConvention->spreadIndex();
-    thisIndex = getIndexWithTs(index, thisIndex, ccbsSegment->domesticProjectionCurveID());
+    thisIndex = getIndexWithTs(index, thisIndex, ccbsSegment->domesticProjectionCurveID()).first;
 
     // Get FX spot convention and date.
     auto fxConvention = getFxConvention(fxSpotForCcy.code() + fxSpotDomCcy.code());
@@ -3449,6 +3457,8 @@ void YieldCurve::addCrossCcyNonResettingBasisSwaps(const Size index,
     // Arrange the flat and spread discount curves for use in the helper based on `thisCurveIsFlatLeg` value.
     const auto& flatDiscCurve = thisCurveIsFlatLeg ? discountCurve_[index] : otherDisc;
     const auto& spreadDiscCurve = thisCurveIsFlatLeg ? otherDisc : discountCurve_[index];
+    bool flatDiscCurveGiven = !thisCurveIsFlatLeg || discountCurveGiven_[index];
+    bool spreadDiscCurveGiven = thisCurveIsFlatLeg || discountCurveGiven_[index];
 
     // Variables used in the loop below.
     auto pc = ccbsSegment->pillarChoice();
@@ -3465,7 +3475,8 @@ void YieldCurve::addCrossCcyNonResettingBasisSwaps(const Size index,
         QL_REQUIRE(ccbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type xccy basis swap.");
 
         auto helper = createXccyBasisNonResettingHelper(ccbsQuote, ccbsConvention, fxSpotQuote, fxConvention,
-            flatDiscCurve, spreadDiscCurve, flatIndex, spreadIndex, flatIsDomestic, pc);
+            flatDiscCurve, flatDiscCurveGiven, spreadDiscCurve, spreadDiscCurveGiven, flatIndex, spreadIndex,
+            flatIsDomestic, pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, "XCCY Swap", marketQuote);
@@ -3530,8 +3541,13 @@ void YieldCurve::addCrossCcyResettingBasisSwaps(const Size index,
     // Arrange the domestic and foreign discount curves for use in the helper based on `resetsOnFlatLeg` value.
     const auto& flatDiscCurve = thisCurveIsFlatLeg ? discountCurve_[index] : otherDisc;
     const auto& spreadDiscCurve = thisCurveIsFlatLeg ? otherDisc : discountCurve_[index];
+    bool flatDiscCurveGiven = !thisCurveIsFlatLeg || discountCurveGiven_[index];
+    bool spreadDiscCurveGiven = thisCurveIsFlatLeg || discountCurveGiven_[index];
+
     const auto& domDiscCurve = resetsOnFlatLeg ? flatDiscCurve : spreadDiscCurve;
     const auto& forDiscCurve = resetsOnFlatLeg ? spreadDiscCurve : flatDiscCurve;
+    bool domDiscCurveGiven = resetsOnFlatLeg ? flatDiscCurveGiven : spreadDiscCurveGiven;
+    bool forDiscCurveGiven = resetsOnFlatLeg ? spreadDiscCurveGiven : flatDiscCurveGiven;
 
     // Domestic and foreign tenors i.e. the Ibor / ON index tenor on the "domestic" and "foreign" leg for the helper.
     const Period& domTenor = resetsOnFlatLeg ? ccbsConvention->flatTenor() : ccbsConvention->spreadTenor();
@@ -3558,7 +3574,8 @@ void YieldCurve::addCrossCcyResettingBasisSwaps(const Size index,
         QL_REQUIRE(ccbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type xccy basis swap.");
 
         auto helper = createXccyBasisResettingHelper(ccbsQuote, ccbsConvention, finalFxSpotQuote, fxConvention,
-            domDiscCurve, forDiscCurve, domIndex, forIndex, domTenor, forTenor, resetsOnFlatLeg, pc);
+            domDiscCurve, domDiscCurveGiven, forDiscCurve, forDiscCurveGiven, domIndex, forIndex, domTenor, forTenor,
+            resetsOnFlatLeg, pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, "XCCY Resettable Swap", marketQuote);
@@ -3778,27 +3795,27 @@ const Handle<YieldTermStructure>& YieldCurve::projCurveTs(const Currency& projCu
     return it->second;
 }
 
-ext::shared_ptr<IborIndex> YieldCurve::getIndexWithTs(Size index, const ext::shared_ptr<IborIndex>& iborIndex,
-    const string& projCurveId) const {
+pair<ext::shared_ptr<IborIndex>, bool> YieldCurve::getIndexWithTs(Size index,
+    const ext::shared_ptr<IborIndex>& iborIndex, const string& projCurveId) const {
 
     if (isThisCurve(index, projCurveId))
-        return iborIndex;
+        return {iborIndex, false};
 
-    return iborIndex->clone(projCurveTs(iborIndex->currency(), projCurveId, curveSpec_[index]->name()));
+    return {iborIndex->clone(projCurveTs(iborIndex->currency(), projCurveId, curveSpec_[index]->name())), true};
 }
 
-ext::shared_ptr<OvernightIndex> YieldCurve::getIndexWithTs(Size index,
+pair<ext::shared_ptr<OvernightIndex>, bool> YieldCurve::getIndexWithTs(Size index,
     const ext::shared_ptr<OvernightIndex>& onIndex, const string& projCurveId) const {
 
     if (isThisCurve(index, projCurveId))
-        return onIndex;
+        return {onIndex, false};
 
     string curveSpecBeingBuilt = curveSpec_[index]->name();
     const auto& projCurveYtsh = projCurveTs(onIndex->currency(), projCurveId, curveSpecBeingBuilt);
     auto cloned = ext::dynamic_pointer_cast<OvernightIndex>(onIndex->clone(projCurveYtsh));
     QL_REQUIRE(cloned, "YieldCurve: expected the cloned index for the projection curve, " << projCurveId <<
         ", required in the building of the curve, " << curveSpecBeingBuilt << ", to be an overnight index.");
-    return cloned;
+    return {cloned, true};
 }
 
 ext::shared_ptr<IborIndex> YieldCurve::getIndexWithTs(Size index, const ext::shared_ptr<IborIndex>& iborIndex,
@@ -4022,22 +4039,20 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
 
 ext::shared_ptr<BRLCdiRateHelper> createBrlCdiHelper(const ext::shared_ptr<SwapQuote>& quote,
     const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<BRLCdi>& brlCdiIndex,
-    const Handle<YieldTermStructure>& discountCurve, YieldCurveSegment::PillarChoice pc) {
+    bool brlCdiIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
 
-    bool onIndexTsGiven = !brlCdiIndex->forwardingTermStructure().empty();
-    bool discountTsGiven = !discountCurve.empty();
     bool telescopicDates = true;
 
-    return ext::make_shared<BRLCdiRateHelper>(quote->term(), quote->quote(), brlCdiIndex, onIndexTsGiven, discountCurve,
-        discountTsGiven, telescopicDates, pillarChoice(pc));
+    return ext::make_shared<BRLCdiRateHelper>(quote->term(), quote->quote(), brlCdiIndex, brlCdiIndexTsGiven,
+        discountCurve, discountTsGiven, telescopicDates, pillarChoice(pc));
 }
 
 ext::shared_ptr<QuantExt::OISRateHelper> createOisHelper(const ext::shared_ptr<SwapQuote>& quote,
     const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
-    const Handle<YieldTermStructure>& discountCurve, YieldCurveSegment::PillarChoice pc) {
+    bool onIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
 
-    bool onIndexTsGiven = !onIndex->forwardingTermStructure().empty();
-    bool discountTsGiven = !discountCurve.empty();
     bool telescopicDates = true;
 
     return ext::make_shared<QuantExt::OISRateHelper>(convention->spotLag(), quote->term(), quote->quote(), onIndex,
@@ -4049,10 +4064,9 @@ ext::shared_ptr<QuantExt::OISRateHelper> createOisHelper(const ext::shared_ptr<S
 
 ext::shared_ptr<QuantExt::DatedOISRateHelper> createDatedOisHelper(const ext::shared_ptr<SwapQuote>& quote,
     const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
-    const Handle<YieldTermStructure>& discountCurve, YieldCurveSegment::PillarChoice pc) {
+    bool onIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
 
-    bool onIndexTsGiven = !onIndex->forwardingTermStructure().empty();
-    bool discountTsGiven = !discountCurve.empty();
     bool telescopicDates = true;
 
     return ext::make_shared<QuantExt::DatedOISRateHelper>(quote->startDate(), quote->maturityDate(), quote->quote(),
@@ -4064,15 +4078,13 @@ ext::shared_ptr<QuantExt::DatedOISRateHelper> createDatedOisHelper(const ext::sh
 
 ext::shared_ptr<QuantExt::AverageOISRateHelper> createAverageOisHelper(const ext::shared_ptr<SwapQuote>& swapQuote,
     const ext::shared_ptr<BasisSwapQuote>& spreadQuote, const ext::shared_ptr<AverageOisConvention>& convention,
-    const ext::shared_ptr<OvernightIndex>& onIndex, const Handle<YieldTermStructure>& discountCurve,
-    YieldCurveSegment::PillarChoice pc) {
+    const ext::shared_ptr<OvernightIndex>& onIndex, bool onIndexTsGiven,
+    const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven, YieldCurveSegment::PillarChoice pc) {
 
     const Period& tenor = swapQuote->term();
     QL_REQUIRE(tenor == spreadQuote->maturity(), "The swap quote tenor (" << tenor << ") and basis spread quote tenor ("
         << spreadQuote->maturity() << ") of the average OIS quote should be the same.");
 
-    bool onIndexTsGiven = !onIndex->forwardingTermStructure().empty();
-    bool discountTsGiven = !discountCurve.empty();
     bool telescopicDates = true;
 
     return ext::make_shared<AverageOISRateHelper>(swapQuote->quote(), convention->spotLag() * Days, tenor,
@@ -4103,12 +4115,9 @@ ext::shared_ptr<SwapRateHelper> createSwapHelper(const ext::shared_ptr<SwapQuote
 
 ext::shared_ptr<TenorBasisSwapHelper> createTenorBasisSwapHelper(const ext::shared_ptr<BasisSwapQuote>& quote,
     const ext::shared_ptr<TenorBasisSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
-    const ext::shared_ptr<IborIndex>& payIndex, const ext::shared_ptr<IborIndex>& receiveIndex,
-    YieldCurveSegment::PillarChoice pc) {
+    bool discountTsGiven, const ext::shared_ptr<IborIndex>& payIndex, bool payIndexTsGiven,
+    const ext::shared_ptr<IborIndex>& receiveIndex, bool receiveIndexTsGiven, YieldCurveSegment::PillarChoice pc) {
 
-    bool discountTsGiven = !discountCurve.empty();
-    bool payIndexTsGiven = !payIndex->forwardingTermStructure().empty();
-    bool receiveIndexTsGiven = !receiveIndex->forwardingTermStructure().empty();
     bool telescopicDates = true;
 
     return ext::make_shared<TenorBasisSwapHelper>(quote->quote(), quote->maturity(), payIndex, receiveIndex,
@@ -4120,12 +4129,8 @@ ext::shared_ptr<TenorBasisSwapHelper> createTenorBasisSwapHelper(const ext::shar
 
 ext::shared_ptr<BasisTwoSwapHelper> createBasisTwoSwapHelper(const ext::shared_ptr<BasisSwapQuote>& quote,
     const ext::shared_ptr<TenorBasisTwoSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
-    const ext::shared_ptr<IborIndex>& shortIndex, const ext::shared_ptr<IborIndex>& longIndex,
-    YieldCurveSegment::PillarChoice pc) {
-
-    bool discountTsGiven = !discountCurve.empty();
-    bool shortIndexTsGiven = !shortIndex->forwardingTermStructure().empty();
-    bool longIndexTsGiven = !longIndex->forwardingTermStructure().empty();
+    bool discountTsGiven, const ext::shared_ptr<IborIndex>& shortIndex, bool shortIndexTsGiven,
+    const ext::shared_ptr<IborIndex>& longIndex, bool longIndexTsGiven, YieldCurveSegment::PillarChoice pc) {
 
     return ext::make_shared<BasisTwoSwapHelper>(quote->quote(), quote->maturity(), convention->calendar(),
         convention->longFixedFrequency(), convention->longFixedConvention(), convention->longFixedDayCounter(),
@@ -4152,12 +4157,11 @@ ext::shared_ptr<CrossCcyBasisSwapHelper> createXccyBasisNonResettingHelper(
     const ext::shared_ptr<CrossCcyBasisSwapQuote>& quote,
     const ext::shared_ptr<CrossCcyBasisSwapConvention>& convention, const Handle<Quote>& fxSpotQuote,
     const ext::shared_ptr<FXConvention>& fxConvention, const Handle<YieldTermStructure>& flatDiscCurve,
-    const Handle<YieldTermStructure>& spreadDiscCurve, const ext::shared_ptr<IborIndex>& flatIndex,
-    const ext::shared_ptr<IborIndex>& spreadIndex, bool flatIsDomestic, YieldCurveSegment::PillarChoice pc) {
+    bool flatDiscCurveGiven, const Handle<YieldTermStructure>& spreadDiscCurve, bool spreadDiscCurveGiven,
+    const ext::shared_ptr<IborIndex>& flatIndex, const ext::shared_ptr<IborIndex>& spreadIndex, bool flatIsDomestic,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Variables used in the ctor below.
-    bool flatDiscCurveGiven = !flatDiscCurve.empty();
-    bool spreadDiscCurveGiven = !spreadDiscCurve.empty();
     bool flatIndexGiven = true;
     bool spreadIndexGiven = true;
     Real spreadOnFlatLeg = 0.0;
@@ -4187,16 +4191,14 @@ ext::shared_ptr<CrossCcyBasisSwapHelper> createXccyBasisNonResettingHelper(
 ext::shared_ptr<CrossCcyBasisMtMResetSwapHelper> createXccyBasisResettingHelper(
     const ext::shared_ptr<CrossCcyBasisSwapQuote>& quote,
     const ext::shared_ptr<CrossCcyBasisSwapConvention>& convention, const Handle<Quote>& fxSpotQuote,
-    const ext::shared_ptr<FXConvention>& fxConvention, const Handle<YieldTermStructure>& domDisc,
-    const Handle<YieldTermStructure>& forDisc, const ext::shared_ptr<IborIndex>& domIndex,
+    const ext::shared_ptr<FXConvention>& fxConvention, const Handle<YieldTermStructure>& domDisc, bool domDiscGiven,
+    const Handle<YieldTermStructure>& forDisc, bool forDiscGiven, const ext::shared_ptr<IborIndex>& domIndex,
     const ext::shared_ptr<IborIndex>& forIndex, const Period& domTenor, const Period& forTenor,
     bool spreadOnForeignCcy, YieldCurveSegment::PillarChoice pc) {
 
     // Variables used in the ctor below.
-    bool domDiscGiven = !domDisc.empty();
     bool domIndexTsGiven = true;
     Handle<YieldTermStructure> domFxFwdCurve;
-    bool forDiscGiven = !forDisc.empty();
     bool forIndexTsGiven = true;
     Handle<YieldTermStructure> forFxFwdCurve;
 

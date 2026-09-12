@@ -337,9 +337,9 @@ private:
     bool isThisCurve(QuantLib::Size index, const std::string& projCurveId) const;
     const QuantLib::Handle<QuantLib::YieldTermStructure>& projCurveTs(const QuantLib::Currency& projCurveCcy,
         const std::string& projCurveId, const std::string& curveSpecBeingBuilt) const;
-    QuantLib::ext::shared_ptr<QuantLib::IborIndex> getIndexWithTs(QuantLib::Size index,
+    std::pair<QuantLib::ext::shared_ptr<QuantLib::IborIndex>, bool> getIndexWithTs(QuantLib::Size index,
         const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& iborIndex, const std::string& projCurveId) const;
-    QuantLib::ext::shared_ptr<QuantLib::OvernightIndex> getIndexWithTs(QuantLib::Size index,
+    std::pair<QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>, bool> getIndexWithTs(QuantLib::Size index,
         const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex, const std::string& projCurveId) const;
 
     // If `projCurveId` is not empty, return an `IborIndex` linked its yield term structure.
@@ -434,26 +434,34 @@ QuantLib::ext::shared_ptr<QuantExt::BRLCdiRateHelper> createBrlCdiHelper(
     const QuantLib::ext::shared_ptr<SwapQuote>& quote,
     const QuantLib::ext::shared_ptr<OisConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantExt::BRLCdi>& brlCdiIndex,
+    bool brlCdiIndexTsGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::OISRateHelper> createOisHelper(
     const QuantLib::ext::shared_ptr<SwapQuote>& quote,
     const QuantLib::ext::shared_ptr<OisConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex,
+    bool onIndexTsGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::DatedOISRateHelper> createDatedOisHelper(
     const QuantLib::ext::shared_ptr<SwapQuote>& quote,
     const QuantLib::ext::shared_ptr<OisConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex,
+    bool onIndexTsGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::AverageOISRateHelper> createAverageOisHelper(
     const QuantLib::ext::shared_ptr<SwapQuote>& swapQuote,
     const QuantLib::ext::shared_ptr<BasisSwapQuote>& spreadQuote,
     const QuantLib::ext::shared_ptr<AverageOisConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex,
+    bool onIndexTsGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::SubPeriodsSwapHelper> createSubPeriodsSwapHelper(
     const QuantLib::ext::shared_ptr<SwapQuote>& quote,
@@ -469,15 +477,21 @@ QuantLib::ext::shared_ptr<QuantExt::TenorBasisSwapHelper> createTenorBasisSwapHe
     const QuantLib::ext::shared_ptr<BasisSwapQuote>& quote,
     const QuantLib::ext::shared_ptr<TenorBasisSwapConvention>& convention,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& payIndex,
+    bool payIndexTsGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& receiveIndex,
+    bool receiveIndexTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::BasisTwoSwapHelper> createBasisTwoSwapHelper(
     const QuantLib::ext::shared_ptr<BasisSwapQuote>& quote,
     const QuantLib::ext::shared_ptr<TenorBasisTwoSwapConvention>& convention,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+    bool discountTsGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& shortIndex,
+    bool shortIndexTsGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& longIndex,
+    bool longIndexTsGiven,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantLib::BMASwapRateHelper> createBmaSwapHelper(
     const QuantLib::ext::shared_ptr<BMASwapQuote>& quote,
@@ -492,7 +506,9 @@ QuantLib::ext::shared_ptr<QuantExt::CrossCcyBasisSwapHelper> createXccyBasisNonR
     const QuantLib::Handle<QuantLib::Quote>& fxSpotQuote,
     const QuantLib::ext::shared_ptr<FXConvention>& fxConvention,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& flatDiscCurve,
+    bool flatDiscCurveGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& spreadDiscCurve,
+    bool spreadDiscCurveGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& flatIndex,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& spreadIndex,
     bool flatIsDomestic,
@@ -503,7 +519,9 @@ QuantLib::ext::shared_ptr<QuantExt::CrossCcyBasisMtMResetSwapHelper> createXccyB
     const QuantLib::Handle<QuantLib::Quote>& fxSpotQuote,
     const QuantLib::ext::shared_ptr<FXConvention>& fxConvention,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& domDisc,
+    bool domDiscGiven,
     const QuantLib::Handle<QuantLib::YieldTermStructure>& forDisc,
+    bool forDiscGiven,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& domIndex,
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& forIndex,
     const QuantLib::Period& domTenor,
