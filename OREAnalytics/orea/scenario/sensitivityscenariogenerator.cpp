@@ -648,7 +648,7 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
 
                 // Add the scenario and its description.
                 RiskFactorKey rfKey{ rfType, rfName, i };
-                ScenarioDescription scenDesc(scenDescType, rfKey, to_string(shiftTenors[i]));
+                ScenarioDescription scenDesc(scenDescType, rfKey, to_string(crvShiftData->shiftTenors[i]));
 
                 scenarios_.push_back(scenario);
                 scenarioDescriptions_.push_back(scenDesc);
