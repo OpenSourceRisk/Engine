@@ -300,20 +300,34 @@ void BlackMultiLegOptionEngineBase::calculate() const {
 
     // determine the annuity
 
+    QL_REQUIRE(settlementDates_.empty() || settlementDates_.size() == 1,
+               "BlackMultiLegOptionEngineBase: expected zero or one settlement date, got " << settlementDates_.size());
+
     Real annuity = 0.0;
     if (settlementType_ == Settlement::Physical ||
         (settlementType_ == Settlement::Cash && settlementMethod_ == Settlement::CollateralizedCashPrice)) {
+        // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
+        // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date. Hence we reuse 
+        // the physical-settled annuity here.
         annuity = std::abs(fixedBps);
     } else if (settlementType_ == Settlement::Cash && settlementMethod_ == Settlement::ParYieldCurve) {
-        // we assume that the cash settlement date is equal to the swap start date
+        // we assume that the cash settlement date is equal to the swap start date if not directly provided
+        Date cashSettlementDate = earliestAccrualStartDate;
+        if (!settlementDates_.empty() && settlementDates_.front() != Null<Date>() &&
+            settlementDates_.front() > exerciseDate) {
+            cashSettlementDate = settlementDates_.front();
+        }
+
+        // Static swap rate (the T0 forward swap rate) is used here to build the annuity, rather than building from a
+        // dynamic swap rate model. This is a simplification from computing the ParYieldCurve from a replication model.
         InterestRate sr(effectiveAtmForward, fixedDayCount, Compounded, Annual);
         for (auto const& c : cfInfo) {
             if (c.fixedRate != Null<Real>()) {
                 annuity += std::abs(c.nominal) * c.accrual *
-                           sr.discountFactor(std::min(earliestAccrualStartDate, c.payDate), c.payDate);
+                           sr.discountFactor(std::min(cashSettlementDate, c.payDate), c.payDate);
             }
         }
-        annuity *= discountCurve_->discount(earliestAccrualStartDate);
+        annuity *= discountCurve_->discount(cashSettlementDate);
     } else {
         QL_FAIL("BlackMultiLegOptionEngine: invalid (settlementType, settlementMethod) pair");
     }
@@ -392,6 +406,7 @@ void BlackMultiLegOptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
+    settlementDates_ = arguments_.settlementDates;
     midCouponExercise_ = arguments_.midCouponExercise;
     noticePeriod_ = arguments_.noticePeriod;
     noticeCalendar_ = arguments_.noticeCalendar;
@@ -425,6 +440,7 @@ void BlackSwaptionFromMultilegOptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
+    settlementDates_.clear();
     midCouponExercise_ = false;
     noticePeriod_ = 0 * Days;
     noticeCalendar_ = NullCalendar();
@@ -457,6 +473,7 @@ void BlackNonstandardSwaptionFromMultilegOptionEngine::calculate() const {
     exercise_ = arguments_.exercise;
     settlementType_ = arguments_.settlementType;
     settlementMethod_ = arguments_.settlementMethod;
+    settlementDates_.clear();
     midCouponExercise_ = false;
     noticePeriod_ = 0 * Days;
     noticeCalendar_ = NullCalendar();
