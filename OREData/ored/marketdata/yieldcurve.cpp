@@ -2683,7 +2683,7 @@ void YieldCurve::addAverageOISs(const std::size_t index, const ext::shared_ptr<Y
     auto avgOisConvention = conventions->get<AverageOisConvention>(segment->conventionsID());
 
     auto avgOisSegment = ext::dynamic_pointer_cast<AverageOISYieldCurveSegment>(segment);
-    QL_REQUIRE(avgOisSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+    QL_REQUIRE(avgOisSegment, "YieldCurve: expected a 'AverageOISYieldCurveSegment' while "
         "processing average overnight indexed swaps for curve " << curveConfig_[index]->curveID());
 
     // If projection curve ID is not this curve, need to look it up and link the overnight index to it.
@@ -3626,7 +3626,9 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const size_t index, const ext::shared_
 
     // Floating leg index and currency.
     auto floatIndex = ccffsConvention->index();
-    const Currency& floatCcy = floatIndex->currency();
+    // Note: cannot take by const reference here because floatIndex is potentially cloned below in getIndexWithTs and 
+    //       then floatCcy is unusable after that. We use if after that so take it by value.
+    Currency floatCcy = floatIndex->currency();
 
     // Discount curve on the floating leg.
     auto floatDisc = getDiscountCurve(index, ccffsSegment->foreignDiscountCurveID(), floatCcy);
