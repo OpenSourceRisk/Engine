@@ -24,7 +24,7 @@
 #pragma once
 
 #include <qle/processes/ptdhestonprocess.hpp>
-#include <qle/models/fxhestonparametrization.hpp>
+#include <qle/models/generichestonmodel.hpp>
 #include <qle/models/scriptedtrademarketdata.hpp>
 
 #include <ql/processes/blackscholesprocess.hpp>

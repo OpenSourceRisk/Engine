@@ -24,41 +24,13 @@
 #pragma once
 
 #include <qle/models/parametrization.hpp>
-#include <qle/models/linkablecalibratedmodel.hpp>
+#include <qle/models/generichestonmodel.hpp>
 
 #include <ql/handle.hpp>
 #include <ql/quote.hpp>
 
-namespace QuantLib {
-class HestonModel;
-class PiecewiseTimeDependentHestonModel;
-}; // namespace QuantLib
-
 namespace QuantExt {
 using namespace QuantLib;
-
-/* Single interface for HestonModel, PiecewiseTimeDependentHestonModel, derived from LinkableCalibratedModel.
-   The parameters within the LinkableCalibratedModel are references to the source model's arguments. */
-class GenericHestonModel : public LinkableCalibratedModel {
-public:
-    explicit GenericHestonModel(const ext::shared_ptr<HestonModel>& model);
-    explicit GenericHestonModel(const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& model);
-
-    Real theta(Time t) const;
-    Real kappa(Time t) const;
-    Real sigma(Time t) const;
-    Real rho(Time t) const;
-    Real v0() const;
-    Real s0() const;
-
-    explicit operator ext::shared_ptr<HestonModel>();
-    explicit operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>();
-
-private:
-    void generateArguments();
-    using Model = std::variant<ext::shared_ptr<HestonModel>, ext::shared_ptr<PiecewiseTimeDependentHestonModel>>;
-    Model model_;
-};
 
 /* Parametrization based on GenericHestonModel */
 class FxHestonParametrization : public Parametrization, QuantLib::LazyObject {
