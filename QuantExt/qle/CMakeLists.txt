@@ -235,6 +235,7 @@ models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
 models/gaussianlhplossmodel.cpp
+models/generichestonmodel.cpp
 models/hullwhitebucketing.cpp
 models/hwhistoricalcalibrationmodel.cpp
 models/hwmodel.cpp
@@ -360,6 +361,7 @@ pricingengines/numericlgmmultilegoptionengine.cpp
 pricingengines/pairwisevarianceswapengine.cpp
 pricingengines/paymentdiscountingengine.cpp
 pricingengines/ratedigitalcallspreadengine.cpp
+pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
 pricingengines/volatilityfromvarianceswapengine.cpp
 processes/commodityschwartzstateprocess.cpp
@@ -835,6 +837,7 @@ models/fxlvparametrization.hpp
 models/fxmodel.hpp
 models/gaussian1dcrossassetadaptor.hpp
 models/gaussianlhplossmodel.hpp
+models/generichestonmodel.hpp
 models/homogeneouspooldef.hpp
 models/hullwhitebucketing.hpp
 models/hwconstantparametrization.hpp
@@ -987,6 +990,7 @@ pricingengines/pairwisevarianceswapengine.hpp
 pricingengines/paymentdiscountingengine.hpp
 pricingengines/ratedigitalcallspreadengine.hpp
 pricingengines/tflattice.hpp
+pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
 pricingengines/volatilityfromvarianceswapengine.hpp
 processes/commodityschwartzstateprocess.hpp
