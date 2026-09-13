@@ -9,7 +9,7 @@
 
       <Discretization>Exact</Discretization>
       <!--<Grid>140,2W</Grid>-->
-      <Grid>62,1M</Grid>
+      <Grid>110,1M</Grid>
       <Calendar>EUR,USD,GBP</Calendar>
       <Sequence>SobolBrownianBridge</Sequence>
       <Scenario>Simple</Scenario>
@@ -146,13 +146,14 @@
     </ForeignExchangeModels>
     <CreditModels>
       <LGM name="default">
-        <CalibrationType>None</CalibrationType>
+        <Currency>EUR</Currency>
+        <CalibrationType>Bootstrap</CalibrationType>
         <Volatility>
-          <Calibrate>N</Calibrate>
+          <Calibrate>Y</Calibrate>
           <VolatilityType>Hagan</VolatilityType>
-          <ParamType>Constant</ParamType>
-          <TimeGrid>1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0</TimeGrid>
-          <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01</InitialValue>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid>1.0</TimeGrid>
+          <InitialValue>0.01</InitialValue>
         </Volatility>
         <Reversion>
           <Calibrate>N</Calibrate>
@@ -162,9 +163,9 @@
           <InitialValue>0.03</InitialValue>
         </Reversion>
         <CalibrationCdsOptions>
-          <Expiries> 1Y,  2Y,  4Y,  6Y,  8Y, 10Y, 12Y, 14Y, 16Y, 18Y, 19Y</Expiries>
-          <Terms>   19Y, 18Y, 16Y, 14Y, 12Y, 10Y,  8Y,  6Y,  4Y,  2Y,  1Y</Terms>
-          <Strikes/>
+          <Expiries> 1Y, 2Y, 3Y, 4Y, 5Y, 6Y, 7Y, 8Y, 9Y</Expiries>
+          <Terms>   9Y, 8Y, 7Y, 6Y, 5Y, 4Y, 3Y, 2Y, 1Y</Terms>
+          <Strikes>0.00592669,0.00592669,0.00592669,0.00592669,0.00592669,0.00592669,0.00592669,0.00592669,0.00592669</Strikes>
         </CalibrationCdsOptions>
         <ParameterTransformation>
           <ShiftHorizon>0.0</ShiftHorizon>

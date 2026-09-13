@@ -72,6 +72,7 @@ public:
     enum class DuplicatePillarPolicy {
         KeepLast,
         KeepFirst,
+        KeepDated,
         KeepAll,
         ThrowError
     };
