@@ -16,8 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file fxhestonparametrization.hpp
-    \brief FX Heston parametrization
+/*! \file generichestonmodel.hpp
+    \brief Generic Heston model
     \ingroup models
 */
 

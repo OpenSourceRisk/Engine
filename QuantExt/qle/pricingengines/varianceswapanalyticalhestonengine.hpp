@@ -16,43 +16,31 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file qle/pricingengines/varianceswapgeneralreplicationengine.hpp
-    \brief variance swap engine
+/*! \file qle/pricingengines/varianceswapanalyticalhestonengine.hpp
+    \brief analytical heston variance swap engine
     \ingroup engines
 */
 
 #pragma once
 
-#include <qle/instruments/varianceswap.hpp>
+#include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/models/generichestonmodel.hpp>
-
-#include <ql/quote.hpp>
-#include <ql/index.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
 
-class AnalyticalHestonVarianceSwapEngine : public QuantExt::VarianceSwap2::engine {
+class AnalyticalHestonVarianceSwapEngine : public VarianceSwapBaseEngine {
 public:
     AnalyticalHestonVarianceSwapEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                                        const Handle<GenericHestonModel>& model,
                                        const Handle<YieldTermStructure>& discountingTS,
                                        const bool staticTodaysSpot = true, const bool generateAdditionalResults = true);
 
-    void calculate() const override;
-
 protected:
-    Real calculateAccruedVariance(const Calendar& jointCal) const;
-    Real calculateFutureVariance(const Date& maturity) const;
+    Real calculateFutureVariance(const Date& maturity) const override;
+    Real todaysSpot() const override;
 
-    QuantLib::ext::shared_ptr<Index> index_;
     Handle<GenericHestonModel> model_;
-    Handle<YieldTermStructure> discountingTS_;
-    bool staticTodaysSpot_;
-    bool generateAdditionalResults_;
-
-    mutable Real cachedTodaysSpot_ = Null<Real>();
 };
 
 } // namespace QuantExt
