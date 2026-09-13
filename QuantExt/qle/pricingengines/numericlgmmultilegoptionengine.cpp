@@ -27,6 +27,7 @@
 #include <qle/instruments/rebatedexercise.hpp>
 #include <qle/models/lgmconvolutionsolver2.hpp>
 #include <qle/models/lgmfdsolver.hpp>
+#include <qle/utilities/time.hpp>
 
 #include <ql/cashflows/averagebmacoupon.hpp>
 #include <ql/cashflows/capflooredcoupon.hpp>
@@ -462,6 +463,12 @@ bool NumericLgmMultiLegOptionEngineBase::instrumentIsHandled(
 
 void NumericLgmMultiLegOptionEngineBase::calculate() const {
 
+    // Cash Settlement:
+    // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
+    // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date, so the value is 
+    // identical to physical-settled exercise value.
+    // For ParYieldCurve, we approximate it by taking the physical-settled exercise value.
+
     std::vector<std::string> messages;
     QL_REQUIRE(
         instrumentIsHandled(legs_, payer_, currency_, exercise_, settlementType_, settlementMethod_, messages),
@@ -638,7 +645,8 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             auto rebateNpv =
                 getRebatePv(lgm, t_from, state, discountCurve_, rebatedExercise,
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
-            auto exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv;
+            RandomVariable exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached;
+            exerciseValue += rebateNpv;
             if (generateExerciseFeeNpv) {
                 auto exerciseNow = exerciseValue > optionNpv;
                 exerciseFeeNpv = conditionalResult(exerciseNow, -rebateNpv, exerciseFeeNpv);
