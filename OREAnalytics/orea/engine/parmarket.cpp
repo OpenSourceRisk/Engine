@@ -867,8 +867,8 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
     auto avgOisConvention = conventions->get<AverageOisConvention>(segment->conventionsID());
 
     // Get specific segment type.
-    auto avgOisSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    QL_REQUIRE(avgOisSegment, "ParMarket: expected a 'SimpleYieldCurveSegment' while "
+    auto avgOisSegment = ext::dynamic_pointer_cast<AverageOISYieldCurveSegment>(segment);
+    QL_REQUIRE(avgOisSegment, "ParMarket: expected a 'AverageOISYieldCurveSegment' while "
         "processing average overnight indexed swaps for curve " << curveId);
 
     // Average OIS quote is a composite of a swap quote and a basis spread quote. Expect even number of quotes.
