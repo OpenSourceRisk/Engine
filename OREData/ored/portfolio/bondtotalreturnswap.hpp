@@ -52,6 +52,7 @@ public:
     const LegData& fundingLegData() const { return fundingLegData_; }
     const LegData& additionalCashflowLegData() const { return additionalCashflowLegData_; }
     const bool payTotalReturnLeg() const { return payTotalReturnLeg_; }
+    const bool payBondCashFlowsOnFundingLegDates() const { return payBondCashFlowsOnFundingLegDates_; }
     const Real initialPrice() const { return initialPrice_; }
     const bool useDirtyPrices() const { return useDirtyPrices_; }
     const std::string& observationLag() const { return observationLag_; }
@@ -77,6 +78,7 @@ private:
     Real initialPrice_ = Null<Real>();
     bool useDirtyPrices_ = true;
     bool payBondCashFlowsImmediately_ = false;
+    bool payBondCashFlowsOnFundingLegDates_ = false;
     std::string observationLag_;
     std::string observationConvention_;
     std::string observationCalendar_;
