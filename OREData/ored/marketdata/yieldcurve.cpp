@@ -2502,18 +2502,15 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                 }
 
                 auto futureIndex = futureConvention->index();
-                auto mmFutureDate = [&](const FutureConvention::MmFutureDate dateType) {
-                    if (dateType == FutureConvention::MmFutureDate::IndexMaturity) {
-                        return futureIndex->fixingCalendar().advance(
-                            immDate, futureIndex->tenor(), futureIndex->businessDayConvention());
-                    }
-                    return getMmFutureNextDate(m, y, futureConvention->dateGenerationRule());
-                };
-
-                Date helperEndDate = mmFutureDate(futureConvention->mmFutureRateHelperEndDate());
+                Date helperEndDate = getMmFutureEndDate(
+                    futureIndex, immDate, m, y, futureConvention->mmFutureRateHelperEndDate(),
+                    futureConvention->dateGenerationRule());
                 bool useCustomPillar = usesMmFuturePillarDate(segment->pillarChoice());
-                Date customPillarDate =
-                    useCustomPillar ? mmFutureDate(futureConvention->mmFuturePillarDate()) : Date();
+                Date customPillarDate = useCustomPillar
+                                            ? getMmFutureEndDate(futureIndex, immDate, m, y,
+                                                                 futureConvention->mmFuturePillarDate(),
+                                                                 futureConvention->dateGenerationRule())
+                                            : Date();
                 QuantLib::Pillar::Choice helperPillarChoice =
                     useCustomPillar ? QuantLib::Pillar::Choice::CustomDate : pillarChoice(segment->pillarChoice());
                 bool allowCustomPillarAfterLatestRelevantDate =

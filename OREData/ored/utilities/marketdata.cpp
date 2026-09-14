@@ -471,6 +471,15 @@ Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYe
     return getMmFutureExpiryDate(nextDeliveryMonth.month(), nextDeliveryMonth.year(), rule);
 }
 
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index, const Date& startDate,
+                        Month expiryMonth, Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule) {
+    QL_REQUIRE(index, "getMmFutureEndDate: null index");
+    if (dateType == FutureConvention::MmFutureDate::IndexMaturity)
+        return index->maturityDate(startDate);
+    return getMmFutureNextDate(expiryMonth, expiryYear, rule);
+}
+
 std::string fxIndexNameForDailyLowsOrHighs(const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool lows) {
     if (fxIndex == nullptr) {
         WLOG("fxIndexNameForDailyLowsOrHighs: fxIndex is null, can not derive index name for lows");

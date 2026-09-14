@@ -48,10 +48,13 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/portfolio/swaption.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <qle/instruments/moneymarketfuture.hpp>
 #include <ql/termstructures/yield/piecewiseyieldcurve.hpp>
 #include <ql/time/calendars/target.hpp>
 #include <ql/time/date.hpp>
@@ -1658,6 +1661,21 @@ BOOST_AUTO_TEST_CASE(ParConversionUnregisterObs) {
 BOOST_AUTO_TEST_CASE(CrossCcyFixFloatDependencies) {
     BOOST_TEST_MESSAGE("Testing XFF dependencies with a separate cross-currency curve");
     ParSensitivityAnalysisTest::testCrossCcyFixFloatDependencies();
+}
+
+BOOST_AUTO_TEST_CASE(MmFutureParSensitivityEndDates) {
+    auto index = parseIborIndex("SEK-STIBOR-3M");
+    Date startDate = getMmFutureExpiryDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM);
+    Date indexMaturity = index->maturityDate(startDate);
+    Date nextFutureDate = getMmFutureNextDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM);
+
+    auto indexMaturityFuture = ext::make_shared<MoneyMarketFuture>(index, startDate, indexMaturity);
+    auto nextFutureFuture = ext::make_shared<MoneyMarketFuture>(index, startDate, nextFutureDate);
+
+    BOOST_CHECK_EQUAL(indexMaturityFuture->maturityDate(), Date(16, Mar, 2027));
+    BOOST_CHECK_EQUAL(nextFutureFuture->maturityDate(), Date(17, Mar, 2027));
+    BOOST_CHECK_EQUAL(getMmFutureNextDate(Jan, 2027, FutureConvention::DateGenerationRule::IMMAUD),
+                      Date(8, Apr, 2027));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -27,6 +27,7 @@
 #include <ored/marketdata/market.hpp>
 #include <qle/time/futureexpirycalculator.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <ql/indexes/iborindex.hpp>
 
 #include <string>
 
@@ -127,6 +128,11 @@ Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiry
 
 Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
                          FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM);
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
+                        const QuantLib::Date& startDate, QuantLib::Month expiryMonth,
+                        QuantLib::Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule);
 
 /*! convert the creditCurveId into the internal name for the index tranche credit curve*/
 std::string indexTrancheSpecificCreditCurveName(const std::string& creditCurveId, const double assumedRecoveryRate);
