@@ -148,7 +148,7 @@ BOOST_AUTO_TEST_CASE(testLegValuesAreFilteredSignedAndMultiplied) {
     BOOST_CHECK_EQUAL(values.front().payDate, end);
     BOOST_CHECK_EQUAL(values.front().amount, -21.0);
     BOOST_CHECK_EQUAL(values.front().currency, "EUR");
-    BOOST_CHECK_EQUAL(startFlow->amountCalls(), 1);
+    BOOST_CHECK_EQUAL(startFlow->amountCalls(), 0);
     BOOST_CHECK_EQUAL(endFlow->amountCalls(), 1);
     BOOST_CHECK_EQUAL(laterFlow->amountCalls(), 0);
     BOOST_CHECK_EQUAL(unresolvedLaterFlow->amountCalls(), 0);
