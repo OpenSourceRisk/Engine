@@ -51,9 +51,6 @@ protected:
                                         const AssetClass& assetClassUnderlying,
                                         QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& gbsp,
                                         QuantLib::ext::shared_ptr<Index>& index);
-
-    //! read the StaticTodaysSpot flag (false during Exposure runs)
-    //bool staticTodaysSpot();
 };
 
 //! Replication Engine Builder for Variance Swaps

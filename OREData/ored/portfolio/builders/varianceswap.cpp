@@ -22,6 +22,8 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>
+#include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>  
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 
 namespace ore {
@@ -73,14 +75,6 @@ void VarSwapEngineBuilderBase::buildUnderlyingIndexAndProcess(
         QL_FAIL("Asset class of " + underlyingName + " not recognized.");
     }
 }
-
-//bool VarSwapEngineBuilderBase::staticTodaysSpot() {
-//    bool staticTodaysSpot = false;
-//    if (auto it = globalParameters_.find("RunType"); it != globalParameters_.end() && it->second != "Exposure") {
-//        staticTodaysSpot = parseBool(modelParameter("StaticTodaysSpot", {}, false, "false"));
-//    }
-//    return staticTodaysSpot
-//}
 
 QuantLib::ext::shared_ptr<PricingEngine>
 VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const Currency& ccy,
@@ -134,6 +128,18 @@ VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const 
         return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapEngine>(
             index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
             staticTodaysSpot, generateAdditionalResults());
+}
+
+QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(const string& underlyingName,
+                                                                                const Currency& ccy,
+                                                                                const AssetClass& assetClassUnderlying,
+                                                                                const MomentType& momentType) {
+    QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess> gbsp;
+    QuantLib::ext::shared_ptr<Index> index;
+    buildUnderlyingIndexAndProcess(underlyingName, ccy, assetClassUnderlying, gbsp, index);
+
+    // TODO: implement HestonModelBuilder first
+    QL_FAIL("VarSwapHestonEngineBuilder::engineImpl: not implemented yet");
 }
 
 } // namespace data
