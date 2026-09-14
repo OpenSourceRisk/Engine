@@ -205,10 +205,8 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         QL_REQUIRE(fxIndex_ != "", "no fxIndex provided");
         QL_REQUIRE(calendar_ != "", "no calendar provided");
         if (fxIndex->sourceCurrency() == soldCcy && fxIndex->targetCurrency() == boughtCcy) {
-            std::string invertedName = "FX-" + fxIndex->familyName() + "-" + boughtCcy.code() + "-" + soldCcy.code();
-            auto tmp = market->fxIndex(invertedName);
-            QL_REQUIRE(!tmp.empty(), "Inverted FX Index " << invertedName << " not found");
-            fxIndex = tmp.currentLink();
+            fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market,
+                                   builder->configuration(MarketContext::pricing));
         }
         QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
                    "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
@@ -344,7 +342,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     }
 
     if (start != Date()) {
-        string oreIndexName = IndexNameTranslator::instance().oreName(fxIndex->name());
+        string oreIndexName = fxIndex == nullptr ? fxIndex_ : IndexNameTranslator::instance().oreName(fxIndex->name());
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))
             requiredFixings_.addFixingDate(d, oreIndexName, expiryDate);
     }
