@@ -885,6 +885,7 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
     Real dummyValue = 0.0001;
     auto pillarChoice = segment->pillarChoice();
     const auto& yts = *ytsh;
+    auto baseLoader = baseMarket_->loader();
 
     // We assume in the loop below, with checks, that `i` gives the swap rate and `i + 1` gives the spread. It is the 
     // spread quote that we will be adding to the loader here. We expect that the swap quote has already been 
@@ -892,9 +893,19 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
     // We leave the processing of yield curves with average OIS segments to last to allow for this.
     for (Size i = 0; i < quoteIds.size(); i += 2) {
 
-        // Firstly, check the loader has the swap rate quote. It is an error if we don't have it.
+        // Firstly, check the loader has the swap rate quote. We order average OISs last to allow the ParMarket to have 
+        // generated a swap quote. If it is not there, we try the original loader. If it is in neither, we fail.
         string swapQuoteId = quoteIds[i].first;
-        ext::shared_ptr<MarketDatum> swapMd = loader_->get(swapQuoteId, asof);
+        ext::shared_ptr<MarketDatum> swapMd;
+        if (loader_->has(swapQuoteId, asof)) {
+            swapMd = loader_->get(swapQuoteId, asof);
+        } else if (baseLoader->has(swapQuoteId, asof)) {
+            swapMd = baseLoader->get(swapQuoteId, asof);
+            loader_->add(swapMd);
+        } else {
+            QL_FAIL("ParMarket: neither ParMarket loader nor base loader has quote '" << swapQuoteId << "' while "
+                "processing average overnight indexed swaps for curve " << curveId);
+        }
 
         // Validation for the swap quote.
         auto swapQuote = ext::dynamic_pointer_cast<SwapQuote>(swapMd);

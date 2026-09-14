@@ -2913,14 +2913,7 @@ void YieldCurve::addBMABasisSwaps(const std::size_t index, const ext::shared_ptr
         auto helper = createBmaSwapHelper(bmaQuote, bmaConvention, discountCurve_[index], bmaIndex, iborIndex, pc);
 
         // Create the RateHelperData instance to be added to the instruments vector.
-        RateHelperData data{
-            helper,
-            mainPillarDate(pc, helper->pillarDate()),
-            additionalPillarDates(pc, helper->earliestDate()),
-            "SIFMA Swap",
-            marketQuote->name(),
-            marketQuote->quote()->value()
-        };
+        auto data = makeRateHelperData(helper, pc, "SIFMA Swap", marketQuote);
 
         data.cashflowGenerator = [helper, index, this]() {
 
@@ -2940,10 +2933,6 @@ void YieldCurve::addBMABasisSwaps(const std::size_t index, const ext::shared_ptr
 
             return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
                 discountCurves, fxRates, {}, {});
-        };
-
-        data.quoteErrorGenerator = [helper]() {
-            return helper->quoteError();
         };
 
         // Add the rate helper data to the instruments vector.

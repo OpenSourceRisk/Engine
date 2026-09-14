@@ -37,6 +37,7 @@ def get_list_of_new_examples():
             "ExposureWithCollateral",
             "InitialMargin",
             "MarketRisk",
+            "MarketRiskParRates",
             "MinimalSetup",
             "ORE-API",
             "ORE-Python",

@@ -1542,15 +1542,35 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
     // Create the new SSM yield term structure handle.
     Handle<YieldTermStructure> ych;
 
+    // A special case below is where:
+    // - the index is an active Ibor fallback index with respect to the as of date
+    // - we have a non-null ParMarket
+    // - we have direct par data for the underlying RFR index in the ParMarket
+    // - the Ibor fallback index is marked as "linked" in the ParMarket to the RFR index
+    // In this case, the Ibor fallback index does not have its own yield curve in SSM. It is simply linked to the 
+    // underlying RFR index. We use the flag `linkedToRfr` to denote this case below.
+    //
+    // Note: the only way the ParMarket can have a yield curve data result for an active Ibor fallback index is via it 
+    //       being linked to an RFR index. So, we check this below also.
+    bool linkedToRfr = false;
+    bool iborFallbackActive = iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_);
+
     // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
     if (bc.parMarket) {
         if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
-            ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
+            if (iborFallbackActive) {
+                QL_REQUIRE(data->linked, "ScenarioSimMarket: we have a ParMarket providing yield curve data for an "
+                    "Ibor fallback index " << name << ", active as of " << io::iso_date(asof_)
+                    << ", but the yield curve data is not linked to an RFR.");
+                linkedToRfr = true;
+            } else {
+                ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
+            }
         }
     }
 
     // If we didn't have a par curve, ych will still be empty so we use the usual approach to populate it.
-    if (ych.empty()) {
+    if (ych.empty() && !linkedToRfr) {
         Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
         const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
         ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts, index->fixingCalendar(), tenors);
@@ -1563,10 +1583,14 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         index = Handle<IborIndex>(fallbackIndex->originalIndex());
 
     // Clone the index linked to the new SSM yield term structure handle as forwarding term structure.
-    ext::shared_ptr<IborIndex> ssmIndex = index->clone(ych);
+    // Note: if `linkedToRfr` is true, ych is still empty and the creation of the fallback index in the if branch below 
+    //       fails due to calls like `originalIndex->forwardingTermStructure()->dayCounter()` in 
+    //       `SpreadedIndexYieldCurve`. So set `ssmIndex` to `index` in this case. It then gets replaced in the if 
+    //        branch below in any case.
+    ext::shared_ptr<IborIndex> ssmIndex = linkedToRfr ? *index : index->clone(ych);
 
     // Handle Ibor fallback indices.
-    if (iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_)) {
+    if (iborFallbackActive) {
 
         const auto& fallbackData = iborFallbackConfig_->fallbackData(name);
         auto ssmRfrIndexIt = iborIndices_.find(std::pair{Market::defaultConfiguration, fallbackData.rfrIndex});
@@ -1578,7 +1602,7 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         QL_REQUIRE(ssmRfrIndex, "Could not cast '" << fallbackData.rfrIndex << "' to overnight index when "
             "building the ibor fallback index '" << name << "'");
 
-        bool useRfr = iborFallbackConfig_->useRfrCurveInSimulationMarket();
+        bool useRfr = linkedToRfr || iborFallbackConfig_->useRfrCurveInSimulationMarket();
         if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(ssmIndex))
             ssmIndex = ext::make_shared<QuantExt::FallbackOvernightIndex>(onIndex, ssmRfrIndex, fallbackData.spread,
                 fallbackData.switchDate, useRfr);
