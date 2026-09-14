@@ -240,6 +240,9 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
                        "SaccrCalculator::processCrifRecord(): IR maturity bucket must be 1, 2 or 3, got '"
                            << record.bucket << "'");
             const Size bucketIndex = static_cast<Size>(record.bucket[0] - '1');
+            // Explicitly zero-initialize on first insertion
+            if (irBucketEffectiveNotional_.find(hedgingSetKey) == irBucketEffectiveNotional_.end())
+                irBucketEffectiveNotional_[hedgingSetKey] = IrBucketNotionals{};
             irBucketEffectiveNotional_[hedgingSetKey][bucketIndex] += effectiveNotionalBase;
         } else {
             effectiveNotional_[hedgingSetKey] += effectiveNotionalBase;
