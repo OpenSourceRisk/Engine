@@ -189,28 +189,17 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     bool knockedIn = false;
     bool knockedOut = false;
     Handle<Quote> spot = market->fxSpot(boughtCurrency_ + soldCurrency_);
-    
+
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
     if (!fxIndex_.empty()) {
-        auto fxi = market->fxIndex(fxIndex_);
-        if (!fxi.empty()) {
-            fxIndex = fxi.currentLink();
-        }
+        fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market,
+                               builder->configuration(MarketContext::pricing));
     }
-        
 
     // checking fixings
     if (startDate_ != "" && parseDate(startDate()) < today) {
-
         QL_REQUIRE(fxIndex_ != "", "no fxIndex provided");
         QL_REQUIRE(calendar_ != "", "no calendar provided");
-        if (fxIndex->sourceCurrency() == soldCcy && fxIndex->targetCurrency() == boughtCcy) {
-            fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market,
-                                   builder->configuration(MarketContext::pricing));
-        }
-        QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
-                   "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
-
         Date d = start;
         while (d < today && !knockedIn && !knockedOut) {
             Real fixing = Null<Real>();
@@ -341,8 +330,8 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, fxRates));
     }
 
-    if (start != Date()) {
-        string oreIndexName = fxIndex == nullptr ? fxIndex_ : IndexNameTranslator::instance().oreName(fxIndex->name());
+    if (start != Date() && fxIndex != nullptr) {
+        string oreIndexName = IndexNameTranslator::instance().oreName(fxIndex->name());
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))
             requiredFixings_.addFixingDate(d, oreIndexName, expiryDate);
     }
