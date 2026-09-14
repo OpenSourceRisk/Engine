@@ -161,6 +161,13 @@ are {\tt BondData}, {\tt TotalReturnData} and {\tt FundingData}.
 
     Allowable values: \emph{true} (immediate payment of bond cashflows) or \emph{false} (bond cashflows are paid on the next
                       return payment date)
+
+  \item PayBondCashFlowsOnFundingLegDates [Optional]: If true, bond cashflows such as coupon or amortisation payments 
+    are paid on the first funding leg payment date that is on or after the bond cashflow date. If omitted, the default value is false. 
+    If \emph{PayBondCashFlowsImmediately} is true, it takes priority and bond cashflows are paid when they occur.
+
+    Allowable values: \emph{true} (bond cashflows are paid on the next funding leg payment date) or \emph{false} (bond cashflows are paid on the next
+                      return payment date).
   \end{itemize}
 
 \item The {\tt FundingData} block specifies the funding leg, which can be of any leg type. The {\tt FundingData}

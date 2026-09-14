@@ -42,6 +42,7 @@
 #include <ored/utilities/parsers.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
+#include <qle/models/cdsoptionhelper.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/fxbsconstantparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
@@ -1143,6 +1144,8 @@ void CrossAssetModelBuilder::buildModel() const {
             crLgmCalibrationErrors_[i] = getCalibrationError(crLgmOptionBaskets_[i]);
             if (crData->calibrationType() == CalibrationType::Bootstrap) {
                 if (fabs(crLgmCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
+                    TLOGGERSTREAM("Calibration details:");
+                    TLOGGERSTREAM(getCalibrationDetails(crLgmOptionBaskets_[i], crLgmParametrizations[i]));
                     TLOGGERSTREAM("rmse = " << crLgmCalibrationErrors_[i]);
                 } else {
                     std::string exceptionMessage = "CR LGM " + crName + " index " + std::to_string(i) +

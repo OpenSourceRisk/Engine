@@ -252,6 +252,18 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
                             parseCalendar(fundingLegData_.paymentCalendar()));
     }
 
+    std::vector<Date> bondCashflowPaymentDates;
+    if (payBondCashFlowsOnFundingLegDates_) {
+        for (const auto& cf : fundingLeg) {
+            bondCashflowPaymentDates.push_back(cf->date());
+        }
+        for (const auto& cf : fundingNotionalLeg) {
+            bondCashflowPaymentDates.push_back(cf->date());
+        }
+        std::sort(bondCashflowPaymentDates.begin(), bondCashflowPaymentDates.end());
+        bondCashflowPaymentDates.erase(std::unique(bondCashflowPaymentDates.begin(), bondCashflowPaymentDates.end()), bondCashflowPaymentDates.end());
+    }
+
     QuantLib::ext::shared_ptr<QuantExt::BondTRS> bondTRS;
     std::optional<QuantExt::BondTRS::AdditionalCashFlowInput> additional;
 
@@ -284,7 +296,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
         parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
-        payLagPeriod, paymentCalendar, additional);
+        payLagPeriod, paymentCalendar, bondCashflowPaymentDates, additional);
 
 
     QuantLib::ext::shared_ptr<BondTRSEngineBuilder> trsBondBuilder =
@@ -385,6 +397,8 @@ void BondTRS::fromXML(XMLNode* node) {
     }
     payBondCashFlowsImmediately_ =
         XMLUtils::getChildValueAsBool(bondTRSDataNode, "PayBondCashFlowsImmediately", false, false);
+    payBondCashFlowsOnFundingLegDates_ =
+        XMLUtils::getChildValueAsBool(bondTRSDataNode, "PayBondCashFlowsOnFundingLegDates", false, false);
 
     XMLNode* bondTRSFundingNode = XMLUtils::getChildNode(bondTRSNode, "FundingData");
     XMLNode* fLegNode = XMLUtils::getChildNode(bondTRSFundingNode, "LegData");
@@ -448,6 +462,8 @@ XMLNode* BondTRS::toXML(XMLDocument& doc) const {
     XMLUtils::appendNode(trsDataNode, scheduleData_.toXML(doc));
 
     XMLUtils::addChild(doc, trsDataNode, "PayBondCashFlowsImmediately", payBondCashFlowsImmediately_);
+    if (payBondCashFlowsOnFundingLegDates_)
+        XMLUtils::addChild(doc, trsDataNode, "PayBondCashFlowsOnFundingLegDates", payBondCashFlowsOnFundingLegDates_);
 
     XMLNode* fundingDataNode = doc.allocNode("FundingData");
     XMLUtils::appendNode(bondTRSNode, fundingDataNode);
