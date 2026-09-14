@@ -811,6 +811,13 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="mmFutureDate">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="IndexMaturity"/>
+      <xs:enumeration value="NextFutureDate"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="dayOfMonth">
     <xs:restriction base="xs:integer">
       <xs:minInclusive value="1"/>

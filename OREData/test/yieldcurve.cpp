@@ -27,6 +27,8 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <oret/util/datapaths.hpp>
@@ -622,6 +624,87 @@ BOOST_DATA_TEST_CASE(testOiFirstFutureDateVsValuationDate, bdata::make(oiFutureC
         Handle<YieldTermStructure> yts;
         BOOST_REQUIRE_NO_THROW(yts = todaysMarket->discountCurve("USD"));
         BOOST_REQUIRE_NO_THROW(yts->discount(1.0));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testMmFutureIndependentDates) {
+
+    using MmFutureDate = FutureConvention::MmFutureDate;
+
+    Date asof(1, Dec, 2026);
+    Settings::instance().evaluationDate() = asof;
+
+    const vector<string> quotes{"MM_FUTURE/PRICE/SEK/2026-12/SEK/3M",
+                                "MM_FUTURE/PRICE/SEK/2027-03/SEK/3M"};
+    const vector<string> marketData{
+        to_string(asof) + " " + quotes[0] + " 98.0",
+        to_string(asof) + " " + quotes[1] + " 97.5"};
+    const vector<pair<MmFutureDate, MmFutureDate>> combinations{
+        {MmFutureDate::IndexMaturity, MmFutureDate::IndexMaturity},
+        {MmFutureDate::IndexMaturity, MmFutureDate::NextFutureDate},
+        {MmFutureDate::NextFutureDate, MmFutureDate::IndexMaturity},
+        {MmFutureDate::NextFutureDate, MmFutureDate::NextFutureDate}};
+
+    auto index = parseIborIndex("SEK-STIBOR-3M");
+    vector<Date> startDates{getMmFutureExpiryDate(Dec, 2026), getMmFutureExpiryDate(Mar, 2027)};
+    vector<Date> indexMaturityDates;
+    vector<Date> nextFutureDates;
+    for (Size i = 0; i < startDates.size(); ++i) {
+        indexMaturityDates.push_back(
+            index->fixingCalendar().advance(startDates[i], index->tenor(), index->businessDayConvention()));
+        Month deliveryMonth = i == 0 ? Dec : Mar;
+        Natural deliveryYear = i == 0 ? 2026 : 2027;
+        nextFutureDates.push_back(getMmFutureNextDate(deliveryMonth, deliveryYear));
+    }
+    BOOST_CHECK_EQUAL(indexMaturityDates[0], Date(16, Mar, 2027));
+    BOOST_CHECK_EQUAL(indexMaturityDates[1], Date(17, Jun, 2027));
+    BOOST_CHECK_EQUAL(nextFutureDates[0], Date(17, Mar, 2027));
+    BOOST_CHECK_EQUAL(nextFutureDates[1], Date(16, Jun, 2027));
+
+    for (const auto& combination : combinations) {
+        auto spec = QuantLib::ext::make_shared<YieldCurveSpec>("SEK", "SEK-STIBOR-3M");
+        CurveConfigurations curveConfigs;
+        vector<QuantLib::ext::shared_ptr<YieldCurveSegment>> segments{
+            QuantLib::ext::make_shared<SimpleYieldCurveSegment>(
+                "Future", "SEK-STIBOR-3M-FUTURES", quotes, "SEK-STIBOR-3M")};
+        auto yieldCurveConfig = QuantLib::ext::make_shared<YieldCurveConfig>(
+            "SEK-STIBOR-3M", "SEK STIBOR 3M curve", "SEK", "SEK-STIBOR-3M", segments);
+        curveConfigs.add(CurveSpec::CurveType::Yield, "SEK-STIBOR-3M", yieldCurveConfig);
+
+        auto conventions = QuantLib::ext::make_shared<Conventions>();
+        InstrumentConventions::instance().setConventions(conventions);
+        conventions->add(QuantLib::ext::make_shared<FutureConvention>(
+            "SEK-STIBOR-3M-FUTURES", "SEK-STIBOR-3M", RateAveraging::Type::Compound,
+            FutureConvention::DateGenerationRule::IMM, "", "", combination.first, combination.second));
+
+        MarketDataLoader loader(marketData);
+        YieldCurve yieldCurve(asof, {spec}, curveConfigs, loader);
+
+        auto calibrationInfo = yieldCurve.calibrationInfo();
+        BOOST_REQUIRE(calibrationInfo);
+        BOOST_REQUIRE_EQUAL(calibrationInfo->rateHelperPillarDates.size(), quotes.size());
+        BOOST_REQUIRE_EQUAL(calibrationInfo->rateHelperCashflows.size(), quotes.size());
+        BOOST_REQUIRE_EQUAL(calibrationInfo->rateHelperQuoteErrors.size(), quotes.size());
+
+        for (Size i = 0; i < quotes.size(); ++i) {
+            Date expectedEnd =
+                combination.first == MmFutureDate::IndexMaturity ? indexMaturityDates[i] : nextFutureDates[i];
+            Date expectedPillar =
+                combination.second == MmFutureDate::IndexMaturity ? indexMaturityDates[i] : nextFutureDates[i];
+
+            BOOST_REQUIRE_EQUAL(calibrationInfo->rateHelperPillarDates[i].size(), 1);
+            BOOST_CHECK_EQUAL(*calibrationInfo->rateHelperPillarDates[i].begin(), expectedPillar);
+            BOOST_CHECK_SMALL(calibrationInfo->rateHelperQuoteErrors[i], 1e-8);
+
+            Date latestPayDate;
+            Date latestAccrualEndDate;
+            for (const auto& cashflow : calibrationInfo->rateHelperCashflows[i]) {
+                latestPayDate = std::max(latestPayDate, cashflow.payDate);
+                latestAccrualEndDate = std::max(latestAccrualEndDate, cashflow.accrualEndDate);
+            }
+            BOOST_CHECK_EQUAL(latestPayDate, expectedEnd);
+            BOOST_CHECK_EQUAL(latestAccrualEndDate, expectedEnd);
+        }
     }
 }
 

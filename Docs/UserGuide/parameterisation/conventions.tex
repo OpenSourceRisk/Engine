@@ -165,6 +165,25 @@ future quotes, for example futures on Euribor 3M or SOFR 3M underlyings. The str
     index calendar - or if given the calendar given in the field `Calendar'. This tenor is
     derived from the market quote, see \ref{ss:market_data_oi_index_future_prices}.
   \end{itemize}
+\item MmFutureRateHelperEndDate [Optional]: Only applicable to MM futures. Controls the end date used by the MM future
+    rate helper for its accrual period, implied quote and calibration cashflow reporting. The allowable values are:
+    \begin{itemize}
+    \item \lstinline!IndexMaturity!: The MM future start date is advanced by the tenor of the underlying index using the
+      index fixing calendar and business day convention. This is the default.
+    \item \lstinline!NextFutureDate!: The existing MM future date-generation rule is applied in the delivery month plus
+      three months.
+    \end{itemize}
+\item MmFuturePillarDate [Optional]: Only applicable to MM futures. Controls the end-date bootstrap pillar selected from
+    the MM future convention. The allowable values are \lstinline!IndexMaturity! and \lstinline!NextFutureDate!, with
+    \lstinline!IndexMaturity! as the default. This setting is independent of \lstinline!MmFutureRateHelperEndDate!.
+    It is used when the yield curve segment has a \lstinline!PillarChoice! of \lstinline!MaturityDate!,
+    \lstinline!LastRelevantDate!, \lstinline!StartDateAndMaturityDate! or
+    \lstinline!StartDateAndLastRelevantDate!. The \lstinline!StartDate! and \lstinline!NoPillar! choices remain
+    authoritative and do not use this convention setting. For \lstinline!StartDateAndMaturityDate! and
+    \lstinline!StartDateAndLastRelevantDate!, the start date remains the additional pillar.
+\item For overnight index futures, \lstinline!MmFutureRateHelperEndDate! and \lstinline!MmFuturePillarDate! are
+    ignored. Overnight index future date generation remains controlled by \lstinline!DateGenerationRule! and the other
+    overnight-index-specific fields described above.
 \item Calendar: Only applicable to overnight index futures with date generation rule `FirstDayOfMonth'. Overwrites the
     calendar used to adjust the start and end date of the future. Optional, if not given, the overnight index publishing
     calendar will be used to adjust the future start and end date.
@@ -189,12 +208,37 @@ AUD-BBSW-3M, NZD-BKBM-3M, CAD-CORRA-3M, SOFR-3M and SOFR-1M future conventions.
   <Id> </Id>
   <Index> </Index>
   <DateGenerationRule> </DateGenerationRule>
+  <MmFutureRateHelperEndDate> </MmFutureRateHelperEndDate>
+  <MmFuturePillarDate> </MmFuturePillarDate>
   <OvernightIndexFutureNettingType> </OvernightIndexFutureNettingType>
 </Future>
 \end{minted}
 \caption{Future conventions}
 \label{lst:future_conventions}
 \end{listing}
+
+For example, the following convention uses the index maturity for the MM future rate-helper end date but the date
+generated from the delivery month three months later for the bootstrap pillar:
+
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+<Future>
+  <Id>SEK-STIBOR-3M-FUTURES</Id>
+  <Index>SEK-STIBOR-3M</Index>
+  <DateGenerationRule>IMM</DateGenerationRule>
+  <MmFutureRateHelperEndDate>IndexMaturity</MmFutureRateHelperEndDate>
+  <MmFuturePillarDate>NextFutureDate</MmFuturePillarDate>
+</Future>
+\end{minted}
+\caption{SEK STIBOR 3M MM Future convention with independent end-date and pillar-date settings}
+\label{lst:future_conventions_sek_stibor}
+\end{listing}
+
+The two MM-future date settings are independent, so all four combinations of \lstinline!IndexMaturity! and
+\lstinline!NextFutureDate! are valid. If either element is omitted, that element defaults to
+\lstinline!IndexMaturity!, preserving the historical behaviour. The rate-helper end date remains the actual end of the
+accrual period even when the selected bootstrap pillar is a different date.
 
 \begin{listing}[H]
 %\hrule\medskip

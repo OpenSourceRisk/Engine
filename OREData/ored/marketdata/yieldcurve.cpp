@@ -122,6 +122,13 @@ QuantLib::Pillar::Choice pillarChoice(const YieldCurveSegment::PillarChoice c) {
     }
 }
 
+bool usesMmFuturePillarDate(const YieldCurveSegment::PillarChoice c) {
+    return c == YieldCurveSegment::PillarChoice::MaturityDate ||
+           c == YieldCurveSegment::PillarChoice::LastRelevantDate ||
+           c == YieldCurveSegment::PillarChoice::StartDateAndMaturityDate ||
+           c == YieldCurveSegment::PillarChoice::StartDateAndLastRelevantDate;
+}
+
 // Helper function to determine main pillar date in RateHelperData
 QuantLib::Date mainPillarDate(YieldCurveSegment::PillarChoice c, const QuantLib::Date& rateHelperPillarDate) {
     if (c == YieldCurveSegment::PillarChoice::NoPillar)
@@ -2494,14 +2501,39 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                     continue;
                 }
 
-                // Determine the futures type for validation
-                Futures::Type futuresType = (futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMM)
-                                            ? Futures::IMM
-                                            : Futures::Custom;
+                auto futureIndex = futureConvention->index();
+                auto mmFutureDate = [&](const FutureConvention::MmFutureDate dateType) {
+                    if (dateType == FutureConvention::MmFutureDate::IndexMaturity) {
+                        return futureIndex->fixingCalendar().advance(
+                            immDate, futureIndex->tenor(), futureIndex->businessDayConvention());
+                    }
+                    return getMmFutureNextDate(m, y, futureConvention->dateGenerationRule());
+                };
 
-                auto helper = QuantLib::ext::make_shared<FuturesRateHelper>(futureQuote->quote(), immDate,
-                                                                            futureConvention->index(), 0.0, futuresType,
-                                                                            pillarChoice(segment->pillarChoice()));
+                Date helperEndDate = mmFutureDate(futureConvention->mmFutureRateHelperEndDate());
+                bool useCustomPillar = usesMmFuturePillarDate(segment->pillarChoice());
+                Date customPillarDate =
+                    useCustomPillar ? mmFutureDate(futureConvention->mmFuturePillarDate()) : Date();
+                QuantLib::Pillar::Choice helperPillarChoice =
+                    useCustomPillar ? QuantLib::Pillar::Choice::CustomDate : pillarChoice(segment->pillarChoice());
+                bool allowCustomPillarAfterLatestRelevantDate =
+                    useCustomPillar && customPillarDate > helperEndDate;
+
+                QuantLib::ext::shared_ptr<FuturesRateHelper> helper;
+                if (futureConvention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
+                    // Determine the futures type for validation
+                    Futures::Type futuresType =
+                        (futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMM)
+                            ? Futures::IMM
+                            : Futures::Custom;
+                    helper = QuantLib::ext::make_shared<FuturesRateHelper>(
+                        futureQuote->quote(), immDate, futureIndex, 0.0, futuresType, helperPillarChoice,
+                        customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+                } else {
+                    helper = QuantLib::ext::make_shared<FuturesRateHelper>(
+                        futureQuote->quote(), immDate, helperEndDate, futureIndex->dayCounter(), 0.0, Futures::Custom,
+                        helperPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+                }
 
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),

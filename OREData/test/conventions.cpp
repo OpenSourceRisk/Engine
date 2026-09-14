@@ -61,6 +61,44 @@ BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(ConventionsTests)
 
+BOOST_AUTO_TEST_CASE(testFutureConventionMmFutureDates) {
+
+    using MmFutureDate = FutureConvention::MmFutureDate;
+
+    auto convention = QuantLib::ext::make_shared<FutureConvention>();
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(
+        "<Future><Id>USD-LIBOR-3M-FUTURES</Id><Index>USD-LIBOR-3M</Index></Future>"));
+    BOOST_CHECK(convention->mmFutureRateHelperEndDate() == MmFutureDate::IndexMaturity);
+    BOOST_CHECK(convention->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    string defaultXml = convention->toXMLString();
+    BOOST_CHECK(defaultXml.find("<MmFutureRateHelperEndDate>IndexMaturity</MmFutureRateHelperEndDate>") != string::npos);
+    BOOST_CHECK(defaultXml.find("<MmFuturePillarDate>IndexMaturity</MmFuturePillarDate>") != string::npos);
+
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(
+        "<Future>"
+        "<Id>USD-LIBOR-3M-FUTURES</Id>"
+        "<Index>USD-LIBOR-3M</Index>"
+        "<MmFutureRateHelperEndDate>NextFutureDate</MmFutureRateHelperEndDate>"
+        "<MmFuturePillarDate>IndexMaturity</MmFuturePillarDate>"
+        "</Future>"));
+    BOOST_CHECK(convention->mmFutureRateHelperEndDate() == MmFutureDate::NextFutureDate);
+    BOOST_CHECK(convention->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    auto roundTripped = QuantLib::ext::make_shared<FutureConvention>();
+    BOOST_CHECK_NO_THROW(roundTripped->fromXMLString(convention->toXMLString()));
+    BOOST_CHECK(roundTripped->mmFutureRateHelperEndDate() == MmFutureDate::NextFutureDate);
+    BOOST_CHECK(roundTripped->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    BOOST_CHECK_THROW(convention->fromXMLString(
+        "<Future>"
+        "<Id>USD-LIBOR-3M-FUTURES</Id>"
+        "<Index>USD-LIBOR-3M</Index>"
+        "<MmFutureRateHelperEndDate>Unknown</MmFutureRateHelperEndDate>"
+        "</Future>"),
+                      QuantLib::Error);
+}
+
 BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionConstruction) {
 
     BOOST_TEST_MESSAGE("Testing cross currency fix float convention construction");

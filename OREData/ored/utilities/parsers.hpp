@@ -526,6 +526,12 @@ FutureConvention::DateGenerationRule parseFutureDateGenerationRule(const std::st
 //! Write QuantLib::RateAveraging::Type to stream
 std::ostream& operator<<(std::ostream& os, FutureConvention::DateGenerationRule t);
 
+//! Convert text to FutureConvention::MmFutureDate
+FutureConvention::MmFutureDate parseMmFutureDate(const std::string& s);
+
+//! Write FutureConvention::MmFutureDate to stream
+std::ostream& operator<<(std::ostream& os, FutureConvention::MmFutureDate t);
+
 //! Convert text to InflationSwapConvention::PublicationRoll
 InflationSwapConvention::PublicationRoll parseInflationSwapPublicationRoll(const std::string& s);
 
