@@ -239,7 +239,7 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
             QL_REQUIRE(record.bucket == "1" || record.bucket == "2" || record.bucket == "3",
                        "SaccrCalculator::processCrifRecord(): IR maturity bucket must be 1, 2 or 3, got '"
                            << record.bucket << "'");
-            const Size bucketIndex = static_cast<Size>(record.bucket[0] - '1');
+            const Size bucketIndex = parseNatural(&record.bucket[0]) - 1;
             // Explicitly zero-initialize on first insertion
             if (irBucketEffectiveNotional_.find(hedgingSetKey) == irBucketEffectiveNotional_.end())
                 irBucketEffectiveNotional_[hedgingSetKey] = IrBucketNotionals{};
