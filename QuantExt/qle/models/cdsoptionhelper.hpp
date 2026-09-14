@@ -43,7 +43,7 @@ public:
         const Schedule& schedule, const BusinessDayConvention paymentConvention, const DayCounter& dayCounter,
         const Handle<DefaultProbabilityTermStructure>& probability, const Real recoveryRate,
         const Handle<YieldTermStructure>& termStructureSwapCurrency,
-        const Handle<YieldTermStructure>& termStructureTradeCollateral, const Rate spread = Null<Rate>(),
+        const Handle<YieldTermStructure>& termStructureTradeCollateral, const Rate strike = Null<Rate>(),
         const Rate upfront = Null<Rate>(), const bool settlesAccrual = true,
         const CreditDefaultSwap::ProtectionPaymentTime proteectionPaymentTime =
             CreditDefaultSwap::ProtectionPaymentTime::atDefault,

@@ -1713,6 +1713,19 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
                         instrumentsPerSegment[i].erase(std::next(it, 1));
                         break;
+                    case YieldCurveSegment::DuplicatePillarPolicy::KeepDated: {
+                        auto next = std::next(it, 1);
+                        bool keepFirst = it->datedQuote && !next->datedQuote;
+                        const string retainedQuote = keepFirst ? it->mdQuoteLabel : next->mdQuoteLabel;
+                        const string discardedQuote = keepFirst ? next->mdQuoteLabel : it->mdQuoteLabel;
+                        DLOG("KeepDated retained quote '" << retainedQuote << "' and discarded quote '"
+                                                         << discardedQuote << "'");
+                        if (keepFirst)
+                            instrumentsPerSegment[i].erase(next);
+                        else
+                            it = instrumentsPerSegment[i].erase(it);
+                        break;
+                    }
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
                         ++it;
                         break;
@@ -2550,6 +2563,7 @@ void YieldCurve::addOISs(const std::size_t index, const ext::shared_ptr<YieldCur
         string helperType;
 
         // Create the relevant helper.
+        bool datedQuote = false;
         if (brlCdiIndex) {
             auto brlCdihelper = createBrlCdiHelper(oisQuote, oisConvention, brlCdiIndex, onIndexTsGiven,
                 discountCurve_[index], discountCurveGiven_[index], pc);
@@ -2568,10 +2582,12 @@ void YieldCurve::addOISs(const std::size_t index, const ext::shared_ptr<YieldCur
             swap = oishelper->swap();
             helper = oishelper;
             helperType = "OIS Dated";
+            datedQuote = true;
         }
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(helper, pc, helperType, marketQuote);
+        data.datedQuote = datedQuote;
 
         data.cashflowGenerator = [helper, swap, index, this]() {
             const auto& dsc = discountCurveGiven_[index] ? *discountCurve_[index]
@@ -3334,6 +3350,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
         // Create the RateHelperData instance to be added to the instruments vector.
         auto data = makeRateHelperData(fxSwapHelper, segment->pillarChoice(), "FX Forward", marketQuote);
+        data.datedQuote = isFxFwdDateBased(fxForwardQuote->term());
 
         data.cashflowGenerator = [fxSwapHelper, knownCurrency, knownDiscountCurve, fxSpotSourceCcy,
             fxSpotTargetCcy, nearLegOutright, asofDate = asofDate_]()

@@ -180,6 +180,7 @@ private:
         ext::shared_ptr<MarketDatum> marketDatum;
         std::function<std::vector<TradeCashflowReportData>()> cashflowGenerator;
         std::function<double()> quoteErrorGenerator;
+        bool datedQuote = false;
         Date minPillarDate() const; // Date::maxDate() if rh has no pillar dates
         Date maxPillarDate() const; // Date::minDate() if rh has no pillar dates
     };

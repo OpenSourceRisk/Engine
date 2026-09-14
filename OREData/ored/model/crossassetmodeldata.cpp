@@ -656,7 +656,7 @@ void CrossAssetModelData::buildCrConfigs(std::map<std::string, QuantLib::ext::sh
                 def->calibrationType(), def->reversionType(), def->volatilityType(), def->calibrateH(),
                 def->hParamType(), def->hTimes(), def->hValues(), def->calibrateA(), def->aParamType(), def->aTimes(),
                 def->aValues(), def->shiftHorizon(), def->scaling(), def->optionExpiries(), def->optionTerms(),
-                def->optionStrikes()));
+                def->optionStrikes(), def->ccy()));
         }
         LOG("CrossAssetModelData: CR config added for name " << name << " " << name);
     }
