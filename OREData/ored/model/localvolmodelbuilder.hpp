@@ -41,8 +41,8 @@ public:
         const std::vector<Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {}, const bool observeContinuum = false,
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {});
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {});
     LocalVolModelBuilder(
         const Handle<YieldTermStructure>& curve, const ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::set<Date>& simulationDates = {}, const std::set<Date>& addDates = {},
@@ -50,8 +50,8 @@ public:
         const std::vector<Real>& calibrationMoneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {}, const bool observeContinuum = false,
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {})
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {})
         : LocalVolModelBuilder(std::vector<Handle<YieldTermStructure>>{curve},
                                std::vector<ext::shared_ptr<GeneralizedBlackScholesProcess>>{process}, simulationDates,
                                addDates, timeStepsPerYear, lvType, calibrationMoneyness, referenceCalibrationGrid,

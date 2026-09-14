@@ -27,6 +27,7 @@
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/methods/multipathgeneratorbase.hpp>

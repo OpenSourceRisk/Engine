@@ -49,8 +49,11 @@ public:
     FxData() = default;
     virtual ~FxData() = default;
 
-    FxData(std::string foreignCcy, std::string domesticCcy, std::string name)
-        : foreignCcy_(std::move(foreignCcy)), domesticCcy_(std::move(domesticCcy)), name_(std::move(name)) {}
+    FxData(std::string foreignCcy, std::string domesticCcy, std::string name,
+           const std::size_t genericMcEngineSamples = 8192, const std::size_t genericMcEngineTimeStepsPerYear = 24)
+        : foreignCcy_(std::move(foreignCcy)), domesticCcy_(std::move(domesticCcy)), name_(std::move(name)),
+          genericMcEngineSamples_(genericMcEngineSamples),
+          genericMcEngineTimeStepsPerYear_(genericMcEngineTimeStepsPerYear) {}
 
     //! \name Setters/Getters
     //@{
@@ -58,6 +61,8 @@ public:
     const std::string& domesticCcy() const { return domesticCcy_; }
     void setDomesticCcy(std::string ccy) { domesticCcy_ = std::move(ccy); }
     void setForeignCcy(std::string ccy) { foreignCcy_ = std::move(ccy); }
+    std::size_t genericMcEngineSamples() const { return genericMcEngineSamples_; }
+    std::size_t genericMcEngineTimeStepsPerYear() const { return genericMcEngineTimeStepsPerYear_; }
     //@}
 
     //! \name Serialisation
@@ -75,6 +80,8 @@ protected:
     std::string foreignCcy_;
     std::string domesticCcy_;
     std::string name_;
+    std::size_t genericMcEngineSamples_ = 8192;
+    std::size_t genericMcEngineTimeStepsPerYear_ = 24;
 };
 
 } // namespace data

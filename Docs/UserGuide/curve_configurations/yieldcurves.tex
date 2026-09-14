@@ -246,8 +246,14 @@ procedure. This is an optional node. If it is left blank or omitted, then the pr
 curve being bootstrapped i.e.\ the current CurveId. The \lstinline!PillarChoice! node determines the bootstrap pillars
 that are used (MaturityDate, LastRelevantDate, NoPillar, StartDate, StartDateAndMaturityDate,
 StartDateAndLastRelevantDate; if not given 'LastRelevantDate' is the default
-value). The \lstinline!DuplicatePillarPolcicy! node determined how curve instruments within the same segment with
-identical pillar dates are handled (Keep Last, KeepFirst, KeepAll, ThrowError; if not given 'KeepLast' is used).
+value). The \lstinline!DuplicatePillarPolicy! node determines how curve instruments within the same segment with
+identical main pillar dates are handled (KeepLast, KeepFirst, KeepDated, KeepAll, ThrowError; if not given 'KeepLast'
+is used).
+
+The opt-in \lstinline!KeepDated! policy prefers an explicit-date quote over tenor-based quotes when they have the same
+main pillar date, regardless of configuration order. Multiple candidates within the selected class use the last
+configured quote; an unavailable optional dated quote does not suppress available tenor quotes. Different main pillars,
+additional helper dates, direct-curve resolution and existing FX ON/TN/SN preferences are unaffected.
 
 The \lstinline!Priority! node determines the priority of the segment, this has to be a non-negative integer. A lower
 number means a higher priority (more ``important'') segment. If two adjacent segments overlap w.r.t. the pillar dates of

@@ -81,6 +81,8 @@ protected:
         Conversion conversion);
 
 private:
+    void calculate() const;
+    mutable Real value_ = Null<Real>();
     Handle<Quote> quote_;
     Handle<YieldTermStructure> sourceYts_;
     Handle<YieldTermStructure> targetYts_;

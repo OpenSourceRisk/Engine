@@ -34,7 +34,7 @@ CdsOptionHelper::CdsOptionHelper(const Date& exerciseDate, const Handle<Quote>& 
                                  const DayCounter& dayCounter,
                                  const Handle<DefaultProbabilityTermStructure>& probability, const Real recoveryRate,
                                  const Handle<YieldTermStructure>& termStructureSwapCurrency,
-                                 const Handle<YieldTermStructure>& termStructureTradeCollateral, const Rate spread,
+                                 const Handle<YieldTermStructure>& termStructureTradeCollateral, const Rate strike,
                                  const Rate upfront, const bool settlesAccrual,
                                  const CreditDefaultSwap::ProtectionPaymentTime protectionPaymentTime,
                                  const Date protectionStart, const Date upfrontDate,
@@ -56,21 +56,21 @@ CdsOptionHelper::CdsOptionHelper(const Date& exerciseDate, const Handle<Quote>& 
                                   protectionPaymentTime, protectionStart, upfrontDate, claim));
     tmp->setPricingEngine(cdsEngine);
 
-    Real strike = spread == Null<Real>() ? tmp->fairSpreadClean() : spread;
+    Real K = strike == Null<Real>() ? tmp->fairSpreadClean() : strike;
     if (upfront == Null<Real>())
         cds_ = QuantLib::ext::shared_ptr<CreditDefaultSwap>(
-            new CreditDefaultSwap(side, 1.0, strike, schedule, paymentConvention, dayCounter, settlesAccrual,
+            new CreditDefaultSwap(side, 1.0, K, schedule, paymentConvention, dayCounter, settlesAccrual,
                                   protectionPaymentTime, protectionStart, claim));
     else
         cds_ = QuantLib::ext::shared_ptr<CreditDefaultSwap>(
-            new CreditDefaultSwap(side, 1.0, upfront, strike, schedule, paymentConvention, dayCounter, settlesAccrual,
+            new CreditDefaultSwap(side, 1.0, upfront, K, schedule, paymentConvention, dayCounter, settlesAccrual,
                                   protectionPaymentTime, protectionStart, upfrontDate, claim));
 
     cds_->setPricingEngine(cdsEngine);
 
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<EuropeanExercise>(exerciseDate);
 
-    option_ = QuantLib::ext::make_shared<CdsOption>(cds_, exercise, true);
+    option_ = QuantLib::ext::make_shared<CdsOption>(cds_, exercise, true, K);
     Handle<BlackVolTermStructure> h(
         QuantLib::ext::make_shared<BlackConstantVol>(0, NullCalendar(), Handle<Quote>(blackVol_), Actual365Fixed()));
 

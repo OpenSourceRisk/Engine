@@ -235,6 +235,7 @@ models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
 models/gaussianlhplossmodel.cpp
+models/generichestonmodel.cpp
 models/hullwhitebucketing.cpp
 models/hwhistoricalcalibrationmodel.cpp
 models/hwmodel.cpp
@@ -360,6 +361,8 @@ pricingengines/numericlgmmultilegoptionengine.cpp
 pricingengines/pairwisevarianceswapengine.cpp
 pricingengines/paymentdiscountingengine.cpp
 pricingengines/ratedigitalcallspreadengine.cpp
+pricingengines/varianceswapbaseengine.cpp
+pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
 pricingengines/volatilityfromvarianceswapengine.cpp
 processes/commodityschwartzstateprocess.cpp
@@ -835,6 +838,7 @@ models/fxlvparametrization.hpp
 models/fxmodel.hpp
 models/gaussian1dcrossassetadaptor.hpp
 models/gaussianlhplossmodel.hpp
+models/generichestonmodel.hpp
 models/homogeneouspooldef.hpp
 models/hullwhitebucketing.hpp
 models/hwconstantparametrization.hpp
@@ -987,6 +991,8 @@ pricingengines/pairwisevarianceswapengine.hpp
 pricingengines/paymentdiscountingengine.hpp
 pricingengines/ratedigitalcallspreadengine.hpp
 pricingengines/tflattice.hpp
+pricingengines/varianceswapbaseengine.hpp
+pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
 pricingengines/volatilityfromvarianceswapengine.hpp
 processes/commodityschwartzstateprocess.hpp
@@ -1281,22 +1287,23 @@ endif()
 
 
 if(ORE_BUILD_QL_SEPARATELY AND QL_USE_PCH)
-    target_precompile_headers(ql_library
-        PUBLIC
-            $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
+    set(QL_PCH_HEADERS
+        $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
     )
+
+    target_precompile_headers(ql_library PUBLIC ${QL_PCH_HEADERS})
 endif()
 
 # Installation properties.

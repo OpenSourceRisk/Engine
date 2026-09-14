@@ -25,6 +25,7 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/scripting/models/heston.hpp>
 
@@ -1627,13 +1628,16 @@ YieldCurveSegment::DuplicatePillarPolicy parseDuplicatePillarPolicy(const std::s
         return YieldCurveSegment::DuplicatePillarPolicy::KeepLast;
     else if (s == "KeepFirst")
         return YieldCurveSegment::DuplicatePillarPolicy::KeepFirst;
+    else if (s == "KeepDated")
+        return YieldCurveSegment::DuplicatePillarPolicy::KeepDated;
     else if (s == "KeepAll")
         return YieldCurveSegment::DuplicatePillarPolicy::KeepAll;
     else if (s == "ThrowError")
         return YieldCurveSegment::DuplicatePillarPolicy::ThrowError;
     else {
         QL_FAIL("DuplicatePillarPolicy '" << s
-                                          << "' not recognized, expected KeepLast, KeepFirst, KeepAll, ThrowError");
+                                          << "' not recognized, expected KeepLast, KeepFirst, KeepDated, KeepAll, "
+                                             "ThrowError");
     }
 }
 
@@ -1642,6 +1646,8 @@ std::ostream& operator<<(std::ostream& os, const YieldCurveSegment::DuplicatePil
         return os << "KeepLast";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepFirst) {
         return os << "KeepFirst";
+    } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepDated) {
+        return os << "KeepDated";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepAll) {
         return os << "KeepAll";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::ThrowError) {

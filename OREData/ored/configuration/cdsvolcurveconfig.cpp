@@ -19,6 +19,7 @@
 #include <boost/algorithm/string.hpp>
 #include <ored/configuration/cdsvolcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>

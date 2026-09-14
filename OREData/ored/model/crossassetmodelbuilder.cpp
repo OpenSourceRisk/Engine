@@ -42,6 +42,7 @@
 #include <ored/utilities/parsers.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
+#include <qle/models/cdsoptionhelper.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/fxbsconstantparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
@@ -805,7 +806,8 @@ void CrossAssetModelBuilder::buildModel() const {
                             ext::static_pointer_cast<FxEqOptionHelper>(p)->option()->exercise()->lastDate());
                     });
                     auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                        model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr, 1 << 13, 24, allExpiries);
+                        model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr,
+                        fx->genericMcEngineSamples(), fx->genericMcEngineTimeStepsPerYear(), allExpiries);
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         fxOptionBaskets_[i][k]->setPricingEngine(engine);
                     }
@@ -814,7 +816,8 @@ void CrossAssetModelBuilder::buildModel() const {
 
                     for (Size k = 0; k < fxOptionBaskets_[i].size(); ++k) {
                         auto engine = ext::make_shared<GenericMcIrFxOptionEngine>(
-                            model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr, 1 << 13, 24,
+                            model_->irModel(0), model_->irModel(i + 1), model_->fxModel(i), corr,
+                            fx->genericMcEngineSamples(), fx->genericMcEngineTimeStepsPerYear(),
                             std::set<Date>{ext::static_pointer_cast<FxEqOptionHelper>(fxOptionBaskets_[i][k])
                                                ->option()
                                                ->exercise()
@@ -890,10 +893,13 @@ void CrossAssetModelBuilder::buildModel() const {
             }
 
         } else if (hestonBuilder) {
+            auto config = QuantLib::ext::dynamic_pointer_cast<FxHestonData>(config_->fxConfigs()[i]);
             auto corr = getProjectedCrossAssetModelCorrelations(*model_, {{CrossAssetModel::AssetType::IR, 0},
                                                                           {CrossAssetModel::AssetType::IR, i + 1},
                                                                           {CrossAssetModel::AssetType::FX, i}});
-            hestonBuilder->setStochasticIrParameters(model_->irModel(0), model_->irModel(i + 1), corr);
+            hestonBuilder->setStochasticIrParameters(model_->irModel(0), model_->irModel(i + 1), corr,
+                                                     config->genericMcEngineSamples(),
+                                                     config->genericMcEngineTimeStepsPerYear());
             fxGenericHestonModel[i].linkTo(hestonBuilder->model()->genericHestonModels().front());
         }
     }
@@ -1138,6 +1144,8 @@ void CrossAssetModelBuilder::buildModel() const {
             crLgmCalibrationErrors_[i] = getCalibrationError(crLgmOptionBaskets_[i]);
             if (crData->calibrationType() == CalibrationType::Bootstrap) {
                 if (fabs(crLgmCalibrationErrors_[i]) < config_->bootstrapTolerance()) {
+                    TLOGGERSTREAM("Calibration details:");
+                    TLOGGERSTREAM(getCalibrationDetails(crLgmOptionBaskets_[i], crLgmParametrizations[i]));
                     TLOGGERSTREAM("rmse = " << crLgmCalibrationErrors_[i]);
                 } else {
                     std::string exceptionMessage = "CR LGM " + crName + " index " + std::to_string(i) +
