@@ -390,21 +390,6 @@ std::vector<TradeCashflowReportData> Trade::cashflows(const std::string& baseCur
 
     QL_REQUIRE(!includeOptionalData || market, "Trade::cashflows(): market is required for optional report data.");
 
-    // Some path-dependent cashflows update state used by the pricing engine when amount() is evaluated.
-    // The full report historically evaluated preceding cashflows before reading engine additional results.
-    if (window && window->startDate < window->endDate) {
-        for (Size i = 0; i < legs().size(); ++i) {
-            if (auto inclusion = legCashflowInclusion().find(i);
-                inclusion != legCashflowInclusion().end() && inclusion->second == LegCashflowInclusion::Never)
-                continue;
-            for (const auto& cashflow : legs()[i]) {
-                QL_REQUIRE(cashflow, "Trade::cashflows(): cashflow is null");
-                if (cashflow->date() <= window->startDate)
-                    (void)cashflow->amount();
-            }
-        }
-    }
-
     Date asof = Settings::instance().evaluationDate();
 
     Handle<YieldTermStructure> specificDiscountCurve;
