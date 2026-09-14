@@ -1438,7 +1438,7 @@ void ParMarket::processCrossCcyFixFloatSwaps(const ext::shared_ptr<ore::data::Yi
 
     // Floating leg index and currency.
     auto floatIndex = ccffsConvention->index();
-    const string& floatCcy = floatIndex->currency().code();
+    string floatCcy = floatIndex->currency().code();
 
     // Discount curve on the floating leg.
     auto floatDisc = getDiscountCurve(ccffsSegment->foreignDiscountCurveID(), floatCcy, parentYcs);
