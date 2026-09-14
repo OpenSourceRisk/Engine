@@ -31,14 +31,15 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
                  const Currency& fundingCurrency, const Currency& bondCurrency,
                  const bool applyFXIndexFixingDays,
                  const Period& payLagPeriod, const Calendar& paymentCalendar,
-                 std::optional<AdditionalCashFlowInput> additional)
+                 const std::vector<Date>& bondCashflowPaymentDates, std::optional<AdditionalCashFlowInput> additional)
     : bondIndex_(bondIndex), bondNotional_(bondNotional), initialPrice_(initialPrice), fundingLeg_(fundingLeg),
       payTotalReturnLeg_(payTotalReturnLeg), fxIndex_(fxIndex),
       payBondCashFlowsImmediately_(payBondCashFlowsImmediately), fundingCurrency_(fundingCurrency),
       bondCurrency_(bondCurrency),
       applyFXIndexFixingDays_(applyFXIndexFixingDays),
       payLagPeriod_(payLagPeriod),
-      paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates) {
+    paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates),
+    bondCashflowPaymentDates_(bondCashflowPaymentDates) {
 
     QL_REQUIRE(bondIndex, "BondTRS: no bond index given");
 
@@ -92,6 +93,7 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->paymentCalendar = paymentCalendar_;
     arguments->valuationDates = valuationDates_;
     arguments->paymentDates = paymentDates_;
+    arguments->bondCashflowPaymentDates = bondCashflowPaymentDates_;
 
     if (additional_) {
         arguments->additional = additional_;
