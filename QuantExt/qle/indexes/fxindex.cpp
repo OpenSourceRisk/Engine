@@ -63,16 +63,27 @@ FxQuoteBase::FxQuoteBase(
 }
 
 Real FxQuoteBase::value() const {
+    calculate();
+    QL_ENSURE(value_ != Null<Real>(), "FxQuoteBase: invalid FX quote");
+    return value_;
+}
 
-    QL_ENSURE(isValid(), "FxQuoteBase: invalid FX quote");
+void FxQuoteBase::calculate() const {
+    value_ = Null<Real>();
+
+    if (quote_.empty() || !quote_->isValid()) {
+        return;
+    }
 
     bool hasNoSettlementLag = settlementConvention_ ? settlementConvention_->maxLag() == 0 : fixingDays_ == 0;
-    if (hasNoSettlementLag || sourceYts_.empty() || targetYts_.empty())
-        return quote_->value();
+    if (hasNoSettlementLag || sourceYts_.empty() || targetYts_.empty()) {
+        value_ = quote_->value();
+        return;
+    }
 
     const Date& today = sourceYts_->referenceDate();
     Date valueDate = settlementConvention_ ? spotDate(*settlementConvention_, today)
-        : fixingCalendar_.advance(today, fixingDays_, Days);
+                                           : fixingCalendar_.advance(today, fixingDays_, Days);
 
     Real sourceDiscount = sourceYts_->discount(valueDate);
     Real targetDiscount = targetYts_->discount(valueDate);
@@ -80,22 +91,34 @@ Real FxQuoteBase::value() const {
     switch (conversion_) {
     case Conversion::ToTodaysRate:
         // Used by FxRateQuote to convert a spot quote to a quote for settlement today
-        return quote_->value() * targetDiscount / sourceDiscount;
+        value_ = quote_->value() * targetDiscount / sourceDiscount;
+        break;
 
     case Conversion::ToSpotRate:
         // Used by FxSpotQuote to convert a quote for settlement today to a spot quote
-        return quote_->value() * sourceDiscount / targetDiscount;
-    }
+        value_ = quote_->value() * sourceDiscount / targetDiscount;
+        break;
 
-    QL_FAIL("FxQuoteBase: unknown FX quote conversion");
+    default:
+        break;
+    }
 }
 
 bool FxQuoteBase::isValid() const {
-    return !quote_.empty() && quote_->isValid();
+    if (value_ == Null<Real>())
+        calculate();
+    return value_ != Null<Real>();
 }
 
 void FxQuoteBase::update() {
-    notifyObservers();
+    Real tmp = value_;
+    try {
+        calculate();
+        if (tmp != value_)
+            notifyObservers();
+    } catch (...) {
+        notifyObservers();
+    }
 }
 
 FxRateQuote::FxRateQuote(
@@ -325,19 +348,24 @@ Date FxIndex::fixingDate(const Date& valueDate) const {
     // calculate the spot date accurately. We just use an IR fixing style approach to get a unique date.
     // Using the new logic, when `settlementConvention_` is provided, we return the first date prior to `valueDate` 
     // that is a valid FX index fixing date such that it generates a spot date equal to `valueDate`.
-    if (!settlementConvention_) {
-        return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
-    } else {
-        Date refDate = valueDate;
-        Date spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
-        while (spotDate != valueDate) {
-            QL_REQUIRE(spotDate > valueDate, "FxIndex::fixingDate: expected spot date (" << io::iso_date(spotDate)
-                << ") greater than value date (" << io::iso_date(valueDate) << ") when determining fixing date.");
-            refDate = fixingCalendar().advance(refDate, -1, Days);
-            spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
-        }
-        return refDate;
-    }
+
+    // Just use the old logic for now.
+    return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
+
+    // New logic below breaks e.g. EUR/USD, valueDate = 19 Feb 2031.
+    // if (!settlementConvention_) {
+    //     return fixingCalendar().advance(valueDate, -static_cast<Integer>(fixingDays_), Days);
+    // } else {
+    //     Date refDate = valueDate;
+    //     Date spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
+    //     while (spotDate != valueDate) {
+    //         QL_REQUIRE(spotDate > valueDate, "FxIndex::fixingDate: expected spot date (" << io::iso_date(spotDate)
+    //             << ") greater than value date (" << io::iso_date(valueDate) << ") when determining fixing date.");
+    //         refDate = fixingCalendar().advance(refDate, -1, Days);
+    //         spotDate = QuantExt::spotDate(*settlementConvention_, refDate);
+    //     }
+    //     return refDate;
+    // }
 }
 
 Date FxIndex::valueDate(const Date& fixingDate) const {

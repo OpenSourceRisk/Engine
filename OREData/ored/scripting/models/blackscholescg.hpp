@@ -103,8 +103,8 @@ public:
 
     void setModel(const Handle<AssetModelWrapper>& model);
 
-    const std::function<std::set<Real>(const TimeGrid&)> curveTimes() const;
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikes() const;
+    const std::function<std::set<Real>()> curveTimes() const;
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes() const;
 
 protected:
     // ModelImpl interface implementation
@@ -121,6 +121,8 @@ protected:
     std::size_t getFutureBarrierProb(const std::string& index, const Date& obsdate1, const Date& obsdate2,
                                      const std::size_t barrier, const bool above,
                                      const std::string& localBaseCurrency = {}) const override;
+    void addToVolTimesStrikes(std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const;
+    void addToCurveTimes(std::set<Real>& curveTimes) const;
 
     // helper functions
     void setupDatesAndTimes() const;
@@ -134,8 +136,8 @@ protected:
     Handle<AssetModelWrapper> model_; // via setter
 
     // model provided curve times and volTimesStrikes for notification filtering
-    std::function<std::set<Real>(const TimeGrid&)> curveTimes_;
-    std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikes_;
+    std::function<std::set<Real>()> curveTimes_;
+    std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes_;
 
     // The calibration to use, ATM or Deal
     std::string calibration_;

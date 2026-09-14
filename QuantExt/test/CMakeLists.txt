@@ -125,6 +125,10 @@ if (ORE_ENABLE_PARALLEL_UNIT_TEST_RUNNER)
     endif()
 endif()
 
+if (QL_USE_PCH)
+    target_precompile_headers(quantext-test-suite REUSE_FROM ql_library)
+endif()
+
 add_test(NAME quantext-test-suite COMMAND quantext-test-suite WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 
 install(TARGETS quantext-test-suite

@@ -349,6 +349,7 @@
 #include <qle/models/fxmodel.hpp>
 #include <qle/models/gaussian1dcrossassetadaptor.hpp>
 #include <qle/models/gaussianlhplossmodel.hpp>
+#include <qle/models/generichestonmodel.hpp>
 #include <qle/models/homogeneouspooldef.hpp>
 #include <qle/models/hullwhitebucketing.hpp>
 #include <qle/models/hwconstantparametrization.hpp>
@@ -502,6 +503,8 @@
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 #include <qle/pricingengines/ratedigitalcallspreadengine.hpp>
 #include <qle/pricingengines/tflattice.hpp>
+#include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
+#include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <qle/processes/commodityschwartznfstateprocess.hpp>
