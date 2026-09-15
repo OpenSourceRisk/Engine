@@ -130,62 +130,7 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     // Pass the enum to BOTH objects
     auto riskWeights = QuantLib::ext::make_shared<FrtbRiskWeights>(plusInputs->baseCurrency(), regParam);
     auto correlationParameter = QuantLib::ext::make_shared<FrtbCorrelationParameters>(regParam);
-    // if we dont have an frtb input crif we need to compute crif and convert it
-/*    
-    if (!frtbCrif || frtbCrif->empty()) {
-        DLOG("No external frtb crif provided, calculate crif");
-        // Compute CRIF / take SIMM Crif and convert into FRTB Crif
-        auto crifAnalytic = dependentAnalytic<FrtbCrifAnalytic>(crifLookupKey);
-
-        // Create and run a CRIF if none provided
-        crifAnalytic->runAnalytic(loader);
-        DLOG("crifAnalytic->runAnalytic finished");
-        // save the crif as an intermediate file
-        auto crifReport = crifAnalytic->getReport("FRTBCRIF", "frtbcrif");
-        analytic()->addReport(label(), "crif", crifReport);
-        DLOG("stored crif report");
-        frtbCrif = crifAnalytic->crif();
-        DLOG("Generate FRTB CRIF without curvature risk factors");
-        QuantLib::ext::shared_ptr<InMemoryReport> frtbCrifNoCurvatureReport =
-            QuantLib::ext::make_shared<InMemoryReport>();
-
-        SimmReportWriter(plusInputs->reportNaString()).writeCrifReport(frtbCrifNoCurvatureReport, frtbCrif);
-
-        analytic()->addReport(label(), "frtbcrif_without_curvature", frtbCrifNoCurvatureReport);
-        DLOG("Compute curvature risk factors");
-        // Add Curvature Risk records to FRTB CRIF
-        FrtbStressTestArgs frtbStressTestArgs = {
-            crifAnalytic->portfolio(),    // const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio;
-            crifAnalytic->market(),       // QuantLib::ext::shared_ptr<ore::data::Market>& market;
-            Market::defaultConfiguration, // const string& marketConfiguration;
-            inputs_->pricingEngine(),     // const QuantLib::ext::shared_ptr<ore::data::EngineData>& engineData;
-            crifAnalytic->configurations()
-                .simMarketParams // QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketData;
-        };
-
-        analytic()->startTimer("Curvature calculation");
-        FrtbCurvatureCalculator curvatureCalc(*frtbCrif, inputs_->baseCurrency(), frtbStressTestArgs, riskWeights,
-                                              inputs_->refDataManager(), inputs_->simmNameMapper(),
-                                              inputs_->useAtParCouponsTrades());
-        analytic()->stopTimer("Curvature calculation");
-        for (const auto& curvatureRecord : curvatureCalc.curvatureRisk()) {
-            frtbCrif->addRecord(curvatureRecord);
-        }
-        DLOG("Curvature calculation finished");
-        DLOG("Write curvature risk (stress test) report");
-        auto curvatureRiskReport = curvatureCalc.getStressTestReport();
-        if (curvatureRiskReport) {
-            analytic()->addReport(label(), "frtb_curvature_stress",  curvatureRiskReport);
-            curvatureRiskReport->toFile((inputs_->resultsPath() / "frtb_curvature_stresstest.xml").string());
-        }
-        DLOG("Write complete frtb crif report");
-        QuantLib::ext::shared_ptr<InMemoryReport> frtbCrifReport = QuantLib::ext::make_shared<InMemoryReport>();
-
-        SimmReportWriter("#NA").writeCrifReport(frtbCrifReport, frtbCrif);
-
-        analytic()->addReport(label(), "frtbcrif", frtbCrifReport);
-    }
-*/
+ 
     // Convert SIMM Crif to FRTB CRIF format
     if (frtbCrif)
         frtbCrif = frtbCrif->aggregate();
