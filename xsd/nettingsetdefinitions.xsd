@@ -25,7 +25,7 @@
         <xs:complexType>
           <xs:all>
             <xs:element ref="nettingSetGroup"/>
-            <xs:element type="xs:boolean" name="ActiveCSAFlag" minOccurs="0"/>
+            <xs:element type="bool" name="ActiveCSAFlag" minOccurs="0"/>
             <xs:element name="CSADetails" minOccurs="0">
               <xs:complexType mixed="true">
                 <xs:all>
@@ -68,10 +68,10 @@
                       </xs:all>
                     </xs:complexType>
                   </xs:element>
-                  <xs:element type="xs:boolean" name="ApplyInitialMargin" minOccurs="0"/>
+                  <xs:element type="bool" name="ApplyInitialMargin" minOccurs="0"/>
                   <xs:element type="csaType" name="InitialMarginType" minOccurs="0"/>
-                  <xs:element type="xs:boolean" name="CalculateIMAmount" minOccurs="0"/>
-                  <xs:element type="xs:boolean" name="CalculateVMAmount" minOccurs="0"/>
+                  <xs:element type="bool" name="CalculateIMAmount" minOccurs="0"/>
+                  <xs:element type="bool" name="CalculateVMAmount" minOccurs="0"/>
                   <xs:element type="xs:string" name="NonExemptIMRegulations" minOccurs="0"/>
                 </xs:all>
               </xs:complexType>

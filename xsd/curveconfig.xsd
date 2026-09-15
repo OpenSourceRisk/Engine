@@ -44,7 +44,7 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="interpolationMethodType" name="Interpolation"/>
       <xs:element type="extrapolationType" name="Extrapolation"/>
-      <xs:element type="xs:boolean" name="EnforceMontoneVariance" minOccurs="0"/>
+      <xs:element type="bool" name="EnforceMontoneVariance" minOccurs="0"/>
       <xs:element type="calendar" name="Calendar" minOccurs="0" maxOccurs="1"/>
     </xs:all>
     <xs:attribute type="xs:nonNegativeInteger" name="priority"/>
@@ -1258,7 +1258,7 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-      <xs:element type="xs:boolean" name="ExtrapolateFlat" minOccurs="0"/>
+      <xs:element type="bool" name="ExtrapolateFlat" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <xs:complexType name="BondYieldShiftedType">
@@ -1298,7 +1298,7 @@
         </xs:complexType>
       </xs:element>
       <xs:element type="xs:string" name="Conventions"/>
-      <xs:element type="xs:boolean" name="ExtrapolateFlat" minOccurs="0"/>
+      <xs:element type="bool" name="ExtrapolateFlat" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <!-- yieldPlusDefaultType removed by JW, but restored here -->
@@ -1385,12 +1385,12 @@
     <xs:all>
       <xs:element type="xs:double" name="Accuracy" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="GlobalAccuracy" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="DontThrow" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="DontThrow" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:positiveInteger" name="MaxAttempts" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="MaxFactor" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="MinFactor" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:positiveInteger" name="DontThrowSteps" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="Global" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="Global" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="SmoothnessLambda" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
