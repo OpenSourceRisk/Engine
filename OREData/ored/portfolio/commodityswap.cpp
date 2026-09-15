@@ -25,7 +25,8 @@
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/cashflows.hpp>
 #include <qle/cashflows/commodityindexedaveragecashflow.hpp>
@@ -69,7 +70,7 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     notional_ = Null<Real>();
     notionalCurrency_ = legData_[0].currency();
     npvCurrency_ = envelope().additionalField("TradePnLCurrency", false, legData_[0].currency());
-    auto npvCurrency = CurrencyParser::instance().parseCurrency(npvCurrency_);
+    auto npvCurrency = parseCurrency(npvCurrency_);
     const QuantLib::ext::shared_ptr<Market> market = engineFactory->market();
     QuantLib::ext::shared_ptr<EngineBuilder> builder =
         isXCCY_ ? engineFactory->builder("CrossCurrencyCommoditySwap") : engineFactory->builder("CommoditySwap");

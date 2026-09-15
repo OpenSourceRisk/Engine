@@ -42,6 +42,10 @@ using namespace QuantExt;
 
 CurrencyParser::CurrencyParser() { reset(); }
 
+QuantLib::Currency parseCurrency(const std::string& name) {
+    return CurrencyParser::instance().parseCurrency(name);
+}
+
 QuantLib::Currency CurrencyParser::parseCurrency(const std::string& name) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
     {

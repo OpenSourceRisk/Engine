@@ -20,7 +20,9 @@
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/forwardrateagreement.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/cashflows/iborfracoupon.hpp>
@@ -61,7 +63,7 @@ void ForwardRateAgreement::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     }
     legs_.push_back({cpn});
 
-    Currency npvCcy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency npvCcy = parseCurrency(currency_);
     legCurrencies_.push_back(npvCcy.code());
     legPayers_ = vector<bool>(1, positionType == Position::Type::Short);
     isXCCY_ = false;

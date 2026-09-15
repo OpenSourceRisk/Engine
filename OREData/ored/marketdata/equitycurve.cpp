@@ -32,7 +32,7 @@
 #include <qle/termstructures/flatforwarddividendcurve.hpp>
 #include <qle/termstructures/optionpricesurface.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/wildcard.hpp>
 
 #include <algorithm>
@@ -407,7 +407,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
                 dividendYieldTermStructure =
                     Handle<YieldTermStructure>(ext::make_shared<FlatForward>(asof, 0.0, dc_));
                 equityIndex_ = ext::make_shared<EquityIndex2>(
-                    spec.curveConfigID(), calendar, CurrencyParser::instance().parseCurrency(config->currency()), equitySpot,
+                    spec.curveConfigID(), calendar, parseCurrency(config->currency()), equitySpot,
                     forecastYieldTermStructure, dividendYieldTermStructure, announcedDividendCurve);
                 return;
             } else {
@@ -493,7 +493,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
         dividendYieldTermStructure = Handle<YieldTermStructure>(divCurve);
 
         equityIndex_ =
-            QuantLib::ext::make_shared<EquityIndex2>(spec.curveConfigID(), calendar, CurrencyParser::instance().parseCurrency(config->currency()), equitySpot,
+            QuantLib::ext::make_shared<EquityIndex2>(spec.curveConfigID(), calendar, parseCurrency(config->currency()), equitySpot,
                 forecastYieldTermStructure, dividendYieldTermStructure, announcedDividendCurve);
 
         if (buildCalibrationInfo) {

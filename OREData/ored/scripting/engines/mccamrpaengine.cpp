@@ -20,7 +20,9 @@
 #include <ored/scripting/engines/mccamrpaengine.hpp>
 #include <ored/scripting/engines/riskparticipationagreementbaseengine.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
+#include <ql/quotes/simplequote.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -61,9 +63,9 @@ void McCamRpaEngine::calculate() const {
     rpaProtectionFeeCurrency_.clear();
 
     std::for_each(arguments_.underlyingCcys.begin(), arguments_.underlyingCcys.end(),
-                  [this](auto const& c) { currency_.push_back(ore::data::CurrencyParser::instance().parseCurrency(c)); });
+                  [this](auto const& c) { currency_.push_back(ore::data::parseCurrency(c)); });
     std::for_each(arguments_.protectionFeeCcys.begin(), arguments_.protectionFeeCcys.end(),
-                  [this](auto const& c) { rpaProtectionFeeCurrency_.push_back(ore::data::CurrencyParser::instance().parseCurrency(c)); });
+                  [this](auto const& c) { rpaProtectionFeeCurrency_.push_back(ore::data::parseCurrency(c)); });
 
     leg_ = arguments_.underlying;
     payer_ = arguments_.underlyingPayer;

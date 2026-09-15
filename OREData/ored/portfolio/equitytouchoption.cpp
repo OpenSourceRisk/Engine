@@ -22,7 +22,9 @@
 #include <ored/portfolio/equitytouchoption.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/equityindex.hpp>
 #include <qle/utilities/barrier.hpp>
@@ -76,7 +78,7 @@ void EquityTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
 
     // Parse trade data
     string assetName = equityName();
-    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
+    Currency ccy = parseCurrency(payoffCurrency_);
     Real level = barrier_.levels()[0].value();
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Barrier::Type barrierType = parseBarrierType(barrier_.type());

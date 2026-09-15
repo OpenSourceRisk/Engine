@@ -18,9 +18,9 @@
 
 #include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/simmresults.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <ql/utilities/null.hpp>
+#include <ql/quote.hpp>
 
 using QuantLib::Null;
 using QuantLib::Real;

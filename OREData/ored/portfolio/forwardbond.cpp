@@ -28,7 +28,9 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/instruments/forwardbond.hpp>
 
@@ -149,8 +151,8 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real dv01 = dv01_.empty() ? Null<Real>() : parseReal(dv01_);
     DayCounter lockRateDayCounter = lockRateDayCounter_.empty() ? Actual360() : parseDayCounter(lockRateDayCounter_);
     bool settlementDirty = settlementDirty_.empty() ? true : parseBool(settlementDirty_);
-    Currency currency = CurrencyParser::instance().parseCurrency(currency_);
-    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : CurrencyParser::instance().parseCurrency(settlementCurrency_);
+    Currency currency = parseCurrency(currency_);
+    Currency settlementCurrency = settlementCurrency_.empty() ? Currency() : parseCurrency(settlementCurrency_);
     Real compensationPayment = parseReal(compensationPayment_);
     Date compensationPaymentDate = parseDate(compensationPaymentDate_);
     bool longInForward = parseBool(longInForward_);

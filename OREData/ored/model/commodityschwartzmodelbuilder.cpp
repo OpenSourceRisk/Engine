@@ -33,7 +33,7 @@
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 using namespace QuantLib;
@@ -52,7 +52,7 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
 
     LOG("Start building CommoditySchwartz model for " << data_->name());
 
@@ -82,7 +82,7 @@ CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
 
 void CommoditySchwartzModelBuilder::initParametrization() const {
 
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
 
     if (parametrizationInitializedOnAnchorDate_ == referenceDate_)
         return;

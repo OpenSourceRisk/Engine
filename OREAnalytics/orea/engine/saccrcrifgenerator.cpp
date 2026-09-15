@@ -7,6 +7,7 @@
     \brief Class that generates a SA-CCR CRIF report
  */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/engine/saccrcrifgenerator.hpp>
 #include <orea/engine/saccrtradedata.hpp>

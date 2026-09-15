@@ -23,7 +23,9 @@
 
 #pragma once
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
@@ -34,7 +36,6 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/processes/blackscholesprocess.hpp>
 

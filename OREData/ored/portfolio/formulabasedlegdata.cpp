@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
 
@@ -134,7 +136,7 @@ Leg makeFormulaBasedLeg(const LegData& data,
                         std::set<std::tuple<std::set<std::string>, std::string, std::string>>* productModelEngine) {
     auto formulaBasedData = QuantLib::ext::dynamic_pointer_cast<FormulaBasedLegData>(data.concreteLegData());
     QL_REQUIRE(formulaBasedData, "Wrong LegType, expected FormulaBased, got " << data.legType());
-    Currency paymentCurrency = CurrencyParser::instance().parseCurrency(data.currency());
+    Currency paymentCurrency = parseCurrency(data.currency());
     Schedule schedule = makeSchedule(data.schedule(), openEndDateReplacement);
     if (schedule.size() < 2)
         return Leg();

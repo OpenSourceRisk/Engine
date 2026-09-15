@@ -23,7 +23,8 @@
 #include <ored/portfolio/fxdigitalbarrieroption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ql/errors.hpp>
@@ -67,8 +68,8 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
         return;
     }
 
-    Currency boughtCcy = CurrencyParser::instance().parseCurrency(foreignCurrency_);
-    Currency soldCcy = CurrencyParser::instance().parseCurrency(domesticCurrency_);
+    Currency boughtCcy = parseCurrency(foreignCurrency_);
+    Currency soldCcy = parseCurrency(domesticCurrency_);
     Real level = barrier_.levels()[0].value();
     Date start = ore::data::parseDate(startDate_);
     Real rebate = barrier_.rebate();

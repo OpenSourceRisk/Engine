@@ -27,7 +27,9 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/instruments/fxforward.hpp>
 #include <qle/termstructures/blackdeltautilities.hpp>
 #include <ql/errors.hpp>
@@ -154,8 +156,8 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
             // option is expired, build an fx forward representing the physical underlying if exercised or null if not
 
-            Currency boughtCcy = CurrencyParser::instance().parseCurrency(assetName_);
-            Currency soldCcy = CurrencyParser::instance().parseCurrency(currency_);
+            Currency boughtCcy = parseCurrency(assetName_);
+            Currency soldCcy = parseCurrency(currency_);
             ext::shared_ptr<QuantLib::Instrument> qlinstr;
             if (option_.exerciseData()) {
                 QL_REQUIRE(option_.exerciseData()->date() <= expiryDate_,

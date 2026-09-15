@@ -18,7 +18,6 @@
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxdoublebarrieroption.hpp>
 #include <ored/portfolio/fxdoublebarrieroption.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
@@ -59,7 +58,7 @@ FxDoubleBarrierOption::vanillaPricingEngine(const QuantLib::ext::shared_ptr<Engi
         setSensitivityTemplate(*fxOptBuilder);
         addProductModelEngine(*fxOptBuilder);
 
-        return fxOptBuilder->engine(CurrencyParser::instance().parseCurrency(boughtCurrency_), CurrencyParser::instance().parseCurrency(soldCurrency_), envelope().additionalField("discount_curve", false, std::string()), paymentDate);
+        return fxOptBuilder->engine(parseCurrency(boughtCurrency_), parseCurrency(soldCurrency_), envelope().additionalField("discount_curve", false, std::string()), paymentDate);
     } else {
         QuantLib::ext::shared_ptr<EngineBuilder> builder = ef->builder("FxOption");
         QL_REQUIRE(builder, "No builder found for FxOption");
@@ -68,7 +67,7 @@ FxDoubleBarrierOption::vanillaPricingEngine(const QuantLib::ext::shared_ptr<Engi
             QuantLib::ext::dynamic_pointer_cast<FxEuropeanOptionEngineBuilder>(builder);
         QL_REQUIRE(fxOptBuilder, "No FxEuropeanOptionEngineBuilder found");
 
-        return fxOptBuilder->engine(CurrencyParser::instance().parseCurrency(boughtCurrency_), CurrencyParser::instance().parseCurrency(soldCurrency_), envelope().additionalField("discount_curve", false, std::string()), expiryDate);
+        return fxOptBuilder->engine(parseCurrency(boughtCurrency_), parseCurrency(soldCurrency_), envelope().additionalField("discount_curve", false, std::string()), expiryDate);
     }
 }
 
@@ -86,7 +85,7 @@ FxDoubleBarrierOption::barrierPricingEngine(const QuantLib::ext::shared_ptr<Engi
     setSensitivityTemplate(*fxBarrierOptBuilder);
     addProductModelEngine(*fxBarrierOptBuilder);
 
-    auto engine = fxBarrierOptBuilder->engine(CurrencyParser::instance().parseCurrency(boughtCurrency_), CurrencyParser::instance().parseCurrency(soldCurrency_), paymentDate);
+    auto engine = fxBarrierOptBuilder->engine(parseCurrency(boughtCurrency_), parseCurrency(soldCurrency_), paymentDate);
     return engine;
 }
 

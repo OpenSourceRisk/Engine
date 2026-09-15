@@ -19,10 +19,11 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/equityfxlegdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <qle/cashflows/equitymargincoupon.hpp>
 

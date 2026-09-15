@@ -894,7 +894,6 @@ utilities/log.hpp
 utilities/marketdata.hpp
 utilities/modelparsers.hpp
 utilities/osutils.hpp
-utilities/parsers.hpp
 utilities/progressbar.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
@@ -935,7 +934,7 @@ if (QL_USE_PCH)
     set(ORED_PCH_HEADERS
         $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-        $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/currencyparser.hpp$<ANGLE-R>>
     )
 
     # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 

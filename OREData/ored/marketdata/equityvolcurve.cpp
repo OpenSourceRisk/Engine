@@ -30,7 +30,9 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/wildcard.hpp>
 #include <ql/math/interpolations/loginterpolation.hpp>

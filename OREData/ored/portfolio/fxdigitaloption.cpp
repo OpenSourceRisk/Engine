@@ -14,6 +14,8 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxdigitaloption.hpp>
@@ -68,8 +70,8 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
         return;
     }
 
-    Currency domCcy = CurrencyParser::instance().parseCurrency(domesticCurrency_);
-    Currency forCcy = CurrencyParser::instance().parseCurrency(foreignCurrency_);
+    Currency domCcy = parseCurrency(domesticCurrency_);
+    Currency forCcy = parseCurrency(foreignCurrency_);
 
     // Payoff Type
     Option::Type type = parseOptionType(option_.callPut());

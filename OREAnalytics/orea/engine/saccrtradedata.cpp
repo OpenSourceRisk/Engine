@@ -3,6 +3,9 @@
  All rights reserved.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <regex>
@@ -1182,11 +1185,11 @@ void SaccrTradeData::Impl::addHedgingData(vector<Contribution>& contributions) c
             string ccy;
             if (c.underlyingData.oreAssetClass == OREAssetClass::IR) {
                 try {
-                    ccy = ore::data::CurrencyParser::instance().parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
+                    ccy = ore::data::parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
                 } catch (...) {
                     try {
                         Size n = c.underlyingData.qualifier.size();
-                        ccy = ore::data::CurrencyParser::instance().parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
+                        ccy = ore::data::parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
                     } catch (...) {
                         QL_FAIL(name() << "::addHedgingData() Could not get currency from IR index '"
                                        << c.underlyingData.qualifier << "'");

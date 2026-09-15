@@ -15,6 +15,10 @@
  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/commodityspreadoption.hpp>
 #include <ored/portfolio/commoditylegbuilder.hpp>
@@ -157,7 +161,7 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
 
     // build the relevant fxIndexes;
     std::vector<QuantLib::ext::shared_ptr<QuantExt::FxIndex>> fxIndexes(2, nullptr);
-    Currency ccy = CurrencyParser::instance().parseCurrency(npvCurrency_);
+    Currency ccy = parseCurrency(npvCurrency_);
     Option::Type optionType = parseOptionType(optionData_.callPut());
 
     // init engine factory builder

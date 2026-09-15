@@ -20,7 +20,8 @@
 #include <ored/portfolio/doubledigitaloption.hpp>
 #include <ored/portfolio/fxdigitaloption.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 namespace ore {
 namespace data {

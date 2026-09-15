@@ -26,7 +26,8 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <ql/math/comparison.hpp>

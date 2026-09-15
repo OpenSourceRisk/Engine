@@ -24,7 +24,6 @@
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <qle/instruments/currencyswap.hpp>
 
@@ -324,8 +323,8 @@ CamSensitivityStorageManager::processSwapSwaption(QuantLib::ext::shared_ptr<ore:
         distinctCurrs.resize(end - distinctCurrs.begin());
         QL_REQUIRE(distinctCurrs.size() == 2,
                    "expected 2 currencies for cross currency swap, got " << distinctCurrs.size());
-        Currency ccy1 = CurrencyParser::instance().parseCurrency(distinctCurrs[0]);
-        Currency ccy2 = CurrencyParser::instance().parseCurrency(distinctCurrs[1]);
+        Currency ccy1 = parseCurrency(distinctCurrs[0]);
+        Currency ccy2 = parseCurrency(distinctCurrs[1]);
         Size ccyIndex1 = getCcyIndex(distinctCurrs[0]);
         Size ccyIndex2 = getCcyIndex(distinctCurrs[1]);
         Real fx1 = market->fxRate(distinctCurrs[0] + baseCcyCode)->value();
@@ -418,8 +417,8 @@ CamSensitivityStorageManager::processFxOption(QuantLib::ext::shared_ptr<ore::ana
 
     Real tradeMultiplier = fxOpt->instrument()->multiplier();
 
-    Currency forCcy = CurrencyParser::instance().parseCurrency(fxOpt->boughtCurrency());
-    Currency domCcy = CurrencyParser::instance().parseCurrency(fxOpt->soldCurrency());
+    Currency forCcy = parseCurrency(fxOpt->boughtCurrency());
+    Currency domCcy = parseCurrency(fxOpt->soldCurrency());
     Size forCcyIndex = getCcyIndex(fxOpt->boughtCurrency());
     Size domCcyIndex = getCcyIndex(fxOpt->soldCurrency());
     Real forFx = market->fxRate(fxOpt->boughtCurrency() + baseCcyCode)->value();
@@ -544,8 +543,8 @@ CamSensitivityStorageManager::processFxForward(QuantLib::ext::shared_ptr<ore::an
     if (qlInstr->isExpired())
         return std::make_tuple(delta, gamma, theta);
 
-    Currency ccy1 = CurrencyParser::instance().parseCurrency(fxFwdTrade->boughtCurrency()); // foreign
-    Currency ccy2 = CurrencyParser::instance().parseCurrency(fxFwdTrade->soldCurrency());   // domestic
+    Currency ccy1 = parseCurrency(fxFwdTrade->boughtCurrency()); // foreign
+    Currency ccy2 = parseCurrency(fxFwdTrade->soldCurrency());   // domestic
     Size ccyIndex1 = getCcyIndex(fxFwdTrade->boughtCurrency());
     Size ccyIndex2 = getCcyIndex(fxFwdTrade->soldCurrency());
     Real fx1 = market->fxRate(fxFwdTrade->boughtCurrency() + baseCcyCode)->value();

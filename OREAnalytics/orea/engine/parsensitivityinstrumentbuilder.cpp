@@ -31,6 +31,7 @@
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/marketdata/inflationcurve.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -1553,8 +1554,8 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
         indexName = conv->flatIndexName();
         indexTenor = conv->flatTenor();
     }
-    Currency baseCurrency = CurrencyParser::instance().parseCurrency(baseCcy);
-    Currency currency = CurrencyParser::instance().parseCurrency(ccy);
+    Currency baseCurrency = parseCurrency(baseCcy);
+    Currency currency = parseCurrency(ccy);
     Handle<IborIndex> baseIndex, index;
     if (market != nullptr) {
         baseIndex = market->iborIndex(baseIndexName, marketConfiguration);
@@ -1737,8 +1738,8 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     QL_REQUIRE(!conv->isResettable(),
                "ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(): resettable swaps are not supported");
 
-    Currency fixedCurrency = CurrencyParser::instance().parseCurrency(fixedCcy);
-    Currency floatCurrency = CurrencyParser::instance().parseCurrency(floatCcy);
+    Currency fixedCurrency = parseCurrency(fixedCcy);
+    Currency floatCurrency = parseCurrency(floatCcy);
     Handle<IborIndex> floatIndex;
     Handle<Quote> fxSpot;
     RelinkableHandle<YieldTermStructure> fixedDiscountCurve;
@@ -1821,7 +1822,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
                                              : Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
     Real notional = 1.0 / fxSpot->value();
     QuantLib::ext::shared_ptr<FxForward> helper = QuantLib::ext::make_shared<FxForward>(
-        baseNotional, CurrencyParser::instance().parseCurrency(domCcy), notional, CurrencyParser::instance().parseCurrency(forCcy), maturity, true);
+        baseNotional, parseCurrency(domCcy), notional, parseCurrency(forCcy), maturity, true);
 
     bool isDomDiscount = true;
     bool isForDiscount = true;
@@ -1831,7 +1832,7 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
         Handle<YieldTermStructure> forDiscountCurve =
             xccyYieldCurve(market, forCcy, isForDiscount, marketConfiguration);
         QuantLib::ext::shared_ptr<PricingEngine> engine = QuantLib::ext::make_shared<DiscountingFxForwardEngine>(
-            CurrencyParser::instance().parseCurrency(domCcy), domDiscountCurve, CurrencyParser::instance().parseCurrency(forCcy), forDiscountCurve, fxSpot);
+            parseCurrency(domCcy), domDiscountCurve, parseCurrency(forCcy), forDiscountCurve, fxSpot);
         helper->setPricingEngine(engine);
     }
 

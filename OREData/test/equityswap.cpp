@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>
 #include <ored/utilities/currencyparser.hpp>
@@ -64,7 +65,7 @@ public:
 
         // build SP5 Equity Curve
         hSP5 = Handle<EquityIndex2>(QuantLib::ext::shared_ptr<EquityIndex2>(
-            new EquityIndex2("SP5", UnitedStates(UnitedStates::Settlement), CurrencyParser::instance().parseCurrency("USD"), spotSP5, forecastSP5, dividendSP5)));
+            new EquityIndex2("SP5", UnitedStates(UnitedStates::Settlement), parseCurrency("USD"), spotSP5, forecastSP5, dividendSP5)));
         equityCurves_[make_pair(Market::defaultConfiguration, "SP5")] = hSP5;
         IndexNameTranslator::instance().add(hSP5->name(), "EQ-" + hSP5->name());
 

@@ -28,7 +28,11 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -1004,7 +1008,7 @@ XMLNode* FXConvention::SettlementRule::toXML(XMLDocument& doc) const {
 
 FxCurrencySettlementRule FXConvention::SettlementRule::buildRule() const {
     QL_REQUIRE(isValid_, "FXConvention: cannot build FxCurrencySettlementRule, settlement rule is not valid.");
-    return FxCurrencySettlementRule(CurrencyParser::instance().parseCurrency(currency_), lag_, parseCalendar(calendar_), delaysIfIntervening());
+    return FxCurrencySettlementRule(parseCurrency(currency_), lag_, parseCalendar(calendar_), delaysIfIntervening());
 }
 
 FXConvention::SettlementData::SettlementData() {
@@ -1078,8 +1082,8 @@ FXConvention::FXConvention(const string& id, SettlementData settlementData, stri
 }
 
 void FXConvention::build() {
-    sourceCurrency_ = CurrencyParser::instance().parseCurrency(strSourceCurrency_);
-    targetCurrency_ = CurrencyParser::instance().parseCurrency(strTargetCurrency_);
+    sourceCurrency_ = parseCurrency(strSourceCurrency_);
+    targetCurrency_ = parseCurrency(strTargetCurrency_);
     pointsFactor_ = parseReal(strPointsFactor_);
     if (settlementData_) {
         buildWithSettlementData();
@@ -1402,7 +1406,7 @@ void CrossCcyFixFloatSwapConvention::build() {
     settlementDays_ = parseNatural(strSettlementDays_);
     settlementCalendar_ = parseCalendar(strSettlementCalendar_);
     settlementConvention_ = parseBusinessDayConvention(strSettlementConvention_);
-    fixedCurrency_ = CurrencyParser::instance().parseCurrency(strFixedCurrency_);
+    fixedCurrency_ = parseCurrency(strFixedCurrency_);
     fixedFrequency_ = parseFrequency(strFixedFrequency_);
     fixedConvention_ = parseBusinessDayConvention(strFixedConvention_);
     fixedDayCounter_ = parseDayCounter(strFixedDayCounter_);
@@ -2949,7 +2953,7 @@ QuantLib::Region ZeroInflationIndexConvention::region() const {
 void ZeroInflationIndexConvention::build() {
     frequency_ = parseFrequency(strFrequency_);
     availabilityLag_ = parsePeriod(strAvailabilityLag_);
-    currency_ = CurrencyParser::instance().parseCurrency(strCurrency_);
+    currency_ = parseCurrency(strCurrency_);
 }
 
 void ZeroInflationIndexConvention::fromXML(XMLNode* node) {

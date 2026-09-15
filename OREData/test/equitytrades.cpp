@@ -70,7 +70,7 @@ public:
         // add equity curve
         equityCurves_[make_pair(Market::defaultConfiguration, "zzzCorp")] =
             Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-                "zzzCorp", TARGET(), CurrencyParser::instance().parseCurrency("EUR"), equitySpot("zzzCorp"),
+                "zzzCorp", TARGET(), parseCurrency("EUR"), equitySpot("zzzCorp"),
                 yieldCurve(YieldCurveType::Discount, "EUR"), yieldCurve(YieldCurveType::EquityDividend, "zzzCorp")));
 
         // build equity vols

@@ -15,6 +15,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/convertiblebond.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -113,7 +114,7 @@ QuantLib::ext::shared_ptr<QuantLib::PricingEngine> ConvertibleBondFDDefaultableE
         // create dummy equity and zero volatility if either of these are left empty (this is used for fixed amount
         // conversion)
         equity = QuantLib::ext::make_shared<QuantExt::EquityIndex2>(
-            "dummyFamily", NullCalendar(), fx == nullptr ? CurrencyParser::instance().parseCurrency(ccy) : fx->sourceCurrency(),
+            "dummyFamily", NullCalendar(), fx == nullptr ? parseCurrency(ccy) : fx->sourceCurrency(),
             Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)),
             Handle<YieldTermStructure>(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.0, Actual365Fixed())),
             Handle<YieldTermStructure>(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.0, Actual365Fixed())));

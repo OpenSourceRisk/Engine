@@ -29,7 +29,10 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/indexes/bondindex.hpp>
 #include <qle/instruments/bondtotalreturnswap.hpp>
@@ -273,7 +276,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
         QuantExt::BondTRS::AdditionalCashFlowInput acf;
 
         acf.additionalCashFlowLeg = aCashFlowLeg;
-        acf.additionalCFCurrency = CurrencyParser::instance().parseCurrency(additionalCashflowLegData_.currency());
+        acf.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
         acf.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
 
         additional = acf;
@@ -284,7 +287,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
-        CurrencyParser::instance().parseCurrency(fundingLegData_.currency()), CurrencyParser::instance().parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
+        parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
         payLagPeriod, paymentCalendar, additional);
 
 

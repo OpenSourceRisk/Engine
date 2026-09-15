@@ -25,7 +25,8 @@
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ql/errors.hpp>
 #include <ql/exercise.hpp>
 #include <ql/instruments/barriertype.hpp>
@@ -58,8 +59,8 @@ void FxEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactor
     QL_REQUIRE(!barrier_.overrideTriggered(),
                "FxEuropeanBarrierOption::build(): OverrideTriggered not supported by this instrument type.");
 
-    Currency boughtCcy = CurrencyParser::instance().parseCurrency(boughtCurrency_);
-    Currency soldCcy = CurrencyParser::instance().parseCurrency(soldCurrency_);
+    Currency boughtCcy = parseCurrency(boughtCurrency_);
+    Currency soldCcy = parseCurrency(soldCurrency_);
     Real level = barrier_.levels()[0].value();
     Real rebate = barrier_.rebate();
     QL_REQUIRE(rebate >= 0, "Rebate must be non-negative");

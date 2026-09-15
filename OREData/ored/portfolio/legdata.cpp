@@ -16,6 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/builders/capflooredaveragebmacouponleg.hpp>
@@ -2726,7 +2731,7 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
 
     Schedule bondSchedule = makeSchedule(bondData.coupons().front().schedule());
     DayCounter bondDayCounter = parseDayCounter(bondData.coupons().front().dayCounter());
-    Currency bondCurrency = CurrencyParser::instance().parseCurrency(bondData.currency());
+    Currency bondCurrency = parseCurrency(bondData.currency());
     Calendar bondCalendar = parseCalendar(bondData.calendar());
     Size bondSettlementDays = parseInteger(bondData.settlementDays());
     BusinessDayConvention bondConvention = bondSchedule.businessDayConvention();

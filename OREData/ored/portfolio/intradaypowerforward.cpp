@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 
@@ -62,7 +66,7 @@ void IntradayPowerForward::build(const QuantLib::ext::shared_ptr<EngineFactory>&
 
     // if TradePnLCurrency is not given, npv currency is set to settlement currency ( <PayCcy> if exists, else <Currency> )
     npvCurrency_ = envelope().additionalField("TradePnLCurrency", false, payCcy_ != "" ? payCcy_ : currency_);
-    Currency npvCurrency = CurrencyParser::instance().parseCurrency(npvCurrency_);
+    Currency npvCurrency = parseCurrency(npvCurrency_);
     notional_ = strike_ * quantity_;    
     notionalCurrency_ = npvCurrency_;
 
@@ -137,13 +141,13 @@ void IntradayPowerForward::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         requiredFixings_.addFixingDate(maturity_, intraDayFixingNames, paymentDate == Date() ? maturity_ : paymentDate);
     }
     // Create the commodity forward instrument
-    Currency currency = CurrencyParser::instance().parseCurrency(currency_);
+    Currency currency = parseCurrency(currency_);
     Position::Type position = parsePositionType(position_);
     auto payCcy = Currency();
     if (!fxIndex_.empty()) {
         // if <PayCcy> is not given, settlement currency is set to <Currrency>
         if (payCcy_ != "")
-            payCcy = CurrencyParser::instance().parseCurrency(payCcy_);
+            payCcy = parseCurrency(payCcy_);
         else
             payCcy = currency;
         requiredFixings_.addFixingDate(fixingDate_, fxIndex_, paymentDate);

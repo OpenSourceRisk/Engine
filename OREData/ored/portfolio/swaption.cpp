@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ql/cashflows/coupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
@@ -389,20 +393,20 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             auto builder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(builderBase);
             swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(
                 legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                    return CurrencyParser::instance().parseCurrency(s);
+                    return parseCurrency(s);
                 })));
             swap->setPricingEngine(
                 builder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                                    return CurrencyParser::instance().parseCurrency(s);
+                                    return parseCurrency(s);
                                 })),
-                                CurrencyParser::instance().parseCurrency(npvCurrency_), false, {}));
+                                parseCurrency(npvCurrency_), false, {}));
             setSensitivityTemplate(*builder);
             addProductModelEngine(*builder);
         } else {
             builderBase = engineFactory->builder("Swap");
             auto builder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builderBase);
             swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
-            swap->setPricingEngine(builder->engine(CurrencyParser::instance().parseCurrency(npvCurrency_),
+            swap->setPricingEngine(builder->engine(parseCurrency(npvCurrency_),
                                                    envelope().additionalField("discount_curve", false),
                                                    envelope().additionalField("security_spread", false), {}));
             setSensitivityTemplate(*builder);
@@ -413,7 +417,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         std::vector<Real> additionalMultipliers;
         Date lastPremiumDate = addPremiums(
             additionalInstruments, additionalMultipliers, positionType_ == Position::Long ? 1.0 : -1.0,
-            optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, CurrencyParser::instance().parseCurrency(npvCurrency_),
+            optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, parseCurrency(npvCurrency_),
             discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing), builderBase);
 
         instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
@@ -482,7 +486,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     std::vector<QuantLib::Currency> ccys;
     for (auto const& c : underlying_->legCurrencies())
-        ccys.push_back(CurrencyParser::instance().parseCurrency(c));
+        ccys.push_back(parseCurrency(c));
     if (auto rebatedExercise =
             QuantLib::ext::dynamic_pointer_cast<QuantExt::RebatedExercise>(exerciseBuilder_->exercise())) {
         auto const& feeCcys = rebatedExercise->rebateCurrencies();
@@ -544,14 +548,14 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         QL_REQUIRE(swapBuilder, "Swaption::build(): internal error: could not cast to CrossCurrencySwapEngineBuilder");
         swapEngine =
             swapBuilder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                                    return CurrencyParser::instance().parseCurrency(s);
+                                    return parseCurrency(s);
                                 })),
-                                CurrencyParser::instance().parseCurrency(npvCurrency_), false, {});
+                                parseCurrency(npvCurrency_), false, {});
     } else {
         auto swapBuilder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
         QL_REQUIRE(swapBuilder, "Swaption::build(): internal error: could not cast to SwapEngineBuilder");
         swapEngine =
-            swapBuilder->engine(CurrencyParser::instance().parseCurrency(npvCurrency_), envelope().additionalField("discount_curve", false),
+            swapBuilder->engine(parseCurrency(npvCurrency_), envelope().additionalField("discount_curve", false),
                                 envelope().additionalField("security_spread", false), {});
     }
 
@@ -596,7 +600,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
     Date lastPremiumDate =
         addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -multiplier,
-                    CurrencyParser::instance().parseCurrency(npvCurrency_), discountCurve, engineFactory,
+                    parseCurrency(npvCurrency_), discountCurve, engineFactory,
                     swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
 
     instrument_ = QuantLib::ext::make_shared<BermudanOptionWrapper>(
@@ -635,14 +639,14 @@ void Swaption::buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineF
     maturityType_ = "Today";
     auto builder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
     auto swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
-    swap->setPricingEngine(builder->engine(CurrencyParser::instance().parseCurrency(npvCurrency_),
+    swap->setPricingEngine(builder->engine(parseCurrency(npvCurrency_),
                                            envelope().additionalField("discount_curve", false),
                                            envelope().additionalField("security_spread", false), {}));
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     Date lastPremiumDate = addPremiums(
         additionalInstruments, additionalMultipliers, positionType_ == Position::Long ? 1.0 : -1.0,
-        optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, CurrencyParser::instance().parseCurrency(npvCurrency_),
+        optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, parseCurrency(npvCurrency_),
         discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing), builder);
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
                                                                 additionalInstruments, additionalMultipliers);
@@ -764,7 +768,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
 
     auto basket = QuantExt::generatePartialBermudanReplication(
         legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-            return CurrencyParser::instance().parseCurrency(s);
+            return parseCurrency(s);
         })),
         lowerBounds, lowerBoundStartDates, noticeDates, initialNotional);
 
@@ -840,7 +844,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
     Date lastPremiumDate =
         addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -multiplier,
-                    CurrencyParser::instance().parseCurrency(npvCurrency_), discountCurve, engineFactory,
+                    parseCurrency(npvCurrency_), discountCurve, engineFactory,
                     swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, multiplier, additionalInstruments,
                                                                 additionalMultipliers);
@@ -903,7 +907,7 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
         std::vector<bool> payer = underlying_->legPayers();
         std::vector<Currency> ccys =
             parseVectorOfValues(underlying_->legCurrencies(), std::function<Currency(string)>([](const string& s) {
-                return CurrencyParser::instance().parseCurrency(s);
+                return parseCurrency(s);
             }));
 
         for (Size j = 0; j < legs.size(); ++j) {

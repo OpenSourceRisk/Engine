@@ -15,7 +15,9 @@
 */
 
 #include <ored/utilities/currencyparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/equitydoubletouchoption.hpp>
 #include <ored/portfolio/equitydoubletouchoption.hpp>
@@ -79,7 +81,7 @@ void EquityDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactor
 
     // Parse trade data
     string assetName = equityName();
-    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
+    Currency ccy = parseCurrency(payoffCurrency_);
     Date expiryDate = parseDate(option_.exerciseDates().front());
     DoubleBarrier::Type barrierType = parseDoubleBarrierType(barrier_.type());
     bool payoffAtExpiry = option_.payoffAtExpiry();
@@ -130,7 +132,7 @@ void EquityDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactor
         QuantLib::ext::shared_ptr<SwapEngineBuilderBase> swapBuilder =
             QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builder);
         underlying->setPricingEngine(
-            swapBuilder->engine(CurrencyParser::instance().parseCurrency(payoffCurrency_), std::string(), std::string(), {}));
+            swapBuilder->engine(parseCurrency(payoffCurrency_), std::string(), std::string(), {}));
     }
 
     bool isLong = (positionType == Position::Long) ? true : false;

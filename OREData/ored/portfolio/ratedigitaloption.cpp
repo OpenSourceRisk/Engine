@@ -22,7 +22,8 @@
 #include <ored/portfolio/ratedigitaloption.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/exercise.hpp>
@@ -58,7 +59,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     Date fixDate = parseDate(fixingDate_);
     Date payDate = paymentDate_.empty() ? expiryDate : parseDate(paymentDate_);
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
+    Currency ccy = parseCurrency(payoffCurrency_);
 
     Option::Type type = parseOptionType(option_.callPut());
 

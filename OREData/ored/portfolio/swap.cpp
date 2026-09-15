@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/fixingdates.hpp>
@@ -35,6 +36,7 @@
 #include <ql/time/calendars/target.hpp>
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/floatingratefxlinkednotionalcoupon.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/indexes/fxindex.hpp>
 #include <qle/instruments/currencyswap.hpp>
 #include <qle/instruments/swapoptimized.hpp>
@@ -78,7 +80,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         if (legData_[i].legType() == LegType::Equity)
             currencies[i] = CurrencyParser::instance().parseCurrencyWithMinors(legData_[i].currency());
         else
-            currencies[i] = CurrencyParser::instance().parseCurrency(legData_[i].currency());
+            currencies[i] = parseCurrency(legData_[i].currency());
 
         if (currencies[i] != currency)
             isXCCY_ = true;
@@ -126,7 +128,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
 
     std::tie(notionalTakenFromLeg_, notional_, npvCurrency_, notionalCurrency_) = getSwapNpvAndNotionalInfo(legData_);
 
-    Currency npvCcy = CurrencyParser::instance().parseCurrency(npvCurrency_);
+    Currency npvCcy = parseCurrency(npvCurrency_);
     DLOG("npv currency is " << npvCurrency_);
 
     QuantLib::ext::shared_ptr<EngineBuilder> builder =

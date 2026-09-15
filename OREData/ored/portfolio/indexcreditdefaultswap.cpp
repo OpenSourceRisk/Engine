@@ -27,7 +27,7 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/time/daycounters/actual360.hpp>
@@ -232,7 +232,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     maturity_ = cds->coupons().back()->date();
     maturityType_ = "Last Coupon Date";
     cds->setPricingEngine(cdsBuilder->engine(
-        CurrencyParser::instance().parseCurrency(npvCurrency_), swap_.creditCurveIdWithTerm(), basketCreditCurves, QuantLib::ext::nullopt,
+        parseCurrency(npvCurrency_), swap_.creditCurveIdWithTerm(), basketCreditCurves, QuantLib::ext::nullopt,
         QuantLib::ext::nullopt, basketNotionals, swap_.recoveryRate(), false));
     setSensitivityTemplate(*cdsBuilder);
     addProductModelEngine(*cdsBuilder);

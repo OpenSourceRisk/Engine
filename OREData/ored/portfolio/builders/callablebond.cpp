@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -524,7 +527,7 @@ QuantLib::ext::shared_ptr<QuantExt::PricingEngine> CallableBondCamAmcEngineBuild
     Size americanExerciseTimeStepsPerYear = parseInteger(modelParameter("ExerciseTimeStepsPerYear", {}, false, "0"));
     // get LGM model
     std::vector<Size> externalModelIndices;
-    Currency cur = CurrencyParser::instance().parseCurrency(ccy);
+    Currency cur = parseCurrency(ccy);
 
     std::set<std::pair<QuantExt::CrossAssetModel::AssetType, Size>> selectedModelComponents = {
         std::make_pair(QuantExt::CrossAssetModel::AssetType::IR, cam_->ccyIndex(cur))};

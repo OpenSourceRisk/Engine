@@ -21,6 +21,7 @@
 #include <orea/engine/observationmode.hpp>
 
 #include <ored/portfolio/scriptedtrade.hpp>
+#include <ored/configuration/conventions.hpp>
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/utilities/calendarparser.hpp>
 #include <ored/utilities/currencyparser.hpp>

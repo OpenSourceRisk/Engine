@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <ored/configuration/commoditycurveconfig.hpp>
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
 #include <ored/marketdata/curvespec.hpp>

@@ -26,7 +26,7 @@
 
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/math/comparison.hpp>
@@ -194,9 +194,9 @@ void GaussianCam::performCalculations() const {
     currencyPositionInCam_.clear();
     for (Size i = 0; i < currencies_.size(); ++i) {
         currencyPositionInProcess_.push_back(
-            cam_->pIdx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(CurrencyParser::instance().parseCurrency(currencies_[i]))));
+            cam_->pIdx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(parseCurrency(currencies_[i]))));
         currencyPositionInCam_.push_back(
-            cam_->idx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(CurrencyParser::instance().parseCurrency(currencies_[i]))));
+            cam_->idx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(parseCurrency(currencies_[i]))));
     }
 
     irIndexPositionInCam_.clear();
@@ -220,7 +220,7 @@ void GaussianCam::performCalculations() const {
     for (Size i = 0; i < indices_.size(); ++i) {
         if (indices_[i].isFx()) {
             // FX
-            Size ccyIdx = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(indexCurrencies_[i]));
+            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[i]));
             QL_REQUIRE(ccyIdx > 0, "fx index '" << indices_[i] << "' has unexpected for ccy = base ccy");
             indexPositionInProcess_.push_back(cam_->pIdx(CrossAssetModel::AssetType::FX, ccyIdx - 1));
         } else if (indices_[i].isEq()) {
@@ -880,7 +880,7 @@ RandomVariable GaussianCam::getFutureBarrierProb(const std::string& index, const
     if (ind1 != Null<Size>() && ind2 == Null<Size>()) {
         // index found directly in indices_
         if (indices_[ind1].isFx()) {
-            Size ccyIdx = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(indexCurrencies_[ind1]));
+            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind1]));
             QL_REQUIRE(ccyIdx > 0, "GaussianCam::getFutureBarrierProb(): FX index is base currency");
             variance = cam_->fxbs(ccyIdx - 1)->variance(t2) - cam_->fxbs(ccyIdx - 1)->variance(t1);
         } else if (eqIndexInCam_[ind1] != Null<Size>()) {
@@ -892,8 +892,8 @@ RandomVariable GaussianCam::getFutureBarrierProb(const std::string& index, const
     } else if (ind1 != Null<Size>() && ind2 != Null<Size>()) {
         // triangulated FX: log(S1/S2) = log(S1/base) - log(S2/base)
         // variance = var1 + var2 - 2 * corr * sqrt(var1 * var2)
-        Size ccyIdx1 = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(indexCurrencies_[ind1]));
-        Size ccyIdx2 = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(indexCurrencies_[ind2]));
+        Size ccyIdx1 = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind1]));
+        Size ccyIdx2 = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind2]));
         QL_REQUIRE(ccyIdx1 > 0 && ccyIdx2 > 0,
                    "GaussianCam::getFutureBarrierProb(): triangulated FX index leg is base currency");
         Real var1 = cam_->fxbs(ccyIdx1 - 1)->variance(t2) - cam_->fxbs(ccyIdx1 - 1)->variance(t1);

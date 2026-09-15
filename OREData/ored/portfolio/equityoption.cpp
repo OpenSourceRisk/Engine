@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
@@ -152,7 +155,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
 
         auto compositeBuilder = QuantLib::ext::dynamic_pointer_cast<EquityEuropeanCompositeEngineBuilder>(builder);
         vanilla->setPricingEngine(compositeBuilder->engine(assetName_, underlyingCurrency_, 
-            CurrencyParser::instance().parseCurrency(strike_.currency()), expiryDate_));
+            parseCurrency(strike_.currency()), expiryDate_));
         setSensitivityTemplate(*compositeBuilder);
         addProductModelEngine(*compositeBuilder);
 

@@ -29,7 +29,6 @@
 #include <ored/configuration/volatilityconfig.hpp>
 #include <ored/configuration/reportconfig.hpp>
 #include <ored/marketdata/marketdatum.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/time/daycounters/actual365fixed.hpp>
 #include <ql/types.hpp>
 

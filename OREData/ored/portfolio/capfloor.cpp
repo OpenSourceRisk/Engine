@@ -17,6 +17,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/capfloor.hpp>
 #include <ored/portfolio/builders/cpicapfloor.hpp>
@@ -158,7 +162,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                 QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
             if (swapBuilder) {
                 qlInstrument->setPricingEngine(
-                    swapBuilder->engine(CurrencyParser::instance().parseCurrency(legData_.currency()), std::string(), std::string(), {}));
+                    swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
                 setSensitivityTemplate(*swapBuilder);
                 addProductModelEngine(*swapBuilder);
             } else {
@@ -240,7 +244,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
-                swapBuilder->engine(CurrencyParser::instance().parseCurrency(legData_.currency()), std::string(), std::string(), {}));
+                swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
             setSensitivityTemplate(*swapBuilder);
             addProductModelEngine(*swapBuilder);
         } else {
@@ -272,7 +276,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
-                swapBuilder->engine(CurrencyParser::instance().parseCurrency(legData_.currency()), std::string(), std::string(), {}));
+                swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
             setSensitivityTemplate(*swapBuilder);
             addProductModelEngine(*swapBuilder);
         } else {
@@ -303,7 +307,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
-                swapBuilder->engine(CurrencyParser::instance().parseCurrency(legData_.currency()), std::string(), std::string(), {}));
+                swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
             setSensitivityTemplate(*swapBuilder);
             addProductModelEngine(*swapBuilder);
         } else {
@@ -543,7 +547,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date lastPremiumDate =
         addPremiums(additionalInstruments, additionalMultipliers, multiplier, premiumData_, -multiplier,
-                    CurrencyParser::instance().parseCurrency(legData_.currency()), discountCurve, engineFactory,
+                    parseCurrency(legData_.currency()), discountCurve, engineFactory,
                     engineFactory->configuration(MarketContext::pricing), builder ? builder : swapBuilder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
@@ -574,7 +578,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     {
         auto configuration = engineFactory->configuration(MarketContext::pricing);
         std::string discountCurveName = envelope().additionalField("discount_curve", false);
-        Currency ccy = CurrencyParser::instance().parseCurrency(legData_.currency());
+        Currency ccy = parseCurrency(legData_.currency());
         if (discountCurveName.empty()) {
             discountCurve_ = engineFactory->market()->discountCurve(ccy.code(), configuration);
         } else {

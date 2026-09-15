@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/flexiswap.hpp>
 #include <ored/portfolio/builders/swap.hpp>
@@ -133,19 +136,19 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
 
     // build swap part
 
-    Currency npvCcy = CurrencyParser::instance().parseCurrency(npvCurrency_);
+    Currency npvCcy = parseCurrency(npvCurrency_);
 
     ext::shared_ptr<Instrument> swap;
     if (isXCcy) {
         swap = ext::make_shared<QuantExt::CurrencySwap>(
             legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                return CurrencyParser::instance().parseCurrency(s);
+                return parseCurrency(s);
             })));
         auto swapBuilder =
             ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilder>(engineFactory->builder("CrossCurrencySwap"));
         swap->setPricingEngine(swapBuilder->engine(
             parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                return CurrencyParser::instance().parseCurrency(s);
+                return parseCurrency(s);
             })), npvCcy, false, {}));
     } else {
         swap = ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
@@ -172,7 +175,7 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     auto basket = QuantExt::generateFlexiSwapReplication(
         today, couponLegCopies, couponLegPayers,
         parseVectorOfValues(couponLegCurrencies, std::function<Currency(string)>([](const string& s) {
-            return CurrencyParser::instance().parseCurrency(s);
+            return parseCurrency(s);
         })), lowerNotionalBounds,
         positionType == Position::Type::Long, generateNotionalExchanges, generateNotionalExchanges);
 

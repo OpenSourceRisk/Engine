@@ -22,7 +22,7 @@
 
 #include <boost/math/distributions/normal.hpp>
 #include <boost/optional/optional_io.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <ql/math/comparison.hpp>
@@ -201,8 +201,8 @@ Real SimmConfigurationBase::sigma(const RiskType& rt, QuantLib::ext::optional<st
         ccy1 = (*qualifier).substr(0, 3);
         ccy2 = (*qualifier).substr(3, 3);
         // make sure they parse as currencies
-        ore::data::CurrencyParser::instance().parseCurrency(ccy1);
-        ore::data::CurrencyParser::instance().parseCurrency(ccy2);
+        ore::data::parseCurrency(ccy1);
+        ore::data::parseCurrency(ccy2);
         deltaRiskWeight = weight(RiskType::FX, ccy1, label_1, ccy2);
         result = sigmaMultiplier * deltaRiskWeight;
         break;

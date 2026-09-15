@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
@@ -857,7 +861,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     std::vector<QuantLib::Currency> parsedAssetCurrencies;
     for (auto const& c : assetCurrency) {
-        parsedAssetCurrencies.push_back(CurrencyParser::instance().parseCurrency(c));
+        parsedAssetCurrencies.push_back(parseCurrency(c));
     }
 
     // build instrument
@@ -874,9 +878,9 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     auto wrapper = QuantLib::ext::make_shared<TRSWrapper>(
         underlying_, underlyingIndex, underlyingMultiplier, includeUnderlyingCashflowsInReturn, initialPrice,
         portfolioInitialPrice, portfolioId_, CurrencyParser::instance().parseCurrencyWithMinors(initialPriceCurrency), parsedAssetCurrencies,
-        CurrencyParser::instance().parseCurrency(returnData_.currency()), valuationDates, paymentDates, fundingLegs, fundingNotionalTypes,
-        CurrencyParser::instance().parseCurrency(fundingCurrency), fundingData_.fundingResetGracePeriod(), returnData_.payer(), fundingLegPayer,
-        additionalCashflowLeg, additionalCashflowLegPayer, CurrencyParser::instance().parseCurrency(additionalCashflowLegCurrency), fxIndexAsset,
+        parseCurrency(returnData_.currency()), valuationDates, paymentDates, fundingLegs, fundingNotionalTypes,
+        parseCurrency(fundingCurrency), fundingData_.fundingResetGracePeriod(), returnData_.payer(), fundingLegPayer,
+        additionalCashflowLeg, additionalCashflowLegPayer, parseCurrency(additionalCashflowLegCurrency), fxIndexAsset,
         fxIndexReturn, fxIndexAdditionalCashflows, fxIndices, returnData_.fxConversionAtPeriodEnd(),
         quantityForWrapper, pricePerIndexUnit_.value_or(false));
 

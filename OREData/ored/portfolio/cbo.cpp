@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cbo.hpp>
 #include <ored/portfolio/cbo.hpp>
@@ -56,7 +59,7 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     Schedule schedule = makeSchedule(scheduleData_);
 
-    bondbasket_ = bondbasketdata_.build(engineFactory, CurrencyParser::instance().parseCurrency(ccy_), reinvestmentEndDate_);
+    bondbasket_ = bondbasketdata_.build(engineFactory, parseCurrency(ccy_), reinvestmentEndDate_);
     requiredFixings_.addData(bondbasketdata_.requiredFixings());
 
     vector<QuantExt::Tranche> tranches;
@@ -114,7 +117,7 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     QuantLib::ext::shared_ptr<QuantExt::CBO> cbo =
         QuantLib::ext::make_shared<QuantExt::CBO>(bondbasket_, schedule, parseReal(seniorFee_), parseDayCounter(feeDayCounter_),
                                           tranches, parseReal(subordinatedFee_), parseReal(equityKicker_),
-                                          CurrencyParser::instance().parseCurrency(ccy_), investedTrancheName_);
+                                          parseCurrency(ccy_), investedTrancheName_);
     // set pricing engine...
     QuantLib::ext::shared_ptr<CboMCEngineBuilder> cboBuilder = QuantLib::ext::dynamic_pointer_cast<CboMCEngineBuilder>(builder);
     QL_REQUIRE(cboBuilder, "No Builder found for CBO: " << id());

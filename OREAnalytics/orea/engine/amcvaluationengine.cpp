@@ -283,7 +283,7 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
     LOG("Collect information for aggregation scenario data...");
     // fx spots
     for (auto const& c : aggDataCurrencies) {
-        Currency cur = CurrencyParser::instance().parseCurrency(c);
+        Currency cur = parseCurrency(c);
         if (cur == model->irlgm1f(0)->currency())
             continue;
         Size ccyIndex = model->ccyIndex(cur);

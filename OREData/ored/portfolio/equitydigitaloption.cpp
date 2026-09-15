@@ -14,6 +14,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equitydigitaloption.hpp>
@@ -51,7 +54,7 @@ void EquityDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     QL_REQUIRE(payoffCurrency_ != "", "PayoffCurrency is missing");
 
     // Currency 
-    Currency ccy = CurrencyParser::instance().parseCurrency(payoffCurrency_);
+    Currency ccy = parseCurrency(payoffCurrency_);
 
     // Asset Name
     string assetName = equityName();

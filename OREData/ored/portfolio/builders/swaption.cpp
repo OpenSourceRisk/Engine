@@ -27,7 +27,9 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
@@ -310,7 +312,7 @@ AmcSwaptionEngineBuilder::engineImpl(const string& id, const std::vector<string>
         selectedComponents.insert(std::make_pair(CrossAssetModel::AssetType::IR, 0));
     }
     for (auto const& c : currencies) {
-        Size ccyIdx = cam_->ccyIndex(CurrencyParser::instance().parseCurrency(c));
+        Size ccyIdx = cam_->ccyIndex(parseCurrency(c));
         if (ccyIdx != 0 || !needBaseCcy)
             selectedComponents.insert(std::make_pair(CrossAssetModel::AssetType::IR, ccyIdx));
         if (needBaseCcy && ccyIdx > 0)

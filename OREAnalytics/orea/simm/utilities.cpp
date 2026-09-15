@@ -51,7 +51,7 @@
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/callablebond.hpp>

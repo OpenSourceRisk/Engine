@@ -21,8 +21,9 @@
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/log.hpp>
+
+#include <boost/timer/timer.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -64,7 +65,7 @@ void HwBuilder::initParametrization() const {
 
     auto hwData = QuantLib::ext::dynamic_pointer_cast<HwModelData>(data_);
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     if (hwData->calibrationType() == CalibrationType::StatisticalWithRiskNeutralVolatility) {
 

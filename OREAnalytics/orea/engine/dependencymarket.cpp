@@ -34,7 +34,9 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
@@ -209,7 +211,7 @@ Handle<IborIndex> DependencyMarket::iborIndex(const string& name, const string& 
     // Get a dummy forwarding term structure to pass to the ibor index parser
     string ccy = name.substr(0, 3);
     DLOG("Parsing '" << ccy << "' to check that we have a valid currency");
-    CurrencyParser::instance().parseCurrency(ccy);
+    parseCurrency(ccy);
     Handle<YieldTermStructure> yts = discountCurve(ccy, Market::defaultConfiguration);
     QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
     QuantLib::ext::shared_ptr<IborIndex> iip = ore::data::parseIborIndex(name, yts);
@@ -253,7 +255,7 @@ Handle<SwapIndex> DependencyMarket::swapIndex(const string& name, const string& 
     // Get a dummy discount and forwarding term structure to pass to the swap index parser
     string ccy = name.substr(0, 3);
     DLOG("Parsing '" << ccy << "' to check that we have a valid currency");
-    CurrencyParser::instance().parseCurrency(ccy);
+    parseCurrency(ccy);
     Handle<YieldTermStructure> yts = discountCurve(ccy, Market::defaultConfiguration);
     auto swapIndex = ore::data::parseSwapIndex(name, yts, yts);
     swapindices_.insert(name);
@@ -333,8 +335,8 @@ QuantLib::Handle<QuantExt::FxIndex> DependencyMarket::fxIndexImpl(const string& 
     // use correct conventions so correct fixings are picked up
     auto fxConv = getFxConvention(adjpair);
 
-    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, fxConv->spotDays(), CurrencyParser::instance().parseCurrency(ccy1),
-        CurrencyParser::instance().parseCurrency(ccy2), fxConv->advanceCalendar(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)),
+    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, fxConv->spotDays(), parseCurrency(ccy1),
+        parseCurrency(ccy2), fxConv->advanceCalendar(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)),
         sorTS, tarTS, true, fxConv->settlementConvention()));
 }
 
@@ -610,12 +612,12 @@ Handle<PriceTermStructure> DependencyMarket::commodityPriceCurve(const string& n
             auto baseFec = QuantLib::ext::make_shared<ConventionsBasedFutureExpiry>(*baseConvention);
 
             auto baseFutureIndex = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityFuturesIndex>(*baseIndex);
-            commCcy = CurrencyParser::instance().parseCurrency(curveConfigs_->commodityCurveConfig(name)->currency());
+            commCcy = parseCurrency(curveConfigs_->commodityCurveConfig(name)->currency());
             auto dummyCurve = flatRatePts(commCcy);
             return Handle<PriceTermStructure>(QuantLib::ext::make_shared<QuantExt::CommodityBasisPriceCurveWrapper>(
                 asofDate(), *dummyCurve, basisFec, baseFutureIndex, baseFec));
         } else {
-            commCcy = CurrencyParser::instance().parseCurrency(curveConfigs_->commodityCurveConfig(name)->currency());
+            commCcy = parseCurrency(curveConfigs_->commodityCurveConfig(name)->currency());
             return flatRatePts(commCcy);
         }
     } 
@@ -691,7 +693,7 @@ DependencyMarket::intradayPowerPriceCurve(const string& name, const string& conf
     std::string savingsTime;
     if (curveConfigs_ && curveConfigs_->hasIntradayPowerCurveConfig(name)) {
         auto curveconf = curveConfigs_->intradayPowerCurveConfig(name);
-        commCcy = CurrencyParser::instance().parseCurrency(curveconf->currency());
+        commCcy = parseCurrency(curveconf->currency());
         const auto& [found, conv] = InstrumentConventions::instance().conventions()->get(
             curveconf->convention(), Convention::Type::CommodityFuture);
         if (found) {

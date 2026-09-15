@@ -16,6 +16,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cliquetoption.hpp>
 #include <ored/portfolio/cliquetoption.hpp>
@@ -64,7 +67,7 @@ void CliquetOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
     additionalData_["isdaTransaction"] = string("");  
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     QL_REQUIRE(tradeActions().empty(), "TradeActions not supported for VanillaOption");
 

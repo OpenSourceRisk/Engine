@@ -20,7 +20,6 @@
 #include <orea/simm/simmconcentration.hpp>
 #include <orea/simm/simmbucketmapper.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/errors.hpp>
 
 using QuantLib::Real;

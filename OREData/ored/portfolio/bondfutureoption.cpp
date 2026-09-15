@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondfutureoption.hpp>
 #include <ored/portfolio/bondfuture.hpp>
@@ -172,7 +174,7 @@ void BondFutureOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     // logic just in case. The discount curve is set to "" as we are fine with the market discount curve in the premium 
     // currency if there is a premium.
     string configuration = bfoEngineBuilder->configuration(MarketContext::pricing);
-    setInstrumentWrapper(option, "", CurrencyParser::instance().parseCurrency(currency_), configuration, engineFactory, bfoEngineBuilder);
+    setInstrumentWrapper(option, "", parseCurrency(currency_), configuration, engineFactory, bfoEngineBuilder);
 }
 
 void BondFutureOption::fromXML(XMLNode* node)

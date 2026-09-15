@@ -35,7 +35,7 @@
 #include <ored/portfolio/crosscurrencyswap.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 

@@ -22,7 +22,7 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxaverageforward.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
@@ -43,8 +43,8 @@ void FxAverageForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     QL_REQUIRE(!settlementCurrency_.empty(), "settlement currency must not be blank");
     QL_REQUIRE(!referenceCurrency_.empty(), "reference currency must not be blank");
     QL_REQUIRE(!fxIndex_.empty(), "fx index must not be blank");
-    Currency refCcy = CurrencyParser::instance().parseCurrency(referenceCurrency_);
-    Currency payCcy = CurrencyParser::instance().parseCurrency(settlementCurrency_);
+    Currency refCcy = parseCurrency(referenceCurrency_);
+    Currency payCcy = parseCurrency(settlementCurrency_);
     Date payDate = parseDate(paymentDate_);
     Schedule observationSchedule = makeSchedule(observationDates_);
     QL_REQUIRE(payDate >= observationSchedule.dates().back(),

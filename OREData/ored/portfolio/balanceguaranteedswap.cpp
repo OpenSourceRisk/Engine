@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/balanceguaranteedswap.hpp>
 #include <ored/portfolio/builders/balanceguaranteedswap.hpp>
@@ -85,7 +87,7 @@ void BalanceGuaranteedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>
     QL_REQUIRE(swap_[0].currency() == swap_[1].currency(), "swap must be single currency");
 
     string ccy_str = swap_[0].currency();
-    Currency currency = CurrencyParser::instance().parseCurrency(ccy_str);
+    Currency currency = parseCurrency(ccy_str);
 
     Size fixedLegIndex, floatingLegIndex;
     if (swap_[0].legType() == LegType::Floating && swap_[1].legType() == LegType::Fixed) {

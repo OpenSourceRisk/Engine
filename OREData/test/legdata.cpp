@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <boost/test/unit_test.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/toplevelfixture.hpp>

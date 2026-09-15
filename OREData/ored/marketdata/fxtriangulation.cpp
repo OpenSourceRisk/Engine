@@ -22,7 +22,6 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/quotes/compositevectorquote.hpp>
@@ -213,8 +212,8 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
         // we can use a direct or inverted quote, but do not need a composite
 
         auto fxSpot = getQuote(path[0], path[1]);
-        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, CurrencyParser::instance().parseCurrency(forCcy),
-            CurrencyParser::instance().parseCurrency(domCcy), fixingCalendar, fxSpot, sourceYts, targetYts, true, fxConv->settlementConvention()));
+        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
+            parseCurrency(domCcy), fixingCalendar, fxSpot, sourceYts, targetYts, true, fxConv->settlementConvention()));
 
     } else {
 
@@ -249,8 +248,8 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
             fixingCalendar, fxConv->settlementConvention()));
 
         // build the FX index
-        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, CurrencyParser::instance().parseCurrency(forCcy),
-            CurrencyParser::instance().parseCurrency(domCcy), fixingCalendar, spotQuote, sourceYts, targetYts, true,
+        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
+            parseCurrency(domCcy), fixingCalendar, spotQuote, sourceYts, targetYts, true,
             fxConv->settlementConvention()));
     }
 

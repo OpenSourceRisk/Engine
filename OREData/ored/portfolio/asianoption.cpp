@@ -26,7 +26,10 @@
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ql/errors.hpp>
 #include <ql/instruments/asianoption.hpp>
 #include <ql/instruments/averagetype.hpp>
@@ -56,7 +59,7 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     }
     additionalData_["isdaTransaction"] = string("");  
 
-    Currency payCcy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency payCcy = parseCurrency(currency_);
 
     QL_REQUIRE(tradeActions().empty(), "TradeActions not supported for AsianOption");
 

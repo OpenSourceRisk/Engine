@@ -29,7 +29,6 @@
 
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/to_string.hpp>
 
@@ -59,7 +58,7 @@ CrCirBuilder::CrCirBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
 
     // shifted CIR model hard coded here
     parametrization_ = QuantLib::ext::make_shared<QuantExt::CrCirppConstantWithFellerParametrization>(
-        CurrencyParser::instance().parseCurrency(data_->currency()), creditCurve_, data_->reversionValue(), data_->longTermValue(),
+        parseCurrency(data_->currency()), creditCurve_, data_->reversionValue(), data_->longTermValue(),
         data_->volatility(), data_->startValue(), true, data_->relaxedFeller(), data_->fellerFactor(),
         data_->qualifier());
 

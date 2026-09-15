@@ -27,7 +27,9 @@
 #include <ored/portfolio/commoditylegbuilder.hpp>
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>

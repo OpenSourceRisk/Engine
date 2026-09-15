@@ -28,7 +28,8 @@
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 #include <qle/indexes/fxindex.hpp>
 #include <qle/instruments/multiccycompositeinstrument.hpp>
@@ -113,8 +114,8 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder("FxOption");
     QL_REQUIRE(builder, "No FxOption builder found");
 
-    Currency boughtCcy = CurrencyParser::instance().parseCurrency(boughtCurrency_);
-    Currency soldCcy = CurrencyParser::instance().parseCurrency(soldCurrency_);
+    Currency boughtCcy = parseCurrency(boughtCurrency_);
+    Currency soldCcy = parseCurrency(soldCurrency_);
 
     // Payoff
     Option::Type type = parseOptionType(option_.callPut());

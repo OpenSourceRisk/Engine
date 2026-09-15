@@ -30,7 +30,7 @@
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 using namespace QuantLib;
@@ -49,7 +49,7 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
 
     LOG("Start building EqBs model for " << data_->eqName());
 
@@ -130,7 +130,7 @@ EqBsBuilder::EqBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
 
 void EqBsBuilder::initParametrization() const {
 
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->currency());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->currency());
 
     if (parametrizationInitializedOnAnchorDate_ == referenceDate_)
         return;

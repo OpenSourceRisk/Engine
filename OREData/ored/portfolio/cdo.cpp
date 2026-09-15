@@ -33,7 +33,9 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -117,7 +119,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     Real runningRate = fixedLegData->rates().front();
     DayCounter dayCounter = parseDayCounter(legData_.dayCounter());
     BusinessDayConvention bdc = parseBusinessDayConvention(legData_.paymentConvention());
-    Currency ccy = CurrencyParser::instance().parseCurrency(legData_.currency());
+    Currency ccy = parseCurrency(legData_.currency());
 
     // In general for CDS index trades, the standard day counter is Actual/360 and the final
     // period coupon accrual includes the maturity date.

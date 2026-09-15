@@ -32,7 +32,8 @@
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 using namespace QuantLib;
@@ -50,8 +51,8 @@ FxBsBuilder::FxBsBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& mar
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
     marketObserver_ = QuantLib::ext::make_shared<MarketObserver>();
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->foreignCcy());
-    QuantLib::Currency domesticCcy = ore::data::CurrencyParser::instance().parseCurrency(data_->domesticCcy());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->foreignCcy());
+    QuantLib::Currency domesticCcy = ore::data::parseCurrency(data_->domesticCcy());
     std::string ccyPair = ccy.code() + domesticCcy.code();
 
     LOG("Start building FxBs model for " << ccyPair);
@@ -110,8 +111,8 @@ void FxBsBuilder::initParametrization() const {
         return;
     parametrizationInitializedOnAnchorDate_ = referenceDate_;
 
-    QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(data_->foreignCcy());
-    QuantLib::Currency domesticCcy = ore::data::CurrencyParser::instance().parseCurrency(data_->domesticCcy());
+    QuantLib::Currency ccy = ore::data::parseCurrency(data_->foreignCcy());
+    QuantLib::Currency domesticCcy = ore::data::parseCurrency(data_->domesticCcy());
     std::string ccyPair = ccy.code() + domesticCcy.code();
 
     Array sigmaTimes, sigma;

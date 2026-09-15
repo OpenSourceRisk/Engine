@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <qle/termstructures/credit/basecorrelationstructure.hpp>
@@ -307,11 +309,11 @@ TestMarket::TestMarket(Date asof, bool swapVolCube) : MarketImpl(false) {
         flatRateDiv(0.0);
 
     equityCurves_[make_pair(Market::defaultConfiguration, "SP5")] = Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-        "SP5", UnitedStates(UnitedStates::Settlement), CurrencyParser::instance().parseCurrency("USD"), equitySpot("SP5"), yieldCurve(YieldCurveType::Discount, "USD"),
+        "SP5", UnitedStates(UnitedStates::Settlement), parseCurrency("USD"), equitySpot("SP5"), yieldCurve(YieldCurveType::Discount, "USD"),
         yieldCurve(YieldCurveType::EquityDividend, "SP5")));
     equityCurves_[make_pair(Market::defaultConfiguration, "Lufthansa")] =
         Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-            "Lufthansa", TARGET(), CurrencyParser::instance().parseCurrency("EUR"), equitySpot("Lufthansa"),
+            "Lufthansa", TARGET(), parseCurrency("EUR"), equitySpot("Lufthansa"),
             yieldCurve(YieldCurveType::Discount, "EUR"), yieldCurve(YieldCurveType::EquityDividend, "Lufthansa")));
 
     swaptionIndexBases_[make_pair(Market::defaultConfiguration, "EUR")] = std::make_pair("EUR-CMS-2Y", "EUR-CMS-30Y");
@@ -874,11 +876,11 @@ TestMarketParCurves::TestMarketParCurves(const Date& asof) : MarketImpl(false) {
     vector<Real> parRates2(parInst.size(), 0.02);
 
     equityCurves_[make_pair(Market::defaultConfiguration, "SP5")] = Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-        "SP5", UnitedStates(UnitedStates::Settlement), CurrencyParser::instance().parseCurrency("USD"), equitySpot("SP5"), yieldCurve(YieldCurveType::Discount, "USD"),
+        "SP5", UnitedStates(UnitedStates::Settlement), parseCurrency("USD"), equitySpot("SP5"), yieldCurve(YieldCurveType::Discount, "USD"),
         yieldCurve(YieldCurveType::EquityDividend, "SP5")));
     equityCurves_[make_pair(Market::defaultConfiguration, "Lufthansa")] =
         Handle<EquityIndex2>(QuantLib::ext::make_shared<EquityIndex2>(
-            "Lufthansa", TARGET(), CurrencyParser::instance().parseCurrency("EUR"), equitySpot("Lufthansa"),
+            "Lufthansa", TARGET(), parseCurrency("EUR"), equitySpot("Lufthansa"),
             yieldCurve(YieldCurveType::Discount, "EUR"), yieldCurve(YieldCurveType::EquityDividend, "Lufthansa")));
 
     vector<pair<string, Real>> cdsrates = {{"dc", 0.12}, {"dc2", 0.1313}, {"dc3", 0.14}};

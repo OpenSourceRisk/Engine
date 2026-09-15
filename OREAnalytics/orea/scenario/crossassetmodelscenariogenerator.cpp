@@ -24,7 +24,7 @@
 
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>
@@ -154,7 +154,7 @@ void CrossAssetModelScenarioGenerator::init() {
             QL_REQUIRE(ccy1 == baseCcy || ccy2 == baseCcy, "currency pair " << pair << " does not contain base");
             string foreign = ccy1 != baseCcy ? ccy1 : ccy2;
 
-            Size index = model_->ccyIndex(CurrencyParser::instance().parseCurrency(foreign)); // will throw if foreign not there
+            Size index = model_->ccyIndex(parseCurrency(foreign)); // will throw if foreign not there
             QL_REQUIRE(index > 0, "Invalid index for ccy " << foreign << " should be > 0");
             // fxVols_ are indexed by ccyPairs
             DLOG("Pair " << pair << " index " << index);
@@ -362,7 +362,7 @@ void CrossAssetModelScenarioGenerator::init() {
     yieldCurveCcyIndex_.resize(n_curves_);
     for (Size j = 0; j < n_curves_; ++j) {
         std::string curveName = simMarketConfig_->yieldCurveNames()[j];
-        Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(simMarketConfig_->yieldCurveCurrencies().at(curveName));
+        Currency ccy = ore::data::parseCurrency(simMarketConfig_->yieldCurveCurrencies().at(curveName));
         yieldCurveCcyIndex_[j] = model_->ccyIndex(ccy);
         Handle<YieldTermStructure> yts = initMarket_->yieldCurve(curveName, configuration_);
         auto impliedYieldCurve =

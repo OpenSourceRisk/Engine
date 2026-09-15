@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <map>
 #include <utility> // pair
 #include <vector>

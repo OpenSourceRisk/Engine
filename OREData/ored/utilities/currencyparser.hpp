@@ -35,6 +35,8 @@
 namespace ore {
 namespace data {
 
+QuantLib::Currency parseCurrency(const std::string& name);
+
 class CurrencyParser : public QuantLib::Singleton<CurrencyParser, std::integral_constant<bool, true>> {
 public:
     CurrencyParser();

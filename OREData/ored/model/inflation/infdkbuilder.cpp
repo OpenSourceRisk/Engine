@@ -30,7 +30,6 @@
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 

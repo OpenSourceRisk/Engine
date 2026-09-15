@@ -23,7 +23,11 @@
 
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <ored/portfolio/varianceswap.hpp>
 #include <ored/portfolio/builders/varianceswap.hpp>
@@ -36,7 +40,7 @@ namespace ore {
 namespace data {
 
 void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
-    Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = ore::data::parseCurrency(currency_);
     Position::Type longShort = ore::data::parsePositionType(longShort_);
     start_ = ore::data::parseDate(startDate_);
     Date endDate = ore::data::parseDate(endDate_);

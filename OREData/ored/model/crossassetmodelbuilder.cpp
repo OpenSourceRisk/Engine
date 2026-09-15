@@ -40,7 +40,8 @@
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
@@ -427,8 +428,8 @@ void CrossAssetModelBuilder::buildModel() const {
     for (Size i = 0; i < config_->fxConfigs().size(); i++) {
         DLOG("FX Parametrization " << i);
 
-        QuantLib::Currency ccy = ore::data::CurrencyParser::instance().parseCurrency(config_->fxConfigs()[i]->foreignCcy());
-        QuantLib::Currency domCcy = ore::data::CurrencyParser::instance().parseCurrency(config_->fxConfigs()[i]->domesticCcy());
+        QuantLib::Currency ccy = ore::data::parseCurrency(config_->fxConfigs()[i]->foreignCcy());
+        QuantLib::Currency domCcy = ore::data::parseCurrency(config_->fxConfigs()[i]->domesticCcy());
         std::string pair = ccy.code() + domCcy.code();
 
         QL_REQUIRE(ccy.code() == irParametrizations[i + 1]->currency().code(),
@@ -519,7 +520,7 @@ void CrossAssetModelBuilder::buildModel() const {
         DLOG("EQ Parametrization " << i);
         QuantLib::ext::shared_ptr<EqBsData> eq = config_->eqConfigs()[i];
         string eqName = eq->eqName();
-        QuantLib::Currency eqCcy = ore::data::CurrencyParser::instance().parseCurrency(eq->currency());
+        QuantLib::Currency eqCcy = ore::data::parseCurrency(eq->currency());
         QL_REQUIRE(std::find(currencies.begin(), currencies.end(), eqCcy.code()) != currencies.end(),
                    "Currency (" << eqCcy << ") for equity " << eqName << " not covered by CrossAssetModelData");
         if (!buildersAreInitialized) {
@@ -638,7 +639,7 @@ void CrossAssetModelBuilder::buildModel() const {
         DLOG("COM Parametrization " << i);
         QuantLib::ext::shared_ptr<CommoditySchwartzData> com = config_->comConfigs()[i];
         string comName = com->name();
-        QuantLib::Currency comCcy = ore::data::CurrencyParser::instance().parseCurrency(com->currency());
+        QuantLib::Currency comCcy = ore::data::parseCurrency(com->currency());
         QL_REQUIRE(std::find(currencies.begin(), currencies.end(), comCcy.code()) != currencies.end(),
                    "Currency (" << comCcy << ") for commodity " << comName << " not covered by CrossAssetModelData");
         if (!buildersAreInitialized) {
@@ -1117,7 +1118,7 @@ void CrossAssetModelBuilder::buildModel() const {
         DLOG("CR LGM Calibration " << i);
 
         std::string crName = crData->qualifier();
-        Currency crCcy = crData->ccy().empty() ? domesticCcy : CurrencyParser::instance().parseCurrency(crData->ccy());
+        Currency crCcy = crData->ccy().empty() ? domesticCcy : parseCurrency(crData->ccy());
         Size crCcyIdx = model_->ccyIndex(crCcy);
         Real recovery = market_->recoveryRate(crName, configurationCrCalibration_)->value();
 

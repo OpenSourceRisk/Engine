@@ -21,7 +21,8 @@
 #include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using namespace QuantLib;
@@ -417,7 +418,7 @@ void CdsReferenceInformation::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "ReferenceInformation");
     referenceEntityId_ = XMLUtils::getChildValue(node, "ReferenceEntityId", true);
     tier_ = parseCdsTier(XMLUtils::getChildValue(node, "Tier", true));
-    currency_ = CurrencyParser::instance().parseCurrency(XMLUtils::getChildValue(node, "Currency", true));
+    currency_ = parseCurrency(XMLUtils::getChildValue(node, "Currency", true));
     if (auto s = XMLUtils::getChildValue(node, "DocClause", false); !s.empty()) {
         docClause_ = parseCdsDocClause(s);
     }

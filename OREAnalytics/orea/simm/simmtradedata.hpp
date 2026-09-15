@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 
 #include <ored/marketdata/market.hpp>

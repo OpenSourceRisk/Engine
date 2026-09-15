@@ -25,7 +25,7 @@
 
 #include <qle/pricingengines/blackindexcdsoptionengine.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>

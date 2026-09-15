@@ -17,7 +17,8 @@
 */
 
 #include <ored/utilities/currencyparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/equityoutperformanceoption.hpp>
@@ -61,7 +62,7 @@ void EquityOutperformanceOption::build(const QuantLib::ext::shared_ptr<EngineFac
     // Only European exercise supported for now
     QL_REQUIRE(option_.style() == "European", "Option Style unknown: " << option_.style());
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of excercise dates");
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex1 = nullptr;
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex2 = nullptr;

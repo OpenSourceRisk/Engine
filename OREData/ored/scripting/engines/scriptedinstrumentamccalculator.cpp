@@ -24,12 +24,11 @@
 #include <qle/math/randomvariable.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
 
-QuantLib::Currency ScriptedInstrumentAmcCalculator::npvCurrency() { return CurrencyParser::instance().parseCurrency(model_->baseCcy()); }
+QuantLib::Currency ScriptedInstrumentAmcCalculator::npvCurrency() { return parseCurrency(model_->baseCcy()); }
 
 std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulatePath(
     const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,

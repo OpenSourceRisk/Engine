@@ -25,7 +25,7 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <qle/models/irmodel.hpp>
@@ -140,7 +140,7 @@ IrModelBuilder::IrModelBuilder(
     }
     LOG("IrModelBuilder: calibration for " << modelLabel_ << " and qualifier " << qualifier << " (ccy=" << currency_
                                            << "), configuration is " << configuration_);
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     // try to get market objects, if sth fails, we fall back to a default and log a structured error
 

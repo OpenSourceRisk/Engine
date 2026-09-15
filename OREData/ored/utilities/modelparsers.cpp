@@ -16,9 +16,11 @@
  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/configuration/conventions.hpp>
 
 #include <ored/scripting/models/heston.hpp>
 

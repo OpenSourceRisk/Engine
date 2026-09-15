@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <qle/indexes/equityindex.hpp>
@@ -148,7 +150,7 @@ public:
     QuantLib::ext::shared_ptr<DelegatingEngineBuilder> getDelegatingBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& ef) override;
     const QuantLib::Real strike() const override { return soldAmount_ / boughtAmount_; }
     QuantLib::Real tradeMultiplier() override { return boughtAmount_; }
-    Currency tradeCurrency() override { return CurrencyParser::instance().parseCurrency(soldCurrency_); }
+    Currency tradeCurrency() override { return parseCurrency(soldCurrency_); }
     const QuantLib::Handle<QuantLib::Quote>& spotQuote() override { return spotQuote_; }
     std::string indexFixingName() override;
     const std::string& fxIndex() const { return fxIndexStr_; }

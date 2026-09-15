@@ -18,6 +18,7 @@
 
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/conventions.hpp>
 #include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/configuration/bondfuturevolcurveconfig.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>

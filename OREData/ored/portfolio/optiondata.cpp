@@ -21,7 +21,8 @@
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
@@ -481,7 +482,7 @@ ExerciseBuilder::ExerciseBuilder(const OptionData& optionData, const std::vector
 
             std::vector<Currency> rebateCcys;
             std::for_each(rebateCurrencies.begin(), rebateCurrencies.end(), [&rebateCcys](const std::string& s) {
-                rebateCcys.push_back(s.empty() ? Currency() : CurrencyParser::instance().parseCurrency(s));
+                rebateCcys.push_back(s.empty() ? Currency() : parseCurrency(s));
             });
 
             // log rebates

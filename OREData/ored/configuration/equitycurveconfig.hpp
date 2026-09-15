@@ -25,7 +25,6 @@
 
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfig.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/exercise.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/daycounter.hpp>

@@ -24,7 +24,8 @@
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
@@ -477,7 +478,7 @@ void BaseCorrelationCurve::buildFromUpfronts(const Date& asof, const BaseCorrela
 
     // Build curve calibration
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(config.currency());
+    Currency ccy = parseCurrency(config.currency());
 
     for (const auto& term : terms) {
         try {

@@ -20,7 +20,9 @@
 #include <ored/portfolio/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/builders/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <ql/settings.hpp>
@@ -48,7 +50,7 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
 
     // All underlyings share the same equity name and currency — use the first
     string assetName = underlyings_.front().equityUnderlying.name();
-    Currency ccy = CurrencyParser::instance().parseCurrency(underlyings_.front().currency);
+    Currency ccy = parseCurrency(underlyings_.front().currency);
     npvCurrency_ = notionalCurrency_ = ccy.code();
 
     // Build the instrument batches

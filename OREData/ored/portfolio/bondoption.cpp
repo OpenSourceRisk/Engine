@@ -31,7 +31,10 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/errors.hpp>
 #include <ql/exercise.hpp>
@@ -178,7 +181,7 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     bondoption.reset(new QuantExt::BondOption(qlBondInstr, callabilitySchedule, knocksOut_));
 
-    Currency currency = CurrencyParser::instance().parseCurrency(bondData_.currency());
+    Currency currency = parseCurrency(bondData_.currency());
 
     QuantLib::ext::shared_ptr<BondOptionEngineBuilder> bondOptionBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondOptionEngineBuilder>(builder);

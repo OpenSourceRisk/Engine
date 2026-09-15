@@ -29,7 +29,10 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/cpicoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
@@ -297,7 +300,7 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         bond.reset(new QuantLib::Bond(settlementDays, calendar, issueDate, leg));
     }
 
-    Currency currency = CurrencyParser::instance().parseCurrency(bondData_.currency());
+    Currency currency = parseCurrency(bondData_.currency());
     QuantLib::ext::shared_ptr<BondEngineBuilder> bondBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondEngineBuilder>(builder);
     QL_REQUIRE(bondBuilder, "No Builder found for Bond: " << id());

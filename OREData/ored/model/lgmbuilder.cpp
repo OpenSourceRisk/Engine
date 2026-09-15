@@ -21,7 +21,6 @@
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/log.hpp>
 
 #include <qle/models/irlgm1fconstantparametrization.hpp>
@@ -111,7 +110,7 @@ void LgmBuilder::initParametrization() const {
     } else
         QL_FAIL("LgmBuilder: reversion parameter type case not covered");
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     DLOG("before calibration: alpha times = " << aTimes << " values = " << alpha);
     DLOG("before calibration:     h times = " << hTimes << " values = " << h);

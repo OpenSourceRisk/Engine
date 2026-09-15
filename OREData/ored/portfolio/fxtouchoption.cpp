@@ -26,7 +26,8 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ql/errors.hpp>
@@ -101,8 +102,8 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     }
 
     // Parse trade data
-    Currency fgnCcy = CurrencyParser::instance().parseCurrency(foreignCurrency_);
-    Currency domCcy = CurrencyParser::instance().parseCurrency(domesticCurrency_);
+    Currency fgnCcy = parseCurrency(foreignCurrency_);
+    Currency domCcy = parseCurrency(domesticCurrency_);
     Real level = barrier_.levels()[0].value();
     Date expiryDate = parseDate(option_.exerciseDates().front());
     std::optional<bool> overrideTriggered = barrier_.overrideTriggered();
@@ -241,7 +242,7 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
         Date lastPremiumDate =
             addPremiums(additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_,
-                        option_.premiumData(), isLong ? -1.0 : 1.0, CurrencyParser::instance().parseCurrency(payoffCurrency_), discountCurve,
+                        option_.premiumData(), isLong ? -1.0 : 1.0, parseCurrency(payoffCurrency_), discountCurve,
                         engineFactory, builder->configuration(MarketContext::pricing));
 
         Handle<Quote> spot = market->fxRate(fgnCcy.code() + domCcy.code());

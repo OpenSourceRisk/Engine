@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/correlationcurveconfig.hpp>
 #include <ored/marketdata/strike.hpp>
@@ -2054,7 +2057,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCamAMC(
     // IR configs
     for (Size i = 0; i < modelCcys_.size(); ++i) {
         selectedComponents.insert(
-            std::make_pair(CrossAssetModel::AssetType::IR, amcCam_->ccyIndex(CurrencyParser::instance().parseCurrency(modelCcys_[i]))));
+            std::make_pair(CrossAssetModel::AssetType::IR, amcCam_->ccyIndex(parseCurrency(modelCcys_[i]))));
     }
 
     // INF configs
@@ -2066,7 +2069,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCamAMC(
     // FX configs
     for (Size i = 1; i < modelCcys_.size(); ++i) {
         selectedComponents.insert(
-            std::make_pair(CrossAssetModel::AssetType::FX, amcCam_->ccyIndex(CurrencyParser::instance().parseCurrency(modelCcys_[i])) - 1));
+            std::make_pair(CrossAssetModel::AssetType::FX, amcCam_->ccyIndex(parseCurrency(modelCcys_[i])) - 1));
     }
 
     // EQ configs

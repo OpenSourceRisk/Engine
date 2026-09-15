@@ -19,9 +19,11 @@
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/currency.hpp>
+#include <ql/math/rounding.hpp>
 #include <qle/currencies/configurablecurrency.hpp>
 #include <string>
 
@@ -58,17 +60,18 @@ void CurrencyConfig::fromXML(XMLNode* baseNode) {
         std::set<std::string> minorUnitCodes(tmp.begin(), tmp.end());
         try {
             DLOG("Loading external currency configuration for " << isoCode);
-            Integer numericCode = parseInteger(XMLUtils::getChildValue(node, "NumericCode", false, "999"));
+            QuantLib::Integer numericCode = parseInteger(XMLUtils::getChildValue(node, "NumericCode", false, "999"));
             string symbol = XMLUtils::getChildValue(node, "Symbol", false);
             string fractionSymbol = XMLUtils::getChildValue(node, "Symbol", false);
-            Integer fractionsPerUnit = parseInteger(XMLUtils::getChildValue(node, "FractionsPerUnit", false));
-            Rounding::Type roundingType = parseRoundingType(XMLUtils::getChildValue(node, "RoundingType", false));
-            Integer precision = parseInteger(XMLUtils::getChildValue(node, "RoundingPrecision", false));
+            QuantLib::Integer fractionsPerUnit = parseInteger(XMLUtils::getChildValue(node, "FractionsPerUnit", false));
+            QuantLib::Rounding::Type roundingType =
+                parseRoundingType(XMLUtils::getChildValue(node, "RoundingType", false));
+            QuantLib::Integer precision = parseInteger(XMLUtils::getChildValue(node, "RoundingPrecision", false));
             // the digit where we switch form roundng down to rounding up, typically 5 and used across all
             // Integer digit = parseInteger(XMLUtils::getChildValue(node, "Digit", false))
             QuantExt::ConfigurableCurrency::Type currencyType =
                 CurrencyParser::instance().parseCurrencyType(XMLUtils::getChildValue(node, "CurrencyType", false, "Major"));
-            Rounding rounding(precision, roundingType);
+            QuantLib::Rounding rounding(precision, roundingType);
             QuantExt::ConfigurableCurrency c(name, isoCode, numericCode, symbol, fractionSymbol, fractionsPerUnit,
                                              rounding, minorUnitCodes, currencyType);
             DLOG("loading configuration for currency code " << isoCode);

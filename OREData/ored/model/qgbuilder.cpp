@@ -21,8 +21,9 @@
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/log.hpp>
+
+#include <boost/timer/timer.hpp>
 
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgpiecewisestatisticalparametrization.hpp>
@@ -64,7 +65,7 @@ void QGBuilder::initParametrization() const {
 
     auto qgData = QuantLib::ext::dynamic_pointer_cast<QGModelData>(data_);
 
-    Currency ccy = CurrencyParser::instance().parseCurrency(currency_);
+    Currency ccy = parseCurrency(currency_);
 
     QL_REQUIRE(!qgData->calibrateSigma1(), "QGBuilder: calibration of sigma1 is not supported.");
     QL_REQUIRE(!qgData->calibrateKappa1(), "QGBuilder: calibration of kappa1 is not supported.");
