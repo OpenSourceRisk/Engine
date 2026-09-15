@@ -23,10 +23,16 @@
 
 #pragma once
 
-#include <ql/instrument.hpp>
+#include <ql/any.hpp>
+#include <ql/shared_ptr.hpp>
 #include <ql/time/date.hpp>
 
+#include <map>
 #include <vector>
+
+namespace QuantLib {
+class Instrument;
+}
 
 namespace ore {
 namespace data {

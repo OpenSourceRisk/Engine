@@ -17,6 +17,7 @@
 #include <ored/portfolio/compositetrade.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/tradefactory.hpp>
 #include <ored/utilities/log.hpp>
@@ -342,10 +343,13 @@ bool CompositeTrade::isExpired(const Date& d) const {
 std::vector<TradeCashflowReportData> CompositeTrade::cashflows(const std::string& baseCurrency,
     const QuantLib::ext::shared_ptr<ore::data::Market>& market,
     const std::string& configuration,
-    const bool includePastCashflows) const {
+    const bool includePastCashflows,
+    const CashflowWindow* window,
+    const CashflowDataMode mode) const {
     std::vector<TradeCashflowReportData> cashflows;
     for (const auto& t : trades_) {
-		auto tradeCashflows = t->cashflows(baseCurrency, market, configuration, includePastCashflows);
+		auto tradeCashflows =
+            t->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
 		cashflows.insert(cashflows.end(), tradeCashflows.begin(), tradeCashflows.end());
 	}
     return cashflows;

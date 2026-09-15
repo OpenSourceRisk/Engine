@@ -27,25 +27,30 @@ getProjectedCrossAssetModel(const QuantLib::ext::shared_ptr<CrossAssetModel>& mo
 
     projectedStateProcessIndices.clear();
 
-    // vectors holding the selected parametrizations and associated indices in the correlation matrix
-
     std::vector<QuantLib::ext::shared_ptr<Parametrization>> parametrizations;
-    std::vector<Size> correlationIndices;
-
-    // loop over selected components and fill
-    // - parametrizations
-    // - correlation indices
-    // - state process indices
 
     for (auto const& c : selectedComponents) {
         parametrizations.push_back(model->parametrizations().at(model->idx(c.first, c.second)));
-        for (Size b = 0; b < model->brownians(c.first, c.second); ++b)
-            correlationIndices.push_back(model->cIdx(c.first, c.second, b));
         for (Size p = 0; p < model->stateVariables(c.first, c.second); ++p)
             projectedStateProcessIndices.push_back(model->pIdx(c.first, c.second, p));
     }
 
-    // build correlation matrix
+    return QuantLib::ext::make_shared<CrossAssetModel>(
+        parametrizations, getProjectedCrossAssetModelCorrelations(model, selectedComponents),
+        model->salvagingAlgorithm(), model->measure(), model->discretization(),
+        unwrapPiecewiseIntegrator(model->integrator()), model->piecewiseIntegrationWrapper());
+}
+
+Matrix getProjectedCrossAssetModelCorrelations(
+    const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
+    const std::set<std::pair<CrossAssetModel::AssetType, Size>>& selectedComponents) {
+
+    std::vector<Size> correlationIndices;
+
+    for (auto const& c : selectedComponents) {
+        for (Size b = 0; b < model->brownians(c.first, c.second); ++b)
+            correlationIndices.push_back(model->cIdx(c.first, c.second, b));
+    }
 
     Matrix correlation(correlationIndices.size(), correlationIndices.size());
     for (Size j = 0; j < correlationIndices.size(); ++j) {
@@ -56,11 +61,7 @@ getProjectedCrossAssetModel(const QuantLib::ext::shared_ptr<CrossAssetModel>& mo
         }
     }
 
-    // build projected cam and return it
-
-    return QuantLib::ext::make_shared<CrossAssetModel>(
-        parametrizations, correlation, model->salvagingAlgorithm(), model->measure(), model->discretization(),
-        unwrapPiecewiseIntegrator(model->integrator()), model->piecewiseIntegrationWrapper());
+    return correlation;
 }
 
 std::vector<Size> getStateProcessProjection(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,

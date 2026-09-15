@@ -27,8 +27,8 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     const Handle<YieldTermStructure>& curve, const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
     const std::set<Date>& simulationDates, const std::set<Date>& addDates, const Size timeStepsPerYear,
     const Handle<YieldTermStructure>& baseCurve, const bool observeContinuum,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : AssetModelBuilderBase(std::vector<Handle<YieldTermStructure>>{curve},
                             std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>>{process},
                             simulationDates, addDates, timeStepsPerYear, baseCurve, observeContinuum) {}
@@ -38,8 +38,8 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     const std::vector<QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>>& processes,
     const std::set<Date>& simulationDates, const std::set<Date>& addDates, const Size timeStepsPerYear,
     const Handle<YieldTermStructure>& baseCurve, const bool observeContinuum,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : curves_(curves), baseCurve_(baseCurve), processes_(processes), simulationDates_(simulationDates),
       addDates_(addDates), timeStepsPerYear_(timeStepsPerYear), observeContinuum_(observeContinuum),
       curveTimesBase_(curveTimes), volTimesStrikesBase_(volTimesStrikes) {
@@ -65,12 +65,14 @@ AssetModelBuilderBase::AssetModelBuilderBase(
     alwaysForwardNotifications();
 
     allCurves_ = curves_;
-    if (!baseCurve_.empty())
+    if (!baseCurve_.empty() && std::find(allCurves_.begin(), allCurves_.end(), baseCurve_) == allCurves_.end())
         allCurves_.push_back(baseCurve_);
     for (auto const& p : processes_) {
         vols_.push_back(p->blackVolatility());
-        allCurves_.push_back(p->riskFreeRate());
-        allCurves_.push_back(p->dividendYield());
+        if (std::find(allCurves_.begin(), allCurves_.end(), p->riskFreeRate()) == allCurves_.end())
+            allCurves_.push_back(p->riskFreeRate());
+        if (std::find(allCurves_.begin(), allCurves_.end(), p->dividendYield()) == allCurves_.end())
+            allCurves_.push_back(p->dividendYield());
     }
 }
 
@@ -116,25 +118,27 @@ void AssetModelBuilderBase::performCalculations() const {
 
         // these are enhanced with additional points in getCalibratedProcesses() below
 
-        curveTimes_ = curveTimesBase_ ? curveTimesBase_(discretisationTimeGrid_) : std::set<Real>{};
-        volTimesStrikes_ = volTimesStrikesBase_ ? volTimesStrikesBase_(discretisationTimeGrid_)
+        curveTimes_ = curveTimesBase_ ? curveTimesBase_() : std::set<Real>{};
+        volTimesStrikes_ = volTimesStrikesBase_ ? volTimesStrikesBase_()
                                                 : std::vector<std::set<std::pair<Real, Real>>>(processes_.size());
 
         for (Size j = 1; j < discretisationTimeGrid_.size(); ++j) {
             curveTimes_.insert(discretisationTimeGrid_[j]);
         }
 
+        // get calibrated processes (this will add to curveTimes_ and volTimesStrikes_, too)
 
-        // setup model
+        auto processes = getCalibratedProcesses();
 
-        model_.linkTo(QuantLib::ext::make_shared<AssetModelWrapper>(processType(), getCalibratedProcesses(),
-                                                                    effectiveSimulationDates_, discretisationTimeGrid_,
-                                                                    calibrationResults_));
-
-        // update vol and curves cache
+        // update vol and curves cache (this also updates marketData_)
 
         calibrationPointsChanged(true);
 
+        // setup model
+
+        model_.linkTo(QuantLib::ext::make_shared<AssetModelWrapper>(processType(), processes, effectiveSimulationDates_,
+                                                                    discretisationTimeGrid_, calibrationResults_,
+                                                                    marketData_));
         // reset market observer's updated flag
 
         marketObserver_->hasUpdated(true);
@@ -177,8 +181,19 @@ bool AssetModelBuilderBase::calibrationPointsChanged(const bool updateCache) con
 
     buildCacheData(curveTimes_, volTimesStrikes_, curveData, volData);
 
-    return cache_.hasChanged(std::vector<std::set<Real>>(curveData.size(), curveTimes_), curveData, volTimesStrikes_,
-                               volData, updateCache);
+    auto tmp = cache_.hasChanged(std::vector<std::set<Real>>(curveData.size(), curveTimes_), curveData,
+                                 volTimesStrikes_, volData, updateCache);
+
+    // update market data associated to this model
+    marketData_.curveTimes = std::vector<std::set<Real>>(curveData.size(), curveTimes_);
+    marketData_.curveData = curveData;
+    marketData_.volTimesStrikes = volTimesStrikes_;
+    marketData_.volData = volData;
+    marketData_.spotData.clear();
+    for (auto const& p : processes_)
+        marketData_.spotData.push_back(p->stateVariable()->value());
+
+    return tmp;
 }
 
 } // namespace data

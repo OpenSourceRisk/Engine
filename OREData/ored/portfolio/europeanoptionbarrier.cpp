@@ -17,6 +17,7 @@
  */
 
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/portfolio/europeanoptionbarrier.hpp>
 #include <ored/scripting/utilities.hpp>
 
@@ -211,7 +212,7 @@ void EuropeanOptionBarrier::build(const QuantLib::ext::shared_ptr<EngineFactory>
          ScriptedTradeScriptData(
              europeanoptionbarrier_pv_script,
              //
-             "Option",
+             "Option", {},
              {{"ExerciseProbability", "exerciseProbability"},
               {"currentNotional", "currentNotional"},
               {"notionalCurrency", "PayCcy"}},
@@ -219,7 +220,7 @@ void EuropeanOptionBarrier::build(const QuantLib::ext::shared_ptr<EngineFactory>
         {"AMC",
          ScriptedTradeScriptData(
              europeanoptionbarrier_amc_script,
-             "Option",
+             "Option", {},
              {{"ExerciseProbability", "exerciseProbability"},
               {"currentNotional", "currentNotional"},
               {"notionalCurrency", "PayCcy"}},

@@ -227,9 +227,11 @@
 #include <qle/instruments/nullinstrument.hpp>
 #include <qle/instruments/outperformanceoption.hpp>
 #include <qle/instruments/pairwisevarianceswap.hpp>
+#include <qle/instruments/partialbermudanreplication.hpp>
 #include <qle/instruments/pathlevelresult.hpp>
 #include <qle/instruments/payment.hpp>
 #include <qle/instruments/rebatedexercise.hpp>
+#include <qle/instruments/replicationhelpers.hpp>
 #include <qle/instruments/riskparticipationagreement.hpp>
 #include <qle/instruments/riskparticipationagreement_tlock.hpp>
 #include <qle/instruments/subperiodsswap.hpp>
@@ -333,11 +335,14 @@
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
+#include <qle/models/fxhestonmodel.hpp>
+#include <qle/models/fxhestonparametrization.hpp>
 #include <qle/models/fxlvmodel.hpp>
 #include <qle/models/fxlvparametrization.hpp>
 #include <qle/models/fxmodel.hpp>
 #include <qle/models/gaussian1dcrossassetadaptor.hpp>
 #include <qle/models/gaussianlhplossmodel.hpp>
+#include <qle/models/generichestonmodel.hpp>
 #include <qle/models/homogeneouspooldef.hpp>
 #include <qle/models/hullwhitebucketing.hpp>
 #include <qle/models/hwconstantparametrization.hpp>
@@ -382,6 +387,11 @@
 #include <qle/models/poollossmodel.hpp>
 #include <qle/models/projectedcrossassetmodel.hpp>
 #include <qle/models/pseudoparameter.hpp>
+#include <qle/models/qgconstantparametrization.hpp>
+#include <qle/models/qgmodel.hpp>
+#include <qle/models/qgparametrization.hpp>
+#include <qle/models/qgpiecewiseparametrization.hpp>
+#include <qle/models/qgpiecewisestatisticalparametrization.hpp>
 #include <qle/models/representativefxoption.hpp>
 #include <qle/models/representativeswaption.hpp>
 #include <qle/models/transitionmatrix.hpp>
@@ -408,6 +418,7 @@
 #include <qle/pricingengines/analyticlgmcdsoptionengine.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticoutperformanceoptionengine.hpp>
+#include <qle/pricingengines/analyticqgswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/baroneadesiwhaleyengine.hpp>
 #include <qle/pricingengines/binomialconvertibleengine.hpp>
@@ -453,6 +464,7 @@
 #include <qle/pricingengines/forwardenabledbondengine.hpp>
 #include <qle/pricingengines/forwardriskyannuitystrike.hpp>
 #include <qle/pricingengines/fxdigitalcallspreadengine.hpp>
+#include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 #include <qle/pricingengines/indexcdsoptionbaseengine.hpp>
 #include <qle/pricingengines/indexcdstrancheengine.hpp>
 #include <qle/pricingengines/inflationcapfloorengines.hpp>
@@ -483,6 +495,8 @@
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 #include <qle/pricingengines/ratedigitalcallspreadengine.hpp>
 #include <qle/pricingengines/tflattice.hpp>
+#include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
+#include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
@@ -490,7 +504,9 @@
 #include <qle/processes/crossassetstateprocess.hpp>
 #include <qle/processes/hestonprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
+#include <qle/processes/irqgstateprocess.hpp>
 #include <qle/processes/multiassetquantohestonprocess.hpp>
 #include <qle/processes/ptdhestonprocess.hpp>
 #include <qle/processes/quantohestonprocess.hpp>
@@ -657,6 +673,7 @@
 #include <qle/termstructures/zeroinflationcurveobservermoving.hpp>
 #include <qle/time/dateutilities.hpp>
 #include <qle/time/futureexpirycalculator.hpp>
+#include <qle/time/fxdategeneration.hpp>
 #include <qle/time/monthcounter.hpp>
 #include <qle/time/yearcounter.hpp>
 #include <qle/utilities/barrier.hpp>

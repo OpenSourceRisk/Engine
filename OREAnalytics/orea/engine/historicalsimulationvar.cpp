@@ -39,10 +39,11 @@ HistoricalSimulationVarReport::HistoricalSimulationVarReport(
     const vector<Real>& p, QuantLib::ext::optional<TimePeriod> period,
     const ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen, std::unique_ptr<FullRevalArgs> fullRevalArgs, std::unique_ptr<MultiThreadArgs> multiThreadArgs,
     const bool breakdown, const bool includeExpectedShortfall, const bool tradePnl, const bool riskFactorBreakdown, const bool useAtParCouponsCurves,
-    const bool useAtParCouponsTrades, const bool riskClassBreakdown)
+    const bool useAtParCouponsTrades, const bool riskClassBreakdown, const bool useSimulationSpreadedTermStructures,
+    const bool includePeriodCashflow)
     : VarReport(baseCurrency, portfolio, portfolioFilter, p, period, hisScenGen, nullptr, std::move(fullRevalArgs),
                 std::move(multiThreadArgs), false, useAtParCouponsCurves, useAtParCouponsTrades, tradePnl, riskFactorBreakdown,
-                riskClassBreakdown),
+                riskClassBreakdown, useSimulationSpreadedTermStructures, includePeriodCashflow),
       includeExpectedShortfall_(includeExpectedShortfall),
       tradePnl_(tradePnl),
       riskFactorBreakdown_(riskFactorBreakdown) {
@@ -54,10 +55,11 @@ HistoricalSimulationVarReport::HistoricalSimulationVarReport(
     const vector<Real>& p, QuantLib::ext::optional<TimePeriod> period,
     const ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen, std::unique_ptr<SensiRunArgs> sensiArgs,
     const bool breakdown, const bool includeExpectedShortfall, const bool tradePnl, const bool riskFactorBreakdown,
-    const bool useAtParCouponsCurves, const bool useAtParCouponsTrades, const bool riskClassBreakdown)
+    const bool useAtParCouponsCurves, const bool useAtParCouponsTrades, const bool riskClassBreakdown,
+    const bool useSimulationSpreadedTermStructures)
     : VarReport(baseCurrency, portfolio, portfolioFilter, p, period, hisScenGen, std::move(sensiArgs), nullptr, nullptr,
                 breakdown, useAtParCouponsCurves, useAtParCouponsTrades, tradePnl, riskFactorBreakdown,
-                riskClassBreakdown),
+                riskClassBreakdown, useSimulationSpreadedTermStructures),
       includeExpectedShortfall_(includeExpectedShortfall),
       tradePnl_(tradePnl),
       riskFactorBreakdown_(riskFactorBreakdown) {

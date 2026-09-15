@@ -25,8 +25,11 @@
 
 #include <ored/model/assetmodelbuilderbase.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>
-#include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 
+#include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/models/irmodel.hpp>
+
+#include <ql/math/matrix.hpp>
 
 namespace ore {
 namespace data {
@@ -35,7 +38,7 @@ using namespace QuantLib;
 
 /*!
   This class delegates calibration of individual Heston models for each asset to
-  the HestonModelCalibration class. 
+  the HestonModelCalibration class.
  */
 class HestonModelBuilder final : public AssetModelBuilderBase {
 public:
@@ -58,8 +61,8 @@ public:
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {},
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {});
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {});
     HestonModelBuilder(
         const std::string& index, const Handle<YieldTermStructure>& curve,
         const ext::shared_ptr<GeneralizedBlackScholesProcess>& process, const std::set<Date>& simulationDates = {},
@@ -78,14 +81,20 @@ public:
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
         const std::string& referenceCalibrationGrid = "", const bool dontCalibrate = false,
         const Handle<YieldTermStructure>& baseCurve = {},
-        const std::function<std::set<Real>(const TimeGrid&)>& curveTimes = {},
-        const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes = {})
+        const std::function<std::set<Real>()>& curveTimes = {},
+        const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes = {})
         : HestonModelBuilder({index}, std::vector<Handle<YieldTermStructure>>{curve},
                              std::vector<ext::shared_ptr<GeneralizedBlackScholesProcess>>{process}, simulationDates,
                              addDates, timeStepsPerYear, calibrationExpiries, calibrationMoneyness,
                              calibrationVarianceTerms, initialValues, fixedValues, calibrationMethod,
                              maximumInitialValues, relaxedFellerConstraint, maxCalibrationAttempts, earlyExitThreshold,
                              maxAcceptableError, discretization, referenceCalibrationGrid, dontCalibrate, baseCurve) {}
+
+    // only for single model case, calibrate the heston model w.r.t. stochastic ir components
+    void setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r, ext::shared_ptr<QuantExt::IrModel> ir_q,
+                                   Matrix ir_h_corr, const std::size_t genericMcEngineSamples = 8192,
+                                   const std::size_t genericMcEngineTimeStepsPerYear = 24);
+    bool requiresRecalibration() const override;
 
     std::vector<ext::shared_ptr<StochasticProcess>> getCalibratedProcesses() const override;
 
@@ -107,7 +116,13 @@ private:
     HestonProcess::Discretization discretization_;
     std::string referenceCalibrationGrid_;
     bool dontCalibrate_;
-    mutable AssetModelWrapper::ProcessType processType_;
+    AssetModelWrapper::ProcessType processType_;
+
+    ext::shared_ptr<IrModel> ir_r_, ir_q_;
+    Matrix ir_h_corr_;
+    std::size_t genericMcEngineSamples_ = 8192;
+    std::size_t genericMcEngineTimeStepsPerYear_ = 24;
+    mutable bool recalibrateOnce_ = false;
 };
 
 } // namespace data

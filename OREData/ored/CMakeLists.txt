@@ -94,6 +94,7 @@ model/eqbsdata.cpp
 model/fxbsbuilder.cpp
 model/fxbsdata.cpp
 model/fxdata.cpp
+model/fxhestondata.cpp
 model/fxlvdata.cpp
 model/hestonmodelbuilder.cpp
 model/hestonmodelcalibration.cpp
@@ -107,6 +108,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -114,6 +116,7 @@ model/lgmdata.cpp
 model/localvolmodelbuilder.cpp
 model/modeldata.cpp
 model/modelparameter.cpp
+model/qgbuilder.cpp
 model/utilities.cpp
 portfolio/accumulator.cpp
 portfolio/additionalfieldgetter.cpp
@@ -532,6 +535,7 @@ model/eqbsdata.hpp
 model/fxbsbuilder.hpp
 model/fxbsdata.hpp
 model/fxdata.hpp
+model/fxhestondata.hpp
 model/fxlvdata.hpp
 model/hestonmodelbuilder.hpp
 model/hestonmodelcalibration.hpp
@@ -545,6 +549,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp
@@ -552,6 +557,7 @@ model/lgmdata.hpp
 model/localvolmodelbuilder.hpp
 model/modeldata.hpp
 model/modelparameter.hpp
+model/qgbuilder.hpp
 model/structuredmodelerror.hpp
 model/structuredmodelwarning.hpp
 model/utilities.hpp
@@ -647,6 +653,7 @@ portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
 portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp
@@ -916,12 +923,19 @@ if(ORE_USE_ZLIB)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${ORED_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+    set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND ORED_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
 endif()
 
 # Installation properties.

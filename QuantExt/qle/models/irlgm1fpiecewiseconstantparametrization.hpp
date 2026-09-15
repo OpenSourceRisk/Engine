@@ -57,7 +57,7 @@ public:
     Real Hprime2(const Time t) const override;
     const Array& parameterTimes(const Size) const override;
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     Real direct(const Size i, const Real x) const override;
@@ -107,7 +107,7 @@ template <class TS> void Lgm1fPiecewiseConstantParametrization<TS>::initialize(c
     for (Size i = 0; i < PiecewiseConstantHelper2::y_->size(); ++i) {
         PiecewiseConstantHelper2::y_->setParam(i, inverse(1, kappa[i]));
     }
-    update();
+    updateParametrization();
 }
 
 // inline
@@ -144,8 +144,8 @@ template <class TS> inline Real Lgm1fPiecewiseConstantParametrization<TS>::Hprim
     return -this->scaling_ * PiecewiseConstantHelper2::exp_m_int_y(t) * kappa(t);
 }
 
-template <class TS> inline void Lgm1fPiecewiseConstantParametrization<TS>::update() const {
-    Lgm1fParametrization<TS>::update();
+template <class TS> inline void Lgm1fPiecewiseConstantParametrization<TS>::updateParametrization() const {
+    Lgm1fParametrization<TS>::updateParametrization();
     PiecewiseConstantHelper1::update();
     PiecewiseConstantHelper2::update();
 }

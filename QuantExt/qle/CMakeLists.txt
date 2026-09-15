@@ -154,6 +154,7 @@ instruments/multiccycompositeinstrument.cpp
 instruments/multilegoption.cpp
 instruments/outperformanceoption.cpp
 instruments/pairwisevarianceswap.cpp
+instruments/partialbermudanreplication.cpp
 instruments/payment.cpp
 instruments/rebatedexercise.cpp
 instruments/riskparticipationagreement.cpp
@@ -227,11 +228,14 @@ models/futureoptionhelper.cpp
 models/fxbsconstantparametrization.cpp
 models/fxbsparametrization.cpp
 models/fxbspiecewiseconstantparametrization.cpp
+models/fxhestonparametrization.cpp
 models/fxeqoptionhelper.cpp
+models/fxhestonmodel.cpp
 models/fxlvmodel.cpp
 models/fxlvparametrization.cpp
 models/gaussian1dcrossassetadaptor.cpp
 models/gaussianlhplossmodel.cpp
+models/generichestonmodel.cpp
 models/hullwhitebucketing.cpp
 models/hwhistoricalcalibrationmodel.cpp
 models/hwmodel.cpp
@@ -256,6 +260,7 @@ models/normalsabrsmilesection.cpp
 models/parametrization.cpp
 models/piecewiseconstanthelper.cpp
 models/projectedcrossassetmodel.cpp
+models/qgmodel.cpp
 models/representativefxoption.cpp
 models/representativeswaption.cpp
 models/transitionmatrix.cpp
@@ -281,6 +286,7 @@ pricingengines/analyticjyyoycapfloorengine.cpp
 pricingengines/analyticlgmcdsoptionengine.cpp
 pricingengines/analyticlgmswaptionengine.cpp
 pricingengines/analyticoutperformanceoptionengine.cpp
+pricingengines/analyticqgswaptionengine.cpp
 pricingengines/analyticxassetlgmeqoptionengine.cpp
 pricingengines/baroneadesiwhaleyengine.cpp
 pricingengines/binomialconvertibleengine.cpp
@@ -325,6 +331,7 @@ pricingengines/fdconvertiblebondevents.cpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.cpp
 pricingengines/forwardenabledbondengine.cpp
 pricingengines/forwardriskyannuitystrike.cpp
+pricingengines/genericmcirfxoptionengine.cpp
 pricingengines/indexcdsoptionbaseengine.cpp
 pricingengines/indexcdstrancheengine.cpp
 pricingengines/inflationcapfloorengines.cpp
@@ -354,6 +361,8 @@ pricingengines/numericlgmmultilegoptionengine.cpp
 pricingengines/pairwisevarianceswapengine.cpp
 pricingengines/paymentdiscountingengine.cpp
 pricingengines/ratedigitalcallspreadengine.cpp
+pricingengines/varianceswapbaseengine.cpp
+pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
 pricingengines/volatilityfromvarianceswapengine.cpp
 processes/commodityschwartzstateprocess.cpp
@@ -362,6 +371,8 @@ processes/crossassetstateprocess.cpp
 processes/hestonprocess.cpp
 processes/irhwstateprocess.cpp
 processes/irlgm1fstateprocess.cpp
+processes/irlgm1fbastateprocess.cpp
+processes/irqgstateprocess.cpp
 processes/multiassetquantohestonprocess.cpp
 processes/ptdhestonprocess.cpp
 processes/quantohestonprocess.cpp
@@ -472,6 +483,8 @@ termstructures/yoyoptionletsolver.cpp
 termstructures/yoyoptionletsurfacestripper.cpp
 termstructures/yoypricesurfacefromvols.cpp
 time/dateutilities.cpp
+time/futureexpirycalculator.cpp
+time/fxdategeneration.cpp
 time/monthcounter.cpp
 time/yearcounter.cpp
 utilities/barrier.cpp
@@ -710,9 +723,11 @@ instruments/multilegoption.hpp
 instruments/nullinstrument.hpp
 instruments/outperformanceoption.hpp
 instruments/pairwisevarianceswap.hpp
+instruments/partialbermudanreplication.hpp
 instruments/pathlevelresult.hpp
 instruments/payment.hpp
 instruments/rebatedexercise.hpp
+instruments/replicationhelpers.hpp
 instruments/riskparticipationagreement.hpp
 instruments/riskparticipationagreement_tlock.hpp
 instruments/subperiodsswap.hpp
@@ -816,11 +831,14 @@ models/fxbsmodel.hpp
 models/fxbsparametrization.hpp
 models/fxbspiecewiseconstantparametrization.hpp
 models/fxeqoptionhelper.hpp
+models/fxhestonparametrization.hpp
+models/fxhestonmodel.hpp
 models/fxlvmodel.hpp
 models/fxlvparametrization.hpp
 models/fxmodel.hpp
 models/gaussian1dcrossassetadaptor.hpp
 models/gaussianlhplossmodel.hpp
+models/generichestonmodel.hpp
 models/homogeneouspooldef.hpp
 models/hullwhitebucketing.hpp
 models/hwconstantparametrization.hpp
@@ -865,6 +883,11 @@ models/piecewiseconstanthelper.hpp
 models/poollossmodel.hpp
 models/projectedcrossassetmodel.hpp
 models/pseudoparameter.hpp
+models/qgconstantparametrization.hpp
+models/qgmodel.hpp
+models/qgparametrization.hpp
+models/qgpiecewiseparametrization.hpp
+models/qgpiecewisestatisticalparametrization.hpp
 models/representativefxoption.hpp
 models/representativeswaption.hpp
 models/transitionmatrix.hpp
@@ -891,6 +914,7 @@ pricingengines/analyticjyyoycapfloorengine.hpp
 pricingengines/analyticlgmcdsoptionengine.hpp
 pricingengines/analyticlgmswaptionengine.hpp
 pricingengines/analyticoutperformanceoptionengine.hpp
+pricingengines/analyticqgswaptionengine.hpp
 pricingengines/analyticxassetlgmeqoptionengine.hpp
 pricingengines/baroneadesiwhaleyengine.hpp
 pricingengines/binomialconvertibleengine.hpp
@@ -935,6 +959,7 @@ pricingengines/fdconvertiblebondevents.hpp
 pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.hpp
 pricingengines/forwardenabledbondengine.hpp
 pricingengines/forwardriskyannuitystrike.hpp
+pricingengines/genericmcirfxoptionengine.hpp
 pricingengines/indexcdsoptionbaseengine.hpp
 pricingengines/indexcdstrancheengine.hpp
 pricingengines/inflationcapfloorengines.hpp
@@ -966,6 +991,8 @@ pricingengines/pairwisevarianceswapengine.hpp
 pricingengines/paymentdiscountingengine.hpp
 pricingengines/ratedigitalcallspreadengine.hpp
 pricingengines/tflattice.hpp
+pricingengines/varianceswapbaseengine.hpp
+pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
 pricingengines/volatilityfromvarianceswapengine.hpp
 processes/commodityschwartzstateprocess.hpp
@@ -974,6 +1001,8 @@ processes/crossassetstateprocess.hpp
 processes/hestonprocess.hpp
 processes/irhwstateprocess.hpp
 processes/irlgm1fstateprocess.hpp
+processes/irlgm1fbastateprocess.hpp
+processes/irqgstateprocess.hpp
 processes/multiassetquantohestonprocess.hpp
 processes/ptdhestonprocess.hpp
 processes/quantohestonprocess.hpp
@@ -1140,6 +1169,7 @@ termstructures/yoypricesurfacefromvols.hpp
 termstructures/zeroinflationcurveobservermoving.hpp
 time/dateutilities.hpp
 time/futureexpirycalculator.hpp
+time/fxdategeneration.hpp
 time/monthcounter.hpp
 time/yearcounter.hpp
 utilities/barrier.hpp
@@ -1257,22 +1287,23 @@ endif()
 
 
 if(ORE_BUILD_QL_SEPARATELY AND QL_USE_PCH)
-    target_precompile_headers(ql_library
-        PUBLIC
-            $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
+    set(QL_PCH_HEADERS
+        $<BUILD_INTERFACE:<ql/any.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/errors.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/index.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/indexmanager.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/instrument.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/indexes/interestrateindex.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/array.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/interpolations/cubicinterpolation.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/math/matrix.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/methods/finitedifferences/operators/fdmlinearop.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/patterns/observable.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/qldefines.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ql/termstructure.hpp$<ANGLE-R>>
     )
+
+    target_precompile_headers(ql_library PUBLIC ${QL_PCH_HEADERS})
 endif()
 
 # Installation properties.

@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/parsensitivityinstrumentbuilder.hpp>
+#include <ql/math/solvers1d/brent.hpp>
 #include <orea/engine/parsensitivityutilities.hpp>
 
 #include <ored/utilities/log.hpp>
@@ -24,6 +25,7 @@
 #include <qle/instruments/brlcdiswap.hpp>
 #include <qle/instruments/crossccybasismtmresetswap.hpp>
 #include <qle/instruments/crossccybasisswap.hpp>
+#include <qle/instruments/crossccyfixfloatswap.hpp>
 #include <qle/instruments/deposit.hpp>
 #include <qle/instruments/fixedbmaswap.hpp>
 #include <qle/instruments/fxforward.hpp>
@@ -39,6 +41,7 @@
 #include <ql/instruments/makecapfloor.hpp>
 #include <ql/instruments/makeois.hpp>
 #include <ql/instruments/makevanillaswap.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
 #include <ql/instruments/yearonyearinflationswap.hpp>
 #include <ql/instruments/zerocouponinflationswap.hpp>
 #include <ql/math/solvers1d/newtonsafe.hpp>
@@ -411,6 +414,8 @@ Real impliedQuote(const QuantLib::ext::shared_ptr<Instrument>& i) {
         return QuantLib::ext::dynamic_pointer_cast<CrossCcyBasisMtMResetSwap>(i)->fairSpread();
     if (QuantLib::ext::dynamic_pointer_cast<CrossCcyBasisSwap>(i))
         return QuantLib::ext::dynamic_pointer_cast<CrossCcyBasisSwap>(i)->fairPaySpread();
+    if (QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwap>(i))
+        return QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwap>(i)->fairFixedRate();
     if (QuantLib::ext::dynamic_pointer_cast<FxForward>(i))
         return QuantLib::ext::dynamic_pointer_cast<FxForward>(i)->fairForwardRate().rate();
     if (QuantLib::ext::dynamic_pointer_cast<QuantExt::CreditDefaultSwap>(i))

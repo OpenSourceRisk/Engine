@@ -97,9 +97,7 @@ public:
     }
 
     //! raw access to data for given type and qualifier
-    virtual vector<vector<double>>* rawData(const AggregationScenarioDataType type, const string& qualifier) {
-        QL_FAIL("AggregationScenarioData::rawData(): not implemented");
-    }
+    virtual vector<vector<double>>* rawData(const AggregationScenarioDataType type, const string& qualifier) = 0;
     //! set method using raw access
     void set(vector<vector<double>>* rawData, Real value) { (*rawData)[dIndex_][sIndex_] = value; }
 

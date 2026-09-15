@@ -21,6 +21,7 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 namespace ore {
 namespace data {

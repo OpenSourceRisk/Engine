@@ -26,6 +26,7 @@
 
 #include <ql/pricingengine.hpp>
 #include <qle/instruments/cashsettledamericanoption.hpp>
+#include <ql/processes/blackscholesprocess.hpp>
 
 namespace QuantExt {
 
@@ -38,13 +39,15 @@ namespace QuantExt {
 class CashSettledAmericanEngine : public CashSettledAmericanOption::engine {
 public:
     CashSettledAmericanEngine(const QuantLib::ext::shared_ptr<QuantLib::PricingEngine>& underlyingEngine,
-                              const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve);
+                              const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve,
+                              const QuantLib::ext::shared_ptr<QuantLib::GeneralizedBlackScholesProcess>& process = nullptr);
 
     void calculate() const override;
 
 private:
     QuantLib::ext::shared_ptr<QuantLib::PricingEngine> underlyingEngine_;
     QuantLib::Handle<QuantLib::YieldTermStructure> discountCurve_;
+    QuantLib::ext::shared_ptr<QuantLib::GeneralizedBlackScholesProcess> process_;
 };
 
 } // namespace QuantExt

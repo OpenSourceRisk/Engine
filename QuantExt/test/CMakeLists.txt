@@ -80,16 +80,19 @@ lgmpricingedgecases.cpp
 logquote.cpp
 mclgmswaptionengine.cpp
 multilegoption.cpp
+multihestoncorrelation.cpp
 normalfreeboundarysabr.cpp
 onindexcouponutils.cpp
 optionletstripper.cpp
 overnightindexedcoupon.cpp
+partialbermudanreplication.cpp
 payment.cpp
 piecewiseatmoptionletcurve.cpp
 piecewiseoptionletcurve.cpp
 piecewiseoptionletstripper.cpp
 pricecurve.cpp
 pricetermstructureadapter.cpp
+qgmodel.cpp
 qle_calendars.cpp
 quadraticinterpolation.cpp
 quantohestonprocess.cpp
@@ -119,6 +122,10 @@ if (ORE_ENABLE_PARALLEL_UNIT_TEST_RUNNER)
     if(UNIX AND NOT APPLE)
         add_rt_library(quantext-test-suite)
     endif()
+endif()
+
+if (QL_USE_PCH)
+    target_precompile_headers(quantext-test-suite REUSE_FROM ql_library)
 endif()
 
 add_test(NAME quantext-test-suite COMMAND quantext-test-suite WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})

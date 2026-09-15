@@ -27,6 +27,7 @@
 #include <ql/time/calendars/nullcalendar.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <qle/termstructures/sviparametricvolatility.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 namespace QuantExt {
 
@@ -50,7 +51,8 @@ public:
         const std::vector<std::vector<QuantLib::Option::Type>>& optionTypes = {},
         const std::map<std::pair<Real, Real>, std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
             modelParameters = {},
-        Size maxCalibrationAttempts = 10, Real exitEarlyErrorThreshold = 0.005, Real maxAcceptableError = 0.05);
+        Size maxCalibrationAttempts = 10, Real exitEarlyErrorThreshold = 0.005, Real maxAcceptableError = 0.05,
+        QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention = QuantLib::ext::nullopt);
 
     Date maxDate() const override { return Date::maxDate(); }
     Real minStrike() const override { return 0; }
@@ -71,6 +73,8 @@ private:
     Handle<YieldTermStructure> foreignTS_;
     QuantLib::ext::shared_ptr<ParametricVolatility> svi_;
     std::vector<Date> dates_;
+    // Note this is not used. Neither are spotDays_ / spotCalendar_ but it is provided for future proofing.
+    QuantLib::ext::optional<FxSettlementConvention> fxSettlementConvention_;
 };
 
 } // namespace QuantExt

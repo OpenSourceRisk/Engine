@@ -26,6 +26,7 @@
 #include <ored/portfolio/pairwisevarianceswap.hpp>
 #include <qle/instruments/pairwisevarianceswap.hpp>
 
+#include <ored/portfolio/builders/pairwisevarianceswap.hpp>
 #include <ored/portfolio/referencedata.hpp>
 
 using namespace QuantLib;

@@ -35,6 +35,8 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/make_shared.hpp>
 
+#include <algorithm>
+
 using namespace QuantLib;
 using namespace QuantExt;
 using namespace boost::unit_test_framework;
@@ -174,6 +176,25 @@ struct ExpErrorPred {
 
     string expMsg;
 };
+
+template <class Segment>
+QuantLib::ext::shared_ptr<Segment>
+withDuplicatePillarPolicy(const QuantLib::ext::shared_ptr<Segment>& segment, const string& policy,
+                          const set<string>& optionalQuotes = {}) {
+    XMLDocument doc;
+    XMLNode* node = segment->toXML(doc);
+    XMLUtils::addChild(doc, node, "DuplicatePillarPolicy", policy);
+    if (!optionalQuotes.empty()) {
+        XMLNode* quotesNode = XMLUtils::getChildNode(node, "Quotes");
+        for (auto quoteNode : XMLUtils::getChildrenNodes(quotesNode, "Quote")) {
+            if (optionalQuotes.count(XMLUtils::getNodeValue(quoteNode)) > 0)
+                XMLUtils::addAttribute(doc, quoteNode, "optional", "true");
+        }
+    }
+    auto result = QuantLib::ext::make_shared<Segment>();
+    result->fromXML(node);
+    return result;
+}
 
 // Test yield curve bootstrap from overnight index futures where the first future in the list of instruments may be
 // expired. We use the March 2020 SOFR future contract whose last trade date is 16 Jun 2020 with settlement date 17
@@ -317,6 +338,241 @@ BOOST_AUTO_TEST_CASE(testBuildDiscountCurveDirectSegmentWildcard) {
     MarketDataLoader loader(data);
 
     BOOST_CHECK_NO_THROW(YieldCurve yieldCurve(asof, {spec}, curveConfigs, loader));
+}
+
+BOOST_AUTO_TEST_CASE(testDuplicatePillarsForOisCurve) {
+
+    Date asof(13, October, 2023);
+    Settings::instance().evaluationDate() = asof;
+
+    auto conventions = QuantLib::ext::make_shared<Conventions>();
+    conventions->add(QuantLib::ext::make_shared<OisConvention>(
+        "EUR-OIS-CONVENTIONS", "2", "EUR-EONIA", "A360", "TARGET", "1", "false", "Annual", "Following", "Following",
+        "Backward"));
+    InstrumentConventions::instance().setConventions(conventions);
+
+    Calendar calendar = parseCalendar("TARGET");
+    Date startDate = calendar.advance(asof, 2 * Days);
+    Date maturityDate = calendar.advance(startDate, 1 * Years);
+    const string tenorQuote = "IR_SWAP/RATE/EUR/2D/1Y/1Y";
+    const string explicitDateQuote =
+        "IR_SWAP/RATE/EUR/" + to_string(startDate) + "/1D/" + to_string(maturityDate);
+    const string explicitPriceQuote =
+        "IR_SWAP/PRICE/EUR/" + to_string(startDate) + "/1D/" + to_string(maturityDate);
+    const string tenorPriceQuote = "IR_SWAP/PRICE/EUR/2D/1Y/1Y";
+    const string twoYearQuote = "IR_SWAP/RATE/EUR/2D/2Y/2Y";
+
+    auto spec = QuantLib::ext::make_shared<YieldCurveSpec>("EUR", "EUR-OIS");
+    auto buildLabels = [&](const vector<string>& quoteIDs, bool keepDated = true,
+                           const set<string>& optionalQuotes = {},
+                           const vector<string>& unavailableQuotes = {}) {
+        auto segment =
+            QuantLib::ext::make_shared<SimpleYieldCurveSegment>("OIS", "EUR-OIS-CONVENTIONS", quoteIDs);
+        if (keepDated)
+            segment = withDuplicatePillarPolicy(segment, "KeepDated", optionalQuotes);
+        auto config = QuantLib::ext::make_shared<YieldCurveConfig>(
+            "EUR-OIS", "EUR OIS curve", "EUR", "",
+            vector<QuantLib::ext::shared_ptr<YieldCurveSegment>>{segment});
+        CurveConfigurations curveConfigs;
+        curveConfigs.add(CurveSpec::CurveType::Yield, "EUR-OIS", config);
+
+        vector<string> marketData;
+        for (const auto& quoteID : quoteIDs) {
+            if (std::find(unavailableQuotes.begin(), unavailableQuotes.end(), quoteID) == unavailableQuotes.end())
+                marketData.push_back("2023-10-13 " + quoteID + " 0.02");
+        }
+        MarketDataLoader loader(marketData);
+        YieldCurve curve(asof, {spec}, curveConfigs, loader);
+        auto calibrationInfo = curve.calibrationInfo(spec->name());
+        BOOST_REQUIRE(calibrationInfo);
+        return calibrationInfo->mdQuoteLabels;
+    };
+
+    auto datedQuoteLastLabels = buildLabels({tenorQuote, twoYearQuote, explicitDateQuote});
+    BOOST_CHECK_EQUAL(datedQuoteLastLabels.size(), 2U);
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), explicitDateQuote) !=
+                datedQuoteLastLabels.end());
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), twoYearQuote) !=
+                datedQuoteLastLabels.end());
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), tenorQuote) ==
+                datedQuoteLastLabels.end());
+
+    auto tenorQuoteLastLabels = buildLabels({explicitDateQuote, twoYearQuote, tenorQuote});
+    BOOST_CHECK_EQUAL(tenorQuoteLastLabels.size(), 2U);
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), explicitDateQuote) !=
+                tenorQuoteLastLabels.end());
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), twoYearQuote) !=
+                tenorQuoteLastLabels.end());
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), tenorQuote) ==
+                tenorQuoteLastLabels.end());
+
+    auto lastDatedLabels = buildLabels({explicitDateQuote, twoYearQuote, explicitPriceQuote});
+    BOOST_CHECK(std::find(lastDatedLabels.begin(), lastDatedLabels.end(), explicitPriceQuote) != lastDatedLabels.end());
+    BOOST_CHECK(std::find(lastDatedLabels.begin(), lastDatedLabels.end(), explicitDateQuote) == lastDatedLabels.end());
+
+    auto lastTenorLabels = buildLabels({tenorQuote, twoYearQuote, tenorPriceQuote});
+    BOOST_CHECK(std::find(lastTenorLabels.begin(), lastTenorLabels.end(), tenorPriceQuote) != lastTenorLabels.end());
+    BOOST_CHECK(std::find(lastTenorLabels.begin(), lastTenorLabels.end(), tenorQuote) == lastTenorLabels.end());
+
+    auto missingDatedLabels = buildLabels({tenorQuote, twoYearQuote, explicitDateQuote}, true, {explicitDateQuote},
+                                          {explicitDateQuote});
+    BOOST_CHECK(std::find(missingDatedLabels.begin(), missingDatedLabels.end(), tenorQuote) != missingDatedLabels.end());
+
+    auto defaultPolicyLabels = buildLabels({explicitDateQuote, twoYearQuote, tenorQuote}, false);
+    BOOST_CHECK(std::find(defaultPolicyLabels.begin(), defaultPolicyLabels.end(), tenorQuote) !=
+                defaultPolicyLabels.end());
+    BOOST_CHECK(std::find(defaultPolicyLabels.begin(), defaultPolicyLabels.end(), explicitDateQuote) ==
+                defaultPolicyLabels.end());
+}
+
+BOOST_AUTO_TEST_CASE(testDuplicatePillarsForFxForwardCurve) {
+
+    Date asof(11, June, 2026);
+    Settings::instance().evaluationDate() = asof;
+
+    auto fxConvention =
+        QuantLib::ext::make_shared<FXConvention>("GBP-USD-FX", "2", "GBP", "USD", "1.0", "TARGET", "true", "false",
+                                                 "MF");
+    auto conventions = QuantLib::ext::make_shared<Conventions>();
+    conventions->add(fxConvention);
+    InstrumentConventions::instance().setConventions(conventions);
+
+    ShortFxSwapDates shortFxDates = generateShortFxDates(*fxConvention, asof);
+    Date referenceDate = shortFxDates.spotDate;
+    Date twoWeekDate = fxConvention->advanceCalendar().advance(
+        referenceDate, Period(2, Weeks), fxConvention->convention(), fxConvention->endOfMonth());
+    BOOST_REQUIRE_EQUAL(twoWeekDate, Date(29, June, 2026));
+
+    const string spotQuote = "FX/RATE/GBP/USD";
+    const string oneMonthTenorQuote = "FXFWD/RATE/GBP/USD/2W";
+    const string oneMonthPriceQuote = "FXFWD/PRICE/GBP/USD/2W";
+    const string twoMonthTenorQuote = "FXFWD/RATE/GBP/USD/1M";
+    const string explicitDateQuote = "FXFWD/RATE/GBP/USD/2026-06-29";
+    const string explicitPriceQuote = "FXFWD/PRICE/GBP/USD/2026-06-29";
+    const string discountQuote = "DISCOUNT/RATE/USD/USD-BASE/2026-06-18";
+
+    auto buildLabels = [&](const vector<pair<string, Real>>& fxQuotes, bool keepDated = true) {
+        vector<string> marketData{
+            "2026-06-11 " + discountQuote + " 0.999",
+            "2026-06-11 " + spotQuote + " 1.10",
+        };
+        vector<string> quoteIds;
+        for (const auto& [quoteId, value] : fxQuotes) {
+            marketData.push_back("2026-06-11 " + quoteId + " " + std::to_string(value));
+            quoteIds.push_back(quoteId);
+        }
+
+        MarketDataLoader loader(marketData);
+        CurveConfigurations curveConfigs;
+
+        auto discountSpec = QuantLib::ext::make_shared<YieldCurveSpec>("USD", "USD-BASE");
+        auto discountSegment = QuantLib::ext::make_shared<DirectYieldCurveSegment>(
+            "Discount", "", vector<string>{discountQuote});
+        auto discountConfig = QuantLib::ext::make_shared<YieldCurveConfig>(
+            "USD-BASE", "USD base curve", "USD", "", vector<QuantLib::ext::shared_ptr<YieldCurveSegment>>{
+                                                                        discountSegment});
+        curveConfigs.add(CurveSpec::CurveType::Yield, "USD-BASE", discountConfig);
+
+        auto fxSpec = QuantLib::ext::make_shared<YieldCurveSpec>("GBP", "GBP-FX");
+        auto fxSegment = QuantLib::ext::make_shared<CrossCcyYieldCurveSegment>(
+            "FX Forward", "GBP-USD-FX", quoteIds, spotQuote, "USD-BASE");
+        if (keepDated)
+            fxSegment = withDuplicatePillarPolicy(fxSegment, "KeepDated");
+        auto fxConfig = QuantLib::ext::make_shared<YieldCurveConfig>(
+            "GBP-FX", "GBP FX curve", "GBP", "", vector<QuantLib::ext::shared_ptr<YieldCurveSegment>>{fxSegment});
+        curveConfigs.add(CurveSpec::CurveType::Yield, "GBP-FX", fxConfig);
+
+        auto discountCurve =
+            QuantLib::ext::make_shared<YieldCurve>(asof, vector<QuantLib::ext::shared_ptr<YieldCurveSpec>>{discountSpec},
+                                                   curveConfigs, loader);
+        map<string, QuantLib::ext::shared_ptr<YieldCurve>> requiredCurves{{discountSpec->name(), discountCurve}};
+        YieldCurve fxCurve(asof, {fxSpec}, curveConfigs, loader, requiredCurves);
+
+        auto calibrationInfo = fxCurve.calibrationInfo(fxSpec->name());
+        BOOST_REQUIRE(calibrationInfo);
+        return calibrationInfo->mdQuoteLabels;
+    };
+
+    vector<pair<string, Real>> dateAfterTenor{
+        {oneMonthTenorQuote, 0.01},
+        {twoMonthTenorQuote, 0.02},
+        {explicitDateQuote, 0.03},
+    };
+    vector<pair<string, Real>> tenorAfterDate{
+        {explicitDateQuote, 0.03},
+        {twoMonthTenorQuote, 0.02},
+        {oneMonthTenorQuote, 0.01},
+    };
+
+    auto datedQuoteLastLabels = buildLabels(dateAfterTenor);
+    BOOST_CHECK_EQUAL(datedQuoteLastLabels.size(), 2U);
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), explicitDateQuote) !=
+                datedQuoteLastLabels.end());
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), twoMonthTenorQuote) !=
+                datedQuoteLastLabels.end());
+    BOOST_CHECK(std::find(datedQuoteLastLabels.begin(), datedQuoteLastLabels.end(), oneMonthTenorQuote) ==
+                datedQuoteLastLabels.end());
+
+    auto tenorQuoteLastLabels = buildLabels(tenorAfterDate);
+    BOOST_CHECK_EQUAL(tenorQuoteLastLabels.size(), 2U);
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), explicitDateQuote) !=
+                tenorQuoteLastLabels.end());
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), twoMonthTenorQuote) !=
+                tenorQuoteLastLabels.end());
+    BOOST_CHECK(std::find(tenorQuoteLastLabels.begin(), tenorQuoteLastLabels.end(), oneMonthTenorQuote) ==
+                tenorQuoteLastLabels.end());
+
+    auto nonAdjacentTenorLabels = buildLabels({
+        {oneMonthTenorQuote, 0.01},
+        {twoMonthTenorQuote, 0.02},
+        {oneMonthPriceQuote, 1.11},
+    });
+    BOOST_CHECK_EQUAL(nonAdjacentTenorLabels.size(), 2U);
+    BOOST_CHECK(std::find(nonAdjacentTenorLabels.begin(), nonAdjacentTenorLabels.end(), twoMonthTenorQuote) !=
+                nonAdjacentTenorLabels.end());
+    BOOST_CHECK(std::find(nonAdjacentTenorLabels.begin(), nonAdjacentTenorLabels.end(), oneMonthPriceQuote) !=
+                nonAdjacentTenorLabels.end());
+    BOOST_CHECK(std::find(nonAdjacentTenorLabels.begin(), nonAdjacentTenorLabels.end(), oneMonthTenorQuote) ==
+                nonAdjacentTenorLabels.end());
+
+    auto sameClassLabels = buildLabels({
+        {explicitDateQuote, 0.03},
+        {twoMonthTenorQuote, 0.02},
+        {explicitPriceQuote, 1.13},
+    });
+    BOOST_CHECK_EQUAL(sameClassLabels.size(), 2U);
+    BOOST_CHECK(std::find(sameClassLabels.begin(), sameClassLabels.end(), explicitPriceQuote) != sameClassLabels.end());
+    BOOST_CHECK(std::find(sameClassLabels.begin(), sameClassLabels.end(), explicitDateQuote) == sameClassLabels.end());
+
+    auto mixedQuoteTypeLabels = buildLabels({
+        {explicitPriceQuote, 1.13},
+        {twoMonthTenorQuote, 0.02},
+        {oneMonthTenorQuote, 0.01},
+    });
+    BOOST_CHECK(std::find(mixedQuoteTypeLabels.begin(), mixedQuoteTypeLabels.end(), explicitPriceQuote) !=
+                mixedQuoteTypeLabels.end());
+    BOOST_CHECK(std::find(mixedQuoteTypeLabels.begin(), mixedQuoteTypeLabels.end(), oneMonthTenorQuote) ==
+                mixedQuoteTypeLabels.end());
+
+    auto defaultPolicyLabels = buildLabels(tenorAfterDate, false);
+    BOOST_CHECK(std::find(defaultPolicyLabels.begin(), defaultPolicyLabels.end(), oneMonthTenorQuote) !=
+                defaultPolicyLabels.end());
+    BOOST_CHECK(std::find(defaultPolicyLabels.begin(), defaultPolicyLabels.end(), explicitDateQuote) ==
+                defaultPolicyLabels.end());
+}
+
+BOOST_AUTO_TEST_CASE(testKeepDatedDuplicatePillarPolicyXml) {
+    const vector<string> quotes{"IR_SWAP/RATE/EUR/2D/1Y/1Y"};
+    auto segment = withDuplicatePillarPolicy(
+        QuantLib::ext::make_shared<SimpleYieldCurveSegment>("OIS", "EUR-OIS-CONVENTIONS", quotes), "KeepDated");
+
+    BOOST_CHECK(segment->duplicatePillarPolicy() == YieldCurveSegment::DuplicatePillarPolicy::KeepDated);
+    BOOST_CHECK(segment->toXMLString().find("<DuplicatePillarPolicy>KeepDated</DuplicatePillarPolicy>") != string::npos);
+
+    auto defaultSegment =
+        QuantLib::ext::make_shared<SimpleYieldCurveSegment>("OIS", "EUR-OIS-CONVENTIONS", quotes);
+    BOOST_CHECK(defaultSegment->duplicatePillarPolicy() == YieldCurveSegment::DuplicatePillarPolicy::KeepLast);
+    BOOST_CHECK_THROW(withDuplicatePillarPolicy(defaultSegment, "KeepDates"), Error);
 }
 
 // Test ARS-IN-USD failures using the old QuantLib::IterativeBootstrap parameters

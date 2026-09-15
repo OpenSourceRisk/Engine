@@ -17,6 +17,7 @@
 */
 
 #include <boost/lexical_cast.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
@@ -54,10 +55,12 @@
 #include <ql/termstructures/yield/oisratehelper.hpp>
 #include <ql/termstructures/yield/ratehelpers.hpp>
 #include <ql/termstructures/yield/overnightindexfutureratehelper.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
 #include <qle/instruments/brlcdiswap.hpp>
 #include <qle/instruments/crossccybasismtmresetswap.hpp>
 #include <qle/instruments/crossccybasisswap.hpp>
+#include <qle/instruments/crossccyfixfloatswap.hpp>
 #include <qle/instruments/deposit.hpp>
 #include <qle/instruments/fixedbmaswap.hpp>
 #include <qle/instruments/fxforward.hpp>
@@ -73,6 +76,7 @@
 #include <qle/cashflows/blackovernightindexedcouponpricer.hpp>
 #include <qle/cashflows/averageonindexedcoupon.hpp>
 #include <qle/termstructures/oiscapfloorhelper.hpp>
+#include <qle/utilities/ratehelpers.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -91,7 +95,9 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     string ccy, string otherCcy, string curveName, string yieldCurveName, string equityForecastCurveName,
     ScenarioCurvePillar& curvePillar, const QuantLib::ext::shared_ptr<Convention>& convention, bool singleCurve,
     std::set<ore::analytics::RiskFactorKey>& parHelperDependencies, std::set<std::string>& removeTodaysFixingIndices,
-    const string& expDiscountCurve, const string& marketConfiguration) const {
+    const string& expDiscountCurve,
+    const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams,
+    const string& marketConfiguration) const {
     string instType3 = instType.substr(0, 3);
     Period* term = std::get_if<Period>(&curvePillar);
     QL_REQUIRE(term != nullptr || instType3 == "FUT",
@@ -114,6 +120,9 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     else if (instType3 == "XBS")
         return makeCrossCcyBasisSwap(market, otherCcy, ccy, *term, convention, parHelperDependencies,
                                      removeTodaysFixingIndices, marketConfiguration);
+    else if (instType3 == "XFF")
+        return makeCrossCcyFixFloatSwap(market, otherCcy, ccy, *term, convention, parHelperDependencies,
+                                        removeTodaysFixingIndices, simMarketParams, marketConfiguration);
     else if (instType3 == "FXF")
         return makeFxForward(market, otherCcy, ccy, *term, convention, parHelperDependencies, marketConfiguration);
     else if (instType3 == "TBS")
@@ -221,7 +230,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                        data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
                                        indexName, yieldCurveName, equityForecastCurveName, term, convention,
                                        singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                       data.discountCurve, marketConfiguration);
+                                       data.discountCurve, simMarketParams, marketConfiguration);
                     recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
@@ -296,7 +305,8 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                         instType, asof, simMarket, ccy,
                         data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency, std::string(),
                         curveName, equityForecastCurveName, term, convention, singleCurve, parHelperDependencies[key],
-                        instruments.removeTodaysFixingIndices_, data.discountCurve, marketConfiguration);
+                        instruments.removeTodaysFixingIndices_, data.discountCurve, simMarketParams,
+                        marketConfiguration);
                     recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
@@ -369,7 +379,7 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                                        data.otherCurrency.empty() ? simMarketParams->baseCcy() : data.otherCurrency,
                                        indexName, yieldCurveName, equityForecastCurveName, term, convention,
                                        singleCurve, parHelperDependencies[key], instruments.removeTodaysFixingIndices_,
-                                       data.discountCurve, marketConfiguration);
+                                       data.discountCurve, simMarketParams, marketConfiguration);
                     recognised = ret.first != nullptr;
                 } catch (const std::exception& e) {
                     skipped = true;
@@ -664,6 +674,11 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
             Size n_strikes = data.shiftStrikes.size();
             Size n_expiries = data.shiftExpiries.size();
             bool singleCurve = data.parInstrumentSingleCurve;
+            QL_REQUIRE(
+                data.parInstruments.size() >= n_strikes,
+                "ParSensitivityInstrumentBuilder::createParInstruments(): yoy cap/floor par instruments for index "
+                    << indexName << " expected at least " << n_strikes << " entries, got "
+                    << data.parInstruments.size());
             for (Size j = 0; j < n_strikes; ++j) {
                 Real strike = data.shiftStrikes[j];
                 pair<string, Size> key(indexName, j);
@@ -673,11 +688,10 @@ void ParSensitivityInstrumentBuilder::createParInstruments(
                     if (!dryRun && !relevantRiskFactors.empty() &&
                         relevantRiskFactors.find(key) == relevantRiskFactors.end())
                         continue;
-
                     bool recognised = true;
                     string instType;
                     try {
-                        instType = data.parInstruments[j];
+                        instType = data.parInstruments.at(j);
                         map<string, string> conventionsMap = data.parInstrumentConventions;
                         QL_REQUIRE(conventionsMap.find(instType) != conventionsMap.end(),
                                    "ParSensitivityInstrumentBuilder::createParInstruments(): conventions not found for "
@@ -1700,28 +1714,107 @@ std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentB
     return std::pair<QuantLib::ext::shared_ptr<Instrument>, Date>(helper, latestRelevantDate);
 }
 
+std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(
+    const QuantLib::ext::shared_ptr<Market>& market, string floatCcy, string fixedCcy, Period term,
+    const QuantLib::ext::shared_ptr<Convention>& convention,
+    std::set<ore::analytics::RiskFactorKey>& parHelperDependencies_, std::set<std::string>& removeTodaysFixingIndices,
+    const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketParams,
+    const string& marketConfiguration) const {
+
+    QuantLib::ext::shared_ptr<CrossCcyFixFloatSwapConvention> conv =
+        QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwapConvention>(convention);
+    QL_REQUIRE(conv,
+               "ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(): convention not recognised, expected "
+               "CrossCcyFixFloatSwapConvention");
+    QL_REQUIRE(fixedCcy == conv->fixedCurrency().code(),
+               "ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(): fixed currency "
+                   << fixedCcy << " does not match convention " << conv->id());
+    QL_REQUIRE(floatCcy == conv->index()->currency().code(),
+               "ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(): floating currency "
+                   << floatCcy << " does not match convention " << conv->id()
+                   << ". Consider using OtherCurrency in par sensi config.");
+    QL_REQUIRE(!conv->isResettable(),
+               "ParSensitivityInstrumentBuilder::makeCrossCcyFixFloatSwap(): resettable swaps are not supported");
+
+    Currency fixedCurrency = parseCurrency(fixedCcy);
+    Currency floatCurrency = parseCurrency(floatCcy);
+    Handle<IborIndex> floatIndex;
+    Handle<Quote> fxSpot;
+    RelinkableHandle<YieldTermStructure> fixedDiscountCurve;
+    RelinkableHandle<YieldTermStructure> floatDiscountCurve;
+    bool fixedXccyCurveExists =
+        simMarketParams->hasParamsName(RiskFactorKey::KeyType::YieldCurve, xccyCurveName(fixedCcy));
+    bool floatXccyCurveExists =
+        simMarketParams->hasParamsName(RiskFactorKey::KeyType::YieldCurve, xccyCurveName(floatCcy));
+
+    if (market != nullptr) {
+        floatIndex = market->iborIndex(conv->indexName(), marketConfiguration);
+        fxSpot = market->fxRate(floatCcy + fixedCcy, marketConfiguration);
+        fixedDiscountCurve.linkTo(
+            xccyYieldCurve(market, fixedCcy, fixedXccyCurveExists, marketConfiguration).currentLink());
+        floatDiscountCurve.linkTo(
+            xccyYieldCurve(market, floatCcy, floatXccyCurveExists, marketConfiguration).currentLink());
+    } else {
+        floatIndex = Handle<IborIndex>(conv->index());
+        fxSpot = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));
+    }
+
+    Date today = conv->settlementCalendar().adjust(Settings::instance().evaluationDate());
+    Date start = conv->settlementCalendar().advance(today, conv->settlementDays() * Days);
+    Date end = start + term;
+    Schedule fixedSchedule(start, end, Period(conv->fixedFrequency()), conv->settlementCalendar(),
+                           conv->fixedConvention(), conv->fixedConvention(), DateGeneration::Backward, conv->eom());
+    Schedule floatSchedule(start, end, floatIndex->tenor(), conv->settlementCalendar(),
+                           conv->settlementConvention(), conv->settlementConvention(), DateGeneration::Backward,
+                           conv->eom());
+
+    Real floatNotional = 1.0;
+    Real fixedNotional = fxSpot->value();
+    removeTodaysFixingIndices.insert(floatIndex->name());
+    auto helper = QuantLib::ext::make_shared<CrossCcyFixFloatSwap>(
+        CrossCcyFixFloatSwap::Payer, fixedNotional, fixedCurrency, fixedSchedule, 0.0, conv->fixedDayCounter(),
+        conv->settlementConvention(), 0, conv->settlementCalendar(), floatNotional, floatCurrency, floatSchedule,
+        *floatIndex, 0.0, conv->settlementConvention(), 0, conv->settlementCalendar(), true, conv->includeSpread(),
+        conv->lookback(), conv->fixingDays(), conv->rateCutoff(), conv->isAveraged(), conv->observationShift());
+
+    if (market != nullptr) {
+        helper->setPricingEngine(QuantLib::ext::make_shared<CrossCcySwapEngine>(
+            fixedCurrency, fixedDiscountCurve, floatCurrency, floatDiscountCurve, fxSpot));
+    }
+
+    parHelperDependencies_.emplace(fixedXccyCurveExists ? RiskFactorKey::KeyType::YieldCurve
+                                                       : RiskFactorKey::KeyType::DiscountCurve,
+                                   fixedXccyCurveExists ? xccyCurveName(fixedCcy) : fixedCcy, 0);
+    parHelperDependencies_.emplace(floatXccyCurveExists ? RiskFactorKey::KeyType::YieldCurve
+                                                       : RiskFactorKey::KeyType::DiscountCurve,
+                                   floatXccyCurveExists ? xccyCurveName(floatCcy) : floatCcy, 0);
+    parHelperDependencies_.emplace(RiskFactorKey::KeyType::IndexCurve, conv->indexName(), 0);
+
+    Date latestRelevantDate = QuantExt::determineLatestRelevantDate(helper->legs(), {false, false});
+    return std::make_pair(helper, latestRelevantDate);
+}
+
 std::pair<QuantLib::ext::shared_ptr<Instrument>, Date> ParSensitivityInstrumentBuilder::makeFxForward(
     const QuantLib::ext::shared_ptr<Market>& market, string baseCcy, string ccy, Period term,
     const QuantLib::ext::shared_ptr<Convention>& convention,
     std::set<ore::analytics::RiskFactorKey>& parHelperDependencies_, const string& marketConfiguration) const {
 
-    QuantLib::ext::shared_ptr<FXConvention> conv = QuantLib::ext::dynamic_pointer_cast<FXConvention>(convention);
-    QL_REQUIRE(conv,
-               "ParSensitivityInstrumentBuilder::makeFxForward(): convention not recognised, expected FXConvention");
-    QL_REQUIRE(baseCcy == conv->sourceCurrency().code() || baseCcy == conv->targetCurrency().code(),
-               "ParSensitivityInstrumentBuilder::makeFxForward(): base currency "
-                   << baseCcy << " not covered by convention " << conv->id()
-                   << ". Consider using OtherCurrency in par sensi config.");
-    QL_REQUIRE(ccy == conv->sourceCurrency().code() || ccy == conv->targetCurrency().code(),
-               "ParSensitivityInstrumentBuilder::makeFxForward(): currency " << ccy << " not covered by convention "
-                                                                             << conv->id());
+    auto conv = ext::dynamic_pointer_cast<FXConvention>(convention);
+    const string& sourceCode = conv->sourceCurrency().code();
+    const string& targetCode = conv->targetCurrency().code();
+    QL_REQUIRE(conv, "ParSensitivityInstrumentBuilder::makeFxForward(): expected FXConvention");
+    QL_REQUIRE(baseCcy == sourceCode || baseCcy == targetCode, "ParSensitivityInstrumentBuilder::makeFxForward(): "
+        "base currency " << baseCcy << " not covered by convention " << conv->id() <<
+        ". Consider using OtherCurrency in par sensi config.");
+    QL_REQUIRE(ccy == sourceCode || ccy == targetCode, "ParSensitivityInstrumentBuilder::makeFxForward(): currency "
+        << ccy << " not covered by convention " << conv->id());
 
-    string domCcy = baseCcy == conv->targetCurrency().code() ? baseCcy : ccy;
-    string forCcy = baseCcy == conv->targetCurrency().code() ? ccy : baseCcy;
+    string domCcy = baseCcy == targetCode ? baseCcy : ccy;
+    string forCcy = baseCcy == targetCode ? ccy : baseCcy;
 
     Date today = Settings::instance().evaluationDate();
-    Date spot = conv->advanceCalendar().advance(today, conv->spotDays() * Days);
-    Date maturity = conv->advanceCalendar().advance(spot, term);
+    Date spot = spotDate(*conv, today);
+    Date maturity = conv->advanceCalendar().advance(spot, term, conv->convention(), conv->endOfMonth());
     Real baseNotional = 1.0;
     Handle<Quote> fxSpot = market != nullptr ? market->fxRate(forCcy + domCcy, marketConfiguration)
                                              : Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0));

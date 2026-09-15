@@ -25,10 +25,12 @@
 
 #include <boost/assign/list_of.hpp>
 
+#include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/scenario.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
+#include <ql/optional.hpp>
 #include <ql/types.hpp>
 
 namespace ore {
@@ -239,8 +241,9 @@ public:
     bool commodityCurveSimulate() const { return paramsSimulate(RiskFactorKey::KeyType::CommodityCurve); }
     const std::string& commodityCurveRollDown() const { return commodityCurveRollDown_; }
     const std::string& commodityCurveInterpolation(const std::string& commodityName) const;
+    const QuantLib::ext::optional<bool>& commodityCurveExtrapolation() const { return commodityCurveExtrapolation_; }
     std::vector<std::string> commodityNames() const;
-    const std::vector<QuantLib::Period>& commodityCurveTenors(const std::string& commodityName) const;
+    const CommodityScenarioCurvePillars& commodityCurveTenors(const std::string& commodityName) const;
     bool hasCommodityCurveTenors(const std::string& commodityName) const;
 
     // Commodity volatility data getters
@@ -427,9 +430,11 @@ public:
     void setCommodityCurveSimulate(bool simulate);
     void setCommodityCurveRollDown(const string& r);
     void setCommodityCurveInterpolation(const string& commodityName, const string& interpolation);
+    void setCommodityCurveExtrapolation(const QuantLib::ext::optional<bool>& e) { commodityCurveExtrapolation_ = e; }
     void setCommodityNames(vector<string> names);
     void setCommodityCurves(vector<string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
+    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Natural>& expiries);
 
     // Commodity volatility data setters
     void setCommodityVolSimulate(bool simulate);
@@ -578,9 +583,10 @@ private:
     map<string, vector<Period>> yoyInflationTenors_;
 
     // Commodity price curve data
-    std::map<std::string, std::vector<QuantLib::Period>> commodityCurveTenors_;
+    std::map<std::string, CommodityScenarioCurvePillars> commodityCurveTenors_;
     std::string commodityCurveRollDown_;
     std::map<std::string, std::string> commodityCurveInterpolation_;
+    QuantLib::ext::optional<bool> commodityCurveExtrapolation_;
 
     // Commodity volatility data
     bool commodityVolSimulateATMOnly_ = false;

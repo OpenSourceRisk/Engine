@@ -17,6 +17,13 @@
 */
 
 #include <orea/app/structuredanalyticserror.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/correlationtermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/scenario/sensitivityscenariogenerator.hpp>
 
 #include <ored/utilities/indexparser.hpp>
@@ -1439,7 +1446,7 @@ void SensitivityScenarioGenerator::generateCapFloorVolScenarios(bool up) {
                                            : data.shiftExpiries;
         QL_REQUIRE(expiries.size() == data.shiftExpiries.size(), "mismatch between effective shift expiries ("
                                                                      << expiries.size() << ") and shift tenors ("
-                                                                     << data.shiftExpiries.size());
+                                                                     << data.shiftExpiries.size()<<")");
         vector<Real> shiftExpiryTimes(expiries.size(), 0.0);
         vector<Real> shiftStrikes = data.shiftStrikes;
         // Has an ATM shift been configured?
@@ -2306,7 +2313,13 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
         // Tenors for this name in simulation market
         vector<Period> simMarketTenors;
         try {
-            simMarketTenors = simMarketData_->commodityCurveTenors(name);
+            auto pillars = simMarketData_->commodityCurveTenors(name);
+            if (auto simTenors = std::get_if<std::vector<Period>>(&pillars)) {
+                simMarketTenors = *simTenors;
+            } else if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&pillars)) {
+                auto expCalc = commodityFutureExpiryCalculatorFromConvention(name);
+                simMarketTenors = expCalc->tenorsFromContinuationIndices(asof, *continuationIndices, false);
+            }
         } catch (const std::exception& e) {
             ALOG("skip scenario generation for comm curve " << name << ": " << e.what());
             continue;
@@ -2381,6 +2394,42 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
 
         // Generate one scenario per fixing-calendar bucket
         for (const auto& members : buckets) {
+            if (data.fixingCalendar && fixingDates[members.front()] <= asof) {
+                bool settled = fixingDates[members.front()] < asof;
+                if (!settled) {
+                    try {
+                        auto s = simMarket_.lock();
+                        QL_REQUIRE(s, "could not lock simulation market");
+                        auto commodityIndex = s->commodityIndex(name);
+                        QL_REQUIRE(!commodityIndex.empty() && commodityIndex.currentLink(),
+                                   "commodity index is empty");
+                        settled = commodityIndex->hasHistoricalFixing(fixingDates[members.front()]);
+                        DLOG("Commodity fixing-calendar bucket settlement check for commodity '"
+                             << name << "': resolved index '" << commodityIndex->name() << "', fixing date "
+                             << io::iso_date(fixingDates[members.front()]) << ", hasHistoricalFixing "
+                             << (settled ? "true" : "false"));
+                    } catch (const std::exception& e) {
+                        if (unresolvedCommodityIndexWarnings_.insert(name).second) {
+                            WLOG("Could not resolve commodity index for commodity '"
+                                 << name << "' while checking fixing-calendar bucket settlement: " << e.what()
+                                 << "; treating it as having no stored fixing");
+                        }
+                    }
+                }
+
+                if (settled) {
+                    if (settledCommodityBuckets_.insert({name, fixingDates[members.front()]}).second) {
+                        ostringstream droppedTenors;
+                        for (Size k = 0; k < members.size(); ++k)
+                            droppedTenors << (k > 0 ? ", " : "") << data.shiftTenors[members[k]];
+                        WLOG("Discarding settled commodity fixing-calendar bucket for commodity '"
+                             << name << "' with fixing date " << fixingDates[members.front()]
+                             << "; dropped tenors: " << droppedTenors.str());
+                    }
+                    continue;
+                }
+            }
+
             Size fixingTenorIndex = members.front();
             if (data.fixingCalendar) {
                 fixingTenorIndex = Null<Size>();

@@ -26,15 +26,17 @@
 #include <ql/stochasticprocess.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
+#include <qle/models/irmodel.hpp>
 
 namespace QuantExt {
 
 class FxModel : public LinkableCalibratedModel {
 public:
-    enum class Discretization { Euler, PC, Exact, ExactGlobal };
-
     /*! parametrization (as base class) */
-    virtual const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
+    virtual QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const = 0;
+
+    /*! measure under which the model is operated */
+    virtual IrModel::Measure measure() const = 0;
 
     /*! today's fx rate on which the model is based */
     virtual Handle<Quote> fxSpotToday() const = 0;
@@ -59,7 +61,7 @@ public:
 
     /*! perform a marginal step given short rates for the rates */
     virtual Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
-                               const Real r_for, const std::optional<Discretization> disc = std::nullopt) const = 0;
+                               const Real r_for, const bool enforceEuler = false) const = 0;
 };
 
 } // namespace QuantExt

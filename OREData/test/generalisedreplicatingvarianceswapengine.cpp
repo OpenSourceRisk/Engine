@@ -248,9 +248,7 @@ BOOST_AUTO_TEST_CASE(testSeasonedSwapPricing) {
     BOOST_CHECK_CLOSE(result, expected, tol);
 
     // A little clean up of the environment.
-    QL_DEPRECATED_DISABLE_WARNING
-    IndexManager::instance().clearHistory("EQ/" + equityName);
-    QL_DEPRECATED_ENABLE_WARNING
+    eqIndex->clearFixings();
 }
 
 BOOST_AUTO_TEST_CASE(testForwardStartPricing) {

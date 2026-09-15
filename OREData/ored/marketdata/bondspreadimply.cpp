@@ -17,6 +17,8 @@
 */
 
 #include <ored/marketdata/bondspreadimply.hpp>
+#include <ored/configuration/securityconfig.hpp>
+#include <ql/math/solvers1d/brent.hpp>
 #include <ored/marketdata/bondspreadimplymarket.hpp>
 
 #include <ored/portfolio/referencedata.hpp>

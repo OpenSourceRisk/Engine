@@ -24,10 +24,6 @@
 
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/schedule.hpp>
-#include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/referencedata.hpp>
-
-#include <qle/indexes/bondindex.hpp>
 
 namespace ore {
 namespace data {
@@ -54,7 +50,9 @@ public:
 
     const ScheduleData& scheduleData() const { return scheduleData_; }
     const LegData& fundingLegData() const { return fundingLegData_; }
+    const LegData& additionalCashflowLegData() const { return additionalCashflowLegData_; }
     const bool payTotalReturnLeg() const { return payTotalReturnLeg_; }
+    const bool payBondCashFlowsOnFundingLegDates() const { return payBondCashFlowsOnFundingLegDates_; }
     const Real initialPrice() const { return initialPrice_; }
     const bool useDirtyPrices() const { return useDirtyPrices_; }
     const std::string& observationLag() const { return observationLag_; }
@@ -74,10 +72,13 @@ private:
     // total return data
     ScheduleData scheduleData_;
     LegData fundingLegData_;
+    LegData additionalCashflowLegData_;
+    bool hasAdditionalCashflowData_ = false;
     bool payTotalReturnLeg_ = false;
     Real initialPrice_ = Null<Real>();
     bool useDirtyPrices_ = true;
     bool payBondCashFlowsImmediately_ = false;
+    bool payBondCashFlowsOnFundingLegDates_ = false;
     std::string observationLag_;
     std::string observationConvention_;
     std::string observationCalendar_;
@@ -91,6 +92,7 @@ private:
     // optional fx terms for composite bond trs
     string fxIndex_ = "";
     bool applyFxIndexFixingDays_ = false;
+
 };
 } // namespace data
 } // namespace ore

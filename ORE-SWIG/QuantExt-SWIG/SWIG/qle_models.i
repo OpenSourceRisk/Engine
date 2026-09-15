@@ -63,7 +63,7 @@ public:
     virtual const Array& parameterTimes(const Size) const;
     virtual Size numberOfParameters() const;
     virtual Array parameterValues(const Size) const;
-    virtual void update() const;
+    virtual void updateParametrization() const;
     const std::string& name() const;
     virtual Real direct(const Size, const Real x) const;
     virtual Real inverse(const Size, const Real y) const;

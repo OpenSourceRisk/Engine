@@ -141,7 +141,7 @@ private:
     Frequency frequency_;
     Real baseRate_;
     Real tolerance_;
-    bool useLastAvailableFixingAsBaseDate_;
+    bool useLastAvailableFixingAsBaseDate_ = true;
     Date seasonalityBaseDate_;
     Frequency seasonalityFrequency_;
     vector<string> seasonalityFactors_;

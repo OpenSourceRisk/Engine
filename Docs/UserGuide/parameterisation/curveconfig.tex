@@ -725,6 +725,11 @@ The legacy schema (still supported) uses a single block for quotes and conventio
 \item {\tt Frequency}: The frequency of index fixings.
 \item {\tt BaseRate}: The rate at $t=0$, this introduces an additional degree of freedom to get a smoother curve. If not
   given, it is defaulted to the first market rate.
+\item {\tt UseLastFixingDate}: When {\tt true} the curve base date is set to the most recently available index fixing.
+  When {\tt false} it is derived purely from the contractual observation lag of zero coupon inflation swaps. 
+  Default: {\tt true} (omitting the field is treated as {\tt true} with a deprecation warning).
+  Setting {\tt false} is not recommended: when the first curve pillar is 1Y and the base date is placed at the
+  contractual fixing date rather than the last known fixing, all accrued inflation between those two dates is ignored.
 \item {\tt InterpolationVariable}: Optional, the variable on which the interpolation of the zero inflation curve is
   performed. The allowable values \emph{ZeroRate} and \emph{PriceIndex}. If not provided, the default value is \emph{ZeroRate}. Ignored for year on year inflation curves.
 \item {\tt InterpolationMethod}: Only relevant if InterpolationVariable is PriceIndex, allowed is \emph{Linear} and \emph{LogLinear}. Defaults to \emph{Linear}.

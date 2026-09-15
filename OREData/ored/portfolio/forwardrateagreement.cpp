@@ -20,6 +20,7 @@
 #include <ored/portfolio/forwardrateagreement.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/cashflows/iborfracoupon.hpp>
 #include <qle/cashflows/overnightindexedcoupon.hpp>

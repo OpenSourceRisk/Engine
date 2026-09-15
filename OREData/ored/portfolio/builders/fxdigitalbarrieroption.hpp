@@ -25,7 +25,6 @@
 
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/builders/utilities.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -81,6 +80,15 @@ protected:
         return QuantLib::ext::make_shared<FdBlackScholesBarrierEngine>(
             gbsp, fdp.tGrid, fdp.xGrid, fdp.dampingSteps, fdp.scheme);
     }
+};
+
+class FxDigitalBarrierOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxDigitalBarrierOptionScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {"FxDigitalBarrierOption"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

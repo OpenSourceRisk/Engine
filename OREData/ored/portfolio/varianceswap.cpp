@@ -21,11 +21,12 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/builders/varianceswap.hpp>
 #include <qle/instruments/varianceswap.hpp>
-
 #include <ored/portfolio/referencedata.hpp>
 
 using namespace QuantLib;
@@ -76,20 +77,31 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
                "VarSwap::build() strike must be positive (" << strike_ << ")");
     QL_REQUIRE(notional_ > 0 || close_enough(notional_, 0.0),
                "VarSwap::build() notional must be non-negative (" << notional_ << ")");
+    QL_REQUIRE(cap_ >= 0.0, "VarSwap::build() cap must be non-negative (" << cap_ << ")");
+    QL_REQUIRE(floor_ >= 0.0, "VarSwap::build() floor must be non-negative (" << floor_ << ")");
+    QL_REQUIRE(close_enough(cap_, 0.0) || close_enough(floor_, 0.0) || cap_ >= floor_,
+               "VarSwap::build() cap must be greater than or equal to floor");
+    QL_REQUIRE(!nakedOption_ || !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0),
+               "VarSwap::build() naked option requires a cap or floor");
 
     // Input strike is annualised Vol
     // The quantlib strike and notional are in terms of variance, not volatility, so we convert here.
     Real varianceStrike = strike_ * strike_;
     Real varianceNotional = notional_ / (2 * 100 * strike_);
+    Real varianceCapMultiple = close_enough(cap_, 0.0) ? 0.0 : cap_ * cap_;
+    Real varianceFloorMultiple = close_enough(floor_, 0.0) ? 0.0 : floor_ * floor_;
 
     QuantLib::ext::shared_ptr<QuantExt::VarianceSwap2> varSwap(new QuantExt::VarianceSwap2(
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
-        cal_, addPastDividends_));
+        cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
 
     // Pricing Engine
     QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeType_);
     QL_REQUIRE(builder, "No builder found for " << tradeType_);
-    QuantLib::ext::shared_ptr<VarSwapEngineBuilder> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilder>(builder);
+    QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
+
+    bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
+    QL_REQUIRE(!isCapOrFloor, "Builder engine for capped/floored variance swaps are not supported yet");
 
     varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
     setSensitivityTemplate(*varSwapBuilder);
@@ -150,6 +162,10 @@ void VarSwap::fromXML(XMLNode* node) {
         addPastDividends_ = false;
     else
         addPastDividends_ = parseBool(addPastDividendsStr);
+    cap_ = XMLUtils::getChildValueAsDouble(vNode, "Cap", false);
+    floor_ = XMLUtils::getChildValueAsDouble(vNode, "Floor", false);
+    string nakedOptionStr = XMLUtils::getChildValue(vNode, "NakedOption", false);
+    nakedOption_ = nakedOptionStr.empty() ? false : parseBool(nakedOptionStr);
     initIndexName();
 }
 
@@ -172,6 +188,12 @@ XMLNode* VarSwap::toXML(ore::data::XMLDocument& doc) const {
     XMLUtils::addChild(doc, vNode, "Calendar", calendar_);
     XMLUtils::addChild(doc, vNode, "MomentType", momentType_);
     XMLUtils::addChild(doc, vNode, "AddPastDividends", addPastDividends_);
+    if (nakedOption_)
+        XMLUtils::addChild(doc, vNode, "NakedOption", nakedOption_);
+    if (!close_enough(cap_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Cap", cap_);
+    if (!close_enough(floor_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Floor", floor_);
     return node;
 }
 

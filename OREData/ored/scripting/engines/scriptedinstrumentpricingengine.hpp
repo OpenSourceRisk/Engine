@@ -29,6 +29,8 @@
 
 #include <ored/configuration/conventions.hpp>
 
+#include <qle/models/scriptedtrademarketdata.hpp>
+
 namespace ore {
 namespace data {
 
@@ -42,12 +44,14 @@ public:
                                     const std::set<std::string>& amcStickyCloseOutStates = {},
                                     const bool generateAdditionalResults = false,
                                     const bool generateAdditionalResultsPathLevel = false,
-                                    const bool includePastCashflows = false, const bool staticNpvMem = false)
+                                    const bool includePastCashflows = false, const bool staticNpvMem = false,
+                                    const bool usePythonIntegrationPricing = false, const std::string& id = {})
         : npv_(npv), additionalResults_(additionalResults), model_(model), ast_(ast), context_(context),
           script_(script), interactive_(interactive), amcEnabled_(amcEnabled),
           amcStickyCloseOutStates_(amcStickyCloseOutStates), generateAdditionalResults_(generateAdditionalResults),
           generateAdditionalResultsPathLevel_(generateAdditionalResultsPathLevel),
-          includePastCashflows_(includePastCashflows), staticNpvMem_(staticNpvMem) {
+          includePastCashflows_(includePastCashflows), staticNpvMem_(staticNpvMem),
+          usePythonIntegrationPricing_(usePythonIntegrationPricing), id_(id) {
         registerWith(model_);
     }
 
@@ -60,19 +64,24 @@ private:
     // calculation state, true iff calculate() was called at least once and last call went without errors
     mutable bool lastCalculationWasValid_ = false;
 
-    const std::string npv_;
-    const std::vector<std::pair<std::string, std::string>> additionalResults_;
-    const QuantLib::ext::shared_ptr<Model> model_;
-    const ASTNodePtr ast_;
-    const QuantLib::ext::shared_ptr<Context> context_;
-    const std::string script_;
-    const bool interactive_;
-    const bool amcEnabled_;
-    const std::set<std::string> amcStickyCloseOutStates_;
-    const bool generateAdditionalResults_;
-    const bool generateAdditionalResultsPathLevel_;
-    const bool includePastCashflows_;
-    const bool staticNpvMem_;
+    // last market data associated to the model, only used for external python pricing
+    mutable ScriptedTradeMarketData lastMarketData_;
+
+    std::string npv_;
+    std::vector<std::pair<std::string, std::string>> additionalResults_;
+    QuantLib::ext::shared_ptr<Model> model_;
+    ASTNodePtr ast_;
+    QuantLib::ext::shared_ptr<Context> context_;
+    std::string script_;
+    bool interactive_;
+    bool amcEnabled_;
+    std::set<std::string> amcStickyCloseOutStates_;
+    bool generateAdditionalResults_;
+    bool generateAdditionalResultsPathLevel_;
+    bool includePastCashflows_;
+    bool staticNpvMem_;
+    bool usePythonIntegrationPricing_;
+    std::string id_;
 };
 
 } // namespace data

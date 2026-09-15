@@ -92,21 +92,31 @@ BlackScholesCG::BlackScholesCG(
 
     // populate volTimesStrikes, and curve times
 
-    volTimesStrikes_ = [this](const TimeGrid&) {
-        return std::vector<std::set<std::pair<Real, Real>>>(indices_.size());
+    // set volTimesStrikes and curve times functors
+
+    volTimesStrikes_ = [this]() {
+        std::vector<std::set<std::pair<Real, Real>>> result(indices_.size());
+        this->addToVolTimesStrikes(result);
+        return result;
     };
 
-    curveTimes_ = [this](const TimeGrid&) {
-        std::set<Real> curveTimes;
-        for (auto const& d : addDates_) {
-            if (d > curves_.front()->referenceDate()) {
-                curveTimes.insert(curves_.front()->timeFromReference(d));
-            }
-        }
-        return curveTimes;
+    curveTimes_ = [this]() {
+        std::set<Real> result;
+        this->addToCurveTimes(result);
+        return result;
     };
 
 } // BlackScholesBase ctor
+
+void BlackScholesCG::addToVolTimesStrikes(std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {}
+
+void BlackScholesCG::addToCurveTimes(std::set<Real>& curveTimes) const {
+    for (auto const& d : addDates_) {
+        if (d > curves_.front()->referenceDate()) {
+            curveTimes.insert(curves_.front()->timeFromReference(d));
+        }
+    }
+}
 
 namespace {
 
@@ -293,10 +303,9 @@ struct SqrtCovCalculator : public QuantLib::LazyObject {
 
 } // namespace
 
-const std::function<std::set<Real>(const TimeGrid&)> BlackScholesCG::curveTimes() const { return curveTimes_; }
+const std::function<std::set<Real>()> BlackScholesCG::curveTimes() const { return curveTimes_; }
 
-const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>
-BlackScholesCG::volTimesStrikes() const {
+const std::function<std::vector<std::set<std::pair<Real, Real>>>()> BlackScholesCG::volTimesStrikes() const {
     return volTimesStrikes_;
 };
 

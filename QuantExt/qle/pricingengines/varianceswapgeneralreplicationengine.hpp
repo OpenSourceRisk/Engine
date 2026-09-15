@@ -23,16 +23,8 @@
 
 #pragma once
 
-#include <ql/quote.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
-#include <ql/time/daycounters/actualactual.hpp>
-
-#include <ql/exercise.hpp>
-#include <ql/index.hpp>
-#include <ql/instruments/europeanoption.hpp>
-#include <ql/pricingengines/vanilla/analyticeuropeanengine.hpp>
-
-#include <qle/instruments/varianceswap.hpp>
+#include <qle/pricingengines/varianceswapbaseengine.hpp>
+#include <ql/processes/blackscholesprocess.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -40,7 +32,7 @@ using namespace QuantLib;
 /* Reference:
    - Variance Swaps, European Equity Derivatives Research, JPMorgan, 4.5
    - https://en.wikipedia.org/wiki/Variance_swap */
-class GeneralisedReplicatingVarianceSwapEngine : public QuantExt::VarianceSwap2::engine {
+class GeneralisedReplicatingVarianceSwapEngine : public VarianceSwapBaseEngine {
 public:
     /*
     struct VarSwapSettings {
@@ -83,20 +75,12 @@ public:
                                              const bool staticTodaysSpot = true,
                                              const bool generateAdditionalResults = true);
 
-    void calculate() const override;
-
 protected:
-    Real calculateAccruedVariance(const Calendar& jointCal) const;
-    Real calculateFutureVariance(const Date& maturity) const;
+    Real todaysSpot() const override;
+    Real calculateFutureVariance(const Date& maturity) const override;
 
-    QuantLib::ext::shared_ptr<Index> index_;
     QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess> process_;
-    Handle<YieldTermStructure> discountingTS_;
     VarSwapSettings settings_;
-    bool staticTodaysSpot_;
-    bool generateAdditionalResults_;
-
-    mutable Real cachedTodaysSpot_ = Null<Real>();
 };
 
 } // namespace QuantExt

@@ -21,6 +21,7 @@
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -104,12 +105,15 @@ void HwBuilder::initParametrization() const {
         DLOG("HwBuilder: building a HwPiecewiseParametrization.");
 
         QL_REQUIRE(hwData->sigmaTimes() == hwData->kappaTimes() || hwData->kappaTimes().empty(),
-                   "HwBuilder: sigma and kapp time grid must be identical or kappa must be constant");
+                   "HwBuilder: sigma and kappa time grid must be identical or kappa must be constant");
 
         Array times(hwData->sigmaTimes().begin(), hwData->sigmaTimes().end());
 
         std::vector<Matrix> sigma(hwData->sigmaValues().begin(), hwData->sigmaValues().end());
         std::vector<Array> kappa(hwData->kappaValues().begin(), hwData->kappaValues().end());
+
+        QL_REQUIRE(!sigma.empty(), "HwBuilder: sigma empty");
+        QL_REQUIRE(!kappa.empty(), "HwBuilder: kappa empty");
 
         sigma.resize(times.size() + 1, sigma.back());
         kappa.resize(times.size() + 1, kappa.back());

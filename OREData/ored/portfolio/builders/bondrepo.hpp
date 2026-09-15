@@ -24,7 +24,6 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/log.hpp>
 
 namespace ore {
 namespace data {

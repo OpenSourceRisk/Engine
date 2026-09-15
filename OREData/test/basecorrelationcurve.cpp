@@ -18,6 +18,7 @@
 
 // clang-format off
 #include <boost/test/unit_test.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
 #include <oret/util/datapaths.hpp>

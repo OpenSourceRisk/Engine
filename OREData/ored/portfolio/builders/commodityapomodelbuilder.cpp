@@ -18,6 +18,8 @@
 
 #include <ored/portfolio/builders/commodityapomodelbuilder.hpp>
 
+#include <qle/instruments/commodityapo.hpp>
+
 #include <ql/quotes/simplequote.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 

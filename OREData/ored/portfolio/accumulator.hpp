@@ -28,7 +28,6 @@
 #include <ored/portfolio/rangebound.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/tradestrike.hpp>
 #include <ored/portfolio/underlying.hpp>
 

@@ -19,6 +19,7 @@
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/portfolio/builders/balanceguaranteedswap.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/pricingengines/numericlgmbgsflexiswapengine.hpp>
@@ -87,7 +88,7 @@ QuantLib::Handle<QuantExt::LGM> FlexiSwapBGSLGMGridEngineBuilderBase::model(cons
     data->aTimes() = sigmaTimes;
     data->volatilityType() = volatilityType;
     data->calibrationType() = calibration;
-    data->shiftHorizon() = shiftHorizon;
+    data->setShiftHorizon(shiftHorizon);
 
     if (calibrationStrategy == CalibrationStrategy::CoterminalATM ||
         calibrationStrategy == CalibrationStrategy::CoterminalDealStrike) {

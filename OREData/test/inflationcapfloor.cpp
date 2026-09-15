@@ -17,6 +17,8 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
 #include <boost/make_shared.hpp>
+#include <ql/termstructures/inflation/piecewiseyoyinflationcurve.hpp>
+#include <ql/termstructures/inflation/inflationtraits.hpp>
 #include <boost/test/unit_test.hpp>
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/portfolio/builders/yoycapfloor.hpp>
@@ -92,7 +94,7 @@ public:
                                                                          VolatilityType::Normal);
 
         yoyCapFloorVolSurfaces_[make_pair(Market::defaultConfiguration, "EUHICPXT")] =
-            Handle<QuantExt::YoYOptionletVolatilitySurface>(volSurface);
+            Handle<QuantLib::YoYOptionletVolatilitySurface>(volSurface);
     }
 
     BusinessDayConvention bdc;

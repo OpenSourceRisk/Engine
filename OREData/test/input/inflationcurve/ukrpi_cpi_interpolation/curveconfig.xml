@@ -71,6 +71,7 @@
       <DayCounter>A365</DayCounter>
       <Lag>2M</Lag>
       <Frequency>Monthly</Frequency>
+      <UseLastFixingDate>false</UseLastFixingDate>
       <Tolerance>0.000000000001</Tolerance>
     </InflationCurve>
   </InflationCurves>

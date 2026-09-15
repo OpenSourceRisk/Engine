@@ -19,6 +19,8 @@
 #include <orea/engine/standardapproachcvacalculator.hpp>
 
 #include <numeric>
+#include <ored/portfolio/counterpartycorrelationmatrix.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/utilities/log.hpp>
 #include <ql/errors.hpp>
 #include <ql/math/comparison.hpp>

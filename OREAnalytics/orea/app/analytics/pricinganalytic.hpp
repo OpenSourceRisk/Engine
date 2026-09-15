@@ -63,6 +63,7 @@ public:
 private:
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sensiAnalysis_;
     QuantLib::ext::shared_ptr<ParSensitivityAnalysis> parAnalysis_;
+    bool bermudanClonesWereAdded_ = false;
 
 protected:
     std::optional<std::string> overwriteResultCurrency_;

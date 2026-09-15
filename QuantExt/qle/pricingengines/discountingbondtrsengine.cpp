@@ -177,6 +177,69 @@ void DiscountingBondTRSEngine::calculate() const {
         }
     }
 
+    //possibly going through the additional cashflow leg and update return leg results if needed
+    Real aCfLegNpvConvertedAmount = 0.0;
+
+    if (arguments_.additional) {
+
+        const auto& acf = *arguments_.additional;
+
+        const bool payer = acf.additionalCashflowLegPayer;
+
+        for (auto const& c : acf.additionalCashFlowLeg) {
+
+            if (c->hasOccurred(today))
+                continue;
+
+            Real signedAmount = c->amount() * (payer ? -1.0 : 1.0);
+
+            Real S = 1.0;
+
+            if (survivalWeightedFundingReturnCashflows_) {
+                // the additional cashflow leg payments terminate when the underlying bond defaults
+                S = (treatSecuritySpreadAsCreditSpread_ ? exp(-bondSpread->value() / (1.0 - recoveryVal) *
+                                                                discountCurve_->timeFromReference(c->date()))
+                                                        : 1.0) *
+                    bondDefaultCurve->survivalProbability(c->date());
+            }
+            Real fxRate = 1.0;
+
+            // convert additional cashflow amount to funding currency if needed
+            if (ccyStr(acf.additionalCFCurrency) != ccyStr(arguments_.fundingCurrency)) {
+                QL_REQUIRE(arguments_.fxIndex, "FxIndex not available");
+
+                fxRate = arguments_.fxIndex->forecastFixing(c->date());
+            }
+
+            Real amountInFunding = signedAmount * fxRate;
+            Real df = discountCurve_->discount(c->date());
+
+            Real additionalCashflowLegNpv = amountInFunding * df * S;
+
+            aCfLegNpvConvertedAmount += additionalCashflowLegNpv;
+
+            cfResults.emplace_back();
+            cfResults.back().amount = signedAmount;
+            cfResults.back().payDate = c->date();
+            cfResults.back().discountFactor = df * S;
+            cfResults.back().currency = ccyStr(acf.additionalCFCurrency);
+            cfResults.back().legNumber = fundingLegNo;
+            cfResults.back().type = "AdditionalCashFlow";
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
+                cfResults.back().rate = cpn->rate();
+                cfResults.back().accrualPeriod = cpn->accrualPeriod();
+                cfResults.back().accrualStartDate = cpn->accrualStartDate();
+                cfResults.back().accrualEndDate = cpn->accrualEndDate();
+                cfResults.back().accruedAmount = cpn->accruedAmount(today);
+                cfResults.back().notional = cpn->nominal();
+            }
+            if (auto cpn = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(c)) {
+                cfResults.back().fixingDate = cpn->fixingDate();
+                cfResults.back().fixingValue = cpn->index()->fixing(cpn->fixingDate());
+            }
+        }
+    }
+
     // 5 handle bond cashflows (leg #1)
 
     QuantLib::ext::shared_ptr<Bond> bd = arguments_.bondIndex->bond();
@@ -213,10 +276,10 @@ void DiscountingBondTRSEngine::calculate() const {
         bool paymentAfterMaturityButWithinBondSettlement =
             expectedCashflows[i]->date() > arguments_.valuationDates.back() && expectedCashflows[i]->date() <= end;
         if (arguments_.payBondCashFlowsImmediately || paymentAfterMaturityButWithinBondSettlement) {
-            bondFlowPayDate = bd->calendar().advance(expectedCashflows[i]->date(), arguments_.paymentLag);
+            bondFlowPayDate = bd->calendar().advance(expectedCashflows[i]->date(), arguments_.payLagPeriod);
             bondFlowValuationDate = expectedCashflows[i]->date();
         } else {
-            const auto& payDates = arguments_.paymentDates;
+            const std::vector<Date>& payDates = arguments_.bondCashflowPaymentDates.empty() ? arguments_.paymentDates : arguments_.bondCashflowPaymentDates;
             auto nextPayDate = std::lower_bound(payDates.begin(), payDates.end(), expectedCashflows[i]->date());
             QL_REQUIRE(nextPayDate != payDates.end(), "DiscountingBondTRSEngine::calculate(): unexpected, could "
                                                       "not determine next pay date for bond cashflow date "
@@ -297,9 +360,10 @@ void DiscountingBondTRSEngine::calculate() const {
 
     // 6 set results
 
-    results_.value = mult * (returnLeg + bondPayments - fundingLeg);
+    results_.value = mult * (returnLeg + bondPayments - fundingLeg) + aCfLegNpvConvertedAmount;
 
     results_.additionalResults["returnLegNpv"] = mult * (returnLeg + bondPayments);
+    results_.additionalResults["additionalCashflowLegNpv"] = aCfLegNpvConvertedAmount;
     results_.additionalResults["returnLegNpvReturnPaymentsContribtion"] = mult * returnLeg;
     results_.additionalResults["returnLegNpvBondPaymentsContribtion"] = mult * bondPayments;
     results_.additionalResults["fundingLegNpv"] = -mult * fundingLeg;

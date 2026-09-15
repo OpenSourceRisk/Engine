@@ -826,6 +826,11 @@ OvernightLeg& OvernightLeg::withRounding(const ext::optional<Rounding>& rounding
     return *this;
 }
 
+OvernightLeg& OvernightLeg::withRateComputationSchedule(Schedule rateComputationSchedule) {
+    rateComputationSchedule_ = std::move(rateComputationSchedule);
+    return *this;
+}
+
 OvernightLeg::operator Leg() const {
 
     QL_REQUIRE(!notionals_.empty(), "no notional given for compounding overnight leg");
@@ -855,6 +860,13 @@ OvernightLeg::operator Leg() const {
                                                   << n << ")");
     }
 
+    if (!rateComputationSchedule_.empty()) {
+        QL_REQUIRE(rateComputationSchedule_.size() - 1 == n, "Expected number of rate computation schedule periods ("
+            << rateComputationSchedule_.size() - 1 << ") to equal the number of calculation periods (" << n << ")");
+    }
+
+    const auto& lrpCalendar = lastRecentPeriodCalendar_.empty() ? calendar : lastRecentPeriodCalendar_;
+
     for (Size i = 0; i < n; ++i) {
         refStart = start = schedule_.date(i);
         refEnd = end = schedule_.date(i + 1);
@@ -877,31 +889,37 @@ OvernightLeg::operator Leg() const {
         // - the coupon start and end date, if in arrears, and
         // - the previous coupon start and end date, if in advance.
         // In addition, adjust the start date, if a last recent period is given.
+        // If a rate computation schedule is given, use its schedule dates instead.
 
         Date rateComputationStartDate, rateComputationEndDate;
-        if (inArrears_) {
-            // in arrears fixing (i.e. the "classic" case)
-            rateComputationStartDate = start;
-            rateComputationEndDate = end;
+        if (!rateComputationSchedule_.empty()) {
+            rateComputationStartDate = rateComputationSchedule_.date(i);
+            rateComputationEndDate = rateComputationSchedule_.date(i + 1);
         } else {
-            // handle in advance fixing
-            if (i > 0) {
-                // if there is a previous period, we take that
-                rateComputationStartDate = schedule_.date(i - 1);
-                rateComputationEndDate = schedule_.date(i);
-            } else {
-                // otherwise we construct the previous period
-                rateComputationEndDate = start;
-                if (schedule_.hasTenor() && schedule_.tenor() != 0 * Days)
-                    rateComputationStartDate = calendar.adjust(start - schedule_.tenor(), Preceding);
-                else
-                    rateComputationStartDate = calendar.adjust(start - (end - start), Preceding);
+            if (inArrears_) {
+                // in arrears fixing (i.e. the "classic" case)
+                rateComputationStartDate = start;
+                rateComputationEndDate = end;
             }
-        }
+            else {
+                // handle in advance fixing
+                if (i > 0) {
+                    // if there is a previous period, we take that
+                    rateComputationStartDate = schedule_.date(i - 1);
+                    rateComputationEndDate = schedule_.date(i);
+                } else {
+                    // otherwise we construct the previous period
+                    rateComputationEndDate = start;
+                    if (schedule_.hasTenor() && schedule_.tenor() != 0 * Days)
+                        rateComputationStartDate = calendar.adjust(start - schedule_.tenor(), Preceding);
+                    else
+                        rateComputationStartDate = calendar.adjust(start - (end - start), Preceding);
+                }
+            }
 
-        if (lastRecentPeriod_) {
-            rateComputationStartDate = (lastRecentPeriodCalendar_.empty() ? calendar : lastRecentPeriodCalendar_)
-                                           .advance(rateComputationEndDate, -*lastRecentPeriod_);
+            if (lastRecentPeriod_) {
+                rateComputationStartDate = lrpCalendar.advance(rateComputationEndDate, -*lastRecentPeriod_);
+            }
         }
 
         // build coupon

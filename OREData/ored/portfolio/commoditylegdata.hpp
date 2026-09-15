@@ -27,7 +27,6 @@
 #include <ored/portfolio/powerloadprofiledata.hpp>
 #include <qle/cashflows/commoditycashflow.hpp>
 #include <qle/cashflows/intradaypowercashflow.hpp>
-#include <qle/indexes/commodityindex.hpp>
 #include <optional>
 
 namespace ore {

@@ -28,7 +28,6 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/yieldcurveconfig.hpp>
 #include <ored/portfolio/types.hpp>
-#include <ored/utilities/log.hpp>
 
 #include <qle/cashflows/commoditycashflow.hpp>
 #include <qle/currencies/configurablecurrency.hpp>
@@ -39,31 +38,30 @@
 #include <qle/pricingengines/mcengineregression.hpp>
 #include <qle/termstructures/sabrparametricvolatility.hpp>
 #include <qle/termstructures/sviparametricvolatility.hpp>
-#include <qle/termstructures/scenario.hpp>
 #include <qle/time/dateutilities.hpp>
 
 #include <ql/cashflows/cpicoupon.hpp>
+#include <ql/cashflows/rateaveraging.hpp>
 #include <ql/compounding.hpp>
 #include <ql/currency.hpp>
+#include <ql/default.hpp>
 #include <ql/exercise.hpp>
 #include <ql/instruments/doublebarriertype.hpp>
 #include <ql/quotes/deltavolquote.hpp>
+#include <ql/math/rounding.hpp>
+#include <ql/option.hpp>
 #include <ql/instruments/averagetype.hpp>
 #include <ql/instruments/barriertype.hpp>
 #include <ql/instruments/bond.hpp>
 #include <ql/instruments/capfloor.hpp>
 #include <ql/instruments/inflationcapfloor.hpp>
-#include <ql/instruments/overnightindexfuture.hpp>
 #include <ql/instruments/swaption.hpp>
 #include <ql/methods/finitedifferences/solvers/fdmbackwardsolver.hpp>
 #include <ql/methods/montecarlo/lsmbasissystem.hpp>
 #include <ql/position.hpp>
-#include <ql/termstructures/bootstraphelper.hpp>
 #include <ql/time/businessdayconvention.hpp>
-#include <ql/time/calendar.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/dategenerationrule.hpp>
-#include <ql/time/daycounter.hpp>
 #include <ql/time/period.hpp>
 #include <ql/types.hpp>
 #include <ql/processes/hestonprocess.hpp>
@@ -71,6 +69,17 @@
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/tokenizer.hpp>
 #include <boost/variant.hpp>
+
+#include <functional>
+#include <iosfwd>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace QuantLib {
+class Calendar;
+class DayCounter;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {
@@ -111,6 +120,12 @@ bool tryParseReal(const string& s, QuantLib::Real& result);
   \ingroup utilities
 */
 QuantLib::Integer parseInteger(const string& s);
+
+/*!
+ * Convert text to QuantLib::Natural
+ * \ingroup utilities
+ */
+QuantLib::Natural parseNatural(const string& s);
 
 //! Convert text to bool
 /*!

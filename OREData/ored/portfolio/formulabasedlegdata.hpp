@@ -24,7 +24,10 @@
 #pragma once
 
 #include <ored/portfolio/legdata.hpp>
-#include <qle/indexes/formulabasedindex.hpp>
+
+namespace QuantExt {
+class FormulaBasedIndex;
+}
 
 namespace ore {
 namespace data {
