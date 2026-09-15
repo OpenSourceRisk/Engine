@@ -27,9 +27,12 @@
 #include <ored/marketdata/market.hpp>
 #include <qle/time/futureexpirycalculator.hpp>
 #include <qle/termstructures/pricetermstructure.hpp>
-#include <ql/indexes/iborindex.hpp>
 
 #include <string>
+
+namespace QuantLib {
+class IborIndex;
+}
 
 namespace ore {
 namespace data {
@@ -127,7 +130,8 @@ Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiry
                            FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM);
 
 Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
-                         FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM);
+                         FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM,
+                         const QuantLib::Period& gapToNextFuture = 3 * QuantLib::Months);
 
 Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
                         const QuantLib::Date& startDate, QuantLib::Month expiryMonth,

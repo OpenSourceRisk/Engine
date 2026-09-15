@@ -1676,6 +1676,8 @@ BOOST_AUTO_TEST_CASE(MmFutureParSensitivityEndDates) {
     BOOST_CHECK_EQUAL(nextFutureFuture->maturityDate(), Date(17, Mar, 2027));
     BOOST_CHECK_EQUAL(getMmFutureNextDate(Jan, 2027, FutureConvention::DateGenerationRule::IMMAUD),
                       Date(8, Apr, 2027));
+    BOOST_CHECK_EQUAL(getMmFutureNextDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM, 1 * Months),
+                      Date(20, Jan, 2027));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
