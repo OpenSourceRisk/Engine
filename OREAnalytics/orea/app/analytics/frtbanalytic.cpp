@@ -10,7 +10,6 @@
 #include <ored/marketdata/todaysmarketparameters.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <orea/frtb/frtbcalculator.hpp>
-//#include <orepfrtb/orea/frtbcurvature.hpp>
 #include <orea/frtb/frtbriskweights.hpp>
 
 #include <orea/app/analytics/analyticfactory.hpp>
@@ -92,17 +91,15 @@ FrtbAnalytic::FrtbAnalytic(
     buildConfigurations();
 }
 
-void FrtbAnalyticImpl::buildDependencies() {
-    auto plusInputs = QuantLib::ext::dynamic_pointer_cast<InputParameters>(inputs_);
-    // build a Crif analytic if we need it
-    const auto& frtbCrif = plusInputs->frtbCrif();
-    if (!frtbCrif || frtbCrif->empty()) {
-        auto crifAnalytic =
-            AnalyticFactory::instance().build(crifLookupKey, inputs_, analytic()->analyticsManager(), false).second;
-        addDependentAnalytic(crifLookupKey, crifAnalytic);
-    }
-
-}
+// void FrtbAnalyticImpl::buildDependencies() {
+//     // build a Crif analytic if we need it
+//     const auto& frtbCrif = inputs_->frtbCrif();
+//     if (!frtbCrif || frtbCrif->empty()) {
+//         auto crifAnalytic =
+//             AnalyticFactory::instance().build(crifLookupKey, inputs_, analytic()->analyticsManager(), false).second;
+//         addDependentAnalytic(crifLookupKey, crifAnalytic);
+//     }
+// }
 
 void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                                    const std::set<std::string>& runTypes) {
@@ -113,20 +110,19 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     QL_REQUIRE(frtbAnalytic, "Analytic must be of type FrtbAnalytic");
 
     // retrieve the FRTB CRIF from the input parameters and check whether it is available
-    auto plusInputs = QuantLib::ext::dynamic_pointer_cast<InputParameters>(inputs_);
-    auto frtbCrif = plusInputs->frtbCrif();
+    auto frtbCrif = inputs_->frtbCrif();
 
     if (!frtbCrif || frtbCrif->empty() || !frtbCrif->hasCrifRecords()) {
         StructuredAnalyticsWarningMessage(
             "FRTB", "Skipped Computation",
-            "Couldn't load external crif or compute SIMM crif form porfolio file, please check inputs")
+            "Couldn't load external crif, please check inputs")
             .log();
         LOG("FrtbAnalytic::runAnalytic skipped due to missing or empty FRTB CRIF");
         return;
     }
 
     // Convert regulation parameters string to enum (single conversion point)
-    auto regParamStr = plusInputs->regulationParameters();
+    auto regParamStr = inputs_->regulationParameters();
     FrtbParameters::RegulationParameters regParam;
     if (regParamStr == "CRR2") {
         regParam = FrtbParameters::RegulationParameters::CRR2;
@@ -137,7 +133,7 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     }
 
     // Pass the enum to BOTH objects
-    auto riskWeights = QuantLib::ext::make_shared<FrtbRiskWeights>(plusInputs->baseCurrency(), regParam);
+    auto riskWeights = QuantLib::ext::make_shared<FrtbRiskWeights>(inputs_->baseCurrency(), regParam);
     auto correlationParameter = QuantLib::ext::make_shared<FrtbCorrelationParameters>(regParam);
  
     // Convert SIMM Crif to FRTB CRIF format
@@ -146,8 +142,8 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     QuantLib::ext::shared_ptr<InMemoryReport> report = QuantLib::ext::make_shared<InMemoryReport>();
     QuantLib::ext::shared_ptr<InMemoryReport> rraoReport = QuantLib::ext::make_shared<InMemoryReport>();
     ext::shared_ptr<InMemoryReport> drcReport = ext::make_shared<InMemoryReport>();
-    auto frtb = FrtbCalculator(riskWeights, correlationParameter, regParam, plusInputs->frtbDrcNsVariant(),
-                               plusInputs->frtbDrcScDecomposition());
+    auto frtb = FrtbCalculator(riskWeights, correlationParameter, regParam, inputs_->frtbDrcNsVariant(),
+                               inputs_->frtbDrcScDecomposition());
     auto buckets = frtb.splitCrifIntoRiskBuckets(*frtbCrif);
     auto capitalReport = frtb.sensiBasedCapital(buckets, inputs_->baseCurrency());
     auto rraoCapitalReport = frtb.rraoBasedCapital(buckets, inputs_->baseCurrency());
@@ -183,4 +179,4 @@ void FrtbAnalyticImpl::setUpConfigurations() {
 }
 
 } // namespace analytics
-} // namespace oreplus
+} // namespace ore
