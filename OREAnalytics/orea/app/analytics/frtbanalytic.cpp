@@ -107,14 +107,23 @@ void FrtbAnalyticImpl::buildDependencies() {
 void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
                                    const std::set<std::string>& runTypes) {
 
-    auto plusInputs = QuantLib::ext::dynamic_pointer_cast<InputParameters>(inputs_);
-
-    auto frtbCrif = plusInputs->frtbCrif();
-
     LOG("FrtbAnalytic::runAnalytic called");
 
     auto frtbAnalytic = static_cast<FrtbAnalytic*>(analytic());
     QL_REQUIRE(frtbAnalytic, "Analytic must be of type FrtbAnalytic");
+
+    // retrieve the FRTB CRIF from the input parameters and check whether it is available
+    auto plusInputs = QuantLib::ext::dynamic_pointer_cast<InputParameters>(inputs_);
+    auto frtbCrif = plusInputs->frtbCrif();
+
+    if (!frtbCrif || frtbCrif->empty() || !frtbCrif->hasCrifRecords()) {
+        StructuredAnalyticsWarningMessage(
+            "FRTB", "Skipped Computation",
+            "Couldn't load external crif or compute SIMM crif form porfolio file, please check inputs")
+            .log();
+        LOG("FrtbAnalytic::runAnalytic skipped due to missing or empty FRTB CRIF");
+        return;
+    }
 
     // Convert regulation parameters string to enum (single conversion point)
     auto regParamStr = plusInputs->regulationParameters();
@@ -132,37 +141,30 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     auto correlationParameter = QuantLib::ext::make_shared<FrtbCorrelationParameters>(regParam);
  
     // Convert SIMM Crif to FRTB CRIF format
-    if (frtbCrif)
-        frtbCrif = frtbCrif->aggregate();
+    frtbCrif = frtbCrif->aggregate();
     LOG("Starting FRTB-SA calculation...");
-    if (frtbCrif && frtbCrif->hasCrifRecords()) {
-        QuantLib::ext::shared_ptr<InMemoryReport> report = QuantLib::ext::make_shared<InMemoryReport>();
-        QuantLib::ext::shared_ptr<InMemoryReport> rraoReport = QuantLib::ext::make_shared<InMemoryReport>();
-        ext::shared_ptr<InMemoryReport> drcReport = ext::make_shared<InMemoryReport>();
-        auto frtb = FrtbCalculator(riskWeights, correlationParameter, regParam,
-                                   plusInputs->frtbDrcNsVariant(), plusInputs->frtbDrcScDecomposition());
-        auto buckets = frtb.splitCrifIntoRiskBuckets(*frtbCrif);
-        auto capitalReport = frtb.sensiBasedCapital(buckets, inputs_->baseCurrency());
-        auto rraoCapitalReport = frtb.rraoBasedCapital(buckets, inputs_->baseCurrency());
-        auto drcCapitalReport = frtb.drcBasedCapital(buckets, inputs_->baseCurrency(), inputs_->asof());
-        capitalReport.writeReport(report);
-        rraoCapitalReport.writeReport(rraoReport);
-        drcCapitalReport.writeReport(drcReport);
-        analytic()->addReport(label(), "frtb", report);
-        analytic()->addReport(label(), "frtb_rrao", rraoReport);
-        analytic()->addReport(label(), "frtb_drc", drcReport);
-        report->toFile(path(inputs_->resultsPath() / "frtb.csv").string(), ',', false, inputs_->csvQuoteChar(),
+    QuantLib::ext::shared_ptr<InMemoryReport> report = QuantLib::ext::make_shared<InMemoryReport>();
+    QuantLib::ext::shared_ptr<InMemoryReport> rraoReport = QuantLib::ext::make_shared<InMemoryReport>();
+    ext::shared_ptr<InMemoryReport> drcReport = ext::make_shared<InMemoryReport>();
+    auto frtb = FrtbCalculator(riskWeights, correlationParameter, regParam, plusInputs->frtbDrcNsVariant(),
+                               plusInputs->frtbDrcScDecomposition());
+    auto buckets = frtb.splitCrifIntoRiskBuckets(*frtbCrif);
+    auto capitalReport = frtb.sensiBasedCapital(buckets, inputs_->baseCurrency());
+    auto rraoCapitalReport = frtb.rraoBasedCapital(buckets, inputs_->baseCurrency());
+    auto drcCapitalReport = frtb.drcBasedCapital(buckets, inputs_->baseCurrency(), inputs_->asof());
+    capitalReport.writeReport(report);
+    rraoCapitalReport.writeReport(rraoReport);
+    drcCapitalReport.writeReport(drcReport);
+    analytic()->addReport(label(), "frtb", report);
+    analytic()->addReport(label(), "frtb_rrao", rraoReport);
+    analytic()->addReport(label(), "frtb_drc", drcReport);
+    report->toFile(path(inputs_->resultsPath() / "frtb.csv").string(), ',', false, inputs_->csvQuoteChar(),
+                   inputs_->reportNaString());
+    rraoReport->toFile(path(inputs_->resultsPath() / "frtb_rrao.csv").string(), ',', false, inputs_->csvQuoteChar(),
                        inputs_->reportNaString());
-        rraoReport->toFile(path(inputs_->resultsPath() / "frtb_rrao.csv").string(), ',', false, inputs_->csvQuoteChar(),
-                       inputs_->reportNaString());
-        drcReport->toFile(path(inputs_->resultsPath() / "frtb_drc.csv").string(), ',', false, inputs_->csvQuoteChar(),
-                           inputs_->reportNaString());
-    } else {
-        StructuredAnalyticsWarningMessage(
-            "FRTB", "Skipped Computation",
-            "Couldn't load external crif or compute SIMM crif form porfolio file, please check inputs")
-            .log();
-    }
+    drcReport->toFile(path(inputs_->resultsPath() / "frtb_drc.csv").string(), ',', false, inputs_->csvQuoteChar(),
+                      inputs_->reportNaString());
+    LOG("Finished FRTB-SA calculation...");
 }
 
 void FrtbAnalyticImpl::setUpConfigurations() {
