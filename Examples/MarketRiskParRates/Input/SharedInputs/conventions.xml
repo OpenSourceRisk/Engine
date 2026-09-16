@@ -506,6 +506,7 @@
     <FixedConvention>F</FixedConvention>
     <FixedDayCounter>A360</FixedDayCounter>
     <Index>USD-SOFR</Index>
+    <FloatTenor>1Y</FloatTenor>
   </CrossCurrencyFixFloat>
   <FX>
     <Id>USD-TWD-FX</Id>
@@ -535,6 +536,7 @@
     <FixedConvention>F</FixedConvention>
     <FixedDayCounter>ACT/365</FixedDayCounter>
     <Index>USD-SOFR</Index>
+    <FloatTenor>1Y</FloatTenor>
     <!-- Added these next two to test resettable variant -->
     <IsResettable>true</IsResettable>
     <FloatIndexIsResettable>true</FloatIndexIsResettable>
