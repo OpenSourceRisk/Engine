@@ -3636,6 +3636,11 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const size_t index, const ext::shared_
     //       then floatCcy is unusable after that. We use if after that so take it by value.
     Currency floatCcy = floatIndex->currency();
 
+    if (!ccffsConvention->floatTenor() && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
+        WLOG("For curve spec " << curveSpec_[index]->name() << ", the cross currency fix float swaps have an "
+            "overnight index on the float leg but no float tenor is provided in the conventions.");
+    }
+
     // Discount curve on the floating leg.
     auto floatDisc = getDiscountCurve(index, ccffsSegment->foreignDiscountCurveID(), floatCcy);
 
@@ -4253,7 +4258,7 @@ ext::shared_ptr<CrossCcyFixFloatSwapHelper> createXccyFixFloatNonResettingHelper
         floatDisc, spread, convention->eom(), telescopicDates, pillarChoice(pc), customPillarDate,
         fxSpotSettleDays, fxSpotSettleCals, convention->includeSpread(), convention->lookback(),
         convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention());;
+        fxConvention->settlementConvention(), convention->floatTenor());
 }
 
 ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingHelper(
@@ -4283,7 +4288,7 @@ ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingH
         telescopicDates, pillarChoice(pc), customPillarDate, fxSpotSettleDays, fxSpotSettleCals,
         convention->includeSpread(), convention->lookback(), convention->fixingDays(),
         convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention());
+        fxConvention->settlementConvention(), convention->floatTenor());
 }
 
 ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const string& spotId, const Date& asof,

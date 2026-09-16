@@ -1158,7 +1158,8 @@ public:
                                    const std::string& strFloatIndexIsResettable = "",
                                    const string& strIncludeSpread = "", const string& strLookback = "",
                                    const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "");
+                                   const string& strIsAveraged = "", const string& strObservationShift = "",
+                                   string strFloatTenor = "");
     //@}
 
     //! \name Inspectors
@@ -1183,6 +1184,8 @@ public:
     QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
     QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
     //@}
 
     //! \name Serialisation interface
@@ -1229,6 +1232,10 @@ private:
     std::string strIsAveraged_;
     std::string strObservationShift_;
 
+    // Added later and mostly applicable to OIS. Optional to give the tenor on the floating leg.
+    // If not given, the tenor is taken from the index.
+    std::string strFloatTenor_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1236,6 +1243,8 @@ private:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor_;
 };
 
 //! Container for storing Credit Default Swap quote conventions
