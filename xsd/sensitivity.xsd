@@ -7,7 +7,7 @@
       <xs:element type="parExcludes" name="ParConversionExcludes" minOccurs="0"/>
       <xs:element type="xs:string" name="ParSensiRemoveFixing" minOccurs="0"/>
       <xs:element type="parConversionMatrixRegularisation" name="ParConversionMatrixRegularisation" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="ParConversion" minOccurs="0"/>
+      <xs:element type="bool" name="ParConversion" minOccurs="0"/>
       <xs:element type="discountcurves" name="DiscountCurves" minOccurs="0"/>
       <xs:element type="indexcurves" name="IndexCurves" minOccurs="0"/>
       <xs:element type="yieldcurves" name="YieldCurves" minOccurs="0"/>
@@ -43,7 +43,7 @@
   <xs:complexType name="parconversion">
     <xs:sequence>
       <xs:element type="xs:string" name="Instruments" maxOccurs="unbounded" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="SingleCurve" maxOccurs="unbounded" minOccurs="0"/>
+      <xs:element type="bool" name="SingleCurve" maxOccurs="unbounded" minOccurs="0"/>
       <xs:element type="xs:string" name="DiscountCurve" maxOccurs="1" minOccurs="0"/>
       <xs:element type="currencyCode" name="OtherCurrency" maxOccurs="1" minOccurs="0"/>
       <xs:element type="xs:string" name="RateComputationPeriod" maxOccurs="1" minOccurs="0"/>
@@ -488,7 +488,7 @@
       <xs:element type="xs:string" name="ShiftExpiries"/>
       <xs:element type="xs:string" name="ShiftStrikes" minOccurs="0"/>
       <xs:element type="indexNameType" name="Index" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="IsRelative" minOccurs="0"/>
+      <xs:element type="bool" name="IsRelative" minOccurs="0"/>
       <xs:element type="parconversion" name="ParConversion" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute type="xs:string" name="key"/>

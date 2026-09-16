@@ -886,7 +886,7 @@
           </xs:all>
         </xs:complexType>
       </xs:element>
-      <xs:element type="xs:boolean" name="DriftFreeState" minOccurs="0"/>
+      <xs:element type="bool" name="DriftFreeState" minOccurs="0"/>
     </xs:all>
     <xs:attribute type="xs:string" name="name" use="required"/>
   </xs:complexType>
@@ -976,8 +976,8 @@
               </xs:complexType>
             </xs:element>
             <xs:element type="xs:string" name="Tenors"/>
-            <xs:element type="xs:boolean" name="SimulateSurvivalProbabilities" minOccurs="0"/>
-            <xs:element type="xs:boolean" name="SimulateRecoveryRates" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateSurvivalProbabilities" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateRecoveryRates" minOccurs="0"/>
             <xs:element name="DayCounters" maxOccurs="1" minOccurs="0">
               <xs:complexType>
                 <xs:sequence>
@@ -1069,7 +1069,7 @@
                 </xs:simpleContent>
               </xs:complexType>
             </xs:element>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element name="StrikeSpreads" maxOccurs="unbounded" minOccurs="0">
               <xs:complexType>
                 <xs:simpleContent>
@@ -1122,7 +1122,7 @@
             </xs:element>
             <xs:element type="xs:string" name="Expiries"/>
             <xs:element type="xs:string" name="Terms"/>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element name="Cube" minOccurs="0">
               <xs:complexType>
                 <xs:all>
@@ -1281,7 +1281,7 @@
                 </xs:simpleContent>
               </xs:complexType>
             </xs:element>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element name="Surface" minOccurs="0">
               <xs:complexType>
                 <xs:choice>
@@ -1354,7 +1354,7 @@
                 </xs:simpleContent>
               </xs:complexType>
             </xs:element>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element name="Surface" minOccurs="0">
               <xs:complexType>
                 <xs:sequence>
@@ -1661,7 +1661,7 @@
         <xs:complexType>
           <xs:sequence>
             <xs:element type="bool" name="Simulate"  maxOccurs="1" minOccurs="0"/>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element type="timeDecayType" name="ReactionToTimeDecay"/>
             <xs:element name="Names">
               <xs:complexType>
@@ -1695,7 +1695,7 @@
         <xs:complexType>
           <xs:sequence>
             <xs:element type="bool" name="Simulate"  maxOccurs="1" minOccurs="0"/>
-            <xs:element type="xs:boolean" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
+            <xs:element type="bool" name="SimulateATMOnly" maxOccurs="1" minOccurs="0"/>
             <xs:element type="timeDecayType" name="ReactionToTimeDecay"/>
             <xs:element name="Names">
               <xs:complexType>
