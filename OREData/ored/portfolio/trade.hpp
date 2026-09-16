@@ -27,7 +27,6 @@
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/tradeactions.hpp>
-#include <ored/utilities/modelparsers.hpp>
 
 #include <ql/cashflow.hpp>
 #include <ql/instrument.hpp>
@@ -47,6 +46,8 @@ class ReferenceDataManager;
 class PremiumData;
 class Market;
 struct TradeCashflowReportData;
+struct CashflowWindow;
+enum class CashflowDataMode { Core, Report };
 
 
 //! Trade base class
@@ -226,7 +227,9 @@ public:
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
                                                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                            const std::string& configuration,
-                                                           const bool includePastCashflows) const;
+                                                           const bool includePastCashflows,
+                                                           const CashflowWindow* window = nullptr,
+                                                           const CashflowDataMode mode = CashflowDataMode::Report) const;
 
     /* set build status, this flag is maintained in buildTrade() and Trade::reset(), i.e. _not_ in Trade::build() */
     void setBuilt(const bool b = true) const { isBuilt_ = b; }

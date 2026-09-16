@@ -929,7 +929,7 @@ void BMABasisSwapConvention::fromXML(XMLNode* node) {
     strIndexSettlementDays_ = XMLUtils::getChildValue(node, "IndexSettlementDays", false);
     strIndexPaymentPeriod_ = XMLUtils::getChildValue(node, "IndexPaymentPeriod", false);
 
-    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockouDays", false);
+    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockoutDays", false);
 
     build();
 }
@@ -942,23 +942,23 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "BMAIndex", strBmaIndex_);
 
-    if (strBmaPaymentCalendar_.empty())
+    if (!strBmaPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentCalendar", strBmaPaymentCalendar_);
-    if (strBmaPaymentConvention_.empty())
+    if (!strBmaPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentConvention", strBmaPaymentConvention_);
-    if (strBmaPaymentLag_.empty())
+    if (!strBmaPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentLag", strBmaPaymentLag_);
-    if (strIndexPaymentCalendar_.empty())
+    if (!strIndexPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentCalendar", strIndexPaymentCalendar_);
-    if (strIndexPaymentConvention_.empty())
+    if (!strIndexPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentConvention", strIndexPaymentConvention_);
-    if (strIndexPaymentLag_.empty())
+    if (!strIndexPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentLag", strIndexPaymentLag_);
-    if (strIndexSettlementDays_.empty())
+    if (!strIndexSettlementDays_.empty())
         XMLUtils::addChild(doc, node, "IndexSettlementDays", strIndexSettlementDays_);
-    if (strIndexPaymentPeriod_.empty())
+    if (!strIndexPaymentPeriod_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentPeriod", strIndexPaymentPeriod_);
-    if (strOvernightLockoutDays_.empty())
+    if (!strOvernightLockoutDays_.empty())
         XMLUtils::addChild(doc, node, "OvernightLockoutDays", strOvernightLockoutDays_);
 
     return node;

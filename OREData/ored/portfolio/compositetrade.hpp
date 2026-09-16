@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ostream>
 
@@ -105,7 +104,9 @@ public:
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
                                                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                            const std::string& configuration,
-                                                           const bool includePastCashflows) const override;
+                                                           const bool includePastCashflows,
+                                                           const CashflowWindow* window = nullptr,
+                                                           const CashflowDataMode mode = CashflowDataMode::Report) const override;
     //@}
 
 private:

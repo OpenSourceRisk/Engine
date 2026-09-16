@@ -25,16 +25,40 @@
 #define quantext_volatility_from_variance_swap_engine_hpp
 
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
 
-class VolatilityFromVarianceSwapEngine : public GeneralisedReplicatingVarianceSwapEngine {
-
+template <typename VarianceEngine>
+class VolatilityFromVarianceSwapEngine : public VarianceEngine {
 public:
-    using GeneralisedReplicatingVarianceSwapEngine::GeneralisedReplicatingVarianceSwapEngine;
+    using VarianceEngine::VarianceEngine;
     void calculate() const override;
 };
+
+template <typename VarianceEngine> 
+void VolatilityFromVarianceSwapEngine<VarianceEngine>::calculate() const {
+
+    VarianceEngine::calculate();
+
+    const DiscountFactor df = this->discountingTS_->discount(this->arguments_.maturityDate);
+    const Real multiplier = this->arguments_.position == Position::Long ? 1.0 : -1.0;
+    const Real volatility =
+        std::sqrt(QuantLib::ext::any_cast<Real>(this->results_.additionalResults.at("totalVariance")));
+    const Real volatilityStrike = std::sqrt(this->arguments_.strike);
+
+    this->results_.value = multiplier * df * this->arguments_.notional * 100.0 * (volatility - volatilityStrike);
+    this->results_.additionalResults["VarianceNotional"] = this->arguments_.notional / (2.0 * 100.0 * volatilityStrike);
+    this->results_.additionalResults["VegaNotional"] = this->arguments_.notional;
+}
+
+//! Replication volatility swap engine
+using VolatilityFromVarianceSwapReplicationEngine = VolatilityFromVarianceSwapEngine<GeneralisedReplicatingVarianceSwapEngine>;
+
+//! Heston analytical volatility swap engine
+using VolatilityFromVarianceSwapAnalyticalHestonEngine =
+    VolatilityFromVarianceSwapEngine<AnalyticalHestonVarianceSwapEngine>;
 
 } // namespace QuantExt
 

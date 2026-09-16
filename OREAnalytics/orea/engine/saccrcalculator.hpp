@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <ored/utilities/modelparsers.hpp>
+#include <array>
 #include <map>
 #include <utility> // pair
 #include <vector>
@@ -147,6 +147,8 @@ private:
     // per netting set, asset class and hedging set
     map<HedgingSetKey, Real> addOnHedgingSet_;
     map<HedgingSetKey, Real> effectiveNotional_;
+    using IrBucketNotionals = std::array<Real, 3>;
+    map<HedgingSetKey, IrBucketNotionals> irBucketEffectiveNotional_;
     map<HedgingSubsetKey, Real> subsetEffectiveNotional_;
     map<string, bool> isIndex_;
 

@@ -1735,6 +1735,19 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
                         instrumentsPerSegment[i].erase(std::next(it, 1));
                         break;
+                    case YieldCurveSegment::DuplicatePillarPolicy::KeepDated: {
+                        auto next = std::next(it, 1);
+                        bool keepFirst = it->datedQuote && !next->datedQuote;
+                        const string retainedQuote = keepFirst ? it->mdQuoteLabel : next->mdQuoteLabel;
+                        const string discardedQuote = keepFirst ? next->mdQuoteLabel : it->mdQuoteLabel;
+                        DLOG("KeepDated retained quote '" << retainedQuote << "' and discarded quote '"
+                                                         << discardedQuote << "'");
+                        if (keepFirst)
+                            instrumentsPerSegment[i].erase(next);
+                        else
+                            it = instrumentsPerSegment[i].erase(it);
+                        break;
+                    }
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
                         ++it;
                         break;
@@ -2717,6 +2730,7 @@ void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_pt
                                  {}, {});
                          }},
                          std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
+                    instruments.back().datedQuote = true;
                 }
             }
         }
@@ -3576,6 +3590,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
             marketQuote->name(),
             marketQuote->quote()->value()
         };
+        data.datedQuote = isFxFwdDateBased(fxForwardQuote->term());
 
         data.cashflowGenerator = [fxSwapHelper, knownCurrency, knownDiscountCurve, fxSpotSourceCcy,
             fxSpotTargetCcy, nearLegOutright, asofDate = asofDate_]()
