@@ -131,7 +131,7 @@ string ShiftScenarioGenerator::ScenarioDescription::factors() const {
 
 ShiftScenarioGenerator::ShiftScenarioGenerator(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
                                                const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketData,
-					       const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket)
+                                               const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket)
   : baseScenario_(baseScenario), simMarketData_(simMarketData), simMarket_(simMarket), counter_(0) {
     QL_REQUIRE(baseScenario_ != NULL, "ShiftScenarioGenerator: baseScenario is null");
     QL_REQUIRE(simMarketData_ != NULL, "ShiftScenarioGenerator: simMarketData is null");
