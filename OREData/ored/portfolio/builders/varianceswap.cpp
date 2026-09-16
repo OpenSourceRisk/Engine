@@ -21,8 +21,9 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/parsers.hpp>
-#include <ored/model/hestonmodelcalibration.hpp>
+#include <ored/model/hestonmodelbuilder.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 #include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>  
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 
@@ -125,7 +126,7 @@ VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const 
             index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
             staticTodaysSpot, generateAdditionalResults());
     else
-        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapEngine>(
+        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapReplicationEngine>(
             index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
             staticTodaysSpot, generateAdditionalResults());
 }
@@ -138,8 +139,53 @@ QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(
     QuantLib::ext::shared_ptr<Index> index;
     buildUnderlyingIndexAndProcess(underlyingName, ccy, assetClassUnderlying, gbsp, index);
 
-    // TODO: implement HestonModelBuilder first
-    QL_FAIL("VarSwapHestonEngineBuilder::engineImpl: not implemented yet");
+    Handle<YieldTermStructure> discountCurve =
+        market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing));
+
+    // calibration configuration, default value copied from HestonModelBuilder
+    std::vector<Period> calibrationExpiries =
+        parseListOfValues<Period>(modelParameter("CalibrationExpiries", {}, false, "3M,6M,1Y,2Y,3Y,5Y"), &parsePeriod);
+    std::vector<Real> calibrationMoneyness =
+        parseListOfValues<Real>(modelParameter("CalibrationMoneyness", {}, false, "-2.0,-1.0,0.0,1.0,2.0"), &parseReal);
+    std::vector<Period> calibrationVarianceTerms = parseListOfValues<Period>(
+        modelParameter("CalibrationVarianceTerms", {}, false, "1M,3M,6M,1Y,2Y,3Y"), &parsePeriod);
+    std::vector<Real> initialValues =
+        parseListOfValues<Real>(modelParameter("InitialValues", {}, false, "0.04,1.0,0.5,-0.5,0.04"), &parseReal);
+    std::vector<bool> fixedValues =
+        parseListOfValues<bool>(modelParameter("FixedValues", {}, false, "false,false,false,false,false"), &parseBool);
+    std::string calibrationMethod = modelParameter("CalibrationMethod", {}, false, "ConstantBestFit");
+    std::vector<Real> maximumInitialValues =
+        parseListOfValues<Real>(modelParameter("MaximumInitialValues", {}, false, "0.1,20.0,3.0,0.9,0.1"), &parseReal);
+    Real relaxedFellerConstraint = parseReal(modelParameter("RelaxedFellerConstraint", {}, false, "1.0"));
+    Size maxCalibrationAttempts =
+        static_cast<Size>(parseInteger(modelParameter("MaxCalibrationAttempts", {}, false, "50")));
+    Real earlyExitThreshold = parseReal(modelParameter("EarlyExitThreshold", {}, false, "0.005"));
+    Real maxAcceptableError = parseReal(modelParameter("MaxAcceptableError", {}, false, "0.05"));
+    std::string referenceCalibrationGrid = modelParameter("ReferenceCalibrationGrid", {}, false, "");
+
+    auto hestonBuilder = QuantLib::ext::make_shared<HestonModelBuilder>(
+        underlyingName, gbsp->riskFreeRate(), gbsp, std::set<Date>(), std::set<Date>(), Size(1), calibrationExpiries,
+        calibrationMoneyness, calibrationVarianceTerms, initialValues, fixedValues, calibrationMethod,
+        maximumInitialValues, relaxedFellerConstraint, maxCalibrationAttempts, earlyExitThreshold, maxAcceptableError,
+        HestonProcess::QuadraticExponential, referenceCalibrationGrid);
+
+    engineFactory()->modelBuilders().insert(std::make_pair(underlyingName, hestonBuilder));
+
+    Handle<AssetModelWrapper> wrapper = hestonBuilder->model();
+    QL_REQUIRE(!wrapper.empty() && !wrapper->genericHestonModels().empty(),
+               "VarSwapHestonEngineBuilder: no calibrated Heston model produced for " << underlyingName);
+    Handle<QuantExt::GenericHestonModel> genericHestonModel(wrapper->genericHestonModels().front());
+
+    bool staticTodaysSpot = false;
+    if (auto it = globalParameters_.find("RunType"); it != globalParameters_.end() && it->second != "Exposure") {
+        staticTodaysSpot = parseBool(modelParameter("StaticTodaysSpot", {}, false, "false"));
+    }
+    if (momentType == MomentType::Variance)
+        return QuantLib::ext::make_shared<QuantExt::AnalyticalHestonVarianceSwapEngine>(
+            index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
+    else
+        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapAnalyticalHestonEngine>(
+            index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
 }
 
 } // namespace data

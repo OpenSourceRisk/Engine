@@ -478,7 +478,6 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
         pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
             ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, expiries);
     } else {
-        std::cout << "hestom mc analytical pricing" << std::endl;
         // anaytical pricing
         pricingEngine = ext::make_shared<AnalyticHestonEngine>(model, 64);
     }
