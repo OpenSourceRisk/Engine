@@ -889,6 +889,8 @@ The structure of this node is shown in Listing \ref{lst:xccy_fix_float_conventio
   <RateCutoff> </RateCutoff>
   <IsAveraged> </IsAveraged>
   <ObservationShift> </ObservationShift>
+  <!-- Important to provide this if the floating leg is an overnight index -->
+  <FloatTenor> </FloatTenor>
 </CrossCurrencyFixFloat>
 \end{minted}
 \caption{Cross currency fix float swap conventions}
@@ -916,6 +918,11 @@ The meanings of the various elements in this node are as follows:
     It is \lstinline!true! if it is the notional on the floating leg that resets, 
     and \lstinline!false! if it is the notional on the fixed leg that resets.
     If not provided, it defaults to \lstinline!true!.
+\item \lstinline!FloatTenor! [Optional]: The tenor of coupon periods on the floating leg.
+    If not provided, it defaults to the natural tenor of the index e.g.\ 3 months for \lstinline!EUR-EURIBOR-3M!.
+    It is important to provide this if the floating leg is an overnight index.
+    If you do not provide it and the index is an overnight index,
+    the floating leg is set up with coupon periods of 1 business day which is generally not what is intended.
 \end{itemize}
 
 The following fields are only relevant if the floating leg is an overnight indexed leg:
