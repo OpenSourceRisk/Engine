@@ -3916,6 +3916,12 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     string foreignDiscountID = swapSegment->foreignDiscountCurveID();
     Handle<YieldTermStructure> floatLegDisc;
 
+    auto floatTenor = swapConvention->floatTenor();
+    if (!floatTenor && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
+        WLOG("For curve spec " << curveSpec_[index]->name() << ", the cross currency fix float swaps have an "
+            "overnight index on the float leg but no float tenor is provided in the conventions.");
+    }
+
     QuantLib::ext::shared_ptr<YieldCurve> foreignDiscountCurve;
     if (!foreignDiscountID.empty()) {
         string floatLegDiscId = yieldCurveKey(floatLegCcy, foreignDiscountID, asofDate_);
@@ -3998,7 +4004,7 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     swapConvention->includeSpread(), swapConvention->lookback(),
                     swapConvention->fixingDays(), swapConvention->rateCutoff(), swapConvention->isAveraged(),
-                    swapConvention->observationShift(), fxConv->settlementConvention());
+                    swapConvention->observationShift(), fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Fix-Float Swap",
@@ -4031,7 +4037,7 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     swapConvention->includeSpread(), swapConvention->lookback(), swapConvention->fixingDays(),
                     swapConvention->rateCutoff(), swapConvention->isAveraged(), swapConvention->observationShift(),
-                    fxConv->settlementConvention());
+                    fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),

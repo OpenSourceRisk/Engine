@@ -44,7 +44,8 @@ CrossCcyFixFloatSwapHelper::CrossCcyFixFloatSwapHelper(
     QuantLib::ext::optional<Period> lookback, QuantLib::ext::optional<Size> fixingDays,
     QuantLib::ext::optional<Size> rateCutoff, QuantLib::ext::optional<bool> isAveraged,
     QuantLib::ext::optional<bool> observationShift,
-    QuantLib::ext::optional<FxSettlementConvention> settlementConvention)
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention,
+    const QuantLib::ext::optional<Period>& floatTenor)
     : RelativeDateRateHelper(rate), spotFx_(spotFx), settlementDays_(settlementDays), paymentCalendar_(paymentCalendar),
       paymentConvention_(paymentConvention), tenor_(tenor), fixedCurrency_(fixedCurrency),
       fixedFrequency_(fixedFrequency), fixedConvention_(fixedConvention), fixedDayCount_(fixedDayCount), index_(index),
@@ -53,7 +54,8 @@ CrossCcyFixFloatSwapHelper::CrossCcyFixFloatSwapHelper(
       spotFXSettleDaysVec_(spotFXSettleDaysVec), spotFXSettleCalendarVec_(spotFXSettleCalendarVec),
       includeSpread_(includeSpread), lookback_(lookback), fixingDays_(fixingDays), rateCutoff_(rateCutoff),
       isAveraged_(isAveraged), observationShift_(observationShift),
-      settlementConvention_(std::move(settlementConvention)) {
+      settlementConvention_(std::move(settlementConvention)),
+      floatTenor_(floatTenor.value_or(index_->tenor())) {
 
     QL_REQUIRE(!spotFx_.empty(), "Spot FX quote cannot be empty.");
     QL_REQUIRE(fixedCurrency_ != index_->currency(), "Fixed currency should not equal float leg currency.");
@@ -132,7 +134,7 @@ void CrossCcyFixFloatSwapHelper::initializeDates() {
                            DateGeneration::Backward, endOfMonth_);
 
     // Float schedule
-    Schedule floatSchedule(start, end, index_->tenor(), paymentCalendar_, paymentConvention_, paymentConvention_,
+    Schedule floatSchedule(start, end, floatTenor_, paymentCalendar_, paymentConvention_, paymentConvention_,
                            DateGeneration::Backward, endOfMonth_);
 
     // Create the swap
