@@ -330,10 +330,9 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, fxRates));
     }
 
-    if (start != Date() && fxIndex != nullptr) {
-        string oreIndexName = IndexNameTranslator::instance().oreName(fxIndex->name());
+    if (start != Date() && !fxIndex_.empty()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))
-            requiredFixings_.addFixingDate(d, oreIndexName, expiryDate);
+            requiredFixings_.addFixingDate(d, fxIndex_, expiryDate);
     }
 }
 
