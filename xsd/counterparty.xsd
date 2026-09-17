@@ -18,7 +18,7 @@
   <xs:complexType name="counterparty">
     <xs:all>
       <xs:element type="xs:string" name="CounterpartyId"/>
-      <xs:element type="xs:boolean" name="ClearingCounterparty" minOccurs="0"/>
+      <xs:element type="bool" name="ClearingCounterparty" minOccurs="0"/>
       <xs:element type="creditQualityType" name="CreditQuality" minOccurs="0"/>
       <xs:element type="xs:decimal" name="BaCvaRiskWeight" minOccurs="0"/>
       <xs:element type="xs:decimal" name="SaCcrRiskWeight" minOccurs="0"/>

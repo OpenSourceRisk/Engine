@@ -74,7 +74,8 @@ public:
                                        QuantLib::ext::optional<Size> rateCutoff = QuantLib::ext::nullopt,
                                        QuantLib::ext::optional<bool> isAveraged = QuantLib::ext::nullopt,
                                        QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt);
+                                       QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt,
+                                       const QuantLib::ext::optional<QuantLib::Period>& floatTenor = QuantLib::ext::nullopt);
     //! \name RateHelper interface
     //@{
     Real impliedQuote() const override;
@@ -121,6 +122,8 @@ protected:
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
     QuantLib::ext::optional<FxSettlementConvention> settlementConvention_;
+    QuantLib::Period floatTenor_;
+    QuantLib::Real previousFxSpot_ = QuantLib::Null<QuantLib::Real>();
 
     QuantLib::ext::shared_ptr<CrossCcyFixFloatMtMResetSwap> swap_;
 
