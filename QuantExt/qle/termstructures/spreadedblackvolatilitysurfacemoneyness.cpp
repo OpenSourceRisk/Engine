@@ -335,7 +335,7 @@ Real SpreadedBlackVolatilitySurfaceStdDevs::strikeFromMoneyness(Time t, Real mon
 
 Real SpreadedBlackVolatilitySurfaceMoneynessSpotAbsolute::moneynessFromStrike(Time t, Real strike,
                                                                               const bool stickyReference) const {
-    if (strike == Null<Real>() || close_enough(strike, 0.0)) {
+    if (strike == Null<Real>() || (close_enough(strike, 0.0) && volType() == VolatilityType::ShiftedLognormal)) {
         return 0.0;
     }
     return strike - spotFromReference(stickyReference);
@@ -349,9 +349,9 @@ Real SpreadedBlackVolatilitySurfaceMoneynessSpotAbsolute::strikeFromMoneyness(Ti
 
 Real SpreadedBlackVolatilitySurfaceMoneynessForwardAbsolute::moneynessFromStrike(Time t, Real strike,
                                                                                  const bool stickyReference) const {
-    if (strike == Null<Real>() || close_enough(strike, 0.0))
+    if (strike == Null<Real>() || (close_enough(strike, 0.0) && volType() == VolatilityType::ShiftedLognormal)) {
         return 0.0;
-    else {
+    } else {
         return strike - forwardFromReference(t, stickyReference);
     }
 }
