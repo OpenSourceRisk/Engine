@@ -85,5 +85,16 @@ protected:
                                                                 const MomentType& momentType) override;
 };
 
+class VarSwapScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    VarSwapScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade",
+                                  {"VarianceSwap", "VarianceCapFloor", "CappedFlooredVarianceSwap"}) {}
+
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
+};
+
 } // namespace data
 } // namespace ore
