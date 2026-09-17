@@ -437,11 +437,13 @@ YieldCurveSegment::DuplicatePillarPolicy parseDuplicatePillarPolicy(const std::s
         return YieldCurveSegment::DuplicatePillarPolicy::KeepFirst;
     else if (s == "KeepAll")
         return YieldCurveSegment::DuplicatePillarPolicy::KeepAll;
+    else if (s == "KeepDated")
+        return YieldCurveSegment::DuplicatePillarPolicy::KeepDated;
     else if (s == "ThrowError")
         return YieldCurveSegment::DuplicatePillarPolicy::ThrowError;
     else {
-        QL_FAIL("DuplicatePillarPolicy '" << s
-                                          << "' not recognized, expected KeepLast, KeepFirst, KeepAll, ThrowError");
+        QL_FAIL("DuplicatePillarPolicy '"
+                << s << "' not recognized, expected KeepLast, KeepFirst, KeepAll, KeepDated, ThrowError");
     }
 }
 
@@ -452,6 +454,8 @@ std::ostream& operator<<(std::ostream& os, const YieldCurveSegment::DuplicatePil
         return os << "KeepFirst";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepAll) {
         return os << "KeepAll";
+    } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepDated) {
+        return os << "KeepDated";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::ThrowError) {
         return os << "ThrowError";
     } else {
