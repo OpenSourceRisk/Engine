@@ -54,7 +54,6 @@ public:
     void calculate() const override;
 
 protected:
-    // Return vol not var
     Real calculateFutureVariance(const Date& maturity) const override;
     Real todaysSpot() const override;
 

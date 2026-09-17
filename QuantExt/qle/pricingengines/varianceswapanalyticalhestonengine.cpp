@@ -135,15 +135,15 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     // E[exp(-lambda * V_total)] = exp(-lambda * I_acc / tTotal) * A * exp(-q * v0 * B)
     // if the start date equal to the valuation date, the formula matches equation 14 (with additional /T term for annualisation) in the paper
     const Real p = 2.0 * kappa * theta / (sigma * sigma); // A(lambda) exponent
-    auto laplace = [&](Real lambda) -> Real {
+    auto logLaplace = [&](Real lambda) -> Real {
         const Real q = lambda / tTotal;
         const Real phi = std::sqrt(kappa * kappa + 2.0 * q * sigma * sigma);
         const Real e = std::exp(-phi * tFuture); // Prevent overflow
         const Real onem1 = -std::expm1(-phi * tFuture);
         const Real D = (kappa + phi) * onem1 + 2.0 * phi * e;
         const Real B = 2.0 * onem1 / D;
-        const Real A = std::pow(2.0 * phi * std::exp(0.5 * (kappa - phi) * tFuture) / D, p);
-        return std::exp(-lambda * accIntegratedVar / tTotal) * A * std::exp(-q * v0 * B);
+        const Real logA = p * std::log(2.0 * phi * std::exp(0.5 * (kappa - phi) * tFuture) / D);
+        return -lambda * accIntegratedVar / tTotal + logA - q * v0 * B;
     };
 
     const Real EIfuture = calculateFutureVariance(arguments_.maturityDate) * tFuture;
@@ -154,7 +154,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
         if (u < 1.0e-8)
             return EVtotal;
         const Real lambda = u * u;
-        return (1.0 - laplace(lambda)) / (u * u);
+        return -std::expm1(logLaplace(lambda)) / (u * u);
     };
 
     const Real Umax = 200.0;
@@ -171,7 +171,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
 
     if (generateAdditionalResults_) {
         results_.additionalResults["FairVolatility"] = fairVolatility;
-        results_.additionalResults["FairVariance"] = EVtotal; // E[V]
+        results_.additionalResults["FairVariance"] = EVtotal;
         results_.additionalResults["MaturityDiscountFactor"] = df;
         results_.additionalResults["VolatilityStrike"] = volatilityStrike;
         results_.additionalResults["VarianceNotional"] = arguments_.notional / (2.0 * 100.0 * volatilityStrike);
