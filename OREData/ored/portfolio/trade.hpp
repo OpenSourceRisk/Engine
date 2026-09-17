@@ -27,6 +27,7 @@
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/tradeactions.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <ql/cashflow.hpp>
 #include <ql/instrument.hpp>
