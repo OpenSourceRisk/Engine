@@ -3,7 +3,7 @@
   <Setup>
     <Parameter name="asofDate">2016-02-05</Parameter>
     <Parameter name="inputPath">Input</Parameter>
-    <Parameter name="outputPath">Output_new</Parameter>
+    <Parameter name="outputPath">Output</Parameter>
     <Parameter name="logFile">log.txt</Parameter>
     <Parameter name="marketDataFile">market_20160205_flat.txt</Parameter>
     <Parameter name="fixingDataFile">fixings_20160205.txt</Parameter>

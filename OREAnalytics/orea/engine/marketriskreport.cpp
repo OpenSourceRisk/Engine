@@ -28,7 +28,6 @@
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
 #include <ql/math/matrixutilities/symmetricschurdecomposition.hpp>
 
-#include <mutex>
 #include <regex>
 
 using namespace QuantLib;
