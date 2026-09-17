@@ -288,6 +288,7 @@
       <xs:element type="xs:integer" name="RateCutoff" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="ObservationShift" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:string" name="FloatTenor" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 

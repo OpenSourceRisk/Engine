@@ -21,22 +21,6 @@
     \ingroup engines
 */
 
-#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
-
 namespace QuantExt {
-
-void VolatilityFromVarianceSwapEngine::calculate() const {
-
-    GeneralisedReplicatingVarianceSwapEngine::calculate();
-
-    const DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
-    const Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
-    const Real volatility = sqrt(QuantLib::ext::any_cast<Real>(results_.additionalResults.at("totalVariance")));
-    const Real volatilityStrike = sqrt(arguments_.strike);
-
-    results_.value = multiplier * df * arguments_.notional * 100.0 * (volatility - volatilityStrike);
-    results_.additionalResults["VarianceNotional"] = arguments_.notional / (2.0 * 100.0 * volatilityStrike);
-    results_.additionalResults["VegaNotional"] = arguments_.notional;
-}
 
 } // namespace QuantExt

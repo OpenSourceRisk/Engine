@@ -62,4 +62,8 @@
     <Engine>BlackIborCouponPricer</Engine>
     <EngineParameters/>
   </Product>
+  <GlobalParameters>
+      <SettlementLag>10D</SettlementLag>
+      <SettlementCalendar>USD</SettlementCalendar>
+  </GlobalParameters>
 </PricingEngines>

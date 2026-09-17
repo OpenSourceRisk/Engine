@@ -39,14 +39,16 @@ CrossCcyFixFloatMtMResetSwapHelper::CrossCcyFixFloatMtMResetSwapHelper(
     QuantLib::ext::optional<bool> includeSpread, QuantLib::ext::optional<Period> lookback,
     QuantLib::ext::optional<Size> fixingDays, QuantLib::ext::optional<Size> rateCutoff,
     QuantLib::ext::optional<bool> isAveraged, QuantLib::ext::optional<bool> observationShift,
-    QuantLib::ext::optional<FxSettlementConvention> settlementConvention)
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention,
+    const QuantLib::ext::optional<Period>& floatTenor)
     : RelativeDateRateHelper(rate), spotFx_(spotFx), settlementDays_(settlementDays), paymentCalendar_(paymentCalendar),
       paymentConvention_(paymentConvention), tenor_(tenor), fixedCurrency_(fixedCurrency),
       fixedFrequency_(fixedFrequency), fixedConvention_(fixedConvention), fixedDayCount_(fixedDayCount), index_(index),
       floatDiscount_(floatDiscount), spread_(spread), endOfMonth_(endOfMonth), resetsOnFloatLeg_(resetsOnFloatLeg),
       telescopicValueDates_(telescopicValueDates), pillarChoice_(pillarChoice), includeSpread_(includeSpread),
       lookback_(lookback), fixingDays_(fixingDays), rateCutoff_(rateCutoff), isAveraged_(isAveraged),
-      observationShift_(observationShift), settlementConvention_(std::move(settlementConvention)) {
+      observationShift_(observationShift), settlementConvention_(std::move(settlementConvention)),
+      floatTenor_(floatTenor.value_or(index_->tenor())) {
 
     QL_REQUIRE(!spotFx_.empty(), "Spot FX quote cannot be empty.");
     QL_REQUIRE(fixedCurrency_ != index_->currency(), "Fixed currency should not equal float leg currency.");
@@ -88,10 +90,11 @@ void CrossCcyFixFloatMtMResetSwapHelper::initializeDates() {
                            DateGeneration::Backward, endOfMonth_);
 
     // Float schedule
-    Schedule floatSchedule(start, end, index_->tenor(), paymentCalendar_, paymentConvention_, paymentConvention_,
+    Schedule floatSchedule(start, end, floatTenor_, paymentCalendar_, paymentConvention_, paymentConvention_,
                            DateGeneration::Backward, endOfMonth_);
 
     Real nominal = 1.0;
+    previousFxSpot_ = spotFx_->value();
 
     // build an FX index for forward rate projection (TODO - review settlement and calendar)
     // If settlementConvention_ has been passed in, the FX index calendar etc. should be ok.
@@ -138,7 +141,7 @@ void CrossCcyFixFloatMtMResetSwapHelper::setTermStructure(YieldTermStructure* t)
 }
 void CrossCcyFixFloatMtMResetSwapHelper::update() {
     // Maybe FX spot quote or spread quote changed
-    if (!close(spotFx_->value(), swap_->nominal()) ||
+    if (!close(spotFx_->value(), previousFxSpot_) ||
         (!spread_.empty() && !close(spread_->value(), swap_->floatSpread()))) {
         initializeDates();
     }

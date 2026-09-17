@@ -1397,14 +1397,15 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
     const string& fixedConvention, const string& fixedDayCounter, const string& index, const string& eom,
     const std::string& strIsResettable, const std::string& strFloatIndexIsResettable, const string& strIncludeSpread,
     const string& strLookback, const string& strFixingDays, const string& strRateCutoff,
-    const string& strIsAveraged, const string& strObservationShift)
+    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor)
     : Convention(id, Type::CrossCcyFixFloat), strSettlementDays_(settlementDays),
       strSettlementCalendar_(settlementCalendar), strSettlementConvention_(settlementConvention),
       strFixedCurrency_(fixedCurrency), strFixedFrequency_(fixedFrequency), strFixedConvention_(fixedConvention),
       strFixedDayCounter_(fixedDayCounter), strIndex_(index), strEom_(eom), strIsResettable_(strIsResettable),
       strFloatIndexIsResettable_(strFloatIndexIsResettable), strIncludeSpread_(strIncludeSpread),
       strLookback_(strLookback), strFixingDays_(strFixingDays), strRateCutoff_(strRateCutoff),
-      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift) {
+      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift),
+      strFloatTenor_(std::move(strFloatTenor)) {
 
     build();
 }
@@ -1433,6 +1434,8 @@ void CrossCcyFixFloatSwapConvention::build() {
         isAveraged_ = parseBool(strIsAveraged_);
     if (!strObservationShift_.empty())
         observationShift_ = parseBool(strObservationShift_);
+    if (!strFloatTenor_.empty())
+        floatTenor_ = parsePeriod(strFloatTenor_);
 }
 
 void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
@@ -1462,6 +1465,8 @@ void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
     strRateCutoff_ = XMLUtils::getChildValue(node, "RateCutoff", false);
     strIsAveraged_ = XMLUtils::getChildValue(node, "IsAveraged", false);
     strObservationShift_ = XMLUtils::getChildValue(node, "ObservationShift", false);
+
+    strFloatTenor_ = XMLUtils::getChildValue(node, "FloatTenor", false);
 
     build();
 }
@@ -1497,6 +1502,9 @@ XMLNode* CrossCcyFixFloatSwapConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "IsAveraged", strIsAveraged_);
     if (!strObservationShift_.empty())
         XMLUtils::addChild(doc, node, "ObservationShift", strObservationShift_);
+
+    if (!strFloatTenor_.empty())
+        XMLUtils::addChild(doc, node, "FloatTenor", strFloatTenor_);
 
     return node;
 }

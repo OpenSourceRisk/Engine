@@ -4,6 +4,7 @@
 */
 
 #include <algorithm>
+#include <mutex>
 #include <regex>
 #include <boost/algorithm/string/case_conv.hpp>
 #include <boost/assign.hpp>
