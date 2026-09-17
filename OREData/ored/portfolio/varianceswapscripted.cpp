@@ -32,8 +32,8 @@ namespace ore {
 namespace data {
 
 static const string variance_swap_script =
-    "NUMBER realisedVariance, adjStrike, adjNotional, payoff\n"
-    "NUMBER price_i, price_i_1\n"
+    "NUMBER i, realisedVariance, adjStrike, adjNotional, payoff;\n"
+    "NUMBER price_i, price_i_1;\n"
     "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
     "    price_i = Underlying(ObservationSchedule[i]);\n"
     "    price_i_1 = Underlying(ObservationSchedule[i-1]);\n"
@@ -87,7 +87,7 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     script_ = {{
         "",
         ScriptedTradeScriptData(variance_swap_script, "Swap", {},
-            {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})
+            {{"currentNotional", "adjNotional"}, {"notionalCurrency", "PayCcy"}}, {})
     }};
 
     ScriptedTrade::build(engineFactory);
