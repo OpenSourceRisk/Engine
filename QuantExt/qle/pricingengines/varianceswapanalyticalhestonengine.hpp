@@ -43,4 +43,22 @@ protected:
     Handle<GenericHestonModel> model_;
 };
 
+class SemiAnalyticalHestonVolatilitySwapEngine : public VarianceSwapBaseEngine {
+public:
+    SemiAnalyticalHestonVolatilitySwapEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
+                                             const Handle<GenericHestonModel>& model,
+                                             const Handle<YieldTermStructure>& discountingTS,
+                                             const bool staticTodaysSpot = true,
+                                             const bool generateAdditionalResults = true);
+
+    void calculate() const override;
+
+protected:
+    // Return vol not var
+    Real calculateFutureVariance(const Date& maturity) const override;
+    Real todaysSpot() const override;
+
+    Handle<GenericHestonModel> model_;
+};
+
 } // namespace QuantExt

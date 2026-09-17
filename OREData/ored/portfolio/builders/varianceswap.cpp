@@ -184,7 +184,7 @@ QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(
         return QuantLib::ext::make_shared<QuantExt::AnalyticalHestonVarianceSwapEngine>(
             index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
     else
-        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapAnalyticalHestonEngine>(
+        return QuantLib::ext::make_shared<QuantExt::SemiAnalyticalHestonVolatilitySwapEngine>(
             index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
 }
 

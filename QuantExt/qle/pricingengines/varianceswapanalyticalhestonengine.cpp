@@ -23,7 +23,12 @@
 
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 
+#include <ql/math/integrals/gausslobattointegral.hpp>
+#include <ql/mathconstants.hpp>
+#include <ql/time/calendars/jointcalendar.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
+
+#include <cmath>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -73,6 +78,120 @@ Real AnalyticalHestonVarianceSwapEngine::calculateFutureVariance(const Date& mat
 
     return annualisedVariance;
 
+}
+
+SemiAnalyticalHestonVolatilitySwapEngine::SemiAnalyticalHestonVolatilitySwapEngine(
+    const QuantLib::ext::shared_ptr<Index>& index, const Handle<GenericHestonModel>& model,
+    const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot, const bool generateAdditionalResults)
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults), model_(model) {
+
+    QL_REQUIRE(!model_.empty(), "SemiAnalyticalHestonVolatilitySwapEngine: Heston process not present.");
+
+    registerWith(model_);
+}
+
+Real SemiAnalyticalHestonVolatilitySwapEngine::todaysSpot() const { return model_->s0(); }
+
+void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
+
+    QL_REQUIRE(!discountingTS_.empty(), "Empty discounting term structure handle");
+
+    results_.value = 0.0;
+
+    Date today = Settings::instance().evaluationDate();
+    if (today >= arguments_.maturityDate)
+        return;
+
+    Calendar jointCal = JointCalendar(arguments_.calendar, index_->fixingCalendar());
+    DayCounter dc = ActualActual(ActualActual::ISDA);
+
+    // constant Heston parameters
+    const Real v0 = model_->v0(); // sigma_0^2
+    const Real kappa = model_->kappa(0.0);
+    const Real theta = model_->theta(0.0); // theta^2
+    const Real sigma = model_->sigma(0.0);
+    QL_REQUIRE(sigma > 1.0e-12, "SemiAnalyticalHestonVolatilitySwapEngine: sigma must be positive.");
+
+    const Real tFuture = dc.yearFraction(today, arguments_.maturityDate);
+
+    // accrued variance
+    Real accIntegratedVar = 0.0;
+    Real tTotal = dc.yearFraction(arguments_.startDate, arguments_.maturityDate);
+
+    if (arguments_.startDate > today) {
+        // TODO:: Implement forward starting volatility swap later
+        QL_FAIL("SemiAnalyticalHestonVolatilitySwapEngine: forward-starting volatility swaps are not supported.");
+    } else if (arguments_.startDate < today) {
+        const Real accVar = calculateAccruedVariance(jointCal);
+        const Real tAcc = dc.yearFraction(arguments_.startDate, today);
+        accIntegratedVar = accVar * tAcc;
+        if (generateAdditionalResults_)
+            results_.additionalResults["accruedVariance"] = accVar;
+    }
+
+    // Laplace transform of the total annualized realised variance V_total = (I_acc + I_fut)/tTotal
+    // (Brockhaus & Long, "Volatility swaps made simple"). lambda is conjugate to V_total, and we set
+    // q = lambda / tTotal.
+    // E[exp(-lambda * V_total)] = exp(-lambda * I_acc / tTotal) * A * exp(-q * v0 * B)
+    // if the start date equal to the valuation date, the formula matches equation 14 (with additional /T term for annualisation) in the paper
+    const Real p = 2.0 * kappa * theta / (sigma * sigma); // A(lambda) exponent
+    auto laplace = [&](Real lambda) -> Real {
+        const Real q = lambda / tTotal;
+        const Real phi = std::sqrt(kappa * kappa + 2.0 * q * sigma * sigma);
+        const Real e = std::exp(-phi * tFuture); // Prevent overflow
+        const Real onem1 = -std::expm1(-phi * tFuture);
+        const Real D = (kappa + phi) * onem1 + 2.0 * phi * e;
+        const Real B = 2.0 * onem1 / D;
+        const Real A = std::pow(2.0 * phi * std::exp(0.5 * (kappa - phi) * tFuture) / D, p);
+        return std::exp(-lambda * accIntegratedVar / tTotal) * A * std::exp(-q * v0 * B);
+    };
+
+    const Real EIfuture = calculateFutureVariance(arguments_.maturityDate) * tFuture;
+    const Real EVtotal = (accIntegratedVar + EIfuture) / tTotal;
+
+    // Substitute lambda = u^2 to prevent goes to infinity when lambda -> 0
+    auto g = [&](Real u) -> Real {
+        if (u < 1.0e-8)
+            return EVtotal;
+        const Real lambda = u * u;
+        return (1.0 - laplace(lambda)) / (u * u);
+    };
+
+    const Real Umax = 200.0;
+    GaussLobattoIntegral integrator(100000, 1.0e-8);
+    const Real integral = integrator(g, 1.0e-12, Umax) + 1.0 / Umax;
+    const Real fairVolatility = integral / std::sqrt(M_PI);
+
+    const DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
+    const Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
+    const Real volatilityStrike = std::sqrt(arguments_.strike);
+
+    results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volatilityStrike);
+    results_.variance = fairVolatility * fairVolatility;
+
+    if (generateAdditionalResults_) {
+        results_.additionalResults["FairVolatility"] = fairVolatility;
+        results_.additionalResults["FairVariance"] = EVtotal; // E[V]
+        results_.additionalResults["MaturityDiscountFactor"] = df;
+        results_.additionalResults["VolatilityStrike"] = volatilityStrike;
+        results_.additionalResults["VarianceNotional"] = arguments_.notional / (2.0 * 100.0 * volatilityStrike);
+        results_.additionalResults["VegaNotional"] = arguments_.notional;
+        results_.additionalResults["HestonV0"] = v0;
+        results_.additionalResults["HestonTheta"] = theta;
+        results_.additionalResults["HestonKappa"] = kappa;
+        results_.additionalResults["HestonSigma"] = sigma;
+    }
+}
+
+Real SemiAnalyticalHestonVolatilitySwapEngine::calculateFutureVariance(const Date& maturity) const {
+    Date today = Settings::instance().evaluationDate();
+    Real T = ActualActual(ActualActual::ISDA).yearFraction(today, maturity);
+    Real v0 = model_->v0();
+    Real theta = model_->theta(0.0);
+    Real kappa = model_->kappa(0.0);
+    if (kappa < 1.0e-10)
+        return v0;
+    return theta + (v0 - theta) * (1.0 - std::exp(-kappa * T)) / (kappa * T);
 }
 
 } // namespace QuantExt
