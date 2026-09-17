@@ -172,6 +172,8 @@ Real SpreadedBlackVolatilitySurfaceMoneyness::blackVolImpl(Time t, Real strike) 
     QL_REQUIRE(std::isfinite(m2),
                "SpreadedBlackVolatilitySurfaceMoneyness: got invalid moneyness (sticky reference) at t = "
                    << t << ", strike = " << strike << ": " << m2);
+    std::cout << "t = " << t << ", strike = " << strike << ", m = " << m << ", effectiveStrike = " << effStrike
+              << ", m2 = " << m2 << " vol(effectiveStrike) = " << referenceVol_->blackVol(t, effStrike) << std::endl;
 
     if (originalRefDate_ == actualRefDate_)
         return std::max(0.0, referenceVol_->blackVol(t, effStrike)) + volSpreadSurface_(t, m2);

@@ -4864,20 +4864,16 @@ ext::shared_ptr<BlackVolTermStructure> ScenarioSimMarket::createCommodityVolMone
         initPriceYtsh->enableExtrapolation();
         // A new spot quote i.e. does not update as SSM's spot quote updates.
         Handle<Quote> newSpot(ext::make_shared<SimpleQuote>(spot->value()));
-        switch (ctx.initCommVolh->volType()) {
-        case VolatilityType::ShiftedLognormal:
-            return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(
-                ctx.initCommVolh, spot, ctx.expiryTimes, ctx.moneynessLevels, quotes, newSpot, initPriceYtsh, initYts,
-                ssmPriceYtsh, ssmDiscCopyh, stickyStrike);
-        case VolatilityType::Normal:
+        if (parameters_->commodityVolUseAbsoluteMoneyness(name) &&
+            ctx.initCommVolh->volType() == VolatilityType::Normal) {
+            // Absolute moneyness surface driven directly by the price curves, bypassing the price term structure adapter.
             return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForwardAbsolute>(
                 ctx.initCommVolh, ctx.expiryTimes, ctx.moneynessLevels, quotes,
-                QuantLib::Handle<QuantExt::PriceTermStructure>(ctx.initPts),
-                QuantLib::Handle<QuantExt::PriceTermStructure>(ctx.ssmPts), stickyStrike);
-        default:
-            QL_FAIL("Unsupported volatility type: " << ctx.initCommVolh->volType());
+                Handle<PriceTermStructure>(ctx.initPts), Handle<PriceTermStructure>(ctx.ssmPts), stickyStrike);
         }
-
+        return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(
+            ctx.initCommVolh, spot, ctx.expiryTimes, ctx.moneynessLevels, quotes, newSpot, initPriceYtsh, initYts,
+            ssmPriceYtsh, ssmDiscCopyh, stickyStrike);
     } else {
         return ext::make_shared<BlackVarianceSurfaceMoneynessForward>(ctx.initCommVolh->calendar(), spot,
             ctx.expiryTimes, ctx.moneynessLevels, quotes, ctx.dc, ssmPriceYtsh, ssmDiscCopyh, stickyStrike,
