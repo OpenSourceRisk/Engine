@@ -38,7 +38,7 @@
     <xs:element type="xs:string" name="ShiftExpiries"/>
     <xs:element type="xs:string" name="ShiftStrikes" minOccurs="0"/>
     <xs:element type="indexNameType" name="Index" minOccurs="0"/>
-    <xs:element type="xs:boolean" name="IsRelative" minOccurs="0"/>
+    <xs:element type="bool" name="IsRelative" minOccurs="0"/>
   </xs:sequence>
   <xs:attribute type="xs:string" name="key"/>
   <xs:attribute type="currencyCode" name="ccy"/> <!-- deprecated -->
@@ -115,7 +115,7 @@
   <xs:complexType name="stressdiscountcurve">
 	  <xs:sequence>
 		  <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-		  <xs:element type="xs:boolean" name="ShiftingZeros" minOccurs="0"/>
+		  <xs:element type="bool" name="ShiftingZeros" minOccurs="0"/>
 		  <xs:choice>
 			  <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
 			  <xs:element type="xs:string" name="Shifts"/>
@@ -136,7 +136,7 @@
   <xs:complexType name="stressindexcurve">
 	  <xs:sequence>
 		  <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-		  <xs:element type="xs:boolean" name="ShiftingZeros" minOccurs="0"/>
+		  <xs:element type="bool" name="ShiftingZeros" minOccurs="0"/>
 		  <xs:choice>
 			  <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
 			  <xs:element type="xs:string" name="Shifts"/>
@@ -159,7 +159,7 @@
 		<xs:sequence>
 			<xs:element type="xs:string" name="CurveType" minOccurs="0"/>
 			<xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-			<xs:element type="xs:boolean" name="ShiftingZeros" minOccurs="0"/>
+			<xs:element type="bool" name="ShiftingZeros" minOccurs="0"/>
 			<xs:choice>
 				<xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
 				<xs:element type="xs:string" name="Shifts"/>
@@ -180,7 +180,7 @@
 	<xs:complexType name="stresssurvivalprobability">
 		<xs:sequence>
 			<xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-			<xs:element type="xs:boolean" name="ShiftingZeros" minOccurs="0"/>
+			<xs:element type="bool" name="ShiftingZeros" minOccurs="0"/>
 			<xs:choice>
 				<xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
 				<xs:element type="xs:string" name="Shifts"/>

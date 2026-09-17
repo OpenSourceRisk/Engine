@@ -316,12 +316,19 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
     LOG("  Pricing         : " << static_cast<double>(timings.pricingTime) * 1E-3 << " mus");
     LOG("  Fixing          : " << static_cast<double>(timings.fixingTime) * 1E-3 << " mus");
     LOG("  Calibration     : " << static_cast<double>(timings.calibrationTime) * 1E-3 << " mus");
-    LOG("  Residual        : " << static_cast<double>(timings.loopTime - timings.updateDateTime -
-                                                      timings.updateScenarioTime - timings.refreshTime -
-                                                      timings.asdTime - timings.pricingTime - timings.fixingTime -
-                                                      timings.calibrationTime) *
-                                      1E-3
-                               << " mus");
+
+    // Convert to double before subtracting so that a negative residual, which
+    // would indicate inconsistent timing accounting, does not underflow.
+    double residual =
+        static_cast<double>(timings.loopTime) -
+        static_cast<double>(timings.updateDateTime) -
+        static_cast<double>(timings.updateScenarioTime) -
+        static_cast<double>(timings.refreshTime) -
+        static_cast<double>(timings.asdTime) -
+        static_cast<double>(timings.pricingTime) -
+        static_cast<double>(timings.fixingTime) -
+        static_cast<double>(timings.calibrationTime);
+    LOG("  Residual        : " << residual * 1E-3 << " mus");
 
     // for trades with errors set output cube values to zero depending on chosen error policy
     i = 0;
