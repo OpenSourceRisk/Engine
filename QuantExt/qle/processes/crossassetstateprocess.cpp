@@ -31,6 +31,7 @@
 #include <boost/make_shared.hpp>
 
 #include <iostream>
+#include <numeric>
 
 namespace QuantExt {
 
@@ -674,7 +675,10 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         const Array dz = sqrtCorrelation_ * dw;
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
-        res = apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
+        res = expectation(t0, x0, dt);
+        const Real sqrtDt = std::sqrt(dt);
+        for (Size i = 0; i < res.size(); ++i)
+            res[i] += std::inner_product(dz.begin(), dz.end(), df.row_begin(i), Real(0.0)) * sqrtDt;
 
         // CR CIRPP components
         if (cirppCount_ > 0) {
