@@ -88,9 +88,10 @@ protected:
 class VarSwapScriptedEngineBuilder : public DelegatingEngineBuilder {
 public:
     VarSwapScriptedEngineBuilder()
-        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade",
-                                  {"EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap",
-                                    "VarianceCapFloor", "CappedFlooredVarianceSwap"}) {}
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {
+            "EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap",
+            "EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor",
+            "EquityCappedFlooredVarianceSwap", "FxCappedFlooredVarianceSwap", "CommodityCappedFlooredVarianceSwap"}) {}
 
     QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
 

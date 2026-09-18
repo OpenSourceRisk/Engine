@@ -32,22 +32,20 @@ namespace ore {
 namespace data {
 
 static const string variance_swap_script =
-    "NUMBER i, realisedVariance, adjStrike, adjNotional, payoff;\n"
+    "NUMBER i, realisedVariance, adjStrike, payoff;\n"
     "NUMBER price_i, price_i_1;\n"
     "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
     "    price_i = Underlying(ObservationSchedule[i]);\n"
     "    price_i_1 = Underlying(ObservationSchedule[i-1]);\n"
     "    realisedVariance = realisedVariance + pow(ln(price_i/price_i_1), 2);\n"
     "END;\n"
-    "realisedVariance = (252 / (SIZE(ObservationSchedule) - 1 - 1)) * realisedVariance;\n"
+    "realisedVariance = (252 / (SIZE(ObservationSchedule) - 1)) * realisedVariance;\n"
     "IF VariancePayoff == 1 THEN\n"
     "    adjStrike = pow(Strike, 2);\n"
-    "    adjNotional = 100 * Notional / (2 * Strike);\n"
     "ELSE\n"
     "    realisedVariance = sqrt(realisedVariance);\n"
-    "    adjNotional = 100 * Notional;\n"
     "END;\n"
-    "payoff = adjNotional * (realisedVariance - adjStrike);\n"
+    "payoff = Notional * (realisedVariance - adjStrike);\n"
     "payoff = PAY(payoff, SettlementDate, SettlementDate, PayCcy);\n"
     "Swap =  LongShort * payoff;\n";
 
@@ -87,7 +85,7 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     script_ = {{
         "",
         ScriptedTradeScriptData(variance_swap_script, "Swap", {},
-            {{"currentNotional", "adjNotional"}, {"notionalCurrency", "PayCcy"}}, {})
+            {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCcy"}}, {})
     }};
 
     ScriptedTrade::build(engineFactory);
