@@ -644,17 +644,17 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
         fairVol = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVolatility"));
         fairVar = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVariance"));
 
-        // Closed-form reference: E[ int_{Ts}^{Te} v_u du ] (ACT/ACT model time) / tTotal (business-day/252).
+        // Closed-form reference: E[ int_{Ts}^{Te} v_u du ] / tTotal, all in ACT/ACT (ISDA) model time.
+        // The engine annualises the forward window on the ACT/ACT clock (tTotal == tFwd).
         const Real Ts = modelDc.yearFraction(today, startDate);
         const Real Te = modelDc.yearFraction(today, exDate);
         const Real tFwd = modelDc.yearFraction(startDate, exDate);
-        const Real tTotalBd = static_cast<Real>(cal.businessDaysBetween(startDate, exDate, true, true)) / 252.0;
         Real EIfwd;
         if (kappa < 1.0e-10)
             EIfwd = v0 * tFwd;
         else
             EIfwd = theta * tFwd + (v0 - theta) * (std::exp(-kappa * Ts) - std::exp(-kappa * Te)) / kappa;
-        refVar = EIfwd / tTotalBd;
+        refVar = EIfwd / tFwd;
     };
 
     // a grid of parameter sets (Feller-satisfying and Feller-violating)

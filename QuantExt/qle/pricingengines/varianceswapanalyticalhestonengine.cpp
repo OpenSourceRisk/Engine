@@ -118,24 +118,23 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     Real tStart = 0.0;   // today -> start of the accrual window
     Real tFwd = tFuture; // length of the future measurement window
     Real accIntegratedVar = 0.0;
-    //Real tTotal = dc.yearFraction(arguments_.startDate, arguments_.maturityDate);
-    Real tTotal = 0.0;
+    Real tTotal = dc.yearFraction(arguments_.startDate, arguments_.maturityDate);
 
     if (arguments_.startDate > today) {
         tStart = dc.yearFraction(today, arguments_.startDate);
         tFwd = dc.yearFraction(arguments_.startDate, arguments_.maturityDate);
-        tTotal =
+        /*tTotal =
             static_cast<Real>(jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true)) /
-            252.0;
+            252.0;*/
     } else if (arguments_.startDate < today) {
-        tTotal =
+        /*tTotal =
             static_cast<Real>(jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true)) /
             252.0;
         Real accTime =
-            static_cast<Real>(jointCal.businessDaysBetween(arguments_.startDate, today, true, true)) / 252.0;
+            static_cast<Real>(jointCal.businessDaysBetween(arguments_.startDate, today, true, true)) / 252.0;*/
         Real accVar = calculateAccruedVariance(jointCal);
-        // const Real tAcc = dc.yearFraction(arguments_.startDate, today);
-        accIntegratedVar = accVar * accTime;
+        Real tAcc = dc.yearFraction(arguments_.startDate, today);
+        accIntegratedVar = accVar * tAcc;
         if (generateAdditionalResults_)
             results_.additionalResults["accruedVariance"] = accVar;
     } else {
@@ -155,12 +154,15 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     auto logLaplace = [&](Real lambda) -> Real {
         const Real q = lambda / tTotal;
         const Real phi = std::sqrt(kappa * kappa + 2.0 * q * sigma * sigma);
+        // Stable calculation of phi - kappa
+        const Real phiMinusKappa = 2.0 * q * sigma * sigma / (phi + kappa);
         const Real e = std::exp(-phi * tFwd); // Prevent overflow
         const Real onem1 = -std::expm1(-phi * tFwd);
         const Real D = (kappa + phi) * onem1 + 2.0 * phi * e;
         const Real B = 2.0 * onem1 / D;
-        const Real logA = p * (std::log(2.0 * phi) - std::log(D) + 0.5 * (kappa - phi) * tFwd);
-
+        // Use log1p to avoid cancellation when q -> 0.
+        const Real x = -phiMinusKappa * onem1 / (2.0 * phi);
+        const Real logA = p * (-std::log1p(x) - 0.5 * phiMinusKappa * tFwd);
         Real logLevel;
         if (tStart < 1.0e-12) {
             logLevel = -q * v0 * B;
@@ -191,7 +193,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
 
     // Substitute lambda = u^2 to prevent goes to infinity when lambda -> 0
     auto g = [&](Real u) -> Real {
-        if (u < 1.0e-8)
+        if (u < 1.0e-6)
             return EVtotal;
         const Real lambda = u * u;
         return -std::expm1(logLaplace(lambda)) / (u * u);
