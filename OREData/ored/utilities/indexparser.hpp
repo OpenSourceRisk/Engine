@@ -27,6 +27,7 @@
 #include <ql/time/calendar.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 #include <qle/termstructures/intradaypowerloadtermstructure.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 
 #include <string>
 #include <utility>
@@ -48,7 +49,6 @@ class BondFuturesIndex;
 class ConstantMaturityBondIndex;
 class CommodityIndex;
 class IntradayPowerIndex;
-class IntradayPowerPriceTermStructure;
 class PriceTermStructure;
 } // namespace QuantExt
 
