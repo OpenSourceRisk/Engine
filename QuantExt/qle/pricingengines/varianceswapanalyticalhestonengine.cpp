@@ -114,7 +114,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
 
     const Real tFuture = dc.yearFraction(today, arguments_.maturityDate);
 
-    // t, use the base engine patter, i.e. business
+    // t, use ACT/ACT
     Real tStart = 0.0;   // today -> start of the accrual window
     Real tFwd = tFuture; // length of the future measurement window
     Real accIntegratedVar = 0.0;
@@ -200,7 +200,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     };
 
     const Real Umax = 200.0;
-    GaussLobattoIntegral integrator(100000, 1.0e-8);
+    GaussLobattoIntegral integrator(10000, 1.0e-8);
     const Real integral = integrator(g, 1.0e-12, Umax) + 1.0 / Umax;
     const Real fairVolatility = integral / std::sqrt(M_PI);
 
