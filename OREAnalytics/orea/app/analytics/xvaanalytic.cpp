@@ -247,7 +247,7 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
         if (dimDistributionCoveredStdDevs == "inf")
             dimDistributionCoveredStdDevs_ = Null<Real>();
         else
-            dimDistributionCoveredStdDevs = parseReal(dimDistributionCoveredStdDevs);
+            dimDistributionCoveredStdDevs_ = parseReal(dimDistributionCoveredStdDevs);
     }
 
     inputs->loadParameter<Size>(dimDistributionGridSize_, "xva", "dimDistributionGridSize", false, parseInteger);
