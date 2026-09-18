@@ -495,8 +495,8 @@ BOOST_AUTO_TEST_CASE(testHestonSurfaceReplicationConsistency) {
 
 BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
 
-    BOOST_TEST_MESSAGE("Testing SemiAnalyticalHestonVolatilitySwapEngine: sigma->0 limit, Jensen bound, "
-                       "and naive-variance consistency with the analytical variance engine...");
+    BOOST_TEST_MESSAGE("Testing SemiAnalyticalHestonVolatilitySwapEngine: sigma->0 limit, Jensen inequiality, "
+                       "and variance consistency with the analytical variance engine...");
 
     SavedSettings backup;
     Date today(3, Oct, 2019);
@@ -588,6 +588,108 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
         BOOST_TEST_MESSAGE("  sigma->0: T=" << m << "m: fairVol=" << fairVol << " sqrt(naiveVol)=" << naiveVol);
         Real tol = 5.0e-6;
         BOOST_CHECK_SMALL(fairVol - naiveVol, tol);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
+
+    BOOST_TEST_MESSAGE("Testing SemiAnalyticalHestonVolatilitySwapEngineForwardStarting: Jensen inequality, "
+                       "and variance consistency with the analytical variance engine...");
+
+    SavedSettings backup;
+    Date today(3, Oct, 2019);
+    Settings::instance().evaluationDate() = today;
+    Calendar cal = TARGET();
+    DayCounter dc = Actual365Fixed();
+
+    // market data
+    Real spot = 100.0;
+    Rate r = 0.02;
+    Rate q = 0.01;
+    Handle<Quote> equityPrice(QuantLib::ext::make_shared<SimpleQuote>(spot));
+    Handle<YieldTermStructure> riskFreeTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), r, dc));
+    Handle<YieldTermStructure> dividendTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), q, dc));
+
+    std::string equityName = "STE";
+    QuantLib::ext::shared_ptr<Index> eqIndex =
+        QuantLib::ext::make_shared<EquityIndex2>(equityName, cal, EURCurrency(), equityPrice, riskFreeTS, dividendTS);
+
+    Real volatilityStrike = 0.2;
+    Real varianceStrike = volatilityStrike * volatilityStrike;
+    Real vegaNotional = 50000.0;
+    Real varianceNotional = vegaNotional / (2.0 * 100.0 * volatilityStrike);
+
+    // Model day counter used by the engine for the CIR/Heston E[v] (ACT/ACT ISDA).
+    DayCounter modelDc = ActualActual(ActualActual::ISDA);
+
+    // helper: build engines for a given parameter set and price a forward-starting swap.
+    // Different day counter convention is used compared to variance swap for forward starting, so we cannot reuse the var swap here
+    auto priceOnce = [&](Real v0, Real kappa, Real theta, Real sigma, Real rho, Integer startMonths,
+                         Integer tenorMonths, Real& fairVol, Real& fairVar, Real& refVar) {
+        auto process = QuantLib::ext::make_shared<HestonProcess>(riskFreeTS, dividendTS, equityPrice, v0, kappa, theta,
+                                                                 sigma, rho);
+        auto model = QuantLib::ext::make_shared<HestonModel>(process);
+        auto generic = QuantLib::ext::make_shared<GenericHestonModel>(model);
+        Handle<GenericHestonModel> h(generic);
+
+        auto volEngine =
+            QuantLib::ext::make_shared<SemiAnalyticalHestonVolatilitySwapEngine>(eqIndex, h, riskFreeTS, true, true);
+
+        Date startDate = cal.advance(today, startMonths, Months);
+        Date exDate = cal.advance(startDate, tenorMonths, Months);
+
+        QuantExt::VarianceSwap2 vsVol(Position::Long, varianceStrike, varianceNotional, startDate, exDate, cal, false);
+        vsVol.setPricingEngine(volEngine);
+        vsVol.NPV(); // trigger calculate()
+        fairVol = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVolatility"));
+        fairVar = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVariance"));
+
+        // Closed-form reference: E[ int_{Ts}^{Te} v_u du ] (ACT/ACT model time) / tTotal (business-day/252).
+        const Real Ts = modelDc.yearFraction(today, startDate);
+        const Real Te = modelDc.yearFraction(today, exDate);
+        const Real tFwd = modelDc.yearFraction(startDate, exDate);
+        const Real tTotalBd = static_cast<Real>(cal.businessDaysBetween(startDate, exDate, true, true)) / 252.0;
+        Real EIfwd;
+        if (kappa < 1.0e-10)
+            EIfwd = v0 * tFwd;
+        else
+            EIfwd = theta * tFwd + (v0 - theta) * (std::exp(-kappa * Ts) - std::exp(-kappa * Te)) / kappa;
+        refVar = EIfwd / tTotalBd;
+    };
+
+    // a grid of parameter sets (Feller-satisfying and Feller-violating)
+    struct Params {
+        Real v0, kappa, theta, sigma, rho;
+    };
+    std::vector<Params> paramSets = {
+        {0.04, 1.5, 0.06, 0.40, -0.5}, // 2*k*th/s^2 = 1.125 (Feller ok)
+        {0.04, 2.0, 0.05, 0.80, -0.7}, // 2*k*th/s^2 = 0.3125 (Feller violated)
+        {0.09, 1.0, 0.04, 0.30, -0.3}, // v0 > theta
+        {0.02, 3.0, 0.05, 0.50, 0.0}   // v0 < theta, zero correlation
+    };
+    Integer startOffsets[] = {3, 6, 12}; // forward-start offsets in months
+    Integer tenors[] = {6, 12, 24};      // accrual window lengths in months
+
+    for (const auto& pr : paramSets) {
+        for (Integer s : startOffsets) {
+            for (Integer m : tenors) {
+                Real fairVol, fairVar, refVar;
+                priceOnce(pr.v0, pr.kappa, pr.theta, pr.sigma, pr.rho, s, m, fairVol, fairVar, refVar);
+
+                BOOST_TEST_MESSAGE("  set(v0=" << pr.v0 << ",kappa=" << pr.kappa << ",theta=" << pr.theta
+                                               << ",sigma=" << pr.sigma << ") start=" << s << "m tenor=" << m
+                                               << "m: fairVol=" << fairVol << " sqrt(fairVar)=" << std::sqrt(fairVar)
+                                               << " refVar=" << refVar);
+
+                // forward-window E[V] from the vol engine must match the business-day-annualised closed form
+                BOOST_CHECK_CLOSE(fairVar, refVar, 1.0e-6);
+
+                // Jensen: fair vol <= sqrt(E[V]), with strictly positive convexity for sigma > 0
+                Real naiveVol = std::sqrt(fairVar);
+                BOOST_CHECK_LE(fairVol, naiveVol + 1.0e-10);
+                BOOST_CHECK_GT(naiveVol - fairVol, 0.0);
+            }
+        }
     }
 }
 
