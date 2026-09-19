@@ -416,7 +416,7 @@ vector<ParMarket::CurveSetupKey> ParMarket::reorderCurveKeys(const set<CurveSetu
     auto isNonAverageOis = [this](const CurveSetupKey& key) {
         QL_REQUIRE(curveConfigs_->hasYieldCurveConfig(key.curveId), "ParMarket: curve configuration for "
             << key.curveId << " not found while processing curve setup key " << key);
-        const auto curveConfig = curveConfigs_->yieldCurveConfig(key.curveId);
+        auto curveConfig = curveConfigs_->yieldCurveConfig(key.curveId);
 
         const auto& segments = curveConfig->curveSegments();
         return std::none_of(segments.begin(), segments.end(), [](const auto& segment) {

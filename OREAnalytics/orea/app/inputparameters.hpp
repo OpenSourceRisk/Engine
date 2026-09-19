@@ -646,8 +646,6 @@ public:
         sensiPricingEngine_ = engineData;
     }
     void setSensiOutputPrecision(Size p) { sensiOutputPrecision_ = p; }
-    void setSensiParCurveConfigurations(const std::string& xml);
-    void setSensiParCurveConfigurationsFromFile(const std::string& fileName);
     void setSensiParCurveConfigurations(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& crvConfigs) {
         sensiParCurveConfigurations_ = crvConfigs;
     }
