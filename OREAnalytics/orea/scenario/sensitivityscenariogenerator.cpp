@@ -110,6 +110,9 @@ bool vectorSubset(const vector<Real>& v_1, const vector<Real>& v_2) {
 void SensitivityScenarioGenerator::generateScenarios() {
     Date asof = baseScenario_->asof();
 
+    // Up front consistency check for yield curves.
+    checkSimVsSensiYieldCurveConsistency();
+
     // Discount curve scenarios.
     generateYieldScenarios(RFType::DiscountCurve, sensitivityData_->discountCurveShiftData(),
         simMarketData_->ccys());
@@ -528,13 +531,6 @@ void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType
     const map<string, ext::shared_ptr<CurveShiftData>>& sensiShiftData, const vector<string>& simMarketNames) {
 
     const Date& asof = baseScenario_->asof();
-
-    // Log an ALERT if some risk factor names in sim market are excluded from the list.
-    for (const auto& simMarketName : simMarketNames) {
-        if (!sensiShiftData.contains(simMarketName))
-            WLOG("Risk factor name " << simMarketName << " of type " << rfType << " in sim market is not "
-                "included in sensitivities analysis");
-    }
 
     // Loop over the curve shift data for each risk factor name in sensi analysis of risk factor type `rfType`.
     for (const auto& [rfName, crvShiftData] : sensiShiftData) {
@@ -3478,6 +3474,45 @@ vector<Period> SensitivityScenarioGenerator::getYieldShiftTenors(const CurveShif
     checkShiftTenors(shiftTenors, sensiConfigTenors, crvLabel, continueOnError_);
 
     return shiftTenors;
+}
+
+void SensitivityScenarioGenerator::checkSimVsSensiYieldCurveConsistency() const {
+
+    // Store yield curves covered by sensitivity configuration, including those included via linked curves.
+    map<RFType, set<string>> sensiYieldCurves;
+
+    auto addToSensiYieldCurves = [&sensiYieldCurves](RFType rfType, const auto& rfShiftData) {
+        for (const auto& [rfName, rfShiftDatum] : rfShiftData) {
+            sensiYieldCurves[rfType].insert(rfName);
+            for (const auto& [curveType, curveKey] : rfShiftDatum->linkedCurves) {
+                sensiYieldCurves[parseRiskFactorKeyType(curveType)].insert(curveKey);
+            }
+        }
+    };
+
+    addToSensiYieldCurves(RFType::DiscountCurve, sensitivityData_->discountCurveShiftData());
+    addToSensiYieldCurves(RFType::IndexCurve, sensitivityData_->indexCurveShiftData());
+    addToSensiYieldCurves(RFType::YieldCurve, sensitivityData_->yieldCurveShiftData());
+
+    // Log an ALERT if some risk factor names in sim market are not configured for sensitivity.
+    auto checkConsistency = [&sensiYieldCurves](RFType rfType, const auto& simMarketNames) {
+        auto it = sensiYieldCurves.find(rfType);
+        for (const auto& simMarketName : simMarketNames) {
+            if (it == sensiYieldCurves.end() || !it->second.contains(simMarketName)) {
+                WLOG("Risk factor name " << simMarketName << " of type " << rfType << " in sim market is not "
+                    "included in sensitivities analysis");
+            }
+        }
+    };
+
+    checkConsistency(RFType::DiscountCurve, simMarketData_->ccys());
+    checkConsistency(RFType::IndexCurve, simMarketData_->indices());
+    checkConsistency(RFType::YieldCurve, simMarketData_->yieldCurveNames());
+
+    if (simMarketData_->simulateDividendYield()) {
+        addToSensiYieldCurves(RFType::DividendYield, sensitivityData_->dividendYieldShiftData());
+        checkConsistency(RFType::DividendYield, simMarketData_->equityNames());
+    }
 }
 
 } // namespace analytics

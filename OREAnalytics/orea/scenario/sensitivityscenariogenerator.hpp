@@ -243,6 +243,8 @@ private:
         QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName,
         const std::vector<QuantLib::Period>& simMarketTenors) const;
 
+    void checkSimVsSensiYieldCurveConsistency() const;
+
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;
     std::string sensitivityTemplate_;
