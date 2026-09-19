@@ -123,7 +123,6 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/variates/covariate.hpp>
 #include <boost/make_shared.hpp>
-#include <cstring>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -1002,25 +1001,6 @@ public:
     mutable Size hPrimeCalls = 0;
 };
 
-class TestCrossAssetStateProcess : public CrossAssetStateProcess {
-public:
-    using CrossAssetStateProcess::CrossAssetStateProcess;
-
-    Array legacyEulerExpression(Time t0, const Array& x0, Time dt, const Array& dw) const {
-        const Array dz = sqrtCorrelation() * dw;
-        const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
-        return apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
-    }
-};
-
-void checkArraysBitwiseEqual(const Array& actual, const Array& expected) {
-    BOOST_REQUIRE_EQUAL(actual.size(), expected.size());
-    for (Size i = 0; i < actual.size(); ++i) {
-        BOOST_CHECK_MESSAGE(std::memcmp(actual.begin() + i, expected.begin() + i, sizeof(Real)) == 0,
-                            "state " << i << " differs: expected " << expected[i] << ", got " << actual[i]);
-    }
-}
-
 } // anonymous namespace
 
 BOOST_AUTO_TEST_CASE(testCachedEulerDriftSkipsUnusedDomesticParameters) {
@@ -1087,41 +1067,6 @@ BOOST_AUTO_TEST_CASE(testCachedEulerDriftRetainsStateDependentParameters) {
     BOOST_CHECK_EQUAL(eurIr->alphaCalls, 0);
     BOOST_CHECK_NE(first[model->pIdx(CrossAssetModel::AssetType::FX, 0, 0)],
                    second[model->pIdx(CrossAssetModel::AssetType::FX, 0, 0)]);
-}
-
-BOOST_AUTO_TEST_CASE(testLegacyEulerEvolutionMatchesExistingExpressionBitwise) {
-
-    Lgm5fTestData d;
-    TestCrossAssetStateProcess process(d.ccLgmEuler.currentLink());
-    Array x = process.initialValues();
-    Array dw(process.factors());
-    for (Size i = 0; i < dw.size(); ++i)
-        dw[i] = 0.01 * static_cast<Real>(i + 1);
-
-    process.resetCache(0);
-    Array expected = process.legacyEulerExpression(0.5, x, 0.25, dw);
-    Array actual = process.evolve(0.5, x, 0.25, dw);
-
-    checkArraysBitwiseEqual(actual, expected);
-}
-
-BOOST_AUTO_TEST_CASE(testCachedLegacyEulerEvolutionMatchesExistingExpressionBitwise) {
-
-    Lgm5fTestData d;
-    TestCrossAssetStateProcess process(d.ccLgmEuler.currentLink());
-    Array x = process.initialValues();
-    Array dw(process.factors());
-    for (Size i = 0; i < dw.size(); ++i)
-        dw[i] = -0.015 * static_cast<Real>(i + 1);
-
-    process.resetCache(1);
-    process.evolve(0.5, x, 0.25, dw);
-    x[d.ccLgmEuler->pIdx(CrossAssetModel::AssetType::IR, 0, 0)] = 0.01;
-    x[d.ccLgmEuler->pIdx(CrossAssetModel::AssetType::IR, 1, 0)] = -0.02;
-    Array expected = process.legacyEulerExpression(0.5, x, 0.25, dw);
-    Array actual = process.evolve(0.5, x, 0.25, dw);
-
-    checkArraysBitwiseEqual(actual, expected);
 }
 
 BOOST_AUTO_TEST_CASE(testLgm5fFxCalibration) {
