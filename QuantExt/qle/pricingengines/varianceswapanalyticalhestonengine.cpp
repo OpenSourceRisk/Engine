@@ -199,7 +199,15 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
         return -std::expm1(logLaplace(lambda)) / (u * u);
     };
 
-    const Real Umax = 200.0;
+    const Real tailVolTol = 1.0e-8; // target tail bias in decimal volatility units
+    const Real UmaxCap = 1.0e4; 
+    Real Umax = 200.0;
+    Real Ltail = std::exp(logLaplace(Umax * Umax));
+    while (Ltail / (Umax * std::sqrt(M_PI)) > tailVolTol && Umax < UmaxCap) {
+        Umax *= 2.0;
+        Ltail = std::exp(logLaplace(Umax * Umax));
+    }
+
     GaussLobattoIntegral integrator(10000, 1.0e-8);
     const Real integral = integrator(g, 1.0e-12, Umax) + 1.0 / Umax;
     const Real fairVolatility = integral / std::sqrt(M_PI);
@@ -222,6 +230,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
         results_.additionalResults["HestonTheta"] = theta;
         results_.additionalResults["HestonKappa"] = kappa;
         results_.additionalResults["HestonSigma"] = sigma;
+        results_.additionalResults["TailUpperCutoff"] = Umax;
     }
 }
 
