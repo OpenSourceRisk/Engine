@@ -7,7 +7,9 @@ from ore_examples_helper import run_scripts  # noqa
 
 cases = [
     "Input/Sensi/NonPar/run.py",
-    "Input/Sensi/PointwiseLinked/run.py"
+    "Input/Sensi/PointwiseLinked/run.py",
+    "Input/Sensi/PointwiseUnlinked/run.py",
+    "Input/Sensi/ParConverted/run.py"
 ]
 
 sys.exit(run_scripts(cases))

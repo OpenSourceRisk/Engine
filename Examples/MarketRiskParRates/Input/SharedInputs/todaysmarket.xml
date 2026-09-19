@@ -85,4 +85,3 @@
     <FxVolatility pair="EURUSD">FXVolatility/EUR/USD/EURUSD</FxVolatility>
   </FxVolatilities>
 </TodaysMarket>
-

@@ -541,4 +541,217 @@
     <IsResettable>true</IsResettable>
     <FloatIndexIsResettable>true</FloatIndexIsResettable>
   </CrossCurrencyFixFloat>
+  <!-- Conventions added to keep same names in ParConverted sensitivity.xml as generated -->
+  <!-- configuration builder during the CRIF run. -->
+  <!-- Copy of EUR-ON-DEPOSIT-ESTER -->
+  <Deposit>
+    <Id>EUR-ON-DEPOSIT</Id>
+    <IndexBased>true</IndexBased>
+    <Index>EUR-ESTER</Index>
+  </Deposit>
+  <!-- Copy of EUR-ESTER-OIS -->
+  <OIS>
+    <Id>EUR-OIS</Id>
+    <SpotLag>1</SpotLag>
+    <Index>EUR-ESTER</Index>
+    <FixedDayCounter>A360</FixedDayCounter>
+    <PaymentLag>1</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedPaymentConvention>MF</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <!-- Copy of TWD-TAIBOR-3M-SWAP -->
+  <Swap>
+    <Id>TWD-SWAP</Id>
+    <FixedCalendar>TWD</FixedCalendar>
+    <FixedFrequency>Quarterly</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedDayCounter>A365</FixedDayCounter>
+    <Index>TWD-TAIBOR-3M</Index>
+  </Swap>
+  <!-- Copy of USD-ON-SOFR-DEPOSIT -->
+  <Deposit>
+    <Id>USD-ON-DEPOSIT</Id>
+    <IndexBased>true</IndexBased>
+    <Index>USD-SOFR</Index>
+  </Deposit>
+  <!-- Copy of USD-SOFR-OIS -->
+  <OIS>
+    <Id>USD-OIS</Id>
+    <SpotLag>2</SpotLag>
+    <Index>USD-SOFR</Index>
+    <FixedDayCounter>A360</FixedDayCounter>
+    <PaymentLag>2</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>Following</FixedConvention>
+    <FixedPaymentConvention>Following</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <Swap>
+    <Id>EUR-EURIBOR-6M-SWAP</Id>
+    <FixedCalendar>TARGET</FixedCalendar>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedDayCounter>30/360</FixedDayCounter>
+    <Index>EUR-EURIBOR-6M</Index>
+  </Swap>
+  <!-- Purely for SIFMA swaps. -->
+  <!-- Deposit convention from configuration builder was USD-LIBOR one -->
+  <Deposit>
+    <!-- Id>USD-DEPOSIT</Id -->
+    <Id>USD-SIFMA-DEPOSIT</Id>
+    <IndexBased>true</IndexBased>
+    <!-- Index>USD-LIBOR</Index -->
+    <Index>USD-SIFMA</Index>
+  </Deposit>
+  <Swap>
+    <Id>USD-SIFMA-SWAP</Id>
+    <FixedCalendar>US,UK</FixedCalendar>
+    <FixedFrequency>Semiannual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedDayCounter>30/360</FixedDayCounter>
+    <!-- The convention used by configuration builder had USD-LIBOR-3M -->
+    <!-- Index>USD-LIBOR-3M</Index -->
+    <Index>USD-SIFMA</Index>
+  </Swap>
+  <!-- Copy of USD-AUD-ON-XCCY-BASIS -->
+  <CrossCurrencyBasis>
+    <Id>USD-AUD-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <SettlementCalendar>AU,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <SpreadIndex>AUD-BBSW-3M</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Purely for par conversion as no BRL USD cross currency swaps in initial curve configuration -->
+  <CrossCurrencyBasis>
+    <Id>USD-BRL-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <!-- SettlementCalendar>TARGET,US,UK</SettlementCalendar -->
+    <SettlementCalendar>BRL,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <!-- FlatIndex>USD-LIBOR-3M</FlatIndex -->
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <!-- SpreadIndex>BRL-GENERIC-3M</SpreadIndex -->
+    <SpreadIndex>BRL-CDI</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Copy of EUR-USD-ON-XCCY-BASIS -->
+  <CrossCurrencyBasis>
+    <Id>USD-EUR-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <!-- Configuration builder from CRIF run had UK in settlement calendar also -->
+    <!-- SettlementCalendar>TARGET,US,UK</SettlementCalendar -->
+    <SettlementCalendar>TARGET,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <SpreadIndex>EUR-ESTER</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Copy of USD-GBP-ON-XCCY-BASIS -->
+  <!-- without the modifications made to test the non-resettable variant -->
+  <CrossCurrencyBasis>
+    <Id>USD-GBP-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <SettlementCalendar>UK,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <SpreadIndex>GBP-SONIA</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Copy of USD-SEK-ON-XCCY-BASIS -->
+  <CrossCurrencyBasis>
+    <Id>USD-SEK-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <SettlementCalendar>SEK,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <SpreadIndex>SEK-STIBOR-3M</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Purely for par conversion as no TRY USD cross currency _basis_ swaps in initial curve configuration -->
+  <!-- Modified configuration builder config to have USD-SOFR and TRY-TLREF as the floating indices -->
+  <!-- USD-LIBOR and TRLIBOR were discontinued. -->
+  <CrossCurrencyBasis>
+    <Id>USD-TRY-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <!-- SettlementCalendar>TRY,US,UK</SettlementCalendar -->
+    <SettlementCalendar>TRY,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <!-- FlatIndex>USD-LIBOR-3M</FlatIndex -->
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <!-- SpreadIndex>TRY-TRLIBOR-3M</SpreadIndex -->
+    <SpreadIndex>TRY-TLREF</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <CrossCurrencyBasis>
+    <Id>USD-TWD-XCCY-BASIS</Id>
+    <SettlementDays>2</SettlementDays>
+    <!-- SettlementCalendar>TWD,US,UK</SettlementCalendar -->
+    <SettlementCalendar>TWD,US</SettlementCalendar>
+    <RollConvention>MF</RollConvention>
+    <!-- FlatIndex>USD-LIBOR-3M</FlatIndex -->
+    <FlatIndex>USD-SOFR</FlatIndex>
+    <SpreadIndex>TWD-TAIBOR-3M</SpreadIndex>
+    <IsResettable>true</IsResettable>
+    <FlatIndexIsResettable>true</FlatIndexIsResettable>
+    <FlatTenor>3M</FlatTenor>
+    <SpreadTenor>3M</SpreadTenor>
+  </CrossCurrencyBasis>
+  <!-- Purely for EONIA in par conversion -->
+  <!-- Copy of EUR-ON-DEPOSIT-ESTER for EONIA -->
+  <Deposit>
+    <Id>EUR-ON-DEPOSIT-EONIA</Id>
+    <IndexBased>true</IndexBased>
+    <Index>EUR-EONIA</Index>
+  </Deposit>
+  <!-- Copy of EUR-ESTER-OIS for EONIA -->
+  <OIS>
+    <Id>EUR-OIS-EONIA</Id>
+    <SpotLag>1</SpotLag>
+    <Index>EUR-EONIA</Index>
+    <FixedDayCounter>A360</FixedDayCounter>
+    <PaymentLag>1</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedPaymentConvention>MF</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <!-- Purely for GBP-LIBOR-3M in par conversion -->
+  <Deposit>
+    <Id>GBP-DEPOSIT</Id>
+    <IndexBased>true</IndexBased>
+    <Index>GBP-LIBOR</Index>
+  </Deposit>
+  <Swap>
+    <Id>GBP-LIBOR-3M-SWAP</Id>
+    <FixedCalendar>UK</FixedCalendar>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedDayCounter>30/360</FixedDayCounter>
+    <Index>GBP-LIBOR-3M</Index>
+  </Swap>
 </Conventions>
