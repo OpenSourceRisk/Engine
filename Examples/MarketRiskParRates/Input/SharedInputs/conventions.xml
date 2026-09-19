@@ -29,7 +29,7 @@
   </Deposit>
   <OIS>
     <Id>AUD-OIS</Id>
-    <SpotLag>1</SpotLag>
+    <SpotLag>2</SpotLag>
     <Index>AUD-AONIA</Index>
     <FixedDayCounter>A365</FixedDayCounter>
     <PaymentLag>2</PaymentLag>
@@ -139,7 +139,7 @@
   </Deposit>
   <OIS>
     <Id>EUR-ESTER-OIS</Id>
-    <SpotLag>1</SpotLag>
+    <SpotLag>2</SpotLag>
     <Index>EUR-ESTER</Index>
     <FixedDayCounter>A360</FixedDayCounter>
     <PaymentLag>1</PaymentLag>
@@ -324,7 +324,7 @@
   </Swap>
   <OIS>
     <Id>TRY-OIS</Id>
-    <SpotLag>1</SpotLag>
+    <SpotLag>2</SpotLag>
     <Index>TRY-TLREF</Index>
     <FixedDayCounter>A365</FixedDayCounter>
     <PaymentLag>2</PaymentLag>
@@ -552,7 +552,7 @@
   <!-- Copy of EUR-ESTER-OIS -->
   <OIS>
     <Id>EUR-OIS</Id>
-    <SpotLag>1</SpotLag>
+    <SpotLag>2</SpotLag>
     <Index>EUR-ESTER</Index>
     <FixedDayCounter>A360</FixedDayCounter>
     <PaymentLag>1</PaymentLag>
@@ -730,7 +730,7 @@
   <!-- Copy of EUR-ESTER-OIS for EONIA -->
   <OIS>
     <Id>EUR-OIS-EONIA</Id>
-    <SpotLag>1</SpotLag>
+    <SpotLag>2</SpotLag>
     <Index>EUR-EONIA</Index>
     <FixedDayCounter>A360</FixedDayCounter>
     <PaymentLag>1</PaymentLag>
