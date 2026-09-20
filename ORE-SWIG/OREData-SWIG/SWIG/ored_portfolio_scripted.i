@@ -81,15 +81,15 @@ using ore::data::CommodityWorstOfBasketSwap;
 %rename(CalibrationData) ore::data::ScriptedTradeScriptData::CalibrationData;
 %rename(OptionalVariableData) ore::data::ScriptedTradeScriptData::OptionalVariableData;
 
+%shared_ptr(ore::data::ScriptedTradeScriptData::NewScheduleData)
+%shared_ptr(ore::data::ScriptedTradeScriptData::CalibrationData)
+
 %template(VectorPairString) std::vector<std::pair<std::string, std::string>>;
 %template(ScriptedTradeOptionalVariableDataVector) std::vector<ore::data::ScriptedTradeScriptData::OptionalVariableData>;
 %template(ScriptedTradeEventDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeEventData>>;
 %template(ScriptedTradeValueTypeDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeValueTypeData>>;
 %template(ScriptedTradeNewScheduleDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeScriptData::NewScheduleData>>;
 %template(ScriptedTradeCalibrationDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeScriptData::CalibrationData>>;
-
-%shared_ptr(ore::data::ScriptedTradeScriptData::NewScheduleData)
-%shared_ptr(ore::data::ScriptedTradeScriptData::CalibrationData)
 
 %shared_ptr(ore::data::ScriptedTradeEventData)
 %shared_ptr(ore::data::ScriptedTradeValueTypeData)
