@@ -63,6 +63,9 @@
       <ShiftType>Absolute</ShiftType>
       <ShiftSize>0.0001</ShiftSize>
       <ShiftScheme>Forward</ShiftScheme>
+      <LinkedCurves>
+        <LinkedCurve type="IndexCurve" identifier="USD-SOFR"/>
+      </LinkedCurves>
       <ParShift>
         <CurveId>USD-SOFR</CurveId>
       </ParShift>
@@ -187,15 +190,6 @@
       <ShiftScheme>Forward</ShiftScheme>
       <ParShift>
         <CurveId>USD-SIFMA</CurveId>
-      </ParShift>
-    </IndexCurve>
-    <!-- Intentionally not linked to USD discount curve to match CRIF set-up for par conversion -->
-    <IndexCurve index="USD-SOFR">
-      <ShiftType>Absolute</ShiftType>
-      <ShiftSize>0.0001</ShiftSize>
-      <ShiftScheme>Forward</ShiftScheme>
-      <ParShift>
-        <CurveId>USD-SOFR</CurveId>
       </ParShift>
     </IndexCurve>
   </IndexCurves>
