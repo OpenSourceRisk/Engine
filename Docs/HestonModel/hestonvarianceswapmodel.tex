@@ -328,9 +328,10 @@ The square-root expectation has the representation
      \int_0^\infty\frac{1-L(\lambda)}{\lambda^{3/2}}d\lambda.
 \end{equation}
 
-The transform is available in closed form under CIR;
-the remaining one-dimensional integral is evaluated numerically. This is the reason for describing the volatility-swap
-pricer as \emph{semi-analytical}.
+This integral representation is given in \cite{Brockhaus_Long_2000} immediately after their equation (14), where it is
+used to obtain the exact volatility-swap value from the Laplace transform of realised variance. The transform is
+available in closed form under CIR; the remaining one-dimensional integral is evaluated numerically. This is the reason
+for describing the volatility-swap pricer as \emph{semi-analytical}.
 
 \subsection{Volatility swap payoff and present value}\label{sec:volatility_payoff}
 
@@ -364,6 +365,11 @@ and $P(0,t_M)$ is the discount factor to the maturity date. The fair volatility 
 
 \subsection{Integrated CIR transform}\label{sec:cir_integral_transform}
 
+The derivation in this subsection uses the CIR square-root diffusion of \cite{CIR_1985} together with the
+Feynman--Kac equation. The resulting exponential-affine transform is the integrated-variance transform used by
+\cite{Brockhaus_Long_2000}, equation (14), after mapping their volatility notation to the variance process used here.
+We include the intermediate steps because the affine result is central to the volatility-swap pricer.
+
 We first keep the Laplace argument of integrated variance separate from the argument of annualised variance. For a
 known starting variance $x$, define
 
@@ -384,7 +390,29 @@ The Feynman--Kac equation is
   \qquad F(q,0;x)=1.
 \end{equation}
 
-Substituting the exponential-affine form $F=\exp(a-bx)$ and equating the constant and $x$ coefficients yields
+To solve it, use the exponential-affine ansatz
+
+\[
+  F(q,\tau;x)=\exp\bigl(a(q,\tau)-b(q,\tau)x\bigr).
+\]
+
+Its derivatives are
+
+\[
+  F_\tau=(a_\tau-b_\tau x)F,\qquad
+  F_x=-bF,\qquad F_{xx}=b^2F.
+\]
+
+Substituting these expressions into \eqref{integral_pde} and dividing by $F$ gives
+
+\[
+  a_\tau-b_\tau x
+  =-\kappa\theta b
+   +\left(\kappa b+\tfrac12\sigma^2b^2-q\right)x.
+\]
+
+Since this identity holds for every starting level $x$, the constant term and the coefficient of $x$ must agree
+separately. This yields
 
 \begin{equation}\label{integral_riccati}
 \begin{split}
@@ -395,8 +423,77 @@ Substituting the exponential-affine form $F=\exp(a-bx)$ and equating the constan
 \end{split}
 \end{equation}
 
-Solving these equations gives the usual CIR exponential-affine functional, also underlying the formulas in
-\cite{Brockhaus_Long_2000}. We write
+The first equation is a Riccati equation. Define
+
+\[
+  \phi=\sqrt{\kappa^2+2q\sigma^2},\qquad
+  b_+=\frac{\phi-\kappa}{\sigma^2},\qquad
+  b_-=-\frac{\phi+\kappa}{\sigma^2}.
+\]
+
+Then
+
+\[
+  b_\tau=-\frac{\sigma^2}{2}(b-b_+)(b-b_-).
+\]
+
+For fixed $q$, this is an ordinary differential equation in $\tau$. Separating the $b$ and $\tau$ variables gives
+
+\[
+  \frac{db}{(b_+-b)(b-b_-)}=\frac{\sigma^2}{2}\,d\tau.
+\]
+
+Using partial fractions,
+
+\[
+  \frac{1}{(b_+-b)(b-b_-)}
+  =\frac{1}{b_+-b_-}\left(\frac{1}{b_+-b}+\frac{1}{b-b_-}\right).
+\]
+
+We integrate from $0$ to $\tau$. The initial condition $b(q,0)=0$ fixes the integration constant directly:
+
+\[
+  \frac{1}{b_+-b_-}
+  \left[
+    \log\left(\frac{b-b_-}{b_+-b}\right)
+    -\log\left(\frac{-b_-}{b_+}\right)
+  \right]
+  =\frac{\sigma^2}{2}\tau.
+\]
+
+Since $b_+-b_-=2\phi/\sigma^2$, exponentiation yields
+
+\[
+  \frac{b-b_-}{b_+-b}
+  =\frac{-b_-}{b_+}e^{\phi\tau}.
+\]
+
+Solving this last equation for $b$ and substituting the definitions of $b_+$ and $b_-$ gives
+
+\[
+  b(q,\tau)
+  =\frac{2q(e^{\phi\tau}-1)}
+         {(\kappa+\phi)(e^{\phi\tau}-1)+2\phi}.
+\]
+
+It is convenient to write this as $b=qB$. Once $b$ is known, the second equation in
+\eqref{integral_riccati} can be integrated directly:
+
+\[
+  a(q,\tau)=-\kappa\theta\int_0^\tau b(q,s)\,ds.
+\]
+
+Using the expression above for $b$ gives
+
+\[
+  \int_0^\tau b(q,s)\,ds
+  =\frac{2}{\sigma^2}\left[
+      \log\left(\frac{\mathcal D(q,\tau)}{2\phi}\right)
+      -\frac{\kappa+\phi}{2}\tau
+    \right],
+\]
+
+so that $a=\log A$ with the $A$ defined below. We therefore write
 
 \begin{equation}\label{phi_p}
   \phi(q)=\sqrt{\kappa^2+2q\sigma^2},\qquad
@@ -510,7 +607,28 @@ Unlike \eqref{integral_pde}, its backward equation has no running integral or ki
   \frac{\partial G}{\partial s}=\mathcal LG,\qquad G(0,x;b)=e^{-bx}.
 \end{equation}
 
-Write $G=\exp[-\alpha(s)-\beta(s)x]$. Substitution gives
+Write
+
+\[
+  G(s,x;b)=\exp[-\alpha(s)-\beta(s)x].
+\]
+
+Then
+
+\[
+  G_s=(-\alpha'-\beta' x)G,\qquad
+  G_x=-\beta G,\qquad G_{xx}=\beta^2G.
+\]
+
+Substitution into \eqref{level_pde}, followed by division by $G$, gives
+
+\[
+  -\alpha'-\beta' x
+  =-\kappa\theta\beta
+    +\left(\kappa\beta+\tfrac12\sigma^2\beta^2\right)x.
+\]
+
+Matching the constant and $x$ terms gives
 
 \begin{equation}\label{level_riccati}
 \begin{aligned}
@@ -520,8 +638,23 @@ Write $G=\exp[-\alpha(s)-\beta(s)x]$. Substitution gives
 \end{aligned}
 \end{equation}
 
-To solve for $\beta$, take $z=1/\beta$ when $b>0$. It satisfies
-$z'=\kappa z+\sigma^2/2$, and consequently
+The equation for $\beta$ is simpler than the integrated-variance Riccati equation because there is no running $q$
+term. For $b>0$, set $z=1/\beta$. Then
+
+\[
+  z'=-\frac{\beta'}{\beta^2}
+     =\kappa z+\frac{\sigma^2}{2}.
+\]
+
+This is a linear ODE. Multiplying by $e^{-\kappa s}$ and integrating from $0$ to $s$ yields
+
+\[
+  e^{-\kappa s}z(s)-z(0)
+  =\frac{\sigma^2}{2}\int_0^s e^{-\kappa u}\,du
+  =\frac{\sigma^2}{2}\Psi_\kappa(s).
+\]
+
+Since $z(0)=1/b$, inversion gives
 
 \begin{equation}\label{level_beta}
   \beta(s)=\frac{b e^{-\kappa s}}{1+b h(s)},
@@ -534,7 +667,23 @@ For $b=0$ this expression extends continuously to zero. Define
   H=1+b h(s).
 \end{equation}
 
-Since $H'=b\sigma^2 e^{-\kappa s}/2$, integrating the second equation in \eqref{level_riccati} gives
+To obtain $\alpha$, note from \eqref{level_beta} that
+
+\[
+  \beta(s)=\frac{b e^{-\kappa s}}{H(s)},
+  \qquad
+  H'(s)=\frac{b\sigma^2}{2}e^{-\kappa s}.
+\]
+
+Therefore
+
+\[
+  \alpha'(s)=\kappa\theta\beta(s)
+  =\frac{2\kappa\theta}{\sigma^2}\frac{H'(s)}{H(s)}
+  =p\,\frac{H'(s)}{H(s)}.
+\]
+
+Using $H(0)=1$ and $\alpha(0)=0$ gives
 
 \begin{equation}\label{level_alpha}
   \alpha(s)=p\log H.
