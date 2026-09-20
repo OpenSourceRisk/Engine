@@ -275,6 +275,7 @@
   <xs:complexType name="parShift">
     <xs:sequence>
       <xs:element name="CurveId" type="xs:string"/>
+      <xs:element name="ParCurveId" type="xs:string" minOccurs="0"/>
       <xs:element name="Groupings" type="parShiftGroupings" minOccurs="0"/>
     </xs:sequence>
   </xs:complexType>

@@ -74,8 +74,17 @@ public:
         QuantExt::RiskFactorKey::KeyType type;
         //! Risk factor name.
         std::string name;
-        //! Curve Id in curve configuration.
+        //! Curve ID in original curve configuration.
         std::string curveId;
+        /*! Curve ID in the par curve configuration.
+
+            Generally, this is the same as `curveId`, but a different ID may be required when the same curve in the 
+            base market maps to different curves in the par market for sensitivity analysis. One example is discount 
+            curves for cross currency swaps when generating sensitivities for CRIF.
+
+            Note that if `parCurveId` is empty then it is considered equal to `curveId`.
+        */
+        std::string parCurveId;
         auto operator<=>(const CurveSetupKey&) const = default;
     };
 

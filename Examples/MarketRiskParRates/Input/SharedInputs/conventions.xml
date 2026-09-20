@@ -754,4 +754,27 @@
     <FixedDayCounter>30/360</FixedDayCounter>
     <Index>GBP-LIBOR-3M</Index>
   </Swap>
+  <!-- Conventions used in curve configuration redefinition for direct par -->
+  <OIS>
+    <Id>GBP-OIS-BoEBASE</Id>
+    <SpotLag>0</SpotLag>
+    <Index>GBP-BoEBASE</Index>
+    <FixedDayCounter>A365</FixedDayCounter>
+    <PaymentLag>0</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>Following</FixedConvention>
+    <FixedPaymentConvention>Following</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <!-- Non-index based SIFMA convention to avoid error regarding tenor -->
+  <Deposit>
+    <Id>USD-SIFMA-DEPOSIT-NON-INDEX</Id>
+    <IndexBased>false</IndexBased>
+    <Calendar>US</Calendar>
+    <Convention>MF</Convention>
+    <EOM>false</EOM>
+    <DayCounter>ACT/ACT</DayCounter>
+    <SettlementDays>1</SettlementDays>
+  </Deposit>
 </Conventions>

@@ -9,7 +9,8 @@ cases = [
     "Input/Sensi/NonPar/run.py",
     "Input/Sensi/PointwiseLinked/run.py",
     "Input/Sensi/PointwiseUnlinked/run.py",
-    "Input/Sensi/ParConverted/run.py"
+    "Input/Sensi/ParConverted/run.py",
+    "Input/Sensi/PointwiseRedefined/run.py"
 ]
 
 sys.exit(run_scripts(cases))

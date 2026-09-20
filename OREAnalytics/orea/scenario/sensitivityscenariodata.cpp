@@ -121,8 +121,8 @@ bool SensitivityScenarioData::ParDefinition::appliesToQuote(const string& quoteN
     return quotes.contains(quoteName);
 }
 
-CurveShiftDirectParData::CurveShiftDirectParData(std::string curveId, Groupings groupings)
-    : curveId(std::move(curveId)), groupings(std::move(groupings)) {
+CurveShiftDirectParData::CurveShiftDirectParData(string curveId, string parCurveId, Groupings groupings)
+    : curveId(std::move(curveId)), parCurveId(std::move(parCurveId)), groupings(std::move(groupings)) {
     validate();
 }
 
@@ -280,8 +280,10 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
     QL_REQUIRE(!curveId.empty(), "ParShift node for " << nodeName << " " << name
         << " does not provide a non-empty 'CurveId' value.");
 
+    string parCurveId = XMLUtils::getChildValue(parShiftNode, "ParCurveId");
+
     // Create the partial result to be updated below.
-    auto result = ext::make_shared<CurveShiftDirectParData>(curveId);
+    auto result = ext::make_shared<CurveShiftDirectParData>(curveId, parCurveId);
 
     // Populate any linked curves.
     populateLinkedCurves(parentNode, *result, name);
@@ -474,6 +476,8 @@ void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* nod
 
     XMLNode* parShiftNode = XMLUtils::addChild(doc, node, "ParShift");
     XMLUtils::addChild(doc, parShiftNode, "CurveId", data.curveId);
+    if (!data.parCurveId.empty())
+        XMLUtils::addChild(doc, parShiftNode, "ParCurveId", data.parCurveId);
 
     if (!data.shiftTenors.empty()) {
         curveShiftDataToXML(doc, node, data);

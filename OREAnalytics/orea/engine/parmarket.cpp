@@ -269,7 +269,7 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
             if (auto parCsd = ext::dynamic_pointer_cast<CSDPData>(csd)) {
                 QL_REQUIRE(!parCsd->curveId.empty(), "ParMarket: direct par data configured for (" << type << ", "
                     << name << ") but the curve ID is empty.");
-                curveSetupKeys.insert(CurveSetupKey{ type, name, parCsd->curveId });
+                curveSetupKeys.insert(CurveSetupKey{ type, name, parCsd->curveId, parCsd->parCurveId });
 
                 if (parCsd->linkedCurves.empty())
                     continue;
@@ -453,21 +453,25 @@ void ParMarket::generateCurveData(const vector<CurveSetupKey>& curveSetupKeys) {
 
 void ParMarket::generateYieldCurveData(const CurveSetupKey& curveSetupKey) {
 
-    // Get the curve configuration.
-    QL_REQUIRE(curveConfigs_->hasYieldCurveConfig(curveSetupKey.curveId), "ParMarket: curve configuration for "
-        << curveSetupKey.curveId << " not found while processing curve setup key " << curveSetupKey);
-    auto curveConfig = curveConfigs_->yieldCurveConfig(curveSetupKey.curveId);
+    // Get the par curve configuration.
+    const string& parCurveId = curveSetupKey.parCurveId.empty() ? curveSetupKey.curveId : curveSetupKey.parCurveId;
+    QL_REQUIRE(curveConfigs_->hasYieldCurveConfig(parCurveId), "ParMarket: curve configuration for "
+        << parCurveId << " not found while processing curve setup key " << curveSetupKey);
+    auto curveConfig = curveConfigs_->yieldCurveConfig(parCurveId);
+
+    // Create the par yield curve spec.
+    auto parYcSpec = ext::make_shared<YieldCurveSpec>(curveConfig->currency(), parCurveId);
 
     // Get the base market yield curve.
-    auto ycSpec = ext::make_shared<YieldCurveSpec>(curveConfig->currency(), curveSetupKey.curveId);
-    auto baseYtsh = baseMarket_->yieldCurveBySpecName(ycSpec->name());
+    auto baseYcSpec = ext::make_shared<YieldCurveSpec>(curveConfig->currency(), curveSetupKey.curveId);
+    auto baseYtsh = baseMarket_->yieldCurveBySpecName(baseYcSpec->name());
 
     // Process the yield curve to generate par rates and add them to the loader_.
-    processYieldCurve(curveConfig, baseYtsh, ycSpec);
+    processYieldCurve(curveConfig, baseYtsh, parYcSpec);
 
     // Update the mapping from curve spec name to curve keys.
     CurveKey curveKey{ curveSetupKey.type, curveSetupKey.name };
-    specNameToCurveKeys_[ycSpec->name()].insert(curveKey);
+    specNameToCurveKeys_[parYcSpec->name()].insert(curveKey);
 }
 
 void ParMarket::buildYieldCurves() {
@@ -1766,7 +1770,7 @@ Handle<YieldTermStructure> ParMarket::getDiscountCurve(const string& discCurveId
 }
 
 std::ostream& operator<<(std::ostream& os, const ParMarket::CurveSetupKey& k) {
-    return os << '(' << k.type << ", " << k.name << ", " << k.curveId << ')';
+    return os << '(' << k.type << ", " << k.name << ", " << k.curveId << ", " << k.parCurveId << ')';
 }
 
 std::ostream& operator<<(std::ostream& os, const ParMarket::CurveKey& k) {

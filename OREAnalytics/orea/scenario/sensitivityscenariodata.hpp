@@ -183,7 +183,7 @@ public:
         using ParDefinitions = std::vector<ParDefinition>;
         using Groupings = std::map<std::string, ParDefinitions>;
 
-        CurveShiftDirectParData(std::string curveId, Groupings groupings = {});
+        CurveShiftDirectParData(std::string curveId, std::string parCurveId = "", Groupings groupings = {});
 
         void validate() const;
         bool isPointwise() const;
@@ -192,7 +192,11 @@ public:
         ShiftDetails getShift(const std::string& quoteName, const std::string& shiftKey,
             const ParDefinitions& defns, const std::string& groupName = "") const;
 
+        // The curve config ID of the curve in the original market.
         std::string curveId;
+        // The curve config ID in the new par curve configuration if one is provided.
+        // It is generally the same as `curveId` but there is the flexibility to have a curve ID.
+        std::string parCurveId;
         Groupings groupings;
     };
     // End of structs for direct par configuration.
