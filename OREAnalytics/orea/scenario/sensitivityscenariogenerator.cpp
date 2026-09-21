@@ -3263,8 +3263,9 @@ void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
         scenario->label(to_string(scenDesc));
         DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
 
-        // Populate the shift scheme for this risk factor key in the map.
+        // Populate the shift scheme and par shifts for this risk factor key.
         shiftSchemes_[rfKey] = shiftScheme;
+        parRiskFactors_.insert(rfKey);
     }
 }
 
@@ -3311,8 +3312,9 @@ void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
         scenario->label(to_string(scenDesc));
         DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
 
-        // Populate the shift scheme for this risk factor key in the map.
+        // Populate the shift scheme and par shifts for this risk factor key.
         shiftSchemes_[rfKey] = shiftScheme;
+        parRiskFactors_.insert(rfKey);
 
         // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
         storeShiftData(rfKey, 0.0, 0.0);
@@ -3409,8 +3411,9 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
             scenarioDescriptions_.push_back(scenDesc);
             scenario->label(to_string(scenDesc));
 
-            // Add the shift scheme for this risk factor key.
+            // Add the shift scheme and par shifts for this risk factor key.
             shiftSchemes_[rfKey] = shiftScheme;
+            parRiskFactors_.insert(rfKey);
 
             // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
             storeShiftData(rfKey, 0.0, 0.0);

@@ -255,10 +255,9 @@ void SensitivityAnalysis::generateSensitivities() {
                              dryRun_);
 
             // populate sensiCubes_
-
-            sensiCubes_.push_back(QuantLib::ext::make_shared<SensitivityCube>(cube, scenGen->scenarioDescriptions(),
-                                                                      scenarioGenerator_->shiftSizes(),
-                                                                      scenGen->shiftSizes(), scenGen->shiftSchemes()));
+            sensiCubes_.push_back(ext::make_shared<SensitivityCube>(cube, scenGen->scenarioDescriptions(),
+                scenarioGenerator_->shiftSizes(), scenGen->shiftSizes(), scenGen->shiftSchemes(),
+                scenGen->parRiskFactors()));
         }
 
     } else {
@@ -338,7 +337,7 @@ void SensitivityAnalysis::generateSensitivities() {
 
             sensiCubes_.push_back(QuantLib::ext::make_shared<SensitivityCube>(
                 cube, scenGen->scenarioDescriptions(), scenarioGenerator_->shiftSizes(), scenGen->shiftSizes(),
-                scenGen->shiftSchemes()));
+                scenGen->shiftSchemes(), scenGen->parRiskFactors()));
         }
     }
 

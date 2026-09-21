@@ -60,9 +60,10 @@ SensitivityCube::SensitivityCube(const QuantLib::ext::shared_ptr<NPVSensiCube>& 
                                  const vector<ShiftScenarioDescription>& scenarioDescriptions,
                                  const map<RiskFactorKey, QuantLib::Real>& targetShiftSizes,
                                  const map<RiskFactorKey, QuantLib::Real>& actualShiftSizes,
-                                 const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes)
+                                 const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes,
+                                 set<RiskFactorKey> parRiskFactors)
     : cube_(cube), scenarioDescriptions_(scenarioDescriptions), targetShiftSizes_(targetShiftSizes),
-      actualShiftSizes_(actualShiftSizes), shiftSchemes_(shiftSchemes) {
+      actualShiftSizes_(actualShiftSizes), shiftSchemes_(shiftSchemes), parRiskFactors_(std::move(parRiskFactors)) {
     initialise();
 }
 
@@ -70,9 +71,10 @@ SensitivityCube::SensitivityCube(const QuantLib::ext::shared_ptr<NPVSensiCube>& 
                                  const vector<string>& scenarioDescriptions,
                                  const map<RiskFactorKey, QuantLib::Real>& targetShiftSizes,
                                  const map<RiskFactorKey, QuantLib::Real>& actualShiftSizes,
-                                 const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes)
+                                 const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes,
+                                 set<RiskFactorKey> parRiskFactors)
     : cube_(cube), targetShiftSizes_(targetShiftSizes), actualShiftSizes_(actualShiftSizes),
-      shiftSchemes_(shiftSchemes) {
+      shiftSchemes_(shiftSchemes), parRiskFactors_(std::move(parRiskFactors)) {
 
     // Populate scenarioDescriptions_ from string descriptions
     scenarioDescriptions_.reserve(scenarioDescriptions.size());
@@ -324,6 +326,10 @@ std::set<RiskFactorKey> SensitivityCube::relevantRiskFactors() const {
             result.insert(scenarioDescriptions_[i].key2());
     }
     return result;
+}
+
+bool SensitivityCube::isPar(const RiskFactorKey& riskFactorKey) const {
+    return parRiskFactors_.contains(riskFactorKey);
 }
 
 } // namespace analytics

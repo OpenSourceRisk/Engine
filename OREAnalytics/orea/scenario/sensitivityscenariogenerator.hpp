@@ -138,6 +138,9 @@ public:
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute() const { return baseScenarioAbsolute_; }
 
+    //! Return the set of risk factor keys for which par shifts have been generated.
+    const std::set<RiskFactorKey>& parRiskFactors() const { return parRiskFactors_; }
+
 private:
     ShiftType getShiftType(const SensitivityScenarioData::ShiftData& data) const;
     Real getShiftSize(const SensitivityScenarioData::ShiftData& data) const;
@@ -254,13 +257,16 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> shiftSizes_;
     //! Holds the delta shift schemes for each risk factor key
     std::map<RiskFactorKey, ShiftScheme> shiftSchemes_;
-    //! Holds the base valuesfor each risk factor key
+    //! Holds the base values for each risk factor key
     std::map<RiskFactorKey, QuantLib::Real> baseValues_;
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
 
     //! Provides information on par quotes if direct par quotes are configured.
     QuantLib::ext::shared_ptr<const ParMarket> parMarket_;
+
+    //! Holds the set of risk factor keys for which par shifts have been generated.
+    std::set<RiskFactorKey> parRiskFactors_;
 
     //! Track settlement decisions that have already been logged across up/down generation.
     std::set<std::pair<std::string, QuantLib::Date>> settledCommodityBuckets_;
