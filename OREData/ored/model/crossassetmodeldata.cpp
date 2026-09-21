@@ -54,17 +54,10 @@ using ore::data::XMLNode;
 using ore::data::XMLUtils;
 using std::string;
 
-CorrelationFactor fromNode(ore::data::XMLNode* node, bool firstFactor) {
-
-    string factorTag = firstFactor ? "factor1" : "factor2";
-    string idxTag = firstFactor ? "index1" : "index2";
-
-    CorrelationFactor factor = parseCorrelationFactor(XMLUtils::getAttribute(node, factorTag));
-    string strIdx = XMLUtils::getAttribute(node, idxTag);
-    if (strIdx != "") {
-        factor.index = parseInteger(strIdx);
-    }
-
+CorrelationFactor fromNode(ore::data::XMLNode* node, const std::string& suffix) {
+    CorrelationFactor factor = parseCorrelationFactor(XMLUtils::getAttribute(node, "factor" + suffix));
+    string strIdx = XMLUtils::getAttribute(node, "index" + suffix);
+    factor.index = strIdx.empty() ? 0 : parseInteger(strIdx);
     return factor;
 }
 
@@ -84,8 +77,8 @@ void InstantaneousCorrelations::fromXML(XMLNode* node) {
     if (correlationNode != nullptr) {
         vector<XMLNode*> nodes = XMLUtils::getChildrenNodes(correlationNode, "Correlation");
         for (Size i = 0; i < nodes.size(); ++i) {
-            CorrelationFactor factor_1 = fromNode(nodes[i], true);
-            CorrelationFactor factor_2 = fromNode(nodes[i], false);
+            CorrelationFactor factor_1 = fromNode(nodes[i], "1");
+            CorrelationFactor factor_2 = fromNode(nodes[i], "2");
             Real corr = parseReal(XMLUtils::getNodeValue(nodes[i]));
             cmb.addCorrelation(factor_1, factor_2, corr);
         }
@@ -121,6 +114,35 @@ bool InstantaneousCorrelations::operator==(const InstantaneousCorrelations& rhs)
 }
 
 bool InstantaneousCorrelations::operator!=(const InstantaneousCorrelations& rhs) { return !(*this == rhs); }
+
+void MarketPriceOfRisk::fromXML(XMLNode* node) {
+    if (XMLUtils::getNodeName(node) != "MarketPriceOfRisk") {
+        node = XMLUtils::getChildNode(node, "MarketPriceOfRisk");
+    }
+    if (node != nullptr) {
+        vector<XMLNode*> nodes = XMLUtils::getChildrenNodes(node, "Lambda");
+        for (Size i = 0; i < nodes.size(); ++i) {
+            CorrelationFactor factor = fromNode(nodes[i], std::string());
+            Real value = parseReal(XMLUtils::getNodeValue(nodes[i]));
+            marketPriceOfRisk_[factor] = value;
+        }
+    }
+}
+
+XMLNode* MarketPriceOfRisk::toXML(XMLDocument& doc) const {
+    XMLNode* node = doc.allocNode("MarketPriceOfRisk");
+    for (auto it = marketPriceOfRisk_.begin(); it != marketPriceOfRisk_.end(); it++) {
+        XMLNode* tmp = doc.allocNode("Lambda", to_string(it->second));
+        XMLUtils::appendNode(node, tmp);
+        CorrelationFactor f = it->first;
+        XMLUtils::addAttribute(doc, node, "factor", to_string(f.type) + ":" + f.name);
+    }
+    return node;
+}
+
+bool MarketPriceOfRisk::operator==(const MarketPriceOfRisk& rhs) { return toXMLString() == rhs.toXMLString(); }
+
+bool MarketPriceOfRisk::operator!=(const MarketPriceOfRisk& rhs) { return !(*this == rhs); }
 
 bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) { return toXMLString() == rhs.toXMLString(); }
 

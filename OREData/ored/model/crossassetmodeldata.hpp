@@ -103,6 +103,25 @@ private:
     std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>> correlations_;
 };
 
+//! Market price of risk
+class MarketPriceOfRisk : public XMLSerializable {
+public:
+    MarketPriceOfRisk() = default;
+    MarketPriceOfRisk(const std::map<CorrelationFactor, QuantLib::Real>& marketPriceOfRisk)
+        : marketPriceOfRisk_(marketPriceOfRisk) {}
+
+    const std::map<CorrelationFactor, QuantLib::Real>& marketPriceOfRisk() const { return marketPriceOfRisk_; }
+
+    void fromXML(XMLNode* node) override;
+    XMLNode* toXML(XMLDocument& doc) const override;
+
+    bool operator==(const MarketPriceOfRisk& rhs);
+    bool operator!=(const MarketPriceOfRisk& rhs);
+
+private:
+    std::map<CorrelationFactor, QuantLib::Real> marketPriceOfRisk_;
+};
+
 //! Cross Asset Model Parameters
 /*! CrossAssetModelData comprises the specification of how to build and calibrate
   the CrossAssetModel. It contains
