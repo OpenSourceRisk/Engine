@@ -26,6 +26,7 @@
 #include <ored/portfolio/fxdoublebarrieroption.hpp>
 #include <ored/portfolio/fxkikobarrieroption.hpp>
 #include <ored/portfolio/fxoption.hpp>
+#include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/dateparsers.hpp>
@@ -190,29 +191,17 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     bool knockedIn = false;
     bool knockedOut = false;
     Handle<Quote> spot = market->fxSpot(boughtCurrency_ + soldCurrency_);
-    
+
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
     if (!fxIndex_.empty()) {
-        auto fxi = market->fxIndex(fxIndex_);
-        if (!fxi.empty()) {
-            fxIndex = fxi.currentLink();
-        }
+        fxIndex = buildFxIndex(fxIndex_, soldCcy.code(), boughtCcy.code(), market,
+                               builder->configuration(MarketContext::pricing));
     }
-        
 
     // checking fixings
     if (startDate_ != "" && parseDate(startDate()) < today) {
-
         QL_REQUIRE(fxIndex_ != "", "no fxIndex provided");
         QL_REQUIRE(calendar_ != "", "no calendar provided");
-        bool inverted = false;
-        if (fxIndex->sourceCurrency() == soldCcy && fxIndex->targetCurrency() == boughtCcy) {
-            inverted = true;
-        } else {
-            QL_REQUIRE(fxIndex->sourceCurrency() == boughtCcy && fxIndex->targetCurrency() == soldCcy,
-                       "Invalid FX Index " << fxIndex_ << "for bought " << boughtCcy << "and sold " << soldCcy);
-        }
-
         Date d = start;
         while (d < today && !knockedIn && !knockedOut) {
             Real fixing = Null<Real>();
@@ -223,10 +212,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
                 ALOG("Got invalid FX fixing for index " << fxIndex_ << " on " << d
                                                         << "Skipping this date, assuming no trigger");
             } else {
-                if (inverted)
-                    fixing = 1.0 / fixing;
                 LOG("Checking FX fixing for index " << fxIndex_ << " on " << d << ", value " << fixing);
-
                 if (!knockedIn)
                     knockedIn = QuantExt::checkBarrier(fixing, knockInType, knockInLevel, strictBarrier);
                 if (!knockedOut)
@@ -346,7 +332,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, fxRates));
     }
 
-    if (start != Date()) {
+    if (start != Date() && !fxIndex_.empty()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))
             requiredFixings_.addFixingDate(d, fxIndex_, expiryDate);
     }
