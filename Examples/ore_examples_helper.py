@@ -43,7 +43,8 @@ def get_list_of_new_examples():
             "Performance",
             "Products",
             "ScriptedTrade",
-            "XvaRisk"
+            "XvaRisk",
+            "FRTB"
             ]
 
 def get_list_ore_academy():

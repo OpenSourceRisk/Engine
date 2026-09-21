@@ -991,6 +991,22 @@ public:
     void setZeroToParShiftSensitivityScenarioData(const std::string& xml);
     void setZeroToParShiftSensitivityScenarioDataFromFile(const std::string& fileName);
 
+    /***************************
+     * Setters for FRTB
+     ***************************/
+
+    void setFrtbCrif(const QuantLib::ext::shared_ptr<ore::analytics::Crif>& crif) { frtbCrif_ = crif; }
+    //! Divide the GIRR Delta Risk Weight by square root of two for some currency
+    //! as defined in MAR 21.44
+    void setFrtbApplyMAR21_44(bool apply = true) { frtbApplyMAR21_44_ = apply; }
+    //! DRC NS calculation variant: 1 = covered bonds use label2 seniority (default), 2 = covered bonds as separate
+    //! COVERED tier
+    void setFrtbDrcNsVariant(QuantLib::Size variant = 1) { frtbDrcNsVariant_ = variant; }
+    //! DRC SC grouping approach: true = decomposition (portfolio HBR, default), false = banking book (per-bucket HBR)
+    void setFrtbDrcScDecomposition(bool decomp = true) { frtbDrcScDecomposition_ = decomp; }
+    //! Regulatory framework for FRTB calculations: BCBS (default) or CRR2
+    void setRegulationParameters(const std::string& params = "BCBS") { regulationParameters_ = params; }
+
     // Set list of analytics that shall be run
     void setAnalytics(const std::string& s); // parse to set<string>
     void insertAnalytic(const std::string& s); 
@@ -1316,6 +1332,15 @@ public:
     const std::string& detailsConfigType() const { return detailsConfigType_; }
     void setDetailsConfigType(const std::string& type) { detailsConfigType_ = type; }
 
+    /***************************
+     * Getters for FRTB
+     ***************************/
+    std::string regulationParameters() const { return regulationParameters_; }
+    bool frtbDrcScDecomposition() const { return frtbDrcScDecomposition_; }
+    QuantLib::Size frtbDrcNsVariant() const { return frtbDrcNsVariant_; }
+    bool frtbApplyMAR21_44() const { return frtbApplyMAR21_44_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::Crif>& frtbCrif() const { return frtbCrif_; }
+
     /*************************************
      * List of analytics that shall be run
      *************************************/
@@ -1520,6 +1545,14 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> xvaExplainSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> xvaExplainSensitivityScenarioData_;
     double xvaExplainShiftThreshold_ = 0;
+
+    // Frtb Calculation
+    QuantLib::ext::shared_ptr<ore::analytics::Crif> frtbCrif_;
+    bool frtbApplyMAR21_44_ = true;
+    QuantLib::Size frtbDrcNsVariant_ = 1;
+    bool frtbDrcScDecomposition_ = true;
+    std::string regulationParameters_ = "BCBS";
+
 };
 
 std::vector<std::string> getFileNames(const std::string& fileString, const std::filesystem::path& path);
