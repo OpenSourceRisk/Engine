@@ -28,6 +28,7 @@ app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
 app/analytics/correlationanalytic.cpp
 app/analytics/crifanalytic.cpp
+app/analytics/frtbanalytic.cpp
 app/analytics/imscheduleanalytic.cpp
 app/analytics/parconversionanalytic.cpp
 app/analytics/parscenarioanalytic.cpp
@@ -141,6 +142,10 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+frtb/frtbcalculator.cpp
+frtb/frtbdrc.cpp
+frtb/frtbparameters.cpp
+frtb/frtbriskweights.cpp
 scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
@@ -259,6 +264,7 @@ app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
 app/analytics/correlationanalytic.hpp
 app/analytics/crifanalytic.hpp
+app/analytics/frtbanalytic.hpp
 app/analytics/imscheduleanalytic.hpp
 app/analytics/parconversionanalytic.hpp
 app/analytics/parscenarioanalytic.hpp
@@ -384,6 +390,10 @@ engine/varcalculator.hpp
 engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
+frtb/frtbcalculator.hpp
+frtb/frtbdrc.hpp
+frtb/frtbparameters.hpp
+frtb/frtbriskweights.hpp
 scenario/aggregationscenariodata.hpp
 scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
