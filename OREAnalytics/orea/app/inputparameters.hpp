@@ -840,7 +840,7 @@ public:
     void setDimRegressionOrder(Size s) { parameters_.set("xva", "dimRegressionOrder", s); }
     void setDimRegressors(const std::string& s) { parameters_.set("xva", "dimRegressors", s); }
     void setDimOutputGridPoints(const std::string& s) { parameters_.set("xva", "dimOutputGridPoints", s); }
-    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimOutputGridPoints", r); }
+    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimDistributionCoveredStdDevs", r); }
     void setDimDistributionGridSize(Size n) { parameters_.set("xva", "dimDistributionGridSize", n); }
     void setDimLocalRegressionEvaluations(Size s) { parameters_.set("xva", "dimLocalRegressionEvaluations", s); }
     void setDimLocalRegressionBandwidth(Real r) { parameters_.set("xva", "dimLocalRegressionBandwidth", r); }
