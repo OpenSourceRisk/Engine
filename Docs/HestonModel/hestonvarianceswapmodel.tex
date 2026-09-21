@@ -377,18 +377,84 @@ known starting variance $x$, define
   F(q,\tau;x)=E_x\left[\exp\left(-q\int_0^\tau v(u)du\right)\right].
 \end{equation}
 
-The CIR generator is
+Equation~\eqref{F_definition} is directly of Feynman--Kac form. For a one-dimensional diffusion
+
+\[
+  dX(t)=\mu(X(t))dt+a(X(t))dW(t)
+\]
+
+and a function
+
+\[
+  u(\tau,x)=E_x\left[\exp\left(-\int_0^\tau c(X(u))du\right)\psi(X(\tau))\right],
+\]
+
+Feynman--Kac gives
+
+\[
+  \frac{\partial u}{\partial\tau}=\mathcal Lu-c(x)u,
+  \qquad u(0,x)=\psi(x),
+\]
+
+where
+
+\[
+  \mathcal L f(x)=\mu(x)f_x(x)+\tfrac12a(x)^2f_{xx}(x)
+\]
+
+is the \emph{infinitesimal generator} of the diffusion. In the present case the diffusion is the CIR variance process
+$v$, so $\mu(x)=\kappa(\theta-x)$ and $a(x)=\sigma\sqrt{x}$. Thus the ``CIR generator'' means simply the
+infinitesimal generator of $v$:
 
 \begin{equation}\label{cir_generator}
   \mathcal L f(x)=\kappa(\theta-x)f_x(x)+\tfrac12\sigma^2x f_{xx}(x).
 \end{equation}
 
-The Feynman--Kac equation is
+For \eqref{F_definition}, the Feynman--Kac ingredients are read off directly. The terminal function is
+$\psi(x)=1$, since there is no factor multiplying the exponential at time $\tau$, and the running potential is
+$c(x)=qx$. Over an infinitesimal step $[u,u+du]$ the running integral contributes the factor
+
+\[
+  \exp[-q\,v(u)\,du]
+  =
+  1-q\,v(u)\,du+o(du).
+\]
+
+Substituting
+
+\[
+  \mu(x)=\kappa(\theta-x),\qquad
+  a(x)=\sigma\sqrt{x},\qquad
+  c(x)=qx
+\]
+
+into the general Feynman--Kac equation
+
+\[
+  \frac{\partial u}{\partial\tau}
+  =
+  \mathcal Lu-c(x)u,
+  \qquad
+  u(0,x)=\psi(x),
+\]
+
+and using $\mathcal L$ from \eqref{cir_generator}, together with $\psi\equiv1$ so that
+$F(q,0;x)=1$, gives
 
 \begin{equation}\label{integral_pde}
   \frac{\partial F}{\partial\tau}=\mathcal LF-qxF,
   \qquad F(q,0;x)=1.
 \end{equation}
+
+The term $-qxF$ is often called the \emph{killing} or \emph{potential} term. It is present precisely because
+\eqref{F_definition} contains the running integral of $v$. Since the CIR dynamics are time homogeneous, the same
+calculation applies to any interval of length $\tau$. In particular, conditional on the variance at a future start date
+$s$,
+
+\[
+ E\left[\left.\exp\left(-q\int_s^{s+\tau}v(u)du\right)\right|\mathcal F_s\right]
+ =F(q,\tau;v(s)).
+\]
 
 To solve it, use the exponential-affine ansatz
 
@@ -586,6 +652,11 @@ property to \eqref{integrated_transform} gives
 \end{split}
 \end{equation}
 
+The first conditional expectation in \eqref{tower_property} is therefore exactly the Feynman--Kac problem already
+solved in Section~\ref{sec:cir_integral_transform}, now applied over the shifted interval $[s,s+\tau]$ and conditional
+on $v(s)$. This gives the affine quantity $A(q,\tau)e^{-b(q,\tau)v(s)}$. Section~\ref{sec:level_transform} does not
+replace that calculation; it evaluates the remaining outer expectation over the random starting level $v(s)$.
+
 The integrated-variance calculation uses the window length $\tau$, not $s+\tau$. The waiting interval $[0,s]$ changes
 the distribution of the starting level but contributes no observations to the payoff.
 
@@ -601,11 +672,53 @@ For a fixed $b\geq0$, define the terminal-level transform
   G(s,x;b)=E_x[e^{-bv(s)}].
 \end{equation}
 
-Unlike \eqref{integral_pde}, its backward equation has no running integral or killing term:
+Although \eqref{G_definition} contains no running integral, it is still a special case of the same Feynman--Kac
+template used for \eqref{F_definition}. Writing the trivial identity
+
+\[
+  G(s,x;b)=E_x\!\left[
+    \exp\!\left(-\int_0^s 0\cdot v(u)\,du\right)e^{-b v(s)}
+  \right],
+\]
+
+we recognise the general form
+
+\[
+  u(s,x)=E_x\!\left[
+    \exp\!\left(-\int_0^s c(v(u))\,du\right)\psi(v(s))
+  \right]
+\]
+
+with running potential $c(x)\equiv0$ and terminal function $\psi(x)=e^{-bx}$. Substituting $c\equiv0$ into the
+Feynman--Kac equation
+
+\[
+  \frac{\partial u}{\partial s}=\mathcal Lu-c(x)u
+\]
+
+removes the potential term $-c(x)u$ entirely, leaving the Kolmogorov backward equation
 
 \begin{equation}\label{level_pde}
   \frac{\partial G}{\partial s}=\mathcal LG,\qquad G(0,x;b)=e^{-bx}.
 \end{equation}
+
+The absence of a running integral in \eqref{G_definition} is therefore not a departure from Feynman--Kac; it is the
+zero-potential special case of the same representation. During the waiting interval we only evolve the variance level
+from $v(0)=x$ to the random value $v(s)$; no realised variance is accumulated for the payoff over that interval.
+
+The initial condition follows directly from a zero waiting time:
+$G(0,x;b)=E_x[e^{-bv(0)}]=e^{-bx}$. Equivalently, for a small time step $\Delta s$, the Markov property gives
+
+\[
+  G(s+\Delta s,x;b)
+   =E_x[G(s,v(\Delta s);b)]
+   =G(s,x;b)+\Delta s\,\mathcal LG(s,x;b)+o(\Delta s),
+\]
+
+which yields \eqref{level_pde} after division by $\Delta s$ and taking $\Delta s\to0$. In contrast to
+\eqref{integral_pde}, there is no extra factor $\exp[-qv(0)\Delta s]$ in this short-time argument, so no term of the
+form $-qxG$ appears. The waiting period influences the payoff only through the distribution of the terminal level
+$v(s)$.
 
 Write
 
