@@ -3332,25 +3332,8 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
     // config along with a shift type, size and scheme. Then shifting at one of the tenors induces a shift in the par 
     // rate quote values in the base scenario.
 
-    // Get the tenors configured in simulation market parameters.
-    auto optSimMktTenors = simMarketData_->findYieldCurveTenors(rfName);
-    if (!optSimMktTenors) {
-        ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
-            << " since there are no tenors configured in simulation market.");
-        return;
-    }
-    const auto& simMktTenors = optSimMktTenors->get();
-    Size numSimMktTenors = simMktTenors.size();
-
-    if (baseQuoteValues.size() != numSimMktTenors) {
-        ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
-            << " since the number of base quote values (" << baseQuoteValues.size() << ") does not match "
-            "the number of simulation market tenors (" << numSimMktTenors << ").");
-        return;
-    }
-
     // Get the shift tenors.
-    vector<Period> shiftTenors = getYieldShiftTenors(parShiftData, rfType, rfName, simMktTenors);
+    vector<Period> shiftTenors = scenarioPillarsToPeriodVector(baseScenario_->asof(), parShiftData.shiftTenors, true);
 
     // Get the curve day counter from simulation market.
     DayCounter simMktDc = getDayCounter(rfType, rfName);
@@ -3380,18 +3363,18 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
 
         ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
 
-        vector<Real> shiftedQuoteValues(numSimMktTenors);
+        vector<Real> shiftedQuoteValues(baseQuoteValues.size());
 
         for (Size i = 0; i < shiftTenors.size(); ++i) {
 
             // Create a new scenario for this shift tenor.
             auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
 
-            // Apply zero rate shift at tenor point i.
+            // Apply shift at tenor point i.
             applyShift(i, shiftSize, up, shiftType, shiftTimes, baseQuoteValues, baseTimes, shiftedQuoteValues, true);
 
             // Populate the scenario with the shifted quote values.
-            for (Size k = 0; k < numSimMktTenors; ++k) {
+            for (Size k = 0; k < baseQuoteValues.size(); ++k) {
                 RiskFactorKey rfKey{ rfType, rfName, k };
 
                 if (!close_enough(shiftedQuoteValues[k], baseQuoteValues[k])) {

@@ -179,9 +179,15 @@ ShiftDetails CurveShiftDirectParData::getShift(const string& quoteName, const st
         }
     }
 
+    // It is acceptable for a quote to not be covered by any definition in a Grouping.
+    // Return the default 0 shift for `quoteName` in this case.
+    if (applicableDefnIndices.empty())
+        return {};
+
     // We expect the set `applicableDefnIndices` to contain exactly one element i.e. that our quote is covered by
-    // exactly one definition. We log a warning if this is not the case and return the default 0 shift for `quoteName`.
-    if (applicableDefnIndices.size() != 1) {
+    // exactly one definition. We log a warning if is covered by more than one definition in a Grouping and return 
+    // the default 0 shift for `quoteName`.
+    if (applicableDefnIndices.size() > 1) {
 
         vector<string> defnNames;
         defnNames.reserve(applicableDefnIndices.size());

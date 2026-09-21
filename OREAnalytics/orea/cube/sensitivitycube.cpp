@@ -232,12 +232,15 @@ Real SensitivityCube::npv(Size id) const { return cube_->getT0(id, 0); }
 
 namespace {
 Real scaling(const SensitivityCube::FactorData& fd) {
-    if (fd.targetShiftSize == 0.0 || fd.actualShiftSize == 0) {
+    if (fd.targetShiftSize == 0.0 && fd.actualShiftSize == 0.0)
+        return 1.0;
+
+    if (fd.targetShiftSize == 0.0 || fd.actualShiftSize == 0.0) {
         WLOG("Sensitivity Calculation: Scaling from different shift size is not possible, if that is configured. No "
-             "shift sizes available for '"
-             << fd.rfkey << "', check consistency of simulation and sensitivity config.");
+             "shift sizes available for '" << fd.rfkey << "', check consistency of simulation and sensitivity config.");
         return 1.0;
     }
+
     return fd.targetShiftSize / fd.actualShiftSize;
 }
 } // namespace
