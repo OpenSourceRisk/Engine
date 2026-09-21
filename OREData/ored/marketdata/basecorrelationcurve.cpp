@@ -300,7 +300,7 @@ BaseCorrelationCurve::adjustForLosses(const vector<Real>& detachPoints) const {
         Real newTranche = tranche - std::max(std::min(recovered - above, tranche), 0.0) -
                           std::max(std::min(lost - below, tranche), 0.0);
         Real newDetach = (newBelow + newTranche) / totalRemainingWeight;
-        if (newDetach > 1.0) {
+        if (!close(newDetach, 1.0) && newDetach > 1.0) {
             Real originalDetach = newDetach;
             newDetach = 1.0;
             std::ostringstream detail;
