@@ -167,9 +167,9 @@
                 <ShiftType>Absolute</ShiftType>
                 <ShiftSize>1</ShiftSize>
                 <Quotes>
-                  <Quote optional="true">FXFWD/RATE/GBP/USD/15M</Quote>
-                  <Quote optional="true">FXFWD/RATE/GBP/USD/18M</Quote>
-                  <Quote optional="true">FXFWD/RATE/GBP/USD/21M</Quote>
+                  <Quote>FXFWD/RATE/GBP/USD/15M</Quote>
+                  <Quote>FXFWD/RATE/GBP/USD/18M</Quote>
+                  <Quote>FXFWD/RATE/GBP/USD/21M</Quote>
                 </Quotes>
               </Definition>
               <Definition name="xccy_basis_1Y_to_5Y">

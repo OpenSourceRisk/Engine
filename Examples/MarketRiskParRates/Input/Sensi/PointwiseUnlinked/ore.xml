@@ -19,7 +19,7 @@
   <Analytics>
     <Analytic type="sensitivity">
       <Parameter name="active">Y</Parameter>
-      <Parameter name="marketConfigFile">SharedInputs/simulation.xml</Parameter>
+      <Parameter name="marketConfigFile">SharedInputs/simulation_par.xml</Parameter>
       <!-- It defaults to the main pricing engine file in any case but this avoids a log warning -->
       <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
       <Parameter name="sensitivityConfigFile">Sensi/PointwiseUnlinked/sensitivity.xml</Parameter>
