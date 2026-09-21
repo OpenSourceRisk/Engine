@@ -44,6 +44,7 @@ static const string variance_swap_script =
     "    adjStrike = pow(Strike, 2);\n"
     "ELSE\n"
     "    realisedVariance = sqrt(realisedVariance);\n"
+    "    adjStrike = Strike;\n"
     "END;\n"
     "payoff = Notional * (realisedVariance - adjStrike);\n"
     "payoff = PAY(payoff, SettlementDate, SettlementDate, PayCcy);\n"
