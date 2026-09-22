@@ -183,6 +183,8 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
         is.close();
     } else {
 
+        boost::timer::cpu_timer timer;
+
         LOG("Generate paths, fill internal fx and irState buffers...");
 
         // set up cache for paths
@@ -247,6 +249,8 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
                 }
             }
         }
+
+        LOG("path generation time    : " << static_cast<double>(timer.elapsed().wall) * 1e-9 << " sec");
     }
 
     if (!amcPathDataOutput.empty()) {
