@@ -7,10 +7,13 @@ import difflib
 import json
 import logging
 import pandas as pd
-try:
-    from datacompy.core import Compare
+try: # Maintain backward compatibility with older versions of datacompy.
+    from datacompy import PandasCompare as Compare
 except ImportError:
-    from datacompy import Compare
+    try:
+        from datacompy import Compare
+    except ImportError:
+        from datacompy.core import Compare
 import re
 import tempfile
 import jsondiff
