@@ -47,15 +47,15 @@
 
 namespace {
 
-using ore::data::CorrelationFactor;
-using ore::data::parseCorrelationFactor;
+using ore::data::RiskFactor;
+using ore::data::parseRiskFactor;
 using ore::data::parseInteger;
 using ore::data::XMLNode;
 using ore::data::XMLUtils;
 using std::string;
 
-CorrelationFactor fromNode(ore::data::XMLNode* node, const std::string& suffix) {
-    CorrelationFactor factor = parseCorrelationFactor(XMLUtils::getAttribute(node, "factor" + suffix));
+RiskFactor fromNode(ore::data::XMLNode* node, const std::string& suffix) {
+    RiskFactor factor = parseRiskFactor(XMLUtils::getAttribute(node, "factor" + suffix));
     string strIdx = XMLUtils::getAttribute(node, "index" + suffix);
     factor.index = strIdx.empty() ? 0 : parseInteger(strIdx);
     return factor;
@@ -77,8 +77,8 @@ void InstantaneousCorrelations::fromXML(XMLNode* node) {
     if (correlationNode != nullptr) {
         vector<XMLNode*> nodes = XMLUtils::getChildrenNodes(correlationNode, "Correlation");
         for (Size i = 0; i < nodes.size(); ++i) {
-            CorrelationFactor factor_1 = fromNode(nodes[i], "1");
-            CorrelationFactor factor_2 = fromNode(nodes[i], "2");
+            RiskFactor factor_1 = fromNode(nodes[i], "1");
+            RiskFactor factor_2 = fromNode(nodes[i], "2");
             Real corr = parseReal(XMLUtils::getNodeValue(nodes[i]));
             cmb.addCorrelation(factor_1, factor_2, corr);
         }
@@ -95,12 +95,12 @@ XMLNode* InstantaneousCorrelations::toXML(XMLDocument& doc) const {
         XMLNode* node = doc.allocNode("Correlation", to_string(it->second->value()));
         XMLUtils::appendNode(instantaneousCorrelationsNode, node);
 
-        CorrelationFactor f_1 = it->first.first;
+        RiskFactor f_1 = it->first.first;
         XMLUtils::addAttribute(doc, node, "factor1", to_string(f_1.type) + ":" + f_1.name);
         if (f_1.index != Null<Size>())
             XMLUtils::addAttribute(doc, node, "index1", to_string(f_1.index));
 
-        CorrelationFactor f_2 = it->first.second;
+        RiskFactor f_2 = it->first.second;
         XMLUtils::addAttribute(doc, node, "factor2", to_string(f_2.type) + ":" + f_2.name);
         if (f_2.index != Null<Size>())
             XMLUtils::addAttribute(doc, node, "index2", to_string(f_2.index));
@@ -116,13 +116,14 @@ bool InstantaneousCorrelations::operator==(const InstantaneousCorrelations& rhs)
 bool InstantaneousCorrelations::operator!=(const InstantaneousCorrelations& rhs) { return !(*this == rhs); }
 
 void MarketPriceOfRisk::fromXML(XMLNode* node) {
+    marketPriceOfRisk_.clear();
     if (XMLUtils::getNodeName(node) != "MarketPriceOfRisk") {
         node = XMLUtils::getChildNode(node, "MarketPriceOfRisk");
     }
     if (node != nullptr) {
         vector<XMLNode*> nodes = XMLUtils::getChildrenNodes(node, "Lambda");
         for (Size i = 0; i < nodes.size(); ++i) {
-            CorrelationFactor factor = fromNode(nodes[i], std::string());
+            RiskFactor factor = fromNode(nodes[i], std::string());
             Real value = parseReal(XMLUtils::getNodeValue(nodes[i]));
             marketPriceOfRisk_[factor] = value;
         }
@@ -134,7 +135,7 @@ XMLNode* MarketPriceOfRisk::toXML(XMLDocument& doc) const {
     for (auto it = marketPriceOfRisk_.begin(); it != marketPriceOfRisk_.end(); it++) {
         XMLNode* tmp = doc.allocNode("Lambda", to_string(it->second));
         XMLUtils::appendNode(node, tmp);
-        CorrelationFactor f = it->first;
+        RiskFactor f = it->first;
         XMLUtils::addAttribute(doc, node, "factor", to_string(f.type) + ":" + f.name);
     }
     return node;
@@ -159,6 +160,7 @@ void CrossAssetModelData::clear() {
     crCirConfigs_.clear();
     comConfigs_.clear();
     correlations_->clear();
+    marketPriceOfRisk_->clear();
 }
 
 void CrossAssetModelData::validate() {
@@ -496,6 +498,13 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
     LOG("CrossAssetModelData: adding correlations.");
     correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>();
     correlations_->fromXML(modelNode);
+    LOG("added " << correlations_->correlations().size() << " correlations.");
+
+    // market price of risk
+    LOG("CrossAssetModelData: adding market price of risk parameters.");
+    marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
+    marketPriceOfRisk_->fromXML(modelNode);
+    LOG("added " << marketPriceOfRisk_->marketPriceOfRisk().size() << " market price of risk paramters.");
 
     validate();
 
