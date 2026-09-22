@@ -41,6 +41,8 @@ string invertFx(const string& ccyPair) {
 namespace ore {
 namespace data {
 
+using QuantExt::CrossAssetModel;
+
 CorrelationKey CorrelationMatrixBuilder::createKey(const RiskFactor& f_1, const RiskFactor& f_2) const {
     QL_REQUIRE(f_1 != f_2, "Correlation factors must be unique: " << f_1 << ".");
     if (f_1 < f_2)
