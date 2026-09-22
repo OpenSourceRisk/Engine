@@ -41,6 +41,8 @@ string invertFx(const string& ccyPair) {
 namespace ore {
 namespace data {
 
+using QuantExt::CrossAssetModel;
+
 void MarketPriceOfRiskVectorBuilder::reset() { marketPriceOfRisk_.clear(); }
 
 QuantLib::Array MarketPriceOfRiskVectorBuilder::marketPriceOfRiskVector(const ProcessInfo& processInfo) const {
@@ -75,6 +77,8 @@ QuantLib::Real MarketPriceOfRiskVectorBuilder::getMarketPriceOfRisk(const RiskFa
         return it->second;
 
     // If factor is FX, look for inverse
+    // Note: This assumes that the market price of risk of the inverse pair is given w.r.t.
+    // the simulation base currency as well.
     if (f.type == CrossAssetModel::AssetType::FX) {
         RiskFactor invf{CrossAssetModel::AssetType::FX, invertFx(f.name), f.index};
         auto it = marketPriceOfRisk_.find(invf);
