@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <boost/test/unit_test.hpp>
 #include <orea/cube/inmemorycube.hpp>
+#include <orea/cube/jointnpvcube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/cube/jaggedcube.hpp>
@@ -470,6 +471,54 @@ BOOST_AUTO_TEST_CASE(testInMemoryCubeGetSetbyDateID) {
     Size samples = 1;
     DoublePrecisionInMemoryCube cube(Date(), ids, dates, samples);
     testCubeGetSetbyDateID(cube, 1e-14);
+}
+
+BOOST_AUTO_TEST_CASE(testJointNPVCubeSingleSourceIds) {
+    Date asof(1, QuantLib::Jan, 2016);
+    vector<Date> dates{asof + 1};
+    auto cube1 =
+        QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(asof, std::set<string>{"id1"}, dates, 1);
+    auto cube2 =
+        QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(asof, std::set<string>{"id2"}, dates, 1);
+    cube1->setT0(1.0, 0, 0);
+    cube1->set(2.0, 0, 0, 0, 0);
+    cube2->setT0(3.0, 0, 0);
+    cube2->set(4.0, 0, 0, 0, 0);
+
+    JointNPVCube cube(cube1, cube2);
+    const auto id1 = cube.idsAndIndexes().at("id1");
+    const auto id2 = cube.idsAndIndexes().at("id2");
+
+    BOOST_CHECK_EQUAL(cube.getT0(id1), 1.0);
+    BOOST_CHECK_EQUAL(cube.get(id1, 0, 0), 2.0);
+    BOOST_CHECK_EQUAL(cube.getT0(id2), 3.0);
+    BOOST_CHECK_EQUAL(cube.get(id2, 0, 0), 4.0);
+
+    cube.setT0(5.0, id1);
+    cube.set(6.0, id2, 0, 0);
+    BOOST_CHECK_EQUAL(cube1->getT0(0, 0), 5.0);
+    BOOST_CHECK_EQUAL(cube2->get(0, 0, 0, 0), 6.0);
+}
+
+BOOST_AUTO_TEST_CASE(testJointNPVCubeAggregatesDuplicateIds) {
+    Date asof(1, QuantLib::Jan, 2016);
+    vector<Date> dates{asof + 1};
+    auto cube1 =
+        QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(asof, std::set<string>{"id"}, dates, 1);
+    auto cube2 =
+        QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(asof, std::set<string>{"id"}, dates, 1);
+    cube1->setT0(1.25, 0, 0);
+    cube1->set(2.5, 0, 0, 0, 0);
+    cube2->setT0(3.75, 0, 0);
+    cube2->set(4.5, 0, 0, 0, 0);
+
+    JointNPVCube cube(cube1, cube2, {}, false);
+    const auto id = cube.idsAndIndexes().at("id");
+
+    BOOST_CHECK_EQUAL(cube.getT0(id), 5.0);
+    BOOST_CHECK_EQUAL(cube.get(id, 0, 0), 7.0);
+    BOOST_CHECK_THROW(cube.setT0(0.0, id), std::exception);
+    BOOST_CHECK_THROW(cube.set(0.0, id, 0, 0), std::exception);
 }
 
 BOOST_AUTO_TEST_CASE(testSinglePrecisionJaggedCube) {
