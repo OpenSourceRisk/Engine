@@ -35,7 +35,7 @@ namespace data {
 //! Market price of risk vector builder class
 class MarketPriceOfRiskVectorBuilder : public RiskFactorBasedBuilder {
 public:
-    explicit MarketPriceOfRiskVectorBuilder(const std::map<RiskFactor, Real>& marketPriceOfRisk)
+    explicit MarketPriceOfRiskVectorBuilder(const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk)
         : marketPriceOfRisk_(marketPriceOfRisk) {}
 
     //! Clear all data
