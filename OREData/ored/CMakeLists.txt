@@ -350,6 +350,7 @@ portfolio/underlying.cpp
 portfolio/utilities.cpp
 portfolio/vanillaoption.cpp
 portfolio/varianceswap.cpp
+portfolio/varianceswapscripted.cpp
 portfolio/windowbarrieroption.cpp
 portfolio/worstofbasketswap.cpp
 report/csvreport.cpp
@@ -810,6 +811,7 @@ portfolio/underlying.hpp
 portfolio/utilities.hpp
 portfolio/vanillaoption.hpp
 portfolio/varianceswap.hpp
+portfolio/varianceswapscripted.hpp
 portfolio/windowbarrieroption.hpp
 portfolio/worstofbasketswap.hpp
 report/csvreport.hpp

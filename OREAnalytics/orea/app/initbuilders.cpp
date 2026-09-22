@@ -20,6 +20,11 @@
 
 #include <orea/app/analytic.hpp>
 #include <orea/app/analytics/analyticfactory.hpp>
+#include <orea/app/analytics/bacvaanalytic.hpp>
+#include <orea/app/analytics/calibrationanalytic.hpp>
+#include <orea/app/analytics/correlationanalytic.hpp>
+#include <orea/app/analytics/crifanalytic.hpp>
+#include <orea/app/analytics/frtbanalytic.hpp>
 #include <orea/app/analytics/imscheduleanalytic.hpp>
 #include <orea/app/analytics/parconversionanalytic.hpp>
 #include <orea/app/analytics/parscenarioanalytic.hpp>
@@ -28,10 +33,13 @@
 #include <orea/app/analytics/pnlexplainanalytic.hpp>
 #include <orea/app/analytics/portfoliodetailsanalytic.hpp>
 #include <orea/app/analytics/pricinganalytic.hpp>
+#include <orea/app/analytics/saccranalytic.hpp>
+#include <orea/app/analytics/sacvaanalytic.hpp>
 #include <orea/app/analytics/scenarioanalytic.hpp>
 #include <orea/app/analytics/scenariogenerationanalytic.hpp>
 #include <orea/app/analytics/sensitivitystressanalytic.hpp>
 #include <orea/app/analytics/simmanalytic.hpp>
+#include <orea/app/analytics/smrcanalytic.hpp>
 #include <orea/app/analytics/stressedsimmanalytic.hpp>
 #include <orea/app/analytics/stresstestanalytic.hpp>
 #include <orea/app/analytics/varanalytic.hpp>
@@ -40,13 +48,6 @@
 #include <orea/app/analytics/xvasensitivityanalytic.hpp>
 #include <orea/app/analytics/xvastressanalytic.hpp>
 #include <orea/app/analytics/zerotoparshiftanalytic.hpp>
-#include <orea/app/analytics/calibrationanalytic.hpp>
-#include <orea/app/analytics/correlationanalytic.hpp>
-#include <orea/app/analytics/sacvaanalytic.hpp>
-#include <orea/app/analytics/saccranalytic.hpp>
-#include <orea/app/analytics/bacvaanalytic.hpp>
-#include <orea/app/analytics/smrcanalytic.hpp>
-#include <orea/app/analytics/crifanalytic.hpp>
 
 #include <ored/utilities/databuilders.hpp>
 
@@ -94,6 +95,7 @@ void initBuilders(const bool registerOREAnalytics) {
         ORE_REGISTER_ANALYTIC_BUILDER("SMRC", {}, SmrcAnalytic, false);
         ORE_REGISTER_ANALYTIC_BUILDER("CRIF", {}, CrifAnalytic, false);
         ORE_REGISTER_ANALYTIC_BUILDER("SENSITIVITY_STRESS", {}, SensitivityStressAnalytic, false);
+        ORE_REGISTER_ANALYTIC_BUILDER("FRTB", {}, FrtbAnalytic, false);
     }
 }
 
