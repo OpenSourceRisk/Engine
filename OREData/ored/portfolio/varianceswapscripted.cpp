@@ -33,6 +33,7 @@ namespace data {
 
 static const string variance_swap_script =
     "NUMBER i, realisedVariance, adjStrike, payoff;\n"
+    "NUMBER adjCap, adjFloor;\n"
     "NUMBER price_i, price_i_1;\n"
     "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
     "    price_i = Underlying(ObservationSchedule[i]);\n"
@@ -40,11 +41,21 @@ static const string variance_swap_script =
     "    realisedVariance = realisedVariance + pow(ln(price_i/price_i_1), 2);\n"
     "END;\n"
     "realisedVariance = (252 / (SIZE(ObservationSchedule) - 1)) * realisedVariance;\n"
+    "adjCap = Strike * Cap;\n"
+    "adjFloor = Strike * Floor;\n"
     "IF VariancePayoff == 1 THEN\n"
     "    adjStrike = pow(Strike, 2);\n"
+    "    adjCap = pow(adjCap, 2);\n"
+    "    adjFloor = pow(adjFloor, 2);\n"
     "ELSE\n"
     "    realisedVariance = sqrt(realisedVariance);\n"
     "    adjStrike = Strike;\n"
+    "END;\n"
+    "IF Cap != 0 THEN\n"
+    "    realisedVariance = min(adjCap, realisedVariance);\n"
+    "END;\n"
+    "IF Floor != 0 THEN\n"
+    "    realisedVariance = max(adjFloor, realisedVariance);\n"
     "END;\n"
     "payoff = Notional * (realisedVariance - adjStrike);\n"
     "payoff = PAY(payoff, SettlementDate, SettlementDate, PayCcy);\n"
@@ -78,7 +89,8 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     numbers_.emplace_back("Number", "Notional", to_string(notional_));
     numbers_.emplace_back("Number", "LongShort", positionType == Position::Long ? "1" : "-1");
     numbers_.emplace_back("Number", "VariancePayoff", parseMomentType(momentType_) == MomentType::Variance ? "1" : "-1");
-
+    numbers_.emplace_back("Number", "Cap", to_string(cap_));
+    numbers_.emplace_back("Number", "Floor", to_string(floor_));
     
     currencies_.emplace_back("Currency", "PayCcy", currency_);
 

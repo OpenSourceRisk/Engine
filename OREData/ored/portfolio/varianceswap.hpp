@@ -48,9 +48,9 @@ public:
     AssetClass assetClassUnderlying() { return assetClassUnderlying_; }
     const string& momentType() const { return momentType_; }
     const bool addPastDividends() { return addPastDividends_; }
-    double cap() const { return cap_; }
-    double floor() const { return floor_; }
-    bool nakedOption() const { return nakedOption_; }
+    const double& cap() const { return cap_; }
+    const double& floor() const { return floor_; }
+    const bool& nakedOption() const { return nakedOption_; }
 
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(ore::data::XMLDocument& doc) const override;

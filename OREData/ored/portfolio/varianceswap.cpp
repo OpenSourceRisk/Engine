@@ -96,9 +96,24 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
         cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
 
     bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
-    // FIXME: missing prefix for isCapOrFloor gate
+    string assetPrefix;
+    switch (assetClassUnderlying_) {
+    case AssetClass::EQ:
+        assetPrefix = "Equity";
+        break;
+    case AssetClass::FX:
+        assetPrefix = "Fx";
+        break;
+    case AssetClass::COM:
+        assetPrefix = "Commodity";
+        break;
+    default:
+        QL_FAIL("Unsupported asset class " << assetClassUnderlying_);
+    }
+
     string tradeTypeBuilder = !isCapOrFloor ? tradeType_
-                                            : (nakedOption_ ? "VarianceCapFloor" : "CappedFlooredVarianceSwap");
+                                            : nakedOption_ ? assetPrefix + "VarianceCapFloor"
+                                            : assetPrefix + "CappedFlooredVarianceSwap";
     // Pricing Engine
     QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeTypeBuilder);
     QL_REQUIRE(builder, "No builder found for " << tradeTypeBuilder);

@@ -38,9 +38,10 @@ public:
     explicit VarianceSwapScripted(const std::string& tradeType = "VarianceSwapScripted") : ScriptedTrade(tradeType) {}
     VarianceSwapScripted(const string& startDate, const string& endDate, const string& currency,
         double notional, const string& calendar, const QuantLib::ext::shared_ptr<Underlying>& underlying,
-        const string& longShort, double strike, const string& momentType)
+        const string& longShort, double strike, const string& momentType, const double& cap, const double& floor)
         : startDate_(startDate), endDate_(endDate), currency_(currency), notional_(notional), calendar_(calendar),
-        underlying_(underlying), longShort_(longShort), strike_(strike), momentType_(momentType) {
+        underlying_(underlying), longShort_(longShort), strike_(strike), momentType_(momentType),
+        cap_(cap), floor_(floor) {
         initIndices();
     }
     void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
@@ -59,6 +60,8 @@ protected:
     string longShort_;
     double strike_;
     string momentType_;
+    double cap_;
+    double floor_;
     // TODO: add missing fields - name, addPastDividends
 };
 
