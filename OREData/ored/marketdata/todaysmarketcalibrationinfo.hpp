@@ -26,6 +26,7 @@
 #include <ored/portfolio/cashflowutils.hpp>
 
 #include <ql/math/array.hpp>
+#include <ql/math/matrix.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/period.hpp>
 #include <ql/utilities/null.hpp>
