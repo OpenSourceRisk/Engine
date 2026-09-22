@@ -27,6 +27,9 @@
 #include <qle/models/projectedcrossassetmodel.hpp>
 
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
+
+#include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
 
 namespace ore {
 namespace data {

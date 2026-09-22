@@ -28,13 +28,18 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
                  const Real initialPrice, const std::vector<QuantLib::Leg>& fundingLeg, const bool payTotalReturnLeg,
                  const std::vector<Date>& valuationDates, const std::vector<Date>& paymentDates,
                  const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool payBondCashFlowsImmediately,
-                 const Currency& fundingCurrency, const Currency& bondCurrency, const bool applyFXIndexFixingDays,
-                 const Period& payLagPeriod, const Calendar& paymentCalendar)
+                 const Currency& fundingCurrency, const Currency& bondCurrency,
+                 const bool applyFXIndexFixingDays,
+                 const Period& payLagPeriod, const Calendar& paymentCalendar,
+                 const std::vector<Date>& bondCashflowPaymentDates, std::optional<AdditionalCashFlowInput> additional)
     : bondIndex_(bondIndex), bondNotional_(bondNotional), initialPrice_(initialPrice), fundingLeg_(fundingLeg),
       payTotalReturnLeg_(payTotalReturnLeg), fxIndex_(fxIndex),
       payBondCashFlowsImmediately_(payBondCashFlowsImmediately), fundingCurrency_(fundingCurrency),
-      bondCurrency_(bondCurrency), applyFXIndexFixingDays_(applyFXIndexFixingDays), payLagPeriod_(payLagPeriod),
-      paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates) {
+      bondCurrency_(bondCurrency),
+      applyFXIndexFixingDays_(applyFXIndexFixingDays),
+      payLagPeriod_(payLagPeriod),
+    paymentCalendar_(paymentCalendar), valuationDates_(valuationDates), paymentDates_(paymentDates),
+    bondCashflowPaymentDates_(bondCashflowPaymentDates) {
 
     QL_REQUIRE(bondIndex, "BondTRS: no bond index given");
 
@@ -64,6 +69,10 @@ BondTRS::BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex
     returnLeg_ = BondTRSLeg(valuationDates_, paymentDates_, bondNotional_, bondIndex_, fxIndex_)
                      .withInitialPrice(initialPrice_)
                      .withApplyFXIndexFixingDays(applyFXIndexFixingDays_);
+
+    if (additional) {
+        additional_ = *additional;
+    }
 }
 
 bool BondTRS::isExpired() const { return detail::simple_event(valuationDates_.back()).hasOccurred(); }
@@ -84,7 +93,11 @@ void BondTRS::setupArguments(PricingEngine::arguments* args) const {
     arguments->paymentCalendar = paymentCalendar_;
     arguments->valuationDates = valuationDates_;
     arguments->paymentDates = paymentDates_;
-    arguments->paymentLag = paymentLag_;
+    arguments->bondCashflowPaymentDates = bondCashflowPaymentDates_;
+
+    if (additional_) {
+        arguments->additional = additional_;
+    }
 }
 
 void BondTRS::calculate() const {

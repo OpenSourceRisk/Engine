@@ -21,7 +21,6 @@
 
 #pragma once
 
-#include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/tradebarrier.hpp>
 
 namespace ore {
@@ -41,6 +40,15 @@ public:
                 const std::optional<string>& strictComparison = std::nullopt, const std::optional<bool>& overrideTriggered = std::nullopt)
         : initialized_(true), type_(barrierType), levels_(levels), rebate_(rebate), tradeBarriers_(tradeBarriers),
           style_(style), strictComparison_(strictComparison), overrideTriggered_(overrideTriggered) {}
+    //! Constructor with explicit rebate currency / pay time
+    BarrierData(const std::string& barrierType, const std::vector<double>& levels, const double rebate,
+                const std::vector<ore::data::TradeBarrier>& tradeBarriers, const std::string& rebateCurrency,
+                const std::string& rebatePayTime, const std::string& style = std::string(),
+                const std::optional<string>& strictComparison = std::nullopt,
+                const std::optional<bool>& overrideTriggered = std::nullopt)
+        : initialized_(true), type_(barrierType), levels_(levels), rebate_(rebate), tradeBarriers_(tradeBarriers),
+          rebateCurrency_(rebateCurrency), rebatePayTime_(rebatePayTime), style_(style),
+          strictComparison_(strictComparison), overrideTriggered_(overrideTriggered) {}
 
     //! \name Inspectors
     //@{

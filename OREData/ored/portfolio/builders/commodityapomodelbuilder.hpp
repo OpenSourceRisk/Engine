@@ -25,7 +25,9 @@
 
 #include <ored/model/assetmodelbuilderbase.hpp>
 
-#include <qle/instruments/commodityapo.hpp>
+namespace QuantExt {
+class CommodityAveragePriceOption;
+}
 
 namespace ore {
 namespace data {

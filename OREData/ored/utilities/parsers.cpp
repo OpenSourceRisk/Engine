@@ -25,6 +25,7 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/scripting/models/heston.hpp>
 
@@ -275,6 +276,8 @@ DayCounter parseDayCounter(const string& s) {
                                         {"Actual/Actual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ISMA)", ActualActual(ActualActual::ISMA)},
                                         {"ACT/ACT.ISMA", ActualActual(ActualActual::ISMA)},
+                                        {"ACTB/ACTB", ActualActual(ActualActual::ISMA)},
+                                        {"ActB/ActB", ActualActual(ActualActual::ISMA)},
                                         {"ActActICMA", ActualActual(ActualActual::ISMA)},
                                         {"Actual/Actual (ICMA)", ActualActual(ActualActual::ISMA)},
                                         {"ActualActual (ICMA)", ActualActual(ActualActual::ISMA)},
@@ -300,7 +303,6 @@ DayCounter parseDayCounter(const string& s) {
     auto it = m.find(s);
     if (it != m.end()) {
         return it->second;
-
     } else {
         QL_FAIL("DayCounter \"" << s << "\" not recognized");
     }
@@ -314,6 +316,10 @@ QuantExt::ConfigurableCurrency::Type parseCurrencyType(const string& s) {
         {"Fiat", QuantExt::ConfigurableCurrency::Type::Major}, {"Metal", QuantExt::ConfigurableCurrency::Type::Metal}, 
         {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
         {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
+
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
 
     auto it = m.find(s);
     if (it != m.end()) {
@@ -1622,13 +1628,16 @@ YieldCurveSegment::DuplicatePillarPolicy parseDuplicatePillarPolicy(const std::s
         return YieldCurveSegment::DuplicatePillarPolicy::KeepLast;
     else if (s == "KeepFirst")
         return YieldCurveSegment::DuplicatePillarPolicy::KeepFirst;
+    else if (s == "KeepDated")
+        return YieldCurveSegment::DuplicatePillarPolicy::KeepDated;
     else if (s == "KeepAll")
         return YieldCurveSegment::DuplicatePillarPolicy::KeepAll;
     else if (s == "ThrowError")
         return YieldCurveSegment::DuplicatePillarPolicy::ThrowError;
     else {
         QL_FAIL("DuplicatePillarPolicy '" << s
-                                          << "' not recognized, expected KeepLast, KeepFirst, KeepAll, ThrowError");
+                                          << "' not recognized, expected KeepLast, KeepFirst, KeepDated, KeepAll, "
+                                             "ThrowError");
     }
 }
 
@@ -1637,6 +1646,8 @@ std::ostream& operator<<(std::ostream& os, const YieldCurveSegment::DuplicatePil
         return os << "KeepLast";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepFirst) {
         return os << "KeepFirst";
+    } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepDated) {
+        return os << "KeepDated";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::KeepAll) {
         return os << "KeepAll";
     } else if (c == YieldCurveSegment::DuplicatePillarPolicy::ThrowError) {

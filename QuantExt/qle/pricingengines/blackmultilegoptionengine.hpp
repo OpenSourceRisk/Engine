@@ -59,6 +59,7 @@ protected:
     mutable QuantLib::ext::shared_ptr<Exercise> exercise_;
     mutable Settlement::Type settlementType_;
     mutable Settlement::Method settlementMethod_;
+    mutable std::vector<Date> settlementDates_;
     mutable bool midCouponExercise_;
     mutable Period noticePeriod_;
     mutable Calendar noticeCalendar_;

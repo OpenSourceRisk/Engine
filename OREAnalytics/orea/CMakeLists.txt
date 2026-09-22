@@ -22,11 +22,13 @@ aggregation/simmhelper.cpp
 aggregation/staticcreditxvacalculator.cpp
 aggregation/xvacalculator.cpp
 app/analytic.cpp
+app/analytics/addbermudanclones.cpp
 app/analytics/analyticfactory.cpp
 app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
 app/analytics/correlationanalytic.cpp
 app/analytics/crifanalytic.cpp
+app/analytics/frtbanalytic.cpp
 app/analytics/imscheduleanalytic.cpp
 app/analytics/parconversionanalytic.cpp
 app/analytics/parscenarioanalytic.cpp
@@ -139,6 +141,11 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+frtb/frtbcalculator.cpp
+frtb/frtbdrc.cpp
+frtb/frtbparameters.cpp
+frtb/frtbriskweights.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
 scenario/crossassetmodelscenariogenerator.cpp
@@ -250,11 +257,13 @@ aggregation/simmhelper.hpp
 aggregation/staticcreditxvacalculator.hpp
 aggregation/xvacalculator.hpp
 app/analytic.hpp
+app/analytics/addbermudanclones.hpp
 app/analytics/analyticfactory.hpp
 app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
 app/analytics/correlationanalytic.hpp
 app/analytics/crifanalytic.hpp
+app/analytics/frtbanalytic.hpp
 app/analytics/imscheduleanalytic.hpp
 app/analytics/parconversionanalytic.hpp
 app/analytics/parscenarioanalytic.hpp
@@ -379,7 +388,12 @@ engine/varcalculator.hpp
 engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
+frtb/frtbcalculator.hpp
+frtb/frtbdrc.hpp
+frtb/frtbparameters.hpp
+frtb/frtbriskweights.hpp
 scenario/aggregationscenariodata.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
 scenario/clonescenariofactory.hpp
 scenario/crossassetmodelscenariogenerator.hpp
@@ -499,11 +513,23 @@ if(ORE_MULTITHREADING_CPU_AFFINITY)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${OREA_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+    set(OREA_PCH_HEADERS
+        $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifrecord.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crif.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmbucketmapper.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifconfiguration.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmconfiguration.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND OREA_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${OREA_LIB_NAME} PUBLIC ${OREA_PCH_HEADERS})
 endif()
 
 # Installation properties.

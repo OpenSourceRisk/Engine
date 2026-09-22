@@ -18,6 +18,7 @@
 
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/currency.hpp>
@@ -75,8 +76,8 @@ void CurrencyConfig::fromXML(XMLNode* baseNode) {
 
             addCurrencies();
 
-        } catch (std::exception&) {
-            ALOG("error loading currency config for name " << name << " iso code " << isoCode);
+        } catch (std::exception& e) {
+            ALOG("error loading currency config for name " << name << " iso code " << isoCode << ": " << e.what());
         }
     }
 }

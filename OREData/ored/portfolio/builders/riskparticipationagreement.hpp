@@ -23,17 +23,17 @@
 
 #pragma once
 
-#include <ored/portfolio/riskparticipationagreement.hpp>
-
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 
-#include <qle/instruments/riskparticipationagreement.hpp>
-
-#include <boost/make_shared.hpp>
+namespace QuantExt {
+class RiskParticipationAgreement;
+}
 
 namespace ore {
 namespace data {
+
+class RiskParticipationAgreement;
 
 //! RPA base engine builder
 class RiskParticipationAgreementEngineBuilderBase

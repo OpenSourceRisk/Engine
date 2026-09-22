@@ -17,6 +17,7 @@
 */
 
 #include <orea/app/structuredanalyticserror.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/engine/decomposedsensitivitystream.hpp>
 #include <orea/engine/creditindexdecomposition.hpp>

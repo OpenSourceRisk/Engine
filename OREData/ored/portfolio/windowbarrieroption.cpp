@@ -19,6 +19,7 @@
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
@@ -161,7 +162,7 @@ void WindowBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     // set script
 
     script_[""] = ScriptedTradeScriptData(
-        window_barrier_script, "Option",
+        window_barrier_script, "Option", {},
         {{"currentNotional", "currentNotional"},
          {"saccrNotional", "saccrNotional"},
          {"forwardPrice", "forwardPrice"},
@@ -171,7 +172,7 @@ void WindowBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlying", {"Strike", "BarrierLevel"})});
 
     script_["AMC"] = ScriptedTradeScriptData(
-        window_barrier_amc_script, "Option",
+        window_barrier_amc_script, "Option", {},
         {{"currentNotional", "currentNotional"},
          {"saccrNotional", "saccrNotional"},
          {"forwardPrice", "forwardPrice"},

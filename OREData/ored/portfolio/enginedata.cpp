@@ -33,9 +33,13 @@ void EngineData::clear() {
     engine_.clear();
     engineParams_.clear();
     globalParams_.clear();
+    setDefaults();
 }
 
 void EngineData::fromXML(XMLNode* root) {
+
+    clear();
+
     XMLUtils::checkNode(root, "PricingEngines");
 
     // Get global parameters if there are any
@@ -118,6 +122,13 @@ XMLNode* EngineData::toXML(XMLDocument& doc) const {
         }
     }
     return pricingEnginesNode;
+}
+
+void EngineData::setDefaults() {
+    model_["Payment"] = "DiscountedCashflows";
+    engine_["Payment"] = "DiscountingSwapEngine";
+    modelParams_["Payment"];
+    engineParams_["Payment"];
 }
 
 // we assume all the maps have the same keys

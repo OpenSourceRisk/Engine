@@ -233,13 +233,15 @@ public:
                      std::unique_ptr<MultiThreadArgs> multiThreadArgs = nullptr, const bool breakdown = false,
                      const bool requireTradePnl = false, const bool requireRiskFactorPnl = false,
                      const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
-                     const bool riskClassBreakdown = true)
+                     const bool riskClassBreakdown = true, const bool useSimulationSpreadedTermStructures = false,
+                     const bool includePeriodCashflow = false)
         : calculationCurrency_(calculationCurrency), portfolio_(portfolio), portfolioFilter_(portfolioFilter),
           period_(period), hisScenGen_(hisScenGen), sensiArgs_(std::move(sensiArgs)),
           fullRevalArgs_(std::move(fullRevalArgs)), multiThreadArgs_(std::move(multiThreadArgs)), breakdown_(breakdown),
           requireTradePnl_(requireTradePnl), requireRiskFactorPnl_(requireRiskFactorPnl),
           useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades),
-          riskClassBreakdown_(riskClassBreakdown) {}
+          riskClassBreakdown_(riskClassBreakdown), useSimulationSpreadedTermStructures_(useSimulationSpreadedTermStructures),
+          includePeriodCashflow_(includePeriodCashflow) {}
     virtual ~MarketRiskReport() {}
 
     virtual void initialise();
@@ -257,6 +259,9 @@ public:
         \remark This will only have an effect when full revaluation is enabled
     */
     void enableCubeWrite(const std::string& cubeDir, const std::string& cubeFilename);
+
+    //! Use spreaded term structures in the full-reval sim market(s); must be set before calculate().
+    void setUseSimulationSpreadedTermStructures(const bool b) { useSimulationSpreadedTermStructures_ = b; }
 
 protected:
     //! Method for shared initialisation
@@ -283,6 +288,8 @@ protected:
     bool useAtParCouponsCurves_ = true;
     bool useAtParCouponsTrades_ = true;
     bool riskClassBreakdown_ = true;
+    bool useSimulationSpreadedTermStructures_;
+    bool includePeriodCashflow_ = false;
 
     QuantLib::ext::shared_ptr<MarketRiskGroupBaseContainer> riskGroups_;
     QuantLib::ext::shared_ptr<TradeGroupBaseContainer> tradeGroups_;

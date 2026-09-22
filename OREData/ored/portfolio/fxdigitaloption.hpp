@@ -60,6 +60,7 @@ public:
     double strike() const { return strike_; }
     const string& payoffCurrency() const { return payoffCurrency_; }
     double payoffAmount() const { return payoffAmount_; }
+    const string& fxIndex() const { return fxIndex_; }
     //@}
 
     //! \name Serialisation
@@ -72,7 +73,7 @@ private:
     Real strike_;
     string payoffCurrency_;
     Real payoffAmount_;
-    std::string fxIndex_;
+    string fxIndex_;
 };
 } // namespace data
 } // namespace oreplus

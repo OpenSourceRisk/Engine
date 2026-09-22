@@ -28,19 +28,25 @@
 #include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/powerloadprofiledata.hpp>
 #include <ql/quotes/deltavolquote.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <ql/instruments/overnightindexfuture.hpp>
+#include <ql/cashflows/rateaveraging.hpp>
+#include <ql/indexes/region.hpp>
 #include <ql/instruments/bond.hpp>
 #include <ql/option.hpp>
 #include <qle/cashflows/subperiodscoupon.hpp> // SubPeriodsCouponType
-#include <qle/indexes/bmaindexwrapper.hpp>
-#include <qle/indexes/commodityindex.hpp>
 #include <qle/time/fxdategeneration.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+
+namespace QuantLib {
+class IborIndex;
+class OvernightIndex;
+class ZeroInflationIndex;
+} // namespace QuantLib
+
+namespace QuantExt {
+class BMAIndexWrapper;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {
@@ -125,9 +131,9 @@ public:
 
     /*! add an override to the conventions */
     void setConventionsOverride(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride) {
-		boost::unique_lock<boost::shared_mutex> lock(mutex_);
-		conventionsOverride_ = conventionsOverride;
-	}
+        boost::unique_lock<boost::shared_mutex> lock(mutex_);
+        conventionsOverride_ = conventionsOverride;
+    }
 
     /*! Returns the convention if found and throws if not */
     QuantLib::ext::shared_ptr<Convention> get(const string& id) const;
@@ -166,6 +172,16 @@ public:
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     //@}
+
+    //! Get convention with ID `id` of specific type `T`.
+    template <class T>
+    QuantLib::ext::shared_ptr<T> get(const std::string& id) const {
+        auto conv = get(id);
+        QL_REQUIRE(conv, "No convention found with ID: " << id);
+        auto result = QuantLib::ext::dynamic_pointer_cast<T>(conv);
+        QL_REQUIRE(result, "Convention with ID '" << id << "' has type " << conv->type() << ", not the expected type");
+        return result;
+    }
 
 private:
     mutable map<string, QuantLib::ext::shared_ptr<Convention>> data_;
@@ -1142,7 +1158,8 @@ public:
                                    const std::string& strFloatIndexIsResettable = "",
                                    const string& strIncludeSpread = "", const string& strLookback = "",
                                    const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "");
+                                   const string& strIsAveraged = "", const string& strObservationShift = "",
+                                   string strFloatTenor = "");
     //@}
 
     //! \name Inspectors
@@ -1154,6 +1171,7 @@ public:
     QuantLib::Frequency fixedFrequency() const { return fixedFrequency_; }
     QuantLib::BusinessDayConvention fixedConvention() const { return fixedConvention_; }
     const QuantLib::DayCounter& fixedDayCounter() const { return fixedDayCounter_; }
+    const std::string& indexName() const { return strIndex_; }
     QuantLib::ext::shared_ptr<QuantLib::IborIndex> index() const;
     bool eom() const { return eom_; }
     bool isResettable() const { return isResettable_; }
@@ -1166,6 +1184,8 @@ public:
     QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
     QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
     //@}
 
     //! \name Serialisation interface
@@ -1212,6 +1232,10 @@ private:
     std::string strIsAveraged_;
     std::string strObservationShift_;
 
+    // Added later and mostly applicable to OIS. Optional to give the tenor on the floating leg.
+    // If not given, the tenor is taken from the index.
+    std::string strFloatTenor_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1219,6 +1243,8 @@ private:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor_;
 };
 
 //! Container for storing Credit Default Swap quote conventions

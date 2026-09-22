@@ -159,11 +159,11 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
                     n_u[p] = r_->numeraire(t1, rState_u[p], r0_);
 
                     sState_u[p] = S_->marginalStep(t0, sState_u[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r_u[p],
-                                                   q_u[p], FxModel::Discretization::Euler);
+                                                   q_u[p], true);
                 }
 
                 sStateProv[p] = S_->marginalStep(t0, sState[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r[p], q[p],
-                                                 FxModel::Discretization::Euler);
+                                                 true);
             }
 
             // iterate over strikes and accumulate results
@@ -220,7 +220,7 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
         for (Size p = 0; p < nPaths_; ++p) {
             Array dw = variates[p][i] * sqrtCorrelation;
             sState[p] = S_->marginalStep(t0, sState[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r[p], q[p],
-                                         FxModel::Discretization::Euler);
+                                         true);
         }
 
     } // loop over time grid

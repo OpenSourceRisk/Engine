@@ -19,6 +19,7 @@
 
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/fxvolcurve.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
 #include <ored/utilities/indexparser.hpp>

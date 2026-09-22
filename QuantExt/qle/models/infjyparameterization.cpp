@@ -53,9 +53,9 @@ const QuantLib::ext::shared_ptr<Parameter> InfJyParameterization::parameter(cons
     }
 }
 
-void InfJyParameterization::update() const {
-    realRate_->update();
-    index_->update();
+void InfJyParameterization::updateParametrization() const {
+    realRate_->updateParametrization();
+    index_->updateParametrization();
 }
 
 QuantLib::ext::shared_ptr<Lgm1fParametrization<ZeroInflationTermStructure>> InfJyParameterization::realRate() const {

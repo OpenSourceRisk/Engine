@@ -17,6 +17,9 @@
 */
 
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
+#include <ored/portfolio/riskparticipationagreement.hpp>
+#include <qle/instruments/riskparticipationagreement.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/swaption.hpp>
 
@@ -156,12 +159,10 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::engineImpl(const std::string
     Date today = Settings::instance().evaluationDate();
     Date calibrationMaturity = std::max(qlInstr->underlyingMaturity(), today);
 
-    // the first ibor / ois index found
-    QuantLib::ext::shared_ptr<InterestRateIndex> index;
-    std::string qualifier;
+    // qualifier, an IR index from the underlying legs or the npv currency if no IR index is found.
+    string qualifier;
 
     // if protection end <= today there is no model dependent part to value (just fees, possibly)
-
     if (rpa->protectionEnd() > today) {
 
         std::vector<Date> gridDates = RiskParticipationAgreementBaseEngine::buildDiscretisationGrid(
@@ -176,14 +177,15 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::engineImpl(const std::string
                 expiries.push_back(mid);
         }
 
-        index = getInterestRateIndexFromLegs(qlInstr->underlying()).front();
+        if (auto indices = getInterestRateIndexFromLegs(qlInstr->underlying()); !indices.empty()) {
+            qualifier = IndexNameTranslator::instance().oreName(indices.front()->name());
+        } else {
+            qualifier = rpa->npvCurrency();
+        }
         strikes = getCalibrationStrikesFromLegs(qlInstr->underlying(), expiries);
         maturities = std::vector<Date>(expiries.size(), calibrationMaturity);
 
-        qualifier = index == nullptr ? rpa->npvCurrency() : IndexNameTranslator::instance().oreName(index->name());
-
         // overwrite with delta-gamma adjusted basket, if this is configured
-
         if (parseCalibrationStrategy(modelParameter("CalibrationStrategy", {}, false, "None")) ==
             CalibrationStrategy::DeltaGammaAdjusted) {
             auto adjustedSwaptions = buildRepresentativeSwaptions(engineFactory(), qualifier, qlInstr.get(), expiries);

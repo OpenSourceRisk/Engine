@@ -278,115 +278,18 @@ public:
 %shared_ptr(ore::data::CommodityCurveConfig)
 %shared_ptr(ore::data::DefaultCurveConfig)
 %shared_ptr(ore::data::DefaultCurveConfig::Config)
+%shared_ptr(ore::data::GenericYieldVolatilityCurveConfig)
+%shared_ptr(ore::data::YieldVolatilityCurveConfig)
+%shared_ptr(ore::data::SwaptionVolatilityCurveConfig)
+%shared_ptr(ore::data::FXVolatilityCurveConfig)
+%shared_ptr(ore::data::CapFloorVolatilityCurveConfig)
+%shared_ptr(ore::data::EquityVolatilityCurveConfig)
+%shared_ptr(ore::data::BondFutureVolatilityConfig)
 %feature("flatnested") DefaultCurveConfig;
 %rename(DefaultCurveConfigConfig) ore::data::DefaultCurveConfig::Config;
 
 namespace ore {
 namespace data {
-
-class CurveConfigurations  : public XMLSerializable  {
-  public:
-    CurveConfigurations();
-
-    const ReportConfig& reportConfigEqVols() const;
-    const ReportConfig& reportConfigFxVols() const;
-    const ReportConfig& reportConfigCommVols() const;
-    const ReportConfig& reportConfigIrCapFloorVols();
-    const ReportConfig& reportConfigIrSwaptionVols();
-
-    bool hasYieldCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<YieldCurveConfig> yieldCurveConfig(const std::string& curveID) const;
-
-    bool hasFxVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<FXVolatilityCurveConfig> fxVolCurveConfig(const std::string& curveID) const;
-
-    bool hasSwaptionVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<SwaptionVolatilityCurveConfig> swaptionVolCurveConfig(const std::string& curveID) const;
-
-    bool hasYieldVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<YieldVolatilityCurveConfig> yieldVolCurveConfig(const std::string& curveID) const;
-
-    bool hasCapFloorVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<CapFloorVolatilityCurveConfig> capFloorVolCurveConfig(const std::string& curveID) const;
-
-    bool hasDefaultCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<DefaultCurveConfig> defaultCurveConfig(const std::string& curveID) const;
-
-    bool hasCdsVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<CDSVolatilityCurveConfig> cdsVolCurveConfig(const std::string& curveID) const;
-
-    bool hasBaseCorrelationCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<BaseCorrelationCurveConfig> baseCorrelationCurveConfig(const std::string& curveID) const;
-
-    bool hasInflationCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<InflationCurveConfig> inflationCurveConfig(const std::string& curveID) const;
-
-    bool hasInflationCapFloorVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<InflationCapFloorVolatilityCurveConfig> inflationCapFloorVolCurveConfig(const std::string& curveID) const;
-
-    bool hasEquityCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<EquityCurveConfig> equityCurveConfig(const std::string& curveID) const;
-
-    bool hasEquityVolCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<EquityVolatilityCurveConfig> equityVolCurveConfig(const std::string& curveID) const;
-
-    bool hasSecurityConfig(const std::string& curveID) const;
-    ext::shared_ptr<SecurityConfig> securityConfig(const std::string& curveID) const;
-
-    bool hasFxSpotConfig(const std::string& curveID) const;
-    ext::shared_ptr<FXSpotConfig> fxSpotConfig(const std::string& curveID) const;
-
-    bool hasCommodityCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<CommodityCurveConfig> commodityCurveConfig(const std::string& curveID) const;
-
-    bool hasCommodityVolatilityConfig(const std::string& curveID) const;
-    ext::shared_ptr<CommodityVolatilityConfig> commodityVolatilityConfig(const std::string& curveID) const;
-
-    bool hasCorrelationCurveConfig(const std::string& curveID) const;
-    ext::shared_ptr<CorrelationCurveConfig> correlationCurveConfig(const std::string& curveID) const;
-
-    bool hasBondFutureVolatilityConfig(const std::string& curveID) const;
-    QuantLib::ext::shared_ptr<BondFutureVolatilityConfig> bondFutureVolatilityConfig(const std::string& curveID) const;
-
-    ext::shared_ptr<CurveConfigurations> minimalCurveConfig(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
-                       const std::set<std::string>& configurations = {""}) const;
-
-    std::set<std::string> quotes(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
-                            const std::set<std::string>& configurations = {""}) const;
-    std::set<std::string> quotes() const;
-
-    std::set<std::string> conventions(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
-                                 const std::set<std::string>& configurations = {""}) const;
-    std::set<std::string> conventions() const;
-
-    std::set<std::string> yieldCurveConfigIds();
-
-    std::map<CurveSpec::CurveType, std::set<std::string>> requiredCurveIds(const CurveSpec::CurveType& type,
-                                                                      const std::string& curveId) const;
-
-    void add(const CurveSpec::CurveType& type, const std::string& curveId, const ext::shared_ptr<CurveConfig>& config);
-    bool has(const CurveSpec::CurveType& type, const std::string& curveId) const;
-    const ext::shared_ptr<CurveConfig>& get(const CurveSpec::CurveType& type, const std::string& curveId) const;
-    void parseAll();
-
-    void addAdditionalCurveConfigs(const CurveConfigurations& c);
-
-    void fromXML(ore::data::XMLNode* node) override;
-    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
-
-};
-
-class CurveConfigurationsManager {
-  public:
-    CurveConfigurationsManager();
-
-    void add(const ext::shared_ptr<CurveConfigurations>& config, std::string id = std::string());
-    const ext::shared_ptr<CurveConfigurations>& get(std::string id = std::string()) const;
-    const bool has(std::string id = std::string()) const;
-    const std::map<std::string, ext::shared_ptr<CurveConfigurations>>& curveConfigurations() const;
-    const bool empty() const;
-
-};
 
 class VolatilityConfig : public XMLSerializable {
 public:
@@ -672,13 +575,6 @@ if 'DefaultCurveConfigConfig' in globals():
 %}
 #endif
 
-%shared_ptr(ore::data::GenericYieldVolatilityCurveConfig)
-%shared_ptr(ore::data::SwaptionVolatilityCurveConfig)
-%shared_ptr(ore::data::FXVolatilityCurveConfig)
-%shared_ptr(ore::data::CapFloorVolatilityCurveConfig)
-%shared_ptr(ore::data::EquityVolatilityCurveConfig)
-%shared_ptr(ore::data::BondFutureVolatilityConfig)
-
 namespace ore {
 namespace data {
 
@@ -760,6 +656,16 @@ public:
 
 };
 
+class YieldVolatilityCurveConfig : public GenericYieldVolatilityCurveConfig {
+    YieldVolatilityCurveConfig();
+    YieldVolatilityCurveConfig(const std::string& curveID, const std::string& curveDescription, const std::string& qualifier,
+                            const Dimension& dimension, const VolatilityType volatilityType,
+                            const VolatilityType outputVolatilityType, const Interpolation interpolation,
+                            const Extrapolation extrapolation, const std::vector<std::string>& optionTenors,
+                            const std::vector<std::string>& bondTenors, const QuantLib::DayCounter& dayCounter, const QuantLib::Calendar& calendar,
+                            const QuantLib::BusinessDayConvention& businessDayConvention);
+};
+
 class SwaptionVolatilityCurveConfig : public GenericYieldVolatilityCurveConfig {
 public:
     SwaptionVolatilityCurveConfig();
@@ -779,32 +685,6 @@ public:
                                   const std::string& proxySourceSwapIndexBase, const std::string& proxyTargetShortSwapIndexBase,
                                   const std::string& proxyTargetSwapIndexBase);
 };
-
-%extend SwaptionVolatilityCurveConfig {
-    SwaptionVolatilityCurveConfig(const std::string& curveID, const std::string& curveDescription,
-                                  const GenericYieldVolatilityCurveConfig::Dimension dimension,
-                                  const GenericYieldVolatilityCurveConfig::VolatilityType volatilityType,
-                                  const GenericYieldVolatilityCurveConfig::VolatilityType outputVolatilityType,
-                                  const GenericYieldVolatilityCurveConfig::Interpolation interpolation,
-                                  const GenericYieldVolatilityCurveConfig::Extrapolation extrapolation,
-                                  const std::vector<std::string>& optionTenors,
-                                  const std::vector<std::string>& swapTenors,
-                                  const QuantLib::DayCounter& dayCounter,
-                                  const QuantLib::Calendar& calendar,
-                                  const QuantLib::BusinessDayConvention& businessDayConvention,
-                                  const std::string& shortSwapIndexBase,
-                                  const std::string& swapIndexBase,
-                                  const std::vector<std::string>& smileOptionTenors,
-                                  const std::vector<std::string>& smileSwapTenors,
-                                  const std::vector<std::string>& smileSpreads,
-                                  const ParametricSmileConfiguration& parametricSmileConfiguration) {
-        return new ore::data::SwaptionVolatilityCurveConfig(
-            curveID, curveDescription, dimension, volatilityType, outputVolatilityType, interpolation,
-            extrapolation, optionTenors, swapTenors, dayCounter, calendar, businessDayConvention,
-            shortSwapIndexBase, swapIndexBase, smileOptionTenors, smileSwapTenors, smileSpreads,
-            parametricSmileConfiguration);
-    }
-}
 
 class FXVolatilityCurveConfig : public CurveConfig {
 public:
@@ -856,13 +736,15 @@ public:
                             const std::string& interp = "VannaVolga2",
                             const std::string& conventionsID = "",
                             const std::vector<QuantLib::Size>& smileDelta = std::vector<QuantLib::Size>(1, 25),
-                            const std::string& smileExtrapolation = "Flat") {
+                            const std::string& smileExtrapolation = "Flat",
+                            const FXVolatilityCurveConfig::TimeInterpolation& timeInterpolation =
+                                FXVolatilityCurveConfig::TimeInterpolation::V) {
         return new ore::data::FXVolatilityCurveConfig(curveID, curveDescription, dimension,
                                                      expiries, deltas, fxSpotID,
                                                      fxForeignCurveID, fxDomesticCurveID,
                                                      dayCounter, calendar,
                                                      interp, conventionsID,
-                                                     smileDelta, smileExtrapolation);
+                                                     smileDelta, smileExtrapolation, timeInterpolation);
     }
     FXVolatilityCurveConfig(const std::string& curveID, const std::string& curveDescription,
                             const FXVolatilityCurveConfig::Dimension& dimension,
@@ -876,13 +758,15 @@ public:
                             const FXVolatilityCurveConfig::SmileInterpolation& interp,
                             const std::string& conventionsID = "",
                             const std::vector<QuantLib::Size>& smileDelta = std::vector<QuantLib::Size>(1, 25),
-                            const std::string& smileExtrapolation = "Flat") {
+                            const std::string& smileExtrapolation = "Flat",
+                            const FXVolatilityCurveConfig::TimeInterpolation& timeInterpolation =
+                                FXVolatilityCurveConfig::TimeInterpolation::V) {
         return new ore::data::FXVolatilityCurveConfig(curveID, curveDescription, dimension,
                                                      expiries, deltas, fxSpotID,
                                                      fxForeignCurveID, fxDomesticCurveID,
                                                      dayCounter, calendar,
                                                      interp, conventionsID,
-                                                     smileDelta, smileExtrapolation);
+                                                     smileDelta, smileExtrapolation, timeInterpolation);
     }
 }
 
@@ -937,7 +821,7 @@ public:
     const std::string& strikeInterpolation() const;
     bool quoteIncludesIndexName() const;
     const std::vector<std::string>& atmTenors() const;
-    const BootstrapConfig& bootstrapConfig() const;
+    const ore::data::BootstrapConfig& bootstrapConfig() const;
     Type type() const;
     const std::string& currency() const;
     std::string indexTenor() const;
@@ -954,31 +838,6 @@ public:
     std::string toString(VolatilityType type) const;
 
 };
-
-%extend CapFloorVolatilityCurveConfig {
-    CapFloorVolatilityCurveConfig(
-        const std::string& curveID, const std::string& curveDescription,
-        const CapFloorVolatilityCurveConfig::VolatilityType& volatilityType,
-        bool extrapolate, bool flatExtrapolation, bool inlcudeAtm,
-        const std::vector<std::string>& tenors, const std::vector<std::string>& strikes,
-        const QuantLib::DayCounter& dayCounter, QuantLib::Natural settleDays,
-        const QuantLib::Calendar& calendar,
-        const QuantLib::BusinessDayConvention& businessDayConvention,
-        const std::string& index, const QuantLib::Period& rateComputationPeriod,
-        const QuantLib::Size onCapSettlementDays, const std::string& discountCurve,
-        const std::string& interpolationMethod, const std::string& interpolateOn,
-        const std::string& timeInterpolation, const std::string& strikeInterpolation,
-        const std::vector<std::string>& atmTenors, const BootstrapConfig& bootstrapConfig,
-        const std::string& inputType,
-        const ParametricSmileConfiguration& parametricSmileConfiguration) {
-        return new ore::data::CapFloorVolatilityCurveConfig(
-            curveID, curveDescription, volatilityType, extrapolate, flatExtrapolation,
-            inlcudeAtm, tenors, strikes, dayCounter, settleDays, calendar, businessDayConvention,
-            index, rateComputationPeriod, onCapSettlementDays, discountCurve, interpolationMethod,
-            interpolateOn, timeInterpolation, strikeInterpolation, atmTenors, bootstrapConfig,
-            inputType, parametricSmileConfiguration);
-    }
-}
 
 class EquityVolatilityCurveConfig : public CurveConfig {
 public:
@@ -1019,7 +878,7 @@ public:
         const std::string& curveId,
         const std::string& curveDescription,
         std::string contractName,
-        std::vector<QuantLib::ext::shared_ptr<VolatilityConfig>> volatilityConfig,
+        std::vector<ext::shared_ptr<VolatilityConfig>> volatilityConfig,
         std::string dayCounter = "A365",
         std::string calendar = "NullCalendar",
         std::string yieldCurveId = "",
@@ -1034,7 +893,7 @@ public:
     ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 
     const std::string& contractName() const;
-    const std::vector<QuantLib::ext::shared_ptr<VolatilityConfig>>& volatilityConfig() const;
+    const std::vector<ext::shared_ptr<VolatilityConfig>>& volatilityConfig() const;
     const std::string& dayCounter() const;
     const std::string& calendar() const;
     const std::string& yieldCurveId() const;
@@ -1052,6 +911,9 @@ public:
 %shared_ptr(ore::data::InflationCurveSegment)
 %shared_ptr(ore::data::InflationCurveConfig)
 %shared_ptr(ore::data::CDSVolatilityCurveConfig)
+%shared_ptr(ore::data::SecurityConfig)
+%shared_ptr(ore::data::CommodityVolatilityConfig)
+%shared_ptr(ore::data::InflationCapFloorVolatilityCurveConfig)
 %shared_ptr(ore::data::CorrelationCurveConfig)
 %shared_ptr(ore::data::FXSpotConfig)
 %shared_ptr(ore::data::BaseCorrelationCurveConfig)
@@ -1143,6 +1005,52 @@ public:
     const std::vector<QuantLib::Date>& termMaturities() const;
 };
 
+class SecurityConfig : public ore::data::CurveConfig {
+public:
+    SecurityConfig(const std::string& curveID, const std::string& curveDescription, const std::string& spreadQuote = "",
+                   const std::string& recoveryQuote = "", const std::string& cprQuote = "", const std::string& priceQuote = "",
+                   const std::string& conversionFactor = "");
+    SecurityConfig();
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+};
+
+class CommodityVolatilityConfig : public ore::data::CurveConfig {
+public:
+    CommodityVolatilityConfig();
+    CommodityVolatilityConfig(const std::string& curveId, const std::string& curveDescription,
+                              const std::string& currency,
+                              const std::vector<ext::shared_ptr<ore::data::VolatilityConfig>>& volatilityConfig,
+                              const std::string& dayCounter = "A365", const std::string& calendar = "NullCalendar",
+                              const std::string& futureConventionsId = "", QuantLib::Natural optionExpiryRollDays = 0,
+                              const std::string& priceCurveId = "", const std::string& yieldCurveId = "",
+                              const std::string& quoteSuffix = "",
+                              const ore::data::OneDimSolverConfig& solverConfig = ore::data::OneDimSolverConfig(),
+                              const QuantLib::ext::optional<bool>& preferOutOfTheMoney = QuantLib::ext::nullopt);
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+};
+
+class InflationCapFloorVolatilityCurveConfig : public ore::data::CurveConfig {
+public:
+    enum class Type { ZC, YY };
+    enum class VolatilityType { Lognormal, Normal, ShiftedLognormal };
+    enum class QuoteType { Price, Volatility };
+
+    InflationCapFloorVolatilityCurveConfig();
+    InflationCapFloorVolatilityCurveConfig(
+        const std::string& curveID, const std::string& curveDescription, const Type type, const QuoteType& quoteType,
+        const VolatilityType& volatilityType, const bool extrapolate, const std::vector<std::string>& tenors,
+        const std::vector<std::string>& capStrikes, const std::vector<std::string>& floorStrikes, const std::vector<std::string>& strikes,
+        const QuantLib::DayCounter& dayCounter, QuantLib::Natural settleDays, const QuantLib::Calendar& calendar,
+        const QuantLib::BusinessDayConvention& businessDayConvention, const std::string& index, const std::string& indexCurve,
+        const std::string& yieldTermStructure, const QuantLib::Period& observationLag, const std::string& quoteIndex = "",
+        const std::string& conventions = "");
+
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+};
+
 // ore/OREData/ored/configuration/correlationcurveconfig.hpp
 
 class CorrelationCurveConfig : public CurveConfig {
@@ -1218,6 +1126,110 @@ public:
     const std::string& quoteName() const;
     const QuantLib::Date& startDate() const;
     const QuantLib::Period& indexTerm() const;
+};
+
+class CurveConfigurations  : public XMLSerializable  {
+  public:
+    CurveConfigurations();
+
+    const ReportConfig& reportConfigEqVols() const;
+    const ReportConfig& reportConfigFxVols() const;
+    const ReportConfig& reportConfigCommVols() const;
+    const ReportConfig& reportConfigIrCapFloorVols();
+    const ReportConfig& reportConfigIrSwaptionVols();
+
+    bool hasYieldCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<YieldCurveConfig> yieldCurveConfig(const std::string& curveID) const;
+
+    bool hasFxVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<FXVolatilityCurveConfig> fxVolCurveConfig(const std::string& curveID) const;
+
+    bool hasSwaptionVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<SwaptionVolatilityCurveConfig> swaptionVolCurveConfig(const std::string& curveID) const;
+
+    bool hasYieldVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<YieldVolatilityCurveConfig> yieldVolCurveConfig(const std::string& curveID) const;
+
+    bool hasCapFloorVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<CapFloorVolatilityCurveConfig> capFloorVolCurveConfig(const std::string& curveID) const;
+
+    bool hasDefaultCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<DefaultCurveConfig> defaultCurveConfig(const std::string& curveID) const;
+
+    bool hasCdsVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<CDSVolatilityCurveConfig> cdsVolCurveConfig(const std::string& curveID) const;
+
+    bool hasBaseCorrelationCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<BaseCorrelationCurveConfig> baseCorrelationCurveConfig(const std::string& curveID) const;
+
+    bool hasInflationCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<InflationCurveConfig> inflationCurveConfig(const std::string& curveID) const;
+
+    bool hasInflationCapFloorVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<InflationCapFloorVolatilityCurveConfig> inflationCapFloorVolCurveConfig(const std::string& curveID) const;
+
+    bool hasEquityCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<EquityCurveConfig> equityCurveConfig(const std::string& curveID) const;
+
+    bool hasEquityVolCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<EquityVolatilityCurveConfig> equityVolCurveConfig(const std::string& curveID) const;
+
+    bool hasSecurityConfig(const std::string& curveID) const;
+    ext::shared_ptr<SecurityConfig> securityConfig(const std::string& curveID) const;
+
+    bool hasFxSpotConfig(const std::string& curveID) const;
+    ext::shared_ptr<FXSpotConfig> fxSpotConfig(const std::string& curveID) const;
+
+    bool hasCommodityCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<CommodityCurveConfig> commodityCurveConfig(const std::string& curveID) const;
+
+    bool hasCommodityVolatilityConfig(const std::string& curveID) const;
+    ext::shared_ptr<CommodityVolatilityConfig> commodityVolatilityConfig(const std::string& curveID) const;
+
+    bool hasCorrelationCurveConfig(const std::string& curveID) const;
+    ext::shared_ptr<CorrelationCurveConfig> correlationCurveConfig(const std::string& curveID) const;
+
+    bool hasBondFutureVolatilityConfig(const std::string& curveID) const;
+    ext::shared_ptr<BondFutureVolatilityConfig> bondFutureVolatilityConfig(const std::string& curveID) const;
+
+    ext::shared_ptr<CurveConfigurations> minimalCurveConfig(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
+                       const std::set<std::string>& configurations = {""}) const;
+
+    std::set<std::string> quotes(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
+                            const std::set<std::string>& configurations = {""}) const;
+    std::set<std::string> quotes() const;
+
+    std::set<std::string> conventions(const ext::shared_ptr<TodaysMarketParameters> todaysMarketParams,
+                                 const std::set<std::string>& configurations = {""}) const;
+    std::set<std::string> conventions() const;
+
+    std::set<std::string> yieldCurveConfigIds();
+
+    std::map<CurveSpec::CurveType, std::set<std::string>> requiredCurveIds(const CurveSpec::CurveType& type,
+                                                                      const std::string& curveId) const;
+
+    void add(const CurveSpec::CurveType& type, const std::string& curveId, const ext::shared_ptr<CurveConfig>& config);
+    bool has(const CurveSpec::CurveType& type, const std::string& curveId) const;
+    const ext::shared_ptr<CurveConfig>& get(const CurveSpec::CurveType& type, const std::string& curveId) const;
+    void parseAll();
+
+    void addAdditionalCurveConfigs(const CurveConfigurations& c);
+
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+
+};
+
+class CurveConfigurationsManager {
+  public:
+    CurveConfigurationsManager();
+
+    void add(const ext::shared_ptr<CurveConfigurations>& config, std::string id = std::string());
+    const ext::shared_ptr<CurveConfigurations>& get(std::string id = std::string()) const;
+    const bool has(std::string id = std::string()) const;
+    const std::map<std::string, ext::shared_ptr<CurveConfigurations>>& curveConfigurations() const;
+    const bool empty() const;
+
 };
 
 } // namespace data

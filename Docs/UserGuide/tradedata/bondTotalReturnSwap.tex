@@ -161,6 +161,13 @@ are {\tt BondData}, {\tt TotalReturnData} and {\tt FundingData}.
 
     Allowable values: \emph{true} (immediate payment of bond cashflows) or \emph{false} (bond cashflows are paid on the next
                       return payment date)
+
+  \item PayBondCashFlowsOnFundingLegDates [Optional]: If true, bond cashflows such as coupon or amortisation payments 
+    are paid on the first funding leg payment date that is on or after the bond cashflow date. If omitted, the default value is false. 
+    If \emph{PayBondCashFlowsImmediately} is true, it takes priority and bond cashflows are paid when they occur.
+
+    Allowable values: \emph{true} (bond cashflows are paid on the next funding leg payment date) or \emph{false} (bond cashflows are paid on the next
+                      return payment date).
   \end{itemize}
 
 \item The {\tt FundingData} block specifies the funding leg, which can be of any leg type. The {\tt FundingData}
@@ -173,6 +180,14 @@ are {\tt BondData}, {\tt TotalReturnData} and {\tt FundingData}.
 
 \end{itemize}
 
+\begin{itemize}
+\item The {\tt AdditionalCashflowData} block specifies the additional cash flow leg, which can be of any leg type. The {\tt AdditionalCashflowData}
+  contains exactly one {\tt Leg}. The currency of this leg is converted to the target currency in which the return is paid.
+  Usually the additional cash flow's notional is 1. In the context of bond total return swaps, the additional cash flow node can be
+  defined in a simplified way by adding a CashflowData node with a subnode Cashflow to the additional cash flow data leg's
+  LegData node. The Cashflow subnode introduces the date and additional amount to be considered. An example for this setup is shown in \ref{lst:bondtrsdata}.
+\end{itemize}
+  
 \begin{listing}[H]
 %\hrule\medskip
 \begin{minted}[fontsize=\footnotesize]{xml}
@@ -218,6 +233,19 @@ are {\tt BondData}, {\tt TotalReturnData} and {\tt FundingData}.
       ...
     </LegData>
   </FundingData>
+  <AdditionalCashflowData>
+    <LegData>
+      <Payer>true</Payer>
+      <LegType>Cashflow</LegType>
+      <Currency>USD</Currency>
+      <CashflowData>
+        <!-- additional cashflow(s) go here -->
+        <Cashflow>
+          <!-- e.g. amount and date -->
+        </Cashflow>
+      </CashflowData>
+    </LegData>
+  </AdditionalCashflowData>
 </BondTRSData>
 \end{minted}
 \caption{Bond Total Return Swap Data with indexed funding leg}

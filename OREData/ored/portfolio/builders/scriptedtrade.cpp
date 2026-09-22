@@ -52,6 +52,7 @@
 #include <qle/termstructures/flatcorrelation.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 #include <qle/utilities/inflation.hpp>
+#include <qle/python_integration/pythonfunctions.hpp>
 
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
@@ -154,17 +155,22 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
 
     populateModelParameters();
 
-    // 4 set up context
+    // 4a set up context
 
     auto context = makeContext(modelSize_, gridCoarsening_, script.schedulesEligibleForCoarsening(), referenceData,
-                               events, numbers, indices, currencies, daycounters);
+                               events, numbers, script.optionalVariables(), indices, currencies, daycounters);
     addAmcGridToContext(context);
     addNewSchedulesToContext(context, script.newSchedules());
 
     DLOG("Built initial context:");
     DLOGGERSTREAM(*context);
 
-    // 4b set up calibration strike information
+    // 4b send context to python pricer if this feature is enabled
+
+    if (usePythonIntegrationPricing_)
+        PythonFunctions::instance().setScriptedTradeData(id, context2dict(*context));
+
+    // 4c set up calibration strike information
 
     if (!buildingAmc_ && !buildingAmcCg_)
         setupCalibrationStrikes(script, context);
@@ -365,7 +371,8 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngine>(
             script.npv(), script.results(), model_, ast_, context, script.code(), interactive_, amcCam_ != nullptr,
             std::set<std::string>(script.stickyCloseOutStates().begin(), script.stickyCloseOutStates().end()),
-            generateAdditionalResults(), generateAdditionalResultsPathLevel_, includePastCashflows_, staticNpvMem_);
+            generateAdditionalResults(), generateAdditionalResultsPathLevel_, includePastCashflows_, staticNpvMem_,
+            usePythonIntegrationPricing_, id);
     } else if (modelCG_) {
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngineCG>(
             script.npv(), script.results(), modelCG_, std::set<std::string>(modelCcys_.begin(), modelCcys_.end()),
@@ -559,6 +566,8 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         parseBool(engineParameter("AdditionalResultsPathLevel", getModelEngineQualifiers(), false, "false"));
     enableCgOptimization_ =
         parseBool(engineParameter("EnableCgOptimization", getModelEngineQualifiers(), false, "false"));
+    usePythonIntegrationPricing_ =
+        parseBool(engineParameter("UsePythonIntegrationPricing", getModelEngineQualifiers(), false, "false"));
 
     // usage of ad or an external device implies usage of cg
     if (useAd_ || useExternalComputeDevice_)
@@ -614,7 +623,7 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         hestonQuantoTimeStepsPerYear_ = parseInteger(engineParameter(
             "HestonQuantoTimeStepsPerYear", getModelEngineQualifiers(), false, to_string(timeStepsPerYear_)));
         hestonQuantoProcessDiscretization_ = parseHestonProcessDiscretization(
-            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), "false", tmp));
+            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), false, tmp));
     }
 
     if (engineParam_ == "MC") {
@@ -1378,8 +1387,8 @@ void ScriptedTradeEngineBuilder::buildBlackScholes(
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
     // ignore timeStepsPerYear if we have no correlations, i.e. we can take large timesteps without changing anything
     Size effectiveTimeStepsPerYear = correlations_.empty() ? 0 : timeStepsPerYear_;
-    std::function<std::set<Real>(const TimeGrid&)> curveTimes;
-    std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikes;
+    std::function<std::set<Real>()> curveTimes;
+    std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes;
     if (useCg_) {
         modelCG_ = QuantLib::ext::make_shared<BlackScholesCG>(
             ModelCG::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,

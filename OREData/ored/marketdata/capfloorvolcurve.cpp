@@ -18,11 +18,13 @@
 */
 
 #include <ored/marketdata/capfloorvolcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/instruments/makeoiscapfloor.hpp>
 #include <qle/interpolators/optioninterpolator2d.hpp>
 #include <qle/math/flatextrapolation.hpp>

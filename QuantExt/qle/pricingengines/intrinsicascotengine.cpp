@@ -62,7 +62,7 @@ void IntrinsicAscotEngine::calculate() const {
     Real redemptionLegNpv = CashFlows::npv(bond.redemptions(), **discountCurve_, false, referenceDate, referenceDate);
 
     // multiplied by bondNotional already
-    Real fundingLegNpv = CashFlows::npv(arguments_.fundingLeg, **discountCurve_, true, referenceDate, referenceDate);
+    Real fundingLegNpv = CashFlows::npv(arguments_.fundingLeg, **discountCurve_, false, referenceDate, referenceDate);
 
     Real strike = arguments_.bondQuantity * (upfrontLegNpv + assetLegNpv - redemptionLegNpv) - fundingLegNpv;
 

@@ -81,6 +81,7 @@
       <Lag>3M</Lag>
       <Frequency>Quarterly</Frequency>
       <Tolerance>0.000000000001</Tolerance>
+      <UseLastFixingDate>false</UseLastFixingDate>
     </InflationCurve>
   </InflationCurves>
   <InflationCapFloorVolatilities/>
@@ -92,4 +93,3 @@
   <CommodityVolatilities/>
   <Correlations/>
 </CurveConfiguration>
-

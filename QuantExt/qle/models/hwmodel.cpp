@@ -70,12 +70,9 @@ Array HwModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
     return stateProcess_->evolve(t0, x0, dt, dw);
 }
 
-void HwModel::update() {
-    parametrization_->update();
-    notifyObservers();
+void HwModel::generateArguments() {
+    parametrization_->updateParametrization();
 }
-
-void HwModel::generateArguments() { update(); }
 
 Size HwModel::n() const { return parametrization_->n(); }
 Size HwModel::m() const { return parametrization_->m(); }

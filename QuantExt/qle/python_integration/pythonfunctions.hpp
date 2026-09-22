@@ -23,6 +23,9 @@
 #pragma once
 
 #include <ql/patterns/singleton.hpp>
+#include <map>
+#include <string>
+#include <vector>
 
 #ifdef ORE_PYTHON_INTEGRATION
 
@@ -31,22 +34,39 @@
 
 #endif
 
+namespace QuantLib {
+class Date;
+}
+
 namespace QuantExt {
+
+struct ScriptedTradeMarketData;
 
 class PythonFunctions : public QuantLib::Singleton<PythonFunctions> {
 public:
     PythonFunctions();
     ~PythonFunctions();
 
+    // for external calculation of conditional expectatations
     RandomVariable conditionalExpectation(const RandomVariable& r, const std::vector<const RandomVariable*>& regressor,
                                           const Filter& filter = Filter());
 
+    // for external pricing of scripted trades, e.g. using neural networks
+    void setScriptedTradeData(const std::string& id,
+                              const std::map<std::string, std::vector<std::string>>& initialContext);
+    void setScriptedTradeMarketMetaData(const std::string& id, const ScriptedTradeMarketData& marketData);
+    Real scriptedTradePricing(const std::string& id, const QuantLib::Date& valuationDate,
+                              const ScriptedTradeMarketData& marketData);
 
 private:
     bool initialized_ = false;
 #ifdef ORE_PYTHON_INTEGRATION
+    void addFunction(PyObject*& f, const std::string& name);
     PyObject* pModule_;
     PyObject* pConditionalExpectation_;
+    PyObject* pSetScriptedTradeData_;
+    PyObject* pSetScriptedTradeMarketMetaData_;
+    PyObject* pScriptedTradePricing_;
 #endif
 
 

@@ -19,6 +19,7 @@
 #include <ored/model/crossassetmodeldata.hpp>
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/fxlvdata.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/inflation/infdkdata.hpp>
 #include <ored/model/inflation/infjydata.hpp>
 #include <ored/model/irhwmodeldata.hpp>
@@ -116,106 +117,12 @@ XMLNode* InstantaneousCorrelations::toXML(XMLDocument& doc) const {
 }
 
 bool InstantaneousCorrelations::operator==(const InstantaneousCorrelations& rhs) {
-    // compare correlations by value (not the handle links)
-    map<CorrelationKey, Handle<Quote>>::const_iterator corr1, corr2;
-    for (corr1 = correlations_.begin(), corr2 = rhs.correlations_.begin();
-         corr1 != correlations_.end() && corr2 != rhs.correlations_.end(); ++corr1, ++corr2) {
-        if (corr1->first != corr2->first || !close_enough(corr1->second->value(), corr2->second->value()))
-            return false;
-    }
-    if (corr1 != correlations_.end() || corr2 != rhs.correlations_.end())
-        return false;
-
-    return true;
+    return toXMLString() == rhs.toXMLString();
 }
 
 bool InstantaneousCorrelations::operator!=(const InstantaneousCorrelations& rhs) { return !(*this == rhs); }
 
-bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) {
-
-    if (*correlations_ != *rhs.correlations_)
-        return false;
-
-    if (domesticCurrency_ != rhs.domesticCurrency_ || currencies_ != rhs.currencies_ || equities_ != rhs.equities_ ||
-        infindices_ != rhs.infindices_ || bootstrapTolerance_ != rhs.bootstrapTolerance_ ||
-        irConfigs_.size() != rhs.irConfigs_.size() || fxConfigs_.size() != rhs.fxConfigs_.size() ||
-        eqConfigs_.size() != rhs.eqConfigs_.size() || infConfigs_.size() != rhs.infConfigs_.size() ||
-        crLgmConfigs_.size() != rhs.crLgmConfigs_.size() || crCirConfigs_.size() != rhs.crCirConfigs_.size() ||
-        comConfigs_.size() != rhs.comConfigs_.size()) {
-        return false;
-    }
-
-    for (Size i = 0; i < irConfigs_.size(); i++) {
-        auto c1 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<LgmData>(irConfigs_[i]);
-        auto c3 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<HwModelData>(irConfigs_[i]);
-        auto c5 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
-        auto c6 = QuantLib::ext::dynamic_pointer_cast<QGModelData>(irConfigs_[i]);
-        if (c1 != nullptr && c2 != nullptr) {
-            if (*c1 != *c2) {
-                return false;
-            }
-        } else if (c3 != nullptr && c4 != nullptr) {
-            if (*c3 != *c4) {
-                return false;
-            }
-        } else if (c5 != nullptr && c6 != nullptr) {
-            if (*c5 != *c6) {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < fxConfigs_.size(); i++) {
-        auto c1 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(fxConfigs_[i]);
-        auto c2 = QuantLib::ext::dynamic_pointer_cast<FxBsData>(fxConfigs_[i]);
-        auto c3 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(fxConfigs_[i]);
-        auto c4 = QuantLib::ext::dynamic_pointer_cast<FxLvData>(fxConfigs_[i]);
-        if (c1 != nullptr && c2 != nullptr) {
-            if (*c1 != *c2) {
-                return false;
-            }
-        } else if (c3 != nullptr && c4 != nullptr) {
-            if (*c3 != *c4) {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < eqConfigs_.size(); i++) {
-        if (*eqConfigs_[i] != *(rhs.eqConfigs_[i])) {
-            return false;
-        }
-    }
-
-    // Not checking inflation model data for equality. The equality operators were only written to support
-    // unit testing toXML and fromXML. Questionable if it should be done this way.
-
-    for (Size i = 0; i < crLgmConfigs_.size(); i++) {
-        if (*crLgmConfigs_[i] != *(rhs.crLgmConfigs_[i])) {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < crCirConfigs_.size(); i++) {
-        if (*crCirConfigs_[i] != *(rhs.crCirConfigs_[i])) {
-            return false;
-        }
-    }
-
-    for (Size i = 0; i < comConfigs_.size(); i++) {
-        if (*comConfigs_[i] != *(rhs.comConfigs_[i])) {
-            return false;
-        }
-    }
-
-    return true;
-}
+bool CrossAssetModelData::operator==(const CrossAssetModelData& rhs) { return toXMLString() == rhs.toXMLString(); }
 
 bool CrossAssetModelData::operator!=(const CrossAssetModelData& rhs) { return !(*this == rhs); }
 
@@ -373,19 +280,28 @@ void CrossAssetModelData::fromXML(XMLNode* root) {
             auto config = QuantLib::ext::make_shared<FxBsData>();
             config->fromXML(child);
             for (Size i = 0; i < config->optionExpiries().size(); i++) {
-                LOG("CC-LGM calibration option " << config->optionExpiries()[i] << " " << config->optionStrikes()[i]);
+                DLOG("CC-LGM calibration option " << config->optionExpiries()[i] << " " << config->optionStrikes()[i]);
             }
             fxDataMap[config->foreignCcy()] = config;
-            LOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
         }
         for (XMLNode* child = XMLUtils::getChildNode(fxNode, "LocalVol"); child;
              child = XMLUtils::getNextSibling(child, "LocalVol")) {
             auto config = QuantLib::ext::make_shared<FxLvData>();
             config->fromXML(child);
-            LOG("LocalVol calibration grid " << config->calibrationGrid() << ", calibration moneyness "
-                                             << config->calibrationMoneyness());
+            DLOG("LocalVol calibration grid " << config->calibrationGrid() << ", calibration moneyness "
+                                              << config->calibrationMoneyness());
             fxDataMap[config->foreignCcy()] = config;
-            LOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
+        }
+        for (XMLNode* child = XMLUtils::getChildNode(fxNode, "Heston"); child;
+             child = XMLUtils::getNextSibling(child, "Heston")) {
+            auto config = QuantLib::ext::make_shared<FxHestonData>();
+            config->fromXML(child);
+            DLOG("Heston calibration grid " << config->calibrationGrid() << ", calibration moneyness "
+                                            << config->calibrationMoneyness());
+            fxDataMap[config->foreignCcy()] = config;
+            DLOG("CrossAssetModelData: FX config built with key (foreign ccy) " << config->foreignCcy());
         }
     } else {
         LOG("No FX Models section found");
@@ -740,7 +656,7 @@ void CrossAssetModelData::buildCrConfigs(std::map<std::string, QuantLib::ext::sh
                 def->calibrationType(), def->reversionType(), def->volatilityType(), def->calibrateH(),
                 def->hParamType(), def->hTimes(), def->hValues(), def->calibrateA(), def->aParamType(), def->aTimes(),
                 def->aValues(), def->shiftHorizon(), def->scaling(), def->optionExpiries(), def->optionTerms(),
-                def->optionStrikes()));
+                def->optionStrikes(), def->ccy()));
         }
         LOG("CrossAssetModelData: CR config added for name " << name << " " << name);
     }
@@ -768,7 +684,10 @@ void CrossAssetModelData::buildComConfigs(
                 QuantLib::ext::make_shared<CommoditySchwartzData>(
                     name, def->currency(), def->calibrationType(), def->calibrateSigma(), def->sigmaValue(),
                     def->calibrateKappa(), def->kappaValue(), def->calibrateSeasonality(), def->seasonalityParamType(),
-                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes());
+                    def->seasonalityTimes(), def->seasonalityValues(), def->optionExpiries(), def->optionStrikes(),
+                    def->optimizationMethod(), def->endCriteria(), def->constraint(), def->calibrationErrorType(),
+                    def->driftFreeState(), def->periodicExtrapolation(), def->periodPillars(),
+                    def->periodLength(), def->periodicInitialValues());
             comConfigs_.push_back(comData);
         }
         LOG("CrossAssetModelData: COM config added for name " << name);

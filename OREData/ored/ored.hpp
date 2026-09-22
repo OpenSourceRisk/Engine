@@ -106,6 +106,7 @@
 #include <ored/model/fxbsbuilder.hpp>
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/fxdata.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/fxlvdata.hpp>
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>
@@ -223,6 +224,7 @@
 #include <ored/portfolio/builders/indexcreditdefaultswapoption.hpp>
 #include <ored/portfolio/builders/intradaypowerforward.hpp>
 #include <ored/portfolio/builders/pairwisevarianceswap.hpp>
+#include <ored/portfolio/builders/payment.hpp>
 #include <ored/portfolio/builders/quantoequityoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/builders/rangeaccrualleg.hpp>
@@ -377,6 +379,7 @@
 #include <ored/portfolio/utilities.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/varianceswapscripted.hpp>
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/portfolio/worstofbasketswap.hpp>
 #include <ored/report/csvreport.hpp>

@@ -23,6 +23,7 @@
 
 #include <ql/currencies/europe.hpp>
 #include <ql/experimental/credit/onefactorgaussiancopula.hpp>
+#include <ql/experimental/credit/pool.hpp>
 #include <ql/experimental/credit/randomdefaultmodel.hpp>
 
 namespace ore {

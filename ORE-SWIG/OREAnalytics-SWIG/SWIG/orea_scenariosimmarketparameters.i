@@ -45,15 +45,15 @@ public:
     std::vector<std::string> discountCurveNames() const;
 
     std::vector<std::string> yieldCurveNames() const;
-    const map<std::string, std::string>& yieldCurveCurrencies() const;
+    const std::map<std::string, std::string>& yieldCurveCurrencies() const;
     const std::vector<QuantLib::Period>& yieldCurveTenors(const std::string& key) const;
     bool hasYieldCurveTenors(const std::string& key) const;
     std::vector<std::string> indices() const;
-    const map<std::string, std::string>& swapIndices() const;
+    const std::map<std::string, std::string>& swapIndices() const;
     void setSwapIndex(const std::string& key, const std::string& ind);
     const std::string& interpolation() const;
     const std::string& extrapolation() const;
-    const map<std::string, std::vector<QuantLib::Period>>& yieldCurveTenors() const;
+    const std::map<std::string, std::vector<QuantLib::Period>>& yieldCurveTenors() const;
 
     bool simulateFxSpots() const;
     std::vector<std::string> fxCcyPairs() const;
@@ -168,7 +168,6 @@ public:
 
     bool commodityCurveSimulate() const;
     std::vector<std::string> commodityNames() const;
-    const std::vector<QuantLib::Period>& commodityCurveTenors(const std::string& commodityName) const;
     bool hasCommodityCurveTenors(const std::string& commodityName) const;
 
     bool commodityVolSimulate() const;
@@ -203,7 +202,7 @@ public:
     void setYieldCurveCurrency(const std::string& key, const std::string& ccy);
     void setYieldCurveTenors(const std::string& key, const std::vector<QuantLib::Period>& p);
     void setIndices(std::vector<std::string> names);
-    map<std::string, std::string>& swapIndices();
+    std::map<std::string, std::string>& swapIndices();
 
     void setSimulateFxSpots(bool simulate);
     void setFxCcyPairs(std::vector<std::string> names);
@@ -320,6 +319,7 @@ public:
     void setCommodityNames(std::vector<std::string> names);
     void setCommodityCurves(std::vector<std::string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
+    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Natural>& expiries);
 
     void setCommodityVolSimulate(bool simulate);
     std::string& commodityVolDecayMode();
@@ -359,6 +359,26 @@ public:
     %extend {
       void setExtrapolation(std::string extrap) {
           self->extrapolation() = extrap;
+      }
+    }
+    %extend {
+      std::vector<std::string> commodityCurveTenors(const std::string& commodityName) const {
+        const auto& pillars = self->commodityCurveTenors(commodityName);
+        std::vector<std::string> result;
+        if (const auto* tenors = std::get_if<std::vector<QuantLib::Period>>(&pillars)) {
+          result.reserve(tenors->size());
+          for (const auto& p : *tenors) {
+            result.push_back(ore::data::to_string(p));
+          }
+        } else {
+          const auto* expiries = std::get_if<std::vector<QuantLib::Natural>>(&pillars);
+          QL_REQUIRE(expiries != nullptr, "unsupported commodity curve pillars variant type");
+          result.reserve(expiries->size());
+          for (const auto& e : *expiries) {
+            result.push_back(std::to_string(e));
+          }
+        }
+        return result;
       }
     }
 };

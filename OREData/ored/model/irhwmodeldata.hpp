@@ -23,7 +23,8 @@
 
 #pragma once
 
-#include <vector>
+#include <ql/math/array.hpp>
+#include <ql/math/matrix.hpp>
 
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/types.hpp>
@@ -33,6 +34,7 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/xmlutils.hpp>
+#include <vector>
 
 namespace ore {
 namespace data {

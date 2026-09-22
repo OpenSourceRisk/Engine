@@ -81,8 +81,8 @@ void PerformanceOption_01::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         "  END;\n"
         "END;\n";
 
-    script_ = {{"",    ScriptedTradeScriptData(pvBody,  "Option", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})},
-               {"AMC", ScriptedTradeScriptData(amcBody, "Option", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
+    script_ = {{"",    ScriptedTradeScriptData(pvBody,  "Option", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})},
+               {"AMC", ScriptedTradeScriptData(amcBody, "Option", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
     // clang-format on
 
     // build trade

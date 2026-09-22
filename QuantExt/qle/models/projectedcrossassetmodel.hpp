@@ -35,6 +35,11 @@ getProjectedCrossAssetModel(const QuantLib::ext::shared_ptr<CrossAssetModel>& mo
                             const std::set<std::pair<CrossAssetModel::AssetType, Size>>& selectedComponents,
                             std::vector<Size>& projectedStateProcessIndices);
 
+/* Same as above, but calculates and returns the projected model's correlation matrix only */
+Matrix getProjectedCrossAssetModelCorrelations(
+    const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
+    const std::set<std::pair<CrossAssetModel::AssetType, Size>>& selectedComponents);
+
 /* Input is a "big" and a "small" (projected) model, where the small model's components are assumed to be a subset of
   the big model's components. The result is a vector of size equal to the number of state variables of the small model.
   Each state process component index of the small model is mapped to the corresponding index of the big model. */

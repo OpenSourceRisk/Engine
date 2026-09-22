@@ -32,6 +32,12 @@
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 using namespace QuantLib;
 using namespace std;
@@ -918,7 +924,7 @@ void BMABasisSwapConvention::fromXML(XMLNode* node) {
     strIndexSettlementDays_ = XMLUtils::getChildValue(node, "IndexSettlementDays", false);
     strIndexPaymentPeriod_ = XMLUtils::getChildValue(node, "IndexPaymentPeriod", false);
 
-    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockouDays", false);
+    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockoutDays", false);
 
     build();
 }
@@ -931,23 +937,23 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "BMAIndex", strBmaIndex_);
 
-    if (strBmaPaymentCalendar_.empty())
+    if (!strBmaPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentCalendar", strBmaPaymentCalendar_);
-    if (strBmaPaymentConvention_.empty())
+    if (!strBmaPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentConvention", strBmaPaymentConvention_);
-    if (strBmaPaymentLag_.empty())
+    if (!strBmaPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentLag", strBmaPaymentLag_);
-    if (strIndexPaymentCalendar_.empty())
+    if (!strIndexPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentCalendar", strIndexPaymentCalendar_);
-    if (strIndexPaymentConvention_.empty())
+    if (!strIndexPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentConvention", strIndexPaymentConvention_);
-    if (strIndexPaymentLag_.empty())
+    if (!strIndexPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentLag", strIndexPaymentLag_);
-    if (strIndexSettlementDays_.empty())
+    if (!strIndexSettlementDays_.empty())
         XMLUtils::addChild(doc, node, "IndexSettlementDays", strIndexSettlementDays_);
-    if (strIndexPaymentPeriod_.empty())
+    if (!strIndexPaymentPeriod_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentPeriod", strIndexPaymentPeriod_);
-    if (strOvernightLockoutDays_.empty())
+    if (!strOvernightLockoutDays_.empty())
         XMLUtils::addChild(doc, node, "OvernightLockoutDays", strOvernightLockoutDays_);
 
     return node;
@@ -1379,14 +1385,15 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
     const string& fixedConvention, const string& fixedDayCounter, const string& index, const string& eom,
     const std::string& strIsResettable, const std::string& strFloatIndexIsResettable, const string& strIncludeSpread,
     const string& strLookback, const string& strFixingDays, const string& strRateCutoff,
-    const string& strIsAveraged, const string& strObservationShift)
+    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor)
     : Convention(id, Type::CrossCcyFixFloat), strSettlementDays_(settlementDays),
       strSettlementCalendar_(settlementCalendar), strSettlementConvention_(settlementConvention),
       strFixedCurrency_(fixedCurrency), strFixedFrequency_(fixedFrequency), strFixedConvention_(fixedConvention),
       strFixedDayCounter_(fixedDayCounter), strIndex_(index), strEom_(eom), strIsResettable_(strIsResettable),
       strFloatIndexIsResettable_(strFloatIndexIsResettable), strIncludeSpread_(strIncludeSpread),
       strLookback_(strLookback), strFixingDays_(strFixingDays), strRateCutoff_(strRateCutoff),
-      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift) {
+      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift),
+      strFloatTenor_(std::move(strFloatTenor)) {
 
     build();
 }
@@ -1415,6 +1422,8 @@ void CrossCcyFixFloatSwapConvention::build() {
         isAveraged_ = parseBool(strIsAveraged_);
     if (!strObservationShift_.empty())
         observationShift_ = parseBool(strObservationShift_);
+    if (!strFloatTenor_.empty())
+        floatTenor_ = parsePeriod(strFloatTenor_);
 }
 
 void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
@@ -1444,6 +1453,8 @@ void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
     strRateCutoff_ = XMLUtils::getChildValue(node, "RateCutoff", false);
     strIsAveraged_ = XMLUtils::getChildValue(node, "IsAveraged", false);
     strObservationShift_ = XMLUtils::getChildValue(node, "ObservationShift", false);
+
+    strFloatTenor_ = XMLUtils::getChildValue(node, "FloatTenor", false);
 
     build();
 }
@@ -1479,6 +1490,9 @@ XMLNode* CrossCcyFixFloatSwapConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "IsAveraged", strIsAveraged_);
     if (!strObservationShift_.empty())
         XMLUtils::addChild(doc, node, "ObservationShift", strObservationShift_);
+
+    if (!strFloatTenor_.empty())
+        XMLUtils::addChild(doc, node, "FloatTenor", strFloatTenor_);
 
     return node;
 }
@@ -2696,10 +2710,11 @@ bool CommodityFutureConvention::validateBdc(const ProhibitedExpiry& pe) const {
     return true;
 }
 
-FxOptionConvention::FxOptionConvention(const string& id, const string& atmType, const string& deltaType,
+FxOptionConvention::FxOptionConvention(const string& id, const string& fxConventionID,
+                                       const string& atmType, const string& deltaType,
                                        const string& switchTenor, const string& longTermAtmType,
                                        const string& longTermDeltaType, const string& riskReversalInFavorOf,
-                                       const string& butterflyStyle, const string& fxConventionID)
+                                       const string& butterflyStyle)
     : Convention(id, Type::FxOption), fxConventionID_(fxConventionID), strAtmType_(atmType), strDeltaType_(deltaType),
       strSwitchTenor_(switchTenor), strLongTermAtmType_(longTermAtmType), strLongTermDeltaType_(longTermDeltaType),
       strRiskReversalInFavorOf_(riskReversalInFavorOf), strButterflyStyle_(butterflyStyle) {

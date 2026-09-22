@@ -44,10 +44,9 @@ public:
     Real expectation(Time t0, Real x0, Time dt) const override;
     Real stdDeviation(Time t0, Real x0, Time dt) const override;
     Real variance(Time t0, Real x0, Time dt) const override;
-
+    //@}
     // enables and resets the cache, once enabled the simulated times must stay the stame
     void resetCache(const Size timeSteps) const;
-    //@}
 private:
     const QuantLib::ext::shared_ptr<IrLgm1fParametrization> p_;
     mutable bool cacheNotReady_d_ = true;
@@ -109,9 +108,10 @@ inline Real IrLgm1fStateProcess::stdDeviation(Time t0, Real x0, Time dt) const {
 inline void IrLgm1fStateProcess::resetCache(const Size timeSteps) const {
     cacheNotReady_d_ = cacheNotReady_v_ = true;
     timeStepsToCache_d_ = timeStepsToCache_v_ = timeSteps;
+    timeStepCache_d_ = timeStepCache_v_ = 0;
     cache_d_.clear();
     cache_v_.clear();
-    p_->update();
+    p_->updateParametrization();
 }
 
 } // namespace QuantExt

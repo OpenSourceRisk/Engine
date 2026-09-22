@@ -94,6 +94,7 @@ model/eqbsdata.cpp
 model/fxbsbuilder.cpp
 model/fxbsdata.cpp
 model/fxdata.cpp
+model/fxhestondata.cpp
 model/fxlvdata.cpp
 model/hestonmodelbuilder.cpp
 model/hestonmodelcalibration.cpp
@@ -349,6 +350,7 @@ portfolio/underlying.cpp
 portfolio/utilities.cpp
 portfolio/vanillaoption.cpp
 portfolio/varianceswap.cpp
+portfolio/varianceswapscripted.cpp
 portfolio/windowbarrieroption.cpp
 portfolio/worstofbasketswap.cpp
 report/csvreport.cpp
@@ -534,6 +536,7 @@ model/eqbsdata.hpp
 model/fxbsbuilder.hpp
 model/fxbsdata.hpp
 model/fxdata.hpp
+model/fxhestondata.hpp
 model/fxlvdata.hpp
 model/hestonmodelbuilder.hpp
 model/hestonmodelcalibration.hpp
@@ -651,6 +654,7 @@ portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
 portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp
@@ -805,6 +809,7 @@ portfolio/underlying.hpp
 portfolio/utilities.hpp
 portfolio/vanillaoption.hpp
 portfolio/varianceswap.hpp
+portfolio/varianceswapscripted.hpp
 portfolio/windowbarrieroption.hpp
 portfolio/worstofbasketswap.hpp
 report/csvreport.hpp
@@ -920,12 +925,19 @@ if(ORE_USE_ZLIB)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${ORED_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+    set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND ORED_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
 endif()
 
 # Installation properties.

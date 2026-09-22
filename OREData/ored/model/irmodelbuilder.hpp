@@ -36,6 +36,10 @@
 #include <ostream>
 #include <vector>
 
+namespace QuantLib {
+class SimpleQuote;
+}
+
 namespace ore {
 namespace data {
 

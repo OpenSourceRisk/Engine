@@ -19,6 +19,7 @@
 #include <boost/algorithm/string.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ql/quotes/derivedquote.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <qle/math/kendallrankcorrelation.hpp>
@@ -137,14 +138,6 @@ Matrix CorrelationMatrixBuilder::correlationMatrix(const ProcessInfo& processInf
     vector<CorrelationFactor> factors;
     for (const auto& kv : processInfo) {
         for (const auto& p : kv.second) {
-            
-            // Don't allow multiple factors for FX for now. Need to check later the FX inversion in the lookup below 
-            // if we want to extend the builder to multiple factors for each FX process.
-            if (kv.first == CrossAssetModel::AssetType::FX) {
-                QL_REQUIRE(p.second == 1, "CorrelationMatrixBuilder does not support multiple factors for FX. " <<
-                    p.first << " is set up with " << p.second << " factors.");
-            }
-
             dim += p.second;
             for (Size i = 0; i < p.second; ++i) {
                 factors.push_back({ kv.first, p.first, i });

@@ -31,6 +31,7 @@ cases = [
     "run_hwhistoricalcalibration.py",
     "run_callable_bond.py",
     "run_fx_localvol.py",
+    "run_fx_heston.py",
     "run_qg2f.py"
 ]
 

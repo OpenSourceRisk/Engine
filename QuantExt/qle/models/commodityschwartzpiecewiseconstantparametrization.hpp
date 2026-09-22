@@ -64,16 +64,29 @@ namespace QuantExt {
     \ingroup models
 */
 class CommoditySchwartzPiecewiseConstantParametrization : public CommoditySchwartzParametrization,
-                                                          private PiecewiseConstantHelper1 {
+                                                          private PiecewiseConstantHelper11 {
 public:
+    
+    CommoditySchwartzPiecewiseConstantParametrization(
+        const Currency& currency, const std::string& name, const Handle<QuantExt::PriceTermStructure>& priceCurve,
+        const Handle<Quote>& fxSpotToday, const Real sigma, const Real kappa, const Array& aTimes, const Array& a,
+        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint, bool driftFreeState);
+
     /*! The currency refers to the commodity currency, the
-        fx spot is as of today (i.e. the discounted spot) */
+    fx spot is as of today (i.e. the discounted spot) */
     CommoditySchwartzPiecewiseConstantParametrization(const Currency& currency, const std::string& name,
                                      const Handle<QuantExt::PriceTermStructure>& priceCurve,
                                      const Handle<Quote>& fxSpotToday, 
                                      const Real sigma, const Real kappa, const Array& aTimes, const Array& a, 
+                                     const bool extrapolateSeasonality, const Array& periodicSeasonalityPillars,
+                                     const Real periodLength, const Array& periodicSeasonalityInitialValues,
                                      const QuantLib::ext::shared_ptr<QuantLib::Constraint>& aConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>(),
                                      bool driftFreeState = false);
+
+    Size numberOfParameters() const override { return extrapolateSeasonality_ ? 4 : 3; }
+
+    //! Reduce t into [0, periodLength) by modulo.
+    Time seasonalPhase(Time t) const;
 
     //! State variable variance on [0, t]
     Real variance(const Time t) const override;
@@ -93,55 +106,72 @@ public:
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
     //! Inspector for parameter time grid
     const Array& parameterTimes(const Size i) const override;
-    //
-    void update() const override;
+    void updateParametrization() const override;
 protected:
     Real direct(const Size i, const Real x) const override;
     Real inverse(const Size i, const Real y) const override;
     
     const QuantLib::ext::shared_ptr<PseudoParameter> sigma_;
     const QuantLib::ext::shared_ptr<PseudoParameter> kappa_;
+    bool extrapolateSeasonality_ = false;
+    Real periodLength_ = 1.0;
 
 private:
-    void initialize(const Array& a);
+    void initialize(const Array& a, const Array& periodicSeasonalityInitialValues);
 };
 
 // inline
-inline void CommoditySchwartzPiecewiseConstantParametrization::initialize(const Array& a) {
-    QL_REQUIRE(PiecewiseConstantHelper1::t().size() == a.size(),
+inline void
+CommoditySchwartzPiecewiseConstantParametrization::initialize(const Array& a,
+                                                              const Array& periodicSeasonalityInitialValues) {
+    QL_REQUIRE(PiecewiseConstantHelper11::helper1().t().size() == a.size(),
                "a size (" << a.size() << ") inconsistent to times size ("
-                              << PiecewiseConstantHelper1::t().size() << ")");
-                              
-    // store raw parameter values
+                          << PiecewiseConstantHelper11::helper1().t().size() << ")");
     for (Size i = 0; i < a.size(); ++i) {
-        PiecewiseConstantHelper1::y_->setParam(i, inverse(i + 2, a[i]));
+        PiecewiseConstantHelper11::helper1().p()->setParam(i, inverse(i + 2, a[i]));
+    }
+    if (extrapolateSeasonality_) {
+        for (Size k = 0; k < periodicSeasonalityInitialValues.size(); ++k)
+            PiecewiseConstantHelper11::helper2().p()->setParam(k, periodicSeasonalityInitialValues[k]);
     }
 }
 
-inline void CommoditySchwartzPiecewiseConstantParametrization::update() const {
-    Parametrization::update();
+inline void CommoditySchwartzPiecewiseConstantParametrization::updateParametrization() const {
+    Parametrization::updateParametrization();
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::direct(const Size i, const Real x) const { 
     if (i==0 || i==1)
         return x * x; 
+    else if (i==2)
+        return PiecewiseConstantHelper11::helper1().direct(x);
     else
-        return PiecewiseConstantHelper1::direct(x);
+        return PiecewiseConstantHelper11::helper2().direct(x);
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::inverse(const Size i, const Real y) const {   
     if (i==0 || i==1)
         return std::sqrt(y); 
-    else
-        return PiecewiseConstantHelper1::inverse(y);
+    else if (i==2)
+        return PiecewiseConstantHelper11::helper1().inverse(y);
+    else 
+        return PiecewiseConstantHelper11::helper2().inverse(y);
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::m(const QuantLib::Time t) const{
-    return std::exp(PiecewiseConstantHelper1::y(t));
+    return std::exp(a(t));
 }
 
-inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib::Time t) const{
-    return PiecewiseConstantHelper1::y(t);
+inline Time CommoditySchwartzPiecewiseConstantParametrization::seasonalPhase(const Time t) const {
+    return std::fmod(t, periodLength_);
+}
+
+inline Real CommoditySchwartzPiecewiseConstantParametrization::a(const QuantLib::Time t) const {
+    Real base = PiecewiseConstantHelper11::helper1().y(t);
+    if (!extrapolateSeasonality_) return base;
+    Time tau = seasonalPhase(t);
+    Time effective = tau <= PiecewiseConstantHelper11::helper2().t().back() ? tau : 0.0;
+    return base + PiecewiseConstantHelper11::helper2().y(effective);
 }
 
 inline Real CommoditySchwartzPiecewiseConstantParametrization::variance(const Time t) const {
@@ -173,18 +203,20 @@ inline Real CommoditySchwartzPiecewiseConstantParametrization::kappaParameter() 
 }
 
 inline const QuantLib::ext::shared_ptr<Parameter> CommoditySchwartzPiecewiseConstantParametrization::parameter(const Size i) const {
-    QL_REQUIRE(i < 3, "parameter " << i << " does not exist, only have 0, 1 and 2");
-    if (i == 0)
-        return sigma_;
-    else if (i == 1)
-        return kappa_;
-    else
-        return PiecewiseConstantHelper1::y_;
+    QL_REQUIRE(i < numberOfParameters(), "parameter " << i << " does not exist, only have " << numberOfParameters());
+    switch(i){
+        case 0: return sigma_;
+        case 1: return kappa_;
+        case 2: return PiecewiseConstantHelper11::helper1().p();
+        case 3: return PiecewiseConstantHelper11::helper2().p();
+        default: QL_FAIL("parameter " << i << " does not exist, only have " << numberOfParameters());
+    }
 }
 
 inline const Array& CommoditySchwartzPiecewiseConstantParametrization::parameterTimes(const Size i) const {
-    QL_REQUIRE(i < 3, "parameter " << i << " does not exist, only have 2");
-    return PiecewiseConstantHelper1::t_;
+    QL_REQUIRE(i < numberOfParameters(), "parameter " << i << " does not exist");
+    if (i == 3) return PiecewiseConstantHelper11::helper2().t();
+    return PiecewiseConstantHelper11::helper1().t();
 }
 
 } // namespace QuantExt

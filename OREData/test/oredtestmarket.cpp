@@ -17,6 +17,7 @@
 */
 
 #include <test/oredtestmarket.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
 
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>
@@ -32,6 +33,7 @@
 #include <ql/termstructures/volatility/swaption/swaptionvolcube.hpp>
 #include <ql/termstructures/volatility/swaption/swaptionvolmatrix.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
+#include <qle/indexes/equityindex.hpp>
 #include <qle/termstructures/blackvariancecurve3.hpp>
 #include <qle/termstructures/swaptionvolcube2.hpp>
 #include <qle/termstructures/swaptionvolcubewithatm.hpp>

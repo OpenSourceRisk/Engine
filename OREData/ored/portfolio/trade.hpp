@@ -47,6 +47,8 @@ class ReferenceDataManager;
 class PremiumData;
 class Market;
 struct TradeCashflowReportData;
+struct CashflowWindow;
+enum class CashflowDataMode { Core, Report };
 
 
 //! Trade base class
@@ -226,7 +228,9 @@ public:
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
                                                            const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                                                            const std::string& configuration,
-                                                           const bool includePastCashflows) const;
+                                                           const bool includePastCashflows,
+                                                           const CashflowWindow* window = nullptr,
+                                                           const CashflowDataMode mode = CashflowDataMode::Report) const;
 
     /* set build status, this flag is maintained in buildTrade() and Trade::reset(), i.e. _not_ in Trade::build() */
     void setBuilt(const bool b = true) const { isBuilt_ = b; }
@@ -267,8 +271,9 @@ protected:
     // The returned date is the latest premium payment date added.
     Date addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& instruments, std::vector<Real>& multipliers,
                      const Real tradeMultiplier, const PremiumData& premiumData, const Real premiumMultiplier,
-                     const Currency& tradeCurrency, const string& discountCurve, const QuantLib::ext::shared_ptr<EngineFactory>& factory,
-                     const string& configuration);
+                     const Currency& tradeCurrency, const string& discountCurve,
+                     const QuantLib::ext::shared_ptr<EngineFactory>& factory, const string& configuration,
+                     const QuantLib::ext::shared_ptr<EngineBuilder>& originatingBuilder = nullptr);
 
     RequiredFixings requiredFixings_;
     mutable std::map<std::string,QuantLib::ext::any> additionalData_;

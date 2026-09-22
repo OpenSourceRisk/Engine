@@ -17,6 +17,12 @@
 */
 
 #include <ored/marketdata/market.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
+#include <ql/quote.hpp>
+#include <ql/termstructures/yieldtermstructure.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -35,6 +41,8 @@
 namespace ore {
 namespace data {
 
+using QuantExt::RiskFactorKey;
+
 const string Market::defaultConfiguration = "default";
 const string Market::inCcyConfiguration = "inccy";
 
@@ -50,6 +58,30 @@ bool hasPseudoCurrencyConfigPair(const string& pair) {
     return hasPseudoCurrencyConfig(pair.substr(0, 3)) || hasPseudoCurrencyConfig(pair.substr(3));
 }
 } // namespace
+
+RiskFactorKey::KeyType yieldCurveRiskFactor(YieldCurveType yct) {
+    if (yct == YieldCurveType::Discount) {
+        return RiskFactorKey::KeyType::DiscountCurve;
+    } else if (yct == YieldCurveType::Yield) {
+        return RiskFactorKey::KeyType::YieldCurve;
+    } else if (yct == YieldCurveType::EquityDividend) {
+        return RiskFactorKey::KeyType::DividendYield;
+    } else {
+        QL_FAIL("yieldCurveRiskFactor: yieldCurveType not supported");
+    }
+}
+
+YieldCurveType riskFactorYieldCurve(RiskFactorKey::KeyType rfkt) {
+    if (rfkt == RiskFactorKey::KeyType::DiscountCurve) {
+        return YieldCurveType::Discount;
+    } else if (rfkt == RiskFactorKey::KeyType::YieldCurve) {
+        return YieldCurveType::Yield;
+    } else if (rfkt == RiskFactorKey::KeyType::DividendYield) {
+        return YieldCurveType::EquityDividend;
+    } else {
+        QL_FAIL("riskFactorYieldCurve: risk factor key type does not map to a yield curve type");
+    }
+}
 
 PseudoCurrencyMarketParameters buildPseudoCurrencyMarketParameters(const std::map<string, string>& pegp) {
     PseudoCurrencyMarketParameters params;

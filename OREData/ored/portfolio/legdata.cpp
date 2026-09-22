@@ -1048,6 +1048,12 @@ void LegData::fromXML(XMLNode* node) {
             amortizationData_.push_back(AmortizationData());
             amortizationData_.back().fromXML(a);
         }
+        std::sort(amortizationData_.begin(), amortizationData_.end(),
+                  [](const AmortizationData& a, const AmortizationData& b) {
+                      const string& aStartDateStr = a.startDate();
+                      const string& bStartDateStr = b.startDate();
+                      return parseDate(aStartDateStr) < parseDate(bStartDateStr);
+                  });
     }
 
     if (auto tmp = XMLUtils::getChildNode(node, "ScheduleData"))

@@ -17,9 +17,11 @@
  */
 
 #include <ored/portfolio/basketoption.hpp>
+#include <ored/portfolio/underlying.hpp>
 #include <ored/scripting/utilities.hpp>
 
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
@@ -479,10 +481,10 @@ void BasketOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // set script
 
     script_ = {
-        {"", ScriptedTradeScriptData(scriptToUse, "Option",
+        {"", ScriptedTradeScriptData(scriptToUse, "Option", {}, 
                                      {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
 
-    script_["AMC"] = ScriptedTradeScriptData(amcScriptToUse, "Option",
+    script_["AMC"] = ScriptedTradeScriptData(amcScriptToUse, "Option", {},
                                              {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}},
                                              {}, amcNewSchedules);
     // build trade

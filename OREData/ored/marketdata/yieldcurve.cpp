@@ -1714,6 +1714,11 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
         /* Handle instruments with duplicate (main) pillar dates */
 
         for (Size i = 0; i < curveSegments_[index].size(); ++i) {
+            std::stable_sort(instrumentsPerSegment[i].begin(), instrumentsPerSegment[i].end(),
+                             [](const RateHelperData& x, const RateHelperData& y) {
+                                 return x.mainPillarDate < y.mainPillarDate;
+                             });
+
             for (auto it = instrumentsPerSegment[i].begin(); it != instrumentsPerSegment[i].end();) {
                 if (std::next(it, 1) != instrumentsPerSegment[i].end() && (*it).mainPillarDate != Date() &&
                     it->mainPillarDate == std::next(it, 1)->mainPillarDate) {
@@ -1727,6 +1732,19 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
                         instrumentsPerSegment[i].erase(std::next(it, 1));
                         break;
+                    case YieldCurveSegment::DuplicatePillarPolicy::KeepDated: {
+                        auto next = std::next(it, 1);
+                        bool keepFirst = it->datedQuote && !next->datedQuote;
+                        const string retainedQuote = keepFirst ? it->mdQuoteLabel : next->mdQuoteLabel;
+                        const string discardedQuote = keepFirst ? next->mdQuoteLabel : it->mdQuoteLabel;
+                        DLOG("KeepDated retained quote '" << retainedQuote << "' and discarded quote '"
+                                                         << discardedQuote << "'");
+                        if (keepFirst)
+                            instrumentsPerSegment[i].erase(next);
+                        else
+                            it = instrumentsPerSegment[i].erase(it);
+                        break;
+                    }
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
                         ++it;
                         break;
@@ -2709,6 +2727,7 @@ void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_pt
                                  {}, {});
                          }},
                          std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
+                    instruments.back().datedQuote = true;
                 }
             }
         }
@@ -3568,6 +3587,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
             marketQuote->name(),
             marketQuote->quote()->value()
         };
+        data.datedQuote = isFxFwdDateBased(fxForwardQuote->term());
 
         data.cashflowGenerator = [fxSwapHelper, knownCurrency, knownDiscountCurve, fxSpotSourceCcy,
             fxSpotTargetCcy, nearLegOutright, asofDate = asofDate_]()
@@ -3896,6 +3916,12 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     string foreignDiscountID = swapSegment->foreignDiscountCurveID();
     Handle<YieldTermStructure> floatLegDisc;
 
+    auto floatTenor = swapConvention->floatTenor();
+    if (!floatTenor && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
+        WLOG("For curve spec " << curveSpec_[index]->name() << ", the cross currency fix float swaps have an "
+            "overnight index on the float leg but no float tenor is provided in the conventions.");
+    }
+
     QuantLib::ext::shared_ptr<YieldCurve> foreignDiscountCurve;
     if (!foreignDiscountID.empty()) {
         string floatLegDiscId = yieldCurveKey(floatLegCcy, foreignDiscountID, asofDate_);
@@ -3978,7 +4004,7 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     swapConvention->includeSpread(), swapConvention->lookback(),
                     swapConvention->fixingDays(), swapConvention->rateCutoff(), swapConvention->isAveraged(),
-                    swapConvention->observationShift(), fxConv->settlementConvention());
+                    swapConvention->observationShift(), fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Fix-Float Swap",
@@ -4011,7 +4037,7 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     swapConvention->includeSpread(), swapConvention->lookback(), swapConvention->fixingDays(),
                     swapConvention->rateCutoff(), swapConvention->isAveraged(), swapConvention->observationShift(),
-                    fxConv->settlementConvention());
+                    fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),

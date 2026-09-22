@@ -146,7 +146,9 @@ void CashSettledEuropeanOption::init(bool exercised, Real priceAtExercise) {
     registerWith(fxIndex_);
 }
 
-bool CashSettledEuropeanOption::isExpired() const { return QuantLib::detail::simple_event(paymentDate_).hasOccurred(); }
+bool CashSettledEuropeanOption::isExpired() const {
+    return QuantLib::detail::simple_event(paymentDate_).hasOccurred(Date(), true);
+}
 
 void CashSettledEuropeanOption::setupArguments(PricingEngine::arguments* args) const {
 

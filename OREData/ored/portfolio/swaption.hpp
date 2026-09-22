@@ -25,7 +25,6 @@
 
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/swap.hpp>
-#include <ored/portfolio/trade.hpp>
 
 #include <ql/instruments/swaption.hpp>
 

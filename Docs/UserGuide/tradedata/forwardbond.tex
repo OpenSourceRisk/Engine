@@ -49,6 +49,13 @@ A Forward Bond is set up using a {\tt ForwardBondData} block as shown below and 
          and added to the given amount to get the actual settlement amount. Optional, defaults to true. \\
          Allowable values: \emph{true}, \emph{false}
    \end{itemize}
+   \item CashSettlementData: The entity defining the terms for a cash/non-deliverable settlement. This node is optional.
+   \begin{itemize}
+       \item Currency [Optional]: Indicates that the settlement type is non-deliverable. All and any payment
+         amounts will be made in the settlement currency. Optional, defaults to the bond currency (ie. not non-deliverable).
+       \item FXIndex [Optional]: The FX index to be used for non-deliverable settlement to convert the bond currency to the
+         settlement currency.
+   \end{itemize}
    \item PremiumData: The entity defining the terms of a potential premium payment. This node is optional. If left out it is assumed that no premium is paid.
    \begin{itemize}
        \item Date: The date when a premium is paid. \\
