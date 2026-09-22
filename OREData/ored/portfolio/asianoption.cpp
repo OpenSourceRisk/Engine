@@ -104,7 +104,7 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
         maturity_ = delegatingBuilderTrade_->maturity();
         npvCurrency_ = delegatingBuilderTrade_->npvCurrency();
         additionalData_ = delegatingBuilderTrade_->additionalData();
-	requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
+        requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
         setSensitivityTemplate(delegatingBuilderTrade_->sensitivityTemplate());
         addProductModelEngine(delegatingBuilderTrade_->productModelEngine());
 

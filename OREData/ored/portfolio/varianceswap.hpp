@@ -26,6 +26,7 @@
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
+#include <ored/portfolio/scriptedtrade.hpp>
 
 namespace ore {
 namespace data {
@@ -35,18 +36,18 @@ class VarSwap : public ore::data::Trade {
 public:
     void build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>&) override;
 
-    const string& longShort() { return longShort_; }
+    const string& longShort() const { return longShort_; }
     const std::string& name() const { return underlying_->name(); }
     const QuantLib::ext::shared_ptr<ore::data::Underlying>& underlying() const { return underlying_; }
-    const string& currency() { return currency_; }
-    double strike() { return strike_; }
+    const string& currency() const { return currency_; }
+    double strike() const { return strike_; }
     //double notional() const override { return notional_; }
     double notional(NotionalType type = NotionalType::Default) const override;
-    const string& startDate() { return startDate_; }
-    const string& endDate() { return endDate_; }
-    const string& calendar() { return calendar_; }
+    const string& startDate() const { return startDate_; }
+    const string& endDate() const { return endDate_; }
+    const string& calendar() const { return calendar_; }
     AssetClass assetClassUnderlying() { return assetClassUnderlying_; }
-    const string& momentType() { return momentType_; }
+    const string& momentType() const { return momentType_; }
     const bool addPastDividends() { return addPastDividends_; }
     double cap() const { return cap_; }
     double floor() const { return floor_; }
@@ -92,6 +93,8 @@ private:
     // Store some parsed variables needed in the fixings method
     QuantLib::Date start_;
     QuantLib::Calendar cal_;
+
+    QuantLib::ext::shared_ptr<ore::data::Trade> delegatingBuilderTrade_;
 
     /*! The index name. Not sure why the index was not just used in the trade XML.
         This is set to "FX-" + name for FX and left as name for the others for the moment.

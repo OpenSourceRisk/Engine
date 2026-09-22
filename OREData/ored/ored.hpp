@@ -379,6 +379,7 @@
 #include <ored/portfolio/utilities.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/varianceswapscripted.hpp>
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/portfolio/worstofbasketswap.hpp>
 #include <ored/report/csvreport.hpp>
