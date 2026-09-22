@@ -39,6 +39,7 @@
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/marketpriceofrisk.hpp>
 #include <ored/utilities/parsers.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
@@ -703,13 +704,23 @@ void CrossAssetModelBuilder::buildModel() const {
     DLOG("CAM correlation matrix:");
     DLOGGERSTREAM(corrMatrix);
 
+    /******************************
+     * Build the market price of risk vector
+     */
+    DLOG("CrossAssetModelBuilder: adding market price of risk vector.");
+    MarketPriceOfRiskVectorBuilder mpr(config_->marketPriceOfRisk());
+
+    Array marketPriceOfRisk = mpr.marketPriceOfRiskVector(processInfo);
+
+    DLOG("Market price of risk vector:" << marketPriceOfRisk);
+
     /*****************************
      * Build the cross asset model
      */
 
     model_.linkTo(QuantLib::ext::make_shared<QuantExt::CrossAssetModel>(
         parametrizations, corrMatrix, config_->getSalvagingAlgorithm(), measure, config_->discretization(),
-        parseIntegrationPolicy(config_->integrationPolicy()), config_->piecewiseIntegration()));
+        parseIntegrationPolicy(config_->integrationPolicy()), config_->piecewiseIntegration(), marketPriceOfRisk));
 
     /* Store initial params to ensure identical start values when recalibrating a component.
        This is only used for fx, eq, inf, cr, com, for ir this is handled in LgmBuilder directly.

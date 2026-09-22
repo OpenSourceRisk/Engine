@@ -22,7 +22,7 @@
 #include <ored/utilities/parsers.hpp>
 
 #include <qle/math/kendallrankcorrelation.hpp>
-x
+
 #include <ql/quotes/derivedquote.hpp>
 #include <ql/quotes/simplequote.hpp>
 

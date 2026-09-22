@@ -86,7 +86,7 @@ public:
                     const IrModel::Measure measure = IrModel::Measure::LGM,
                     const Discretization discretization = Discretization::Exact,
                     const QuantLib::ext::shared_ptr<Integrator>& integrator = nullptr,
-                    const bool piecewiseIntegrationWrapper = true);
+                    const bool piecewiseIntegrationWrapper = true, const Array& marketPriceOfRisk = {});
 
     /*! IR-FX model based constructor */
     CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<IrModel>>& currencyModels,
@@ -96,7 +96,7 @@ public:
                     const IrModel::Measure measure = IrModel::Measure::LGM,
                     const Discretization discretization = Discretization::Exact,
                     const QuantLib::ext::shared_ptr<Integrator>& integrator = nullptr,
-                    const bool piecewiseIntegrationWrapper = true);
+                    const bool piecewiseIntegrationWrapper = true, const Array& marketPriceOfRisk = {});
 
     /*! returns the state process with a given discretization */
     QuantLib::ext::shared_ptr<CrossAssetStateProcess> stateProcess() const;
@@ -260,6 +260,9 @@ public:
     /*! check if correlation matrix is valid */
     void checkCorrelationMatrix() const;
 
+    /*! market price of risk */
+    const Array& marketPriceOfRisk() const;
+
     /*! index of component in the parametrization vector */
     Size idx(const AssetType t, const Size i) const;
 
@@ -278,6 +281,9 @@ public:
     /*! set correlation */
     void setCorrelation(const AssetType s, const Size i, const AssetType t, const Size j, const Real value,
                         const Size iOffset = 0, const Size jOffset = 0);
+
+    /*! market price of risk for component */
+    Real marketPriceOfRisk(const AssetType s, const Size i, const Size iOffset = 0) const;
 
     /*! get discretization */
     Discretization discretization() const { return discretization_; }
@@ -485,9 +491,9 @@ protected:
     /* ctor to be used in extensions, initialize is not called */
     CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
                     const Matrix& correlation, SalvagingAlgorithm::Type salvaging, IrModel::Measure measure,
-                    const Discretization discretization, const bool)
-        : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), salvaging_(salvaging), measure_(measure),
-          discretization_(discretization) {}
+                    const Discretization discretization, const Array& marketPriceOfRisk, const bool)
+        : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
+          salvaging_(salvaging), measure_(measure), discretization_(discretization) {}
 
     /*! number of arguments for a component */
     Size arguments(const AssetType t, const Size i) const;
@@ -512,6 +518,7 @@ protected:
     virtual void initialize(const QuantLib::ext::shared_ptr<Integrator>& integrator);
     virtual void initializeParametrizations();
     virtual void initializeCorrelation();
+    virtual void initializeMarketPriceOfRisk();
     virtual void initializeArguments();
     virtual void finalizeArguments();
     virtual void checkModelConsistency() const;
@@ -559,6 +566,7 @@ protected:
     std::vector<QuantLib::ext::shared_ptr<CrCirpp>> crcirppModel_;
     std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_;
     Matrix rho_;
+    Array marketPriceOfRisk_;
     SalvagingAlgorithm::Type salvaging_ = SalvagingAlgorithm::None;
     IrModel::Measure measure_ = IrModel::Measure::LGM;
     Discretization discretization_ = Discretization::Exact;
@@ -760,6 +768,8 @@ inline const QuantLib::ext::shared_ptr<FxHestonModel> CrossAssetModel::fxHestonM
 }
 
 inline const Matrix& CrossAssetModel::correlation() const { return rho_; }
+
+inline const Array& CrossAssetModel::marketPriceOfRisk() const { return marketPriceOfRisk_; }
 
 inline Handle<DefaultProbabilityTermStructure> CrossAssetModel::crTs(const Size i) const {
     if (modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::LGM1F)
