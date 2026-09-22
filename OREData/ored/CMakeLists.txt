@@ -420,9 +420,11 @@ utilities/indexparser.cpp
 utilities/inflationstartdate.cpp
 utilities/log.cpp
 utilities/marketdata.cpp
+utilities/marketpriceofrisk.cpp
 utilities/osutils.cpp
 utilities/parsers.cpp
 utilities/progressbar.cpp
+utilities/riskfactorbasedbuilder.cpp
 utilities/simmcurrencies.cpp
 utilities/strike.cpp
 utilities/timeperiod.cpp
@@ -884,9 +886,11 @@ utilities/indexparser.hpp
 utilities/inflationstartdate.hpp
 utilities/log.hpp
 utilities/marketdata.hpp
+utilities/marketpriceofrisk.hpp
 utilities/osutils.hpp
 utilities/parsers.hpp
 utilities/progressbar.hpp
+utilities/riskfactorbasedbuilder.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
 utilities/strike.hpp
