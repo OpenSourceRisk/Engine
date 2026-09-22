@@ -674,7 +674,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         const Array dz = sqrtCorrelation_ * dw;
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
-        res = axpy(df, dz, std::sqrt(dt), expectation(t0, x0, dt));
+        res = axpy(df, dz, std::sqrt(dt), x0 + drift(t0, x0) * dt);
 
         // CR CIRPP components
         if (cirppCount_ > 0) {
