@@ -111,13 +111,13 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
 
     // mc simulation to determine correction term
 
-    std::vector<Array> rState(nPaths_, r_->initialValue());
-    std::vector<Array> qState(nPaths_, q_->initialValue());
-    std::vector<Array> sState(nPaths_, S_->initialValue());
-    std::vector<Array> sStateProv(nPaths_, S_->initialValue());
-    std::vector<Array> rState_u(nPaths_, r_->initialValue());
-    std::vector<Array> qState_u(nPaths_, q_->initialValue());
-    std::vector<Array> sState_u(nPaths_, S_->initialValue());
+    std::vector<Array> rState(nPaths_, r_->initialValues());
+    std::vector<Array> qState(nPaths_, q_->initialValues());
+    std::vector<Array> sState(nPaths_, S_->initialValues());
+    std::vector<Array> sStateProv(nPaths_, S_->initialValues());
+    std::vector<Array> rState_u(nPaths_, r_->initialValues());
+    std::vector<Array> qState_u(nPaths_, q_->initialValues());
+    std::vector<Array> sState_u(nPaths_, S_->initialValues());
 
     std::vector<Real> r(nPaths_);
     std::vector<Real> q(nPaths_);

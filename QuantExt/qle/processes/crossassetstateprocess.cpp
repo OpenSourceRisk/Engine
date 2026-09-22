@@ -25,6 +25,7 @@
 #include <qle/utilities/inflation.hpp>
 #include <qle/utilities/time.hpp>
 
+#include <ql/experimental/math/moorepenroseinverse.hpp>
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
 #include <ql/processes/eulerdiscretization.hpp>
 
@@ -71,17 +72,20 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
                                                const std::optional<DayCounter>& gridDayCounter)
     : StochasticProcess(), model_(std::move(model)), gridDayCounter_(gridDayCounter), cirppCount_(0) {
 
-    /* We have two paths of processing
+    /* Determine processing path: We have two paths of processing
+
        - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
                  Some model types for other components are also not supported, e.g. FX Heston
                  Exact evolution is supported here (and only here), but in this case the other asset classes are
                  restricted to a fixed set of model types, e.g. fx must be "bs", etc.
                  The only alternative is Euler for all components, i.e. there are no better marginal discretizations
                  usable, e.g. PC for LV or QEM for Heston
+
        - New   : Supports all interest rate components, but is restricted to Euler or BestMarginalDiscretization, i.e.,
                  it does not support (global) exact evolution.  It does support specific schemes for components like
                  PC for LV or QEM for Heston though. Supports all model types for other model components.
-                 Not fully implemented yet, though. */
+                 Not fully implemented yet, though.
+    */
 
     useLegacyPath_ = true;
     useLegacyPath_ =
@@ -117,7 +121,19 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
 
     updateSqrtCorrelation();
 
-    // set up CR CIR++ processes, defer the euler discretisation check to evolve()
+    // precalc for market price of risk
+
+    applyMarketPriceOfRisk_ = std::any_of(model_->marketPriceOfRisk().begin(), model_->marketPriceOfRisk().end(),
+                                          [](Real v) { return !close_enough(v, 0.0); });
+
+    QL_REQUIRE(
+        model_->discretization() != CrossAssetModel::Discretization::Exact || !applyMarketPriceOfRisk_,
+        "CrossAssetStateProcess: non-zero market price of risk is not supported with global exact discretization.");
+
+    updateMarketPriceOfRisk();
+
+    // set up CR CIR++ processes
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::CR); ++i) {
         if (model_->modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::CIRPP) {
             crCirpp_.push_back(model_->crcirppModel(i)->stateProcess());
@@ -127,32 +143,31 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
         }
     }
 
+    QL_REQUIRE(cirppCount_ == 0 || model_->discretization() != CrossAssetModel::Discretization::Exact,
+               "CrossAssetStateProcess: exact discretization is not supported if CIR++ components ("
+                   << cirppCount_ << ") are present");
+
     /* Check whether we can cache path-independent parts for drift and diffusion. To keep it simple, we disable the
        cache for all components as soon as we find one component that does not allow path-independent caching. The cache
        is for the legacy path of the process evoluation anyway, the new model-component based evolution handles its own
        caching. */
-    cacheApplicable_ = true;
+
+    cacheApplicableGlobalLegacyPath_ = useLegacyPath_;
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
-        cacheApplicable_ =
-            cacheApplicable_ && model_->modelType(CrossAssetModel::AssetType::FX, i) != CrossAssetModel::ModelType::LV;
+        cacheApplicableGlobalLegacyPath_ =
+            cacheApplicableGlobalLegacyPath_ &&
+            model_->modelType(CrossAssetModel::AssetType::FX, i) == CrossAssetModel::ModelType::BS;
     }
 }
 
-Size CrossAssetStateProcess::size() const { return model_->dimension(); }
+Size CrossAssetStateProcess::size() const { return model_->dimension() + (applyMarketPriceOfRisk_ ? 1 : 0); }
 
 Size CrossAssetStateProcess::factors() const { return model_->brownians() + model_->auxBrownians(); }
 
 void CrossAssetStateProcess::resetCache(const Size timeSteps) const {
     updateSqrtCorrelation();
-    if (!cacheApplicable_)
-        return;
-    cacheNotReady_m_ = cacheNotReady_d_ = true;
-    timeStepsToCache_m_ = timeStepsToCache_d_ = timeSteps;
-    timeStepCache_m_ = timeStepCache_d_ = 0;
-    cache_m_.clear();
-    cache_d_.clear();
-    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess::ExactDiscretization>(discretization_))
-        tmp->resetCache(timeSteps);
+    updateMarketPriceOfRisk();
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
         if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->irModel(i)->stateProcess()))
             p->resetCache(timeSteps);
@@ -163,6 +178,18 @@ void CrossAssetStateProcess::resetCache(const Size timeSteps) const {
         if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGStateProcess>(model_->irModel(i)->stateProcess()))
             p->resetCache(timeSteps);
     }
+
+    if (!cacheApplicableGlobalLegacyPath_)
+        return;
+
+    cacheNotReady_m_ = cacheNotReady_d_ = true;
+    timeStepsToCache_m_ = timeStepsToCache_d_ = timeSteps;
+    timeStepCache_m_ = timeStepCache_d_ = 0;
+    cache_m_.clear();
+    cache_d_.clear();
+
+    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess::ExactDiscretization>(discretization_))
+        tmp->resetCache(timeSteps);
 }
 
 void CrossAssetStateProcess::updateSqrtCorrelation() const {
@@ -171,18 +198,40 @@ void CrossAssetStateProcess::updateSqrtCorrelation() const {
     sqrtCorrelation_ = pseudoSqrt(model_->correlation(), model_->salvagingAlgorithm());
 }
 
-Array CrossAssetStateProcess::initialValues() const {
-    Array res(model_->dimension(), 0.0);
-    /* irlgm1f / irhw processes have initial value 0 */
-    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
-        /* fx processes are in log spot */
-        res[model_->pIdx(CrossAssetModel::AssetType::FX, i, 0)] = std::log(model_->fxModel(i)->fxSpotToday()->value());
+void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
+    if (applyMarketPriceOfRisk_) {
+        Matrix inv;
+        try {
+            inv = inverse(sqrtCorrelation_);
+        } catch (...) {
+            inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
+        }
+        // market price of risk vector w.r.t. decorrelated brownians
+        lambda_ = inv * model_->marketPriceOfRisk();
     }
+}
+
+Array CrossAssetStateProcess::initialValues() const {
+
+    Array res(model_->dimension(), 0.0);
+
+    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+        auto v = model_->irModel(i)->initialValues();
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::IR, 0)));
+    }
+
+    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
+        auto v = model_->fxModel(i)->initialValues();
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::FX, 0)));
+    }
+
+    // no component model interface yet for the rest of the asset classes
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::EQ); ++i) {
         /* eqbs processes are in log spot */
         res[model_->pIdx(CrossAssetModel::AssetType::EQ, i, 0)] = std::log(model_->eqbs(i)->eqSpotToday()->value());
     }
-    // CR CIR++ components
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::CR); ++i) {
         if (model_->modelType(CrossAssetModel::AssetType::CR, i) != CrossAssetModel::ModelType::CIRPP)
             continue;
@@ -199,7 +248,11 @@ Array CrossAssetStateProcess::initialValues() const {
                 std::log(model_->infjy(i)->index()->fxSpotToday()->value());
         }
     }
-    /* infdk, crlgm1f, commodity, crstate processes have initial value 0 */
+    // infdk, crlgm1f, commodity, crstate processes have initial value 0
+
+    /* if a market price of risk is simulated, the last component holds the log of the Radon-Nikodym derivative,
+       which is zero at t=0, so nothing to set in the result */
+
     return res;
 }
 
@@ -608,8 +661,17 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
     Array res;
 
+    if (model_->discretization() == CrossAssetModel::Discretization::Exact) {
+        // we know from prior checks in the ctor that we are on the legacy code path and no market price of risk is present
+        return StochasticProcess::evolve(t0, x0, dt, dw);
+    }
+
+    const Array dz = sqrtCorrelation_ * dw;
+
     if (!useLegacyPath_) {
-        const Array dz = sqrtCorrelation_ * dw;
+
+        // modern code path
+
         res = Array(model_->dimension());
 
         // eolve ir processes and store current short rates which are needed to evolve the fx components below
@@ -661,14 +723,18 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         // TODO other components ...
 
-        return res;
-    }
+        // apply market price of risk adjustments
 
-    // legacy path
+        if (applyMarketPriceOfRisk_) {
+            const Matrix diff = diffusion(t0, x0);
+            res += diff * lambda_ * dt;
+            res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
+        }
 
-    if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
+    } else {
 
-        const Array dz = sqrtCorrelation_ * dw;
+        // legacy code path
+
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
         res = apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
 
@@ -693,9 +759,15 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
                 res[idx2] = r[1]; // S(0,T)
             }
         }
-    } else {
-        QL_REQUIRE(cirppCount_ == 0, "only euler discretization is supported for CIR++");
-        res = StochasticProcess::evolve(t0, x0, dt, dw);
+
+        // apply market price of risk adjustments
+
+        if (applyMarketPriceOfRisk_) {
+            // same formula as in modern path, but reusing df in order not to interfere with caching
+            res += df * sqrtCorrelation_ * lambda_ * dt;
+            res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
+        }
+
     }
 
     return res;
