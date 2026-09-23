@@ -123,15 +123,15 @@ private:
     void recalibrateModels();
 
     struct Timings {
-        long loopTime = 0;
-        long pricingTime = 0;
-        long updateDateTime = 0;
-        long updateScenarioTime = 0;
-        long scenGenTime = 0; // part of updateScenarioTime
-        long refreshTime = 0;
-        long asdTime = 0;
-        long fixingTime = 0;
-        long calibrationTime = 0;
+        unsigned long long loopTime = 0;
+        unsigned long long pricingTime = 0;
+        unsigned long long updateDateTime = 0;
+        unsigned long long updateScenarioTime = 0;
+        unsigned long long scenGenTime = 0; // part of updateScenarioTime
+        unsigned long long refreshTime = 0;
+        unsigned long long asdTime = 0;
+        unsigned long long fixingTime = 0;
+        unsigned long long calibrationTime = 0;
     };
 
     void populateCube(QuantLib::Date d, size_t cubeDateIndex, size_t sample, bool isValueDate, bool isStickyDate,
