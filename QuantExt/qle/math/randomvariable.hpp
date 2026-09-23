@@ -358,7 +358,8 @@ enum class RandomVariableRegressionMethod { QR, SVD, NORMAL };
 Array regressionCoefficients(
     RandomVariable r, std::vector<const RandomVariable*> regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-    const Filter& filter = Filter(), const RandomVariableRegressionMethod = RandomVariableRegressionMethod::QR,
+    const Filter& filter = Filter(), const RandomVariable& weights = RandomVariable(),
+    const RandomVariableRegressionMethod = RandomVariableRegressionMethod::QR,
     const std::string& debugLabel = std::string(), RandomVariableRegressionCache* cache = nullptr);
 
 // evaluate regression function
@@ -371,7 +372,8 @@ RandomVariable conditionalExpectation(
 RandomVariable conditionalExpectation(
     const RandomVariable& r, const std::vector<const RandomVariable*>& regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-    const Filter& filter = Filter(), const RandomVariableRegressionMethod = RandomVariableRegressionMethod::QR,
+    const Filter& filter = Filter(), const RandomVariable& weights = RandomVariable(),
+    const RandomVariableRegressionMethod = RandomVariableRegressionMethod::QR,
     const std::vector<const RandomVariable*>& finalRegressor = {}, RandomVariableRegressionCache* cache = nullptr);
 
 // time zero expectation

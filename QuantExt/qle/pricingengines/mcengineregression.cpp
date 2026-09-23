@@ -172,7 +172,7 @@ void McRegressionModel::train(const Size polynomOrder,
         // compute the regression coefficients
 
         regressionCoeffs_ =
-            regressionCoefficients(regressand, regressor, basisFns_, filter, RandomVariableRegressionMethod::QR);
+            regressionCoefficients(regressand, regressor, basisFns_, filter, {}, RandomVariableRegressionMethod::QR);
 
     } else {
 
