@@ -78,7 +78,7 @@ public:
     bool usesDoublePrecision() const override;
 
 private:
-    std::set<std::pair<QuantLib::ext::shared_ptr<NPVCube>, Size>> cubeAndId(Size id) const;
+    const std::set<std::pair<QuantLib::ext::shared_ptr<NPVCube>, Size>>& cubeAndId(Size id) const;
 
     const std::vector<QuantLib::ext::shared_ptr<NPVCube>> cubes_;
     const std::function<Real(Real a, Real x)> accumulator_;

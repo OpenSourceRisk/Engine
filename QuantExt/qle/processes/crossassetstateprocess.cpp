@@ -204,15 +204,14 @@ Array CrossAssetStateProcess::initialValues() const {
 }
 
 Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
-    Array res(model_->dimension(), 0.0);
+    Array res;
     Size n = model_->components(CrossAssetModel::AssetType::IR);
     Size n_eq = model_->components(CrossAssetModel::AssetType::EQ);
     Size n_com = model_->components(CrossAssetModel::AssetType::COM);
-    Real H0 = model_->irlgm1f(0)->H(t);
-    Real Hprime0 = model_->irlgm1f(0)->Hprime(t);
-    Real alpha0 = model_->irlgm1f(0)->alpha(t);
-    Real zeta0 = model_->irlgm1f(0)->zeta(t);
     if (cacheNotReady_m_) {
+        res = Array(model_->dimension(), 0.0);
+        Real H0 = model_->irlgm1f(0)->H(t);
+        Real alpha0 = model_->irlgm1f(0)->alpha(t);
         /* z0 has drift 0 in the LGM measure but non-zero drift in the bank account measure, so start loop at i = 0 */
         for (Size i = 0; i < n; ++i) {
             Real Hi = model_->irlgm1f(i)->H(t);
@@ -400,14 +399,19 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             timeStepCache_m_ = 0;
     }
     // non-cacheable sections of drifts
-    for (Size i = 1; i < n; ++i) {
-        // log spot fx drifts (z0, zi dependent parts)
-        Real Hi = model_->irlgm1f(i)->H(t);
-        Real Hprimei = model_->irlgm1f(i)->Hprime(t);
-        Real zetai = model_->irlgm1f(i)->zeta(t);
-        res[model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0)] +=
-            x[model_->pIdx(CrossAssetModel::AssetType::IR, 0, 0)] * Hprime0 + zeta0 * Hprime0 * H0 -
-            x[model_->pIdx(CrossAssetModel::AssetType::IR, i, 0)] * Hprimei - zetai * Hprimei * Hi;
+    if (n > 1) {
+        Real H0 = model_->irlgm1f(0)->H(t);
+        Real Hprime0 = model_->irlgm1f(0)->Hprime(t);
+        Real zeta0 = model_->irlgm1f(0)->zeta(t);
+        for (Size i = 1; i < n; ++i) {
+            // log spot fx drifts (z0, zi dependent parts)
+            Real Hi = model_->irlgm1f(i)->H(t);
+            Real Hprimei = model_->irlgm1f(i)->Hprime(t);
+            Real zetai = model_->irlgm1f(i)->zeta(t);
+            res[model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0)] +=
+                x[model_->pIdx(CrossAssetModel::AssetType::IR, 0, 0)] * Hprime0 + zeta0 * Hprime0 * H0 -
+                x[model_->pIdx(CrossAssetModel::AssetType::IR, i, 0)] * Hprimei - zetai * Hprimei * Hi;
+        }
     }
     for (Size k = 0; k < n_eq; ++k) {
         // log equity spot drifts (path-dependent parts)
@@ -670,7 +674,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         const Array dz = sqrtCorrelation_ * dw;
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
-        res = apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
+        res = axpy(df, dz, std::sqrt(dt), x0 + drift(t0, x0) * dt);
 
         // CR CIRPP components
         if (cirppCount_ > 0) {
