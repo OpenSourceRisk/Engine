@@ -290,8 +290,9 @@ recastScenario(const QuantLib::ext::shared_ptr<Scenario>& scenario,
                const std::map<std::pair<RiskFactorKey::KeyType, std::string>, std::vector<std::vector<QuantLib::Real>>>&
                    newCoordinates) {
 
-    auto result = QuantLib::ext::make_shared<SimpleScenario>(
-        scenario->asof(), scenario->label() + " (mapped to new coordinates)", scenario->getNumeraire());
+    auto result =
+        QuantLib::ext::make_shared<SimpleScenario>(scenario->asof(), scenario->label() + " (mapped to new coordinates)",
+                                                   scenario->getNumeraire(), scenario->getLogdqdp());
     result->setAbsolute(scenario->isAbsolute());
 
     std::set<std::pair<RiskFactorKey::KeyType, std::string>> keys;

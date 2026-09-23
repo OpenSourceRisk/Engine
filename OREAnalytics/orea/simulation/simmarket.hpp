@@ -79,7 +79,7 @@ public:
     virtual void reset() = 0;
 
 protected:
-    Real numeraire_ = 1.0;
+    Real numeraire_ = 0.0;
     Real logdqdp_ = 0.0;
     std::string label_;
 };
