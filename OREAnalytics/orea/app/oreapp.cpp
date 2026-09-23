@@ -886,10 +886,6 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "")
             setStressThreshold(parseReal(tmp));
 
-        tmp = params_->getString("stress", "optimiseRiskFactors", false);
-        if (tmp != "")
-            setStressOptimiseRiskFactors(parseBool(tmp));
-
         tmp = params_->getString("stress", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();

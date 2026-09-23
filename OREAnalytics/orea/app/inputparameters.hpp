@@ -654,7 +654,6 @@ public:
 
     // Setters for stress testing
     void setStressThreshold(Real r) { stressThreshold_ = r; }
-    void setStressOptimiseRiskFactors(bool optimise) { stressOptimiseRiskFactors_ = optimise; }
     void setStressSimMarketParams(const std::string& xml); 
     void setStressSimMarketParamsFromFile(const std::string& fileName); 
     void setStressScenarioData(const std::string& xml); 
@@ -1161,7 +1160,6 @@ public:
         return stressSensitivityScenarioData_;
     }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
-    bool stressOptimiseRiskFactors() const { return stressOptimiseRiskFactors_; }
     double stressLowerBoundCapFloorVolatility() const {
         return stressLowerBoundCapFloorVolatility_;
     }
@@ -1432,7 +1430,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
-    bool stressOptimiseRiskFactors_ = false;
     double stressLowerBoundCapFloorVolatility_;
     double stressUpperBoundCapFloorVolatility_;
     double stressLowerBoundSurvivalProb_;
