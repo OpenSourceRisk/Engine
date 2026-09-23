@@ -37,9 +37,9 @@ const QuantLib::ext::shared_ptr<Scenario> CloneScenarioFactory::buildScenario(Qu
     newScen->label(label);
     newScen->setAbsolute(isAbsolute);
     newScen->setPar(isPar);
-    if (numeraire != Null<Real>())
+    if (numeraire != QuantLib::Null<QuantLib::Real>())
         newScen->setNumeraire(numeraire);
-    if (logdqdp != Null<Real>())
+    if (logdqdp != QuantLib::Null<QuantLib::Real>())
         newScen->setLogdqdp(logdqdp);
     return newScen;
 }

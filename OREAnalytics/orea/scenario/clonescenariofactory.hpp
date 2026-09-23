@@ -36,10 +36,10 @@ public:
     //! Constructor
     CloneScenarioFactory(const QuantLib::ext::shared_ptr<Scenario>& baseScenario);
     //! returns a new scenario, using the base scenario as a starting point
-    const QuantLib::ext::shared_ptr<Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false,
-                                                            const std::string& label = "",
-                                                            QuantLib::Real numeraire = Null<Real>(),
-                                                            QuantLib::Real logdqdp = Null<Real>()) const override;
+    const QuantLib::ext::shared_ptr<Scenario>
+    buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false, const std::string& label = "",
+                  QuantLib::Real numeraire = QuantLib::Null<QuantLib::Real>(),
+                  QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const override;
 
 private:
     QuantLib::ext::shared_ptr<Scenario> baseScenario_;
