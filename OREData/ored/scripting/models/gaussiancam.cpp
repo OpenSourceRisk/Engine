@@ -692,7 +692,7 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
 
         coeff = regressionCoefficients(
             amount, state,
-            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
+            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter, {},
             RandomVariableRegressionMethod::QR);
         DLOG("GaussianCam::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                  << " (got model state size " << nModelStates << " and " << nAddReg

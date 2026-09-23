@@ -517,7 +517,7 @@ RandomVariable AssetModel::npv(const RandomVariable& amount, const Date& obsdate
             coeff = regressionCoefficients(
                 amount, state,
                 multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
-                RandomVariableRegressionMethod::QR);
+                {}, RandomVariableRegressionMethod::QR);
             DLOG("AssetModel::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                     << " (got model state size " << nModelStates << " and " << nAddReg
                                     << " additional regressors, coordinate transform " << coordinateTransform.columns()
