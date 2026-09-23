@@ -49,23 +49,6 @@ using std::vector;
 namespace ore {
 namespace data {
 
-static string commodityQuantityFrequencyToString(CommodityQuantityFrequency frequency) {
-    switch (frequency) {
-    case CommodityQuantityFrequency::PerCalculationPeriod:
-        return "PerCalculationPeriod";
-    case CommodityQuantityFrequency::PerCalendarDay:
-        return "PerCalendarDay";
-    case CommodityQuantityFrequency::PerPricingDay:
-        return "PerPricingDay";
-    case CommodityQuantityFrequency::PerHour:
-        return "PerHour";
-    case CommodityQuantityFrequency::PerHourAndCalendarDay:
-        return "PerHourAndCalendarDay";
-    default:
-        QL_FAIL("Unknown CommodityQuantityFrequency");
-    }
-}
-
 CommodityPayRelativeTo parseCommodityPayRelativeTo(const string& s) {
     if (iequals(s, "CalculationPeriodEndDate")) {
         return CommodityPayRelativeTo::CalculationPeriodEndDate;
@@ -329,8 +312,7 @@ XMLNode* CommodityFloatingLegData::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "PriceType", to_string(priceType_));
     XMLUtils::addChildrenWithOptionalAttributes(doc, node, "Quantities", "Quantity", quantities_, "startDate",
                                                 quantityDates_);
-    XMLUtils::addChild(doc, node, "CommodityQuantityFrequency",
-                       commodityQuantityFrequencyToString(commodityQuantityFrequency_));
+    XMLUtils::addChild(doc, node, "CommodityQuantityFrequency", to_string(commodityQuantityFrequency_));
     XMLUtils::addChild(doc, node, "CommodityPayRelativeTo", to_string(commodityPayRelativeTo_));
 
     if (!spreads_.empty())

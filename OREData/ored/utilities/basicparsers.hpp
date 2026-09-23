@@ -52,9 +52,10 @@ template <class T> std::vector<T> parseListOfValuesAsInt(string s, std::function
     return vec;
 }
 
-template <class T> std::vector<T> parseVectorOfValues(std::vector<std::string> str, std::function<T(string)> parser) {
+template <class T, class F> std::vector<T> parseVectorOfValues(std::vector<std::string> str, F parser) {
     std::vector<T> vec;
-    for (auto s : str)
+    vec.reserve(str.size());
+    for (const auto& s : str)
         vec.push_back(parser(s));
     return vec;
 }

@@ -16,6 +16,9 @@
 
 #include <ql/cashflows/cpicoupon.hpp>
 #include <ql/cashflows/rateaveraging.hpp>
+namespace QuantExt {
+std::ostream& operator<<(std::ostream& os, QuantExt::CommodityQuantityFrequency cqf);
+}
 
 namespace ore {
 namespace data {
@@ -35,7 +38,6 @@ std::ostream& operator<<(std::ostream& os, CommodityFutureConvention::AveragingD
 PriceSegment::Type parsePriceSegmentType(const std::string& s);
 std::ostream& operator<<(std::ostream& os, PriceSegment::Type pst);
 QuantExt::CommodityQuantityFrequency parseCommodityQuantityFrequency(const std::string& s);
-std::ostream& operator<<(std::ostream& os, QuantExt::CommodityQuantityFrequency cqf);
 
 PaymentLag parsePaymentLag(const string& s);
 

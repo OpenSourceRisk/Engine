@@ -392,13 +392,8 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             builderBase = engineFactory->builder("CrossCurrencySwap");
             auto builder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(builderBase);
             swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(
-                legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                    return parseCurrency(s);
-                })));
-            swap->setPricingEngine(
-                builder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                                    return parseCurrency(s);
-                                })),
+                legs_, legPayers_, parseVectorOfValues<Currency>(legCurrencies_, parseCurrency));
+            swap->setPricingEngine(builder->engine(parseVectorOfValues<Currency>(legCurrencies_, parseCurrency),
                                 parseCurrency(npvCurrency_), false, {}));
             setSensitivityTemplate(*builder);
             addProductModelEngine(*builder);
@@ -546,10 +541,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         auto swapBuilder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(
             engineFactory->builder("CrossCurrencySwap"));
         QL_REQUIRE(swapBuilder, "Swaption::build(): internal error: could not cast to CrossCurrencySwapEngineBuilder");
-        swapEngine =
-            swapBuilder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                                    return parseCurrency(s);
-                                })),
+        swapEngine = swapBuilder->engine(parseVectorOfValues<Currency>(legCurrencies_, parseCurrency),
                                 parseCurrency(npvCurrency_), false, {});
     } else {
         auto swapBuilder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
@@ -767,9 +759,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     }
 
     auto basket = QuantExt::generatePartialBermudanReplication(
-        legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-            return parseCurrency(s);
-        })),
+        legs_, legPayers_, parseVectorOfValues<Currency>(legCurrencies_, parseCurrency),
         lowerBounds, lowerBoundStartDates, noticeDates, initialNotional);
 
     if (basket.empty()) {
@@ -905,10 +895,7 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
 
         std::vector<Leg> legs = underlying_->legs();
         std::vector<bool> payer = underlying_->legPayers();
-        std::vector<Currency> ccys =
-            parseVectorOfValues(underlying_->legCurrencies(), std::function<Currency(string)>([](const string& s) {
-                return parseCurrency(s);
-            }));
+        std::vector<Currency> ccys = parseVectorOfValues<Currency>(underlying_->legCurrencies(), parseCurrency);
 
         for (Size j = 0; j < legs.size(); ++j) {
             Date ed = exerciseDates[i];

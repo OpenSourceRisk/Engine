@@ -141,15 +141,11 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     ext::shared_ptr<Instrument> swap;
     if (isXCcy) {
         swap = ext::make_shared<QuantExt::CurrencySwap>(
-            legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                return parseCurrency(s);
-            })));
+            legs_, legPayers_, parseVectorOfValues<Currency>(legCurrencies_, parseCurrency));
         auto swapBuilder =
             ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilder>(engineFactory->builder("CrossCurrencySwap"));
         swap->setPricingEngine(swapBuilder->engine(
-            parseVectorOfValues(legCurrencies_, std::function<Currency(string)>([](const string& s) {
-                return parseCurrency(s);
-            })), npvCcy, false, {}));
+            parseVectorOfValues<Currency>(legCurrencies_, parseCurrency), npvCcy, false, {}));
     } else {
         swap = ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
         auto swapBuilder = ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
@@ -174,9 +170,7 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
 
     auto basket = QuantExt::generateFlexiSwapReplication(
         today, couponLegCopies, couponLegPayers,
-        parseVectorOfValues(couponLegCurrencies, std::function<Currency(string)>([](const string& s) {
-            return parseCurrency(s);
-        })), lowerNotionalBounds,
+        parseVectorOfValues<Currency>(couponLegCurrencies, parseCurrency), lowerNotionalBounds,
         positionType == Position::Type::Long, generateNotionalExchanges, generateNotionalExchanges);
 
     // determine qualifiers, calibration strikes ir, fx (latter is set to ATMF), exercise dates, maturities

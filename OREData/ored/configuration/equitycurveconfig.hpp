@@ -71,7 +71,7 @@ public:
     //! \name Inspectors
     //@{
     const string& forecastingCurve() const { return forecastingCurve_; }
-    const string& currency() const { return CurrencyParser::instance().parseCurrencyWithMinors(currency_).code(); }
+    string currency() const { return CurrencyParser::instance().parseCurrencyWithMinors(currency_).code(); }
     const string& calendar() const { return calendar_; }
     const Type& type() const { return type_; }
     const string& equitySpotQuoteID() const { return equitySpotQuoteID_; }

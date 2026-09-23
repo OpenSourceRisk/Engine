@@ -31,6 +31,26 @@ using boost::iequals;
 using namespace QuantLib;
 using namespace QuantExt;
 using namespace std;
+using CQF = CommodityQuantityFrequency;
+
+namespace QuantExt {
+
+ostream& operator<<(ostream& os, CommodityQuantityFrequency cqf) {
+    if (cqf == CQF::PerCalculationPeriod) {
+        return os << "PerCalculationPeriod";
+    } else if (cqf == CQF::PerCalendarDay) {
+        return os << "PerCalendarDay";
+    } else if (cqf == CQF::PerPricingDay) {
+        return os << "PerPricingDay";
+    } else if (cqf == CQF::PerHour) {
+        return os << "PerHour";
+    } else if (cqf == CQF::PerHourAndCalendarDay) {
+        return os << "PerHourAndCalendarDay";
+    } else {
+        QL_FAIL("Do not recognise CommodityQuantityFrequency " << static_cast<int>(cqf));
+    }
+}
+}
 
 namespace ore {
 namespace data {
@@ -221,7 +241,6 @@ ostream& operator<<(ostream& os, PriceSegment::Type pst) {
     }
 }
 
-using CQF = CommodityQuantityFrequency;
 CommodityQuantityFrequency parseCommodityQuantityFrequency(const string& s) {
     if (iequals(s, "PerCalculationPeriod")) {
         return CQF::PerCalculationPeriod;
@@ -237,23 +256,6 @@ CommodityQuantityFrequency parseCommodityQuantityFrequency(const string& s) {
         QL_FAIL("Could not parse " << s << " to CommodityQuantityFrequency");
     }
 }
-
-ostream& operator<<(ostream& os, CommodityQuantityFrequency cqf) {
-    if (cqf == CQF::PerCalculationPeriod) {
-        return os << "PerCalculationPeriod";
-    } else if (cqf == CQF::PerCalendarDay) {
-        return os << "PerCalendarDay";
-    } else if (cqf == CQF::PerPricingDay) {
-        return os << "PerPricingDay";
-    } else if (cqf == CQF::PerHour) {
-        return os << "PerHour";
-    } else if (cqf == CQF::PerHourAndCalendarDay) {
-        return os << "PerHourAndCalendarDay";
-    } else {
-        QL_FAIL("Do not recognise CommodityQuantityFrequency " << static_cast<int>(cqf));
-    }
-}
-
 
 MomentType parseMomentType(const std::string& s) {
     static map<string, MomentType> momentTypes = {
