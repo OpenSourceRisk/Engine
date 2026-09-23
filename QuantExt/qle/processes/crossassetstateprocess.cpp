@@ -123,11 +123,8 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
 
     // precalc for market price of risk
 
-    applyMarketPriceOfRisk_ = std::any_of(model_->marketPriceOfRisk().begin(), model_->marketPriceOfRisk().end(),
-                                          [](Real v) { return !close_enough(v, 0.0); });
-
     QL_REQUIRE(
-        model_->discretization() != CrossAssetModel::Discretization::Exact || !applyMarketPriceOfRisk_,
+        model_->discretization() != CrossAssetModel::Discretization::Exact || !model_->hasNonZeroMarketPriceOfRisk(),
         "CrossAssetStateProcess: non-zero market price of risk is not supported with global exact discretization.");
 
     updateMarketPriceOfRisk();
@@ -160,7 +157,7 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
     }
 }
 
-Size CrossAssetStateProcess::size() const { return model_->dimension() + (applyMarketPriceOfRisk_ ? 1 : 0); }
+Size CrossAssetStateProcess::size() const { return model_->dimension() + (model_->hasNonZeroMarketPriceOfRisk() ? 1 : 0); }
 
 Size CrossAssetStateProcess::factors() const { return model_->brownians() + model_->auxBrownians(); }
 
@@ -199,7 +196,7 @@ void CrossAssetStateProcess::updateSqrtCorrelation() const {
 }
 
 void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
-    if (applyMarketPriceOfRisk_) {
+    if (model_->hasNonZeroMarketPriceOfRisk()) {
         Matrix inv;
         try {
             inv = inverse(sqrtCorrelation_);
@@ -725,7 +722,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         // apply market price of risk adjustments
 
-        if (applyMarketPriceOfRisk_) {
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
             const Matrix diff = diffusion(t0, x0);
             res += diff * lambda_ * dt;
             res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
@@ -762,7 +759,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         // apply market price of risk adjustments
 
-        if (applyMarketPriceOfRisk_) {
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
             // same formula as in modern path, but reusing df in order not to interfere with caching
             res += df * sqrtCorrelation_ * lambda_ * dt;
             res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;

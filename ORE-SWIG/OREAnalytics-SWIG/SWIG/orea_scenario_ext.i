@@ -120,8 +120,8 @@ public:
     };
 
     SimpleScenario();
-    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0,
-                   const ext::shared_ptr<SharedData>& sharedData = nullptr);
+    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0.0,
+                   QuantLib::Real logdqdp = 0.0, const ext::shared_ptr<SharedData>& sharedData = nullptr);
 
     const QuantLib::Date& asof() const override;
     void setAsof(const QuantLib::Date& d) override;

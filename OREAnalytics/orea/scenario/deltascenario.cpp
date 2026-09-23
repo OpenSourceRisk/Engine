@@ -61,6 +61,13 @@ Real DeltaScenario::getNumeraire() const {
     return deltaNum;
 }
 
+Real DeltaScenario::getLogdqdp() const {
+    Real v = delta_->getLogdqdp();
+    if (v == 0.0)
+        v = baseScenario_->getLogdqdp();
+    return v;
+}
+
 bool DeltaScenario::isCloseEnough(const QuantLib::ext::shared_ptr<Scenario>& s) const {
     if (auto d = QuantLib::ext::dynamic_pointer_cast<DeltaScenario>(s)) {
         return (baseScenario_.get() == d->baseScenario_.get() || baseScenario_->isCloseEnough(s)) &&

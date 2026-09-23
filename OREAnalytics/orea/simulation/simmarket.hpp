@@ -79,7 +79,8 @@ public:
     virtual void reset() = 0;
 
 protected:
-    Real numeraire_;
+    Real numeraire_ = 1.0;
+    Real logdqdp_ = 0.0;
     std::string label_;
 };
 } // namespace analytics

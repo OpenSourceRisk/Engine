@@ -157,6 +157,7 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
             report_->addColumn("Date", string());
             report_->addColumn("Scenario", string());
             report_->addColumn("Numeraire", double(), precision_);
+            report_->addColumn("Logdqdp", double(), precision_);
             for (Size i = 0; i < headerKeys_.size(); i++) 
                  report_->addColumn(to_string(headerKeys_[i]), double(), precision_);   
         }
@@ -165,6 +166,7 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
         report_->add(to_string(d));
         report_->add(s->label().empty() ? to_string(i_) : s->label());
         report_->add(s->getNumeraire());
+        report_->add(s->getLogdqdp());
         for (auto k : headerKeys_) {
             if (s->has(k))
                 report_->add(s->get(k));

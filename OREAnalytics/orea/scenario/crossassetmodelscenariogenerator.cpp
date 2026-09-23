@@ -526,6 +526,11 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         // Set numeraire from domestic ir process
         scenarios[i]->setNumeraire(model_->numeraire(0, t, ir_state[0], Handle<YieldTermStructure>()));
 
+        // Set logdqdp, if part of the state process
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            scenarios[i]->setLogdqdp(sample.value[model_->dimension() - 1][gridIndexInPath_[i + 1]]);
+        }
+
         // Discount curves
         for (Size j = 0; j < n_ccy_; j++) {
             curves_[j]->move(t, ir_state[j]);
@@ -760,6 +765,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                               survivalWeightsDefaultCurves_[k]->curve()->survivalProbability(dates_[i]));
             scenarios[i]->add(rfKeyCounter++, rr);
         }
+
     }
 
     timing_ += data::os::nanosecondsClock() - timingStart;

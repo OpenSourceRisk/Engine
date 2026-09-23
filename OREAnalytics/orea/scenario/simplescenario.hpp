@@ -44,8 +44,8 @@ public:
 
     SimpleScenario() {}
     //! if sharedData is not provided, the instance will create its own shared data block
-    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0,
-                   const QuantLib::ext::shared_ptr<SharedData>& sharedData = nullptr);
+    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0.0,
+                   QuantLib::Real logdqdp = 0.0, const QuantLib::ext::shared_ptr<SharedData>& sharedData = nullptr);
 
     const QuantLib::Date& asof() const override { return asof_; }
     void setAsof(const QuantLib::Date& d) override { asof_ = d; }
@@ -55,6 +55,8 @@ public:
 
     QuantLib::Real getNumeraire() const override { return numeraire_; }
     void setNumeraire(QuantLib::Real n) override { numeraire_ = n; }
+    QuantLib::Real getLogdqdp() const override { return numeraire_; }
+    void setLogdqdp(QuantLib::Real n) override { numeraire_ = n; }
 
     const bool isAbsolute() const override { return isAbsolute_; }
     const bool isPar() const override { return isPar_; }
@@ -95,6 +97,7 @@ private:
     QuantLib::Date asof_;
     std::string label_;
     QuantLib::Real numeraire_ = 0.0;
+    QuantLib::Real logdqdp_ = 0.0;
     std::vector<QuantLib::Real> data_;
 };
 

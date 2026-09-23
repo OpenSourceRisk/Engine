@@ -816,8 +816,13 @@ void CrossAssetModel::initializeMarketPriceOfRisk() {
     Size n = brownians();
     if (marketPriceOfRisk_.empty()) {
         marketPriceOfRisk_ = Array(n, 0.0);
-        return;
+    } else {
+        QL_REQUIRE(marketPriceOfRisk_.size() == n,
+                   "CrossAssetModel::initializeMarketPriceOfRisk(): market price of risk size ("
+                       << marketPriceOfRisk_.size() << ") must match number of Brownians (" << n << ")");
     }
+    hasNonZeroMarketPriceOfRisk_ =
+        std::any_of(marketPriceOfRisk_.begin(), marketPriceOfRisk_.end(), [](Real v) { return !close_enough(v, 0.0); });
 }
 
 void CrossAssetModel::initializeArguments() {

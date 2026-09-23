@@ -43,7 +43,7 @@ public:
     //! returns a new scenario, using the base scenario as a starting point
     const QuantLib::ext::shared_ptr<ore::analytics::Scenario>
     buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false, const std::string& label = "",
-                  QuantLib::Real numeraire = 0.0) const override;
+                  QuantLib::Real numeraire = 0.0, QuantLib::Real logdqdp = 0.0) const override;
 
 private:
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> baseScenario_;

@@ -38,7 +38,8 @@ public:
     //! returns a new scenario, using the base scenario as a starting point
     const QuantLib::ext::shared_ptr<Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false,
                                                             const std::string& label = "",
-                                                            QuantLib::Real numeraire = 0.0) const override;
+                                                            QuantLib::Real numeraire = Null<Real>(),
+                                                            QuantLib::Real logdqdp = Null<Real>()) const override;
 
 private:
     QuantLib::ext::shared_ptr<Scenario> baseScenario_;

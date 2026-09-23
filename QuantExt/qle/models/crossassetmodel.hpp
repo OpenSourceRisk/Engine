@@ -263,6 +263,9 @@ public:
     /*! market price of risk */
     const Array& marketPriceOfRisk() const;
 
+    /*! true if at least one non-zero market price of risk parameter is specified */
+    bool hasNonZeroMarketPriceOfRisk() const;
+
     /*! index of component in the parametrization vector */
     Size idx(const AssetType t, const Size i) const;
 
@@ -567,6 +570,7 @@ protected:
     std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_;
     Matrix rho_;
     Array marketPriceOfRisk_;
+    bool hasNonZeroMarketPriceOfRisk_ = false;
     SalvagingAlgorithm::Type salvaging_ = SalvagingAlgorithm::None;
     IrModel::Measure measure_ = IrModel::Measure::LGM;
     Discretization discretization_ = Discretization::Exact;
@@ -770,6 +774,8 @@ inline const QuantLib::ext::shared_ptr<FxHestonModel> CrossAssetModel::fxHestonM
 inline const Matrix& CrossAssetModel::correlation() const { return rho_; }
 
 inline const Array& CrossAssetModel::marketPriceOfRisk() const { return marketPriceOfRisk_; }
+
+inline bool CrossAssetModel::hasNonZeroMarketPriceOfRisk() const { return hasNonZeroMarketPriceOfRisk_; }
 
 inline Handle<DefaultProbabilityTermStructure> CrossAssetModel::crTs(const Size i) const {
     if (modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::LGM1F)

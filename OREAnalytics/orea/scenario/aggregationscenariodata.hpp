@@ -43,6 +43,7 @@ enum class AggregationScenarioDataType : unsigned int {
     IndexFixing = 0,
     FXSpot = 1,
     Numeraire = 2,
+    Logdqdp = 7,
     CreditState = 3,
     SurvivalWeight = 4,
     RecoveryRate = 5,

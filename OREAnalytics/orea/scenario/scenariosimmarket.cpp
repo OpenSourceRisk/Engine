@@ -644,6 +644,7 @@ void ScenarioSimMarket::reset() {
     Settings::instance().evaluationDate() = baseScenario_->asof();
     // reset numeraire and label
     numeraire_ = baseScenario_->getNumeraire();
+    logdqdp_ = baseScenario_->getLogdqdp();
     label_ = baseScenario_->label();
     // delete the sim data cache
     cachedSimData_.clear();
@@ -797,6 +798,7 @@ void ScenarioSimMarket::applyScenario(const QuantLib::ext::shared_ptr<QuantExt::
     // set numeraire, label and update date from scenario
 
     numeraire_ = scenario->getNumeraire();
+    logdqdp_ = scenario->getLogdqdp();
     label_ = scenario->label();
 }
 
@@ -867,6 +869,7 @@ void ScenarioSimMarket::setAsd(Size cacheCounter) {
     }
 
     asd_->set(numeraire_, AggregationScenarioDataType::Numeraire);
+    asd_->set(logdqdp_, AggregationScenarioDataType::Logdqdp);
 }
 
 void ScenarioSimMarket::updateAsd() {
