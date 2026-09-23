@@ -217,12 +217,12 @@ Array CrossAssetStateProcess::initialValues() const {
 
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
         auto v = model_->irModel(i)->initialValues();
-        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::IR, 0)));
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::IR, i)));
     }
 
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
         auto v = model_->fxModel(i)->initialValues();
-        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::FX, 0)));
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::FX, i)));
     }
 
     // no component model interface yet for the rest of the asset classes
