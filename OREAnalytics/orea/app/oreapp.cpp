@@ -895,10 +895,6 @@ void OREAppInputParameters::loadParameters() {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
-        tmp = params_->getString("stress", "accuracy", false);
-        if (tmp != "") {
-            setStressAccurary(parseReal(tmp));
-        }
         tmp = params_->getString("stress", "precision", false);
         if (tmp != "") {
             setStressPrecision((Size)parseReal(tmp));
@@ -951,11 +947,6 @@ void OREAppInputParameters::loadParameters() {
             setParStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
-        }
-
-        tmp = params_->getString("parStressConversion", "accuracy", false);
-        if (tmp != "") {
-            setParStressAccurary(parseReal(tmp));
         }
     }
 

@@ -666,7 +666,6 @@ public:
     }
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setStressAccurary(const double value) { stressAccurary_ = value; };
     void setStressPrecision(const Size value) { stressPrecision_ = value; };
     void setStressGenerateCashflows(const bool b) { stressGenerateCashflows_ = b; }
     // Setters for VaR
@@ -963,7 +962,6 @@ public:
     }
     void setParStressSensitivityScenarioData(const std::string& xml);
     void setParStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setParStressAccurary(const double value)  { parStressAccurary_ = value; };
 
     // Setters for zeroToParShift conversion
     void setZeroToParShiftSimMarketParams(const std::string& xml);
@@ -1148,7 +1146,6 @@ public:
         return stressSensitivityScenarioData_;
     }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
-    double stressAccurary() const { return stressAccurary_; };
     Size stressPrecision() const { return stressPrecision_; };
     bool stressGenerateCashflows() const { return stressGenerateCashflows_; }
 
@@ -1254,8 +1251,6 @@ public:
     const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& parStressSensitivityScenarioData() const {
         return parStressSensitivityScenarioData_;
     }
-
-    double parStressAccurary() const { return parStressAccurary_; };
 
     /*************************************
      * XVA Sensitivity
@@ -1398,7 +1393,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
-    double stressAccurary_;
     Size stressPrecision_ = 2;
     bool xvaStressWriteCubes_ = false;
     bool stressGenerateCashflows_ = false;
@@ -1451,7 +1445,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> parStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> parStressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> parStressPricingEngine_;
-    double parStressAccurary_;
 
     /*****************
      * ZERO TO PAR SHIFT CONVERSION analytic
