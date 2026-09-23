@@ -71,7 +71,7 @@
         <!-- <GenericMcEngineTimeStepsPerYear>12</GenericMcEngineTimeStepsPerYear> -->
 
         <!-- pre-calibrated values using 8192 mc paths -->
-        <InitialValues>0.00844053, 0.833782, 0.0950875, 0.0766552, 0.00878459</InitialValues>
+        <InitialValues>0.00713698, 34.051, 0.686471, 0.368167, 0.00878459</InitialValues>
         <FixedValues>true,true,true,true,true</FixedValues>
       </Heston>
 
