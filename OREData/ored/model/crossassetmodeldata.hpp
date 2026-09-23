@@ -244,6 +244,7 @@ public:
           discretization_(discretization), salvagingAlgorithm_(salvagingAlgorithm),
           integrationPolicy_(integrationPolicy), piecewiseIntegration_(piecewiseIntegration) {
         correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>(c);
+        marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
         domesticCurrency_ = irConfigs_[0]->ccy();
         currencies_.clear();
         for (Size i = 0; i < irConfigs_.size(); ++i)
