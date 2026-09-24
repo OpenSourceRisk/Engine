@@ -17,13 +17,17 @@
 */
 
 #include <ored/configuration/volatilityconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using std::make_pair;
 using std::pair;
 using std::string;
 using std::vector;
+using QuantLib::Exercise;
 
 namespace ore {
 namespace data {
@@ -34,7 +38,7 @@ bool operator<(const VolatilityConfig& vc1, const VolatilityConfig& vc2) {
 
 VolatilityConfig::VolatilityConfig(string calendarStr, QuantLib::Natural priority)
     : calendarStr_(calendarStr), priority_(priority) {
-    calendar_ = calendarStr_.empty() ? Calendar() : parseCalendar(calendarStr_);
+    calendar_ = calendarStr_.empty() ? QuantLib::Calendar() : parseCalendar(calendarStr_);
 }
 
 void VolatilityConfig::fromXMLNode(XMLNode* node) {
@@ -42,7 +46,7 @@ void VolatilityConfig::fromXMLNode(XMLNode* node) {
     priority_ = attr.empty() ? 0 : parseInteger(attr);
 
     calendarStr_ = XMLUtils::getChildValue(node, "Calendar", false);
-    calendar_ = calendarStr_.empty() ? Calendar() : parseCalendar(calendarStr_);
+    calendar_ = calendarStr_.empty() ? QuantLib::Calendar() : parseCalendar(calendarStr_);
     
 }
 

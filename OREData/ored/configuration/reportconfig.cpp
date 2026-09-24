@@ -18,7 +18,8 @@
 
 #include <ored/configuration/reportconfig.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 namespace ore {
 namespace data {

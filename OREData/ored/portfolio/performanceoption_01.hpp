@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/configuration/conventions.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 
 namespace ore {

@@ -19,7 +19,7 @@
 #include <ored/model/irhwmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/quotes/simplequote.hpp>

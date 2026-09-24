@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/equitycurve.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -31,7 +32,7 @@
 #include <qle/termstructures/flatforwarddividendcurve.hpp>
 #include <qle/termstructures/optionpricesurface.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/wildcard.hpp>
 
 #include <algorithm>
@@ -124,7 +125,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
 
         auto q = QuantLib::ext::dynamic_pointer_cast<EquitySpotQuote>(loader.get(config->equitySpotQuoteID(), asof));
         QL_REQUIRE(q != nullptr, "expected '" << config->equitySpotQuoteID() << "' to be an EquitySpotQuote");
-        Real spot = convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
+        Real spot = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
         // convert quote from minor to major currency if needed
         equitySpot = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(spot));
 
@@ -156,7 +157,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
                         QL_REQUIRE(isUnique, "duplicate market datum found for " << q->name());
                         terms_.push_back(q->expiryDate());
                         // convert quote from minor to major currency if needed
-                        quotes_.push_back(convertMinorToMajorCurrency(q->ccy(), q->quote()->value()));
+                        quotes_.push_back(CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), q->quote()->value()));
                         quotesRead++;
                     } else {
                         DLOG("Ignore expired ForwardPrice/ForwardDividendPrice quote "
@@ -283,7 +284,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
                     for (Size i = 0; i < qt.size(); i++) {
                         terms_.push_back(qt[i]->expiryDate());
                         // convert quote from minor to major currency if needed
-                        quotes_.push_back(convertMinorToMajorCurrency(qt[i]->ccy(), qt[i]->quote()->value()));
+                        quotes_.push_back(CurrencyParser::instance().convertMinorToMajorCurrency(qt[i]->ccy(), qt[i]->quote()->value()));
                     }
                 }
             }
@@ -336,16 +337,16 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
 
                                 // convert strike to major currency if quoted in minor
                                 Real callStrike =
-                                    convertMinorToMajorCurrency(calls[i]->ccy(), callAbsoluteStrike->strike());
+                                    CurrencyParser::instance().convertMinorToMajorCurrency(calls[i]->ccy(), callAbsoluteStrike->strike());
                                 Real putStrike =
-                                    convertMinorToMajorCurrency(puts[j]->ccy(), putAbsoluteStrike->strike());
+                                    CurrencyParser::instance().convertMinorToMajorCurrency(puts[j]->ccy(), putAbsoluteStrike->strike());
                                 callStrikes.push_back(callStrike);
                                 putStrikes.push_back(putStrike);
                                 // convert premium to major currency if quoted in minor
                                 callPremiums.push_back(
-                                    convertMinorToMajorCurrency(calls[i]->ccy(), calls[i]->quote()->value()));
+                                    CurrencyParser::instance().convertMinorToMajorCurrency(calls[i]->ccy(), calls[i]->quote()->value()));
                                 putPremiums.push_back(
-                                    convertMinorToMajorCurrency(puts[j]->ccy(), puts[j]->quote()->value()));
+                                    CurrencyParser::instance().convertMinorToMajorCurrency(puts[j]->ccy(), puts[j]->quote()->value()));
                             }
                         }
                     }
@@ -492,7 +493,7 @@ EquityCurve::EquityCurve(Date asof, EquityCurveSpec spec, const Loader& loader, 
         dividendYieldTermStructure = Handle<YieldTermStructure>(divCurve);
 
         equityIndex_ =
-            QuantLib::ext::make_shared<EquityIndex2>(spec.curveConfigID(), calendar, parseCurrency(config->currency()), equitySpot, 
+            QuantLib::ext::make_shared<EquityIndex2>(spec.curveConfigID(), calendar, parseCurrency(config->currency()), equitySpot,
                 forecastYieldTermStructure, dividendYieldTermStructure, announcedDividendCurve);
 
         if (buildCalibrationInfo) {

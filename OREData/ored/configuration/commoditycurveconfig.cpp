@@ -17,7 +17,9 @@
 */
 
 #include <ored/configuration/commoditycurveconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <limits>
 
 using std::string;

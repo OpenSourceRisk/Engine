@@ -18,7 +18,7 @@
 
 #include <ored/portfolio/collateralbalance.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <ql/errors.hpp>
 

@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/builders/fxeuropeanbarrieroption.hpp>
 #include <ored/portfolio/fxeuropeanbarrieroption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>

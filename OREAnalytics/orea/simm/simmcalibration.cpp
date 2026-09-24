@@ -21,7 +21,7 @@
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 #include <boost/algorithm/string/join.hpp>
 #include <boost/algorithm/string.hpp>

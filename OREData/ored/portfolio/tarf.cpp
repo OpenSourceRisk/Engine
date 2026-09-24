@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/tarf.hpp>
 #include <ored/scripting/utilities.hpp>
 

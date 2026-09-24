@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <qle/currencies/configurablecurrency.hpp>
+
 #include <map>
 #include <ql/currency.hpp>
 #include <ql/patterns/singleton.hpp>
@@ -33,11 +35,15 @@
 namespace ore {
 namespace data {
 
+QuantLib::Currency parseCurrency(const std::string& name);
+
 class CurrencyParser : public QuantLib::Singleton<CurrencyParser, std::integral_constant<bool, true>> {
 public:
     CurrencyParser();
 
     QuantLib::Currency parseCurrency(const std::string& name) const;
+    bool tryParseCurrency(const std::string& name, QuantLib::Currency& currency) const;
+    QuantExt::ConfigurableCurrency::Type parseCurrencyType(const std::string& name) const;
     QuantLib::Currency parseMinorCurrency(const std::string& name) const;
     QuantLib::Currency parseCurrencyWithMinors(const std::string& name) const;
     std::pair<QuantLib::Currency, QuantLib::Currency> parseCurrencyPair(const std::string& name,

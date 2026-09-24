@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/swap.hpp>
 
 namespace ore {

@@ -17,7 +17,8 @@
 */
 #include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <boost/algorithm/string/classification.hpp>
 #include <boost/algorithm/string/split.hpp>

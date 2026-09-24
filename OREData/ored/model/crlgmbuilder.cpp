@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <qle/models/cdsoptionhelper.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -24,7 +25,7 @@
 #include <ored/model/crlgmbuilder.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <ql/currencies/america.hpp>

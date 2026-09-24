@@ -16,10 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/simmresults.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <ql/utilities/null.hpp>
+#include <ql/quote.hpp>
 
 using QuantLib::Null;
 using QuantLib::Real;
@@ -87,7 +88,7 @@ void SimmResults::convert(const QuantLib::ext::shared_ptr<ore::data::Market>& ma
 
 void SimmResults::convert(Real fxSpot, const string& currency) {
     // Check that target currency is valid
-    QL_REQUIRE(ore::data::checkCurrency(currency), "Cannot convert SIMM results. The target currency ("
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(currency), "Cannot convert SIMM results. The target currency ("
                                                        << currency << ") must be a valid ISO currency code");
 
     // Skip if already in target currency

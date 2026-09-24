@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingengine.hpp>
@@ -75,7 +78,7 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date latestPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, 1.0, premiumData,
-                                         premiumMultiplier, parseCurrencyWithMinors(npvCurrency_), discountCurve, 
+                                         premiumMultiplier, CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_), discountCurve,
                                          engineFactory, builder->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, latestPremiumDate);
     if (maturity_ == latestPremiumDate)

@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/convertiblebond.hpp>
 
 #include <ored/portfolio/optiondata.hpp>

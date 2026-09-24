@@ -21,6 +21,7 @@
     \ingroup portfolio
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/creditlinkedswap.hpp>
 
 #include <ored/portfolio/builders/creditlinkedswap.hpp>

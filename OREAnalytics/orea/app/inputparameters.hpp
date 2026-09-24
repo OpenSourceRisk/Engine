@@ -22,6 +22,9 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/parameters.hpp>
 #include <orea/app/inputvariables.hpp>
 
@@ -654,7 +657,6 @@ public:
 
     // Setters for stress testing
     void setStressThreshold(Real r) { stressThreshold_ = r; }
-    void setStressOptimiseRiskFactors(bool optimise) { stressOptimiseRiskFactors_ = optimise; }
     void setStressSimMarketParams(const std::string& xml); 
     void setStressSimMarketParamsFromFile(const std::string& fileName); 
     void setStressScenarioData(const std::string& xml); 
@@ -667,13 +669,6 @@ public:
     }
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setStressLowerBoundCapFloorVolatility(const double value) { stressLowerBoundCapFloorVolatility_ = value; }
-    void setStressUpperBoundCapFloorVolatility(const double value) { stressUpperBoundCapFloorVolatility_ = value; }
-    void setStressLowerBoundSurvivalProb(const double value) { stressLowerBoundSurvivalProb_ = value; }
-    void setStressUpperBoundSurvivalProb(const double value) { stressUpperBoundSurvivalProb_ = value; }
-    void setStressLowerBoundRatesDiscountFactor(const double value) { stressLowerBoundRatesDiscountFactor_ = value; }
-    void setStressUpperBoundRatesDiscountFactor(const double value) { stressUpperBoundRatesDiscountFactor_ = value; }
-    void setStressAccurary(const double value) { stressAccurary_ = value; };
     void setStressPrecision(const Size value) { stressPrecision_ = value; };
     void setStressGenerateCashflows(const bool b) { stressGenerateCashflows_ = b; }
     // Setters for VaR
@@ -970,13 +965,6 @@ public:
     }
     void setParStressSensitivityScenarioData(const std::string& xml);
     void setParStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setParStressLowerBoundCapFloorVolatility(const double value)  { parStressLowerBoundCapFloorVolatility_ = value; }
-    void setParStressUpperBoundCapFloorVolatility(const double value)  { parStressUpperBoundCapFloorVolatility_ = value; }
-    void setParStressLowerBoundSurvivalProb(const double value)  { parStressLowerBoundSurvivalProb_ = value; }
-    void setParStressUpperBoundSurvivalProb(const double value)  { parStressUpperBoundSurvivalProb_ = value; }
-    void setParStressLowerBoundRatesDiscountFactor(const double value)  { parStressLowerBoundRatesDiscountFactor_ = value; }
-    void setParStressUpperBoundRatesDiscountFactor(const double value)  { parStressUpperBoundRatesDiscountFactor_ = value; }
-    void setParStressAccurary(const double value)  { parStressAccurary_ = value; };
 
     // Setters for zeroToParShift conversion
     void setZeroToParShiftSimMarketParams(const std::string& xml);
@@ -1161,22 +1149,6 @@ public:
         return stressSensitivityScenarioData_;
     }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
-    bool stressOptimiseRiskFactors() const { return stressOptimiseRiskFactors_; }
-    double stressLowerBoundCapFloorVolatility() const {
-        return stressLowerBoundCapFloorVolatility_;
-    }
-    double stressUpperBoundCapFloorVolatility() const {
-        return stressUpperBoundCapFloorVolatility_;
-    }
-    double stressLowerBoundSurvivalProb() const { return stressLowerBoundSurvivalProb_; }
-    double stressUpperBoundSurvivalProb() const { return stressUpperBoundSurvivalProb_; }
-    double stressLowerBoundRatesDiscountFactor() const {
-        return stressLowerBoundRatesDiscountFactor_;
-    }
-    double stressUpperBoundRatesDiscountFactor() const {
-        return stressUpperBoundRatesDiscountFactor_;
-    }
-    double stressAccurary() const { return stressAccurary_; };
     Size stressPrecision() const { return stressPrecision_; };
     bool stressGenerateCashflows() const { return stressGenerateCashflows_; }
 
@@ -1282,14 +1254,6 @@ public:
     const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& parStressSensitivityScenarioData() const {
         return parStressSensitivityScenarioData_;
     }
-
-    double parStressLowerBoundCapFloorVolatility() const { return parStressLowerBoundCapFloorVolatility_; }
-    double parStressUpperBoundCapFloorVolatility() const { return parStressUpperBoundCapFloorVolatility_; }
-    double parStressLowerBoundSurvivalProb() const { return parStressLowerBoundSurvivalProb_; }
-    double parStressUpperBoundSurvivalProb() const { return parStressUpperBoundSurvivalProb_; }
-    double parStressLowerBoundRatesDiscountFactor() const { return parStressLowerBoundRatesDiscountFactor_; }
-    double parStressUpperBoundRatesDiscountFactor() const { return parStressUpperBoundRatesDiscountFactor_; }
-    double parStressAccurary() const { return parStressAccurary_; };
 
     /*************************************
      * XVA Sensitivity
@@ -1432,14 +1396,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
-    bool stressOptimiseRiskFactors_ = false;
-    double stressLowerBoundCapFloorVolatility_;
-    double stressUpperBoundCapFloorVolatility_;
-    double stressLowerBoundSurvivalProb_;
-    double stressUpperBoundSurvivalProb_;
-    double stressLowerBoundRatesDiscountFactor_;
-    double stressUpperBoundRatesDiscountFactor_;
-    double stressAccurary_;
     Size stressPrecision_ = 2;
     bool xvaStressWriteCubes_ = false;
     bool stressGenerateCashflows_ = false;
@@ -1492,13 +1448,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> parStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> parStressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> parStressPricingEngine_;
-    double parStressLowerBoundCapFloorVolatility_;
-    double parStressUpperBoundCapFloorVolatility_;
-    double parStressLowerBoundSurvivalProb_;
-    double parStressUpperBoundSurvivalProb_;
-    double parStressLowerBoundRatesDiscountFactor_;
-    double parStressUpperBoundRatesDiscountFactor_;
-    double parStressAccurary_;
 
     /*****************
      * ZERO TO PAR SHIFT CONVERSION analytic

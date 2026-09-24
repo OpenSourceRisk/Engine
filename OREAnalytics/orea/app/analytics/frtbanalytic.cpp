@@ -8,7 +8,7 @@
 #include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriters/simmreportwriter.hpp>
 #include <ored/marketdata/todaysmarketparameters.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <orea/frtb/frtbcalculator.hpp>
 #include <orea/frtb/frtbriskweights.hpp>
 

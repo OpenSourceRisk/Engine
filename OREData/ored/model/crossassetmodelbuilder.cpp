@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/commodityschwartzmodelbuilder.hpp>
 #include <ored/model/crcirbuilder.hpp>
 #include <ored/model/crlgmbuilder.hpp>
@@ -41,6 +42,8 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketpriceofrisk.hpp>
 #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/cashflows/jyyoyinflationcouponpricer.hpp>
 #include <qle/models/cdsoptionhelper.hpp>

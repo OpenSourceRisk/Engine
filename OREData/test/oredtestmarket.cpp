@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <test/oredtestmarket.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
 

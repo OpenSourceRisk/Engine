@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/commodityapomodelbuilder.hpp>
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>

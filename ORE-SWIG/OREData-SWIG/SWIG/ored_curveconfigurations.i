@@ -346,7 +346,7 @@ public:
     ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 
     const std::string& forecastingCurve() const;
-    const std::string& currency() const;
+    std::string currency() const;
     const std::string& calendar() const;
     const Type& type() const;
     const std::string& equitySpotQuoteID() const;

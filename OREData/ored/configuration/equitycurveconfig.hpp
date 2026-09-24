@@ -23,8 +23,8 @@
 
 #pragma once
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfig.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/exercise.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/daycounter.hpp>
@@ -71,7 +71,7 @@ public:
     //! \name Inspectors
     //@{
     const string& forecastingCurve() const { return forecastingCurve_; }
-    const string& currency() const { return parseCurrencyWithMinors(currency_).code(); }
+    string currency() const { return CurrencyParser::instance().parseCurrencyWithMinors(currency_).code(); }
     const string& calendar() const { return calendar_; }
     const Type& type() const { return type_; }
     const string& equitySpotQuoteID() const { return equitySpotQuoteID_; }

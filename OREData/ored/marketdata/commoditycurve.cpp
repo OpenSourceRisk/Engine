@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <boost/algorithm/string.hpp>
 #include <ored/marketdata/commoditycurve.hpp>

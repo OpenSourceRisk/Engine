@@ -17,7 +17,7 @@
 */
 
 #include <ored/configuration/bootstrapconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 using namespace QuantLib;
 

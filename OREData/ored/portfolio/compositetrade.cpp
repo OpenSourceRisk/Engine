@@ -14,6 +14,8 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/compositetrade.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
@@ -26,6 +28,8 @@
 #include <ored/portfolio/cashflowutils.hpp>
 
 #include <boost/algorithm/string/case_conv.hpp>
+
+#include <ql/quotes/simplequote.hpp>
 
 using ore::data::XMLUtils;
 

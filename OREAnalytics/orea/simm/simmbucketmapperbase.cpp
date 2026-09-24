@@ -17,7 +17,8 @@
 */
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <orea/simm/simmbucketmapperbase.hpp>
 
@@ -27,7 +28,6 @@
 
 using namespace QuantLib;
 
-using ore::data::checkCurrency;
 using ore::data::BasicReferenceDataManager;
 using ore::data::XMLDocument;
 using ore::data::XMLNode;

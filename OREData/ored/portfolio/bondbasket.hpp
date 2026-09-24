@@ -24,7 +24,7 @@
 #pragma once
 
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <vector>
 
