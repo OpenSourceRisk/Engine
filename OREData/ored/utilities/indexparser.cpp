@@ -107,6 +107,7 @@
 #include <qle/indexes/ibor/tonar.hpp>
 #include <qle/indexes/ibor/twdtaibor.hpp>
 #include <qle/indexes/intradaypowerindex.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 #include <qle/indexes/offpeakpowerindex.hpp>
 #include <qle/indexes/secpi.hpp>
 #include <qle/termstructures/commoditybasispricecurve.hpp>
