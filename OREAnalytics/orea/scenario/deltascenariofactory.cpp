@@ -37,8 +37,9 @@ DeltaScenarioFactory::DeltaScenarioFactory(const QuantLib::ext::shared_ptr<ore::
 const QuantLib::ext::shared_ptr<ore::analytics::Scenario>
 DeltaScenarioFactory::buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar, const std::string& label,
                                     QuantLib::Real numeraire, QuantLib::Real logdqdp) const {
-    QuantLib::ext::shared_ptr<ore::analytics::Scenario> incremental =
-        scenarioFactory_->buildScenario(asof, isAbsolute, isPar, label, numeraire, logdqdp);
+    QuantLib::ext::shared_ptr<ore::analytics::Scenario> incremental = scenarioFactory_->buildScenario(
+        asof, isAbsolute, isPar, label, numeraire == Null<Real>() ? baseScenario_->getNumeraire() : numeraire,
+        logdqdp == Null<Real>() ? baseScenario_->getLogdqdp() : logdqdp);
     QL_REQUIRE((label == incremental->label()) || (label == ""), "DeltaScenarioFactory has not updated scenario label");
     return QuantLib::ext::make_shared<DeltaScenario>(baseScenario_, incremental);
 }

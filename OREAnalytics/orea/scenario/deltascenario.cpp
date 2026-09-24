@@ -55,17 +55,11 @@ QuantLib::ext::shared_ptr<ore::analytics::Scenario> DeltaScenario::clone() const
 }
 
 Real DeltaScenario::getNumeraire() const {
-    Real deltaNum = delta_->getNumeraire();
-    if (deltaNum == 0.0)
-        deltaNum = baseScenario_->getNumeraire();
-    return deltaNum;
+    return delta_->getNumeraire();
 }
 
 Real DeltaScenario::getLogdqdp() const {
-    Real v = delta_->getLogdqdp();
-    if (v == 0.0)
-        v = baseScenario_->getLogdqdp();
-    return v;
+    return delta_->getLogdqdp();
 }
 
 bool DeltaScenario::isCloseEnough(const QuantLib::ext::shared_ptr<Scenario>& s) const {

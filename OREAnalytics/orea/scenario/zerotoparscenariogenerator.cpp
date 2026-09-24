@@ -64,8 +64,7 @@ QuantLib::ext::shared_ptr<Scenario> ZeroToParScenarioGenerator::next(const Date&
     auto zeroScenario = HistoricalScenarioGenerator::next(d);
 
     // create a par scenario to hold the par shifts
-    QuantLib::ext::shared_ptr<Scenario> parScenario =
-        addDifferenceToScenario(baseScenario_, zeroScenario, d, baseScenario_->getNumeraire(), true);
+    QuantLib::ext::shared_ptr<Scenario> parScenario = addDifferenceToScenario(baseScenario_, zeroScenario, d, true);
     parScenario->setPar(true);
     parScenario->label(to_string(d));
 

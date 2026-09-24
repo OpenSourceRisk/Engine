@@ -245,13 +245,13 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     QuantLib::ext::shared_ptr<Scenario> mporBaseScenario = sai->scenarioSimMarket()->baseScenarioAbsolute();
 
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> t0Scenario =
-        getDifferenceScenario(asofBaseScenario, mporBaseScenario, inputs_->asof(), 1.0); 
+        getDifferenceScenario(asofBaseScenario, mporBaseScenario, inputs_->asof());
     setT0Scenario(asofBaseScenario);
 
     // Create the inverse shift scenario as spread between t0 market and t1 market, to be applied to t1
 
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> t1Scenario =
-        getDifferenceScenario(mporBaseScenario, asofBaseScenario, mporDate(), 1.0); 
+        getDifferenceScenario(mporBaseScenario, asofBaseScenario, mporDate());
     setT1Scenario(mporBaseScenario);
 
     /********************************************************************************************
