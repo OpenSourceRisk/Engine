@@ -41,7 +41,6 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketpriceofrisk.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/modelparsers.hpp>
 
