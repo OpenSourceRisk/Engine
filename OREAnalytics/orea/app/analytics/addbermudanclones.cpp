@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/addbermudanclones.hpp>
 #include <ored/portfolio/swaption.hpp>
 #include <ored/portfolio/portfolio.hpp>

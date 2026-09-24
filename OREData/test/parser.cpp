@@ -20,7 +20,8 @@
 #include <boost/test/unit_test.hpp>
 #include <iostream>
 #include <ored/marketdata/marketdatumparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 #include <ql/currencies/america.hpp>

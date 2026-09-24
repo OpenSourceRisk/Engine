@@ -23,8 +23,11 @@
 #pragma once
 
 #include <ored/marketdata/todaysmarketparameters.hpp>
+#include <qle/cashflows/commoditycashflow.hpp>
 #include <qle/indexes/fxindex.hpp>
 
+#include <ql/cashflow.hpp>
+#include <ql/cashflows/cpicoupon.hpp>
 #include <ql/patterns/visitor.hpp>
 #include <ql/time/date.hpp>
 

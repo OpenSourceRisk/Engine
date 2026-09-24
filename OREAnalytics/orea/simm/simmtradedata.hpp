@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 
 #include <ored/marketdata/market.hpp>
@@ -34,7 +35,6 @@
 
 using ore::data::NettingSetDetails;
 using ore::data::parseBool;
-using ore::data::parseCurrency;
 using ore::data::Portfolio;
 using std::map;
 using std::vector;

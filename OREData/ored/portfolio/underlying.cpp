@@ -17,7 +17,8 @@
 */
 
 #include <ored/portfolio/underlying.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 using namespace QuantLib;
 

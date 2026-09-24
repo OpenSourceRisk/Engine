@@ -22,6 +22,7 @@
  #pragma once
 
  #include <ored/portfolio/builders/asianoption.hpp>
+ #include <ored/utilities/modelparsers.hpp>
 
  namespace ore {
  namespace data {

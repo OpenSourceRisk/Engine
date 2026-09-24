@@ -16,7 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/conventions.hpp>
 #include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/configuration/bondfuturevolcurveconfig.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>
@@ -495,7 +497,7 @@ std::map<std::pair<MarketObject, std::string>, std::set<string>> CurveConfigurat
     const CurveSpec::CurveType& type, const std::string& curveId) const {
     std::map<std::pair<MarketObject, std::string>, std::set<string>> ids;
     if (type == CurveSpec::CurveType::FX) {
-        auto ccyPairs = parseCurrencyPair(curveId, "");
+        auto ccyPairs = CurrencyParser::instance().parseCurrencyPair(curveId, "");
         ids[std::make_pair(MarketObject::DiscountCurve, Market::defaultConfiguration)].insert(ccyPairs.first.code());
         ids[std::make_pair(MarketObject::DiscountCurve, Market::defaultConfiguration)].insert(ccyPairs.second.code());
     } else if (type == CurveSpec::CurveType::SwapIndex) {

@@ -16,10 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/engines/mccamrpaengine.hpp>
 #include <ored/scripting/engines/riskparticipationagreementbaseengine.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
+#include <ql/quotes/simplequote.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;

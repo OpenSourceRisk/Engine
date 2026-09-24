@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/bondrepo.hpp>
 #include <qle/pricingengines/accrualbondrepoengine.hpp>
 #include <qle/pricingengines/discountingbondrepoengine.hpp>

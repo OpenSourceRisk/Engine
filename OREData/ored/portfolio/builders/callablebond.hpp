@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 

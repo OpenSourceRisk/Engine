@@ -18,7 +18,8 @@
 
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/scripting/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 

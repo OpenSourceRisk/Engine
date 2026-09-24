@@ -18,7 +18,8 @@
 
 #include <orea/simm/simmbasicnamemapper.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ql/settings.hpp>
 #include <ql/errors.hpp>
 
 using namespace QuantLib;

@@ -15,6 +15,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/convertiblebond.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/models/defaultableequityjumpdiffusionmodel.hpp>

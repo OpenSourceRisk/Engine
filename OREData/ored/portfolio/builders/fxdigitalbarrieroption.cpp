@@ -20,7 +20,8 @@
 #include <ored/portfolio/fxdigitalbarrieroption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <ql/settings.hpp>

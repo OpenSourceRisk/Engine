@@ -15,6 +15,7 @@
  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/termstructures/intradaypowerpricetermstructure.hpp>

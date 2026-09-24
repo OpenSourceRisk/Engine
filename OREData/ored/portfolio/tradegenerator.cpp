@@ -36,7 +36,8 @@
 #include <ored/portfolio/commodityforward.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityforward.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/calendarparser.hpp>
 #include <stdexcept>

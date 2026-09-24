@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
@@ -24,7 +25,7 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <qle/models/irmodel.hpp>

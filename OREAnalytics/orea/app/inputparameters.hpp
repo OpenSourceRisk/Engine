@@ -22,6 +22,9 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/parameters.hpp>
 #include <orea/app/inputvariables.hpp>
 
