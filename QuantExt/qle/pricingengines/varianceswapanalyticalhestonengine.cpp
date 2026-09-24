@@ -37,8 +37,8 @@ AnalyticalHestonVarianceSwapEngine::AnalyticalHestonVarianceSwapEngine(const Qua
                                                                        const Handle<GenericHestonModel>& model,
                                                                        const Handle<YieldTermStructure>& discountingTS,
                                                                        const bool staticTodaysSpot,
-                                                                       const bool generateAdditionalResults)
-    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults), model_(model) {
+                                                                       const bool generateAdditionalResults, const bool isVariance)
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults, isVariance), model_(model) {
 
     QL_REQUIRE(!model_.empty(), "AnalyticalHestonVarianceSwapEngine: Heston process not present.");
 
@@ -80,27 +80,11 @@ Real AnalyticalHestonVarianceSwapEngine::calculateFutureVariance(const Date& mat
 
 }
 
-SemiAnalyticalHestonVolatilitySwapEngine::SemiAnalyticalHestonVolatilitySwapEngine(
-    const QuantLib::ext::shared_ptr<Index>& index, const Handle<GenericHestonModel>& model,
-    const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot, const bool generateAdditionalResults)
-    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults), model_(model) {
-
-    QL_REQUIRE(!model_.empty(), "SemiAnalyticalHestonVolatilitySwapEngine: Heston process not present.");
-
-    registerWith(model_);
-}
-
-Real SemiAnalyticalHestonVolatilitySwapEngine::todaysSpot() const { return model_->s0(); }
-
-void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
-
-    QL_REQUIRE(!discountingTS_.empty(), "Empty discounting term structure handle");
-
-    results_.value = 0.0;
+Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment() const {
 
     Date today = Settings::instance().evaluationDate();
     if (today >= arguments_.maturityDate)
-        return;
+        return 0.0;
 
     Calendar jointCal = JointCalendar(arguments_.calendar, index_->fixingCalendar());
     DayCounter dc = ActualActual(ActualActual::ISDA);
@@ -110,7 +94,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     const Real kappa = model_->kappa(0.0);
     const Real theta = model_->theta(0.0); // theta^2
     const Real sigma = model_->sigma(0.0);
-    QL_REQUIRE(sigma > 1.0e-12, "SemiAnalyticalHestonVolatilitySwapEngine: sigma must be positive.");
+    QL_REQUIRE(sigma > 1.0e-12, "AnalyticalHestonVarianceSwapEngine: sigma must be positive.");
 
     const Real tFuture = dc.yearFraction(today, arguments_.maturityDate);
 
@@ -145,8 +129,8 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     // (Brockhaus & Long, "Volatility swaps made simple"). lambda is conjugate to V_total, and we set
     // q = lambda / tTotal.
     // E[exp(-lambda * V_total)] = exp(-lambda * I_acc / tTotal) * A * exp(-q * v0 * B)
-    // if the start date equal to the valuation date, the formula matches equation 14 (with additional /T term for annualisation) in the paper.
-    // For a forward window the future part is measured over [tStart, tStart+tFwd];
+    // if the start date equal to the valuation date, the formula matches equation 14 (with additional /T term for
+    // annualisation) in the paper. For a forward window the future part is measured over [tStart, tStart+tFwd];
     // conditioning on the (random) variance v_{tStart} and taking the CIR expectation over it yields the level factor
     // below, which reduces to exp(-q*v0*B) when tStart == 0.
     const Real p = 2.0 * kappa * theta / (sigma * sigma);
@@ -200,7 +184,7 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
     };
 
     const Real tailVolTol = 1.0e-8; // target tail bias in decimal volatility units
-    const Real UmaxCap = 1.0e4; 
+    const Real UmaxCap = 1.0e4;
     Real Umax = 200.0;
     Real Ltail = std::exp(logLaplace(Umax * Umax));
     while (Ltail / (Umax * std::sqrt(M_PI)) > tailVolTol && Umax < UmaxCap) {
@@ -208,41 +192,21 @@ void SemiAnalyticalHestonVolatilitySwapEngine::calculate() const {
         Ltail = std::exp(logLaplace(Umax * Umax));
     }
 
-    GaussLobattoIntegral integrator(10000, 1.0e-8);
+    GaussLobattoIntegral integrator(100000, 1.0e-8);
     const Real integral = integrator(g, 1.0e-12, Umax) + 1.0 / Umax;
     const Real fairVolatility = integral / std::sqrt(M_PI);
-
-    const DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
-    const Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
-    const Real volatilityStrike = std::sqrt(arguments_.strike);
-
-    results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volatilityStrike);
-    results_.variance = fairVolatility * fairVolatility;
 
     if (generateAdditionalResults_) {
         results_.additionalResults["FairVolatility"] = fairVolatility;
         results_.additionalResults["FairVariance"] = EVtotal;
-        results_.additionalResults["MaturityDiscountFactor"] = df;
-        results_.additionalResults["VolatilityStrike"] = volatilityStrike;
-        results_.additionalResults["VarianceNotional"] = arguments_.notional / (2.0 * 100.0 * volatilityStrike);
-        results_.additionalResults["VegaNotional"] = arguments_.notional;
         results_.additionalResults["HestonV0"] = v0;
         results_.additionalResults["HestonTheta"] = theta;
         results_.additionalResults["HestonKappa"] = kappa;
         results_.additionalResults["HestonSigma"] = sigma;
         results_.additionalResults["TailUpperCutoff"] = Umax;
     }
-}
 
-Real SemiAnalyticalHestonVolatilitySwapEngine::calculateFutureVariance(const Date& maturity) const {
-    Date today = Settings::instance().evaluationDate();
-    Real T = ActualActual(ActualActual::ISDA).yearFraction(today, maturity);
-    Real v0 = model_->v0();
-    Real theta = model_->theta(0.0);
-    Real kappa = model_->kappa(0.0);
-    if (kappa < 1.0e-10)
-        return v0;
-    return theta + (v0 - theta) * (1.0 - std::exp(-kappa * T)) / (kappa * T);
+    return fairVolatility - std::sqrt(EVtotal);
 }
 
 } // namespace QuantExt

@@ -495,7 +495,7 @@ BOOST_AUTO_TEST_CASE(testHestonSurfaceReplicationConsistency) {
 
 BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
 
-    BOOST_TEST_MESSAGE("Testing SemiAnalyticalHestonVolatilitySwapEngine: sigma->0 limit, Jensen inequiality, "
+    BOOST_TEST_MESSAGE("Testing AnalyticalHestonVarianceSwapEngine on vol: sigma->0 limit, Jensen inequiality, "
                        "and variance consistency with the analytical variance engine...");
 
     SavedSettings backup;
@@ -531,9 +531,9 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
         Handle<GenericHestonModel> h(generic);
 
         auto volEngine =
-            QuantLib::ext::make_shared<SemiAnalyticalHestonVolatilitySwapEngine>(eqIndex, h, riskFreeTS, true, true);
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, false);
         auto varEngine =
-            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, true);
 
         Date exDate = cal.advance(today, months, Months);
 
@@ -593,7 +593,7 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
 
 BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
 
-    BOOST_TEST_MESSAGE("Testing SemiAnalyticalHestonVolatilitySwapEngineForwardStarting: Jensen inequality, "
+    BOOST_TEST_MESSAGE("Testing AnalyticalHestonVarianceSwapEngineForwardStarting on vol: Jensen inequality, "
                        "and variance consistency with the analytical variance engine...");
 
     SavedSettings backup;
@@ -633,7 +633,7 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
         Handle<GenericHestonModel> h(generic);
 
         auto volEngine =
-            QuantLib::ext::make_shared<SemiAnalyticalHestonVolatilitySwapEngine>(eqIndex, h, riskFreeTS, true, true);
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, false);
 
         Date startDate = cal.advance(today, startMonths, Months);
         Date exDate = cal.advance(startDate, tenorMonths, Months);

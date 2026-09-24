@@ -498,7 +498,6 @@
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 #include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
-#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
 #include <qle/processes/crcirppstateprocess.hpp>
 #include <qle/processes/crossassetstateprocess.hpp>
