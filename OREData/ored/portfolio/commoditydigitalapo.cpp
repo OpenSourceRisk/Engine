@@ -16,11 +16,15 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/commodityapo.hpp>
 #include <ored/portfolio/commoditydigitalapo.hpp>
@@ -116,7 +120,7 @@ void CommodityDigitalAveragePriceOption::build(const QuantLib::ext::shared_ptr<E
     std::vector<Real> additionalMultipliers;
     // FIXME: Do we need to retrieve the engine builder's configuration
     string configuration = Market::defaultConfiguration;
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date lastPremiumDate =
         addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -bsIndicator,

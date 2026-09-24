@@ -20,7 +20,6 @@
 #include <ored/utilities/flowanalysis.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 
@@ -31,6 +30,7 @@
 #include <qle/cashflows/overnightindexedcoupon.hpp>
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/genericindex.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/utilities/inflation.hpp>
 
 #include <ql/cashflows/averagebmacoupon.hpp>

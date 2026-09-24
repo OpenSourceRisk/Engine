@@ -27,6 +27,7 @@
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/underlying.hpp>
 #include <ored/utilities/xmlutils.hpp>
+#include <ql/instruments/bond.hpp>
 #include <ql/time/date.hpp>
 #include <set>
 #include <tuple>

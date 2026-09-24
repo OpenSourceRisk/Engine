@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/dateparsers.hpp>
 #include <qle/pricingengines/blackbondoptionengine.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 

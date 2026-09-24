@@ -26,7 +26,7 @@
 
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>

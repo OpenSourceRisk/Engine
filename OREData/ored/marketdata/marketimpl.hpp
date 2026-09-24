@@ -241,7 +241,7 @@ protected:
     mutable map<pair<string, string>, Handle<Quote>> recoveryRates_;
     mutable map<pair<string, string>, Handle<OptionletVolatilityStructure>> capFloorCurves_;
     mutable map<pair<string, string>, std::pair<string, QuantLib::Period>> capFloorIndexBase_;
-    mutable map<pair<string, string>, Handle<YoYOptionletVolatilitySurface>> yoyCapFloorVolSurfaces_;
+    mutable map<pair<string, string>, Handle<QuantLib::YoYOptionletVolatilitySurface>> yoyCapFloorVolSurfaces_;
     mutable map<pair<string, string>, Handle<ZeroInflationIndex>> zeroInflationIndices_;
     mutable map<pair<string, string>, std::map<QuantLib::Period, QuantLib::Period>> zeroInflationObservationLags_;
     mutable map<pair<string, string>, Handle<YoYInflationIndex>> yoyInflationIndices_;

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -23,7 +24,7 @@
 
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>

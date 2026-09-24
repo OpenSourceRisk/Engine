@@ -27,7 +27,8 @@
  #include <ored/portfolio/builders/cachingenginebuilder.hpp>
  #include <ored/utilities/log.hpp>
  #include <ored/utilities/to_string.hpp>
- #include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
  #include <ored/utilities/indexparser.hpp>
  #include <ql/pricingengines/asian/analytic_cont_geom_av_price.hpp>
  #include <ql/pricingengines/asian/analytic_discr_geom_av_price.hpp>

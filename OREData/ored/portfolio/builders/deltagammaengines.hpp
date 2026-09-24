@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/pricingengines/analyticeuropeanenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingcurrencyswapenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingfxforwardenginedeltagamma.hpp>

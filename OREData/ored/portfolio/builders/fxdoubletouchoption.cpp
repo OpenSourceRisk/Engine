@@ -20,7 +20,8 @@
 #include <ored/portfolio/fxdoubletouchoption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 namespace ore {
 namespace data {

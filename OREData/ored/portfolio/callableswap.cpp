@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/callableswap.hpp>
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>

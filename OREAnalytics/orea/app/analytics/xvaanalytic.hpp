@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/analytic.hpp>
 #include <orea/app/inputvariables.hpp>
 #include <orea/engine/xvaenginecg.hpp>

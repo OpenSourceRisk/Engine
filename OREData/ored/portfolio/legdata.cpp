@@ -16,6 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/builders/capflooredaveragebmacouponleg.hpp>
 #include <ored/portfolio/builders/capflooredaverageonindexedcouponleg.hpp>
@@ -3122,14 +3128,14 @@ Leg makeEquityLeg(const LegData& data, const QuantLib::ext::shared_ptr<EquityInd
     Real initialPrice = eqLegData->initialPrice();
     bool initialPriceIsInTargetCcy = false;
 
-    Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+    Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     if (!eqLegData->initialPriceCurrency().empty()) {
         // parse currencies to handle minor currencies
-        Currency initialPriceCurrency = parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
+        Currency initialPriceCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
         Currency eqCurrency;
         // set equity currency
         if (!eqLegData->eqCurrency().empty())
-            eqCurrency = parseCurrencyWithMinors(eqLegData->eqCurrency());
+            eqCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqLegData->eqCurrency());
         else if (!equityCurve->currency().empty())
             eqCurrency = equityCurve->currency();
         else
@@ -3141,7 +3147,7 @@ Leg makeEquityLeg(const LegData& data, const QuantLib::ext::shared_ptr<EquityInd
                                          << ") or equity ccy (if given, got '" << eqCurrency << "')");
         initialPriceIsInTargetCcy = initialPriceCurrency == dataCurrency;
         // adjust for minor currency
-        initialPrice = convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
+        initialPrice = CurrencyParser::instance().convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
     }
     bool notionalReset = eqLegData->notionalReset();
     Natural fixingDays = eqLegData->fixingDays();

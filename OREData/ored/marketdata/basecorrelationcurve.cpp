@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
 #include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -23,7 +24,8 @@
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>

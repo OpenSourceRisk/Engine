@@ -29,6 +29,7 @@
 #include <ored/portfolio/legdata.hpp>
 
 #include <qle/models/modelbuilder.hpp>
+#include <qle/models/crossassetmodel.hpp>
 
 #include <ql/pricingengine.hpp>
 

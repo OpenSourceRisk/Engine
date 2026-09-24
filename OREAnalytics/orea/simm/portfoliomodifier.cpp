@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/portfoliomodifier.hpp>
 
 #include <boost/range/join.hpp>
@@ -34,7 +35,7 @@
 #include <ored/portfolio/crosscurrencyswap.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 
@@ -123,8 +124,8 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
             // Mark physically settled FX forwards for removal
             QuantLib::ext::shared_ptr<FxForward> fxForward = QuantLib::ext::dynamic_pointer_cast<FxForward>(trade);
             if (fxForward->settlement() == "Physical") {
-                if (!ore::data::isPseudoCurrency(fxForward->boughtCurrency()) &&
-                    !ore::data::isPseudoCurrency(fxForward->soldCurrency())) {
+                if (!ore::data::CurrencyParser::instance().isPseudoCurrency(fxForward->boughtCurrency()) &&
+                    !ore::data::CurrencyParser::instance().isPseudoCurrency(fxForward->soldCurrency())) {
                     removedTrades.insert(fxForward->id());
                     string msg = "Physically settled FX Forward will be removed";
 
@@ -156,8 +157,8 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
             // Mark physically settled FX swap for removal
             QuantLib::ext::shared_ptr<FxSwap> fxSwap = QuantLib::ext::dynamic_pointer_cast<FxSwap>(trade);
             if (fxSwap->settlement() == "Physical") {
-                if (!ore::data::isPseudoCurrency(fxSwap->nearBoughtCurrency()) &&
-                    !ore::data::isPseudoCurrency(fxSwap->nearSoldCurrency())) {
+                if (!ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearBoughtCurrency()) &&
+                    !ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearSoldCurrency())) {
                     removedTrades.insert(fxSwap->id());
                     string msg = "Physically settled FX Swap will be removed";
 
