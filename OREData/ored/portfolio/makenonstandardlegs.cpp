@@ -18,6 +18,7 @@
 
 #include <ored/portfolio/makenonstandardlegs.hpp>
 
+#include <ql/cashflows/capflooredcoupon.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/iborcoupon.hpp>
 
@@ -31,6 +32,8 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
                            const std::vector<Real>& notionals, const std::vector<Date>& notionalDatesInput,
                            const std::vector<Real>& spreadsInput, const std::vector<Date>& spreadDatesInput,
                            const std::vector<Real>& gearingsInput, const std::vector<Date>& gearingDatesInput,
+                           const std::vector<Real>& capsInput, const std::vector<Date>& capDatesInput,
+                           const std::vector<Real>& floorsInput, const std::vector<Date>& floorDatesInput,
                            const bool strictNotionalDates, const DayCounter& dayCounter, const Calendar& payCalendar,
                            const BusinessDayConvention payConv, const Period& payLag, const bool isInArrears) {
 
@@ -61,6 +64,13 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
                "makeNonStandardIborLeg(): gearing dates (" << gearingDatesInput.size() << ") must match gearing ("
                                                            << gearings.size() << ") minus 1");
 
+    QL_REQUIRE(capDatesInput.empty() || capDatesInput.size() == capsInput.size() - 1,
+               "makeNonStandardIborLeg(): cap dates (" << capDatesInput.size() << ") must match cap ("
+                                                       << capsInput.size() << ") minus 1");
+    QL_REQUIRE(floorDatesInput.empty() || floorDatesInput.size() == floorsInput.size() - 1,
+               "makeNonStandardIborLeg(): floor dates (" << floorDatesInput.size() << ") must match floor ("
+                                                         << floorsInput.size() << ") minus 1");
+
     // populate pay dates, reset dates, fixing dates, notional dates if not explicitly given
 
     std::vector<Date> payDates(payDatesInput);
@@ -69,6 +79,8 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
     std::vector<Date> notionalDates(notionalDatesInput);
     std::vector<Date> spreadDates(spreadDatesInput);
     std::vector<Date> gearingDates(gearingDatesInput);
+    std::vector<Date> capDates(capDatesInput);
+    std::vector<Date> floorDates(floorDatesInput);
 
     if (payDates.empty()) {
         for (Size i = 1; i < calcDates.size(); ++i) {
@@ -106,6 +118,16 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
     if (gearingDates.empty()) {
         for (Size i = 1; i < gearings.size(); ++i)
             gearingDates.push_back(calcDates[i]);
+    }
+
+    if (capDates.empty()) {
+        for (Size i = 1; i < capsInput.size(); ++i)
+            capDates.push_back(calcDates[i]);
+    }
+
+    if (floorDates.empty()) {
+        for (Size i = 1; i < floorsInput.size(); ++i)
+            floorDates.push_back(calcDates[i]);
     }
 
     // more checks
@@ -207,9 +229,28 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
         Real gearing = gearings[std::min<Size>(gearings.size() - 1, std::distance(gearingDates.begin(), gearingDate))];
 
         // build coupon
+        if (capsInput.empty() && floorsInput.empty()) {
+            leg.push_back(QuantLib::ext::make_shared<IborCoupon>(payDate, notional, *startDate, endDate, fixingDate,
+                                                                 index, gearing, spread, Date(), Date(), dayCounter));
+        } else {
+            Real cap = Null<Real>();
+            Real floor = Null<Real>();
 
-        leg.push_back(QuantLib::ext::make_shared<IborCoupon>(payDate, notional, *startDate, endDate, fixingDate, index, gearing,
-                                                     spread, Date(), Date(), dayCounter));
+            if (!capsInput.empty()) {
+                auto capDate = std::upper_bound(capDates.begin(), capDates.end(), *startDate);
+                cap = capsInput[std::min<Size>(capsInput.size() - 1, std::distance(capDates.begin(), capDate))];
+            }
+
+            if (!floorsInput.empty()) {
+                auto floorDate = std::upper_bound(floorDates.begin(), floorDates.end(), *startDate);
+                floor =
+                    floorsInput[std::min<Size>(floorsInput.size() - 1, std::distance(floorDates.begin(), floorDate))];
+            }
+
+            leg.push_back(QuantLib::ext::make_shared<CappedFlooredIborCoupon>(payDate, notional, *startDate, endDate,
+                                                                              fixingDate, index, gearing, spread, cap,
+                                                                              floor, Date(), Date(), dayCounter));
+        }
     }
 
     return leg;
