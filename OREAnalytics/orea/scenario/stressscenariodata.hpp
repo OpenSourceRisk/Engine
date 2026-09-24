@@ -25,10 +25,11 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
 #include <qle/termstructures/dynamicstype.hpp>
+
+#include <boost/variant.hpp>
 
 namespace ore {
 namespace analytics {

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/simmsensitivitystoragemanager.hpp>
 
 #include <orea/app/structuredanalyticserror.hpp>
@@ -23,7 +24,6 @@
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <qle/currencies/currencycomparator.hpp>
 #include <qle/instruments/currencyswap.hpp>

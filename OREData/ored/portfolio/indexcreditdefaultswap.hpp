@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/portfolio/indexcreditdefaultswapdata.hpp>
 
 #include <ored/portfolio/trade.hpp>

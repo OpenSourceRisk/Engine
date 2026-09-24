@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/simm/crifrecordgenerator.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
 #include <qle/termstructures/creditcurve.hpp>
@@ -37,6 +38,7 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ored/configuration/yieldcurveconfig.hpp>
 #include <ql/errors.hpp>
 
 #include <qle/utilities/inflation.hpp>
@@ -50,7 +52,6 @@
 
 using namespace ore::analytics;
 
-using ore::data::checkCurrency;
 using ore::data::futureContractName;
 using ore::data::parseIborIndex;
 using ore::data::parseZeroInflationIndex;

@@ -24,7 +24,7 @@
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/csvfilereader.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/math/deltagammavar.hpp>

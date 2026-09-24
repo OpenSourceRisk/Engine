@@ -16,7 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/europeanoptionbarrier.hpp>
 #include <ored/scripting/utilities.hpp>

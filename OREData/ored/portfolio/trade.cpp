@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -92,9 +94,9 @@ Date Trade::addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& addI
     for (auto const& d : premiumData.premiumData()) {
         QL_REQUIRE(d.amount != Null<Real>(), "Trade contains invalid premium data.");
 
-        Currency premiumCurrency = parseCurrencyWithMinors(d.ccy);
-        Real premiumAmount = convertMinorToMajorCurrency(d.ccy, d.amount);
-        Currency payCurrency = d.payCurrency.empty() ? premiumCurrency : parseCurrencyWithMinors(d.payCurrency);
+        Currency premiumCurrency = CurrencyParser::instance().parseCurrencyWithMinors(d.ccy);
+        Real premiumAmount = CurrencyParser::instance().convertMinorToMajorCurrency(d.ccy, d.amount);
+        Currency payCurrency = d.payCurrency.empty() ? premiumCurrency : CurrencyParser::instance().parseCurrencyWithMinors(d.payCurrency);
         QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
         std::optional<QuantLib::Date> fixingDate;
         if (payCurrency != premiumCurrency) {

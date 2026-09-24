@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
 #include <ored/portfolio/tradestrike.hpp>
@@ -50,7 +54,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Set the assetName_ as it may have changed after lookup
     assetName_ = equityName();
 
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     npvCurrency_ = notionalCurrency_ = ccy.code();
 
     // Notional - we really need todays spot to get the correct notional.
@@ -93,7 +97,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
    
         // We have a composite EQ Trade
 
-        Currency strikeCcy = parseCurrencyWithMinors(strikeCurrency_);
+        Currency strikeCcy = CurrencyParser::instance().parseCurrencyWithMinors(strikeCurrency_);
         QL_REQUIRE(ccy == strikeCcy, "Equity composite option requires pay ccy ("
                                          << ccy.code() << ") to match strike ccy (" << strikeCcy.code()
                                          << "), quanto composite options are not supported (underlying currency is "

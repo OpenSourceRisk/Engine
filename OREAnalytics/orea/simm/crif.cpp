@@ -20,6 +20,7 @@
     \brief Struct for holding CRIF records
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <boost/range/adaptor/filtered.hpp>
 #include <boost/range/adaptor/transformed.hpp>
@@ -39,7 +40,7 @@
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 namespace ore {
@@ -207,7 +208,7 @@ void Crif::currencyOverrides(CrifRecord& cr) const {
         //       How many more are like this?
         if (cr.qualifier == "CNH")
             cr.qualifier = "CNY";
-        QL_REQUIRE(ore::data::checkCurrency(cr.qualifier),
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(cr.qualifier),
                    "currency code '" << cr.qualifier << "' is not a supported currency code");
         break;
     case RiskType::FXVol: {
@@ -220,9 +221,9 @@ void Crif::currencyOverrides(CrifRecord& cr) const {
             ccy_1 = "CNY";
         if (ccy_2 == "CNH")
             ccy_2 = "CNY";
-        QL_REQUIRE(ore::data::checkCurrency(ccy_1), "currency code 1 in pair '" << cr.qualifier << "' (" << ccy_1
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(ccy_1), "currency code 1 in pair '" << cr.qualifier << "' (" << ccy_1
                                                                                 << ") is not a supported currency code");
-        QL_REQUIRE(ore::data::checkCurrency(ccy_2), "currency code 2 in pair '" << cr.qualifier << "' (" << ccy_2
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(ccy_2), "currency code 2 in pair '" << cr.qualifier << "' (" << ccy_2
                                                                                 << ") is not a supported currency code");
         if (ccy_1 > ccy_2)
             ccy_1.swap(ccy_2);
@@ -371,11 +372,11 @@ bool Crif::process(const std::vector<std::string>& entries, QuantLib::Size maxIn
         if ((cr.riskType == RiskType::IRCurve || cr.riskType == RiskType::IRVol || cr.riskType == RiskType::FX) &&
             cr.qualifier.size() == 3) {
             std::string ccyUpper = boost::to_upper_copy(cr.qualifier);
-            if (!ore::data::checkCurrency(cr.qualifier) && ore::data::checkCurrency(ccyUpper))
+            if (!ore::data::CurrencyParser::instance().isValidCurrency(cr.qualifier) && ore::data::CurrencyParser::instance().isValidCurrency(ccyUpper))
                 cr.qualifier = ccyUpper;
         } else if (cr.riskType == RiskType::FXVol && (cr.qualifier.size() == 6 || cr.qualifier.size() == 7)) {
             const std::string ccyPairDelimiters = "/.,-_|;: ";
-            auto ccyPair = ore::data::parseCurrencyPair(boost::to_upper_copy(cr.qualifier), ccyPairDelimiters);
+            auto ccyPair = ore::data::CurrencyParser::instance().parseCurrencyPair(boost::to_upper_copy(cr.qualifier), ccyPairDelimiters);
             std::string ccy1Upper = ccyPair.first.code();
             std::string ccy2Upper = ccyPair.second.code();
             cr.qualifier = ccy1Upper + ccy2Upper;
@@ -407,8 +408,8 @@ bool Crif::process(const std::vector<std::string>& entries, QuantLib::Size maxIn
             cr.riskType != CrifRecord::RiskType::AddOnNotionalFactor) {
             cr.amountCurrency = loadOptionalString(8);
             std::string amountCcyUpper = boost::to_upper_copy(cr.amountCurrency);
-            if (!amountCcyUpper.empty() && !ore::data::checkCurrency(cr.amountCurrency) &&
-                ore::data::checkCurrency(amountCcyUpper))
+            if (!amountCcyUpper.empty() && !ore::data::CurrencyParser::instance().isValidCurrency(cr.amountCurrency) &&
+                ore::data::CurrencyParser::instance().isValidCurrency(amountCcyUpper))
                 cr.amountCurrency = amountCcyUpper;
         }
 

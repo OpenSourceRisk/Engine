@@ -19,7 +19,7 @@
 #include <orea/scenario/scenariogeneratorbuilder.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/methods/pathgeneratorfactory.hpp>
 
 #include <boost/algorithm/string.hpp>

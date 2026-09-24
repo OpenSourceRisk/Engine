@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/marketdata/inflationcapfloorvolcurve.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/inflationstartdate.hpp>
@@ -26,6 +28,7 @@
 #include <ql/math/interpolations/bilinearinterpolation.hpp>
 #include <qle/math/flatextrapolation.hpp>
 #include <ql/math/matrix.hpp>
+#include <ql/pricingengines/blackformula.hpp>
 #include <ql/termstructures/volatility/capfloor/capfloortermvolcurve.hpp>
 #include <ql/time/daycounters/actual365fixed.hpp>
 

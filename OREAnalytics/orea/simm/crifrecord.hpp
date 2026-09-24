@@ -23,13 +23,15 @@
 #pragma once
 
 #include <ored/portfolio/nettingsetdetails.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <string>
 #include <boost/multi_index/identity.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
+#include <boost/variant.hpp>
+#include <variant>
 
 namespace ore {
 namespace analytics {

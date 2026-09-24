@@ -18,7 +18,7 @@
 
 #include <orea/simm/simmconcentration.hpp>
 #include <orea/simm/simmconfigurationisdav1_0.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 #include <boost/make_shared.hpp>
 

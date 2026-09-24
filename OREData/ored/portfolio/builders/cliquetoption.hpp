@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>

@@ -23,11 +23,14 @@
 
 #pragma once
 
+#include <ql/quotes/deltavolquote.hpp>
 #include <ql/types.hpp>
 #include <string>
 
 namespace ore {
 namespace data {
+
+using QuantLib::Real;
 
 struct Strike {
     enum class Type {

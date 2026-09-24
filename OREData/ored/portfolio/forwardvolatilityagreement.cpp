@@ -1,3 +1,5 @@
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/forwardvolatilityagreement.hpp>
 #include <ored/scripting/utilities.hpp>
 

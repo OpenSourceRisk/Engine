@@ -17,10 +17,16 @@
 */
 
 #include <ored/portfolio/builders/varianceswap.hpp>
+#include <ored/portfolio/scriptedtrade.hpp>
+#include <ored/portfolio/varianceswapscripted.hpp>
+#include <ored/portfolio/schedule.hpp>
+#include <ored/scripting/utilities.hpp>
+#include <ored/utilities/to_string.hpp>
+#include <ored/portfolio/varianceswap.hpp>
 
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
@@ -186,6 +192,24 @@ QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(
     else
         return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapAnalyticalHestonEngine>(
             index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
+}
+
+QuantLib::ext::shared_ptr<ore::data::Trade> VarSwapScriptedEngineBuilder::build(const Trade* trade,
+                                    const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
+    auto varianceSwap = dynamic_cast<const VarSwap*>(trade);
+    QL_REQUIRE(
+        varianceSwap != nullptr,
+        "VarSwapScriptedEngineBuilder: internal error, could not cast to ore::data::VarSwap. Contact dev."
+    );
+
+    auto varianceSwapScriptTrade = QuantLib::ext::make_shared<VarianceSwapScripted>(
+        varianceSwap->startDate(), varianceSwap->endDate(), varianceSwap->currency(),
+        varianceSwap->notional(), varianceSwap->calendar(), varianceSwap->underlying(),
+        varianceSwap->longShort(), varianceSwap->strike(), varianceSwap->momentType()
+    );
+
+    varianceSwapScriptTrade->build(engineFactory);
+    return varianceSwapScriptTrade;
 }
 
 } // namespace data

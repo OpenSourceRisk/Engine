@@ -25,6 +25,9 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
 #include <ql/processes/blackscholesprocess.hpp>
 #include <ql/index.hpp>
 
@@ -83,6 +86,19 @@ protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
                                                                 const AssetClass& assetClassUnderlying,
                                                                 const MomentType& momentType) override;
+};
+
+class VarSwapScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    VarSwapScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {
+            "EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap",
+            "EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor",
+            "EquityCappedFlooredVarianceSwap", "FxCappedFlooredVarianceSwap", "CommodityCappedFlooredVarianceSwap"}) {}
+
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

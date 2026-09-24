@@ -26,7 +26,6 @@
 #include <ored/portfolio/nettingsetdetails.hpp>
 #include <ored/report/report.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/math/comparison.hpp>
 #include <stdio.h>

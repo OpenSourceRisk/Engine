@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/bondbasket.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
