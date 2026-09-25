@@ -46,7 +46,9 @@ McLgmBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& path
                                             const std::set<Real>& exerciseXvaTimes,
                                             const std::vector<std::vector<QuantExt::RandomVariable>>& paths) const {
     // multiply by ratio of numeraires w.r.t. bond discount and ccy discount
-    return pathValueUndDirty * ccyDiscount_->discount(t) / discountCurves_[0]->discount(t);
+    return pathValueUndDirty *
+           (ccyDiscount_.empty() ? model_->irlgm1f(0)->termStructure() : ccyDiscount_)->discount(t) /
+           (discountCurves_[0].empty() ? model_->irlgm1f(0)->termStructure() : discountCurves_[0])->discount(t);
 }
 
 } // namespace QuantExt
