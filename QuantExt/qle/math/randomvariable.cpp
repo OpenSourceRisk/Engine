@@ -1625,7 +1625,6 @@ std::size_t hash_value(const Filter& r) {
     if (!r.initialised()) {
         boost::hash_combine(seed, 42);
     } else {
-        std::size_t seed = r.size();
         boost::hash_combine(seed, r[0]);
         if (!r.deterministic())
             boost::hash_range(seed, r.data(), r.data() + r.size());
