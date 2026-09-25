@@ -3,21 +3,22 @@
 
 FX KIKO Barrier Options are priced by replication, this replication strategy is briefly described in \cite{Clark_2011} and \cite{Wystup_2006}
 The strategy makes use of FX Barrier Options and FX Double Barrier Options.
-There are three replications cases:
+The replication case is selected from the barrier configuration, i.e. the types of the knock-in and knock-out barrier:
 \begin{enumerate}
-\item \textbf{The Knock-In barrier has been triggered before the evaluation date}: A knock-Out option with the knock-out barrier level is priced.
-\item \textbf{The knock-In barrier is untriggered, the FX spot is between the two barriers}: This is replicated as follow
-$$
-\NPV(barrier_{knockOut}, barrier_{knockIn}) = NPV_{KO}(barrier_{knockOut}) - NPV_{DKO}(barrier_{knockOut}, barrier_{knockIn})
-$$
+\item \textbf{One of the barriers has already been triggered before the evaluation date}: A single knock-out option at the knock-out barrier level is priced. If the knock-out barrier was triggered the option is worthless; if the knock-in barrier was triggered only the knock-out feature remains.
 
-where $NPV_{KO}$ is the NPV for a knock-out single barrier option, and $NPV_{DKO}$ is the NPV for a double barrier knock-out option.
-
-\item \textbf{The knock-In barrier is untriggered, the FX spot is above or below the two barriers}: This is replicated as follows:
+\item \textbf{Both barriers are on the same side (both up or both down) and untriggered}: This is replicated as
 $$
 \NPV(barrier_{knockOut}, barrier_{knockIn}) = NPV_{KO}(barrier_{knockOut}) - NPV_{KO}(barrier_{knockIn})
 $$
 
+where $NPV_{KO}$ is the NPV of a single barrier knock-out option. Both terms are knock-out options of the same barrier type.
 
+\item \textbf{The barriers are on opposite sides (one up, one down) and untriggered}: This is replicated as
+$$
+\NPV(barrier_{knockOut}, barrier_{knockIn}) = NPV_{KO}(barrier_{knockOut}) - NPV_{DKO}(barrier_{knockOut}, barrier_{knockIn})
+$$
+
+where $NPV_{DKO}$ is the NPV of a double barrier knock-out option with lower and upper level given by the two barrier levels.
 
 \end{enumerate}

@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 

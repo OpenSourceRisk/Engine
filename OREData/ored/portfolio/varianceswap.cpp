@@ -21,8 +21,13 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <ored/portfolio/varianceswap.hpp>
 #include <ored/portfolio/builders/varianceswap.hpp>
@@ -95,13 +100,29 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
         cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
 
-    // Pricing Engine
-    QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeType_);
-    QL_REQUIRE(builder, "No builder found for " << tradeType_);
-    QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
-
     bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
-    QL_REQUIRE(!isCapOrFloor, "Builder engine for capped/floored variance swaps are not supported yet");
+    // FIXME: missing prefix for isCapOrFloor gate
+    string tradeTypeBuilder = !isCapOrFloor ? tradeType_
+                                            : (nakedOption_ ? "VarianceCapFloor" : "CappedFlooredVarianceSwap");
+    // Pricing Engine
+    QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeTypeBuilder);
+    QL_REQUIRE(builder, "No builder found for " << tradeTypeBuilder);
+
+    if (auto db = QuantLib::ext::dynamic_pointer_cast<DelegatingEngineBuilder>(builder)) {
+        delegatingBuilderTrade_ = db->build(this, engineFactory);
+        instrument_ = delegatingBuilderTrade_->instrument();
+        maturity_ = delegatingBuilderTrade_->maturity();
+        npvCurrency_ = delegatingBuilderTrade_->npvCurrency();
+        notionalCurrency_ = currency_;
+        maturityType_ = "End Date";
+        additionalData_ = delegatingBuilderTrade_->additionalData();
+        requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
+        setSensitivityTemplate(delegatingBuilderTrade_->sensitivityTemplate());
+        addProductModelEngine(delegatingBuilderTrade_->productModelEngine());
+        return;
+    }
+
+    QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
 
     varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
     setSensitivityTemplate(*varSwapBuilder);

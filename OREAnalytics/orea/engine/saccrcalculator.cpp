@@ -30,7 +30,7 @@
 #include <ored/portfolio/trs.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/cashflows/commodityindexedaveragecashflow.hpp>

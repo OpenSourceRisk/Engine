@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/correlationcurveconfig.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/model/blackscholesmodelbuilder.hpp>
@@ -496,7 +500,7 @@ void ScriptedTradeEngineBuilder::deriveProductClass(const std::vector<ScriptedTr
         for (auto const& i : fxIndices) {
             std::string f = i.fx()->sourceCurrency().code();
             std::string d = i.fx()->targetCurrency().code();
-            if (isPseudoCurrency(f) || isPseudoCurrency(d)) {
+            if (CurrencyParser::instance().isPseudoCurrency(f) || CurrencyParser::instance().isPseudoCurrency(d)) {
                 simmProductClass_ = "Commodity";
                 scheduleProductClass_ = "Commodity";
                 // in terms of the asset class replacement we stick with FX for precious metals
@@ -623,7 +627,7 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         hestonQuantoTimeStepsPerYear_ = parseInteger(engineParameter(
             "HestonQuantoTimeStepsPerYear", getModelEngineQualifiers(), false, to_string(timeStepsPerYear_)));
         hestonQuantoProcessDiscretization_ = parseHestonProcessDiscretization(
-            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), "false", tmp));
+            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), false, tmp));
     }
 
     if (engineParam_ == "MC") {

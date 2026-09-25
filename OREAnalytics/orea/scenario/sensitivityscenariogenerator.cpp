@@ -16,7 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
+#include <qle/indexes/commodityindex.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
 #include <qle/termstructures/intradaypowerpricetermstructure.hpp>

@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/configuration/genericyieldvolcurveconfig.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/daycounter.hpp>

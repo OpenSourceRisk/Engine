@@ -33,6 +33,7 @@
 #include <orea/app/analytics/calibrationanalytic.hpp>
 #include <orea/app/analytics/correlationanalytic.hpp>
 #include <orea/app/analytics/crifanalytic.hpp>
+#include <orea/app/analytics/frtbanalytic.hpp>
 #include <orea/app/analytics/imscheduleanalytic.hpp>
 #include <orea/app/analytics/parconversionanalytic.hpp>
 #include <orea/app/analytics/parscenarioanalytic.hpp>
@@ -156,6 +157,10 @@
 #include <orea/engine/xvaenginecg.hpp>
 #include <orea/engine/zerotoparcube.hpp>
 #include <orea/engine/zerotoparshift.hpp>
+#include <orea/frtb/frtbcalculator.hpp>
+#include <orea/frtb/frtbdrc.hpp>
+#include <orea/frtb/frtbparameters.hpp>
+#include <orea/frtb/frtbriskweights.hpp>
 #include <orea/scenario/aggregationscenariodata.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>

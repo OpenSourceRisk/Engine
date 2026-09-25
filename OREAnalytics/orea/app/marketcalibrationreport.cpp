@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/marketcalibrationreport.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -473,7 +474,7 @@ void MarketCalibrationReport::addCommodityCurveImpl(
     const std::string& id, const std::string& label, const std::string& type) {
 
     addRowReport(type, id, "calendar", "", "", "", info->calendar);
-    addRowReport(type, id, "currenct", "", "", "", info->currency);
+    addRowReport(type, id, "currency", "", "", "", info->currency);
     addRowReport(type, id, "interpolationMethod", "", "", "", info->interpolationMethod);
 
     for (Size i = 0; i < info->pillarDates.size(); ++i) {
@@ -743,8 +744,8 @@ void MarketCalibrationReport::addDefaultCurve(const QuantLib::Date& refdate,
 
     for (Size i = 0; i < info->pillarDates.size(); ++i) {
         std::string tStr = to_string(info->pillarDates.at(i));
-        addRowReport(defaultStr, id, "defaultProbabilty", tStr, "", "", info->defaultProb.at(i));
-        addRowReport(defaultStr, id, "survivalProbabilty", tStr, "", "", info->survivalProb.at(i));
+        addRowReport(defaultStr, id, "defaultProbability", tStr, "", "", info->defaultProb.at(i));
+        addRowReport(defaultStr, id, "survivalProbability", tStr, "", "", info->survivalProb.at(i));
         addRowReport(defaultStr, id, "hazardRates", tStr, "", "", info->hazardRates.at(i));
         addRowReport(defaultStr, id, "defaultDensities", tStr, "", "", info->defaultDensities.at(i));
     }

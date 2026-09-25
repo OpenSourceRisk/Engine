@@ -23,7 +23,9 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -279,7 +281,7 @@ ext::shared_ptr<FXConvention> convertToFxConvention(const ext::shared_ptr<Commod
 }
 
 void addToRules(vector<FXConvention::SettlementRule>& rules, const string& ccy) {
-    if (isPseudoCurrency(ccy) || ccy == "USD") {
+    if (CurrencyParser::instance().isPseudoCurrency(ccy) || ccy == "USD") {
         // USD is the default calendar for pseudo currencies.
         rules.emplace_back(ccy, 2, "USD", false);
     } else {
@@ -335,7 +337,7 @@ ext::shared_ptr<FXConvention> getFxConvention(const string& indexOrPair) {
 
     // If either source or target is a pseudo currency, check for CommodityForwardConvention and return an 
     // FXConvention corresponding to the commodity forward convention details.
-    if (isPseudoCurrency(sourceCcy) || isPseudoCurrency(targetCcy)) {
+    if (CurrencyParser::instance().isPseudoCurrency(sourceCcy) || CurrencyParser::instance().isPseudoCurrency(targetCcy)) {
         // Check convention name
         if (auto res = conventions->get(convName, ConvType::CommodityForward); res.first) {
             auto commFwdConv = ext::dynamic_pointer_cast<CommodityForwardConvention>(res.second);

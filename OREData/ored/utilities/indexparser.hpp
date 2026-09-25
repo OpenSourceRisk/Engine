@@ -24,9 +24,12 @@
 #pragma once
 
 #include <ql/handle.hpp>
+#include <ql/termstructures/inflationtermstructure.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 #include <qle/termstructures/intradaypowerloadtermstructure.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <qle/termstructures/pricetermstructure.hpp>
 
 #include <string>
 #include <utility>

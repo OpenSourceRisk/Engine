@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/cube_io_utils.hpp>
 #include <orea/cube/inmemorycube.hpp>

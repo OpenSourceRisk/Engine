@@ -23,8 +23,8 @@
 
 #pragma once
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfig.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/currency.hpp>
 #include <ql/types.hpp>
 

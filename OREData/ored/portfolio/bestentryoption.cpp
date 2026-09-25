@@ -17,7 +17,8 @@
  */
 
 #include <ored/portfolio/builders/scriptedtrade.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/bestentryoption.hpp>
 #include <ored/portfolio/underlying.hpp>

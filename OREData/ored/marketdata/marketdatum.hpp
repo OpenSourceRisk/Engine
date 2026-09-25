@@ -25,7 +25,6 @@
 
 #include <ored/marketdata/expiry.hpp>
 #include <ored/marketdata/strike.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/strike.hpp>
 #include <qle/utilities/serializationdate.hpp>
@@ -33,9 +32,12 @@
 #include <qle/utilities/intradaypower.hpp>
 
 #include <ql/currency.hpp>
+#include <ql/default.hpp>
+#include <ql/option.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/daycounter.hpp>
+#include <ql/utilities/null.hpp>
 #include <ql/types.hpp>
 #include <string>
 
@@ -56,6 +58,7 @@ using QuantLib::Handle;
 using QuantLib::Month;
 using QuantLib::Months;
 using QuantLib::Natural;
+using QuantLib::Null;
 using QuantLib::Period;
 using QuantLib::Quote;
 using QuantLib::Real;
