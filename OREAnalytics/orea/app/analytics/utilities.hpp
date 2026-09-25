@@ -16,9 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/csvfilereader.hpp>
 #include <orea/scenario/scenarioreader.hpp>
+#include <ql/timeseries.hpp>
 
 namespace ore {
 namespace analytics {

@@ -61,12 +61,12 @@ public:
 
     FxTriFixture() {
         // Initialise FX data
-	std::map<std::string, Handle<Quote>> quotes;
+        std::map<std::string, Handle<Quote>> quotes;
         for (const auto& p : fxtData()) {
             Handle<Quote> q(QuantLib::ext::make_shared<SimpleQuote>(p.second));
             quotes[p.first] = q;
         }
-	fx = FXTriangulation(quotes);
+        fx = FXTriangulation(quotes);
     }
 
     ~FxTriFixture() {}

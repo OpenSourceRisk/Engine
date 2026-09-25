@@ -16,10 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.	
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/correlationanalytic.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/inputparameters.hpp>
-#include <orea/app/reportwriter.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/filteredscenarioreader.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
@@ -152,13 +153,12 @@ void CorrelationAnalyticImpl::setCorrelationReport(const QuantLib::ext::shared_p
     auto defaultReturnConfig = QuantLib::ext::make_shared<ReturnConfiguration>();
 
     std::string configuration = inputs_->marketConfig("simulation");
-    
+
     auto simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
-        analytic()->market(), analytic()->configurations().simMarketParams,
-        QuantLib::ext::make_shared<FixingManager>(inputs_->asof()), configuration, *inputs_->curveConfigs().get(),
-        *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), false, true,
-        corrVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, nullptr);
-    
+        analytic()->market(), analytic()->configurations().simMarketParams, configuration,
+        *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(),
+        false, true, corrVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, nullptr);
+
     QL_REQUIRE(corrVars->scenarioReader_, "ScenarioReader Required.");
     
     auto scenarios = buildHistoricalScenarioGenerator(

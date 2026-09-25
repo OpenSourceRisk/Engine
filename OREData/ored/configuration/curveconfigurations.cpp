@@ -16,11 +16,33 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/conventions.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
+#include <ored/configuration/bondfuturevolcurveconfig.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
+#include <ored/configuration/commoditycurveconfig.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/correlationcurveconfig.hpp>
+#include <ored/configuration/curveconfig.hpp>
+#include <ored/configuration/defaultcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
+#include <ored/configuration/fxspotconfig.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
+#include <ored/configuration/iborfallbackconfig.hpp>
 #include <ored/configuration/inflationcurveconfig.hpp>
+#include <ored/configuration/intradaypowercurveconfig.hpp>
 #include <ored/configuration/inflationcapfloorvolcurveconfig.hpp>
+#include <ored/configuration/securityconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
+#include <ored/configuration/yieldcurveconfig.hpp>
+#include <ored/configuration/yieldvolcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -142,6 +164,10 @@ void CurveConfigurations::parseNode(const CurveSpec::CurveType& type, const stri
                 config = QuantLib::ext::make_shared<BondFutureVolatilityConfig>();
                 break;
             }
+            case CurveSpec::CurveType::IntradayPowerCurve: {
+                config = QuantLib::ext::make_shared<IntradayPowerCurveConfig>();
+                break;
+            }
             }
             try {
                 config->fromXMLString(itc->second);
@@ -199,7 +225,12 @@ void CurveConfigurations::parseAll() {
     for (const auto& u : unparsed_) {
         for (auto it = u.second.cbegin(), nit = it; it != u.second.cend(); it = nit) {
             nit++;
-            parseNode(u.first, it->first);
+            try {
+                parseNode(u.first, it->first);
+            } catch (...) {
+                /* do not fail here, because a curve config might never be requested, and if it is,
+                   we will fail in get(). parseNode() will emit a structured error regardless */
+            }
         }
     }
 }
@@ -466,7 +497,7 @@ std::map<std::pair<MarketObject, std::string>, std::set<string>> CurveConfigurat
     const CurveSpec::CurveType& type, const std::string& curveId) const {
     std::map<std::pair<MarketObject, std::string>, std::set<string>> ids;
     if (type == CurveSpec::CurveType::FX) {
-        auto ccyPairs = parseCurrencyPair(curveId, "");
+        auto ccyPairs = CurrencyParser::instance().parseCurrencyPair(curveId, "");
         ids[std::make_pair(MarketObject::DiscountCurve, Market::defaultConfiguration)].insert(ccyPairs.first.code());
         ids[std::make_pair(MarketObject::DiscountCurve, Market::defaultConfiguration)].insert(ccyPairs.second.code());
     } else if (type == CurveSpec::CurveType::SwapIndex) {
@@ -664,6 +695,16 @@ CurveConfigurations::bondFutureVolatilityConfig(const string& curveID) const {
     return ext::dynamic_pointer_cast<BondFutureVolatilityConfig>(cc);
 }
 
+bool CurveConfigurations::hasIntradayPowerCurveConfig(const string& curveID) const {
+    return has(CurveSpec::CurveType::IntradayPowerCurve, curveID);
+}
+
+ext::shared_ptr<IntradayPowerCurveConfig>
+CurveConfigurations::intradayPowerCurveConfig(const string& curveID) const {
+    auto cc = get(CurveSpec::CurveType::IntradayPowerCurve, curveID);
+    return ext::dynamic_pointer_cast<IntradayPowerCurveConfig>(cc);
+}
+
 #include <iostream>
 void CurveConfigurations::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "CurveConfiguration");
@@ -727,6 +768,7 @@ void CurveConfigurations::fromXML(XMLNode* node) {
     getNode(node, "CommodityVolatilities", "CommodityVolatility");
     getNode(node, "Correlations", "Correlation");
     getNode(node, "BondFutureVolatilities", "BondFutureVolatility");
+    getNode(node, "IntradayPowerCurves", "IntradayPowerCurve");
 }
 
 XMLNode* CurveConfigurations::toXML(XMLDocument& doc) const {
@@ -750,6 +792,7 @@ XMLNode* CurveConfigurations::toXML(XMLDocument& doc) const {
     addNodes(doc, parent, "CommodityVolatilities");
     addNodes(doc, parent, "Correlations");
     addNodes(doc, parent, "BondFutureVolatilities");
+    addNodes(doc, parent, "IntradayPowerCurves");
     addReportConfigurationNode(doc, parent);
 
     return parent;

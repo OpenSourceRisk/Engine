@@ -16,7 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
+#include <ored/configuration/commoditycurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/engine/decomposedsensitivitystream.hpp>
 #include <orea/engine/creditindexdecomposition.hpp>

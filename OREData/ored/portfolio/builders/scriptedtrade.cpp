@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/correlationcurveconfig.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/model/blackscholesmodelbuilder.hpp>
@@ -52,6 +56,7 @@
 #include <qle/termstructures/flatcorrelation.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 #include <qle/utilities/inflation.hpp>
+#include <qle/python_integration/pythonfunctions.hpp>
 
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
@@ -154,17 +159,22 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
 
     populateModelParameters();
 
-    // 4 set up context
+    // 4a set up context
 
     auto context = makeContext(modelSize_, gridCoarsening_, script.schedulesEligibleForCoarsening(), referenceData,
-                               events, numbers, indices, currencies, daycounters);
+                               events, numbers, script.optionalVariables(), indices, currencies, daycounters);
     addAmcGridToContext(context);
     addNewSchedulesToContext(context, script.newSchedules());
 
     DLOG("Built initial context:");
     DLOGGERSTREAM(*context);
 
-    // 4b set up calibration strike information
+    // 4b send context to python pricer if this feature is enabled
+
+    if (usePythonIntegrationPricing_)
+        PythonFunctions::instance().setScriptedTradeData(id, context2dict(*context));
+
+    // 4c set up calibration strike information
 
     if (!buildingAmc_ && !buildingAmcCg_)
         setupCalibrationStrikes(script, context);
@@ -365,39 +375,27 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngine>(
             script.npv(), script.results(), model_, ast_, context, script.code(), interactive_, amcCam_ != nullptr,
             std::set<std::string>(script.stickyCloseOutStates().begin(), script.stickyCloseOutStates().end()),
-            generateAdditionalResults(), generateAdditionalResultsPathLevel_, includePastCashflows_, staticNpvMem_);
+            generateAdditionalResults(), generateAdditionalResultsPathLevel_, includePastCashflows_, staticNpvMem_,
+            usePythonIntegrationPricing_, id);
     } else if (modelCG_) {
-        auto rt = globalParameters_.find("RunType");
-        std::string runType = rt != globalParameters_.end() ? rt->second : "<<no run type set>>";
-        bool useCachedSensis = useAd_ && (runType == "SensitivityDelta");
-        bool useExternalDev = useExternalComputeDevice_ && !generateAdditionalResults() && !useCachedSensis;
-        if (useAd_ && !useCachedSensis) {
-            WLOG("Will not apply AD although useAD is configured, because runType ("
-                 << runType << ") does not match SensitivitiyDelta");
-        }
-        if (useExternalComputeDevice_ && !useExternalDev) {
-            WLOG("Will not use exxternal compute deivce although useExternalComputeDevice is configured, because we "
-                 "are either applying AD ("
-                 << std::boolalpha << useCachedSensis << ") or we are generating add results ("
-                 << generateAdditionalResults() << "), both of which do not support external devices at the moment.");
-        }
         engine = QuantLib::ext::make_shared<ScriptedInstrumentPricingEngineCG>(
             script.npv(), script.results(), modelCG_, std::set<std::string>(modelCcys_.begin(), modelCcys_.end()),
             baseCcy_, script.amcCgComponents(), script.amcCgTargetValue(), script.amcCgTargetDerivative(), ast_,
             context, params_, indicatorSmoothingForValues_, indicatorSmoothingForDerivatives_,
             sqrtSmoothingForDerivatives_, script.code(), interactive_, buildingAmcCg_, generateAdditionalResults(),
-            generateAdditionalResultsPathLevel_, includePastCashflows_, useCachedSensis, useExternalDev,
+            generateAdditionalResultsPathLevel_, includePastCashflows_, useAd_, useExternalComputeDevice_,
             useDoublePrecisionForExternalCalculation_);
-        if (useExternalDev) {
+        if (useExternalComputeDevice_) {
             ComputeEnvironment::instance().selectContext(externalComputeDevice_);
         }
     }
 
-    LOG("engine built for model " << modelParam_ << " / " << engineParam_ << ", modelSize = " << modelSize_
-                                  << ", interactive = " << interactive_ << ", amcEnabled = " << buildingAmc_
-                                  << ", amccgEnabled = " << buildingAmcCg_
-                                  << ", generateAdditionalResults = " << generateAdditionalResults()
-                                  << ", generateAdditionalResultsPathLevel = " << generateAdditionalResultsPathLevel_);
+    LOG("engine built for runType " << runType_ << ", model " << modelParam_ << " / " << engineParam_
+                                    << ", modelSize = " << modelSize_ << ", interactive = " << interactive_
+                                    << ", amcEnabled = " << buildingAmc_ << ", amccgEnabled = " << buildingAmcCg_
+                                    << ", generateAdditionalResults = " << generateAdditionalResults()
+                                    << ", generateAdditionalResultsPathLevel = "
+                                    << generateAdditionalResultsPathLevel_);
     return engine;
 }
 
@@ -502,7 +500,7 @@ void ScriptedTradeEngineBuilder::deriveProductClass(const std::vector<ScriptedTr
         for (auto const& i : fxIndices) {
             std::string f = i.fx()->sourceCurrency().code();
             std::string d = i.fx()->targetCurrency().code();
-            if (isPseudoCurrency(f) || isPseudoCurrency(d)) {
+            if (CurrencyParser::instance().isPseudoCurrency(f) || CurrencyParser::instance().isPseudoCurrency(d)) {
                 simmProductClass_ = "Commodity";
                 scheduleProductClass_ = "Commodity";
                 // in terms of the asset class replacement we stick with FX for precious metals
@@ -572,6 +570,8 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         parseBool(engineParameter("AdditionalResultsPathLevel", getModelEngineQualifiers(), false, "false"));
     enableCgOptimization_ =
         parseBool(engineParameter("EnableCgOptimization", getModelEngineQualifiers(), false, "false"));
+    usePythonIntegrationPricing_ =
+        parseBool(engineParameter("UsePythonIntegrationPricing", getModelEngineQualifiers(), false, "false"));
 
     // usage of ad or an external device implies usage of cg
     if (useAd_ || useExternalComputeDevice_)
@@ -627,7 +627,7 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         hestonQuantoTimeStepsPerYear_ = parseInteger(engineParameter(
             "HestonQuantoTimeStepsPerYear", getModelEngineQualifiers(), false, to_string(timeStepsPerYear_)));
         hestonQuantoProcessDiscretization_ = parseHestonProcessDiscretization(
-            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), "false", tmp));
+            engineParameter("Heston.QuantoProcessDiscretization", getModelEngineQualifiers(), false, tmp));
     }
 
     if (engineParam_ == "MC") {
@@ -685,6 +685,30 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
 
     allowModelFallbacks_ =
         globalParameters_.count("AllowModelFallbacks") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
+
+    // run-type dependent parameters / parameter overwrites
+
+    auto rt = globalParameters_.find("RunType");
+    runType_ = rt != globalParameters_.end() ? rt->second : "<<no run type set>>";
+
+    if (useAd_ && runType_ != "SensitivityDelta") {
+        useAd_ = false;
+        LOG("overwrite useAd with false, because run type is not SensitivityDelta");
+    }
+
+    if (useExternalComputeDevice_ && (useAd_ || generateAdditionalResults())) {
+        useExternalComputeDevice_ = false;
+        LOG("overwrite useExternalComputeDevice with false, because we use ad ("
+            << std::boolalpha << useAd_ << ") or generate additional results (" << generateAdditionalResults()
+            << "), both of which is not supported at the moment on external devices.");
+    }
+
+    allowChangingFallbacks_ = runType_ != "SensitivityDelta" && runType_ != "SensitivityDeltaGamma";
+
+    if (params_.staticMesher && (runType_ != "SensitivityDelta" && runType_ != "SensitivityDeltaGamma")) {
+        params_.staticMesher = false;
+        LOG("overwrite staticMesher with false, because run type is not Sensitivity*");
+    }
 
     // sensitivity template
 
@@ -1367,8 +1391,8 @@ void ScriptedTradeEngineBuilder::buildBlackScholes(
     auto filteredStrikes = filterBlackScholesCalibrationStrikes(calibrationStrikes_, modelIndices_, processes_, T);
     // ignore timeStepsPerYear if we have no correlations, i.e. we can take large timesteps without changing anything
     Size effectiveTimeStepsPerYear = correlations_.empty() ? 0 : timeStepsPerYear_;
-    std::set<Real> curveTimes;
-    std::vector<std::set<std::pair<Real, Real>>> volTimesStrikes;
+    std::function<std::set<Real>()> curveTimes;
+    std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes;
     if (useCg_) {
         modelCG_ = QuantLib::ext::make_shared<BlackScholesCG>(
             ModelCG::Type::MC, modelSize_, modelCcys_, modelCurves_, modelFxSpots_, modelIrIndices_, modelInfIndices_,
@@ -1627,9 +1651,9 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
         config->calibrateH() = false;
         config->hParamType() = ParamType::Constant;
         config->hTimes() = std::vector<Real>();
-        config->shiftHorizon() =
-            modelCurves_.front()->timeFromReference(lastRelevantDate_) * 0.5; // TODO hardcode 0.5 here?
-        config->scaling() = 1.0;
+        config->setShiftHorizon(modelCurves_.front()->timeFromReference(lastRelevantDate_) *
+                                0.5); // TODO hardcode 0.5 here?
+        config->setScaling(1.0);
         std::string ccy = modelCcys_[i];
         // if we don't require fullDynamicIr and there is no model index in the currency, we set up a zero
         // vol IR component for this ccy; we also do this if zero vol is specified in the model params
@@ -1880,10 +1904,6 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
         comConfigs.push_back(config);
     }
 
-    auto rt = globalParameters_.find("RunType");
-    bool allowChangingFallbacks =
-        rt != globalParameters_.end() && rt->second != "SensitivityDelta" && rt->second != "SensitivityDeltaGamma";
-
     std::string configurationInCcy = configuration(MarketContext::irCalibration);
     std::string configurationXois = configuration(MarketContext::pricing);
     auto discretization = useCg_ ? CrossAssetModel::Discretization::Euler : CrossAssetModel::Discretization::Exact;
@@ -1894,7 +1914,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
             bootstrapTolerance_, "LGM", discretization, params_.salvagingAlgorithm),
         configurationInCcy, configurationXois, configurationXois, configurationInCcy, configurationInCcy,
         configurationXois, !calibrate_ || zeroVolatility_, continueOnCalibrationError_, referenceCalibrationGrid_, id,
-        allowChangingFallbacks, allowModelFallbacks_);
+        allowChangingFallbacks_, allowModelFallbacks_);
 
     // effective time steps per year: 1 for exact evolution, otherwise the pricing engine parameter
     if (useCg_) {
@@ -1962,9 +1982,9 @@ void ScriptedTradeEngineBuilder::buildFdGaussianCam(
     config->calibrateH() = false;
     config->hParamType() = ParamType::Constant;
     config->hTimes() = std::vector<Real>();
-    config->shiftHorizon() =
-        modelCurves_.front()->timeFromReference(lastRelevantDate_) * 0.5; // TODO hardcode 0.5 here?
-    config->scaling() = 1.0;
+    config->setShiftHorizon(modelCurves_.front()->timeFromReference(lastRelevantDate_) *
+                            0.5); // TODO hardcode 0.5 here?
+    config->setScaling(1.0);
     std::string ccy = modelCcys_.front();
     if (zeroVolatility_) {
         DLOG("set up zero vol IrLgmData for currency '" << modelCcys_.front() << "'");

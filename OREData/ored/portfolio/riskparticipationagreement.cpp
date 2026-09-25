@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
 #include <ored/portfolio/riskparticipationagreement.hpp>
 #include <ored/scripting/engines/riskparticipationagreementbaseengine.hpp>
@@ -30,6 +33,7 @@
 
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/floatingratecoupon.hpp>
+#include <ql/instruments/bond.hpp>
 
 namespace ore {
 namespace data {

@@ -21,8 +21,11 @@
 #include <ored/portfolio/convertiblebondreferencedata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/instruments/convertiblebond2.hpp>

@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingengine.hpp>
@@ -27,6 +30,7 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/model/assetmodelbuilderbase.hpp>
+#include <ored/portfolio/premiumdata.hpp>
 
 #include <boost/algorithm/string/replace.hpp>
 
@@ -74,7 +78,7 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Date latestPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, 1.0, premiumData,
-                                         premiumMultiplier, parseCurrencyWithMinors(npvCurrency_), discountCurve, 
+                                         premiumMultiplier, CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_), discountCurve,
                                          engineFactory, builder->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, latestPremiumDate);
     if (maturity_ == latestPremiumDate)
@@ -331,6 +335,7 @@ void ScriptedTrade::fromXML(XMLNode* node) {
         // the name of the node will be the name of the script variable
         std::string varName = XMLUtils::getNodeName(child);
         std::string type = XMLUtils::getAttribute(child, "type");
+
         QL_REQUIRE(!type.empty(), "no type given for node '" << varName << "'");
 
         std::string scalarValue = XMLUtils::getNodeValue(child);
@@ -446,6 +451,10 @@ void ScriptedTradeEventData::fromXML(XMLNode* node) {
         shift_ = XMLUtils::getChildValue(v, "Shift", true);
         calendar_ = XMLUtils::getChildValue(v, "Calendar", true);
         convention_ = XMLUtils::getChildValue(v, "Convention", true);
+        if (auto tmp = XMLUtils::getChildNode(v, "ShiftUnit"))
+            shiftUnit_ = parseDateDeltaUnit(XMLUtils::getNodeValue(tmp));
+        if (auto tmp = XMLUtils::getChildNode(v, "ShiftAnchor"))
+            shiftAnchor_ = parseDateDeltaAnchor(XMLUtils::getNodeValue(tmp));
     } else {
         QL_FAIL("Expected Value or ScheduleData node");
     }
@@ -464,6 +473,10 @@ XMLNode* ScriptedTradeEventData::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, d, "Shift", shift_);
         XMLUtils::addChild(doc, d, "Calendar", calendar_);
         XMLUtils::addChild(doc, d, "Convention", convention_);
+        if (shiftUnit_)
+            XMLUtils::addChild(doc, d, "ShiftUnit", to_string(*shiftUnit_));
+        if (shiftAnchor_)
+            XMLUtils::addChild(doc, d, "ShiftAnchor", to_string(*shiftAnchor_));
         XMLUtils::appendNode(n, d);
     } else {
         QL_FAIL("ScriptedTradeEventData::toXML(): unexpected ScriptedTradeEventData::Type");
@@ -541,8 +554,16 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Script");
     code_ = XMLUtils::getChildValue(node, "Code", true);
     formatCode();
-    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    std::vector<std::vector<std::string>> attrs(2);
+    std::vector<std::reference_wrapper<std::vector<std::string>>> attrsRefs(attrs.begin(), attrs.end());
     std::vector<std::string> attributes;
+    std::vector<std::string> variables =
+        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", {"name", "type"}, attrsRefs);
+    for (Size i = 0; i < variables.size(); ++i) {
+        optionalVariables_.push_back(ScriptedTradeScriptData::OptionalVariableData{attrs[0][i], variables[i], attrs[1][i]});
+    }
+    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    attributes.clear();
     std::vector<std::string> values =
         XMLUtils::getChildrenValuesWithAttributes(node, "Results", "Result", "rename", attributes);
     for (Size i = 0; i < values.size(); ++i) {
@@ -598,14 +619,25 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
+    std::vector<std::string> values, names, types;
+    for (auto const& v : optionalVariables_) {
+        values.push_back(v.value);
+        names.push_back(v.name);
+        types.push_back(v.type);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", values, {"name", "type"}, {names, types});
+
     XMLUtils::addChildAsCdata(doc, n, "Code", code_);
     XMLUtils::addChild(doc, n, "NPV", npv_);
-    std::vector<std::string> values, attributes;
+    std::vector<std::string> attributes;
+    values.clear();
     for (auto const& r : results_) {
         attributes.push_back(r.first);
         values.push_back(r.second);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
+    
+    
     XMLUtils::addChildren(doc, n, "ScheduleCoarsening", "EligibleSchedule", schedulesEligibleForCoarsening_);
     XMLNode* newSchedules = doc.allocNode("NewSchedules");
     XMLUtils::appendNode(n, newSchedules);

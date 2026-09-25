@@ -16,9 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <algorithm>
 #include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/correlationcurve.hpp>
+#include <ored/configuration/correlationcurveconfig.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/wildcard.hpp>

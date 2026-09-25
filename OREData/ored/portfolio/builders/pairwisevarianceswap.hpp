@@ -23,17 +23,15 @@
 
 #pragma once
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/pricingengines/pairwisevarianceswapengine.hpp>
 
 #include <string>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/processes/blackscholesprocess.hpp>
 #include <ql/version.hpp>

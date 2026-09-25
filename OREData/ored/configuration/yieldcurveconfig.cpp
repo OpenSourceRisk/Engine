@@ -24,7 +24,9 @@
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -146,13 +148,17 @@ void SegmentIDGetter::visit(DiscountRatioYieldCurveSegment& s) {
 }
 
 void SegmentIDGetter::visit(FittedBondYieldCurveSegment& s) {
-    for (auto const& c : s.iborIndexCurves())
+    for (auto const& c : s.indexCurves())
         requiredCurveIds_[CurveSpec::CurveType::Yield].insert(c.second);
+    for (auto const& c : s.inflationIndexCurves())
+        requiredCurveIds_[CurveSpec::CurveType::Inflation].insert(c.second);
 }
 
 void SegmentIDGetter::visit(BondYieldShiftedYieldCurveSegment& s) {
-    for (auto const& c : s.iborIndexCurves())
+    for (auto const& c : s.indexCurves())
         requiredCurveIds_[CurveSpec::CurveType::Yield].insert(c.second);
+    for (auto const& c : s.inflationIndexCurves())
+        requiredCurveIds_[CurveSpec::CurveType::Inflation].insert(c.second);
     requiredCurveIds_[CurveSpec::CurveType::Yield].insert(s.referenceCurveID());
 }
 
@@ -585,10 +591,13 @@ CrossCcyYieldCurveSegment::CrossCcyYieldCurveSegment(const string& type, const s
                                                      const vector<string>& quotes, const string& spotRateID,
                                                      const string& foreignDiscountCurveID,
                                                      const string& domesticProjectionCurveID,
-                                                     const string& foreignProjectionCurveID)
+                                                     const string& foreignProjectionCurveID,
+                                                     ext::optional<bool> preferTnOverSn,
+                                                     ext::optional<bool> preferOnOverSn)
     : YieldCurveSegment(type, conventionsID, quotes), spotRateID_(spotRateID),
       foreignDiscountCurveID_(foreignDiscountCurveID), domesticProjectionCurveID_(domesticProjectionCurveID),
-      foreignProjectionCurveID_(foreignProjectionCurveID) {}
+      foreignProjectionCurveID_(foreignProjectionCurveID), preferTnOverSn_(std::move(preferTnOverSn)),
+      preferOnOverSn_(std::move(preferOnOverSn)) {}
 
 void CrossCcyYieldCurveSegment::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "CrossCurrency");
@@ -597,6 +606,10 @@ void CrossCcyYieldCurveSegment::fromXML(XMLNode* node) {
     spotRateID_ = XMLUtils::getChildValue(node, "SpotRate", true);
     domesticProjectionCurveID_ = XMLUtils::getChildValue(node, "ProjectionCurveDomestic", false);
     foreignProjectionCurveID_ = XMLUtils::getChildValue(node, "ProjectionCurveForeign", false);
+    if (auto n = XMLUtils::getChildNode(node, "PreferTNOverSN"))
+        preferTnOverSn_ = parseBool(XMLUtils::getNodeValue(n));
+    if (auto n = XMLUtils::getChildNode(node, "PreferONOverSN"))
+        preferOnOverSn_ = parseBool(XMLUtils::getNodeValue(n));
 }
 
 XMLNode* CrossCcyYieldCurveSegment::toXML(XMLDocument& doc) const {
@@ -608,6 +621,10 @@ XMLNode* CrossCcyYieldCurveSegment::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ProjectionCurveDomestic", domesticProjectionCurveID_);
     if (!foreignProjectionCurveID_.empty())
         XMLUtils::addChild(doc, node, "ProjectionCurveForeign", foreignProjectionCurveID_);
+    if (preferTnOverSn_)
+        XMLUtils::addChild(doc, node, "PreferTNOverSN", to_string(*preferTnOverSn_));
+    if (preferOnOverSn_)
+        XMLUtils::addChild(doc, node, "PreferONOverSN", to_string(*preferOnOverSn_));
     return node;
 }
 
@@ -699,19 +716,33 @@ void DiscountRatioYieldCurveSegment::accept(AcyclicVisitor& v) {
 }
 
 FittedBondYieldCurveSegment::FittedBondYieldCurveSegment(const string& typeID, const vector<string>& quotes,
-                                                         const map<string, string>& iborIndexCurves,
-                                                         const bool extrapolateFlat)
-    : YieldCurveSegment(typeID, "", quotes), iborIndexCurves_(iborIndexCurves), extrapolateFlat_(extrapolateFlat) {}
+                                                         const map<string, string>& indexCurves,
+                                                         const bool extrapolateFlat,
+                                                         const map<string, string>& inflationIndexCurves)
+    : YieldCurveSegment(typeID, "", quotes), indexCurves_(indexCurves),
+      inflationIndexCurves_(inflationIndexCurves), extrapolateFlat_(extrapolateFlat) {}
 
 void FittedBondYieldCurveSegment::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "FittedBond");
     YieldCurveSegment::fromXML(node);
 
-    vector<string> iborIndexNames;
-    vector<string> iborIndexCurves = XMLUtils::getChildrenValuesWithAttributes(
-        node, "IborIndexCurves", "IborIndexCurve", "iborIndex", iborIndexNames, false);
-    for (Size i = 0; i < iborIndexNames.size(); ++i) {
-        iborIndexCurves_[iborIndexNames[i]] = iborIndexCurves[i];
+    vector<string> indexNames;
+    vector<string> indexCurves = XMLUtils::getChildrenValuesWithAttributes(
+        node, "IndexCurves", "IndexCurve", "Index", indexNames, false);
+    // IborIndexCurves/IborIndexCurve/iborIndex are deprecated, kept for backwards compatibility
+    if (indexNames.empty()) {
+        indexCurves = XMLUtils::getChildrenValuesWithAttributes(
+            node, "IborIndexCurves", "IborIndexCurve", "iborIndex", indexNames, false);
+    }
+    for (Size i = 0; i < indexNames.size(); ++i) {
+        indexCurves_[indexNames[i]] = indexCurves[i];
+    }
+
+    vector<string> inflationIndexNames;
+    vector<string> inflationIndexCurves = XMLUtils::getChildrenValuesWithAttributes(
+        node, "InflationIndexCurves", "InflationIndexCurve", "inflationIndex", inflationIndexNames, false);
+    for (Size i = 0; i < inflationIndexNames.size(); ++i) {
+        inflationIndexCurves_[inflationIndexNames[i]] = inflationIndexCurves[i];
     }
 
     if (auto n = XMLUtils::getChildNode(node, "ExtrapolateFlat")) {
@@ -725,14 +756,23 @@ XMLNode* FittedBondYieldCurveSegment::toXML(XMLDocument& doc) const {
     XMLNode* node = YieldCurveSegment::toXML(doc);
     XMLUtils::setNodeName(doc, node, "FittedBond");
 
-    vector<string> iborIndexNames;
-    vector<string> iborIndexCurves;
-    for (auto const& c : iborIndexCurves_) {
-        iborIndexNames.push_back(c.first);
-        iborIndexCurves.push_back(c.second);
+    vector<string> indexNames;
+    vector<string> indexCurves;
+    for (auto const& c : indexCurves_) {
+        indexNames.push_back(c.first);
+        indexCurves.push_back(c.second);
     }
-    XMLUtils::addChildrenWithAttributes(doc, node, "IborIndexCurves", "IborIndexCurve", iborIndexCurves, "iborIndex",
-                                        iborIndexNames);
+    XMLUtils::addChildrenWithAttributes(doc, node, "IndexCurves", "IndexCurve", indexCurves, "Index",
+                                        indexNames);
+
+    vector<string> inflationIndexNames;
+    vector<string> inflationIndexCurves;
+    for (auto const& c : inflationIndexCurves_) {
+        inflationIndexNames.push_back(c.first);
+        inflationIndexCurves.push_back(c.second);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, node, "InflationIndexCurves", "InflationIndexCurve", inflationIndexCurves,
+                                        "inflationIndex", inflationIndexNames);
 
     XMLUtils::addChild(doc, node, "ExtrapolateFlat", extrapolateFlat_);
     return node;
@@ -852,9 +892,10 @@ void IborFallbackCurveSegment::accept(AcyclicVisitor& v) {
 }
 
 BondYieldShiftedYieldCurveSegment::BondYieldShiftedYieldCurveSegment(const string& typeID, const string& referenceCurveID, const vector<string>& quotes,
-                                                                     const map<string, string>& iborIndexCurves, const bool extrapolateFlat)
-    : YieldCurveSegment(typeID, "", quotes), referenceCurveID_(referenceCurveID), iborIndexCurves_(iborIndexCurves),
-      extrapolateFlat_(extrapolateFlat) {}
+                                                                     const map<string, string>& indexCurves, const bool extrapolateFlat,
+                                                                     const map<string, string>& inflationIndexCurves)
+    : YieldCurveSegment(typeID, "", quotes), referenceCurveID_(referenceCurveID), indexCurves_(indexCurves),
+      inflationIndexCurves_(inflationIndexCurves), extrapolateFlat_(extrapolateFlat) {}
 
 void BondYieldShiftedYieldCurveSegment::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "BondYieldShifted");
@@ -862,11 +903,23 @@ void BondYieldShiftedYieldCurveSegment::fromXML(XMLNode* node) {
 
     referenceCurveID_ = XMLUtils::getChildValue(node, "ReferenceCurve", true);
 
-    vector<string> iborIndexNames;
-    vector<string> iborIndexCurves = XMLUtils::getChildrenValuesWithAttributes(
-        node, "IborIndexCurves", "IborIndexCurve", "iborIndex", iborIndexNames, false);
-    for (Size i = 0; i < iborIndexNames.size(); ++i) {
-        iborIndexCurves_[iborIndexNames[i]] = iborIndexCurves[i];
+    vector<string> indexNames;
+    vector<string> indexCurves = XMLUtils::getChildrenValuesWithAttributes(
+        node, "IndexCurves", "IndexCurve", "Index", indexNames, false);
+    // IborIndexCurves/IborIndexCurve/iborIndex are deprecated, kept for backwards compatibility
+    if (indexNames.empty()) {
+        indexCurves = XMLUtils::getChildrenValuesWithAttributes(
+            node, "IborIndexCurves", "IborIndexCurve", "iborIndex", indexNames, false);
+    }
+    for (Size i = 0; i < indexNames.size(); ++i) {
+        indexCurves_[indexNames[i]] = indexCurves[i];
+    }
+
+    vector<string> inflationIndexNames;
+    vector<string> inflationIndexCurves = XMLUtils::getChildrenValuesWithAttributes(
+        node, "InflationIndexCurves", "InflationIndexCurve", "inflationIndex", inflationIndexNames, false);
+    for (Size i = 0; i < inflationIndexNames.size(); ++i) {
+        inflationIndexCurves_[inflationIndexNames[i]] = inflationIndexCurves[i];
     }
 
 	if (auto n = XMLUtils::getChildNode(node, "ExtrapolateFlat")) {
@@ -880,6 +933,25 @@ XMLNode* BondYieldShiftedYieldCurveSegment::toXML(XMLDocument& doc) const {
     XMLNode* node = YieldCurveSegment::toXML(doc);
     XMLUtils::setNodeName(doc, node, "BondYieldShifted");
     XMLUtils::addChild(doc, node, "ReferenceCurve", referenceCurveID_);
+
+    vector<string> indexNames;
+    vector<string> indexCurves;
+    for (auto const& c : indexCurves_) {
+        indexNames.push_back(c.first);
+        indexCurves.push_back(c.second);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, node, "IndexCurves", "IndexCurve", indexCurves, "Index",
+                                        indexNames);
+
+    vector<string> inflationIndexNames;
+    vector<string> inflationIndexCurves;
+    for (auto const& c : inflationIndexCurves_) {
+        inflationIndexNames.push_back(c.first);
+        inflationIndexCurves.push_back(c.second);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, node, "InflationIndexCurves", "InflationIndexCurve", inflationIndexCurves,
+                                        "inflationIndex", inflationIndexNames);
+
     return node;
 }
 

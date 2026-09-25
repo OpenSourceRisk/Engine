@@ -16,7 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/equityoutperformanceoption.hpp>
@@ -67,8 +69,8 @@ void EquityOutperformanceOption::build(const QuantLib::ext::shared_ptr<EngineFac
    
     Real initialPrice1 = initialPrice1_;
     if (initialPriceCurrency1_ != "") {
-        Currency ccy1 = parseCurrencyWithMinors(initialPriceCurrency1_);
-        initialPrice1 = convertMinorToMajorCurrency(initialPriceCurrency1_, initialPrice1_);
+        Currency ccy1 = CurrencyParser::instance().parseCurrencyWithMinors(initialPriceCurrency1_);
+        initialPrice1 = CurrencyParser::instance().convertMinorToMajorCurrency(initialPriceCurrency1_, initialPrice1_);
         
         auto eqCurve1 = *engineFactory->market()->equityCurve(name1());
         Currency eqCurrency1 = eqCurve1->currency();
@@ -83,8 +85,8 @@ void EquityOutperformanceOption::build(const QuantLib::ext::shared_ptr<EngineFac
 
     Real initialPrice2 = initialPrice2_;
     if (initialPriceCurrency2_ != "") {
-        Currency ccy2 = parseCurrencyWithMinors(initialPriceCurrency2_);
-        initialPrice2 = convertMinorToMajorCurrency(initialPriceCurrency2_, initialPrice2_);
+        Currency ccy2 = CurrencyParser::instance().parseCurrencyWithMinors(initialPriceCurrency2_);
+        initialPrice2 = CurrencyParser::instance().convertMinorToMajorCurrency(initialPriceCurrency2_, initialPrice2_);
 
         auto eqCurve2 = *engineFactory->market()->equityCurve(name2());
         Currency eqCurrency2 = eqCurve2->currency();

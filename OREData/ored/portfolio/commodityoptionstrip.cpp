@@ -16,16 +16,21 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/builders/commodityapo.hpp>
 #include <ored/portfolio/commodityapo.hpp>
 #include <ored/portfolio/commoditylegbuilder.hpp>
 #include <ored/portfolio/commodityoptionstrip.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
+#include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/commoditydigitalapo.hpp>
 #include <ored/portfolio/commoditydigitaloption.hpp>
 #include <ored/portfolio/fixingdates.hpp>
@@ -322,7 +327,7 @@ void CommodityOptionStrip::buildAPOs(const Leg& leg, const QuantLib::ext::shared
             setSensitivityTemplate(commOption->sensitivityTemplate());
             addProductModelEngine(commOption->productModelEngine());
             additionalInstruments.push_back(instWrapper->qlInstrument());
-            additionalMultipliers.push_back(instWrapper->multiplier());
+            additionalMultipliers.push_back(instWrapper->multiplier() * instWrapper->multiplier2());
 
             // Update the notional_ each time. It will hold the notional of the last instrument which is arbitrary
             // but reasonable as this is the instrument that we use as the main instrument below.
@@ -451,7 +456,7 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
             setSensitivityTemplate(commOption->sensitivityTemplate());
             addProductModelEngine(commOption->productModelEngine());
             additionalInstruments.push_back(instWrapper->qlInstrument());
-            additionalMultipliers.push_back(instWrapper->multiplier());
+            additionalMultipliers.push_back(instWrapper->multiplier() * instWrapper->multiplier2());
 
             // Update the notional_ each time. It will hold the notional of the last instrument which is arbitrary
             // but reasonable as this is the instrument that we use as the main instrument below.

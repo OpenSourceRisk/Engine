@@ -16,12 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxaverageforward.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/cashflows/simplecashflow.hpp>

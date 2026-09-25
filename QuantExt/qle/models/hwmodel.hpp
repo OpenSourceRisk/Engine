@@ -41,8 +41,9 @@ public:
     // IrModel interface
 
     Measure measure() const override { return measure_; }
+    Discretization discretization() const { return discretization_; }
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
 
@@ -93,8 +94,7 @@ public:
     /*! get info on how the model was calibrated */
     const HwCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
 
     ext::shared_ptr<IrModel> clone() const override;

@@ -16,11 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/fxtriangulation.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/quotes/compositevectorquote.hpp>
@@ -193,8 +194,9 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
     }
 
     // get the conventions of the result index
-
-    auto [fixingDays, fixingCalendar, bdc] = getFxIndexConventions(indexOrPair);
+    auto fxConv = getFxConvention(indexOrPair);
+    auto fixingDays = fxConv->spotDays();
+    const auto& fixingCalendar = fxConv->advanceCalendar();
 
     // get the discount curves for the result index
 
@@ -210,9 +212,8 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
         // we can use a direct or inverted quote, but do not need a composite
 
         auto fxSpot = getQuote(path[0], path[1]);
-        result = Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
-                                                             parseCurrency(domCcy), fixingCalendar, fxSpot, sourceYts,
-                                                             targetYts));
+        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
+            parseCurrency(domCcy), fixingCalendar, fxSpot, sourceYts, targetYts, true, fxConv->settlementConvention()));
 
     } else {
 
@@ -227,11 +228,12 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
             auto q = getQuote(path[i], path[i + 1]);
 
             // we store a quote "as of today" to account for possible spot lag differences
+            auto fxc = getFxConvention(path[i] + path[i + 1]);
 
-            auto [fd, fc, bdc] = getFxIndexConventions(path[i] + path[i + 1]);
             auto s_yts = getMarketDiscountCurve(market, path[i], configuration);
             auto t_yts = getMarketDiscountCurve(market, path[i + 1], configuration);
-            quotes.push_back(Handle<Quote>(QuantLib::ext::make_shared<FxRateQuote>(q, s_yts, t_yts, fd, fc)));
+            quotes.push_back(Handle<Quote>(ext::make_shared<FxRateQuote>(q, s_yts, t_yts, fxc->spotDays(),
+                fxc->advanceCalendar(), fxc->settlementConvention())));
         }
 
         // build the composite quote "as of today"
@@ -242,15 +244,13 @@ Handle<FxIndex> FXTriangulation::getIndex(const std::string& indexOrPair, const 
         Handle<Quote> compQuote(QuantLib::ext::make_shared<CompositeVectorQuote<decltype(f)>>(quotes, f));
 
         // build the spot quote
+        Handle<Quote> spotQuote(ext::make_shared<FxSpotQuote>(compQuote, sourceYts, targetYts, fixingDays,
+            fixingCalendar, fxConv->settlementConvention()));
 
-        Handle<Quote> spotQuote(
-            QuantLib::ext::make_shared<FxSpotQuote>(compQuote, sourceYts, targetYts, fixingDays, fixingCalendar));
-
-        // build the idnex
-
-        result = Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
-                                                             parseCurrency(domCcy), fixingCalendar, spotQuote,
-                                                             sourceYts, targetYts));
+        // build the FX index
+        result = Handle<FxIndex>(ext::make_shared<FxIndex>(familyName, fixingDays, parseCurrency(forCcy),
+            parseCurrency(domCcy), fixingCalendar, spotQuote, sourceYts, targetYts, true,
+            fxConv->settlementConvention()));
     }
 
     // add the result to the lookup cache and return it

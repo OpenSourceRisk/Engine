@@ -22,11 +22,13 @@ aggregation/simmhelper.cpp
 aggregation/staticcreditxvacalculator.cpp
 aggregation/xvacalculator.cpp
 app/analytic.cpp
+app/analytics/addbermudanclones.cpp
 app/analytics/analyticfactory.cpp
 app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
 app/analytics/correlationanalytic.cpp
 app/analytics/crifanalytic.cpp
+app/analytics/frtbanalytic.cpp
 app/analytics/imscheduleanalytic.cpp
 app/analytics/parconversionanalytic.cpp
 app/analytics/parscenarioanalytic.cpp
@@ -65,6 +67,11 @@ app/oreapp.cpp
 app/parameters.cpp
 app/portfolioanalyser.cpp
 app/reportwriter.cpp
+app/reportwriters/capitalreportwriter.cpp
+app/reportwriters/pricingreportwriter.cpp
+app/reportwriters/scenarioreportwriter.cpp
+app/reportwriters/simmreportwriter.cpp
+app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
@@ -83,6 +90,7 @@ engine/bacvacalculator.cpp
 engine/bufferedsensitivitystream.cpp
 engine/correlationreport.cpp
 engine/cptycalculator.cpp
+engine/cpuaffinity.cpp
 engine/creditindexdecomposition.cpp
 engine/cvasensitivitycubestream.cpp
 engine/cvasensitivityrecord.cpp
@@ -133,6 +141,11 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+frtb/frtbcalculator.cpp
+frtb/frtbdrc.cpp
+frtb/frtbparameters.cpp
+frtb/frtbriskweights.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
 scenario/crossassetmodelscenariogenerator.cpp
@@ -168,7 +181,6 @@ scenario/zerotoparscenariogenerator.cpp
 simm/crif.cpp
 simm/crifconfiguration.cpp
 simm/crifgenerator.cpp
-simm/crifloader.cpp
 simm/crifmarket.cpp
 simm/crifrecord.cpp
 simm/crifrecordgenerator.cpp
@@ -194,6 +206,8 @@ simm/simmconcentrationisdav2_6.cpp
 simm/simmconcentrationisdav2_6_5.cpp
 simm/simmconcentrationisdav2_7_2412.cpp
 simm/simmconcentrationisdav2_8_2506.cpp
+simm/simmconcentrationisdav2_8_2512.cpp
+simm/simmconcentrationisdav2_9_2512.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -211,6 +225,8 @@ simm/simmconfigurationisdav2_6.cpp
 simm/simmconfigurationisdav2_6_5.cpp
 simm/simmconfigurationisdav2_7_2412.cpp
 simm/simmconfigurationisdav2_8_2506.cpp
+simm/simmconfigurationisdav2_8_2512.cpp
+simm/simmconfigurationisdav2_9_2512.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -241,11 +257,13 @@ aggregation/simmhelper.hpp
 aggregation/staticcreditxvacalculator.hpp
 aggregation/xvacalculator.hpp
 app/analytic.hpp
+app/analytics/addbermudanclones.hpp
 app/analytics/analyticfactory.hpp
 app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
 app/analytics/correlationanalytic.hpp
 app/analytics/crifanalytic.hpp
+app/analytics/frtbanalytic.hpp
 app/analytics/imscheduleanalytic.hpp
 app/analytics/parconversionanalytic.hpp
 app/analytics/parscenarioanalytic.hpp
@@ -286,6 +304,11 @@ app/oreapp.hpp
 app/parameters.hpp
 app/portfolioanalyser.hpp
 app/reportwriter.hpp
+app/reportwriters/capitalreportwriter.hpp
+app/reportwriters/pricingreportwriter.hpp
+app/reportwriters/scenarioreportwriter.hpp
+app/reportwriters/simmreportwriter.hpp
+app/reportwriters/xvareportwriter.hpp
 app/structuredanalyticserror.hpp
 app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
@@ -311,6 +334,7 @@ engine/bacvacalculator.hpp
 engine/bufferedsensitivitystream.hpp
 engine/correlationreport.hpp
 engine/cptycalculator.hpp
+engine/cpuaffinity.hpp
 engine/creditindexdecomposition.hpp
 engine/cvasensitivitycubestream.hpp
 engine/cvasensitivityrecord.hpp
@@ -364,7 +388,12 @@ engine/varcalculator.hpp
 engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
+frtb/frtbcalculator.hpp
+frtb/frtbdrc.hpp
+frtb/frtbparameters.hpp
+frtb/frtbriskweights.hpp
 scenario/aggregationscenariodata.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
 scenario/clonescenariofactory.hpp
 scenario/crossassetmodelscenariogenerator.hpp
@@ -404,7 +433,6 @@ scenario/zerotoparscenariogenerator.hpp
 simm/crif.hpp
 simm/crifconfiguration.hpp
 simm/crifgenerator.hpp
-simm/crifloader.hpp
 simm/crifmarket.hpp
 simm/crifrecord.hpp
 simm/crifrecordgenerator.hpp
@@ -431,6 +459,8 @@ simm/simmconcentrationisdav2_6.hpp
 simm/simmconcentrationisdav2_6_5.hpp
 simm/simmconcentrationisdav2_7_2412.hpp
 simm/simmconcentrationisdav2_8_2506.hpp
+simm/simmconcentrationisdav2_8_2512.hpp
+simm/simmconcentrationisdav2_9_2512.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -448,6 +478,8 @@ simm/simmconfigurationisdav2_6.hpp
 simm/simmconfigurationisdav2_6_5.hpp
 simm/simmconfigurationisdav2_7_2412.hpp
 simm/simmconfigurationisdav2_8_2506.hpp
+simm/simmconfigurationisdav2_8_2512.hpp
+simm/simmconfigurationisdav2_9_2512.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp
@@ -481,11 +513,23 @@ if(ORE_MULTITHREADING_CPU_AFFINITY)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${OREA_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+    set(OREA_PCH_HEADERS
+        $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifrecord.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crif.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmbucketmapper.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifconfiguration.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmconfiguration.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND OREA_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${OREA_LIB_NAME} PUBLIC ${OREA_PCH_HEADERS})
 endif()
 
 # Installation properties.

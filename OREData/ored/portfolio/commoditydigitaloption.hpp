@@ -23,8 +23,9 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/vanillaoption.hpp>
+#include <ored/portfolio/trade.hpp>
 
 namespace ore {
 namespace data {

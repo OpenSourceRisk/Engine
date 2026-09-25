@@ -23,16 +23,16 @@
 
 #pragma once
 
+#include <ored/marketdata/market.hpp>
+#include <ored/model/commodityschwartzmodeldata.hpp>
+#include <qle/models/crossassetmodel.hpp>
+#include <qle/models/marketobserver.hpp>
+#include <qle/models/modelbuilder.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
+
 #include <map>
 #include <ostream>
 #include <vector>
-
-#include <ored/marketdata/market.hpp>
-#include <ored/model/commodityschwartzmodeldata.hpp>
-#include <qle/models/marketobserver.hpp>
-#include <qle/models/modelbuilder.hpp>
-
-#include <qle/models/crossassetmodel.hpp>
 
 namespace ore {
 namespace data {
@@ -82,9 +82,10 @@ public:
 private:
     void performCalculations() const override;
     Real optionStrike(const Size j) const;
+    Date futureExpiry(const Size j) const;
     Date optionExpiry(const Size j) const;
+    void initParametrization() const;
     void buildOptionBasket() const;
-    // checks whether vols have changed compared to cache and updates the cache if requested
     bool volSurfaceChanged(const bool updateCache) const;
 
     // input data
@@ -93,6 +94,9 @@ private:
     const QuantLib::ext::shared_ptr<CommoditySchwartzData> data_;
     const std::string referenceCalibrationGrid_;
     const QuantLib::Currency baseCcy_;
+    
+    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> futureConvention_;
+    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
 
     // computed
     mutable Real error_;
@@ -112,15 +116,17 @@ private:
     // Cache the volatilities
     mutable std::vector<QuantLib::Real> volCache_;
 
-    // helper flag to process forRecalculate()
     bool forceCalibration_ = false;
+
+    mutable Date referenceDate_;
+    mutable Date parametrizationInitializedOnAnchorDate_;
 
     // market observer
     QuantLib::ext::shared_ptr<QuantExt::MarketObserver> marketObserver_;
 
     mutable std::vector<Real> calibrationErrors_;
 
-    mutable Array params_;
+    mutable std::map<Date, Array> params_;
 };
 } // namespace data
 } // namespace ore

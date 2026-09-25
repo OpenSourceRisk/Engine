@@ -16,7 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/crcirbuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <qle/models/cirppconstantfellerparametrization.hpp>
 #include <qle/models/cirppconstantparametrization.hpp>
@@ -27,7 +29,6 @@
 
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/to_string.hpp>
 
@@ -45,11 +46,11 @@ CrCirBuilder::CrCirBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
       endCriteria_(EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8)),
       calibrationErrorType_(BlackCalibrationHelper::RelativePriceError) {
 
-    LOG("CIR CR Calibration for name " << data_->name());
+    LOG("CIR CR Calibration for name " << data_->qualifier());
 
     rateCurve_ = market->discountCurve(data_->currency(), configuration);
-    creditCurve_ = market->defaultCurve(data_->name(), configuration)->curve();
-    recoveryRate_ = market->recoveryRate(data_->name(), configuration);
+    creditCurve_ = market->defaultCurve(data_->qualifier(), configuration)->curve();
+    recoveryRate_ = market->recoveryRate(data_->qualifier(), configuration);
 
     registerWith(rateCurve_);
     registerWith(creditCurve_);
@@ -59,7 +60,7 @@ CrCirBuilder::CrCirBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& m
     parametrization_ = QuantLib::ext::make_shared<QuantExt::CrCirppConstantWithFellerParametrization>(
         parseCurrency(data_->currency()), creditCurve_, data_->reversionValue(), data_->longTermValue(),
         data_->volatility(), data_->startValue(), true, data_->relaxedFeller(), data_->fellerFactor(),
-        data_->name());
+        data_->qualifier());
 
     // alternatively, use unconstrained parametrization (only positivity of all parameters is implied)
     // parametrization_ = QuantLib::ext::make_shared<QuantExt::CrCirppConstantParametrization>(

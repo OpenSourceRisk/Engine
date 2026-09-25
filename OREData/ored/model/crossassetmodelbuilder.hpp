@@ -60,7 +60,7 @@ public:
       is operated under FX basis consistent discounting curves relative to the collateral
       OIS curve. */
     CrossAssetModelBuilder( //! Market object
-        const ObservableValue<QuantLib::ext::shared_ptr<Market>>& market,
+        const QuantLib::ext::shared_ptr<Market>& market,
         //! cam configuration
         const QuantLib::ext::shared_ptr<CrossAssetModelData>& config,
         //! Market configuration for interest rate model calibration
@@ -104,6 +104,7 @@ public:
     const std::vector<Real>& eqOptionCalibrationErrors();
     const std::vector<Real>& inflationCalibrationErrors();
     const std::vector<Real>& comOptionCalibrationErrors();
+    const std::vector<Real>& crLgmCalibrationErrors();
     //@}
 
     //! \name ModelBuilder interface
@@ -130,6 +131,7 @@ private:
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> fxOptionBaskets_;
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> eqOptionBaskets_;
     mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> comOptionBaskets_;
+    mutable std::vector<std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>> crLgmOptionBaskets_;
     mutable std::vector<Array> optionExpiries_;
     mutable std::vector<Array> swaptionMaturities_;
     mutable std::vector<Array> fxOptionExpiries_;
@@ -140,14 +142,17 @@ private:
     mutable std::vector<Real> eqOptionCalibrationErrors_;
     mutable std::vector<Real> inflationCalibrationErrors_;
     mutable std::vector<Real> comOptionCalibrationErrors_;
+    mutable std::vector<Real> crLgmCalibrationErrors_;
 
     //! Store model builders for each asset under each asset type.
     mutable std::map<QuantExt::CrossAssetModel::AssetType,
                      std::map<QuantLib::Size, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>
         subBuilders_;
-    mutable Array params_;
 
-    QuantLib::ObservableValue<QuantLib::ext::shared_ptr<ore::data::Market>> market_;
+    mutable Date referenceDate_;
+    mutable std::map<Date, Array> params_;
+
+    QuantLib::ext::shared_ptr<ore::data::Market> market_;
     QuantLib::ext::shared_ptr<CrossAssetModelData> config_;
     std::string configurationLgmCalibration_, configurationFxCalibration_, configurationEqCalibration_,
         configurationInfCalibration_, configurationCrCalibration_, configurationComCalibration_,
@@ -168,8 +173,6 @@ private:
 
     // market observer
     QuantLib::ext::shared_ptr<QuantExt::MarketObserver> marketObserver_;
-    // market handle observer (notified when handle gets relinked)
-    QuantLib::ext::shared_ptr<QuantExt::MarketObserver> marketHandleObserver_;
 
     // resulting model
     mutable RelinkableHandle<QuantExt::CrossAssetModel> model_;

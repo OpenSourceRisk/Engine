@@ -31,6 +31,7 @@
 #include <ored/marketdata/market.hpp>
 
 #include <map>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -53,6 +54,8 @@ using namespace data;
   i.e. covering all quotes in the simulation market, possibly filled with "base" scenario values.
 
   Both UP and DOWN shifts are generated in order to facilitate delta and gamma calculation.
+
+  If theta is enabled, a corresponding date shift scenario is generated.
 
   The generator currently covers the IR/FX asset class, with shifts for the following term
   structure types:
@@ -134,10 +137,10 @@ public:
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute() const { return baseScenarioAbsolute_; }
 
 private:
-    ShiftType getShiftType(SensitivityScenarioData::ShiftData& data) const;
-    Real getShiftSize(SensitivityScenarioData::ShiftData& data) const;
-    ShiftScheme getShiftScheme(SensitivityScenarioData::ShiftData& data) const;
-    bool isScenarioRelevant(bool up, SensitivityScenarioData::ShiftData& data) const;
+    ShiftType getShiftType(const SensitivityScenarioData::ShiftData& data) const;
+    Real getShiftSize(const SensitivityScenarioData::ShiftData& data) const;
+    ShiftScheme getShiftScheme(const SensitivityScenarioData::ShiftData& data) const;
+    bool isScenarioRelevant(bool up, const SensitivityScenarioData::ShiftData& data) const;
     void storeShiftData(const RiskFactorKey& key, const Real rate, const Real newRate);
 
     void generateScenarios();
@@ -160,6 +163,7 @@ private:
     void generateYoYInflationCapFloorVolScenarios(bool up);
     void generateBaseCorrelationScenarios(bool up);
     void generateCommodityCurveScenarios(bool up);
+    void generateIntradayPowerCurveScenarios(bool up);
     void generateCommodityVolScenarios(bool up);
     void generateSecuritySpreadScenarios(bool up);
     void generateCorrelationScenarios(bool up);
@@ -198,6 +202,8 @@ private:
                                                            bool up, ShiftScheme shiftScheme);
     ScenarioDescription commodityCurveScenarioDescription(const std::string& commodityName, QuantLib::Size bucket,
                                                           bool up, ShiftScheme shiftScheme);
+    ScenarioDescription intradayPowerCurveScenarioDescription(const std::string& curveName, QuantLib::Size bucket,
+                                  bool up, ShiftScheme shiftScheme);
     ScenarioDescription commodityVolScenarioDescription(const std::string& commodityName, QuantLib::Size expiryBucket,
                                                         QuantLib::Size strikeBucket, bool up, ShiftScheme shiftScheme);
     ScenarioDescription securitySpreadScenarioDescription(string bond, bool up, ShiftScheme shiftScheme);
@@ -219,6 +225,11 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> baseValues_;
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
+
+    //! Track settlement decisions that have already been logged across up/down generation.
+    std::set<std::pair<std::string, QuantLib::Date>> settledCommodityBuckets_;
+    //! Avoid repeating warnings when a commodity index cannot be resolved.
+    std::set<std::string> unresolvedCommodityIndexWarnings_;
 };
 } // namespace analytics
 } // namespace ore

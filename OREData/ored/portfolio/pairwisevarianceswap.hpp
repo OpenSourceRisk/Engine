@@ -23,8 +23,7 @@
 
 #pragma once
 
-#include <ored/portfolio/builders/pairwisevarianceswap.hpp>
-
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
 

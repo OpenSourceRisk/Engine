@@ -17,9 +17,13 @@
 */
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
+#include <ql/quote.hpp>
+#include <ql/settings.hpp>
 
 namespace ore {
 namespace data {
+
+using QuantLib::Settings;
 
 CompositeInstrumentWrapper::CompositeInstrumentWrapper(
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers, const std::vector<Handle<Quote>>& fxRates,
@@ -73,7 +77,8 @@ const std::map<std::string, QuantLib::ext::any>& CompositeInstrumentWrapper::add
         for (auto const& r : cmpResults) {
             additionalResults_[r.first + postFix] = r.second;
         }
-        additionalResults_["__multiplier" + postFix] = wrappers_[i]->multiplier();
+        additionalResults_["__multiplier" + postFix] =
+            wrappers_[i]->multiplier() * wrappers_[i]->multiplier2();
         additionalResults_["__fx_conversion" + postFix] = fxRates_.empty() ? 1.0 : fxRates_[i]->value();
         additionalResults_["__npv" + postFix] = wrappers_[i]->NPV();
     }

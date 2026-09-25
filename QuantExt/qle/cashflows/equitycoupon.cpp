@@ -163,12 +163,16 @@ Real EquityCoupon::accruedAmount(const Date& d) const {
     }
 }
 
-Rate EquityCoupon::rate() const {
+void EquityCoupon::performCalculations() const {
     QL_REQUIRE(pricer_, "pricer not set");
-    // we know it is the correct type because checkPricerImpl checks on setting
-    // in general pricer_ will be a derived class, as will *this on calling
+    CashFlow::performCalculations();
     pricer_->initialize(*this);
-    return pricer_->swapletRate();
+    rate_ = pricer_->swapletRate();
+}
+
+Rate EquityCoupon::rate() const {
+    calculate();
+    return rate_;
 }
 
 std::vector<Date> EquityCoupon::fixingDates() const {
@@ -210,7 +214,7 @@ EquityLeg& EquityLeg::withPaymentAdjustment(BusinessDayConvention convention) {
     return *this;
 }
 
-EquityLeg& EquityLeg::withPaymentLag(Natural paymentLag) {
+EquityLeg& EquityLeg::withPaymentLag(Integer paymentLag) {
     paymentLag_ = paymentLag;
     return *this;
 }
@@ -346,7 +350,6 @@ EquityLeg::operator Leg() const {
         } else {
             paymentDate = calendar.advance(endDate, paymentLag_, Days, paymentAdjustment_);
         }
-        
 
         Date fixingStartDate = Date();
         Date fixingEndDate = Date();

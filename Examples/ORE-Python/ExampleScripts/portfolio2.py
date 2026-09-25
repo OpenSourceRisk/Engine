@@ -56,7 +56,9 @@ def main():
         ql.CalibrationData()
         ql.CalibrationData("", [""])
     ql.ScriptedTradeScriptData()
-    ql.ScriptedTradeScriptData("", "", ql.VectorPairString([tuple(["", ""])]), [""])
+    optional_variables0 = ql.ScriptedTradeOptionalVariableDataVector()
+    optional_variables0.push_back(ql.OptionalVariableData("", "", ""))
+    ql.ScriptedTradeScriptData("", "", optional_variables0, ql.VectorPairString([tuple(["", ""])]), [""])
     ql.ScriptLibraryData()
     ql.ScriptLibraryData(ql.ScriptLibraryData())
     ql.ScriptedTrade()
@@ -1134,8 +1136,18 @@ def main():
 
     # ore/OREData/ored/portfolio/equityautodeltahedgeoption.hpp
 
-    ql.UnderlyingOptionData()
+    uod = ql.UnderlyingOptionData()
+    uod.optionData = option_data0
+    uod.equityUnderlying = equity_underlying0
+    uod.currency = "EUR"
+    uod.strike = trade_strike0
+    uod.quantity = 1.0
+
+    underlyings = ql.UnderlyingOptionDataVector()
+    underlyings.push_back(uod)
     ql.EquityAutoDeltaHedgedOption()
+    ql.EquityAutoDeltaHedgedOption(env0, underlyings, 0.0, 0.0, 
+                                   qlEvalDate, qlEvalDate)
 
     # ore/OREData/ored/portfolio/ratedigitaloption.hpp
 

@@ -23,8 +23,15 @@
 #ifndef quantext_future_expiry_calculator_hpp
 #define quantext_future_expiry_calculator_hpp
 
+#include <ql/errors.hpp>
 #include <ql/settings.hpp>
+#include <ql/shared_ptr.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
 #include <ql/time/date.hpp>
+
+#include <map>
+#include <tuple>
+#include <vector>
 
 namespace QuantExt {
 
@@ -81,6 +88,43 @@ public:
     /*! apply a month offset to a given contract date and return the new contract date
         if the contract frequency is daily or weekly, the input contract date is not modified */
     virtual QuantLib::Date applyFutureMonthOffset(const QuantLib::Date& contractDate, QuantLib::Integer futureMonthOffset) = 0;
+};
+
+QuantLib::Date
+futureExpiryFromContinuationIndex(const QuantLib::Date& asof, QuantLib::Natural continuationIndex,
+                                  const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
+                                  const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings,
+                                  const QuantLib::Calendar& calendar, QuantLib::Natural rollDays,
+                                  bool optionExpiry);
+
+class FutureContinuationIndexExpiryCalculator  {
+public:
+    FutureContinuationIndexExpiryCalculator(
+        const QuantLib::ext::shared_ptr<FutureExpiryCalculator>& expCalc,
+        const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappings = {},
+        const std::map<QuantLib::Natural, QuantLib::Natural>& continuationMappingsOption = {},
+        const QuantLib::Calendar& calendar = QuantLib::NullCalendar(), QuantLib::Natural rollDays = 0)
+        : calendar_(calendar), expCalc_(expCalc), rollDays_(rollDays), continuationMappings_(continuationMappings),
+          continuationMappingsOption_(continuationMappingsOption) {}
+
+    QuantLib::Date expiryFromContinuationIndex(const QuantLib::Date& asof, QuantLib::Natural continuationIndex,
+                                               bool optionExpiry = false);
+    std::vector<QuantLib::Period>
+    tenorsFromContinuationIndices(const QuantLib::Date& asof, const std::vector<QuantLib::Natural>& continuationIndices,
+                                  bool optionExpiry = false);
+
+    std::vector<QuantLib::Date>
+    expiriesFromContinuationIndices(const QuantLib::Date& asof,
+                                    const std::vector<QuantLib::Natural>& continuationIndices,
+                                    bool optionExpiry = false);
+
+private:
+    QuantLib::Calendar calendar_;
+    QuantLib::ext::shared_ptr<FutureExpiryCalculator> expCalc_;
+    QuantLib::Natural rollDays_;
+    std::map<QuantLib::Natural, QuantLib::Natural> continuationMappings_;
+    std::map<QuantLib::Natural, QuantLib::Natural> continuationMappingsOption_;
+    mutable std::map<std::tuple<QuantLib::Date, QuantLib::Natural, bool>, QuantLib::Date> expiryCache_;
 };
 
 } // namespace QuantExt

@@ -20,6 +20,8 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
+#include <algorithm>
+
 using namespace QuantLib;
 
 namespace ore {
@@ -31,9 +33,13 @@ void EngineData::clear() {
     engine_.clear();
     engineParams_.clear();
     globalParams_.clear();
+    setDefaults();
 }
 
 void EngineData::fromXML(XMLNode* root) {
+
+    clear();
+
     XMLUtils::checkNode(root, "PricingEngines");
 
     // Get global parameters if there are any
@@ -118,14 +124,58 @@ XMLNode* EngineData::toXML(XMLDocument& doc) const {
     return pricingEnginesNode;
 }
 
+void EngineData::setDefaults() {
+    model_["Payment"] = "DiscountedCashflows";
+    engine_["Payment"] = "DiscountingSwapEngine";
+    modelParams_["Payment"];
+    engineParams_["Payment"];
+}
+
 // we assume all the maps have the same keys
-bool EngineData::hasProduct(const std::string& productName) { return (model_.find(productName) != model_.end()); }
+bool EngineData::hasProduct(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasProduct(productName)) ||
+           (model_.find(productName) != model_.end());
+}
+
+bool EngineData::hasModelParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasModelParams(productName)) ||
+           (modelParams_.find(productName) != modelParams_.end());
+}
+
+bool EngineData::hasEngineParams(const std::string& productName) const {
+    return (engineDataOverride_ && engineDataOverride_->hasEngineParams(productName)) ||
+           (engineParams_.find(productName) != engineParams_.end());
+}
+
 
 vector<string> EngineData::products() const {
     vector<string> res;
     for (auto it : model_)
         res.push_back(it.first);
+    if (engineDataOverride_) {
+        for (auto const& p : engineDataOverride_->products()) {
+            if (std::find(res.begin(), res.end(), p) == res.end())
+                res.push_back(p);
+        }
+    }
     return res;
+}
+
+void EngineData::setModelParameters(const std::string& productName,
+    const std::map<std::string, std::string>& params) {
+    // overrides are read first, so we should set here if it exists
+    if (engineDataOverride_)
+        engineDataOverride_->setModelParameters(productName, params);
+    else
+        modelParams_[productName] = params;
+}
+
+void EngineData::setEngineParameters(const std::string& productName, const std::map<std::string, std::string>& params) {
+    // overrides are read first, so we should set here if it exists
+    if (engineDataOverride_)
+        engineDataOverride_->setEngineParameters(productName, params);
+    else
+        engineParams_[productName] = params;
 }
 
 bool operator==(const EngineData& lhs, const EngineData& rhs) {

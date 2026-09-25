@@ -17,10 +17,11 @@
 */
 
 #include <orea/scenario/scenarioshiftcalculator.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/time/daycounters/actual365fixed.hpp>
 #include <ql/time/daycounters/actual360.hpp>

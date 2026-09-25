@@ -20,7 +20,9 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 
 #include <orea/scenario/scenariosimmarketparameters.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
@@ -49,12 +51,24 @@ template <typename T> const vector<T>& lookup(const map<string, vector<T>>& m, c
 }
 
 template <typename T> const T& lookup(const map<string, T>& m, const string& k) {
-    if (m.count(k) > 0) {
-        return m.at(k);
-    } else if (m.count(std::string()) > 0) {
-        return m.at(std::string());
-    } else
-        QL_FAIL("ScenarioSimMarketParameters: no result for key \"" << k << "\" found.");
+    if (auto it = m.find(k); it != m.end())
+        return it->second;
+
+    if (auto it = m.find(""); it != m.end())
+        return it->second;
+
+    QL_FAIL("ScenarioSimMarketParameters: no result for key \"" << k << "\" found.");
+}
+
+template <typename T, typename U>
+T lookup(const map<string, T>& m, const string& k, U&& defaultValue) {
+    if (auto it = m.find(k); it != m.end())
+        return it->second;
+
+    if (auto it = m.find(""); it != m.end())
+        return it->second;
+
+    return T(std::forward<U>(defaultValue));
 }
 
 } // namespace
@@ -155,7 +169,14 @@ void ScenarioSimMarketParameters::setDefaults() {
     // Default interpolation for yield curves
     interpolation_ = "LogLinear";
     extrapolation_ = "FlatFwd";
+    yieldCurveRollDown_ = "ForwardForward";
+    yieldVolDecayMode_ = "ForwardVariance";
+    swapVolDecayMode_ = "ForwardVariance";
     defaultCurveExtrapolation_ = "FlatFwd";
+    defaultCurveRollDown_ = "ForwardForward";
+    commodityCurveRollDown_ = "Forward";
+    commodityCurveInterpolation_[""] = "Linear";
+    intradayPowerCurveInterpolation_[""] = "Linear";
 }
 
 void ScenarioSimMarketParameters::reset() {
@@ -203,6 +224,9 @@ const string& ScenarioSimMarketParameters::yieldVolSmileDynamics(const string& k
 }
 const string& ScenarioSimMarketParameters::capFloorVolSmileDynamics(const string& key) const {
     return lookup(capFloorVolSmileDynamics_, key);
+}
+string ScenarioSimMarketParameters::capFloorVolSmileForwardInteraction(const string& key) const {
+    return lookup(capFloorVolSmileForwardInteraction_, key, "None");
 }
 const string& ScenarioSimMarketParameters::yoyInflationCapFloorVolSmileDynamics(const string& key) const {
     return lookup(yoyInflationCapFloorVolSmileDynamics_, key);
@@ -263,12 +287,16 @@ vector<string> ScenarioSimMarketParameters::commodityNames() const {
     return paramsLookup(RiskFactorKey::KeyType::CommodityCurve);
 }
 
-const vector<Period>& ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
+const CommodityScenarioCurvePillars& ScenarioSimMarketParameters::commodityCurveTenors(const string& commodityName) const {
     return lookup(commodityCurveTenors_, commodityName);
 }
 
 bool ScenarioSimMarketParameters::hasCommodityCurveTenors(const string& commodityName) const {
     return commodityCurveTenors_.count(commodityName) > 0;
+}
+
+const string& ScenarioSimMarketParameters::commodityCurveInterpolation(const string& commodityName) const {
+    return lookup(commodityCurveInterpolation_, commodityName);
 }
 
 const vector<Period>& ScenarioSimMarketParameters::commodityVolExpiries(const string& commodityName) const {
@@ -317,6 +345,22 @@ const vector<Real>& ScenarioSimMarketParameters::bondFutureVolMoneyness(const st
     }
 }
 
+vector<string> ScenarioSimMarketParameters::intradayPowerCurveNames() const {
+    return paramsLookup(RiskFactorKey::KeyType::IntradayPowerCurve);
+}
+
+const vector<Period>& ScenarioSimMarketParameters::intradayPowerCurveTenors(const string& intradayPowerName) const {
+    return lookup(intradayPowerCurveTenors_, intradayPowerName);
+}
+
+bool ScenarioSimMarketParameters::hasIntradayPowerCurveTenors(const string& intradayPowerName) const {
+    return intradayPowerCurveTenors_.count(intradayPowerName) > 0;
+}
+
+const string& ScenarioSimMarketParameters::intradayPowerCurveInterpolation(const string& intradayPowerName) const {
+    return lookup(intradayPowerCurveInterpolation_, intradayPowerName);
+}
+
 void ScenarioSimMarketParameters::setYieldCurveTenors(const string& key, const std::vector<Period>& p) {
     yieldCurveTenors_[key] = p;
 }
@@ -331,6 +375,10 @@ void ScenarioSimMarketParameters::setCdsVolSmileDynamics(const string& key, cons
 }
 void ScenarioSimMarketParameters::setCapFloorVolSmileDynamics(const string& key, const string& smileDynamics) {
     capFloorVolSmileDynamics_[key] = smileDynamics;
+}
+void ScenarioSimMarketParameters::setCapFloorVolSmileForwardInteraction(const string& key,
+    const string& smileForwardInteraction) {
+    capFloorVolSmileForwardInteraction_[key] = smileForwardInteraction;
 }
 void ScenarioSimMarketParameters::setYieldVolSmileDynamics(const string& key, const string& smileDynamics) {
     yieldVolSmileDynamics_[key] = smileDynamics;
@@ -441,6 +489,21 @@ void ScenarioSimMarketParameters::setCommodityNames(vector<string> names) { setC
 void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName, const vector<Period>& p) {
     commodityCurveTenors_[commodityName] = p;
 }
+
+void ScenarioSimMarketParameters::setCommodityCurveTenors(const string& commodityName,
+                                                          const std::vector<QuantLib::Natural>& expiries) {
+    commodityCurveTenors_[commodityName] = expiries;
+}
+
+
+void ScenarioSimMarketParameters::setCommodityCurveRollDown(const string& r) {
+    commodityCurveRollDown_ = r;
+}
+
+void ScenarioSimMarketParameters::setCommodityCurveInterpolation(const string& commodityName, const string& interpolation) {
+    commodityCurveInterpolation_[commodityName] = interpolation;
+}
+
 
 void ScenarioSimMarketParameters::setDiscountCurveNames(vector<string> names) {
     ccys_ = names;
@@ -682,22 +745,44 @@ const vector<Real>& ScenarioSimMarketParameters::equityVolStandardDevs(const str
     return lookup(equityStandardDevs_, key);
 }
 
+void ScenarioSimMarketParameters::setIntradayPowerCurveNames(vector<string> names) {
+    addParamsName(RiskFactorKey::KeyType::IntradayPowerCurve, names);
+}
+
+void ScenarioSimMarketParameters::setIntradayPowerCurveSimulate(bool simulate) {
+    setParamsSimulate(RiskFactorKey::KeyType::IntradayPowerCurve, simulate);
+}
+
+void ScenarioSimMarketParameters::setIntradayPowerCurveInterpolation(const string& intradayPowerName, const string& interpolation) {
+    intradayPowerCurveInterpolation_[intradayPowerName] = interpolation;
+}
+
+void ScenarioSimMarketParameters::setIntradayPowerCurves(vector<string> names) {
+    addParamsName(RiskFactorKey::KeyType::IntradayPowerCurve, names);
+}
+
+void ScenarioSimMarketParameters::setIntradayPowerCurveTenors(const string& intradayPowerName,
+                                                              const vector<Period>& p) {
+    intradayPowerCurveTenors_[intradayPowerName] = p;
+}
+
 bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& rhs) {
 
     if (baseCcy_ != rhs.baseCcy_ || ccys_ != rhs.ccys_ || params_ != rhs.params_ ||
         yieldCurveCurrencies_ != rhs.yieldCurveCurrencies_ || yieldCurveTenors_ != rhs.yieldCurveTenors_ ||
         swapIndices_ != rhs.swapIndices_ || interpolation_ != rhs.interpolation_ ||
-        extrapolation_ != rhs.extrapolation_ || swapVolTerms_ != rhs.swapVolTerms_ ||
-        swapVolIsCube_ != rhs.swapVolIsCube_ || swapVolSimulateATMOnly_ != rhs.swapVolSimulateATMOnly_ ||
-        swapVolExpiries_ != rhs.swapVolExpiries_ || swapVolStrikeSpreads_ != rhs.swapVolStrikeSpreads_ ||
-        swapVolDecayMode_ != rhs.swapVolDecayMode_ || capFloorVolExpiries_ != rhs.capFloorVolExpiries_ ||
-        capFloorVolStrikes_ != rhs.capFloorVolStrikes_ ||
+        extrapolation_ != rhs.extrapolation_ || yieldCurveRollDown_ != rhs.yieldCurveRollDown_ ||
+        swapVolTerms_ != rhs.swapVolTerms_ || swapVolIsCube_ != rhs.swapVolIsCube_ ||
+        swapVolSimulateATMOnly_ != rhs.swapVolSimulateATMOnly_ || swapVolExpiries_ != rhs.swapVolExpiries_ ||
+        swapVolStrikeSpreads_ != rhs.swapVolStrikeSpreads_ || swapVolDecayMode_ != rhs.swapVolDecayMode_ ||
+        capFloorVolExpiries_ != rhs.capFloorVolExpiries_ || capFloorVolStrikes_ != rhs.capFloorVolStrikes_ ||
         zeroInflationCapFloorVolExpiries_ != rhs.zeroInflationCapFloorVolExpiries_ ||
         zeroInflationCapFloorVolStrikes_ != rhs.zeroInflationCapFloorVolStrikes_ ||
         zeroInflationCapFloorVolDecayMode_ != rhs.zeroInflationCapFloorVolDecayMode_ ||
         capFloorVolIsAtm_ != rhs.capFloorVolIsAtm_ || capFloorVolDecayMode_ != rhs.capFloorVolDecayMode_ ||
         defaultCurveCalendars_ != rhs.defaultCurveCalendars_ || defaultTenors_ != rhs.defaultTenors_ ||
-        defaultCurveExtrapolation_ != rhs.defaultCurveExtrapolation_ || cdsVolExpiries_ != rhs.cdsVolExpiries_ ||
+        defaultCurveExtrapolation_ != rhs.defaultCurveExtrapolation_ ||
+        defaultCurveRollDown_ != rhs.defaultCurveRollDown_ || cdsVolExpiries_ != rhs.cdsVolExpiries_ ||
         cdsVolDecayMode_ != rhs.cdsVolDecayMode_ || cdsVolSimulateATMOnly_ != rhs.cdsVolSimulateATMOnly_ ||
         equityDividendTenors_ != rhs.equityDividendTenors_ || fxVolIsSurface_ != rhs.fxVolIsSurface_ ||
         fxVolExpiries_ != rhs.fxVolExpiries_ || fxVolDecayMode_ != rhs.fxVolDecayMode_ ||
@@ -712,6 +797,7 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
         baseCorrelationDetachmentPoints_ != rhs.baseCorrelationDetachmentPoints_ ||
         zeroInflationTenors_ != rhs.zeroInflationTenors_ || yoyInflationTenors_ != rhs.yoyInflationTenors_ ||
         commodityCurveTenors_ != rhs.commodityCurveTenors_ || commodityVolDecayMode_ != rhs.commodityVolDecayMode_ ||
+        commodityCurveExtrapolation_ != rhs.commodityCurveExtrapolation_ ||
         commodityVolExpiries_ != rhs.commodityVolExpiries_ || commodityVolMoneyness_ != rhs.commodityVolMoneyness_ ||
         commodityVolSimulateATMOnly_ != rhs.commodityVolSimulateATMOnly_ ||
         bondFutureVolSmileDynamics_ != rhs.bondFutureVolSmileDynamics_ ||
@@ -719,9 +805,12 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
         bondFutureVolMoneyness_ != rhs.bondFutureVolMoneyness_ ||
         bondFutureVolSimulateATMOnly_ != rhs.bondFutureVolSimulateATMOnly_ ||
         correlationIsSurface_ != rhs.correlationIsSurface_ || correlationExpiries_ != rhs.correlationExpiries_ ||
-        correlationStrikes_ != rhs.correlationStrikes_ || cprSimulate_ != rhs.cprSimulate_ || cprs_ != rhs.cprs_ || conversionFactors_ != rhs.conversionFactors_ ||
-        yieldVolTerms_ != rhs.yieldVolTerms_ || yieldVolExpiries_ != rhs.yieldVolExpiries_ ||
-        yieldVolDecayMode_ != rhs.yieldVolDecayMode_) {
+        correlationStrikes_ != rhs.correlationStrikes_ || cprSimulate_ != rhs.cprSimulate_ || cprs_ != rhs.cprs_ ||
+        conversionFactors_ != rhs.conversionFactors_ || yieldVolTerms_ != rhs.yieldVolTerms_ ||
+        yieldVolExpiries_ != rhs.yieldVolExpiries_ || yieldVolDecayMode_ != rhs.yieldVolDecayMode_ ||
+        commodityCurveInterpolation_ != rhs.commodityCurveInterpolation_ ||
+        intradayPowerCurveInterpolation_ != rhs.intradayPowerCurveInterpolation_ ||
+        intradayPowerCurveTenors_ != rhs.intradayPowerCurveTenors_) {
         return false;
     } else {
         return true;
@@ -774,6 +863,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
                 }
                 if (auto n = XMLUtils::getChildNode(child, "Extrapolation")) {
                     extrapolation_ = XMLUtils::getNodeValue(n);
+                }
+                if(auto n=XMLUtils::getChildNode(child, "RollDown")) {
+                    yieldCurveRollDown_ = XMLUtils::getNodeValue(n);
                 }
                 // for backwards compatibility, map an extrapolation value that parses to bool to FlatFwd
                 bool dummy;
@@ -1017,10 +1109,10 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             setSimulateCapFloorVols(ore::data::parseBool(XMLUtils::getNodeValue(capVolSimNode)));
 
         // All cap floor keys
-	auto ccys = XMLUtils::getChildrenValues(nodeChild, "Currencies", "Currency", false);
-	auto keys = XMLUtils::getChildrenValues(nodeChild, "Keys", "Key", false);
-	if(!ccys.empty()) {
-	    keys.insert(keys.end(), ccys.begin(), ccys.end());
+        auto ccys = XMLUtils::getChildrenValues(nodeChild, "Currencies", "Currency", false);
+        auto keys = XMLUtils::getChildrenValues(nodeChild, "Keys", "Key", false);
+        if(!ccys.empty()) {
+            keys.insert(keys.end(), ccys.begin(), ccys.end());
             WLOG("ScenarioSimMarketParameters: CapFloorVolatilities/Currencies is deprecated, use Keys instead.");
         }
         setCapFloorVolKeys(keys);
@@ -1030,7 +1122,7 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         // - <Expiries key="CCY">t_1,...,t_n</Expiries> for currency specific expiries
         // - <Expiries>t_1,...,t_n</Expiries> or <Expiries key="">t_1,...,t_n</Expiries> for default set of expiries
         // Only need a default expiry set if every currency has not been given an expiry set explicitly
-	// instead of key, ccy is supported as an derprecated attribute
+        // instead of key, ccy is supported as an derprecated attribute
         vector<XMLNode*> expiryNodes = XMLUtils::getChildrenNodes(nodeChild, "Expiries");
         QL_REQUIRE(expiryNodes.size() > 0, "CapFloorVolatilities needs at least one Expiries node");
         set<string> keysCheck(keys.begin(), keys.end());
@@ -1109,6 +1201,12 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         for (XMLNode* smileDynamicsNode : smileDynamicsNodes) {
             string key = XMLUtils::getAttribute(smileDynamicsNode, "key");
             capFloorVolSmileDynamics_.insert(make_pair(key, XMLUtils::getNodeValue(smileDynamicsNode)));
+        }
+
+        auto sfiNodes = XMLUtils::getChildrenNodes(nodeChild, "SmileForwardInteraction");
+        for (XMLNode* sfiNode : sfiNodes) {
+            capFloorVolSmileForwardInteraction_.emplace(XMLUtils::getAttribute(sfiNode, "key"),
+                XMLUtils::getNodeValue(sfiNode));
         }
     }
 
@@ -1262,6 +1360,9 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
                    "default calendar is not set for defaultCurves");
         if (auto n = XMLUtils::getChildNode(nodeChild, "Extrapolation")) {
             defaultCurveExtrapolation_ = XMLUtils::getNodeValue(n);
+        }
+        if (auto n = XMLUtils::getChildNode(nodeChild, "RollDown")) {
+            defaultCurveRollDown_ = XMLUtils::getNodeValue(n);
         }
     }
 
@@ -1493,7 +1594,17 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
     if (nodeChild && XMLUtils::getChildNode(nodeChild)) {
         XMLNode* commoditySimNode = XMLUtils::getChildNode(nodeChild, "Simulate");
         setCommodityCurveSimulate(commoditySimNode ? parseBool(XMLUtils::getNodeValue(commoditySimNode)) : false);
-
+        commodityCurveRollDown_ = XMLUtils::getChildValue(nodeChild, "RollDown", false, "Forward");
+        if (auto n = XMLUtils::getChildNode(nodeChild, "Extrapolation")) {
+            commodityCurveExtrapolation_ = parseBool(XMLUtils::getNodeValue(n));
+        }
+        // Interpolation can be specified per commodity name via the optional name attribute:
+        // - <Interpolation name="NAME">method</Interpolation> for a commodity specific interpolation
+        // - <Interpolation>method</Interpolation> or <Interpolation name="">method</Interpolation> as the default
+        for (XMLNode* interpolationNode : XMLUtils::getChildrenNodes(nodeChild, "Interpolation")) {
+            string name = XMLUtils::getAttribute(interpolationNode, "name");
+            commodityCurveInterpolation_[name] = XMLUtils::getNodeValue(interpolationNode);
+        }
         vector<string> commodityNames = XMLUtils::getChildrenValues(nodeChild, "Names", "Name", true);
         setCommodityNames(commodityNames);
 
@@ -1505,7 +1616,6 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         // - <Tenors>t_1,...,t_n</Tenors> or <Tenors name="">t_1,...,t_n</Tenors> for a default set of tenors
         // Only need a default tenor set if every commodity name has not been given a tenor set explicitly
         vector<XMLNode*> tenorNodes = XMLUtils::getChildrenNodes(nodeChild, "Tenors");
-        QL_REQUIRE(tenorNodes.size() > 0, "Commodities needs at least one Tenors node");
         set<string> namesCheck = names;
         bool defaultProvided = false;
         for (XMLNode* tenorNode : tenorNodes) {
@@ -1521,10 +1631,30 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             }
 
             QL_REQUIRE(commodityCurveTenors_.insert(make_pair(name, tenors)).second,
-                       "Commodities has duplicate expiries for key '" << name << "'");
+                       "Commodities has duplicate pillar configs for key '" << name << "'");
             namesCheck.erase(name);
-            defaultProvided = name == "";
+            defaultProvided = defaultProvided || name == "";
         }
+        vector<XMLNode*> futureExpiryIndexNodes = XMLUtils::getChildrenNodes(nodeChild, "FutureContinuationIndices");
+        for (XMLNode* expiryIndexNode : futureExpiryIndexNodes) {
+            // If there is no "name" attribute, getAttribute returns "" which is what we want in any case
+            string name = XMLUtils::getAttribute(expiryIndexNode, "name");
+            std::vector<QuantLib::Natural> expiryIndex;
+            string strIndicesList = XMLUtils::getNodeValue(expiryIndexNode);
+            if (!strIndicesList.empty()) {
+                auto continuationIndices = parseListOfValues<int>(strIndicesList, &parseInteger);
+                for (const auto& index : continuationIndices) {
+                    QL_REQUIRE(index > 0, "Commodity future continuation index must be positive");
+                    expiryIndex.push_back(static_cast<QuantLib::Natural>(index));
+                }
+            }
+            // get conventions
+            QL_REQUIRE(commodityCurveTenors_.insert({name, expiryIndex}).second,
+                       "Commodities has duplicate pillar configs for key '" << name << "'");
+            namesCheck.erase(name);
+            defaultProvided = defaultProvided || name == "";
+        }
+
         QL_REQUIRE(defaultProvided || namesCheck.size() == 0, "Commodities has no tenors for "
                                                                   << "names '" << join(namesCheck, ",")
                                                                   << "' and no default tenor set has been given");
@@ -1597,6 +1727,48 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
         }
     }
 
+    DLOG("Loading intraday power curve data");
+    nodeChild = XMLUtils::getChildNode(node, "IntradayPowerCurves");
+    if (nodeChild && XMLUtils::getChildNode(nodeChild)) {
+        XMLNode* intradayPowerCurveSimNode = XMLUtils::getChildNode(nodeChild, "Simulate");
+        setIntradayPowerCurveSimulate(
+            intradayPowerCurveSimNode ? parseBool(XMLUtils::getNodeValue(intradayPowerCurveSimNode)) : false);
+
+        // Interpolation can be specified per intraday power curve name via the optional name attribute
+        for (XMLNode* interpolationNode : XMLUtils::getChildrenNodes(nodeChild, "Interpolation")) {
+            string name = XMLUtils::getAttribute(interpolationNode, "name");
+            intradayPowerCurveInterpolation_[name] = XMLUtils::getNodeValue(interpolationNode);
+        }
+
+        vector<string> intradayPowerCurveNames = XMLUtils::getChildrenValues(nodeChild, "Names", "Name", true);
+        setIntradayPowerCurveNames(intradayPowerCurveNames);
+
+        set<string> names = params_.find(RiskFactorKey::KeyType::IntradayPowerCurve)->second.second;
+        QL_REQUIRE(names.size() > 0, "Intraday power curves need at least one name");
+
+        vector<XMLNode*> tenorNodes = XMLUtils::getChildrenNodes(nodeChild, "Tenors");
+        QL_REQUIRE(tenorNodes.size() > 0, "Commodities needs at least one Tenors node");
+        set<string> namesCheck = names;
+        bool defaultProvided = false;
+        for (XMLNode* tenorNode : tenorNodes) {
+            string name = XMLUtils::getAttribute(tenorNode, "name");
+
+            vector<Period> tenors;
+            string strTenorList = XMLUtils::getNodeValue(tenorNode);
+            if (!strTenorList.empty()) {
+                tenors = parseListOfValues<Period>(XMLUtils::getNodeValue(tenorNode), &parsePeriod);
+            }
+
+            QL_REQUIRE(intradayPowerCurveTenors_.insert(make_pair(name, tenors)).second,
+                       "Intraday power curves has duplicate expiries for key '" << name << "'");
+            namesCheck.erase(name);
+            defaultProvided = name == "";
+        }
+        QL_REQUIRE(defaultProvided || namesCheck.size() == 0, "Intraday power curves has no tenors for "
+                                                                  << "names '" << join(namesCheck, ",")
+                                                                  << "' and no default tenor set has been given");
+    }
+
     DLOG("Loading credit states data");
     nodeChild = XMLUtils::getChildNode(node, "CreditStates");
     numberOfCreditStates_ = 0;
@@ -1652,6 +1824,7 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         if (key == "") {
             XMLUtils::addChild(doc, configNode, "Interpolation", interpolation_);
             XMLUtils::addChild(doc, configNode, "Extrapolation", extrapolation_);
+            XMLUtils::addChild(doc, configNode, "RollDown", yieldCurveRollDown_);
         }
         XMLUtils::appendNode(yieldCurvesNode, configNode);
     }
@@ -1700,6 +1873,9 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
 
         if (!defaultCurveExtrapolation_.empty()) {
             XMLUtils::addChild(doc, defaultCurvesNode, "Extrapolation", defaultCurveExtrapolation_);
+        }
+        if (!defaultCurveRollDown_.empty()) {
+            XMLUtils::addChild(doc, defaultCurvesNode, "RollDown", defaultCurveRollDown_);
         }
     }
 
@@ -1790,6 +1966,10 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, capFloorVolatilitiesNode, "UseCapAtm", capFloorVolUseCapAtm_);
         for (auto it = capFloorVolSmileDynamics_.begin(); it != capFloorVolSmileDynamics_.end(); it++) {
             XMLUtils::addChild(doc, capFloorVolatilitiesNode, "SmileDynamics", it->second, "key", it->first);
+        }
+        for (auto it = capFloorVolSmileForwardInteraction_.begin();
+            it != capFloorVolSmileForwardInteraction_.end(); it++) {
+            XMLUtils::addChild(doc, capFloorVolatilitiesNode, "SmileForwardInteraction", it->second, "key", it->first);
         }
     }
 
@@ -1982,16 +2162,60 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
         DLOG("Writing commodity price curves");
         XMLNode* commodityPriceNode = XMLUtils::addChild(doc, marketNode, "Commodities");
         XMLUtils::addChild(doc, commodityPriceNode, "Simulate", commodityCurveSimulate());
+        XMLUtils::addChild(doc, commodityPriceNode, "RollDown", commodityCurveRollDown());
+        if (commodityCurveExtrapolation_) {
+            XMLUtils::addChild(doc, commodityPriceNode, "Extrapolation", *commodityCurveExtrapolation_);
+        }
         XMLUtils::addChildren(doc, commodityPriceNode, "Names", "Name", commodityNames());
 
-        // Write out tenors node for each commodity name
-        for (auto kv : commodityCurveTenors_) {
+        // Write out interpolation node for each commodity name (key "" is the default for all names)
+        for (auto kv : commodityCurveInterpolation_) {
+            XMLNode* interpolationNode = doc.allocNode("Interpolation", kv.second);
+            XMLUtils::addAttribute(doc, interpolationNode, "name", kv.first);
+            XMLUtils::appendNode(commodityPriceNode, interpolationNode);
+        }
+
+        for (const auto& [name, tenors] : commodityCurveTenors_) {
+            string nodeValue;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&tenors)) {
+                nodeValue =
+                    join(*periods | transformed([](QuantLib::Period p) { return ore::data::to_string(p); }), ",");
+                XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
+                XMLUtils::addAttribute(doc, tenorsNode, "name", name);
+                XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+            } else if (auto expiries = std::get_if<vector<QuantLib::Natural>>(&tenors)) {
+                nodeValue = join(*expiries | transformed([](const auto& i) { return to_string(i); }), ",");
+                XMLNode* tenorsNode = doc.allocNode("FutureContinuationIndices", nodeValue);
+                XMLUtils::addAttribute(doc, tenorsNode, "name", name);
+                XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+            } else {
+                QL_FAIL("Unexpected type in commodityCurveTenors_ variant");
+            }
+        }
+    }
+
+    // Intraday power curves
+    if (!intradayPowerCurveNames().empty()) {
+        DLOG("Writing intraday power curves");
+        XMLNode* intradayPowerCurveNode = XMLUtils::addChild(doc, marketNode, "IntradayPowerCurves");
+        XMLUtils::addChild(doc, intradayPowerCurveNode, "Simulate", intradayPowerCurveSimulate());
+        XMLUtils::addChildren(doc, intradayPowerCurveNode, "Names", "Name", intradayPowerCurveNames());
+
+        // Write out interpolation node for each intraday power curve name (key "" is the default for all names)
+        for (auto kv : intradayPowerCurveInterpolation_) {
+            XMLNode* interpolationNode = doc.allocNode("Interpolation", kv.second);
+            XMLUtils::addAttribute(doc, interpolationNode, "name", kv.first);
+            XMLUtils::appendNode(intradayPowerCurveNode, interpolationNode);
+        }
+
+        // Write out tenors node for each intraday power curve name
+        for (auto kv : intradayPowerCurveTenors_) {
             // Single bar here is a boost range adaptor. Documented here:
             // https://www.boost.org/doc/libs/1_71_0/libs/range/doc/html/range/reference/adaptors/introduction.html
             string nodeValue = join(kv.second | transformed([](Period p) { return ore::data::to_string(p); }), ",");
             XMLNode* tenorsNode = doc.allocNode("Tenors", nodeValue);
             XMLUtils::addAttribute(doc, tenorsNode, "name", kv.first);
-            XMLUtils::appendNode(commodityPriceNode, tenorsNode);
+            XMLUtils::appendNode(intradayPowerCurveNode, tenorsNode);
         }
     }
 

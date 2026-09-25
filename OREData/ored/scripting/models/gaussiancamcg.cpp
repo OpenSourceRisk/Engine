@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/models/gaussiancamcg.hpp>
 #include <ored/scripting/models/lgmcg.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -108,13 +109,6 @@ GaussianCamCG::GaussianCamCG(
             conditionalExpectationModelStates.end();
 
 } // GaussianCamCG ctor
-
-const Date& GaussianCamCG::referenceDate() const {
-    calculate();
-    return referenceDate_;
-}
-
-Size GaussianCamCG::size() const { return ModelCG::size(); }
 
 void GaussianCamCG::performCalculations() const {
 
@@ -726,6 +720,7 @@ std::size_t GaussianCamCG::getDiscount(const Size idx, const Date& s, const Date
 
 std::size_t GaussianCamCG::numeraire(const Date& s, const std::string& currency,
                                      const std::string& localBaseCurrency) const {
+    calculate();
     auto ccy = std::find(currencies_.begin(), currencies_.end(), currency.empty() ? baseCurrency() : currency);
     QL_REQUIRE(ccy != currencies_.end(), "currency " << currency << " not handled");
     Size cidx = std::distance(currencies_.begin(), ccy);
@@ -769,6 +764,8 @@ std::set<std::size_t> GaussianCamCG::npvRegressors(const Date& obsdate,
                                                    const std::optional<std::set<std::string>>& relevantCurrencies,
                                                    const std::string& localBaseCurrency,
                                                    const std::string& localBaseCurrencyPaths) const {
+
+    calculate();
 
     std::set<std::size_t> state;
 
@@ -861,7 +858,7 @@ std::size_t GaussianCamCG::npv(const std::size_t amount, const Date& obsdate, co
 
     if (evalState.empty()) {
         std::set<std::size_t> r = npvRegressors(obsdate, std::nullopt);
-        evalState.insert(state.end(), r.begin(), r.end());
+        evalState.insert(evalState.end(), r.begin(), r.end());
         for (auto const& r : addRegressors) {
             if (r != ComputationGraph::nan) {
                 evalState.push_back(r);

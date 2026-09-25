@@ -25,10 +25,11 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
 #include <qle/termstructures/dynamicstype.hpp>
+
+#include <boost/variant.hpp>
 
 namespace ore {
 namespace analytics {
@@ -100,9 +101,16 @@ public:
         vector<Real> shifts; 
     };
 
+    struct IntradayPowerShiftData {
+        ShiftType shiftType;
+        vector<Period> shiftTenors;
+        vector<Real> shifts;
+    };
+
 
     struct StressTestData {
         string label;
+        boost::variant<boost::blank, QuantLib::Date, QuantLib::Period> date;
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShifts;       // by currency code
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> indexCurveShifts;    // by index name
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> yieldCurveShifts;          // by yield curve name
@@ -111,6 +119,7 @@ public:
         map<string, QuantLib::ext::shared_ptr<SpotShiftData>> equityShifts;         // by equity
         map<string, QuantLib::ext::shared_ptr<VolShiftData>> equityVolShifts;             // by equity
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> commodityCurveShifts;       // by commodity
+        map<string, QuantLib::ext::shared_ptr<IntradayPowerShiftData>> intradayPowerCurveShifts; // by intraday power curve
         map<string, QuantLib::ext::shared_ptr<CommodityVolShiftData>> commodityVolShifts;  // by commodity
         map<string, QuantLib::ext::shared_ptr<CapFloorVolShiftData>> capVolShifts; // by currency
         map<string, QuantLib::ext::shared_ptr<SwaptionVolShiftData>> swaptionVolShifts;  // by currency
@@ -152,6 +161,11 @@ public:
         void setCommodityVolShift(std::string s,
                                const QuantLib::ext::shared_ptr<StressTestScenarioData::CommodityVolShiftData>& csd) { 
             commodityVolShifts[s] = csd;
+        }
+        void setIntradayPowerCurveShift(
+            std::string s,
+            const QuantLib::ext::shared_ptr<StressTestScenarioData::IntradayPowerShiftData>& csd) {
+            intradayPowerCurveShifts[s] = csd;
         }
         void setCapVolShift(std::string s,
                             const QuantLib::ext::shared_ptr<StressTestScenarioData::CapFloorVolShiftData>& csd) {
@@ -237,6 +251,14 @@ public:
                 vsd.push_back(std::make_pair(k, v));
             }
             return vsd;
+        };
+        std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<IntradayPowerShiftData>>>
+        getIntradayPowerCurveShifts() const {
+            std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<IntradayPowerShiftData>>> ipsd;
+            for (const auto& [k, v] : intradayPowerCurveShifts) {
+                ipsd.push_back(std::make_pair(k, v));
+            }
+            return ipsd;
         };
         std::vector<std::pair<std::string, QuantLib::ext::shared_ptr<CapFloorVolShiftData>>>
         getCapVolShifts() const {

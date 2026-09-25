@@ -17,11 +17,15 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/bondfuture.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bondfuture.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 
 #include <qle/instruments/forwardbond.hpp>
@@ -122,6 +126,10 @@ XMLNode* BondFuture::toXML(XMLDocument& doc) const
         XMLUtils::addChild(doc, bondFutureNode, "UseFuturePrice", *useFuturePrice_);
     XMLUtils::appendNode(node, bondFutureNode);
     return node;
+}
+
+bool BondFuture::isLong() const {
+    return parsePositionType(longShort_) == QuantLib::Position::Type::Long;
 }
 
 bool BondFuture::applyConversionFactor() const

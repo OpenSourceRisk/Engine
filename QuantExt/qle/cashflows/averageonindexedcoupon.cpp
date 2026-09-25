@@ -39,10 +39,11 @@ AverageONIndexedCoupon::AverageONIndexedCoupon(const Date& paymentDate, Real nom
                                                const DayCounter& dayCounter, const Period& lookback,
                                                const Size fixingDays, const Date& rateComputationStartDate,
                                                const Date& rateComputationEndDate, const bool telescopicValueDates,
-                                               bool observationShift, bool staleDatesCheck)
+                                               bool observationShift, bool staleDatesCheck,
+                                               const ext::optional<Rounding>& rounding)
     : OvernightIndexedCouponBase(Type::Averaging, paymentDate, nominal, startDate, endDate, overnightIndex, gearing,
         spread, Date(), Date(), dayCounter, telescopicValueDates, lookback, rateCutoff, fixingDays,
-        rateComputationStartDate, rateComputationEndDate, observationShift, staleDatesCheck) {
+        rateComputationStartDate, rateComputationEndDate, observationShift, staleDatesCheck, rounding) {
     setPricer(ext::make_shared<AverageONIndexedCouponPricer>());
 }
 
@@ -228,7 +229,8 @@ Handle<OptionletVolatilityStructure> CapFlooredAverageONIndexedCouponPricer::cap
 AverageONLeg::AverageONLeg(const Schedule& schedule, const QuantLib::ext::shared_ptr<OvernightIndex>& i)
     : schedule_(schedule), overnightIndex_(i), paymentAdjustment_(Following), paymentLag_(0),
       telescopicValueDates_(false), paymentCalendar_(schedule.calendar()), rateCutoff_(0), lookback_(0 * Days),
-      fixingDays_(Null<Size>()), includeSpread_(false), nakedOption_(false), localCapFloor_(false), inArrears_(true) {}
+      fixingDays_(Null<Size>()), includeSpread_(false), nakedOption_(false), localCapFloor_(false), inArrears_(true),
+      observationShift_(true), staleDatesCheck_(true) {}
 
 AverageONLeg& AverageONLeg::withNotional(Real notional) {
     notionals_ = std::vector<Real>(1, notional);
@@ -285,7 +287,7 @@ AverageONLeg& AverageONLeg::withPaymentCalendar(const Calendar& calendar) {
     return *this;
 }
 
-AverageONLeg& AverageONLeg::withPaymentLag(Natural lag) {
+AverageONLeg& AverageONLeg::withPaymentLag(Integer lag) {
     paymentLag_ = lag;
     return *this;
 }
@@ -377,6 +379,16 @@ AverageONLeg& AverageONLeg::withStaleDatesCheck(bool staleDatesCheck) {
     return *this;
 }
 
+AverageONLeg& AverageONLeg::withRounding(const ext::optional<Rounding>& rounding) {
+    rounding_ = rounding;
+    return *this;
+}
+
+AverageONLeg& AverageONLeg::withRateComputationSchedule(Schedule rateComputationSchedule) {
+    rateComputationSchedule_ = std::move(rateComputationSchedule);
+    return *this;
+}
+
 AverageONLeg::operator Leg() const {
 
     QL_REQUIRE(!notionals_.empty(), "No notional given for average overnight leg.");
@@ -406,6 +418,13 @@ AverageONLeg::operator Leg() const {
                                                   << n << ")");
     }
 
+    if (!rateComputationSchedule_.empty()) {
+        QL_REQUIRE(rateComputationSchedule_.size() - 1 == n, "Expected number of rate computation schedule periods ("
+            << rateComputationSchedule_.size() - 1 << ") to equal the number of calculation periods (" << n << ")");
+    }
+
+    const auto& lrpCalendar = lastRecentPeriodCalendar_.empty() ? calendar : lastRecentPeriodCalendar_;
+
     for (Size i = 0; i < n; ++i) {
         refStart = start = schedule_.date(i);
         refEnd = end = schedule_.date(i + 1);
@@ -428,31 +447,36 @@ AverageONLeg::operator Leg() const {
         // - the coupon start and end date, if in arrears, and
         // - the previous coupon start and end date, if in advance.
         // In addition, adjust the start date, if a last recent period is given.
+        // If a rate computation schedule is given, use its schedule dates instead.
 
         Date rateComputationStartDate, rateComputationEndDate;
-        if (inArrears_) {
-            // in arrears fixing (i.e. the "classic" case)
-            rateComputationStartDate = start;
-            rateComputationEndDate = end;
+        if (!rateComputationSchedule_.empty()) {
+            rateComputationStartDate = rateComputationSchedule_.date(i);
+            rateComputationEndDate = rateComputationSchedule_.date(i + 1);
         } else {
-            // handle in advance fixing
-            if (i > 0) {
-                // if there is a previous period, we take that
-                rateComputationStartDate = schedule_.date(i - 1);
-                rateComputationEndDate = schedule_.date(i);
+            if (inArrears_) {
+                // in arrears fixing (i.e. the "classic" case)
+                rateComputationStartDate = start;
+                rateComputationEndDate = end;
             } else {
-                // otherwise we construct the previous period
-                rateComputationEndDate = start;
-                if (schedule_.hasTenor() && schedule_.tenor() != 0 * Days)
-                    rateComputationStartDate = calendar.adjust(start - schedule_.tenor(), Preceding);
-                else
-                    rateComputationStartDate = calendar.adjust(start - (end - start), Preceding);
+                // handle in advance fixing
+                if (i > 0) {
+                    // if there is a previous period, we take that
+                    rateComputationStartDate = schedule_.date(i - 1);
+                    rateComputationEndDate = schedule_.date(i);
+                } else {
+                    // otherwise we construct the previous period
+                    rateComputationEndDate = start;
+                    if (schedule_.hasTenor() && schedule_.tenor() != 0 * Days)
+                        rateComputationStartDate = calendar.adjust(start - schedule_.tenor(), Preceding);
+                    else
+                        rateComputationStartDate = calendar.adjust(start - (end - start), Preceding);
+                }
             }
-        }
 
-        if (lastRecentPeriod_) {
-            rateComputationStartDate = (lastRecentPeriodCalendar_.empty() ? calendar : lastRecentPeriodCalendar_)
-                                           .advance(rateComputationEndDate, -*lastRecentPeriod_);
+            if (lastRecentPeriod_) {
+                rateComputationStartDate = lrpCalendar.advance(rateComputationEndDate, -*lastRecentPeriod_);
+            }
         }
 
         // build coupon
@@ -468,7 +492,7 @@ AverageONLeg::operator Leg() const {
                 paymentDate, detail::get(notionals_, i, notionals_.back()), start, end, overnightIndex_,
                 detail::get(gearings_, i, 1.0), detail::get(spreads_, i, 0.0), rateCutoff_, paymentDayCounter_,
                 lookback_, fixingDays_, rateComputationStartDate, rateComputationEndDate, telescopicValueDates_,
-                observationShift_, staleDatesCheck_);
+                observationShift_, staleDatesCheck_, rounding_);
             if (couponPricer_) {
                 cpn->setPricer(couponPricer_);
             }

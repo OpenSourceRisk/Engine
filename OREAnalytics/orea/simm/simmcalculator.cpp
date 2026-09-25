@@ -1,4 +1,4 @@
-/*
+﻿/*
  Copyright (C) 2018 Quaternion Risk Management Ltd
  All rights reserved.
 
@@ -16,8 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
-#include <orea/simm/crifloader.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/simmcalculator.hpp>
 #include <orea/simm/simmconfigurationbase.hpp>
@@ -27,7 +27,7 @@
 #include <numeric>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/math/comparison.hpp>
 #include <ql/quote.hpp>
@@ -46,7 +46,6 @@ using std::string;
 using std::tuple;
 using std::vector;
 
-using ore::data::checkCurrency;
 using ore::data::Market;
 using ore::data::NettingSetDetails;
 using ore::data::parseBool;
@@ -90,11 +89,11 @@ SimmCalculator::SimmCalculator(const QuantLib::ext::shared_ptr<ore::analytics::C
 
     timer_.start("Total");
 
-    QL_REQUIRE(checkCurrency(calculationCcyCall_), "SIMM Calculator: The Call side calculation currency ("
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(calculationCcyCall_), "SIMM Calculator: The Call side calculation currency ("
                                                        << calculationCcyCall_ << ") must be a valid ISO currency code");
-    QL_REQUIRE(checkCurrency(calculationCcyPost_), "SIMM Calculator: The Post side calculation currency ("
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(calculationCcyPost_), "SIMM Calculator: The Post side calculation currency ("
                                                        << calculationCcyPost_ << ") must be a valid ISO currency code");
-    QL_REQUIRE(checkCurrency(resultCcy_),
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(resultCcy_),
                "SIMM Calculator: The result currency (" << resultCcy_ << ") must be a valid ISO currency code");
 
     timer_.start("Cleaning up CRIF input");

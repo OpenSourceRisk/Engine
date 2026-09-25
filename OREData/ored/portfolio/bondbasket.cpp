@@ -17,11 +17,18 @@
 */
 
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondbasket.hpp>
+#include <ored/portfolio/bond.hpp>
+#include <ored/portfolio/enginefactory.hpp>
+#include <qle/instruments/bondbasket.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/marketdata.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/fxindex.hpp>
 

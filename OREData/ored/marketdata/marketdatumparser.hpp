@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/marketdatum.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>

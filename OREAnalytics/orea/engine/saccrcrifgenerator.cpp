@@ -7,12 +7,14 @@
     \brief Class that generates a SA-CCR CRIF report
  */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/engine/saccrcrifgenerator.hpp>
 #include <orea/engine/saccrtradedata.hpp>
 #include <orea/simm/crif.hpp>
 #include <ored/portfolio/collateralbalance.hpp>
 #include <ored/portfolio/nettingsetmanager.hpp>
+#include <ored/portfolio/nettingsetdefinition.hpp>
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>

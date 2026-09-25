@@ -49,8 +49,7 @@ public:
                    "IrHwStateProcess only supports dicsretization Euler");
     }
     Size size() const override {
-        return parametrization_->n() +
-               (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? parametrization_->n() : 0);
+        return parametrization_->n() + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? 1 : 0);
     }
     Size factors() const override {
         return parametrization_->m() + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA &&

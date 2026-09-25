@@ -54,6 +54,7 @@ inflationcapfloor.cpp
 inflationcurve.cpp
 legdata.cpp
 localvol.cpp
+marketdata.cpp
 mxnircurves.cpp
 optionpaymentdata.cpp
 ored_commodityforward.cpp
@@ -70,6 +71,7 @@ strike.cpp
 swaption.cpp
 testsuite.cpp
 todaysmarket.cpp
+tradecashflowvalues.cpp
 value.cpp
 xmlmanipulation.cpp
 yieldcurve.cpp
@@ -88,6 +90,10 @@ if (ORE_ENABLE_PARALLEL_UNIT_TEST_RUNNER)
     if(UNIX AND NOT APPLE)
         add_rt_library(ored-test-suite)
     endif()
+endif()
+
+if (QL_USE_PCH)
+    target_precompile_headers(ored-test-suite REUSE_FROM ${ORED_LIB_NAME})
 endif()
 
 # under windows our unit test code switches to .. since it assumes the test executable is run from /bin

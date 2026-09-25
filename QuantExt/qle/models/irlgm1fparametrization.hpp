@@ -29,6 +29,8 @@
 #include <ql/experimental/math/piecewiseintegral.hpp>
 #include <ql/handle.hpp>
 #include <ql/math/integrals/integral.hpp>
+#include <ql/math/integrals/simpsonintegral.hpp>
+#include <ql/math/integrals/segmentintegral.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
 #include <map>
 
@@ -66,7 +68,7 @@ public:
 
     Size numberOfParameters() const override { return 2; }
 
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     Real shift_, scaling_;
@@ -127,8 +129,8 @@ inline Real Lgm1fParametrization<TS>::zetan(const Size n, const Time t,
     }
 }
 
-template <class TS> inline void Lgm1fParametrization<TS>::update() const {
-    Parametrization::update();
+template <class TS> inline void Lgm1fParametrization<TS>::updateParametrization() const {
+    Parametrization::updateParametrization();
     zetan_cached_.clear();
 }
 

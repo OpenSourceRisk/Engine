@@ -22,14 +22,17 @@
 
 #pragma once
 
-#include <ored/portfolio/portfolio.hpp>
-
 #include <map>
 #include <set>
 #include <string>
 
+#include <ql/optional.hpp>
+#include <ql/shared_ptr.hpp>
+
 namespace ore {
 namespace data {
+
+class Portfolio;
 
 /*! Abstract class that defines an interface for getting additional fields
     for a given trade ID.
@@ -83,6 +86,12 @@ public:
 
     //! Returns the npv currency for a given trade ID \p tradeId
     std::string npvCurrency(const std::string& tradeId) const override;
+
+    /*! Try getting `fieldName` from additional fields in envelope of `tradeId`.
+        If `checkAdditionalData` is `true`, check the trade's additional data if not found in the envelope fields.
+    */
+    QuantLib::ext::optional<std::string> tryGetField(const std::string& tradeId,
+        const std::string& fieldName, bool checkAdditionalData = false) const;
 
 private:
     //! The portfolio of trades

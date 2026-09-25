@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <ored/configuration/conventions.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ql/cashflow.hpp>
 
@@ -65,6 +64,17 @@ private:
         on which the leg is based is averaging. This flag is false in all other circumstances.
     */
     mutable bool allAveraging_;
+};
+
+class IntradayPowerFloatingLegBuilder : public LegBuilder {
+public:
+    IntradayPowerFloatingLegBuilder() : LegBuilder(LegType::IntradayPowerFloating) {}
+    Leg buildLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                 RequiredFixings& requiredFixings, const std::string& configuration,
+                 const QuantLib::Date& openEndDateReplacement = Null<Date>(), const bool useXbsCurves = false,
+                 const bool attachPricer = true,
+                 std::set<std::tuple<std::set<std::string>, std::string, std::string>>* productModelEngines =
+                     nullptr) const override;
 };
 
 } // namespace data

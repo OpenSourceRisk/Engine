@@ -16,17 +16,23 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondtotalreturnswap.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/builders/bondtotalreturnswap.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
+#include <ored/portfolio/utilities.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/indexes/bondindex.hpp>
 #include <qle/instruments/bondtotalreturnswap.hpp>
@@ -46,6 +52,7 @@ using namespace QuantExt;
 
 namespace ore {
 namespace data {
+
 
 void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
@@ -140,6 +147,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     additionalData_["underlyingSecurityId"] = bondData_.securityId();
 
     Schedule schedule = makeSchedule(scheduleData_);
+    const auto& scheduleDates = schedule.dates();
 
     auto configuration = builder_trs->configuration(MarketContext::pricing);
     auto legBuilder = engineFactoryOverride->legBuilder(fundingLegData_.legType());
@@ -150,32 +158,34 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     // build return leg valuation and payment schedule
     DLOG("build valuation and payment dates vectors");
 
+    // Valuation dates.
     Period observationLag = observationLag_.empty() ? 0 * Days : parsePeriod(observationLag_);
     Calendar observationCalendar = parseCalendar(observationCalendar_);
     BusinessDayConvention observationConvention =
         observationConvention_.empty() ? Unadjusted : parseBusinessDayConvention(observationConvention_);
+    vector<Date> valuationDates;
+    valuationDates.reserve(scheduleDates.size());
+    for (auto const& d : scheduleDates)
+        valuationDates.push_back(observationCalendar.advance(d, -observationLag, observationConvention));
 
+    // Payment dates.
+    vector<Date> paymentDates;
     PaymentLag paymentLag = parsePaymentLag(paymentLag_);
     Period payLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
     Calendar paymentCalendar = parseCalendar(paymentCalendar_);
-    BusinessDayConvention paymentConvention =
-        paymentConvention_.empty() ? Unadjusted : parseBusinessDayConvention(paymentConvention_);
-
-    std::vector<Date> valuationDates, paymentDates;
-
-    for (auto const& d : schedule.dates()) {
-        valuationDates.push_back(observationCalendar.advance(d, -observationLag, observationConvention));
-        if (d != schedule.dates().front())
-            paymentDates.push_back(paymentCalendar.advance(d, payLagPeriod, paymentConvention));
-    }
-
-    if (!paymentDates_.empty()) {
-        paymentDates.clear();
-        QL_REQUIRE(paymentDates_.size() + 1 == valuationDates.size(),
-                   "paymentDates size (" << paymentDates_.size() << ") does no match valuatioDates size ("
-                                         << valuationDates.size() << ") minus 1");
-        for (auto const& s : paymentDates_)
-            paymentDates.push_back(parseDate(s));
+    if (paymentDates_.empty()) {
+        // Create payment dates if payment dates are not provided.
+        BusinessDayConvention paymentConvention = paymentConvention_.empty() ? Unadjusted :
+            parseBusinessDayConvention(paymentConvention_);
+        paymentDates = createPaymentDates(scheduleData_, schedule, paymentCalendar, paymentConvention,
+            payLagPeriod, paymentLagUnit_, paymentLagAnchor_);
+    } else {
+        // Use payment dates if they are provided.
+        QL_REQUIRE(paymentDates_.size() + 1 == scheduleDates.size(), "BondTRS: return payment dates size (" <<
+            paymentDates_.size() << ") does not match schedule dates size (" << scheduleDates.size() << ") minus 1");
+        paymentDates.reserve(scheduleDates.size() - 1);
+        for (const auto& pmtDtStr : paymentDates_)
+            paymentDates.push_back(parseDate(pmtDtStr));
     }
 
     DLOG("valuation schedule:");
@@ -194,6 +204,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
             buildFxIndex(fxIndex_, fundingLegData_.currency(), bondData_.currency(), engineFactoryOverride->market(),
                          engineFactoryOverride->configuration(MarketContext::pricing));
     }
+
 
     // compute initial price taking into account the possible scaling with priceQuoteBaseValue and 100.0
     Real effectiveInitialPrice = bondIndexBuilder.priceAdjustment(initialPrice_);
@@ -237,7 +248,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     Leg fundingNotionalLeg;
     if (fundingLegData_.notionalInitialExchange() || fundingLegData_.notionalFinalExchange() ||
         fundingLegData_.notionalAmortizingExchange()) {
-        Natural fundingLegPayLag = 0;
+        Integer fundingLegPayLag = 0;
         fundingNotionalLeg =
             makeNotionalLeg(fundingLeg, fundingLegData_.notionalInitialExchange(),
                             fundingLegData_.notionalFinalExchange(), fundingLegData_.notionalAmortizingExchange(),
@@ -245,13 +256,52 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
                             parseCalendar(fundingLegData_.paymentCalendar()));
     }
 
+    std::vector<Date> bondCashflowPaymentDates;
+    if (payBondCashFlowsOnFundingLegDates_) {
+        for (const auto& cf : fundingLeg) {
+            bondCashflowPaymentDates.push_back(cf->date());
+        }
+        for (const auto& cf : fundingNotionalLeg) {
+            bondCashflowPaymentDates.push_back(cf->date());
+        }
+        std::sort(bondCashflowPaymentDates.begin(), bondCashflowPaymentDates.end());
+        bondCashflowPaymentDates.erase(std::unique(bondCashflowPaymentDates.begin(), bondCashflowPaymentDates.end()), bondCashflowPaymentDates.end());
+    }
+
+    QuantLib::ext::shared_ptr<QuantExt::BondTRS> bondTRS;
+    std::optional<QuantExt::BondTRS::AdditionalCashFlowInput> additional;
+
+    // build (possibly) additional cash flow leg
+    if (hasAdditionalCashflowData_) {
+        QL_REQUIRE(additionalCashflowLegData_.legType() == LegType::Cashflow,
+                   "BondTRS: additional cash flow leg must have type Cashflow");
+
+        QL_REQUIRE(additionalCashflowLegData_.currency() == bondData_.currency() ||
+                       additionalCashflowLegData_.currency() == fundingLegData_.currency(),
+                    "BondTRS: additional cash flow currency (" << additionalCashflowLegData_.currency() 
+                    << ") must be either bond currency (" << bondData_.currency() 
+                    << ") or funding leg currency (" << fundingLegData_.currency() << ")");
+
+        Leg aCashFlowLeg =
+            legBuilder->buildLeg(additionalCashflowLegData_, engineFactoryOverride, requiredFixings_, configuration);
+
+        QuantExt::BondTRS::AdditionalCashFlowInput acf;
+
+        acf.additionalCashFlowLeg = aCashFlowLeg;
+        acf.additionalCFCurrency = parseCurrency(additionalCashflowLegData_.currency());
+        acf.additionalCashflowLegPayer = additionalCashflowLegData_.isPayer();
+
+        additional = acf;
+    }
+
     QL_REQUIRE(fundingLegData_.isPayer() != payTotalReturnLeg_,
                "funding leg and total return lag are both rec or both pay");
-    auto bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
+    bondTRS = QuantLib::ext::make_shared<QuantExt::BondTRS>(
         bondIndex, bondNotional, effectiveInitialPrice, std::vector<QuantLib::Leg>{fundingLeg, fundingNotionalLeg},
         payTotalReturnLeg_, valuationDates, paymentDates, fxIndex, payBondCashFlowsImmediately_,
         parseCurrency(fundingLegData_.currency()), parseCurrency(bondData_.currency()), applyFxIndexFixingDays_,
-        payLagPeriod, paymentCalendar);
+        payLagPeriod, paymentCalendar, bondCashflowPaymentDates, additional);
+
 
     QuantLib::ext::shared_ptr<BondTRSEngineBuilder> trsBondBuilder =
         QuantLib::ext::dynamic_pointer_cast<BondTRSEngineBuilder>(builder_trs);
@@ -326,6 +376,12 @@ void BondTRS::fromXML(XMLNode* node) {
     paymentCalendar_ = XMLUtils::getChildValue(bondTRSDataNode, "PaymentCalendar");
     paymentDates_ = XMLUtils::getChildrenValues(bondTRSDataNode, "PaymentDates", "PaymentDate");
 
+    if (auto tmp = XMLUtils::getChildNode(bondTRSDataNode, "PaymentLagUnit"))
+        paymentLagUnit_ = parseDateDeltaUnit(XMLUtils::getNodeValue(tmp));
+
+    if (auto tmp = XMLUtils::getChildNode(bondTRSDataNode, "PaymentLagAnchor"))
+        paymentLagAnchor_ = parseDateDeltaAnchor(XMLUtils::getNodeValue(tmp));
+
     initialPrice_ = Null<Real>();
     if (auto n = XMLUtils::getChildNode(bondTRSDataNode, "InitialPrice"))
         initialPrice_ = parseReal(XMLUtils::getNodeValue(n));
@@ -345,11 +401,24 @@ void BondTRS::fromXML(XMLNode* node) {
     }
     payBondCashFlowsImmediately_ =
         XMLUtils::getChildValueAsBool(bondTRSDataNode, "PayBondCashFlowsImmediately", false, false);
+    payBondCashFlowsOnFundingLegDates_ =
+        XMLUtils::getChildValueAsBool(bondTRSDataNode, "PayBondCashFlowsOnFundingLegDates", false, false);
 
     XMLNode* bondTRSFundingNode = XMLUtils::getChildNode(bondTRSNode, "FundingData");
     XMLNode* fLegNode = XMLUtils::getChildNode(bondTRSFundingNode, "LegData");
     fundingLegData_ = LegData();
     fundingLegData_.fromXML(fLegNode);
+
+    // extract additional cash flow leg if present
+    XMLNode* bondTRSAdditionalCashFlowNode = XMLUtils::getChildNode(bondTRSNode, "AdditionalCashflowData");
+    additionalCashflowLegData_ = LegData();
+    if (bondTRSAdditionalCashFlowNode) {
+        hasAdditionalCashflowData_ = true;
+        XMLNode* acfLegNode = XMLUtils::getChildNode(bondTRSAdditionalCashFlowNode, "LegData");
+
+        QL_REQUIRE(acfLegNode, "BondTRS: No LegData node in AdditionalCashflowData");
+        additionalCashflowLegData_.fromXML(acfLegNode);
+    }
 }
 
 XMLNode* BondTRS::toXML(XMLDocument& doc) const {
@@ -381,6 +450,10 @@ XMLNode* BondTRS::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, trsDataNode, "PaymentCalendar", paymentCalendar_);
     if (!paymentDates_.empty())
         XMLUtils::addChildren(doc, trsDataNode, "PaymentDates", "PaymentDate", paymentDates_);
+    if (paymentLagUnit_)
+        XMLUtils::addChild(doc, trsDataNode, "PaymentLagUnit", to_string(*paymentLagUnit_));
+    if (paymentLagAnchor_)
+        XMLUtils::addChild(doc, trsDataNode, "PaymentLagAnchor", to_string(*paymentLagAnchor_));
 
     if (!fxIndex_.empty()) {
         XMLNode* fxNode = doc.allocNode("FXTerms");
@@ -393,10 +466,19 @@ XMLNode* BondTRS::toXML(XMLDocument& doc) const {
     XMLUtils::appendNode(trsDataNode, scheduleData_.toXML(doc));
 
     XMLUtils::addChild(doc, trsDataNode, "PayBondCashFlowsImmediately", payBondCashFlowsImmediately_);
+    if (payBondCashFlowsOnFundingLegDates_)
+        XMLUtils::addChild(doc, trsDataNode, "PayBondCashFlowsOnFundingLegDates", payBondCashFlowsOnFundingLegDates_);
 
     XMLNode* fundingDataNode = doc.allocNode("FundingData");
     XMLUtils::appendNode(bondTRSNode, fundingDataNode);
     XMLUtils::appendNode(fundingDataNode, fundingLegData_.toXML(doc));
+
+    if (hasAdditionalCashflowData_) {
+        XMLNode* additionalCFDataNode = doc.allocNode("AdditionalCashflowData");
+        XMLUtils::appendNode(bondTRSNode, additionalCFDataNode);
+        XMLUtils::appendNode(additionalCFDataNode, additionalCashflowLegData_.toXML(doc));
+    }
+    
     return node;
 }
 

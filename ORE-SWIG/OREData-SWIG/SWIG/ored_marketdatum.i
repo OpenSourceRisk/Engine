@@ -121,8 +121,19 @@ using ore::data::BondFutureOptionQuote;
 namespace ore {
 namespace data {
 
-class BaseStrike;
-class Expiry;
+class BaseStrike {
+public:
+    virtual ~BaseStrike() {}
+    virtual void fromString(const std::string& strStrike) = 0;
+    virtual std::string toString() const = 0;
+};
+
+class Expiry {
+public:
+    virtual ~Expiry() {}
+    virtual void fromString(const std::string& strExpiry) = 0;
+    virtual std::string toString() const = 0;
+};
 
 ext::shared_ptr<ore::data::MarketDatum> parseMarketDatum(const Date&, const std::string&, const Real&);
 
@@ -288,13 +299,11 @@ public:
 
 class MMFutureQuote : public MarketDatum {
 public:
-    MMFutureQuote(Real value, Date asofDate, const std::string& name,
-                  MarketDatum::QuoteType quoteType, std::string ccy, std::string expiry,
-                  std::string contract = "", Period tenor = 3 * Months);
+    MMFutureQuote(Real value, const Date& asofDate, const std::string& name,
+                  MarketDatum::QuoteType quoteType, const std::string& ccy, const std::string& expiry,
+                  const std::string& contract = "", const Period& tenor = 3 * Months);
     const std::string& ccy() const;
-    const std::string expiry() const;
-    Natural expiryYear() const;
-    Month expiryMonth() const;
+    const std::string& expiry() const;
     const std::string& contract() const;
     const Period& tenor() const;
     %extend {
@@ -306,13 +315,11 @@ public:
 
 class OIFutureQuote : public MarketDatum {
 public:
-    OIFutureQuote(Real value, Date asofDate, const std::string& name,
-                  MarketDatum::QuoteType quoteType, std::string ccy, std::string expiry,
-                  std::string contract = "", Period tenor = 3 * Months);
+    OIFutureQuote(Real value, const Date& asofDate, const std::string& name,
+                  MarketDatum::QuoteType quoteType, const std::string& ccy, const std::string& contractMonth,
+                  const std::string& contract = "", const Period& tenor = 3 * Months);
     const std::string& ccy() const;
-    const std::string expiry() const;
-    Natural expiryYear() const;
-    Month expiryMonth() const;
+    const std::string& contractMonth() const;
     const std::string& contract() const;
     const Period& tenor() const;
     %extend {
@@ -892,12 +899,12 @@ public:
         QuoteType quoteType,
         std::string contractName,
         std::string expiry,
-        QuantLib::ext::shared_ptr<BaseStrike> strike,
+        ext::shared_ptr<BaseStrike> strike,
         bool isCall = true);
 
     const std::string& contractName() const;
     const std::string& expiry() const;
-    const QuantLib::ext::shared_ptr<BaseStrike>& strike() const;
+    const ext::shared_ptr<BaseStrike>& strike() const;
     bool isCall();
 
     // Not sure if we still need this type of explicit method to expose downcasting but keep it for consistency.

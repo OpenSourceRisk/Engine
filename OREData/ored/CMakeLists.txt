@@ -8,6 +8,7 @@ configuration/capfloorvolcurveconfig.cpp
 configuration/cdsvolcurveconfig.cpp
 configuration/commoditycurveconfig.cpp
 configuration/commodityvolcurveconfig.cpp
+configuration/intradaypowercurveconfig.cpp
 configuration/conventions.cpp
 configuration/correlationcurveconfig.cpp
 configuration/currencyconfig.cpp
@@ -39,6 +40,7 @@ marketdata/commoditycurve.cpp
 marketdata/commodityvolcurve.cpp
 marketdata/correlationcurve.cpp
 marketdata/csvloader.cpp
+marketdata/intradaypowercurve.cpp
 marketdata/curvespec.cpp
 marketdata/curvespecparser.cpp
 marketdata/defaultcurve.cpp
@@ -92,6 +94,7 @@ model/eqbsdata.cpp
 model/fxbsbuilder.cpp
 model/fxbsdata.cpp
 model/fxdata.cpp
+model/fxhestondata.cpp
 model/fxlvdata.cpp
 model/hestonmodelbuilder.cpp
 model/hestonmodelcalibration.cpp
@@ -105,6 +108,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -112,6 +116,7 @@ model/lgmdata.cpp
 model/localvolmodelbuilder.cpp
 model/modeldata.cpp
 model/modelparameter.cpp
+model/qgbuilder.cpp
 model/utilities.cpp
 portfolio/accumulator.cpp
 portfolio/additionalfieldgetter.cpp
@@ -161,7 +166,6 @@ portfolio/builders/commodityapomodelbuilder.cpp
 portfolio/builders/commodityasianoption.cpp
 portfolio/builders/commodityforward.cpp
 portfolio/builders/commodityoption.cpp
-portfolio/builders/rangeaccrualleg.cpp
 portfolio/builders/commodityspreadoption.cpp
 portfolio/builders/commodityswap.cpp
 portfolio/builders/commodityswaption.cpp
@@ -175,13 +179,12 @@ portfolio/builders/deltagammaengines.cpp
 portfolio/builders/durationadjustedcms.cpp
 portfolio/builders/equity.cpp
 portfolio/builders/equityasianoption.cpp
+portfolio/builders/equityautodeltahedgeoption.cpp
 portfolio/builders/equitybarrieroption.cpp
 portfolio/builders/equitycompositeoption.cpp
 portfolio/builders/equitydigitaloption.cpp
-portfolio/builders/ratedigitaloption.cpp
 portfolio/builders/equitydoublebarrieroption.cpp
 portfolio/builders/equitydoubletouchoption.cpp
-portfolio/builders/equityautodeltahedgeoption.cpp
 portfolio/builders/equityforward.cpp
 portfolio/builders/equityfuturesoption.cpp
 portfolio/builders/equityoption.cpp
@@ -204,6 +207,8 @@ portfolio/builders/indexcreditdefaultswap.cpp
 portfolio/builders/indexcreditdefaultswapoption.cpp
 portfolio/builders/pairwisevarianceswap.cpp
 portfolio/builders/quantoequityoption.cpp
+portfolio/builders/rangeaccrualleg.cpp
+portfolio/builders/ratedigitaloption.cpp
 portfolio/builders/riskparticipationagreement.cpp
 portfolio/builders/scriptedtrade.cpp
 portfolio/builders/swap.cpp
@@ -252,10 +257,9 @@ portfolio/durationadjustedcmslegdata.cpp
 portfolio/enginedata.cpp
 portfolio/enginefactory.cpp
 portfolio/envelope.cpp
+portfolio/equityautodeltahedgeoption.cpp
 portfolio/equitybarrieroption.cpp
 portfolio/equitydigitaloption.cpp
-portfolio/ratedigitaloption.cpp
-portfolio/equityautodeltahedgeoption.cpp
 portfolio/equitydoublebarrieroption.cpp
 portfolio/equitydoubletouchoption.cpp
 portfolio/equityeuropeanbarrieroption.cpp
@@ -278,6 +282,7 @@ portfolio/formulabasedlegbuilder.cpp
 portfolio/formulabasedlegdata.cpp
 portfolio/forwardbond.cpp
 portfolio/forwardrateagreement.cpp
+portfolio/forwardvolatilityagreement.cpp
 portfolio/fxaverageforward.cpp
 portfolio/fxbarrieroption.cpp
 portfolio/fxdigitalbarrieroption.cpp
@@ -297,6 +302,7 @@ portfolio/indexcreditdefaultswapoption.cpp
 portfolio/indexing.cpp
 portfolio/inflationswap.cpp
 portfolio/instrumentwrapper.cpp
+portfolio/intradaypowerforward.cpp
 portfolio/knockoutswap.cpp
 portfolio/legbuilders.cpp
 portfolio/legdata.cpp
@@ -312,9 +318,11 @@ portfolio/optionwrapper.cpp
 portfolio/pairwisevarianceswap.cpp
 portfolio/performanceoption_01.cpp
 portfolio/portfolio.cpp
+portfolio/powerloadprofiledata.cpp
 portfolio/premiumdata.cpp
 portfolio/rainbowoption.cpp
 portfolio/rangebound.cpp
+portfolio/ratedigitaloption.cpp
 portfolio/referencedata.cpp
 portfolio/referencedatafactory.cpp
 portfolio/riskparticipationagreement.cpp
@@ -339,8 +347,10 @@ portfolio/trs.cpp
 portfolio/trsunderlyingbuilder.cpp
 portfolio/trswrapper.cpp
 portfolio/underlying.cpp
+portfolio/utilities.cpp
 portfolio/vanillaoption.cpp
 portfolio/varianceswap.cpp
+portfolio/varianceswapscripted.cpp
 portfolio/windowbarrieroption.cpp
 portfolio/worstofbasketswap.cpp
 report/csvreport.cpp
@@ -362,6 +372,7 @@ scripting/engines/amccgswapengine.cpp
 scripting/engines/analyticblackriskparticipationagreementengine.cpp
 scripting/engines/analyticxccyblackriskparticipationagreementengine.cpp
 scripting/engines/cliquetoptionmcscriptengine.cpp
+scripting/engines/mccamrpaengine.cpp
 scripting/engines/numericlgmriskparticipationagreementengine.cpp
 scripting/engines/numericlgmriskparticipationagreementengine_tlock.cpp
 scripting/engines/riskparticipationagreementbaseengine.cpp
@@ -390,16 +401,20 @@ scripting/scriptparser.cpp
 scripting/staticanalyser.cpp
 scripting/utilities.cpp
 scripting/value.cpp
+utilities/basicparsers.cpp
 utilities/bondindexbuilder.cpp
 utilities/calendaradjustmentconfig.cpp
 utilities/calendarparser.cpp
+utilities/conventionparsers.cpp
 utilities/conventionsbasedfutureexpiry.cpp
 utilities/correlationmatrix.cpp
 utilities/csvfilereader.cpp
+utilities/csvutils.cpp
 utilities/currencyhedgedequityindexdecomposition.cpp
 utilities/currencyparser.cpp
 utilities/databuilders.cpp
 utilities/dategrid.cpp
+utilities/dateparsers.cpp
 utilities/dependencies.cpp
 utilities/fileio.cpp
 utilities/flowanalysis.cpp
@@ -407,10 +422,11 @@ utilities/formulaparser.cpp
 utilities/indexnametranslator.cpp
 utilities/indexparser.cpp
 utilities/inflationstartdate.cpp
+utilities/instrumentparsers.cpp
 utilities/log.cpp
 utilities/marketdata.cpp
+utilities/modelparsers.cpp
 utilities/osutils.cpp
-utilities/parsers.cpp
 utilities/progressbar.cpp
 utilities/simmcurrencies.cpp
 utilities/strike.cpp
@@ -431,6 +447,7 @@ configuration/capfloorvolcurveconfig.hpp
 configuration/cdsvolcurveconfig.hpp
 configuration/commoditycurveconfig.hpp
 configuration/commodityvolcurveconfig.hpp
+configuration/intradaypowercurveconfig.hpp
 configuration/conventions.hpp
 configuration/correlationcurveconfig.hpp
 configuration/currencyconfig.hpp
@@ -466,6 +483,7 @@ marketdata/commoditycurve.hpp
 marketdata/commodityvolcurve.hpp
 marketdata/compositeloader.hpp
 marketdata/correlationcurve.hpp
+marketdata/intradaypowercurve.hpp
 marketdata/csvloader.hpp
 marketdata/curvespec.hpp
 marketdata/curvespecparser.hpp
@@ -522,6 +540,7 @@ model/eqbsdata.hpp
 model/fxbsbuilder.hpp
 model/fxbsdata.hpp
 model/fxdata.hpp
+model/fxhestondata.hpp
 model/fxlvdata.hpp
 model/hestonmodelbuilder.hpp
 model/hestonmodelcalibration.hpp
@@ -535,6 +554,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp
@@ -542,6 +562,7 @@ model/lgmdata.hpp
 model/localvolmodelbuilder.hpp
 model/modeldata.hpp
 model/modelparameter.hpp
+model/qgbuilder.hpp
 model/structuredmodelerror.hpp
 model/structuredmodelwarning.hpp
 model/utilities.hpp
@@ -596,7 +617,6 @@ portfolio/builders/commodityapomodelbuilder.hpp
 portfolio/builders/commodityasianoption.hpp
 portfolio/builders/commodityforward.hpp
 portfolio/builders/commodityoption.hpp
-portfolio/builders/rangeaccrualleg.hpp
 portfolio/builders/commodityspreadoption.hpp
 portfolio/builders/commodityswap.hpp
 portfolio/builders/commodityswaption.hpp
@@ -610,13 +630,12 @@ portfolio/builders/deltagammaengines.hpp
 portfolio/builders/durationadjustedcms.hpp
 portfolio/builders/equity.hpp
 portfolio/builders/equityasianoption.hpp
+portfolio/builders/equityautodeltahedgeoption.hpp
 portfolio/builders/equitybarrieroption.hpp
 portfolio/builders/equitycompositeoption.hpp
 portfolio/builders/equitydigitaloption.hpp
-portfolio/builders/ratedigitaloption.hpp
 portfolio/builders/equitydoublebarrieroption.hpp
 portfolio/builders/equitydoubletouchoption.hpp
-portfolio/builders/equityautodeltahedgeoption.hpp
 portfolio/builders/equityforward.hpp
 portfolio/builders/equityfuturesoption.hpp
 portfolio/builders/equityoption.hpp
@@ -637,9 +656,13 @@ portfolio/builders/fxoption.hpp
 portfolio/builders/fxtouchoption.hpp
 portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
+portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
+portfolio/builders/rangeaccrualleg.hpp
+portfolio/builders/ratedigitaloption.hpp
 portfolio/builders/riskparticipationagreement.hpp
 portfolio/builders/scriptedtrade.hpp
 portfolio/builders/swap.hpp
@@ -689,11 +712,10 @@ portfolio/durationadjustedcmslegdata.hpp
 portfolio/enginedata.hpp
 portfolio/enginefactory.hpp
 portfolio/envelope.hpp
+portfolio/equityautodeltahedgeoption.hpp
 portfolio/equitybarrieroption.hpp
 portfolio/equityderivative.hpp
 portfolio/equitydigitaloption.hpp
-portfolio/ratedigitaloption.hpp
-portfolio/equityautodeltahedgeoption.hpp
 portfolio/equitydoublebarrieroption.hpp
 portfolio/equitydoubletouchoption.hpp
 portfolio/equityeuropeanbarrieroption.hpp
@@ -716,6 +738,7 @@ portfolio/formulabasedlegbuilder.hpp
 portfolio/formulabasedlegdata.hpp
 portfolio/forwardbond.hpp
 portfolio/forwardrateagreement.hpp
+portfolio/forwardvolatilityagreement.hpp
 portfolio/fxaverageforward.hpp
 portfolio/fxbarrieroption.hpp
 portfolio/fxderivative.hpp
@@ -736,6 +759,7 @@ portfolio/indexcreditdefaultswapoption.hpp
 portfolio/indexing.hpp
 portfolio/inflationswap.hpp
 portfolio/instrumentwrapper.hpp
+portfolio/intradaypowerforward.hpp
 portfolio/knockoutswap.hpp
 portfolio/legbuilders.hpp
 portfolio/legdata.hpp
@@ -751,9 +775,11 @@ portfolio/optionwrapper.hpp
 portfolio/pairwisevarianceswap.hpp
 portfolio/performanceoption_01.hpp
 portfolio/portfolio.hpp
+portfolio/powerloadprofiledata.hpp
 portfolio/premiumdata.hpp
 portfolio/rainbowoption.hpp
 portfolio/rangebound.hpp
+portfolio/ratedigitaloption.hpp
 portfolio/referencedata.hpp
 portfolio/referencedatafactory.hpp
 portfolio/riskparticipationagreement.hpp
@@ -784,8 +810,10 @@ portfolio/trsunderlyingbuilder.hpp
 portfolio/trswrapper.hpp
 portfolio/types.hpp
 portfolio/underlying.hpp
+portfolio/utilities.hpp
 portfolio/vanillaoption.hpp
 portfolio/varianceswap.hpp
+portfolio/varianceswapscripted.hpp
 portfolio/windowbarrieroption.hpp
 portfolio/worstofbasketswap.hpp
 report/csvreport.hpp
@@ -808,6 +836,7 @@ scripting/engines/amccgswapengine.hpp
 scripting/engines/analyticblackriskparticipationagreementengine.hpp
 scripting/engines/analyticxccyblackriskparticipationagreementengine.hpp
 scripting/engines/cliquetoptionmcscriptengine.hpp
+scripting/engines/mccamrpaengine.hpp
 scripting/engines/numericlgmriskparticipationagreementengine.hpp
 scripting/engines/numericlgmriskparticipationagreementengine_tlock.hpp
 scripting/engines/riskparticipationagreementbaseengine.hpp
@@ -841,15 +870,19 @@ scripting/staticanalyser.hpp
 scripting/utilities.hpp
 scripting/value.hpp
 utilities/bondindexbuilder.hpp
+utilities/basicparsers.hpp
 utilities/calendaradjustmentconfig.hpp
 utilities/calendarparser.hpp
+utilities/conventionparsers.hpp
 utilities/conventionsbasedfutureexpiry.hpp
 utilities/correlationmatrix.hpp
 utilities/credit.hpp
 utilities/csvfilereader.hpp
+utilities/csvutils.hpp
 utilities/currencyhedgedequityindexdecomposition.hpp
 utilities/currencyparser.hpp
 utilities/databuilders.hpp
+utilities/dateparsers.hpp
 utilities/dategrid.hpp
 utilities/dependencies.hpp
 utilities/fileio.hpp
@@ -858,18 +891,19 @@ utilities/formulaparser.hpp
 utilities/indexnametranslator.hpp
 utilities/indexparser.hpp
 utilities/inflationstartdate.hpp
+utilities/instrumentparsers.hpp
 utilities/log.hpp
 utilities/marketdata.hpp
+utilities/modelparsers.hpp
 utilities/osutils.hpp
-utilities/parsers.hpp
 utilities/progressbar.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
 utilities/strike.hpp
 utilities/timeperiod.hpp
 utilities/timer.hpp
-utilities/toplevelfixture.hpp
 utilities/to_string.hpp
+utilities/toplevelfixture.hpp
 utilities/vectorutils.hpp
 utilities/wildcard.hpp
 utilities/xmlutils.hpp
@@ -899,12 +933,19 @@ if(ORE_USE_ZLIB)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${ORED_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+    set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/currencyparser.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND ORED_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
 endif()
 
 # Installation properties.

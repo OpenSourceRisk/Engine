@@ -70,6 +70,15 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
     // Option expiry date.
     Date expiryDate = arguments_.exercise->lastDate();
 
+    double fxRate = 1.0;
+    Date fixingDate = Date();
+    if (arguments_.fxIndex != nullptr) {
+        fixingDate = arguments_.cashSettlementFxFixingDate.has_value()
+                                ? *arguments_.cashSettlementFxFixingDate
+                                : arguments_.fxIndex->fixingDate(expiryDate);
+        fxRate = arguments_.fxIndex->fixing(fixingDate, false);
+    }
+
     Date today = Settings::instance().evaluationDate();
     if (expiryDate <= today) {
         // If expiry has occurred, we attempt to establish the payoff amount, if any, and discount it.
@@ -103,20 +112,15 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
             results_.vega = 0.0;
         }
 
-        double fxRate = 1.0;
-        if (arguments_.fxIndex != nullptr) {
-            Date fixingDate = arguments_.cashSettlementFxFixingDate.has_value()
-                                  ? *arguments_.cashSettlementFxFixingDate
-                                  : arguments_.fxIndex->fixingDate(expiryDate);
-            fxRate = arguments_.fxIndex->fixing(fixingDate, false);
-        }
-
         // Discount factor to payment date.
         DiscountFactor df_tp = dts->discount(arguments_.paymentDate);
         Time delta_tp = dts->timeFromReference(arguments_.paymentDate);
 
         // Only value, rho and theta are meaningful now.
-        results_.value = df_tp * payoffAmount * fxRate;
+        Real settlementAmount = payoffAmount * fxRate;
+        results_.value = arguments_.paymentDate == today && !Settings::instance().includeReferenceDateEvents()
+                             ? 0.0
+                             : df_tp * settlementAmount;
         results_.rho = -delta_tp * results_.value * fxRate;
         results_.theta = 0.0;
         if (delta_tp > 0.0 && !close(delta_tp, 0.0)) {
@@ -134,6 +138,18 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
         results_.additionalResults["discountFactor"] = df_tp;
         results_.additionalResults["timeToExpiry"] = delta_tp;
         results_.additionalResults["settlementFxFwd"] = fxRate;
+        if (!close(settlementAmount, 0.0)) {
+            std::vector<QuantExt::CashFlowResults> cfResults(1);
+            cfResults.front().amount = settlementAmount;
+            cfResults.front().payDate = arguments_.paymentDate;
+            cfResults.front().legNumber = 0;
+            cfResults.front().type = "Exercise";
+            if (fixingDate != Date()) {
+                cfResults.front().fixingDate = fixingDate;
+                cfResults.front().fixingValue = fxRate;
+            }
+            results_.additionalResults["cashFlowResults"] = cfResults;
+        }
 
     } else {
 
@@ -166,15 +182,6 @@ void AnalyticCashSettledEuropeanEngine::calculate() const {
         const CashSettledEuropeanOption::results* underlyingResults =
             dynamic_cast<const CashSettledEuropeanOption::results*>(underlyingEngine_.getResults());
         QL_REQUIRE(underlyingResults, "Underlying engine expected to have compatible results.");
-
-        double fxRate = 1.0;
-        Date fixingDate = Date();
-        if (arguments_.fxIndex != nullptr) {
-            fixingDate = arguments_.cashSettlementFxFixingDate.has_value()
-                                  ? *arguments_.cashSettlementFxFixingDate
-                                  : arguments_.fxIndex->fixingDate(expiryDate);
-            fxRate = arguments_.fxIndex->fixing(fixingDate, false);
-        }
 
         results_.value = df_te_tp * underlyingResults->value * fxRate;
         results_.delta = df_te_tp * underlyingResults->delta;

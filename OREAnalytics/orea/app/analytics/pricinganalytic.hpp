@@ -34,12 +34,12 @@ class InputParameters;
  struct PricingVariables : public InputVariables {
     void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
 
-    bool computeTheta_ = false;
-    Period thetaPeriod_ = Period(1, Days);
     bool outputCurves_ = false;
     std::string curvesMarketConfig_ = Market::defaultConfiguration;
     std::string curvesGrid_ = "240,1M";
     std::string curvesCalendar_ = "TARGET";
+    bool computeTheta_ = false;
+    QuantLib::Period thetaPeriod_ = 1 * QuantLib::Days;
 };
 
 /*! Pricing-type analytics
@@ -63,12 +63,13 @@ public:
 private:
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sensiAnalysis_;
     QuantLib::ext::shared_ptr<ParSensitivityAnalysis> parAnalysis_;
+    bool bermudanClonesWereAdded_ = false;
 
 protected:
     std::optional<std::string> overwriteResultCurrency_;
 };
 
-static const std::set<std::string> pricingAnalyticSubAnalytics {"NPV", "CASHFLOW", "CASHFLOWNPV", "SENSITIVITY"};
+static const std::set<std::string> pricingAnalyticSubAnalytics {"NPV", "CURVES", "CASHFLOW", "CASHFLOWNPV", "SENSITIVITY"};
 
 class PricingAnalytic : public Analytic {
 public:

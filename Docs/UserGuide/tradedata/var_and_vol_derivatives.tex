@@ -27,7 +27,9 @@ Corridor Variance Swap with KI/KO Barrier & \lstinline!KIKOCorridorVarianceSwap!
 \hline
 Indexed Corridor Variance Swap & \lstinline!IndexedCorridorVarianceSwap! \\
 \hline
-Conditional Variance/Volatility Swap &  \begin{tabular}{@{}l@{}} \lstinline!ConditionalVarianceSwap01!\\\lstinline!ConditionalVarianceSwap02!
+Lagged Variance/Volatility Swap & \lstinline!LaggedVarianceSwap! \\
+\hline
+Conditional Variance/Volatility Swap &  \begin{tabular}{@{}l@{}} \lstinline!ConditionalVarianceSwap01!\\\lstinline!ConditionalVarianceSwap02!\\\lstinline!ConditionalVarianceSwap03!
                                         \end{tabular} \\
 \hline
 Pairwise Variance Swap & \lstinline!PairwiseVarianceSwap! \\
@@ -42,6 +44,8 @@ Corridor Variance Dispersion Swap with KO Barrier & \lstinline!KOCorridorVarianc
 \hline
 Pairwise Geometric Variance Dispersion Swap & \lstinline!PairwiseGeometricVarianceDispersionSwap! \\
 \hline
+Pairwise Geometric Variance Dispersion Swap without cap and floor& \lstinline!PairwiseGeometricVarianceDispersionSwap02! \\
+\hline
 Gamma Swap & \lstinline!GammaSwap! \\
 \hline
 Basket Variance Swap & \lstinline!BasketVarianceSwap! \\
@@ -52,7 +56,7 @@ Basket Variance Swap & \lstinline!BasketVarianceSwap! \\
 \label{tab:exotic_variance_swap}
 \end{table}
 
-Trade input and the associated payoff script are described in the following for 12 supported variations.
+Trade input and the associated payoff script are described in the following for the supported variations.
 
 \subsubsection{Variance Option}
 
@@ -1230,6 +1234,7 @@ The traditional trade representation is as follows, using an FX underlying in th
     <Strike type="number">0.02</Strike>
     <Notional type="number">50000</Notional>
     <VarianceReference type="number">0.03</VarianceReference>
+    <Lag type="number">3</Lag>
     <Underlying type="index">FX-ECB-EUR-USD</Underlying>
     <ValuationSchedule type="event">
       <ScheduleData>
@@ -1356,6 +1361,11 @@ The meanings and allowable values for the \lstinline!ConditionalVarianceSwapData
   vega notional in order to obtain the variance amount. If the swap was struck in terms of variance, the square root of that
   variance should be used here. \\
   Allowable values: Any non-negative number.
+  \item{}[number] \lstinline!Lag!: The number of business-day observations between the underlying values used to
+  calculate each return. For example, a value of 3 calculates each return from underlying values three business days
+  apart. Business days are determined by the calendar specified in the \lstinline!ValuationSchedule!. If omitted, the
+  value defaults to 1, corresponding to returns between consecutive business-day observations. \\
+  Allowable values: Any positive integer.
   \item{}[index] \lstinline!Underlying!: Underlying index. \\
   Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
   \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the (daily) observation period for the variance accrual. \\
@@ -1398,6 +1408,214 @@ The meanings and allowable values for the \lstinline!ConditionalVarianceSwapData
       be \lstinline!CCY2!. If \lstinline!CCY1! or the currency of the underlying (for EQ and
       COMM underlyings), this will result in a quanto payoff. Notice section ``Payment Currency'' in ore/Docs/ScriptedTrade. \\
         Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+\end{itemize}
+
+\subsubsection{Conditional Variance Swap 03}
+
+\emph{ConditionalVarianceSwap03} (also referred to as an \emph{Index Up Variance Swap}) is an up-variance swap on
+overlapping lagged returns. Unlike the \emph{01} and \emph{02} variants, variance is accrued on the log-return over a
+fixed lag $k$ (\lstinline!LaggedInterval!) rather than a one-day return, and the accrual condition is a single
+up-barrier applied to the \emph{lagged} fixing, expressed as a fraction of the initial level. The notional is scaled from
+a vega notional using a spot volatility reference.
+
+The traditional trade representation is as follows, using an EQ underlying in this example:
+
+\begin{minted}[fontsize=\scriptsize]{xml}
+<Trade id="EQ_VarianceSwap_Conditional_03">
+  <TradeType>ScriptedTrade</TradeType>
+  <Envelope>
+    .....
+  </Envelope>
+  <ConditionalVarianceSwap03Data>
+    <LongShort type="longShort">Long</LongShort>
+    <VegaNotional type="number">50000</VegaNotional>
+    <Underlying type="index">EQ-RIC:.SPX</Underlying>
+    <LaggedInterval type="number">5</LaggedInterval>
+    <ValuationSchedule type="event">
+      <ScheduleData>
+        <Rules>
+          <StartDate>2021-01-29</StartDate>
+          <EndDate>2025-01-29</EndDate>
+          <Tenor>1D</Tenor>
+          <Convention>F</Convention>
+          <TermConvention>F</TermConvention>
+          <Calendar>US</Calendar>
+          <Rule>Forward</Rule>
+        </Rules>
+      </ScheduleData>
+    </ValuationSchedule>
+    <BarrierLevel type="number">1.0</BarrierLevel>
+    <UpVarStrike type="number">0.1</UpVarStrike>
+    <VolSpotPrice type="number">0.1</VolSpotPrice>
+    <SettlementDate type="event">2025-01-29</SettlementDate>
+    <PayCcy type="currency">USD</PayCcy>
+  </ConditionalVarianceSwap03Data>
+</Trade>
+\end{minted}
+
+The \emph{ConditionalVarianceSwap03} script referenced in the trade above is shown in listing
+\ref{lst:conditional_variance_swap_03}
+
+\begin{listing}[hbt]
+\begin{minted}[fontsize=\scriptsize]{Basic}
+NUMBER d, expectedN, nUp;
+NUMBER equityNotionalAmount, spot_t_k, spot_t, return, sum_ln;
+NUMBER upVar, upSideVarSwap, equityAmount;
+
+expectedN = SIZE(ValuationSchedule) - 1;
+equityNotionalAmount = VegaNotional / 0.02 / VolSpotPrice;
+
+FOR d IN (LaggedInterval + 1, SIZE(ValuationSchedule), 1) DO
+  spot_t_k = Underlying(ValuationSchedule[d - LaggedInterval]);
+  spot_t   = Underlying(ValuationSchedule[d]);
+  return   = spot_t / spot_t_k;
+  IF spot_t_k >= BarrierLevel * Underlying(ValuationSchedule[1]) THEN
+    nUp = nUp + 1;
+    sum_ln = sum_ln + pow(ln(return), 2);
+  END;
+END;
+
+upVar = 252 * sum_ln / (nUp - LaggedInterval + 1);
+upSideVarSwap = nUp * (upVar - pow(UpVarStrike, 2)) / expectedN;
+equityAmount = equityNotionalAmount * upSideVarSwap;
+
+Swap = PAY(LongShort * equityAmount, ValuationSchedule[SIZE(ValuationSchedule)],
+           SettlementDate, PayCcy);
+\end{minted}
+\caption{Payoff script for a ConditionalVarianceSwap03.}
+\label{lst:conditional_variance_swap_03}
+\end{listing}
+
+Let $t_0, t_1, \ldots, t_N$ be the observation dates (with $t_0$ the observation start date), $S(t)$ the fixing on
+date $t$, $S_0 = S(t_0)$ the initial level, $k$ the lag (\lstinline!LaggedInterval!), $B$ the barrier
+(\lstinline!BarrierLevel!) and $K$ the up-variance strike (\lstinline!UpVarStrike!). The number of accrued days, the
+annualised up-variance and the up-side variance swap rate are given by
+
+\begin{align*}
+  N_{Up} &= \sum_{t=k}^{N} \mathbb{1}\!\left\{ S(t-k) \ge B \cdot S_0 \right\}, \\
+  \text{UpVar} &= \frac{252}{N_{Up} - (k-1)} \sum_{t=k}^{N}
+                  \mathbb{1}\!\left\{ S(t-k) \ge B \cdot S_0 \right\}
+                  \left( \ln \frac{S(t)}{S(t-k)} \right)^{2}, \\
+  \text{UpSideVarSwap} &= \frac{N_{Up}}{\text{ExpectedN}} \left( \text{UpVar} - K^{2} \right),
+\end{align*}
+
+where \text{ExpectedN} is the (expected) number of observation dates $N$. The final equity amount is
+
+\begin{equation*}
+  \text{Equity Amount} = \frac{\text{\lstinline!VegaNotional!}}{0.02 \cdot \text{\lstinline!VolSpotPrice!}} \cdot \text{UpSideVarSwap},
+\end{equation*}
+
+paid on the \lstinline!SettlementDate!, with the sign determined by the \lstinline!LongShort! flag.
+
+The meanings and allowable values for the \lstinline!ConditionalVarianceSwap03Data! node below.
+
+\begin{itemize}
+  \item{}[longShort] \lstinline!LongShort!: Own party position in the swap. \emph{Long} corresponds to paying out on the
+  fixed/strike up-variance and receiving on the realised up-variance. In other words, a long position has positive
+  value if the realised up-variance exceeds the up-variance strike squared. \\
+  Allowable values: \emph{Long, Short}.
+  \item{}[number] \lstinline!VegaNotional!: The vega notional amount. The equity (variance) notional is derived as
+  $\text{\lstinline!VegaNotional!} / (0.02 \cdot \text{\lstinline!VolSpotPrice!})$. \\
+  Allowable values: Any non-negative number.
+  \item{}[index] \lstinline!Underlying!: Underlying index. \\
+  Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
+  \item{}[number] \lstinline!LaggedInterval!: The lag $k$ (in observation dates) of the overlapping return over which
+  variance is accrued. For a classic one-day return, set this to \emph{1}. \\
+  Allowable values: Any positive integer.
+  \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the (daily) observation period. The first date is the
+  observation start date $t_0$ used for the initial level $S_0$. \\
+  Allowable values: See Section \ref{ss:schedule_data}.
+  \item{}[number] \lstinline!BarrierLevel!: The up-barrier $B$, expressed as a fraction of the initial level $S_0$. Variance
+  is accrued on an observation date only when the lagged fixing $S(t-k) \ge B \cdot S_0$. \\
+  Allowable values: Any non-negative real number.
+  \item{}[number] \lstinline!UpVarStrike!: The up-variance strike $K$, quoted in absolute (volatility) terms; it enters the
+  payoff as $K^2$. \\
+  Allowable values: Any non-negative number, as a percentage expressed in decimal form.
+  \item{}[number] \lstinline!VolSpotPrice!: The spot volatility reference used to convert the vega notional into the equity
+  (variance) notional. \\
+  Allowable values: Any positive number, as a percentage expressed in decimal form.
+  \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
+  Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
+  \item{}[currency] \lstinline!PayCcy!: The payment currency. For FX, where the underlying is provided
+      in the form \lstinline!FX-SOURCE-CCY1-CCY2! (see Table \ref{tab:fxindex_data}) this should
+      be \lstinline!CCY2!. If \lstinline!CCY1! or the currency of the underlying (for EQ and
+      COMM underlyings), this will result in a quanto payoff. Notice section ``Payment Currency'' in ore/Docs/ScriptedTrade. \\
+        Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+\end{itemize}
+
+\subsubsection{Lagged Variance Swap}
+
+\emph{LaggedVarianceSwap} calculates realised variance or volatility from returns whose underlying observations are
+separated by a configurable number of business days. The traditional trade representation is as follows, using an
+equity underlying in this example:
+
+\begin{minted}[fontsize=\scriptsize]{xml}
+<Trade id="LaggedVarianceSwap">
+  <TradeType>ScriptedTrade</TradeType>
+  <Envelope>
+    .....
+  </Envelope>
+  <LaggedVarianceSwapData>
+    <ReturnDay type="number">3</ReturnDay>
+    <LongShort type="number">1</LongShort>
+    <VarianceAmount type="number">47619.05</VarianceAmount>
+    <Strike type="number">0.275625</Strike>
+
+    <!-- Omit for variance; true/1 selects volatility -->
+    <SquaredPayoff type="bool">true</SquaredPayoff>
+    <Underlying type="index">EQ-FIGI:BBG000HS1999</Underlying>
+    <SettlementDate type="event">2024-08-23</SettlementDate>
+    <PayCcy type="currency">USD</PayCcy>
+    <ValuationSchedule type="event">
+      <ScheduleData>
+        <Rules>
+          <StartDate>2023-05-16</StartDate>
+          <EndDate>2024-08-21</EndDate>
+          <Tenor>1D</Tenor>
+          <Calendar>USD</Calendar>
+          <Convention>Following</Convention>
+          <TermConvention>Following</TermConvention>
+          <Rule>Forward</Rule>
+        </Rules>
+      </ScheduleData>
+    </ValuationSchedule>
+  </LaggedVarianceSwapData>
+</Trade>
+\end{minted}
+
+The meanings and allowable values for the \lstinline!LaggedVarianceSwapData! node follow.
+
+\begin{itemize}
+  \item{}[number] \lstinline!ReturnDay!: The number of business-day observations between the underlying values used to
+  calculate each return. For example, a value of 3 calculates each return from underlying values three business days
+  apart. Business days are determined by the calendar specified in the \lstinline!ValuationSchedule!; this is the
+  \lstinline!USD! calendar in the example above. \\
+  Allowable values: Any positive integer smaller than the number of business-day observations in the
+  \lstinline!ValuationSchedule!.
+  \item{}[number] \lstinline!LongShort!: Own party position in the swap. A value of 1 is long, corresponding to paying
+  the fixed strike and receiving the realised variance or volatility. A value of -1 is short and reverses the payoff. \\
+  Allowable values: \emph{1, -1}.
+  \item{}[number] \lstinline!VarianceAmount!: The notional amount applied to the difference between the realised value
+  and the strike. \\
+  Allowable values: Any non-negative number.
+  \item{}[number] \lstinline!Strike!: The agreed variance or volatility strike, according to the payoff selected by
+  \lstinline!SquaredPayoff!. \\
+  Allowable values: Any non-negative number.
+  \item{}[bool] \lstinline!SquaredPayoff! [Optional]: Flag selecting a volatility payoff when set to \emph{True}.
+  The trade has a variance payoff when this parameter is set to \emph{False} or omitted. \\
+  Allowable values: Boolean node, allowing \emph{Y}, \emph{N}, \emph{1}, \emph{0}, \emph{true}, \emph{false}, etc.
+  The full set of allowable values is given in Table \ref{tab:boolean_allowable}.
+  \item{}[index] \lstinline!Underlying!: The underlying index whose lagged returns determine the realised variance or
+  volatility. \\
+  Allowable values: See ore/Docs/ScriptedTrade's Index Section for allowable values.
+  \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
+  Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
+  \item{}[currency] \lstinline!PayCcy!: The payment currency. If this differs from the currency of the underlying, the
+  payoff is quanto. \\
+  Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+  \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the observation period for the lagged variance or
+  volatility calculation. \\
+  Allowable values: See Section \ref{ss:schedule_data}.
 \end{itemize}
 
 \subsubsection{Pairwise Variance Swap}
@@ -2589,6 +2807,182 @@ The meanings and allowable values for the \lstinline!PairwiseGeometricVarianceDi
   Allowable values: Any number.
   \item{}[number] \lstinline!Floor!: The floor on the difference between Variance Swap equity amount and Basket Variance Swap equity amount. \\
   Allowable values: Any number.
+  \item{}[bool] \lstinline!DividendAdjustment!: Whether or not the underlying price is adjusted for dividend payments. This feature is
+  not yet supported.
+  Allowable values: Boolean node, allowing \emph{Y}, \emph{N}, \emph{1}, \emph{0}, \emph{true}, \emph{false}, etc.
+  The full set of allowable values is given in Table \ref{tab:boolean_allowable}.
+  \item{}[event] \lstinline!ValuationSchedule!: The schedule defining the (daily) observation period for the variance accrual. \\
+  Allowable values: See Section \ref{ss:schedule_data}.
+  \item{}[event] \lstinline!SettlementDate!: The date on which the swap payoff is settled. \\
+  Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}.
+  \item{}[currency] \lstinline!PayCcy!: The payment currency. For FX, where the underlying is provided
+      in the form \lstinline!FX-SOURCE-CCY1-CCY2! (see Table \ref{tab:fxindex_data}) this should
+      be \lstinline!CCY2!. If \lstinline!CCY1! or the currency of the underlying (for EQ and
+      COMM underlyings), this will result in a quanto payoff. Notice section ``Payment Currency'' in ore/Docs/ScriptedTrade. \\
+        Allowable values: See Table \ref{tab:currency} for allowable currency codes.
+\end{itemize}
+
+\subsubsection{Pairwise Geometric Variance Dispersion Swap without cap and floor}
+
+The traditional trade representation is as follows, using EQ underlyings in this example:
+
+\begin{minted}[fontsize=\scriptsize]{xml}
+<Trade id="EQ_PairwiseGeometricVarianceDispersionSwap02">
+  <TradeType>ScriptedTrade</TradeType>
+  <Envelope>
+    .....
+  </Envelope>
+  <PairwiseGeometricVarianceDispersionSwap02Data>
+		<PairCount type="number">3</PairCount>
+		<BasketCount type="number">2</BasketCount>
+		<Notionals type="number">
+			<Value>100</Value>
+			<Value>150</Value>
+			<Value>200</Value>
+		</Notionals>
+		<Underlyings type="index">
+			<Value>EQ-RIC:HSBA.L</Value>
+			<Value>EQ-RIC:MSFT.OQ</Value>
+			<Value>EQ-RIC:AMZN.O</Value>
+			<Value>EQ-RIC:HSBA.L</Value>
+			<Value>EQ-RIC:MSFT.OQ</Value>
+			<Value>EQ-RIC:AMZN.O</Value>
+		</Underlyings>
+		<StrikesVS type="number">
+			<Value>20</Value>
+			<Value>25</Value>
+			<Value>30</Value>
+			<Value>20</Value>
+			<Value>25</Value>
+			<Value>30</Value>
+		</StrikesVS>
+		<StrikesBVS type="number">
+			<Value>20</Value>
+			<Value>25</Value>
+			<Value>30</Value>
+		</StrikesBVS>
+		<BasketWeights type="number">
+			<Value>0.5</Value>
+			<Value>0.5</Value>
+		</BasketWeights>
+		<VarianceWeights type="number">
+			<Value>0.48</Value>
+			<Value>0.49</Value>
+			<Value>0.47</Value>
+			<Value>0.48</Value>
+			<Value>0.49</Value>
+			<Value>0.47</Value>
+		</VarianceWeights>
+		<Lag type="number">5</Lag>
+		<CapAmountMultiplier type="number">2.5</CapAmountMultiplier>
+		<!--DividendAdjustment type="bool">false</DividendAdjustment-->
+		<ValuationSchedule type="event">
+			<ScheduleData>
+				<Rules>
+					<StartDate>2020-11-26</StartDate>
+					<EndDate>2020-12-31</EndDate>
+					<Tenor>1D</Tenor>
+					<Convention>Following</Convention>
+					<TermConvention>Following</TermConvention>
+					<Calendar>USA, GBP</Calendar>
+					<Rule>Forward</Rule>
+				</Rules>
+			</ScheduleData>
+		</ValuationSchedule>
+		<SettlementDate type="event">2021-01-10</SettlementDate>
+		<PayCcy type="currency">USD</PayCcy>
+	</PairwiseGeometricVarianceDispersionSwap02Data>
+</Trade>
+\end{minted}
+
+The PairwiseGeometricVarianceDispersionSwap02 script referenced in the trade above is shown in listing
+\ref{lst:pairwise_geometric_variance_dispersion_swap_02}
+
+\begin{listing}[hbt]
+\begin{minted}[fontsize=\scriptsize]{Basic}
+REQUIRE {SIZE(StrikesVS) == PairCount * BasketCount} AND {SIZE(StrikesBVS) == PairCount};
+REQUIRE {SIZE(Underlyings) == PairCount * BasketCount} AND {SIZE(Notionals) == PairCount};
+REQUIRE {SIZE(BasketWeights) == BasketCount} AND {SIZE(VarianceWeights) == PairCount * BasketCount};
+
+NUMBER currentNotional;
+currentNotional = Notionals[1];
+
+NUMBER D, expectedN, normalizationFactor;
+
+D = SIZE(ValuationSchedule);
+expectedN = D - 1;
+normalizationFactor = 252 / ((expectedN - Lag + 1) * Lag);
+
+NUMBER pair, d, basket, id;
+NUMBER basketVariance, realisedVariance, currPrice, prevPrice;
+NUMBER equityAmountBVS, equityAmountVS, equityAmount;
+
+FOR pair IN (1, PairCount, 1) DO
+  FOR d IN (Lag + 1, D, 1) DO
+	FOR basket IN (1, BasketCount, 1) DO
+	  id = (basket - 1) * PairCount + pair;
+	  currPrice = Underlyings[id](ValuationSchedule[d]);
+	  prevPrice = Underlyings[id](ValuationSchedule[d - Lag]);
+	  basketVariance = basketVariance + BasketWeights[basket] * ln(currPrice/prevPrice);
+	END;
+	realisedVariance = realisedVariance + pow(basketVariance, 2);
+	basketVariance = 0;
+  END;
+
+  equityAmountBVS = 1 / (2 * StrikesBVS[pair] * 100) * (pow(min(100 * sqrt(realisedVariance * normalizationFactor), CapAmountMultiplier * StrikesBVS[pair] * 100),2) - pow(StrikesBVS[pair] * 100, 2));
+  realisedVariance = 0;
+
+  FOR basket IN (1, BasketCount, 1) DO
+	id = (basket - 1) * PairCount + pair;
+	FOR d IN (2, D, 1) DO
+	  currPrice = Underlyings[id](ValuationSchedule[d]);
+	  prevPrice = Underlyings[id](ValuationSchedule[d - 1]);
+	  realisedVariance = realisedVariance + pow(ln(currPrice/prevPrice), 2);
+	END;
+	equityAmountVS = equityAmountVS + VarianceWeights[id] * 1 / (2 * StrikesVS[id] * 100) * (pow(min(100 * sqrt(252 / expectedN * realisedVariance), CapAmountMultiplier * StrikesVS[id] * 100), 2) - pow(StrikesVS[id] * 100, 2));
+	realisedVariance = 0;
+  END;
+
+  equityAmount = equityAmount + Notionals[pair] * (equityAmountVS - equityAmountBVS);
+  equityAmountVS = 0;
+END;
+
+Swap = PAY(LongShort * equityAmount, ValuationSchedule[D], SettlementDate, PayCcy);
+\end{minted}
+\caption{Payoff script for a PairwiseGeometricVarianceDispersionSwap02.}
+\label{lst:pairwise_geometric_variance_dispersion_swap_02}
+\end{listing}
+
+The meanings and allowable values for the \lstinline!PairwiseGeometricVarianceDispersionSwap02Data! node below.
+
+\begin{itemize}
+  \item{}[longShort] \lstinline!LongShort!: Own party position in the swap. \emph{Long} corresponds to selling volatility on
+  the Variance Swap transaction and buying volatility on Basket Variance Swap transaction. \\
+  Allowable values: \emph{Long, Short}.
+  \item{}[number] \lstinline!PairCount!: Number of pairs. \\
+  Allowable values: Any positive integer.
+  \item{}[number] \lstinline!BasketCount!: Number of baskets. \\
+  Allowable values: Any positive integer.
+  \item{}[number] \lstinline!Notionals!: The vega notional amount for each basket. \\
+  Allowable values: Any real number.
+  \item{}[index] \lstinline!Underlyings!: The underlyings index, ordered sequentially in each basket before moving to the next basket \\
+  Allowable values: For each underlying, see \ref{ss:underlying}.
+  \item{}[number] \lstinline!StrikesVS!: The volatility strike $K_{VS,u,vol}$ for each underlying $u$ in the Variance Swap transaction part, quoted in absolute terms. If the swap was
+  struck in terms of variance, the square root of that variance should be used here. The strikes should be ordered sequentially in each basket before moving to the next basket.\\
+  Allowable values: Any positive number, as a percentage expressed in decimal form.
+  \item{}[number] \lstinline!StrikesBVS!: The volatility strike $K_{BVS,u,vol}$ for each pair in the Basket Variance Swap transaction part, quoted in absolute terms. If the swap was
+  struck in terms of variance, the square root of that variance should be used here.\\
+  Allowable values: Any positive number, as a percentage expressed in decimal form.
+  \item{}[number] \lstinline!BasketWeights!: List of weights applied to the realised volatility of each basket in the Basket Variance Swap transaction. \\
+  Allowable values: Any positive number.
+  \item{}[number] \lstinline!VarianceWeights!: List of weights applied to the realised volatility of each underlying in the Variance Swap transaction,
+  ordered sequentially in each basket before moving to the next basket. \\
+  Allowable values: Any positive number.
+  \item{}[number] \lstinline!Lag!: The number of lag days when calculating the realised variance in the Basket Variance Swap transaction.\\
+  Allowable values: Any positive integer.
+  \item{}[number] \lstinline!CapAmountMultiplier!: The multiplier used to calculate the Cap Amount from StrikesVS and StrikesBVS.
+  $CapAmount_{VS/BVS,u,vol} = K_{VS/BVS,u,var} \cdot CapAmountMultiplier$\\
+  Allowable values: Any positive integer.
   \item{}[bool] \lstinline!DividendAdjustment!: Whether or not the underlying price is adjusted for dividend payments. This feature is
   not yet supported.
   Allowable values: Boolean node, allowing \emph{Y}, \emph{N}, \emph{1}, \emph{0}, \emph{true}, \emph{false}, etc.

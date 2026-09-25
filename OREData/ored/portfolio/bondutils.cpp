@@ -16,13 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/callablebondreferencedata.hpp>
 #include <ored/portfolio/convertiblebondreferencedata.hpp>
+#include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/builders/bondfuture.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/pricingengines/forwardenabledbondengine.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 
@@ -551,12 +558,12 @@ BondFutureUtils::IndexResults BondFutureUtils::createIndex(const string& contrac
 }
 
 
-std::string_view futureContractName(std::string_view futureSurfaceName) {
+std::string futureContractName(std::string_view futureSurfaceName) {
     if (futureSurfaceName.ends_with("_CALL"))
         futureSurfaceName.remove_suffix(5);
     else if (futureSurfaceName.ends_with("_PUT"))
         futureSurfaceName.remove_suffix(4);
-    return futureSurfaceName;
+    return std::string{ futureSurfaceName };
 }
 
 } // namespace data

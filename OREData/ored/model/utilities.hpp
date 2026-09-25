@@ -32,6 +32,7 @@
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fxindex.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
+#include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/hwparametrization.hpp>
@@ -39,6 +40,7 @@
 #include <qle/models/infjyparameterization.hpp>
 #include <qle/models/irlgm1fparametrization.hpp>
 #include <qle/models/irmodelcalibrationinfo.hpp>
+#include <qle/models/qgparametrization.hpp>
 
 #include <ql/indexes/swapindex.hpp>
 #include <ql/models/calibrationhelper.hpp>
@@ -72,6 +74,11 @@ std::string getCalibrationDetails(HwCalibrationInfo& info,
                                   const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<IrHwParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<IrHwParametrization>());
+
+std::string getCalibrationDetails(QGCalibrationInfo& info,
+                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization =
+                                      QuantLib::ext::shared_ptr<IrQGParametrization>());
 
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<FxBsParametrization>& parametrization =
@@ -110,6 +117,9 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Ca
                                   const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& indexBasket,
                                   const QuantLib::ext::shared_ptr<InfJyParameterization>& parameterization,
                                   bool calibrateRealRateVol = false);
+
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CrLgm1fParametrization>& parametrization);
 
 std::string getCalibrationDetails(const QuantLib::ext::shared_ptr<IrLgm1fParametrization>& parametrization);
 

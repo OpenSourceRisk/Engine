@@ -20,13 +20,11 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/log.hpp>
 
 #include <ql/time/date.hpp>
-
-#include <boost/make_shared.hpp>
 
 namespace ore {
 namespace data {
@@ -51,9 +49,8 @@ public:
     explicit CallableBondLgmEngineBuilder(const std::string& engine) : CallableBondEngineBuilder("LGM", engine) {}
 
 protected:
-    QuantLib::ext::shared_ptr<QuantExt::IrModel> model(const std::string& id, const std::string& ccy,
-                                                       const QuantLib::Date& maturityDate,
-                                                       const bool generateAdditionalResults);
+    QuantLib::Handle<QuantExt::LGM> model(const std::string& id, const std::string& ccy,
+                                              const QuantLib::Date& maturityDate, const bool generateAdditionalResults);
 
     // Args cover a list of FD resp. Grid engine parameters
     template <class... Args>

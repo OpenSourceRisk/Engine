@@ -24,6 +24,8 @@
 #pragma warning(disable : 4503)
 #endif
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/cleanupsingletons.hpp>
 #include <orea/app/marketdatabinaryloader.hpp>
@@ -48,6 +50,7 @@
 
 #include <qle/version.hpp>
 #include <qle/gitversion.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 #include <ql/cashflows/floatingratecoupon.hpp>
 #include <ql/time/calendars/all.hpp>
@@ -232,7 +235,7 @@ QuantLib::ext::shared_ptr<CSVLoader> OREApp::buildCsvLoader(const QuantLib::ext:
     if (tmp != "")
         dividendFiles = getFileNames(tmp, inputPath);
     else {
-        WLOG("dividend data file not found");
+        LOG("dividend data file not found");
     }
 
     tmp = params->getString("setup", "fixingCutoff", false);
@@ -240,9 +243,9 @@ QuantLib::ext::shared_ptr<CSVLoader> OREApp::buildCsvLoader(const QuantLib::ext:
     if (tmp != "")
         cutoff = parseDate(tmp);
     else {
-        WLOG("fixing cutoff date not set");
+        LOG("fixing cutoff date not set");
     }
-    
+
     auto loader = QuantLib::ext::make_shared<CSVLoader>(implyTodaysFixings, cutoff);
     loader->fromFiles(marketFiles, fixingFiles, dividendFiles);
 
@@ -312,7 +315,7 @@ void OREApp::analytics() {
                 std::string fileName =
                     inputs_->resultsPath().string() + "/" + outputs_->outputFileName(reportName, "csv.gz");
                 LOG("write npv cube " << reportName << " to file " << fileName);
-                saveCube(fileName, *b.second);
+                saveCube(fileName, *b.second, inputs_->gzipCompressionLevel());
             }
         }
 
@@ -323,7 +326,7 @@ void OREApp::analytics() {
                 std::string fileName =
                     inputs_->resultsPath().string() + "/" + outputs_->outputFileName(reportName, "csv.gz");
                 LOG("write market cube " << reportName << " to file " << fileName);
-                saveAggregationScenarioData(fileName, *b.second);
+                saveAggregationScenarioData(fileName, *b.second, inputs_->gzipCompressionLevel());
             }
         }
 
@@ -458,6 +461,7 @@ void OREApp::run() {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -487,6 +491,7 @@ void OREApp::run() {
         analytics();
     } catch (std::exception& e) {
         StructuredAnalyticsWarningMessage("OREApp::run()", "Error", e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         CONSOLE("Error: " << e.what());
         return;
     }
@@ -513,6 +518,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -571,6 +577,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
 
         // Run the requested analytics
         analyticsManager_->runAnalytics(mcr);
+        errorMessages_ = structuredLogger_->messages();
 
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         // Leave any report writing to the calling aplication
@@ -578,6 +585,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         ostringstream oss;
         oss << "Error in ORE analytics: " << e.what();
         StructuredAnalyticsWarningMessage("OREApp::run()", oss.str(), e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         CONSOLE(oss.str());
         QL_FAIL(oss.str());
@@ -655,7 +663,7 @@ std::string OREAppInputParameters::loadParameterString(const std::string& analyt
     return params_->getString(analytic, param, mandatory);
 }
 
-std::vector<std::string> OREAppInputParameters::loadParameterXMLString(const std::string& rawString) {
+std::vector<std::string> OREAppInputParameters::constructFilePaths(const string& rawString) {
     if (rawString.empty())
         return {rawString};
     vector<string> fileNames;
@@ -664,12 +672,15 @@ std::vector<std::string> OREAppInputParameters::loadParameterXMLString(const std
         boost::trim(*it);
         *it = (setupVariables_.inputPath_ / *it).generic_string();
     }
-    std::vector<std::string> result;
-    for (auto file : fileNames) {
-        XMLDocument doc(file);
-        result.push_back(doc.toString());
-    }
-    return result;
+    return fileNames;
+}
+
+std::vector<std::string> OREAppInputParameters::loadParameterXMLString(const string& rawString) {
+    return constructFilePaths(rawString);
+}
+
+std::vector<std::string> OREAppInputParameters::loadParameterCSVString(const string& rawString) {
+    return constructFilePaths(rawString);
 }
 
 void OREAppInputParameters::loadParameters() {
@@ -699,6 +710,13 @@ void OREAppInputParameters::loadParameters() {
     tmp = params_->getString("npv", "active", false);
     if (!tmp.empty() && parseBool(tmp))
         insertAnalytic("NPV");
+    
+     /*************
+     * CURVES
+     *************/
+    tmp = params_->getString("curves", "active", false);
+    if (!tmp.empty() && parseBool(tmp))
+        insertAnalytic("CURVES");
 
     /*************
      * CASHFLOW
@@ -760,19 +778,15 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivity", "marketConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading sensitivity scenario sim market parameters from file" << file);
+            LOG("Loading sensitivity scenario sim market parameters from file: " << file);
             setSensiSimMarketParamsFromFile(file);
-        } else {
-            WLOG("ScenarioSimMarket parameters for sensitivity not loaded");
         }
 
         tmp = params_->getString("sensitivity", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setSensiScenarioDataFromFile(file);
-        } else {
-            WLOG("Sensitivity scenario data not loaded");
         }
 
         tmp = params_->getString("sensitivity", "pricingEnginesFile", false);
@@ -818,7 +832,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("scenario", "simulationConfigFile", false);
         if (tmp != "") {
             string simulationConfigFile = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading scenario simulation config from file" << simulationConfigFile);
+            LOG("Loading scenario simulation config from file: " << simulationConfigFile);
             setScenarioSimMarketParamsFromFile(simulationConfigFile);
         } else {
             ALOG("Scenario Simulation market data not loaded");
@@ -840,7 +854,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("stress", "marketConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading stress test scenario sim market parameters from file" << file);
+            LOG("Loading stress test scenario sim market parameters from file: " << file);
             setStressSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for stress testing not loaded");
@@ -855,7 +869,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("stress", "stressConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load stress test scenario data from file" << file);
+            LOG("Load stress test scenario data from file: " << file);
             setStressScenarioDataFromFile(file);
         } else {
             WLOG("Stress scenario data not loaded");
@@ -874,47 +888,15 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "")
             setStressThreshold(parseReal(tmp));
 
-        tmp = params_->getString("stress", "optimiseRiskFactors", false);
-        if (tmp != "")
-            setStressOptimiseRiskFactors(parseBool(tmp));
-
         tmp = params_->getString("stress", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
-        tmp = params_->getString("stress", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "accuracy", false);
-        if (tmp != "") {
-            setStressAccurary(parseReal(tmp));
-        }
         tmp = params_->getString("stress", "precision", false);
         if (tmp != "") {
             setStressPrecision((Size)parseReal(tmp));
@@ -936,7 +918,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("parStressConversion", "marketConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading parStressConversion test scenario sim market parameters from file" << file);
+            LOG("Loading parStressConversion test scenario sim market parameters from file: " << file);
             setParStressSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for par stress conversion testing not loaded");
@@ -945,7 +927,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("parStressConversion", "stressConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load stress test scenario data from file" << file);
+            LOG("Load stress test scenario data from file: " << file);
             setParStressScenarioDataFromFile(file);
         } else {
             WLOG("Stress scenario data not loaded");
@@ -963,39 +945,10 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("parStressConversion", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setParStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
-        }
-
-        tmp = params_->getString("parStressConversion", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setParStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setParStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "accuracy", false);
-        if (tmp != "") {
-            setParStressAccurary(parseReal(tmp));
         }
     }
 
@@ -1019,7 +972,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("zeroToParShift", "stressConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load zero to par shift conversion scenario data from file" << file);
+            LOG("Load zero to par shift conversion scenario data from file: " << file);
             setZeroToParShiftScenarioDataFromFile(file);
         } else {
             WLOG("Zero to par shift conversion scenario data not loaded");
@@ -1037,7 +990,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("zeroToParShift", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setZeroToParShiftSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded for zero to par shift conversion");
@@ -1120,19 +1073,15 @@ void OREAppInputParameters::loadParameters() {
             tmp = params_->getString("crif", "marketConfigFile", false);
             if (tmp != "") {
                 string file = (setupVariables_.inputPath_ / tmp).generic_string();
-                LOG("Loading sensitivity scenario sim market parameters from file" << file);
+                LOG("Loading sensitivity scenario sim market parameters from file: " << file);
                 setSensiSimMarketParamsFromFile(file);
-            } else {
-                WLOG("ScenarioSimMarket parameters for sensitivity not loaded");
             }
 
             tmp = params_->getString("crif", "sensitivityConfigFile", false);
             if (tmp != "") {
                 string file = (setupVariables_.inputPath_ / tmp).generic_string();
-                LOG("Load sensitivity scenario data from file" << file);
+                LOG("Load sensitivity scenario data from file: " << file);
                 setSensiScenarioDataFromFile(file);
-            } else {
-                WLOG("Sensitivity scenario data not loaded");
             }
 
             auto nameMapper = QuantLib::ext::make_shared<SimmBasicNameMapper>();
@@ -1322,7 +1271,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("xvaStress", "marketConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading xva stress test scenario sim market parameters from file" << file);
+            LOG("Loading xva stress test scenario sim market parameters from file: " << file);
             setXvaStressSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for xva stress testing not loaded");
@@ -1331,7 +1280,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("xvaStress", "stressConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load xav stress test scenario data from file" << file);
+            LOG("Load xav stress test scenario data from file: " << file);
             setXvaStressScenarioDataFromFile(file);
         } else {
             WLOG("Xva Stress scenario data not loaded");
@@ -1349,7 +1298,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("xvaStress", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setXvaStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
@@ -1364,7 +1313,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivityStress", "marketConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading sensitivity stress test scenario sim market parameters from file" << file);
+            LOG("Loading sensitivity stress test scenario sim market parameters from file: " << file);
             setSensitivityStressSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for sensitivity stress testing not loaded");
@@ -1373,7 +1322,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivityStress", "stressConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity stress test scenario data from file" << file);
+            LOG("Load sensitivity stress test scenario data from file: " << file);
             setSensitivityStressScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity Stress scenario data not loaded");
@@ -1382,61 +1331,12 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivityStress", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setSensitivityStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
-        tmp = params_->getString("sensitivityStress", "calcBaseScenario", false);
-        if (!tmp.empty()) {
-            bool calcBaseScenario = false;
-            bool success = tryParse<bool>(tmp, calcBaseScenario, parseBool);
-            if (success) {
-                setSensitivityStressCalculateBaseScenario(calcBaseScenario);
-            }
-        }
-    }
-
-    /*************
-     * XVA Sensi
-     *************/
-
-    if (analytics().find("XVA_SENSITIVITY") != analytics().end() ||
-	analytics().find("SA_CVA") != analytics().end()) {
-        tmp = params_->getString("xvaSensitivity", "marketConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading xva sensitivity scenario sim market parameters from file" << file);
-            setXvaSensiSimMarketParamsFromFile(file);
-        } else {
-            WLOG("ScenarioSimMarket parameters for xva sensitivity not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "sensitivityConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load xva sensitivity scenario data from file" << file);
-            setXvaSensiScenarioDataFromFile(file);
-        } else {
-            WLOG("Xva sensitivity scenario data not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "parSensitivity", false);
-        if (tmp != "")
-            setXvaSensiParSensi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputJacobi", false);
-        if (tmp != "")
-            setXvaSensiOutputJacobi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputSensitivityThreshold", false);
-        if (tmp != "")
-            setXvaSensiThreshold(parseReal(tmp));
-
-	tmp = params_->getString("xvaSensitivity", "outputPrecision", false);
-        if (tmp != "")
-            setXvaSensiOutputPrecision(parseInteger(tmp));
     }
 
     /*************
@@ -1447,7 +1347,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("xvaExplain", "marketConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading xva explain scenario sim market parameters from file" << file);
+            LOG("Loading xva explain scenario sim market parameters from file: " << file);
             setXvaExplainSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for xvaExplain not loaded");
@@ -1456,7 +1356,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("xvaExplain", "sensitivityConfigFile", false);
         if (!tmp.empty()) {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load xvaExplain sensitivity scenario data from file" << file);
+            LOG("Load xvaExplain sensitivity scenario data from file: " << file);
             setXvaExplainSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("xvaExplain scenario data not loaded");
@@ -1690,7 +1590,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("zeroToParSensiConversion", "marketConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading par converions scenario sim market parameters from file" << file);
+            LOG("Loading par converions scenario sim market parameters from file: " << file);
             setParConversionSimMarketParamsFromFile(file);
         } else {
             WLOG("ScenarioSimMarket parameters for par conversion testing not loaded");
@@ -1699,7 +1599,7 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("zeroToParSensiConversion", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load par conversion scenario data from file" << file);
+            LOG("Load par conversion scenario data from file: " << file);
             setParConversionScenarioDataFromFile(file);
         } else {
             WLOG("Par conversion scenario data not loaded");
@@ -1751,47 +1651,43 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("crif", "marketConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading sensitivity scenario sim market parameters from file" << file);
+            LOG("Loading sensitivity scenario sim market parameters from file: " << file);
             setSensiSimMarketParamsFromFile(file);
-        } else {
-            WLOG("ScenarioSimMarket parameters for sensitivity not loaded");
         }
 
         tmp = params_->getString("crif", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load sensitivity scenario data from file" << file);
+            LOG("Load sensitivity scenario data from file: " << file);
             setSensiScenarioDataFromFile(file);
-        } else {
-            WLOG("Sensitivity scenario data not loaded");
         }
 
-	    tmp = params_->getString("crif", "simmVersion", false);
+        tmp = params_->getString("crif", "simmVersion", false);
         if (tmp != "") {
             setSimmVersion(tmp);
         }
 
-	    auto nameMapper = QuantLib::ext::make_shared<SimmBasicNameMapper>();
-	    tmp = params_->getString("setup", "nameMappingInputFile", false);
-	    if (tmp.empty())
-	        tmp = params_->getString("crif", "nameMappingInputFile", false);
-	    if (tmp != "") {
-	       string fileName = (setupVariables_.inputPath_ / tmp).generic_string();
-	       LOG("simmNameMapper file name: " << fileName);
-	       nameMapper->fromFile(fileName);
-	    }
-	    simmNameMapper_ = nameMapper;
+        auto nameMapper = QuantLib::ext::make_shared<SimmBasicNameMapper>();
+        tmp = params_->getString("setup", "nameMappingInputFile", false);
+        if (tmp.empty())
+            tmp = params_->getString("crif", "nameMappingInputFile", false);
+        if (tmp != "") {
+           string fileName = (setupVariables_.inputPath_ / tmp).generic_string();
+           LOG("simmNameMapper file name: " << fileName);
+           nameMapper->fromFile(fileName);
+        }
+        simmNameMapper_ = nameMapper;
 
-	    auto bucketMapper = QuantLib::ext::make_shared<SimmBucketMapperBase>();
-	    tmp = params_->getString("setup", "bucketMappingInputFile", false);
-	    if (tmp.empty())
-	        tmp = params_->getString("crif", "bucketMappingInputFile", false);
-	    if (tmp != "") {
-	       string fileName = (setupVariables_.inputPath_ / tmp).generic_string();
-	       LOG("simmBucketMapper file name: " << fileName);
-	       bucketMapper->fromFile(fileName);
-	    }
-	    simmBucketMapper_ = bucketMapper;
+        auto bucketMapper = QuantLib::ext::make_shared<SimmBucketMapperBase>();
+        tmp = params_->getString("setup", "bucketMappingInputFile", false);
+        if (tmp.empty())
+            tmp = params_->getString("crif", "bucketMappingInputFile", false);
+        if (tmp != "") {
+           string fileName = (setupVariables_.inputPath_ / tmp).generic_string();
+           LOG("simmBucketMapper file name: " << fileName);
+           bucketMapper->fromFile(fileName);
+        }
+        simmBucketMapper_ = bucketMapper;
     }
 
     if (analytics().size() == 0) {

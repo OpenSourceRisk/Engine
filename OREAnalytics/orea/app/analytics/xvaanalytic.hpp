@@ -22,17 +22,27 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/analytic.hpp>
-#include <orea/app/analytics/analyticfactory.hpp>
 #include <orea/app/inputvariables.hpp>
-#include <orea/engine/valuationcalculator.hpp>
-#include <orea/engine/sensitivitystoragemanager.hpp>
 #include <orea/engine/xvaenginecg.hpp>
+
+namespace ore {
+namespace data {
+class CollateralBalances;
+class NettingSetManager;
+}
+}
 
 namespace ore {
 namespace analytics {
 
 class InputParameters;
+class CreditSimulationParameters;
+class SensitivityStorageManager;
+class DynamicInitialMarginCalculator;
+class CubeInterpretation;
+class PostProcess;
 
 struct XvaVariables : public InputVariables {
     void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
@@ -84,7 +94,7 @@ struct XvaVariables : public InputVariables {
     bool cubeNpvOverlay_ = false;
     QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> exposureSimMarketParams_;
     QuantLib::ext::shared_ptr<ScenarioGeneratorData> scenarioGeneratorData_;
-    QuantLib::ext::shared_ptr<CrossAssetModelData> crossAssetModelData_;
+    QuantLib::ext::shared_ptr<ore::data::CrossAssetModelData> crossAssetModelData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> simulationPricingEngine_, amcPricingEngine_, amcCgPricingEngine_;
     QuantLib::ext::shared_ptr<ore::data::NettingSetManager> nettingSetManager_;
     QuantLib::ext::shared_ptr<ore::data::CollateralBalances> collateralBalances_;
@@ -208,9 +218,9 @@ protected:
     void buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
     QuantLib::ext::shared_ptr<Portfolio> classicRun(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
 
-    QuantLib::ext::shared_ptr<EngineFactory>
-    amcEngineFactory(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& cam, const std::vector<Date>& simDates,
-                     const std::vector<Date>& stickyCloseOutDates);
+    QuantLib::ext::shared_ptr<EngineFactory> amcEngineFactory(const QuantLib::Handle<QuantExt::CrossAssetModel>& cam,
+                                                              const std::vector<Date>& simDates,
+                                                              const std::vector<Date>& stickyCloseOutDates);
     void buildAmcPortfolio();
     void amcRun(bool doClassicRun, bool continueOnCalibrationError, bool allowModelFallbacks);
 
@@ -225,7 +235,7 @@ protected:
     QuantLib::ext::shared_ptr<ScenarioSimMarket> offsetSimMarket_;
     QuantLib::ext::shared_ptr<EngineData> engineData_;
     QuantLib::ext::shared_ptr<EngineFactory> engineFactory_;
-    QuantLib::ext::shared_ptr<CrossAssetModel> model_;
+    QuantLib::Handle<CrossAssetModel> model_;
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator_;
     QuantLib::ext::shared_ptr<Portfolio> amcPortfolio_, classicPortfolio_;
     QuantLib::ext::shared_ptr<NPVCube> cube_, nettingSetCube_, cptyCube_, amcCube_;

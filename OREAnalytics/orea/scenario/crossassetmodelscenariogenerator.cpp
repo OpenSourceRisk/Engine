@@ -16,12 +16,15 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/osutils.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>
@@ -38,7 +41,7 @@ namespace ore {
 namespace analytics {
 
 CrossAssetModelScenarioGenerator::CrossAssetModelScenarioGenerator(
-    QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel> model,
+    QuantLib::Handle<QuantExt::CrossAssetModel> model,
     QuantLib::ext::shared_ptr<QuantExt::MultiPathGeneratorBase> pathGenerator,
     QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketConfig, Date today,
     QuantLib::ext::shared_ptr<DateGrid> grid, QuantLib::ext::shared_ptr<ore::data::Market> initMarket,
@@ -288,10 +291,16 @@ void CrossAssetModelScenarioGenerator::init() {
         for (Size j = 0; j < n_com_; j++) {
             std::string name = model_->com(j)->name();
             ten_com_.push_back(simMarketConfig_->commodityCurveTenors(name));
-            Size n_ten = ten_com_.back().size();
+            Size n_ten = 0;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
+                n_ten = periods->size();
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_.back())) {
+                n_ten = contPillars->size();
+                comExpiryCalculators_.insert({j, commodityFutureExpiryCalculatorFromConvention(name)});
+            }
             for (Size k = 0; k < n_ten; k++) {
-            sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
-            sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
+                sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
+                sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
             }
         }
     }
@@ -321,10 +330,12 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // cache curves
 
-    // we need a copy of the ir models to enable the cache for the purpose of this path generator
-    std::vector<ext::shared_ptr<IrModel>> irModel(n_ccy_);
+    /* we need a copy of the ir models to enable the cache for the purpose of this path generator
+       (if a cache applies to the model) */
+    std::vector<Handle<IrModel>> irModel(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
-        irModel[j] = model_->irModel(j)->clone();
+        irModel[j] =
+            Handle<IrModel>(model_->irModel(j)->supportsCache() ? model_->irModel(j)->clone() : model_->irModel(j));
     }
 
     std::vector<Size> curvesCacheLoopSize(n_ccy_, 0);
@@ -450,6 +461,15 @@ void copyPathToArray(const MultiPath& p, Size t, Size a, Array& target) {
 } // namespace
 
 std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerator::nextPath() {
+
+    // for the scope of this method ensure that the global evaluation date is the anchor date of the scenario generator
+
+    struct DateResetter {
+        Date d;
+        ~DateResetter() { Settings::instance().evaluationDate() = d; }
+    } dateResetter(Settings::instance().evaluationDate());
+
+    Settings::instance().evaluationDate() = today_;
 
     if(!initialized_) {
         init();
@@ -612,7 +632,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
             Real y = sample.value[model_->pIdx(CrossAssetModel::AssetType::INF, j, 1)][gridIndexInPath_[i + 1]];
             auto index = *initMarket_->zeroInflationIndex(model_->inf(j)->name());
             auto zts = index->zeroInflationTermStructure();
-            Real cpi = scenarioBaseCpi(y, z, dates_[i], model_, j, dateGrid_->dayCounter(), index);
+            Real cpi = scenarioBaseCpi(y, z, dates_[i], *model_, j, dateGrid_->dayCounter(), index);
             Date fixingDate = inflationPeriod(dates_[i] - simulationLag(zts), zts->frequency()).first;
             cpi = seasonalizeCPI(fixingDate, cpi, zts);
             scenarios[i]->add(rfKeyCounter++, cpi);
@@ -711,8 +731,14 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         for (Size j = 0; j < n_com_; j++) {
             comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
             comCurves_[j]->move(t, comState);
-            for (Size k = 0; k < ten_com_[j].size(); k++) {
-                Date d = dates_[i] + ten_com_[j][k];
+            std::vector<Period> tenors;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                tenors = *periods;
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+            }
+            for (Size k = 0; k < tenors.size(); k++) {
+                Date d = dates_[i] + tenors[k];
                 Time T = dc.yearFraction(dates_[i], d);
                 Real price = std::max(comCurves_[j]->price(T), 0.00001);
                 scenarios[i]->add(rfKeyCounter++, price);

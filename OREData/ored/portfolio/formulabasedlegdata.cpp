@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
 
 #include <ored/portfolio/builders/formulabasedcoupon.hpp>

@@ -16,42 +16,45 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <qle/math/gpuqrsolve.hpp>
 
-#include <orea/aggregation/dimflatcalculator.hpp>
 #include <orea/aggregation/dimdirectcalculator.hpp>
-#include <orea/aggregation/dimregressioncalculator.hpp>
+#include <orea/aggregation/dimflatcalculator.hpp>
 #include <orea/aggregation/dimhelper.hpp>
+#include <orea/aggregation/dimregressioncalculator.hpp>
 #include <orea/aggregation/dynamicdeltavarcalculator.hpp>
 #include <orea/aggregation/dynamicsimmcalculator.hpp>
+#include <orea/aggregation/postprocess.hpp>
 #include <orea/aggregation/simmhelper.hpp>
+#include <orea/app/analytics/correlationanalytic.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/analytics/xvaanalytic.hpp>
 #include <orea/app/inputparameters.hpp>
-#include <orea/app/reportwriter.hpp>
+#include <orea/app/reportwriters/xvareportwriter.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
-#include <orea/cube/overlaynpvcube.hpp>
 #include <orea/cube/cube_io.hpp>
+#include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/jointnpvcube.hpp>
 #include <orea/cube/npvcube.hpp>
+#include <orea/cube/overlaynpvcube.hpp>
 #include <orea/cube/sparsenpvcube.hpp>
-#include <orea/cube/inmemorycube.hpp>
 #include <orea/engine/amcvaluationengine.hpp>
 #include <orea/engine/cptycalculator.hpp>
 #include <orea/engine/mporcalculator.hpp>
-#include <orea/engine/sensitivitycalculator.hpp>
-#include <orea/engine/simmsensitivitystoragemanager.hpp>
 #include <orea/engine/multistatenpvcalculator.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/observationmode.hpp>
+#include <orea/engine/sensitivitycalculator.hpp>
+#include <orea/engine/simmsensitivitystoragemanager.hpp>
 #include <orea/engine/xvaenginecg.hpp>
-#include <orea/scenario/scenariowriter.hpp>
-#include <orea/scenario/scenariogeneratorbuilder.hpp>
-#include <orea/scenario/simplescenariofactory.hpp>
 #include <orea/scenario/filteredscenarioreader.hpp>
-#include <orea/app/analytics/correlationanalytic.hpp>
-#include <orea/app/analytics/utilities.hpp>
+#include <orea/scenario/scenariogeneratorbuilder.hpp>
+#include <orea/scenario/scenariowriter.hpp>
+#include <orea/scenario/simplescenariofactory.hpp>
 
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
@@ -67,7 +70,7 @@ namespace analytics {
 void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
     inputs->loadParameter<optional<bool>>(exposureIncludeTodaysCashFlows_, "simulation", "includeTodaysCashFlows", false,
                                 parseBool);
-    vector<string> pfeAnalytics = {"xva", "pfe"};
+    vector<string> pfeOtherAnalytics = {"xva", "pfe", "xvaSensitivity"};
 
     if (!exposureIncludeTodaysCashFlows_) {
         // use the global setting if available
@@ -109,6 +112,10 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameterXML<EngineData>(amcCgPricingEngine_, "simulation", "amcCgPricingEnginesFile");
     if (!amcCgPricingEngine_)
         amcCgPricingEngine_ = inputs->setupVariables().pricingEngine_;
+
+    applyEngineDataOverride(inputs, simulationPricingEngine_, "simulation", "pricingEnginesOverride");
+    applyEngineDataOverride(inputs, amcPricingEngine_, "simulation", "amcPricingEnginesOverride");
+    applyEngineDataOverride(inputs, amcCgPricingEngine_, "simulation", "amcCgPricingEnginesOverride");
 
     inputs->loadParameterXML<ScenarioSimMarketParameters>(exposureSimMarketParams_, "simulation", "simulationConfigFile");
     inputs->loadParameterXML<CrossAssetModelData>(crossAssetModelData_, "simulation", "crossAssetModelData");
@@ -182,19 +189,19 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<bool>(outputCrossAssetModelData_, "xva", "outputCrossAssetModelData", false, parseBool);
     inputs->loadParameter<bool>(xvaUseDoublePrecisionCubes_, "xva", "useDoublePrecisionCubes", false, parseBool);
     xvaBaseCurrency_ = inputs->setupVariables().baseCurrency_;
-    inputs->loadParameter<string>(xvaBaseCurrency_, pfeAnalytics, "baseCurrency", false);
+    inputs->loadParameter<string>(xvaBaseCurrency_, pfeOtherAnalytics, "baseCurrency", false);
     inputs->loadParameter<bool>(flipViewXVA_, "xva", "flipViewXVA", false, parseBool);
     inputs->loadParameter<MporCashFlowMode>(mporCashFlowMode_, "xva", "mporCashFlowMode", false, parseMporCashFlowMode);
     inputs->loadParameter<bool>(fullInitialCollateralisation_, "xva", "fullInitialCollateralisation", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfilesByTrade_, pfeAnalytics, "exposureProfilesByTrade", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfiles_, pfeAnalytics, "exposureProfiles", false, parseBool);
-    inputs->loadParameter<bool>(exposureProfilesUseCloseOutValues_, pfeAnalytics, "exposureProfilesUseCloseOutValues", false, parseBool);
-    inputs->loadParameter<bool>(writeIndividualExposureReports_, pfeAnalytics, "writeIndividualExposureReports", false, parseBool);
-    inputs->loadParameter<string>(collateralCalculationType_, pfeAnalytics, "calculationType", false);
-    inputs->loadParameter<string>(exposureAllocationMethod_, pfeAnalytics, "allocationMethod", false);
-    inputs->loadParameter<Real>(marginalAllocationLimit_, pfeAnalytics, "marginalAllocationLimit", false, parseReal);
-    inputs->loadParameter<Real>(pfeQuantile_, pfeAnalytics, "quantile", false, parseReal);
-    inputs->loadParameter<bool>(exerciseNextBreak_, pfeAnalytics, "exerciseNextBreak", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfilesByTrade_, pfeOtherAnalytics, "exposureProfilesByTrade", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfiles_, pfeOtherAnalytics, "exposureProfiles", false, parseBool);
+    inputs->loadParameter<bool>(exposureProfilesUseCloseOutValues_, pfeOtherAnalytics, "exposureProfilesUseCloseOutValues", false, parseBool);
+    inputs->loadParameter<bool>(writeIndividualExposureReports_, pfeOtherAnalytics, "writeIndividualExposureReports", false, parseBool);
+    inputs->loadParameter<string>(collateralCalculationType_, pfeOtherAnalytics, "calculationType", false);
+    inputs->loadParameter<string>(exposureAllocationMethod_, pfeOtherAnalytics, "allocationMethod", false);
+    inputs->loadParameter<Real>(marginalAllocationLimit_, pfeOtherAnalytics, "marginalAllocationLimit", false, parseReal);
+    inputs->loadParameter<Real>(pfeQuantile_, pfeOtherAnalytics, "quantile", false, parseReal);
+    inputs->loadParameter<bool>(exerciseNextBreak_, pfeOtherAnalytics, "exerciseNextBreak", false, parseBool);
     inputs->loadParameter<bool>(cvaAnalytic_, "xva", "cva", false, parseBool);
     inputs->loadParameter<bool>(dvaAnalytic_, "xva", "dva", false, parseBool);
     inputs->loadParameter<bool>(fvaAnalytic_, "xva", "fva", false, parseBool);
@@ -210,12 +217,12 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<string>(dvaName_, "xva", "dvaName", false);
 
     inputs->loadParameter<bool>(rawCubeOutput_, "xva", "rawCubeOutput", false, parseBool);
-    inputs->loadParameter<string>(rawCubeOutputFile_, pfeAnalytics, "rawCubeOutputFile", false);
+    inputs->loadParameter<string>(rawCubeOutputFile_, pfeOtherAnalytics, "rawCubeOutputFile", false);
     if (!rawCubeOutputFile_.empty())
         rawCubeOutput_ = true;
 
     inputs->loadParameter<bool>(netCubeOutput_, "xva", "netCubeOutput", false, parseBool);
-    inputs->loadParameter<string>(netCubeOutputFile_, pfeAnalytics, "netCubeOutputFile", false);
+    inputs->loadParameter<string>(netCubeOutputFile_, pfeOtherAnalytics, "netCubeOutputFile", false);
     if (!netCubeOutputFile_.empty())
         netCubeOutput_ = true;
 
@@ -243,7 +250,7 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
         if (dimDistributionCoveredStdDevs == "inf")
             dimDistributionCoveredStdDevs_ = Null<Real>();
         else
-            dimDistributionCoveredStdDevs = parseReal(dimDistributionCoveredStdDevs);
+            dimDistributionCoveredStdDevs_ = parseReal(dimDistributionCoveredStdDevs);
     }
 
     inputs->loadParameter<Size>(dimDistributionGridSize_, "xva", "dimDistributionGridSize", false, parseInteger);
@@ -287,9 +294,9 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<bool>(firstMporCollateralAdjustment_, "xva", "firstMporCollateralAdjustment", false, parseBool);
     inputs->loadParameter<string>(creditMigrationOutputFiles_, "xva", "creditMigrationOutputFiles", false);
     inputs->loadParameterXML<CreditSimulationParameters>(creditSimulationParameters_, "xva", "creditMigrationConfig");
-    vector<string> pfeOrSetupAnalytics = {"xva", "pfe", "setup"};
-    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, pfeOrSetupAnalytics, "csaFile");
-    inputs->loadParameterXML<CollateralBalances>(collateralBalances_, pfeOrSetupAnalytics, "collateralBalancesFile");
+    vector<string> otherAnalytics = {"xva", "pfe", "setup", "xvaSensitivity"};
+    inputs->loadParameterXML<NettingSetManager>(nettingSetManager_, otherAnalytics, "csaFile");
+    inputs->loadParameterXML<CollateralBalances>(collateralBalances_, otherAnalytics, "collateralBalancesFile");
 
     string correlationInputFile;
     inputs->loadParameter<string>(correlationInputFile, "xva", vector<string>({"correlationInputFile", "correlationUri"}), false);
@@ -299,11 +306,11 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
 }
 
 void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
-    vector<string> pfeAnalytics = {"xva", "pfe"};
-    bool loadedCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<NPVCube>>(cube_, pfeAnalytics, "cubeFile");
+    vector<string> pfeOtherAnalytics = {"xva", "pfe", "xvaSensitivity"};
+    bool loadedCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<NPVCube>>(cube_, pfeOtherAnalytics, "cubeFile");
     if (!loadedCube) {
         string cubeFile;
-        inputs->loadParameter<string>(cubeFile, pfeAnalytics, "cubeFile", false);
+        inputs->loadParameter<string>(cubeFile, pfeOtherAnalytics, "cubeFile", false);
         if (!cubeFile.empty()) {
             LOG("Load cube from file " << cubeFile);
             auto r = ore::analytics::loadCube((inputs->setupVariables().resultsPath_ / cubeFile).generic_string());
@@ -320,7 +327,7 @@ void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& in
     }
 
     bool loadedAggData = inputs->loadFromParameters<QuantLib::ext::shared_ptr<AggregationScenarioData>>(
-        mktCube_, pfeAnalytics, "scenarioFile");
+        mktCube_, pfeOtherAnalytics, "scenarioFile");
     if (!loadedAggData) {
         string scenarioFile;
         inputs->loadParameter<string>(scenarioFile, "xva", "scenarioFile", false);
@@ -460,7 +467,7 @@ void XvaAnalyticImpl::feedCorrelationToCAM(const std::map<std::pair<RiskFactorKe
 }
 
 void XvaAnalyticImpl::reset() {
-    model_.reset();
+    model_ = Handle<CrossAssetModel>();
     scenarioGenerator_.reset();
     scenarioData_.reset();
     dimCalculator_.reset();
@@ -593,10 +600,10 @@ void XvaAnalyticImpl::buildScenarioSimMarket() {
     auto xvaVars = ext::dynamic_pointer_cast<XvaVariables>(inputVariables_);
     std::string configuration = inputs_->marketConfig("simulation");
     simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-        analytic()->market(), analytic()->configurations().simMarketParams,
-        QuantLib::ext::make_shared<FixingManager>(inputs_->asof()), configuration, *inputs_->curveConfigs().get(),
-        *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), false, true,
-        xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, analytic()->offsetScenario());
+        analytic()->market(), analytic()->configurations().simMarketParams, configuration,
+        *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(),
+        false, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false,
+        analytic()->offsetScenario());
 
     if (analytic()->offsetScenario() == nullptr) {
         simMarketCalibration_ = simMarket_;
@@ -604,17 +611,15 @@ void XvaAnalyticImpl::buildScenarioSimMarket() {
     } else {
         // set useSpreadedTermstructure to true, yield better results in calibration of the CAM
         simMarketCalibration_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-            analytic()->market(), analytic()->offsetSimMarketParams(),
-            QuantLib::ext::make_shared<FixingManager>(inputs_->asof()), configuration, *inputs_->curveConfigs().get(),
+            analytic()->market(), analytic()->offsetSimMarketParams(), configuration, *inputs_->curveConfigs().get(),
             *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), true, true,
             xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, analytic()->offsetScenario());
 
         // Create a third market used for AMC and Postprocessor, holds a larger simmarket, e.g. default curves
         offsetSimMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
-            analytic()->market(), analytic()->offsetSimMarketParams(), QuantLib::ext::make_shared<FixingManager>(inputs_->asof()),
-            configuration, *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams,
-            inputs_->continueOnError(), true, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(),
-            false, analytic()->offsetScenario());
+            analytic()->market(), analytic()->offsetSimMarketParams(), configuration, *inputs_->curveConfigs().get(),
+            *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(), true, true,
+            xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false, analytic()->offsetScenario());
 
         TLOG("XvaAnalytic: Offset Scenario used in building SimMarket");
         TLOG("XvaAnalytic: Offset scenario is absolute = " << analytic()->offsetScenario()->isAbsolute());
@@ -626,14 +631,19 @@ void XvaAnalyticImpl::buildScenarioSimMarket() {
 
     TLOG("XvaAnalytic:Finished building Scenario SimMarket");
     TLOG("RfKey,BaseScenarioValue,BaseScenarioAbsValue");
-    for (const auto& key : simMarket_->baseScenario()->keys()) {
-        TLOG(key << "," << simMarket_->baseScenario()->get(key) << "," << simMarket_->baseScenarioAbsolute()->get(key));
+    if (Log::instance().mask() >= ORE_DATA) {
+        for (const auto& key : simMarket_->baseScenario()->keys()) {
+            TLOG(key << "," << simMarket_->baseScenario()->get(key) << ","
+                     << simMarket_->baseScenarioAbsolute()->get(key));
+        }
     }
     TLOG("XvaAnalytic: Finished building Scenario SimMarket for model calibration (useSpreadedTermStructure)");
     TLOG("RfKey,BaseScenarioValue,BaseScenarioAbsValue");
-    for (const auto& key : simMarketCalibration_->baseScenario()->keys()) {
-        TLOG(key << "," << simMarketCalibration_->baseScenario()->get(key) << ","
-                 << simMarketCalibration_->baseScenarioAbsolute()->get(key));
+    if (Log::instance().mask() >= ORE_DATA) {
+        for (const auto& key : simMarketCalibration_->baseScenario()->keys()) {
+            TLOG(key << "," << simMarketCalibration_->baseScenario()->get(key) << ","
+                     << simMarketCalibration_->baseScenarioAbsolute()->get(key));
+        }
     }
 }
 
@@ -646,7 +656,7 @@ void XvaAnalyticImpl::buildScenarioGenerator(const bool continueOnCalibrationErr
                                                                        grid_->timeGrid());
         scenarioGenerator_ = slg;
     } else {
-        if (!model_)
+        if (model_.empty())
             buildCrossAssetModel(continueOnCalibrationError, allowModelFallbacks);
         ScenarioGeneratorBuilder sgb(analytic()->configurations().scenarioGeneratorData);
         string config = inputs_->marketConfig("simulation");
@@ -683,7 +693,7 @@ void XvaAnalyticImpl::buildCrossAssetModel(const bool continueOnCalibrationError
                                         false, continueOnCalibrationError, "", "xva cam building", false,
                                         allowModelFallbacks);
 
-    model_ = *modelBuilder.model();
+    model_ = modelBuilder.model();
 }
 
 void XvaAnalyticImpl::initCubeDepth() {
@@ -893,7 +903,9 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 
         // single-threaded engine run
 
-        ValuationEngine engine(inputs_->asof(), grid_, simMarket_, engineFactory()->modelBuilders(), false);
+        ValuationEngine engine(
+            inputs_->asof(), grid_, simMarket_, engineFactory()->modelBuilders(), false,
+            QuantLib::ext::make_shared<FixingManager>(inputs_->asof(), FixingManager::Mode::BackwardFlat));
         engine.registerProgressIndicator(progressBar);
         engine.registerProgressIndicator(progressLog);
         engine.buildCube(portfolio, cube_, calculators(0, portfolio), ValuationEngine::ErrorPolicy::RemoveAll,
@@ -935,11 +947,12 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 
         MultiThreadedValuationEngine engine(
             inputs_->nThreads(), inputs_->asof(), grid_, samples_, analytic()->loader(), scenarioGenerator_,
-            engineData_, inputs_->curveConfigs().get(),
-            analytic()->configurations().todaysMarketParams, inputs_->marketConfig("simulation"),
-            analytic()->configurations().simMarketParams, false, false, QuantLib::ext::make_shared<ScenarioFilter>(),
-            inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, false, false, cubeFactory, {},
-            cptyCubeFactory, "xva-simulation", analytic()->offsetScenario(), inputs_->useAtParCouponsCurves(),
+            engineData_, inputs_->curveConfigs().get(), analytic()->configurations().todaysMarketParams,
+            inputs_->marketConfig("simulation"), analytic()->configurations().simMarketParams, false, false,
+            QuantLib::ext::make_shared<ScenarioFilter>(), inputs_->refDataManager(), inputs_->iborFallbackConfig(),
+            true, false, false, cubeFactory, {}, cptyCubeFactory,
+            QuantLib::ext::make_shared<FixingManager>(inputs_->asof(), FixingManager::Mode::BackwardFlat), true,
+            "xva-simulation", analytic()->offsetScenario(), inputs_->useAtParCouponsCurves(),
             inputs_->useAtParCouponsTrades());
 
         engine.setAggregationScenarioData(scenarioData_);
@@ -965,7 +978,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 }
 
 QuantLib::ext::shared_ptr<EngineFactory>
-XvaAnalyticImpl::amcEngineFactory(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& cam,
+XvaAnalyticImpl::amcEngineFactory(const QuantLib::Handle<QuantExt::CrossAssetModel>& cam,
                                   const std::vector<Date>& simDates, const std::vector<Date>& stickyCloseOutDates) {
 
     auto xvaVars = ext::dynamic_pointer_cast<XvaVariables>(inputVariables_);
@@ -981,7 +994,7 @@ XvaAnalyticImpl::amcEngineFactory(const QuantLib::ext::shared_ptr<QuantExt::Cros
     ext::shared_ptr<ore::data::Market> market = analytic()->offsetScenario() == nullptr ? analytic()->market() : offsetSimMarket_;
     auto factory = QuantLib::ext::make_shared<EngineFactory>(
         edCopy, market, configurations, inputs_->refDataManager(), inputs_->iborFallbackConfig(),
-        EngineBuilderFactory::instance().generateAmcEngineBuilders(cam, simDates, stickyCloseOutDates));
+        EngineBuilderFactory::instance().generateAmcEngineBuilders(*cam, simDates, stickyCloseOutDates));
     return factory;
 }
 
@@ -1113,7 +1126,7 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
                 !analytic()->offsetScenario() ? analytic()->market() : offsetSimMarket_;
 
             AMCValuationEngine amcEngine(
-                model_, analytic()->configurations().scenarioGeneratorData, market,
+                *model_, analytic()->configurations().scenarioGeneratorData, market,
                 analytic()->configurations().simMarketParams->additionalScenarioDataIndices(),
                 analytic()->configurations().simMarketParams->additionalScenarioDataCcys(),
                 analytic()->configurations().simMarketParams->additionalScenarioDataNumberOfCreditStates(),
@@ -1276,7 +1289,7 @@ void XvaAnalyticImpl::runPostProcessor() {
             else
                 ddvOrder = 3;
             QuantLib::ext::shared_ptr<DimHelper> dimHelper = QuantLib::ext::make_shared<DimHelper>(
-                model_, nettingSetCube_, sensitivityStorageManager_, xvaVars->curveSensiGrid_, dimHorizonCalendarDays);
+                *model_, nettingSetCube_, sensitivityStorageManager_, xvaVars->curveSensiGrid_, dimHorizonCalendarDays);
             dimCalculator_ = QuantLib::ext::make_shared<DynamicDeltaVaRCalculator>(
                 analytic()->portfolio(), cube_, cubeInterpreter_, scenarioData_, dimQuantile,
                 dimHorizonCalendarDays, dimHelper, ddvOrder, currentIM, dimScaling);
@@ -1588,7 +1601,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     // Generate cube reports to inspect
     if (xvaVars->rawCubeOutput_) {
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
-        auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->setupVariables().reportBufferSize_);
+        auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
         ReportWriter(inputs_->reportNaString()).writeCube(*report, cube_, nettingSetMap);
         analytic()->addReport(LABEL, "rawcube", report);
     }
@@ -1632,7 +1645,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
                 for (const auto& [tradeId, tradeIdCubePos] : postProcess_->tradeIds()) {
                     auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                     try {
-                        ReportWriter(inputs_->reportNaString()).writeTradeExposures(*report, postProcess_, tradeId);
+                        XvaReportWriter(inputs_->reportNaString()).writeTradeExposures(*report, postProcess_, tradeId);
                         analytic()->addReport(LABEL, "exposure_trade_" + tradeId, report);
                     } catch (const std::exception& e) {
                         QuantLib::ext::shared_ptr<Trade> failedTrade =
@@ -1648,7 +1661,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
             } else {
                 auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                 try {
-                    ReportWriter(inputs_->reportNaString()).writeTradeExposures(*report, postProcess_);
+                    XvaReportWriter(inputs_->reportNaString()).writeTradeExposures(*report, postProcess_);
                 } catch (const std::exception& e) {
                     StructuredAnalyticsErrorMessage("Trade Exposure Report", "Error processing report.", e.what()).log();
                 }
@@ -1661,7 +1674,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
                 for (auto [nettingSet, nettingSetPosInCube] : postProcess_->nettingSetIds()) {
                     auto exposureReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                     try {
-                        ReportWriter(inputs_->reportNaString())
+                        XvaReportWriter(inputs_->reportNaString())
                             .writeNettingSetExposures(*exposureReport, postProcess_, nettingSet);
                         analytic()->addReport(LABEL, "exposure_nettingset_" + nettingSet, exposureReport);
                     } catch (const std::exception& e) {
@@ -1672,7 +1685,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
                     if (runXva_) {
                         auto colvaReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                         try {
-                            ReportWriter(inputs_->reportNaString())
+                            XvaReportWriter(inputs_->reportNaString())
                                 .writeNettingSetColva(*colvaReport, postProcess_, nettingSet);
                             analytic()->addReport(LABEL, "colva_nettingset_" + nettingSet, colvaReport);
                         } catch (const std::exception& e) {
@@ -1683,7 +1696,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
                         auto cvaSensiReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
                         try {
-                            ReportWriter(inputs_->reportNaString())
+                            XvaReportWriter(inputs_->reportNaString())
                                 .writeNettingSetCvaSensitivities(*cvaSensiReport, postProcess_, nettingSet);
                             analytic()->addReport(LABEL, "cva_sensitivity_nettingset_" + nettingSet, cvaSensiReport);
                         } catch (const std::exception& e) {
@@ -1699,7 +1712,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
                 auto cvaSensiReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
 
                 try {
-                    ReportWriter(inputs_->reportNaString())
+                    XvaReportWriter(inputs_->reportNaString())
                         .writeNettingSetExposures(*exposureReport, postProcess_);
                 } catch (const std::exception& e) {
                     StructuredAnalyticsErrorMessage("Netting Set Exposure Report", "Error processing netting set.",
@@ -1707,14 +1720,14 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
                 }
                 if (runXva_) {
                     try {
-                        ReportWriter(inputs_->reportNaString())
+                        XvaReportWriter(inputs_->reportNaString())
                             .writeNettingSetColva(*colvaReport, postProcess_);
                     } catch (const std::exception& e) {
                         StructuredAnalyticsErrorMessage("Netting Set Colva Report", "Error processing netting set.",
                                                         e.what()).log();
                     }
                     try {
-                        ReportWriter(inputs_->reportNaString())
+                        XvaReportWriter(inputs_->reportNaString())
                             .writeNettingSetCvaSensitivities(*cvaSensiReport, postProcess_);
                     } catch (const std::exception& e) {
                         StructuredAnalyticsErrorMessage("Cva Sensi Report", "Error processing netting set.",
@@ -1733,7 +1746,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
         if (runXva_) {
             auto xvaReport = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-            ReportWriter(inputs_->reportNaString())
+            XvaReportWriter(inputs_->reportNaString())
                 .writeXVA(*xvaReport, xvaVars->exposureAllocationMethod_, analytic()->portfolio(), postProcess_);
             analytic()->addReport(LABEL, "xva", xvaReport);
 
@@ -1745,7 +1758,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
             if (xvaVars->timeAveragedNettedExposureOutput_) {
                 auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-                ReportWriter(inputs_->reportNaString())
+                XvaReportWriter(inputs_->reportNaString())
                     .writeTimeAveragedNettedExposure(*report, postProcess_->timeAveragedNettedExposure());
                 analytic()->addReport(LABEL, "timeAveragedNettedExposure", report);
             }

@@ -29,8 +29,6 @@
 
 #include <qle/pricingengines/discountingfxforwardengine.hpp>
 
-#include <boost/make_shared.hpp>
-
 namespace ore {
 namespace data {
 

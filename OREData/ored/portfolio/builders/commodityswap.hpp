@@ -25,7 +25,6 @@
 
 #include <map>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -59,7 +58,7 @@ protected:
                 ? market_->discountCurve(ccy.code(), configuration(MarketContext::pricing))
                 : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
         return QuantLib::ext::make_shared<QuantLib::DiscountingSwapEngine>(
-            yts, QuantLib::ext::nullopt, Date(), Date(),
+            yts, QuantLib::ext::nullopt, Date(), Date(), Calendar(),
             market_->fxRate(ccy.code() + npvCcy.code(), configuration(MarketContext::pricing)));
     };
 };

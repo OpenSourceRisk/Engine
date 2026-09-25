@@ -23,15 +23,37 @@
 
 #pragma once
 
-#include <ql/index.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <qle/indexes/bmaindexwrapper.hpp>
-#include <qle/indexes/bondindex.hpp>
-#include <qle/indexes/commodityindex.hpp>
-#include <qle/indexes/equityindex.hpp>
-#include <qle/indexes/fxindex.hpp>
+#include <ql/handle.hpp>
+#include <ql/termstructures/inflationtermstructure.hpp>
+#include <ql/time/calendar.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
+#include <qle/termstructures/intradaypowerloadtermstructure.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <qle/termstructures/pricetermstructure.hpp>
+
+#include <string>
+#include <utility>
+
+namespace QuantLib {
+class Index;
+class IborIndex;
+class SwapIndex;
+class YieldTermStructure;
+class ZeroInflationIndex;
+class ZeroInflationTermStructure;
+class Quote;
+} // namespace QuantLib
+
+namespace QuantExt {
+class FxIndex;
+class EquityIndex2;
+class BondFuturesIndex;
+class ConstantMaturityBondIndex;
+class CommodityIndex;
+class IntradayPowerIndex;
+class IntradayPowerPriceTermStructure;
+class PriceTermStructure;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {
@@ -182,6 +204,13 @@ QuantLib::ext::shared_ptr<QuantExt::CommodityIndex> parseCommodityIndex(
     const std::string& name, bool hasPrefix = true,
     const QuantLib::Handle<QuantExt::PriceTermStructure>& ts = QuantLib::Handle<QuantExt::PriceTermStructure>(),
     const QuantLib::Calendar& cal = QuantLib::NullCalendar(), const bool enforceFutureIndex = true);
+
+
+QuantLib::ext::shared_ptr<QuantExt::IntradayPowerIndex> parseIntradayPowerIndex(
+    const std::string& name, bool hasPrefix = true,
+    const QuantLib::Handle<QuantExt::IntradayPowerPriceTermStructure>& ts = QuantLib::Handle<QuantExt::IntradayPowerPriceTermStructure>(),
+    const QuantLib::ext::shared_ptr<QuantExt::IntradayPowerLoadProfile>& loadProfile = nullptr,
+    const QuantLib::Calendar& cal = QuantLib::NullCalendar());
 
 //! Convert std::string (GENERIC-...) to QuantExt::Index
 /*!

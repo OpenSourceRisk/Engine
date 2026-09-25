@@ -28,6 +28,7 @@
 #include <ql/termstructures/yield/ratehelpers.hpp>
 
 #include <qle/instruments/crossccyfixfloatswap.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 namespace QuantExt {
 
@@ -58,7 +59,9 @@ public:
                                QuantLib::ext::optional<Size> fixingDays = QuantLib::ext::nullopt,
                                QuantLib::ext::optional<Size> rateCutoff = QuantLib::ext::nullopt,
                                QuantLib::ext::optional<bool> isAveraged = QuantLib::ext::nullopt,
-                               QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt);
+                               QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
+                               QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt,
+                               const QuantLib::ext::optional<QuantLib::Period>& floatTenor = QuantLib::ext::nullopt);
 
     //! \name Observer interface
     //@{
@@ -110,6 +113,8 @@ private:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention_;
+    QuantLib::Period floatTenor_;
 
     QuantLib::ext::shared_ptr<CrossCcyFixFloatSwap> swap_;
     QuantLib::RelinkableHandle<QuantLib::YieldTermStructure> termStructureHandle_;

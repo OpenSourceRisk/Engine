@@ -17,7 +17,7 @@
 */
 
 #include <ored/configuration/onedimsolverconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 using QuantExt::Solver1DOptions;
 using namespace QuantLib;

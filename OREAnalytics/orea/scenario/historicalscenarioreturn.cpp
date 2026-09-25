@@ -19,7 +19,6 @@
 #include <orea/scenario/historicalscenarioreturn.hpp>
 #include <boost/algorithm/string/find.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/termstructures/scenario.hpp>
 
@@ -51,6 +50,7 @@ ReturnConfiguration::ReturnConfiguration() {
         {RiskFactorKey::KeyType::ZeroInflationCapFloorVolatility, ReturnConfiguration::ReturnType::Relative},
         {RiskFactorKey::KeyType::YoYInflationCapFloorVolatility, ReturnConfiguration::ReturnType::Relative},
         {RiskFactorKey::KeyType::CommodityCurve, ReturnConfiguration::ReturnType::Relative},
+        {RiskFactorKey::KeyType::IntradayPowerCurve, ReturnConfiguration::ReturnType::Relative},
         {RiskFactorKey::KeyType::CommodityVolatility, ReturnConfiguration::ReturnType::Relative},
         {RiskFactorKey::KeyType::SecuritySpread, ReturnConfiguration::ReturnType::Absolute},
         {RiskFactorKey::KeyType::Correlation, ReturnConfiguration::ReturnType::Absolute}};

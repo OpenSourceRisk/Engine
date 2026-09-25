@@ -29,6 +29,7 @@
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
+#include <orea/simm/crif.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
 
@@ -166,6 +167,7 @@ void StressedSimmAnalyticImpl::runStressTest(
         auto scenario = scenarioGenerator->next(inputs_->asof());
         const std::string& label = scenario != nullptr ? scenario->label() : std::string();
         try {
+            scenario->label("stress_" + label);
             simmAnalytic->reset();
             DLOG("Calculate SIMM for scenario " << label);
             simmAnalytic->setOffsetScenario(scenario, nullptr);

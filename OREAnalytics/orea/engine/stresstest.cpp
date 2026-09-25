@@ -17,6 +17,7 @@
 */
 
 #include <orea/cube/inmemorycube.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/stresstest.hpp>
 #include <orea/engine/valuationcalculator.hpp>
@@ -25,6 +26,7 @@
 #include <orea/scenario/scenariowriter.hpp>
 
 #include <ored/utilities/log.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 
 #include <ql/utilities/null_deleter.hpp>
 #include <ql/errors.hpp>
@@ -104,8 +106,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
     LOG("Run Stress Test");
 
     QuantLib::ext::shared_ptr<ScenarioSimMarket> simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
-        market, simMarketData, marketConfiguration, curveConfigs, todaysMarketParams, continueOnError,
-        true, false, false, iborFallbackConfig, true);
+        market, simMarketData, marketConfiguration, curveConfigs, todaysMarketParams, continueOnError, true, false,
+        false, iborFallbackConfig, true);
 
     QuantLib::ext::shared_ptr<Scenario> baseScenario = simMarket->baseScenarioAbsolute();
     QuantLib::ext::shared_ptr<ShiftScenarioGenerator> scenarioGenerator =
@@ -186,8 +188,6 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             return calcs;
         };
 
-        //auto curveConfigsPtr = QuantLib::ext::make_shared<CurveConfigurations>(curveConfigs);
-        //auto todaysMarketParamsPtr = QuantLib::ext::make_shared<TodaysMarketParameters>(todaysMarketParams);
         auto curveConfigsPtr = QuantLib::ext::shared_ptr<CurveConfigurations>(
             const_cast<CurveConfigurations*>(&curveConfigs), QuantLib::null_deleter());
         auto todaysMarketParamsPtr = QuantLib::ext::shared_ptr<TodaysMarketParameters>(
@@ -197,7 +197,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             nThreads, asof, dg, nSamples, loader, scenarioGenerator, ed, curveConfigsPtr, todaysMarketParamsPtr,
             marketConfiguration, simMarketData, useSpreadedTermStructures, false,
             QuantLib::ext::make_shared<ScenarioFilter>(), referenceData, iborFallbackConfig, true, true, true, {}, {},
-            {}, "stress analysis", nullptr, true, useAtParCouponsTrades);
+            {}, QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), true,
+            "stress analysis", nullptr, true, useAtParCouponsTrades);
 
         engine.registerProgressIndicator(
             QuantLib::ext::make_shared<ProgressLog>("stress scenarios", 100, oreSeverity::notice));
@@ -253,7 +254,9 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             calculators.push_back(
                 QuantLib::ext::make_shared<CashflowReportCalculator>(baseCcy, includePastCashflows, cfCube));
         }
-        ValuationEngine engine(asof, dg, simMarket, factory->modelBuilders());
+        ValuationEngine engine(
+            asof, dg, simMarket, factory->modelBuilders(), true,
+            QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), true);
 
         engine.registerProgressIndicator(
             QuantLib::ext::make_shared<ProgressLog>("stress scenarios", 100, oreSeverity::notice));
@@ -265,9 +268,21 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
     report->addColumn("TradeId", string());
     report->addColumn("ScenarioLabel", string());
-    report->addColumn("Base NPV", double(), precision);
-    report->addColumn("Scenario NPV", double(), precision);
-    report->addColumn("Sensitivity", double(), precision);
+    report->addColumn("TradeType", string());
+    report->addColumn("Maturity", Date());
+    report->addColumn("MaturityTime", double(), 6);
+    report->addColumn("NPV_Base", double(), precision);
+    report->addColumn("NPV_Scenario", double(), precision);
+    report->addColumn("NPV_Diff", double(), precision);
+    report->addColumn("NpvCurrency", string());
+    report->addColumn("NPV(Base)_Base", double(), precision);
+    report->addColumn("NPV(Base)_Scenario", double(), precision);
+    report->addColumn("NPV(Base)_Diff", double(), precision);
+    report->addColumn("BaseCurrency", string());
+    report->addColumn("Notional", double(), 2);
+    report->addColumn("Notional(Base)", double(), 2);
+    report->addColumn("NettingSet", string());
+    report->addColumn("Counterparty", string());
 
     for (auto const& [tradeId, trade] : portfolio->trades()) {
         auto index = cube->idsAndIndexes().find(tradeId);
@@ -281,13 +296,34 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     ? cube->get(index->second, 0, j, 0)
                     : Null<Real>();
             Real sensi = npv0 == Null<Real>() || npv == Null<Real>() ? Null<Real>() : npv - npv0;
+            Date maturity = trade->maturity();
+            DayCounter dc = ActualActual(ActualActual::ISDA);
+            Date today = Settings::instance().evaluationDate();
+            string npvCcy = trade->npvCurrency();
+            Real fx = 1.0, fxNotional = 1.0;
+            if (npvCcy != baseCcy)
+                fx = simMarket->fxRate(npvCcy + baseCcy, marketConfiguration)->value();
+            if (trade->notionalCurrency() != "" && trade->notionalCurrency() != baseCcy)
+                fxNotional = simMarket->fxRate(trade->notionalCurrency() + baseCcy, marketConfiguration)->value();
             if (fabs(sensi) > threshold || QuantLib::close_enough(sensi, threshold)) {
                 report->next();
                 report->add(tradeId);
                 report->add(label);
+                report->add(trade->tradeType());
+                report->add(maturity);
+                report->add(maturity == QuantLib::Null<Date>() ? Null<Real>() : dc.yearFraction(today, maturity));
                 report->add(npv0);
                 report->add(npv);
                 report->add(sensi);
+                report->add(npvCcy);
+                report->add(npv0 * fx);
+                report->add(npv * fx);
+                report->add(sensi * fx);
+                report->add(baseCcy);
+                report->add(trade->notional());
+                report->add(trade->notional() == Null<Real>() || trade->notionalCurrency() == "" ? Null<Real>() : trade->notional() * fxNotional);
+                report->add(trade->envelope().nettingSetId());
+                report->add(trade->envelope().counterparty());
             }
         }
     }

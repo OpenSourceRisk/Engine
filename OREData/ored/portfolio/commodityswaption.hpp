@@ -23,11 +23,20 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/commodityswap.hpp>
+#include <ored/portfolio/trade.hpp>
+
+namespace QuantLib {
+class Swap;
+class Exercise;
+}
 
 namespace ore {
 namespace data {
+
+class CommoditySwap;
 
 /*! Serializable Commodity Swap
     \ingroup tradedata

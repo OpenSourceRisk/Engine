@@ -23,17 +23,16 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/pricingengines/discountingriskybondengine.hpp>
 #include <qle/pricingengines/discountingriskybondenginemultistate.hpp>
-
-#include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
-
-#include <boost/make_shared.hpp>
 
 #include <regex>
 

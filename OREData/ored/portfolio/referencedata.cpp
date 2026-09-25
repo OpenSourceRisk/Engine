@@ -18,10 +18,14 @@
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/portfolio.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/tradefactory.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using std::function;
@@ -568,6 +572,8 @@ void PortfolioBasketReferenceDatum::fromXML(XMLNode* node) {
          }
 
         tradecomponents_ = portfolio->toXMLString();
+
+        fxTerms_ = XMLUtils::getChildrenValues(innerNode, "FXTerms", "FXIndex", false);
 }
 
 vector<QuantLib::ext::shared_ptr<Trade>> PortfolioBasketReferenceDatum::getTrades() const {
@@ -588,7 +594,8 @@ XMLNode* PortfolioBasketReferenceDatum::toXML(XMLDocument& doc) const {
         for (auto& u : getTrades()) {
             XMLUtils::appendNode(cNode, u->toXML(doc));
         }
-
+        if (!fxTerms_.empty())
+            XMLUtils::addChildren(doc, rdNode, "FXTerms", "FXIndex", fxTerms_);
         return node;
 }
 
@@ -772,9 +779,11 @@ QuantLib::ext::shared_ptr<ReferenceDatum> BasicReferenceDataManager::buildRefere
 
 XMLNode* BasicReferenceDataManager::toXML(XMLDocument& doc) const {
     XMLNode* node = doc.allocNode("ReferenceData");
-    for (const auto& kv : data_) {
-        for (const auto& [_, refData] : kv.second) {
-            XMLUtils::appendNode(node, refData->toXML(doc));
+    for (const auto& [typeAndId, datedData] : data_) {
+        for (const auto& [validFrom, refData] : datedData) {
+            if (usedData_.find(std::make_tuple(typeAndId.first, typeAndId.second, validFrom)) != usedData_.end()) {
+                XMLUtils::appendNode(node, refData->toXML(doc));
+            }
         }
     }
     return node;
@@ -827,6 +836,8 @@ pair<bool, ext::shared_ptr<ReferenceDatum>> BasicReferenceDataManager::tryGetDat
 
     Date asofDate = asof == Date() ? Settings::instance().evaluationDate() : asof;
     auto [validFrom, refData] = latestValidFrom(type, id, asofDate);
+    if (refData)
+        usedData_.insert(std::make_tuple(type, id, validFrom));
     check(type, id, validFrom);
     return { refData != nullptr, refData };
 }

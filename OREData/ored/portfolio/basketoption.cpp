@@ -16,10 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/basketoption.hpp>
+#include <ored/portfolio/underlying.hpp>
 #include <ored/scripting/utilities.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
@@ -419,7 +423,7 @@ void BasketOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     auto positionType = parsePositionType(optionData_.longShort());
     numbers_.emplace_back("Number", "LongShort", positionType == Position::Long ? "1" : "-1");
 
-    std::string ccy = parseCurrencyWithMinors(currency_).code();
+    std::string ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_).code();
     // if no strike ccy, set it to option ccy
     string strike;
     if (!tradeStrike_.empty()) {
@@ -479,10 +483,10 @@ void BasketOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // set script
 
     script_ = {
-        {"", ScriptedTradeScriptData(scriptToUse, "Option",
+        {"", ScriptedTradeScriptData(scriptToUse, "Option", {}, 
                                      {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
 
-    script_["AMC"] = ScriptedTradeScriptData(amcScriptToUse, "Option",
+    script_["AMC"] = ScriptedTradeScriptData(amcScriptToUse, "Option", {},
                                              {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}},
                                              {}, amcNewSchedules);
     // build trade

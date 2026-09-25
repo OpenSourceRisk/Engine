@@ -24,6 +24,7 @@
 #pragma once
 
 #include <ql/quote.hpp>
+#include <ql/quotes/compositequote.hpp>
 
 namespace QuantExt {
 
@@ -49,5 +50,14 @@ protected:
     std::vector<Handle<Quote>> q_;
     Function f_;
 };
+
+//! A helper to create a pointer to a composite quote.
+template <class BinaryFunction>
+QuantLib::ext::shared_ptr<QuantLib::CompositeQuote<BinaryFunction>> makeCompositeQuotePtr(
+    QuantLib::Handle<QuantLib::Quote> element1, QuantLib::Handle<QuantLib::Quote> element2, BinaryFunction f)
+{
+    return QuantLib::ext::make_shared<QuantLib::CompositeQuote<BinaryFunction>>(
+        std::move(element1), std::move(element2), std::move(f));
+}
 
 } // namespace QuantExt

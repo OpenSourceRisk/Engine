@@ -16,11 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/lexical_cast.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using namespace QuantLib;
@@ -465,7 +467,7 @@ bool tryParseCdsInformation(string strInfo, CdsReferenceInformation& cdsInfo) {
     }
 
     Currency ccy;
-    if (!tryParseCurrency(tokens[2], ccy)) {
+    if (!CurrencyParser::instance().tryParseCurrency(tokens[2], ccy)) {
         return false;
     }
 

@@ -18,7 +18,10 @@
 #include <ored/portfolio/ascot.hpp>
 #include <ored/portfolio/builders/ascot.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <ql/cashflows/cashflows.hpp>
 

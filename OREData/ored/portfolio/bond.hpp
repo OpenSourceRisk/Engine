@@ -22,15 +22,23 @@
  */
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/tradefactory.hpp>
+
+#include <qle/indexes/bondindex.hpp>
 
 #include <utility>
 
+namespace QuantExt {
+class ModelBuilder;
+}
+
 namespace ore {
 namespace data {
+
+class BondReferenceDatum;
+class ReferenceDataManager;
 
 /*! Serializable BondData
     FIXME zero bonds are only supported via the third constructor, but not in fromXML()

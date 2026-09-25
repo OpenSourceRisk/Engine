@@ -17,8 +17,9 @@
 */
 
 #include <ored/portfolio/tradestrike.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <boost/lexical_cast.hpp>
+#include <ql/types.hpp>
 
 namespace ore {
 namespace data {
@@ -141,7 +142,7 @@ void TradeStrike::setCurrency(const std::string& currency) {
 
 const bool TradeStrike::empty() const {
     try {      
-        return value() == Null<Real>();
+        return value() == QuantLib::Null<QuantLib::Real>();
     } catch (...) {
         return true;
     }

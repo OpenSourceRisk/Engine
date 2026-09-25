@@ -30,11 +30,13 @@
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/configuration/baseltrafficlightconfig.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
-#include <orea/simm/crifloader.hpp>
+#include <orea/simm/crif.hpp>
 #include <orea/simm/simmcalibration.hpp>
+#include <ored/portfolio/enginefactory.hpp>
 #include <ql/indexes/iborindex.hpp>
 
 using namespace QuantLib;
@@ -127,6 +129,10 @@ void SetupVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputPara
     inputs->loadParameterXML<Portfolio>(portfolio_, "setup", "portfolioFile");
     scaleUpPortfolio(portfolio_);
     inputs->loadParameterXML<EngineData>(pricingEngine_, "setup", "pricingEnginesFile");
+    ext::shared_ptr<EngineData> pricingEngineOverride;
+    inputs->loadParameterXML<EngineData>(pricingEngineOverride, "setup", "pricingEnginesOverride");
+    if (pricingEngine_ && pricingEngineOverride)
+        pricingEngine_->setEngineDataOverride(pricingEngineOverride);
     inputs->loadParameterXML<TodaysMarketParameters>(todaysMarketParams_, "setup", "marketConfigFile");
     inputs->loadParameterXML<BaselTrafficLightData>(baselTrafficLightConfig_, "setup", "baselTrafficLightConfig");
     inputs->loadParameterXML<CounterpartyManager>(counterpartyManager_, "setup", "counterpartyFile");
@@ -139,6 +145,8 @@ void SetupVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputPara
     inputs->loadParameter<bool>(dryRun_, "setup", "dryRun", false, parseBool);
     inputs->loadParameter<string>(reportNaString_, "setup", "reportNaString", false);
     inputs->loadParameter<Size>(nThreads_, "setup", "nThreads", false, parseInteger);
+    inputs->loadParameter<Size>(gzipCompressionLevel_, "setup", "gzipCompressionLevel", false, parseInteger);
+    QL_REQUIRE(gzipCompressionLevel_ <= 9, "gzipCompressionLevel must be between 0 and 9, got " << gzipCompressionLevel_);
     inputs->loadParameter<bool>(continueOnError_, "setup", "continueOnError", false, parseBool);
     inputs->loadParameter<bool>(allowModelBuilderFallbacks_, "setup", "allowModelBuilderFallbacks", false, parseBool);
     inputs->loadParameter<bool>(lazyMarketBuilding_, "setup", "lazyMarketBuilding", false, parseBool);
@@ -852,19 +860,20 @@ void InputParameters::setCrifFromFile(const std::string& fileName, char eol, cha
     bool updateMappings = true;
     bool aggregateTrades = false;
     bool allowUseCounterpartyTrade = true;
-    auto crifLoader = CsvFileCrifLoader(fileName, getSimmConfiguration(), CrifRecord::additionalHeaders, updateMappings,
-                                        aggregateTrades, allowUseCounterpartyTrade, eol, delim, quoteChar, escapeChar, reportNaString());
-    crif_ = crifLoader.loadCrif();
+    crif_ = QuantLib::ext::make_shared<Crif>(getSimmConfiguration(), CrifRecord::additionalHeaders, updateMappings,
+                                             aggregateTrades, allowUseCounterpartyTrade, eol, delim, quoteChar,
+                                             escapeChar, reportNaString());
+    crif_->fromCSVFile(fileName);
 }
 
 void InputParameters::setCrifFromBuffer(const std::string& csvBuffer, char eol, char delim, char quoteChar, char escapeChar) {
     bool updateMappings = true;
     bool aggregateTrades = false;
     bool allowUseCounterpartyTrade = true;
-    auto crifLoader =
-        CsvBufferCrifLoader(csvBuffer, getSimmConfiguration(), CrifRecord::additionalHeaders, updateMappings,
-                            aggregateTrades, allowUseCounterpartyTrade, eol, delim, quoteChar, escapeChar, reportNaString());
-    crif_ = crifLoader.loadCrif();
+    crif_ = QuantLib::ext::make_shared<Crif>(getSimmConfiguration(), CrifRecord::additionalHeaders, updateMappings,
+                                             aggregateTrades, allowUseCounterpartyTrade, eol, delim, quoteChar,
+                                             escapeChar, reportNaString());
+    crif_->fromCSVString(csvBuffer);
 }
 
 void InputParameters::setSimmNameMapper(const std::string& xml) {
@@ -982,9 +991,9 @@ OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
     fileNameMap_["xva_stress"] = xvaStressTestFileName_;
     fileNameMap_["sensitivity_stress"] = sensitivityStressTestFileName_;
     fileNameMap_["var"] = varFileName_;
-    fileNameMap_["parConversionSensitivity"] = parConversionOutputFileName_;
-    fileNameMap_["parConversionJacobi"] = parConversionJacobiFileName_;
-    fileNameMap_["parConversionJacobi_inverse"] = parConversionJacobiInverseFileName_;
+    fileNameMap_["parConversionSensitivity" ] = parConversionOutputFileName_;
+    fileNameMap_["parConversionJacobi" ] = parConversionJacobiFileName_;
+    fileNameMap_["parConversionJacobi_inverse" ] = parConversionJacobiInverseFileName_;
     fileNameMap_["pnl"] = pnlOutputFileName_;
     fileNameMap_["parStress_ZeroStressData"] = parStressTestConversionFile_;
     fileNameMap_["pnl_explain"] = pnlExplainOutputFileName_;

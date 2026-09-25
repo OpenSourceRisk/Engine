@@ -72,6 +72,7 @@ set(ORE_TEST_UTIL_NAME "TestUtil")
 
 # define build type clang address sanitizer + undefined behaviour + LIBCPP assertions, but keep O2
 set(CMAKE_CXX_FLAGS_CLANG_ASAN_O2 "-fsanitize=address,undefined -fno-omit-frame-pointer -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG -g -O2")
+set(CMAKE_CXX_FLAGS_CLANG_THREAD_O2 "-fsanitize=thread -fno-omit-frame-pointer -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG -g -O2")
 set(CMAKE_CXX_FLAGS_CLANG_MEMORY_O1 "-fsanitize=memory -fno-omit-frame-pointer -fsanitize-memory-track-origins=2 -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG -g -O1")
 
 # add compiler flag, if not already present
@@ -168,7 +169,7 @@ else()
     set(clangs_to_check "AppleClang")
     add_link_options(
         -pthread
-        $<$<AND:$<BOOL:${APPLE}>,$<CXX_COMPILER_ID:${clangs_to_check}>>:-flat_namespace>
+        "$<$<AND:$<BOOL:${APPLE}>,$<CXX_COMPILER_ID:${clangs_to_check}>>:SHELL:-flat_namespace -headerpad_max_install_names>"
     )
 
     add_compile_options(
@@ -230,7 +231,7 @@ endif()
 set(Boost_NO_WARN_NEW_VERSIONS ON)
 
 # Find Boost components.
-list(APPEND BOOST_COMPONENT_LIST filesystem serialization timer log iostreams thread)
+list(APPEND BOOST_COMPONENT_LIST filesystem serialization timer log iostreams thread program_options)
 if(NOT MSVC)
     list(APPEND BOOST_COMPONENT_LIST stacktrace_basic)
 endif()

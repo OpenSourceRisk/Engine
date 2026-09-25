@@ -22,22 +22,33 @@
     \ingroup
 */
 
-#include <boost/lexical_cast.hpp>
-#include <boost/make_shared.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/tokenizer.hpp>
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
+#include <ql/instruments/overnightindexfuture.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 using namespace QuantLib;
 using namespace std;
-using boost::lexical_cast;
+using QuantExt::FxCurrencySettlementRule;
+using QuantExt::FxSettlementConvention;
+using QuantExt::ShortFxSwapDates;
 using QuantExt::SubPeriodsCoupon1;
 
 namespace {
@@ -72,8 +83,8 @@ namespace data {
 Convention::Convention(const string& id, Type type) : type_(type), id_(id) {}
 
 const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::conventions(QuantLib::Date d) const {
-    QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
+    QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     Date dt = d == Date() ? Settings::instance().evaluationDate() : d;
     auto it = conventions_.lower_bound(dt);
     if(it != conventions_.end() && it->first == dt)
@@ -95,9 +106,14 @@ const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::
 }
 
 void InstrumentConventions::setConventions(
-    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions, QuantLib::Date d) {
+    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions, QuantLib::Date d) const {
     boost::unique_lock<boost::shared_mutex> lock(mutex_);
     conventions_[d] = conventions;
+}
+
+void InstrumentConventions::clear() const {
+    boost::unique_lock<boost::shared_mutex> lock(mutex_);
+    conventions_[Date()] = QuantLib::ext::make_shared<ore::data::Conventions>();
 }
 
 ZeroRateConvention::ZeroRateConvention(const string& id, const string& dayCounter, const string& compounding,
@@ -123,7 +139,7 @@ void ZeroRateConvention::build() {
     compoundingFrequency_ = strCompoundingFrequency_.empty() ? Annual : parseFrequency(strCompoundingFrequency_);
     if (tenorBased_) {
         tenorCalendar_ = parseCalendar(strTenorCalendar_);
-        spotLag_ = strSpotLag_.empty() ? 0 : lexical_cast<Natural>(strSpotLag_);
+        spotLag_ = strSpotLag_.empty() ? 0 : parseNatural(strSpotLag_);
         spotCalendar_ = strSpotCalendar_.empty() ? NullCalendar() : parseCalendar(strSpotCalendar_);
         rollConvention_ = strRollConvention_.empty() ? Following : parseBusinessDayConvention(strRollConvention_);
         eom_ = strEom_.empty() ? false : parseBool(strEom_);
@@ -333,10 +349,10 @@ OisConvention::OisConvention(const string& id, const string& spotLag, const stri
 
 void OisConvention::build() {
     auto tmpIndex = parseIborIndex(strIndex_);
-    spotLag_ = lexical_cast<Natural>(strSpotLag_);
+    spotLag_ = parseNatural(strSpotLag_);
     fixedDayCounter_ = parseDayCounter(strFixedDayCounter_);
     fixedCalendar_ = strFixedCalendar_.empty() ? tmpIndex->fixingCalendar() : parseCalendar(strFixedCalendar_);
-    paymentLag_ = strPaymentLag_.empty() ? 0 : lexical_cast<Natural>(strPaymentLag_);
+    paymentLag_ = strPaymentLag_.empty() ? 0 : parseNatural(strPaymentLag_);
     eom_ = strEom_.empty() ? false : parseBool(strEom_);
     fixedFrequency_ = strFixedFrequency_.empty() ? Annual : parseFrequency(strFixedFrequency_);
     fixedConvention_ = strFixedConvention_.empty() ? Following : parseBusinessDayConvention(strFixedConvention_);
@@ -344,7 +360,7 @@ void OisConvention::build() {
         strFixedPaymentConvention_.empty() ? Following : parseBusinessDayConvention(strFixedPaymentConvention_);
     rule_ = strRule_.empty() ? DateGeneration::Backward : parseDateGenerationRule(strRule_);
     paymentCal_ = strPaymentCal_.empty() ? Calendar() : parseCalendar(strPaymentCal_);
-    rateCutoff_ = strRateCutoff_.empty() ? 0 : lexical_cast<Natural>(strRateCutoff_);
+    rateCutoff_ = strRateCutoff_.empty() ? 0 : parseNatural(strRateCutoff_);
 
 }
 
@@ -594,7 +610,7 @@ AverageOisConvention::AverageOisConvention(const string& id, const string& spotL
 
 void AverageOisConvention::build() {
     parseIborIndex(strIndex_);
-    spotLag_ = lexical_cast<Natural>(strSpotLag_);
+    spotLag_ = parseNatural(strSpotLag_);
     fixedTenor_ = parsePeriod(strFixedTenor_);
     fixedDayCounter_ = parseDayCounter(strFixedDayCounter_);
     fixedCalendar_ = parseCalendar(strFixedCalendar_);
@@ -602,7 +618,7 @@ void AverageOisConvention::build() {
     fixedPaymentConvention_ = parseBusinessDayConvention(strFixedPaymentConvention_);
     fixedFrequency_ = strFixedFrequency_.empty() ? Annual : parseFrequency(strFixedFrequency_);
     onTenor_ = parsePeriod(strOnTenor_);
-    rateCutoff_ = lexical_cast<Natural>(strRateCutoff_);
+    rateCutoff_ = parseNatural(strRateCutoff_);
 }
 
 void AverageOisConvention::fromXML(XMLNode* node) {
@@ -654,10 +670,12 @@ QuantLib::ext::shared_ptr<OvernightIndex> AverageOisConvention::index() const {
 TenorBasisSwapConvention::TenorBasisSwapConvention(const string& id, const string& payIndex, const string& receiveIndex,
                                                    const string& receiveFrequency, const string& payFrequency,
                                                    const string& spreadOnRec, const string& includeSpread, 
-                                                   const string& subPeriodsCouponType)
+                                                   const string& subPeriodsCouponType, const string& strPayIsAveraged,
+                                                   const string& strRecIsAveraged)
     : Convention(id, Type::TenorBasisSwap), strPayIndex_(payIndex), strReceiveIndex_(receiveIndex),
       strReceiveFrequency_(receiveFrequency), strPayFrequency_(payFrequency), strSpreadOnRec_(spreadOnRec),
-      strIncludeSpread_(includeSpread), strSubPeriodsCouponType_(subPeriodsCouponType) {
+      strIncludeSpread_(includeSpread), strSubPeriodsCouponType_(subPeriodsCouponType),
+      strPayIsAveraged_(strPayIsAveraged), strRecIsAveraged_(strRecIsAveraged) {
     build();
 }
 
@@ -697,6 +715,10 @@ void TenorBasisSwapConvention::build() {
 
     subPeriodsCouponType_ = strSubPeriodsCouponType_.empty() ? SubPeriodsCoupon1::Compounding
                                                              : parseSubPeriodsCouponType(strSubPeriodsCouponType_);
+    if (!strPayIsAveraged_.empty())
+        isPayAveraged_ = parseBool(strPayIsAveraged_);
+    if (!strRecIsAveraged_.empty())
+        isRecAveraged_ = parseBool(strRecIsAveraged_);
 }
 
 void TenorBasisSwapConvention::fromXML(XMLNode* node) {
@@ -713,6 +735,8 @@ void TenorBasisSwapConvention::fromXML(XMLNode* node) {
     strSpreadOnRec_ = XMLUtils::getChildValue(node, "SpreadOnRec", false);
     strIncludeSpread_ = XMLUtils::getChildValue(node, "IncludeSpread", false);
     strSubPeriodsCouponType_ = XMLUtils::getChildValue(node, "SubPeriodsCouponType", false);
+    strPayIsAveraged_ = XMLUtils::getChildValue(node, "PayIsAveraged", false);
+    strRecIsAveraged_ = XMLUtils::getChildValue(node, "RecIsAveraged", false);
 
     // handle deprecated fields...
     if (strPayIndex_.empty()) {
@@ -773,6 +797,10 @@ XMLNode* TenorBasisSwapConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "IncludeSpread", strIncludeSpread_);
     if (!strSubPeriodsCouponType_.empty())
         XMLUtils::addChild(doc, node, "SubPeriodsCouponType", strSubPeriodsCouponType_);
+    if (!strPayIsAveraged_.empty())
+        XMLUtils::addChild(doc, node, "SpreadIsAveraged", strPayIsAveraged_);
+    if (!strRecIsAveraged_.empty())
+        XMLUtils::addChild(doc, node, "FlatIsAveraged", strRecIsAveraged_);
     return node;
 }
 
@@ -901,7 +929,7 @@ void BMABasisSwapConvention::fromXML(XMLNode* node) {
     strIndexSettlementDays_ = XMLUtils::getChildValue(node, "IndexSettlementDays", false);
     strIndexPaymentPeriod_ = XMLUtils::getChildValue(node, "IndexPaymentPeriod", false);
 
-    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockouDays", false);
+    strOvernightLockoutDays_ = XMLUtils::getChildValue(node, "OvernightLockoutDays", false);
 
     build();
 }
@@ -914,23 +942,23 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "BMAIndex", strBmaIndex_);
 
-    if (strBmaPaymentCalendar_.empty())
+    if (!strBmaPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentCalendar", strBmaPaymentCalendar_);
-    if (strBmaPaymentConvention_.empty())
+    if (!strBmaPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentConvention", strBmaPaymentConvention_);
-    if (strBmaPaymentLag_.empty())
+    if (!strBmaPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentLag", strBmaPaymentLag_);
-    if (strIndexPaymentCalendar_.empty())
+    if (!strIndexPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentCalendar", strIndexPaymentCalendar_);
-    if (strIndexPaymentConvention_.empty())
+    if (!strIndexPaymentConvention_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentConvention", strIndexPaymentConvention_);
-    if (strIndexPaymentLag_.empty())
+    if (!strIndexPaymentLag_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentLag", strIndexPaymentLag_);
-    if (strIndexSettlementDays_.empty())
+    if (!strIndexSettlementDays_.empty())
         XMLUtils::addChild(doc, node, "IndexSettlementDays", strIndexSettlementDays_);
-    if (strIndexPaymentPeriod_.empty())
+    if (!strIndexPaymentPeriod_.empty())
         XMLUtils::addChild(doc, node, "IndexPaymentPeriod", strIndexPaymentPeriod_);
-    if (strOvernightLockoutDays_.empty())
+    if (!strOvernightLockoutDays_.empty())
         XMLUtils::addChild(doc, node, "OvernightLockoutDays", strOvernightLockoutDays_);
 
     return node;
@@ -944,6 +972,97 @@ QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> BMABasisSwapConvention::bma
 
 QuantLib::ext::shared_ptr<IborIndex> BMABasisSwapConvention::index() const { return parseIborIndex(strIndex_); }
 
+FXConvention::SettlementRule::SettlementRule(string currency, Natural lag, string calendar, bool delaysIfIntervening)
+    : currency_(std::move(currency)), lag_(lag), calendar_(std::move(calendar)),
+      delaysIfIntervening_(delaysIfIntervening), isValid_(true) {}
+
+const string& FXConvention::SettlementRule::currency() const { return currency_; }
+
+Natural FXConvention::SettlementRule::lag() const { return lag_; }
+
+const string& FXConvention::SettlementRule::calendar() const { return calendar_; }
+
+bool FXConvention::SettlementRule::delaysIfIntervening() const { return delaysIfIntervening_.value_or(true); }
+
+bool FXConvention::SettlementRule::isValid() const { return isValid_; }
+
+void FXConvention::SettlementRule::fromXML(XMLNode* node) {
+    XMLUtils::checkNode(node, "SettlementRule");
+    currency_ = XMLUtils::getChildValue(node, "Currency", true);
+    lag_ = parseNatural(XMLUtils::getChildValue(node, "Lag", true));
+    calendar_ = XMLUtils::getChildValue(node, "Calendar", true);
+    if (auto n = XMLUtils::getChildNode(node, "DelaysIfIntervening"))
+        delaysIfIntervening_ = parseBool(XMLUtils::getNodeValue(n));
+    isValid_ = true;
+}
+
+XMLNode* FXConvention::SettlementRule::toXML(XMLDocument& doc) const {
+    XMLNode* node = doc.allocNode("SettlementRule");
+    XMLUtils::addChild(doc, node, "Currency", currency_);
+    XMLUtils::addChild(doc, node, "Lag", to_string(lag_));
+    XMLUtils::addChild(doc, node, "Calendar", calendar_);
+    if (delaysIfIntervening_)
+        XMLUtils::addChild(doc, node, "DelaysIfIntervening", to_string(delaysIfIntervening_.value()));
+    return node;
+}
+
+FxCurrencySettlementRule FXConvention::SettlementRule::buildRule() const {
+    QL_REQUIRE(isValid_, "FXConvention: cannot build FxCurrencySettlementRule, settlement rule is not valid.");
+    return FxCurrencySettlementRule(parseCurrency(currency_), lag_, parseCalendar(calendar_), delaysIfIntervening());
+}
+
+FXConvention::SettlementData::SettlementData() {
+    validate();
+}
+
+FXConvention::SettlementData::SettlementData(string settlementCalendar, vector<FXConvention::SettlementRule> rules)
+    : strSettlementCalendar_(std::move(settlementCalendar)), rules_(std::move(rules)) {
+    validate();
+}
+
+const Calendar& FXConvention::SettlementData::settlementCalendar() const { return settlementCalendar_; }
+
+const vector<FXConvention::SettlementRule>& FXConvention::SettlementData::rules() const { return rules_; }
+
+Size FXConvention::SettlementData::size() const { return rules_.size(); }
+
+void FXConvention::SettlementData::fromXML(XMLNode* node) {
+    XMLUtils::checkNode(node, "SettlementData");
+    strSettlementCalendar_ = XMLUtils::getChildValue(node, "SettlementCalendar", true);
+    rules_.clear();
+    if (auto rulesNode = XMLUtils::getChildNode(node, "SettlementRules")) {
+        for (auto ruleNode = XMLUtils::getChildNode(rulesNode, "SettlementRule"); ruleNode;
+             ruleNode = XMLUtils::getNextSibling(ruleNode, "SettlementRule")) {
+            SettlementRule rule;
+            rule.fromXML(ruleNode);
+            rules_.push_back(rule);
+        }
+    }
+
+    validate();
+}
+
+XMLNode* FXConvention::SettlementData::toXML(XMLDocument& doc) const {
+    XMLNode* node = doc.allocNode("SettlementData");
+    XMLUtils::addChild(doc, node, "SettlementCalendar", strSettlementCalendar_);
+    if (!rules_.empty()) {
+        XMLNode* rulesNode = doc.allocNode("SettlementRules");
+        for (const auto& rule : rules_) {
+            XMLUtils::appendNode(rulesNode, rule.toXML(doc));
+        }
+        XMLUtils::appendNode(node, rulesNode);
+    }
+    return node;
+}
+
+void FXConvention::SettlementData::validate() {
+    settlementCalendar_ = strSettlementCalendar_.empty() ? NullCalendar() : parseCalendar(strSettlementCalendar_);
+    QL_REQUIRE(rules_.size() < 3, "SettlementData: expected 0, 1 or 2 rules.");
+    for (const auto& rule : rules_) {
+        QL_REQUIRE(rule.isValid(), "SettlementData: expected each rule to be valid.");
+    }
+}
+
 FXConvention::FXConvention(const string& id, const string& spotDays, const string& sourceCurrency,
                            const string& targetCurrency, const string& pointsFactor, const string& advanceCalendar,
                            const string& spotRelative, const string& endOfMonth, const string& convention)
@@ -953,15 +1072,64 @@ FXConvention::FXConvention(const string& id, const string& spotDays, const strin
     build();
 }
 
+FXConvention::FXConvention(const string& id, SettlementData settlementData, string sourceCurrency,
+    string targetCurrency, string pointsFactor, string spotRelative, string endOfMonth, string convention)
+    : Convention(id, Type::FX), settlementData_(std::move(settlementData)),
+      strSourceCurrency_(std::move(sourceCurrency)), strTargetCurrency_(std::move(targetCurrency)),
+      strPointsFactor_(std::move(pointsFactor)), strSpotRelative_(std::move(spotRelative)),
+      strEndOfMonth_(std::move(endOfMonth)), strConvention_(std::move(convention)) {
+    build();
+}
+
 void FXConvention::build() {
-    spotDays_ = lexical_cast<Natural>(strSpotDays_);
     sourceCurrency_ = parseCurrency(strSourceCurrency_);
     targetCurrency_ = parseCurrency(strTargetCurrency_);
     pointsFactor_ = parseReal(strPointsFactor_);
+    if (settlementData_) {
+        buildWithSettlementData();
+    } else {
+        buildLegacy();
+    }
+}
+
+void FXConvention::buildLegacy() {
+    spotDays_ = parseNatural(strSpotDays_);
     advanceCalendar_ = strAdvanceCalendar_.empty() ? NullCalendar() : parseCalendar(strAdvanceCalendar_);
     spotRelative_ = strSpotRelative_.empty() ? true : parseBool(strSpotRelative_);
     endOfMonth_ = strEndOfMonth_.empty() ? false : parseBool(strEndOfMonth_);
     convention_ = strConvention_.empty() ? Following : parseBusinessDayConvention(strConvention_);
+}
+
+void FXConvention::buildWithSettlementData() {
+    QL_REQUIRE(settlementData_, "FXConvention: expected settlement data to be populated.");
+
+    vector<FxCurrencySettlementRule> rules;
+    for (const auto& rule : settlementData_->rules()) {
+        rules.push_back(rule.buildRule());
+    }
+
+    settlementConvention_.emplace(settlementData_->settlementCalendar(), std::move(rules));
+
+    // Maintain the defaults if strings not provided.
+    if (!strSpotRelative_.empty())
+        spotRelative_ = parseBool(strSpotRelative_);
+    if (!strEndOfMonth_.empty())
+        endOfMonth_ = parseBool(strEndOfMonth_);
+    if (!strConvention_.empty())
+        convention_ = parseBusinessDayConvention(strConvention_);
+
+    // Some code relies on advanceCalendar_ and spotDays_ being populated. We derive them here from the settlement
+    // convention. However, using them will in some cases, around holidays, give the incorrect spot date. When used 
+    // while parsing an FX index, they are used to populate the FX index's fixing calendar (calendar used to determine 
+    // if the date is a date on which an FX rate is published for the index) and fixing days (not used by the FX index).
+    // This allows a separate calendar to be provided for FX publication dates vs. FX spot settlement. So, for example, 
+    // for FX-BOE-USD-JPY, we may have advance calendar of `UK` for the dates on which an FX rate is published and 
+    // `JP,US-FED` as settlement calendar for calculating spot date from reference date.
+    if (strAdvanceCalendar_.empty())
+        advanceCalendar_ = settlementConvention_->settlementCalendar();
+    else
+        advanceCalendar_ = parseCalendar(strAdvanceCalendar_);
+    spotDays_ = settlementConvention_->maxLag();
 }
 
 void FXConvention::fromXML(XMLNode* node) {
@@ -971,7 +1139,7 @@ void FXConvention::fromXML(XMLNode* node) {
     id_ = XMLUtils::getChildValue(node, "Id", true);
 
     // Get string values from xml
-    strSpotDays_ = XMLUtils::getChildValue(node, "SpotDays", true);
+    strSpotDays_ = XMLUtils::getChildValue(node, "SpotDays", false);
     strSourceCurrency_ = XMLUtils::getChildValue(node, "SourceCurrency", true);
     strTargetCurrency_ = XMLUtils::getChildValue(node, "TargetCurrency", true);
     strPointsFactor_ = XMLUtils::getChildValue(node, "PointsFactor", true);
@@ -980,6 +1148,13 @@ void FXConvention::fromXML(XMLNode* node) {
     strEndOfMonth_ = XMLUtils::getChildValue(node, "EOM", false);
     strConvention_ = XMLUtils::getChildValue(node, "Convention", false);
 
+    if (auto n = XMLUtils::getChildNode(node, "SettlementData")) {
+        // Using emplace() fails on clang due to bug: https://github.com/llvm/llvm-project/issues/50248
+        // settlementData_.emplace();
+        settlementData_ = SettlementData{};
+        settlementData_->fromXML(n);
+    }
+
     build();
 }
 
@@ -987,7 +1162,8 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
 
     XMLNode* node = doc.allocNode("FX");
     XMLUtils::addChild(doc, node, "Id", id_);
-    XMLUtils::addChild(doc, node, "SpotDays", strSpotDays_);
+    if (!strSpotDays_.empty())
+        XMLUtils::addChild(doc, node, "SpotDays", strSpotDays_);
     XMLUtils::addChild(doc, node, "SourceCurrency", strSourceCurrency_);
     XMLUtils::addChild(doc, node, "TargetCurrency", strTargetCurrency_);
     XMLUtils::addChild(doc, node, "PointsFactor", strPointsFactor_);
@@ -1001,7 +1177,26 @@ XMLNode* FXConvention::toXML(XMLDocument& doc) const {
     if (!strConvention_.empty())
         XMLUtils::addChild(doc, node, "Convention", strConvention_);
 
+    if (settlementData_) {
+        XMLNode* sdNode = settlementData_->toXML(doc);
+        XMLUtils::appendNode(node, sdNode);
+    }
+
     return node;
+}
+
+ShortFxSwapDates generateShortFxDates(const FXConvention& fxConvention, ext::optional<Date> date) {
+    if (fxConvention.settlementConvention())
+        return QuantExt::generateShortFxDates(*fxConvention.settlementConvention(), date);
+    else
+        return QuantExt::generateShortFxDatesLegacy(fxConvention.advanceCalendar(), fxConvention.spotDays(), date);
+}
+
+Date spotDate(const FXConvention& fxConvention, ext::optional<Date> date) {
+    if (fxConvention.settlementConvention())
+        return QuantExt::spotDate(*fxConvention.settlementConvention(), date);
+    else
+        return QuantExt::spotDateLegacy(fxConvention.advanceCalendar(), fxConvention.spotDays(), date);
 }
 
 CrossCcyBasisSwapConvention::CrossCcyBasisSwapConvention(
@@ -1027,7 +1222,7 @@ CrossCcyBasisSwapConvention::CrossCcyBasisSwapConvention(
 }
 
 void CrossCcyBasisSwapConvention::build() {
-    settlementDays_ = lexical_cast<Natural>(strSettlementDays_);
+    settlementDays_ = parseNatural(strSettlementDays_);
     settlementCalendar_ = parseCalendar(strSettlementCalendar_);
     rollConvention_ = parseBusinessDayConvention(strRollConvention_);
     parseIborIndex(strFlatIndex_);
@@ -1195,20 +1390,21 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
     const string& fixedConvention, const string& fixedDayCounter, const string& index, const string& eom,
     const std::string& strIsResettable, const std::string& strFloatIndexIsResettable, const string& strIncludeSpread,
     const string& strLookback, const string& strFixingDays, const string& strRateCutoff,
-    const string& strIsAveraged, const string& strObservationShift)
+    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor)
     : Convention(id, Type::CrossCcyFixFloat), strSettlementDays_(settlementDays),
       strSettlementCalendar_(settlementCalendar), strSettlementConvention_(settlementConvention),
       strFixedCurrency_(fixedCurrency), strFixedFrequency_(fixedFrequency), strFixedConvention_(fixedConvention),
       strFixedDayCounter_(fixedDayCounter), strIndex_(index), strEom_(eom), strIsResettable_(strIsResettable),
       strFloatIndexIsResettable_(strFloatIndexIsResettable), strIncludeSpread_(strIncludeSpread),
       strLookback_(strLookback), strFixingDays_(strFixingDays), strRateCutoff_(strRateCutoff),
-      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift) {
+      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift),
+      strFloatTenor_(std::move(strFloatTenor)) {
 
     build();
 }
 
 void CrossCcyFixFloatSwapConvention::build() {
-    settlementDays_ = lexical_cast<Natural>(strSettlementDays_);
+    settlementDays_ = parseNatural(strSettlementDays_);
     settlementCalendar_ = parseCalendar(strSettlementCalendar_);
     settlementConvention_ = parseBusinessDayConvention(strSettlementConvention_);
     fixedCurrency_ = parseCurrency(strFixedCurrency_);
@@ -1231,6 +1427,8 @@ void CrossCcyFixFloatSwapConvention::build() {
         isAveraged_ = parseBool(strIsAveraged_);
     if (!strObservationShift_.empty())
         observationShift_ = parseBool(strObservationShift_);
+    if (!strFloatTenor_.empty())
+        floatTenor_ = parsePeriod(strFloatTenor_);
 }
 
 void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
@@ -1260,6 +1458,8 @@ void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
     strRateCutoff_ = XMLUtils::getChildValue(node, "RateCutoff", false);
     strIsAveraged_ = XMLUtils::getChildValue(node, "IsAveraged", false);
     strObservationShift_ = XMLUtils::getChildValue(node, "ObservationShift", false);
+
+    strFloatTenor_ = XMLUtils::getChildValue(node, "FloatTenor", false);
 
     build();
 }
@@ -1296,6 +1496,9 @@ XMLNode* CrossCcyFixFloatSwapConvention::toXML(XMLDocument& doc) const {
     if (!strObservationShift_.empty())
         XMLUtils::addChild(doc, node, "ObservationShift", strObservationShift_);
 
+    if (!strFloatTenor_.empty())
+        XMLUtils::addChild(doc, node, "FloatTenor", strFloatTenor_);
+
     return node;
 }
 
@@ -1330,10 +1533,10 @@ void CdsConvention::build() {
     paysAtDefaultTime_ = parseBool(strPaysAtDefaultTime_);
     upfrontSettlementDays_ = 3;
     if (!strUpfrontSettlementDays_.empty())
-        upfrontSettlementDays_ = lexical_cast<Natural>(strUpfrontSettlementDays_);
+        upfrontSettlementDays_ = parseNatural(strUpfrontSettlementDays_);
 
     if (!usesReferenceData_) {
-        settlementDays_ = lexical_cast<Natural>(strSettlementDays_);
+        settlementDays_ = parseNatural(strSettlementDays_);
         calendar_ = parseCalendar(strCalendar_);
         frequency_ = parseFrequency(strFrequency_);
         paymentConvention_ = parseBusinessDayConvention(strPaymentConvention_);
@@ -1524,7 +1727,7 @@ void SecuritySpreadConvention::build() {
     compoundingFrequency_ = strCompoundingFrequency_.empty() ? Annual : parseFrequency(strCompoundingFrequency_);
     if (tenorBased_) {
         tenorCalendar_ = parseCalendar(strTenorCalendar_);
-        spotLag_ = strSpotLag_.empty() ? 0 : lexical_cast<Natural>(strSpotLag_);
+        spotLag_ = strSpotLag_.empty() ? 0 : parseNatural(strSpotLag_);
         spotCalendar_ = strSpotCalendar_.empty() ? NullCalendar() : parseCalendar(strSpotCalendar_);
         rollConvention_ = strRollConvention_.empty() ? Following : parseBusinessDayConvention(strRollConvention_);
         eom_ = strEom_.empty() ? false : parseBool(strEom_);
@@ -1608,7 +1811,7 @@ void CmsSpreadOptionConvention::build() {
     forwardStart_ = parsePeriod(strForwardStart_);
     spotDays_ = parsePeriod(strSpotDays_);
     swapTenor_ = parsePeriod(strSwapTenor_);
-    fixingDays_ = lexical_cast<Natural>(strFixingDays_);
+    fixingDays_ = parseNatural(strFixingDays_);
     calendar_ = parseCalendar(strCalendar_);
     dayCounter_ = parseDayCounter(strDayCounter_);
     rollConvention_ = parseBusinessDayConvention(strRollConvention_);
@@ -1632,14 +1835,15 @@ XMLNode* CmsSpreadOptionConvention::toXML(XMLDocument& doc) const {
 CommodityForwardConvention::CommodityForwardConvention(const string& id, const string& spotDays,
                                                        const string& pointsFactor, const string& advanceCalendar,
                                                        const string& spotRelative, BusinessDayConvention bdc,
-                                                       bool outright)
+                                                       bool outright, const string& deliveryLocation)
     : Convention(id, Type::CommodityForward), bdc_(bdc), outright_(outright), strSpotDays_(spotDays),
-      strPointsFactor_(pointsFactor), strAdvanceCalendar_(advanceCalendar), strSpotRelative_(spotRelative) {
+      strPointsFactor_(pointsFactor), strAdvanceCalendar_(advanceCalendar), strSpotRelative_(spotRelative),
+      deliveryLocation_(deliveryLocation) {
     build();
 }
 
 void CommodityForwardConvention::build() {
-    spotDays_ = strSpotDays_.empty() ? 2 : lexical_cast<Natural>(strSpotDays_);
+    spotDays_ = strSpotDays_.empty() ? 2 : parseNatural(strSpotDays_);
     pointsFactor_ = strPointsFactor_.empty() ? 1.0 : parseReal(strPointsFactor_);
     advanceCalendar_ = strAdvanceCalendar_.empty() ? NullCalendar() : parseCalendar(strAdvanceCalendar_);
     spotRelative_ = strSpotRelative_.empty() ? true : parseBool(strSpotRelative_);
@@ -1655,6 +1859,7 @@ void CommodityForwardConvention::fromXML(XMLNode* node) {
     strPointsFactor_ = XMLUtils::getChildValue(node, "PointsFactor", false);
     strAdvanceCalendar_ = XMLUtils::getChildValue(node, "AdvanceCalendar", false);
     strSpotRelative_ = XMLUtils::getChildValue(node, "SpotRelative", false);
+    deliveryLocation_ = XMLUtils::getChildValue(node, "DeliveryLocation", false);
 
     bdc_ = Following;
     if (XMLNode* n = XMLUtils::getChildNode(node, "BusinessDayConvention")) {
@@ -1682,6 +1887,8 @@ XMLNode* CommodityForwardConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "AdvanceCalendar", strAdvanceCalendar_);
     if (!strSpotRelative_.empty())
         XMLUtils::addChild(doc, node, "SpotRelative", strSpotRelative_);
+    if (!deliveryLocation_.empty())
+        XMLUtils::addChild(doc, node, "DeliveryLocation", deliveryLocation_);
 
 
     XMLUtils::addChild(doc, node, "BusinessDayConvention", ore::data::to_string(bdc_));
@@ -1916,7 +2123,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Day
                                                      Natural hoursPerDay,
                                                      const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData, 
                                                      const string& indexName,
-                                                     const std::string& optionFrequency)
+                                                     const std::string& optionFrequency,
+                                                     const string& deliveryLocation)
     : Convention(id, Type::CommodityFuture), anchorType_(AnchorType::DayOfMonth),
       strDayOfMonth_(dayOfMonth.dayOfMonth_), strContractFrequency_(contractFrequency), strCalendar_(calendar),
       strExpiryCalendar_(expiryCalendar), expiryMonthLag_(expiryMonthLag), strOneContractMonth_(oneContractMonth),
@@ -1927,7 +2135,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Day
       indexName_(indexName), strOptionContractFrequency_(optionFrequency), optionAnchorType_(optionExpiryDateRule.type_), strOptionExpiryOffset_(optionExpiryDateRule.daysBefore_),
       strOptionExpiryDay_(optionExpiryDateRule.expiryDay_), strOptionNth_(optionExpiryDateRule.nth_),
       strOptionWeekday_(optionExpiryDateRule.weekday_), strOptionCalendarDaysBefore_(optionExpiryDateRule.calendarDaysBefore_),
-      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_), balanceOfTheMonth_(false) {
+      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_),
+      deliveryLocation_(deliveryLocation), balanceOfTheMonth_(false) {
     build();
 }
 
@@ -1946,7 +2155,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const str
                                                      Natural hoursPerDay,
                                                      const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData,
                                                      const string& indexName,
-                                                     const std::string& optionFrequency)
+                                                     const std::string& optionFrequency,
+                                                     const string& deliveryLocation)
     : Convention(id, Type::CommodityFuture), anchorType_(AnchorType::NthWeekday), strNth_(nth), strWeekday_(weekday),
       strContractFrequency_(contractFrequency), strCalendar_(calendar), strExpiryCalendar_(expiryCalendar),
       expiryMonthLag_(expiryMonthLag), strOneContractMonth_(oneContractMonth), strOffsetDays_(offsetDays), strBdc_(bdc),
@@ -1958,7 +2168,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const str
       optionAnchorType_(optionExpiryDateRule.type_), strOptionExpiryOffset_(optionExpiryDateRule.daysBefore_),
       strOptionExpiryDay_(optionExpiryDateRule.expiryDay_), strOptionNth_(optionExpiryDateRule.nth_),
       strOptionWeekday_(optionExpiryDateRule.weekday_), strOptionCalendarDaysBefore_(optionExpiryDateRule.calendarDaysBefore_),
-      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_), balanceOfTheMonth_(false) {
+      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_),
+      deliveryLocation_(deliveryLocation), balanceOfTheMonth_(false) {
     build();
 }
 
@@ -1977,7 +2188,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Cal
                                                      Natural hoursPerDay,
                                                      const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData,
                                                      const string& indexName,
-                                                     const std::string& optionFrequency)
+                                                     const std::string& optionFrequency,
+                                                     const string& deliveryLocation)
     : Convention(id, Type::CommodityFuture), anchorType_(AnchorType::CalendarDaysBefore),
       strCalendarDaysBefore_(calendarDaysBefore.calendarDaysBefore_), strContractFrequency_(contractFrequency),
       strCalendar_(calendar), strExpiryCalendar_(expiryCalendar), expiryMonthLag_(expiryMonthLag),
@@ -1990,7 +2202,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Cal
       optionAnchorType_(optionExpiryDateRule.type_), strOptionExpiryOffset_(optionExpiryDateRule.daysBefore_), 
       strOptionExpiryDay_(optionExpiryDateRule.expiryDay_), strOptionNth_(optionExpiryDateRule.nth_), 
       strOptionWeekday_(optionExpiryDateRule.weekday_), strOptionCalendarDaysBefore_(optionExpiryDateRule.calendarDaysBefore_),
-      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_), balanceOfTheMonth_(false) {
+      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_),
+      deliveryLocation_(deliveryLocation), balanceOfTheMonth_(false) {
     build();
 }
 
@@ -2009,7 +2222,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Bus
                                                      Natural hoursPerDay,
                                                      const QuantLib::ext::optional<OffPeakPowerIndexData>& offPeakPowerIndexData,
                                                      const string& indexName,
-                                                     const std::string& optionFrequency)
+                                                     const std::string& optionFrequency,
+                                                     const string& deliveryLocation)
     : Convention(id, Type::CommodityFuture), anchorType_(AnchorType::BusinessDaysAfter),
       strBusinessDaysAfter_(businessDaysAfter.businessDaysAfter_), strContractFrequency_(contractFrequency),
       strCalendar_(calendar), strExpiryCalendar_(expiryCalendar), expiryMonthLag_(expiryMonthLag),
@@ -2022,7 +2236,8 @@ CommodityFutureConvention::CommodityFutureConvention(const string& id, const Bus
       optionAnchorType_(optionExpiryDateRule.type_), strOptionExpiryOffset_(optionExpiryDateRule.daysBefore_), 
       strOptionExpiryDay_(optionExpiryDateRule.expiryDay_), strOptionNth_(optionExpiryDateRule.nth_), 
       strOptionWeekday_(optionExpiryDateRule.weekday_), strOptionCalendarDaysBefore_(optionExpiryDateRule.calendarDaysBefore_),
-      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_), balanceOfTheMonth_(false) {
+      strOptionMinBusinessDaysBefore_(optionExpiryDateRule.minBusinessDaysBefore_), deliveryLocation_(deliveryLocation),
+      balanceOfTheMonth_(false) {
     build();
 }
 
@@ -2242,6 +2457,7 @@ void CommodityFutureConvention::fromXML(XMLNode* node) {
     indexName_ = XMLUtils::getChildValue(node, "IndexName", false);
 
     savingsTime_ = XMLUtils::getChildValue(node, "SavingsTime", false, "US");
+    deliveryLocation_ = XMLUtils::getChildValue(node, "DeliveryLocation", false);
 
     balanceOfTheMonth_ = XMLUtils::getChildValueAsBool(node, "BalanceOfTheMonth", false, false);
 
@@ -2368,6 +2584,9 @@ XMLNode* CommodityFutureConvention::toXML(XMLDocument& doc) const {
     if (!savingsTime_.empty())
         XMLUtils::addChild(doc, node, "SavingsTime", savingsTime_);
 
+    if (!deliveryLocation_.empty())
+        XMLUtils::addChild(doc, node, "DeliveryLocation", deliveryLocation_);
+
     if (contractFrequency_ == Monthly && !validContractMonths_.empty() && validContractMonths_.size() < 12) {
         XMLNode* validContractMonthNode = doc.allocNode("ValidContractMonths");
         for (auto  month : validContractMonths_) {
@@ -2403,17 +2622,17 @@ void CommodityFutureConvention::build() {
 
     if (contractFrequency_ != Daily || optionContractFrequency_ != Daily) {
         if (anchorType_ == AnchorType::DayOfMonth) {
-            dayOfMonth_ = lexical_cast<Natural>(strDayOfMonth_);
+            dayOfMonth_ = parseNatural(strDayOfMonth_);
         } else if (anchorType_ == AnchorType::CalendarDaysBefore) {
-            calendarDaysBefore_ = lexical_cast<Natural>(strCalendarDaysBefore_);
+            calendarDaysBefore_ = parseNatural(strCalendarDaysBefore_);
         } else if (anchorType_ == AnchorType::LastWeekday) {
             weekday_ = parseWeekday(strWeekday_);
         } else if (anchorType_ == AnchorType::BusinessDaysAfter) {
-            businessDaysAfter_ =  lexical_cast<Integer>(strBusinessDaysAfter_);
+            businessDaysAfter_ =  parseInteger(strBusinessDaysAfter_);
         } else if (anchorType_ == AnchorType::WeeklyDayOfTheWeek) {
             weekday_ = parseWeekday(strWeekday_);
         } else {
-            nth_ = lexical_cast<Natural>(strNth_);
+            nth_ = parseNatural(strNth_);
             weekday_ = parseWeekday(strWeekday_);
         }
     }
@@ -2423,26 +2642,26 @@ void CommodityFutureConvention::build() {
 
     // Optional entries
     oneContractMonth_ = strOneContractMonth_.empty() ? Month::Jan : parseMonth(strOneContractMonth_);
-    offsetDays_ = strOffsetDays_.empty() ? 0 : lexical_cast<Integer>(strOffsetDays_);
+    offsetDays_ = strOffsetDays_.empty() ? 0 : parseInteger(strOffsetDays_);
     bdc_ = strBdc_.empty() ? Preceding : parseBusinessDayConvention(strBdc_);
 
     if (optionAnchorType_ == OptionAnchorType::BusinessDaysBefore) {
         if (strOptionExpiryOffset_.empty())
             optionExpiryOffset_ = 0;
         else
-            optionExpiryOffset_ = lexical_cast<Natural>(strOptionExpiryOffset_);
+            optionExpiryOffset_ = parseNatural(strOptionExpiryOffset_);
     } else if (optionAnchorType_ == OptionAnchorType::NthWeekday) {
-        optionNth_ = lexical_cast<Natural>(strOptionNth_);
+        optionNth_ = parseNatural(strOptionNth_);
         optionWeekday_ = parseWeekday(strOptionWeekday_);
     } else if (optionAnchorType_ == OptionAnchorType::DayOfMonth) {
         optionAnchorType_ = OptionAnchorType::DayOfMonth;
-        optionExpiryDay_ = lexical_cast<Natural>(strOptionExpiryDay_);
+        optionExpiryDay_ = parseNatural(strOptionExpiryDay_);
     } else if (optionAnchorType_ == OptionAnchorType::LastWeekday) {
         optionWeekday_ = parseWeekday(strOptionWeekday_);
     } else if (optionAnchorType_ == OptionAnchorType::WeeklyDayOfTheWeek) {
         optionWeekday_ = parseWeekday(strOptionWeekday_);
     } else if (optionAnchorType_ == OptionAnchorType::CalendarDaysBefore) {
-        optionCalendarDaysBefore_ = strOptionCalendarDaysBefore_.empty() ? 0 : lexical_cast<Natural>(strOptionCalendarDaysBefore_);
+        optionCalendarDaysBefore_ = strOptionCalendarDaysBefore_.empty() ? 0 : parseNatural(strOptionCalendarDaysBefore_);
     }
     else {
         optionAnchorType_ = OptionAnchorType::BusinessDaysBefore;
@@ -2451,7 +2670,7 @@ void CommodityFutureConvention::build() {
 
     optionBdc_ = strOptionBdc_.empty() ? Preceding : parseBusinessDayConvention(strOptionBdc_);
 
-    optionMinBusinessDaysBefore_ = strOptionMinBusinessDaysBefore_.empty() ? 0 : lexical_cast<Natural>(strOptionMinBusinessDaysBefore_);
+    optionMinBusinessDaysBefore_ = strOptionMinBusinessDaysBefore_.empty() ? 0 : parseNatural(strOptionMinBusinessDaysBefore_);
 
     // Check the continuation mappings
     checkContinuationMappings(futureContinuationMappings_, "future");
@@ -2496,10 +2715,11 @@ bool CommodityFutureConvention::validateBdc(const ProhibitedExpiry& pe) const {
     return true;
 }
 
-FxOptionConvention::FxOptionConvention(const string& id, const string& atmType, const string& deltaType,
+FxOptionConvention::FxOptionConvention(const string& id, const string& fxConventionID,
+                                       const string& atmType, const string& deltaType,
                                        const string& switchTenor, const string& longTermAtmType,
                                        const string& longTermDeltaType, const string& riskReversalInFavorOf,
-                                       const string& butterflyStyle, const string& fxConventionID)
+                                       const string& butterflyStyle)
     : Convention(id, Type::FxOption), fxConventionID_(fxConventionID), strAtmType_(atmType), strDeltaType_(deltaType),
       strSwitchTenor_(switchTenor), strLongTermAtmType_(longTermAtmType), strLongTermDeltaType_(longTermDeltaType),
       strRiskReversalInFavorOf_(riskReversalInFavorOf), strButterflyStyle_(butterflyStyle) {
@@ -2968,6 +3188,10 @@ QuantLib::ext::shared_ptr<Convention> Conventions::get(const string& id) const {
         convention = QuantLib::ext::make_shared<ZeroInflationIndexConvention>();
     } else if (type == "BondYield") {
         convention = QuantLib::ext::make_shared<BondYieldConvention>();
+    } else if (type == "IntradayPowerLoad") {
+        convention = QuantLib::ext::make_shared<IntradayPowerLoadConvention>();
+    } else if (type == "FX") {
+        convention = ext::make_shared<FXConvention>();
     } else {
         QL_FAIL("Convention '" << id << "' has unknown type '" + type + "' not recognized.");
     }
@@ -2985,11 +3209,16 @@ QuantLib::ext::shared_ptr<Convention> Conventions::get(const string& id) const {
     return convention;
 }
 
-QuantLib::ext::shared_ptr<Convention> Conventions::getFxConvention(const string& ccy1, const string& ccy2) const {
+ext::shared_ptr<Convention> Conventions::getFxConvention(const string& ccy1, const string& ccy2) const {
+    auto fxCon = getFxConventionSafe(ccy1, ccy2);
+    QL_REQUIRE(fxCon, "FX convention for ccys '" << ccy1 << "' and '" << ccy2 << "' not found.");
+    return fxCon;
+}
+
+ext::shared_ptr<FXConvention> Conventions::getFxConventionSafe(const string& ccy1, const string& ccy2) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
-    for (auto c : data_) {
-        auto fxCon = QuantLib::ext::dynamic_pointer_cast<FXConvention>(c.second);
-        if (fxCon) {
+    for (const auto& c : data_) {
+        if (auto fxCon = ext::dynamic_pointer_cast<FXConvention>(c.second)) {
             string source = fxCon->sourceCurrency().code();
             string target = fxCon->targetCurrency().code();
             if ((source == ccy1 && target == ccy2) || (target == ccy1 && source == ccy2)) {
@@ -2998,7 +3227,7 @@ QuantLib::ext::shared_ptr<Convention> Conventions::getFxConvention(const string&
             }
         }
     }
-    QL_FAIL("FX convention for ccys '" << ccy1 << "' and '" << ccy2 << "' not found.");
+    return nullptr;
 }
 
 pair<bool, QuantLib::ext::shared_ptr<Convention>> Conventions::get(const string& id, const Convention::Type& type) const {
@@ -3060,6 +3289,33 @@ void Conventions::add(const QuantLib::ext::shared_ptr<Convention>& convention) c
     data_[id] = convention;
 }
 
+void IntradayPowerLoadConvention::fromXML(XMLNode* node) {
+    XMLUtils::checkNode(node, "IntradayPowerLoad");
+    type_ = Type::IntradayPowerLoad;
+    id_ = XMLUtils::getChildValue(node, "Id", true);
+
+    // Parse the PowerLoadProfileData from the XML node
+    XMLNode* dataNode = XMLUtils::getChildNode(node, "PowerLoadProfileData");
+    if (dataNode) {
+        data_.fromXML(dataNode);
+    }
+    build();
+}
+
+XMLNode* IntradayPowerLoadConvention::toXML(XMLDocument& doc) const {
+    XMLNode* node = doc.allocNode("IntradayPowerLoad");
+    XMLUtils::addChild(doc, node, "Id", id_);
+
+    XMLNode* dataNode = data_.toXML(doc);
+    XMLUtils::appendNode(node, dataNode);
+
+    return node;
+}
+
+void IntradayPowerLoadConvention::build() {
+    // No additional building needed, PowerLoadProfileData is already built
+}
+
 std::ostream& operator<<(std::ostream& out, Convention::Type type) {
     switch (type) {
     case Convention::Type::Zero:
@@ -3111,9 +3367,11 @@ std::ostream& operator<<(std::ostream& out, Convention::Type type) {
     case Convention::Type::FxOption:
         return out << "FxOption";
     case Convention::Type::FxOptionTimeWeighting:
-        return out << "FxOptionTimeWeighting";        
+        return out << "FxOptionTimeWeighting";
     case Convention::Type::BondYield:
         return out << "BondYield";
+    case Convention::Type::IntradayPowerLoad:
+        return out << "IntradayPowerLoad";
     default:
         return out << "unknown convention type (" << static_cast<int>(type) << ")";
     }

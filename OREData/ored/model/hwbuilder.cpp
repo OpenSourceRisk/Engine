@@ -16,11 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
+
+#include <boost/timer/timer.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -50,9 +53,14 @@ HwBuilder::HwBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
       setCalibrationInfo_(setCalibrationInfo), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount) {}
 
+QuantLib::Handle<QuantExt::HwModel> HwBuilder::modelAsHw() const {
+    calculate();
+    return modelHw_;
+}
+
 void HwBuilder::initParametrization() const {
 
-    if (parametrizationInitialized_)
+    if (parametrizationInitializedOnAnchorDate_ == referenceDate_)
         return;
 
     auto hwData = QuantLib::ext::dynamic_pointer_cast<HwModelData>(data_);
@@ -99,12 +107,15 @@ void HwBuilder::initParametrization() const {
         DLOG("HwBuilder: building a HwPiecewiseParametrization.");
 
         QL_REQUIRE(hwData->sigmaTimes() == hwData->kappaTimes() || hwData->kappaTimes().empty(),
-                   "HwBuilder: sigma and kapp time grid must be identical or kappa must be constant");
+                   "HwBuilder: sigma and kappa time grid must be identical or kappa must be constant");
 
         Array times(hwData->sigmaTimes().begin(), hwData->sigmaTimes().end());
 
         std::vector<Matrix> sigma(hwData->sigmaValues().begin(), hwData->sigmaValues().end());
         std::vector<Array> kappa(hwData->kappaValues().begin(), hwData->kappaValues().end());
+
+        QL_REQUIRE(!sigma.empty(), "HwBuilder: sigma empty");
+        QL_REQUIRE(!kappa.empty(), "HwBuilder: kappa empty");
 
         sigma.resize(times.size() + 1, sigma.back());
         kappa.resize(times.size() + 1, kappa.back());
@@ -116,18 +127,21 @@ void HwBuilder::initParametrization() const {
                                                                                               times, sigma, kappa);
     }
 
-    model_ = QuantLib::ext::make_shared<QuantExt::HwModel>(
+    auto m = QuantLib::ext::make_shared<QuantExt::HwModel>(
         QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(parametrization_), measure_, discretization_,
         evaluateBankAccount_);
-    params_ = model_->params();
-    parametrizationInitialized_ = true;
+    model_.linkTo(m);
+    modelHw_.linkTo(m);
+
+    params_[referenceDate_] = model_->params();
+
+    parametrizationInitializedOnAnchorDate_ = referenceDate_;
 
 } // initiParametrization()
 
 void HwBuilder::calibrate() const {
 
     auto hwData = QuantLib::ext::dynamic_pointer_cast<HwModelData>(data_);
-    auto hwModel = QuantLib::ext::dynamic_pointer_cast<HwModel>(model_);
     auto hwParametrization = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(parametrization_);
 
     // call into the actual calibration routines
@@ -143,7 +157,7 @@ void HwBuilder::calibrate() const {
 
             boost::timer::cpu_timer timer;
 
-            hwModel->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+            modelHw_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
                 swaptionBasket_, *optimizationMethod_, endCriteria_);
 
             DLOG("HwBuilder: Calibration for qualifier " << hwData->qualifier() << " done in "
@@ -205,13 +219,12 @@ void HwBuilder::calibrate() const {
         }
     }
 
-    hwModel->setCalibrationInfo(calibrationInfo);
+    modelHw_->setCalibrationInfo(calibrationInfo);
 
 } // calibrate()
 
 QuantLib::ext::shared_ptr<PricingEngine> HwBuilder::getPricingEngine() const {
-    auto hwModel = QuantLib::ext::dynamic_pointer_cast<HwModel>(model_);
-    auto engine = QuantLib::ext::make_shared<QuantExt::AnalyticHwSwaptionEngine>(hwModel, calibrationDiscountCurve_);
+    auto engine = QuantLib::ext::make_shared<QuantExt::AnalyticHwSwaptionEngine>(modelHw_, calibrationDiscountCurve_);
     return engine;
 }
 

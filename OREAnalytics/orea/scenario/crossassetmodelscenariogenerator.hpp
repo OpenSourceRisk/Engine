@@ -44,6 +44,7 @@
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
 #include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/modelimpliedpricetermstructure.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 namespace ore {
 namespace analytics {
@@ -66,13 +67,14 @@ using namespace QuantExt;
 class CrossAssetModelScenarioGenerator : public ScenarioPathGenerator {
 public:
     //! Constructor
-    CrossAssetModelScenarioGenerator(QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel> model,
+    CrossAssetModelScenarioGenerator(QuantLib::Handle<QuantExt::CrossAssetModel> model,
                                      QuantLib::ext::shared_ptr<QuantExt::MultiPathGeneratorBase> multiPathGenerator,
                                      QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketConfig,
                                      QuantLib::Date today, QuantLib::ext::shared_ptr<DateGrid> grid,
                                      QuantLib::ext::shared_ptr<ore::data::Market> initMarket,
                                      const std::string& configuration = Market::defaultConfiguration,
-                                     const std::string& amcPathDataOutput = std::string(), QuantLib::Size samples = QuantLib::Null<QuantLib::Size>());
+                                     const std::string& amcPathDataOutput = std::string(),
+                                     QuantLib::Size samples = QuantLib::Null<QuantLib::Size>());
     //! Default destructor
     ~CrossAssetModelScenarioGenerator() {};
     std::vector<QuantLib::ext::shared_ptr<Scenario>> nextPath() override;
@@ -81,7 +83,7 @@ public:
 
 private:
     void init();
-    QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel> model_;
+    QuantLib::Handle<QuantExt::CrossAssetModel> model_;
     QuantLib::ext::shared_ptr<QuantExt::MultiPathGeneratorBase> pathGenerator_;
     QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory_;
     QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketConfig_;
@@ -94,7 +96,10 @@ private:
     std::vector<QuantLib::ext::shared_ptr<QuantExt::CrossAssetModelImpliedEqVolTermStructure>> eqVols_;
     std::vector<QuantLib::ext::shared_ptr<QuantExt::CrossAssetModelImpliedSwaptionVolTermStructure>> swaptionVols_;
     std::vector<std::vector<std::vector<double>>> time_dsc_, time_idx_, time_yc_;
-    std::vector<std::vector<Period>> ten_efc_, ten_zinf_, ten_yinf_, ten_dfc_, ten_com_;
+    std::vector<std::vector<Period>> ten_efc_, ten_zinf_, ten_yinf_, ten_dfc_;
+    std::vector<CommodityScenarioCurvePillars> ten_com_;
+    // Save the expiry calculators, since those have a cache and we want to avoid to recalc the expiries for each path
+    std::map<Size, QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator>> comExpiryCalculators_;
     std::vector<bool> modelCcyRelevant_;
     Size n_ccy_, n_fx_, n_eq_, n_inf_, n_cr_, n_indices_, n_curves_, n_com_, n_crstates_, n_survivalweights_, n_states_;
 

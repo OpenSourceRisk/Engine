@@ -18,7 +18,8 @@
 #include <ored/portfolio/builders/equitybarrieroption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 namespace ore {
 namespace data {
@@ -36,27 +37,6 @@ struct GenericBarrierOptionData {
     std::string amount;
     std::string kikoType;
 };
-
-QuantLib::Date calculateOptionPaymentDate(const std::string& tradeId, const std::string& tradeType,
-                                          const QuantLib::Date& expiryDate,
-                                          const QuantLib::ext::optional<OptionPaymentData>& opd) {
-    Date paymentDate = expiryDate;
-    if (opd) {
-        if (opd->rulesBased()) {
-            const Calendar& cal = opd->calendar();
-            QL_REQUIRE(cal != Calendar(), "Need a non-empty calendar for rules based payment date.");
-            paymentDate = cal.advance(expiryDate, opd->lag(), Days, opd->convention());
-        } else {
-            if (opd->dates().size() > 1)
-                ore::data::StructuredTradeWarningMessage(tradeId, tradeType, "Trade build",
-                                                         "Found more than 1 payment date. The first one will be used.")
-                    .log();
-            paymentDate = opd->dates().front();
-        }
-        QL_REQUIRE(paymentDate >= expiryDate, "Payment date must be greater than or equal to expiry date.");
-    }
-    return paymentDate;
-}
 
 GenericBarrierOptionData parseEquityBarrierOption(const ore::data::EquityOptionWithBarrier* equityBarrierOption) {
     QL_REQUIRE(equityBarrierOption != nullptr, "EquityBarrierOptionScriptedEngineBuilder: internal error, could not "
@@ -101,8 +81,8 @@ GenericBarrierOptionData parseEquityBarrierOption(const ore::data::EquityOptionW
     data.transatlanticBarrier = BarrierData();
     data.payCurrency = equityBarrierOption->npvCurrency();
     Date expiryDate = parseDate(exerciseDate);
-    Date paymentDate = calculateOptionPaymentDate(equityBarrierOption->id(), equityBarrierOption->tradeType(),
-                                                  expiryDate, data.optionData.paymentData());
+    Date paymentDate = calculateOptionPaymentDate(expiryDate, data.optionData.paymentData(), equityBarrierOption->id(),
+                                                  equityBarrierOption->tradeType());
     data.settlementDate = to_string(paymentDate);
     data.quantity = to_string(equityBarrierOption->quantity());
     data.strike = to_string(equityBarrierOption->strike());

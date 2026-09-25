@@ -19,7 +19,7 @@
 #include <orea/aggregation/creditsimulationparameters.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
 #include <boost/lexical_cast.hpp>

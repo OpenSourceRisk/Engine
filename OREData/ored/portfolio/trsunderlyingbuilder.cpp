@@ -23,13 +23,16 @@
 #include <ored/portfolio/equityoptionposition.hpp>
 #include <ored/portfolio/equityposition.hpp>
 #include <ored/portfolio/forwardbond.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/indexes/compositeindex.hpp>
+#include <qle/indexes/genericindex.hpp>
 #include <qle/instruments/forwardbond.hpp>
 #include <qle/instruments/bondfuture.hpp>
 
@@ -463,6 +466,8 @@ void DerivativeTrsUnderlyingBuilder::build(
             builder->build(parentId, underlying, valuationDates, paymentDates, fundingCurrency, engineFactory,
                 underlyingIndex, underlyingMultiplier, indexQuantities, fxIndices, initialPrice, assetCurrency,
                 creditRiskCurrency, creditQualifierMapping, getFxIndex, underlyingDerivativeId, fixings, returnLegs);
+            if (!bondFuture->isLong())
+                underlyingMultiplier *= -1.0;
         }
         return;
     }

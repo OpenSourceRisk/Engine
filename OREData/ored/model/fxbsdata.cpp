@@ -18,7 +18,6 @@
 
 #include <ored/model/fxbsdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
@@ -77,9 +76,9 @@ XMLNode* FxBsData::toXML(XMLDocument& doc) const {
 }
 
 QuantLib::ext::shared_ptr<FxData> FxBsData::clone(std::string foreignCcy) const {
-    return QuantLib::ext::make_shared<FxBsData>(std::move(foreignCcy), domesticCcy_, calibrationType_,
-                                                calibrateSigma_, sigmaType_, sigmaTimes_, sigmaValues_,
-                                                optionExpiries_, optionStrikes_);
+    return QuantLib::ext::make_shared<FxBsData>(std::move(foreignCcy), domesticCcy_, calibrationType_, calibrateSigma_,
+                                                sigmaType_, sigmaTimes_, sigmaValues_, optionExpiries_, optionStrikes_,
+                                                genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_);
 }
 
 } // namespace data

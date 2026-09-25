@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
@@ -24,7 +25,7 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <qle/models/irmodel.hpp>
@@ -220,7 +221,7 @@ Real IrModelBuilder::error() const {
     return error_;
 }
 
-QuantLib::ext::shared_ptr<QuantExt::IrModel> IrModelBuilder::model() const {
+QuantLib::Handle<QuantExt::IrModel> IrModelBuilder::model() const {
     calculate();
     return model_;
 }
@@ -247,7 +248,8 @@ void IrModelBuilder::newCalcWithoutRecalibration() const {
 
 bool IrModelBuilder::requiresRecalibration() const {
     return !suspendCalibration_ && requiresCalibration_ && !dontCalibrate_ &&
-           (volSurfaceChanged(false) || marketObserver_->hasUpdated(false) || forceCalibration_);
+           (referenceDate_ != calibrationDiscountCurve_->referenceDate() || volSurfaceChanged(false) ||
+            marketObserver_->hasUpdated(false) || forceCalibration_);
 }
 
 void IrModelBuilder::performCalculations() const {
@@ -255,12 +257,14 @@ void IrModelBuilder::performCalculations() const {
     DLOG("Recalibrate IR model " << modelLabel_ << " for qualifier " << data_->qualifier() << " currency "
                                  << currency_);
 
-    initParametrization();
-
     if (!requiresRecalibration()) {
         DLOG("Skipping calibration as nothing has changed or calibration is not required.");
+        referenceDate_ = calibrationDiscountCurve_->referenceDate();
+        initParametrization();
         return;
     }
+
+    referenceDate_ = calibrationDiscountCurve_->referenceDate();
 
     // reset lgm observer's updated flag
     marketObserver_->hasUpdated(true);
@@ -271,6 +275,8 @@ void IrModelBuilder::performCalculations() const {
     volSurfaceChanged(true);
     updateSwaptionBasketVols();
 
+    initParametrization();
+
     for (Size j = 0; j < swaptionBasket_.size(); j++) {
         swaptionBasket_[j]->setPricingEngine(getPricingEngine());
         // necessary if notifications are disabled (observation mode = Disable)
@@ -278,11 +284,10 @@ void IrModelBuilder::performCalculations() const {
     }
 
     // reset model parameters to ensure identical results on identical market data input
-    model_->setParams(params_);
+    model_->setParams(params_.at(referenceDate_));
 
     // call into calibration routines
     calibrate();
-
 } // performCalculations()
 
 void IrModelBuilder::getExpiryAndTerm(const Size j, Period& expiryPb, Period& termPb, Date& expiryDb, Date& termDb,

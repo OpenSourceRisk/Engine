@@ -22,6 +22,7 @@
       <xs:element type="commodityVolatilities" name="CommodityVolatilities" minOccurs="0"/>
       <xs:element type="correlations" name="Correlations" minOccurs="0"/>
       <xs:element type="bondFutureVolatilities" name="BondFutureVolatilities" minOccurs="0"/>
+      <xs:element type="intradayPowerCurves" name="IntradayPowerCurves" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <!-- Volatility configurations -->
@@ -43,7 +44,7 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="interpolationMethodType" name="Interpolation"/>
       <xs:element type="extrapolationType" name="Extrapolation"/>
-      <xs:element type="xs:boolean" name="EnforceMontoneVariance" minOccurs="0"/>
+      <xs:element type="bool" name="EnforceMontoneVariance" minOccurs="0"/>
       <xs:element type="calendar" name="Calendar" minOccurs="0" maxOccurs="1"/>
     </xs:all>
     <xs:attribute type="xs:nonNegativeInteger" name="priority"/>
@@ -137,10 +138,24 @@
       <xs:element type="xs:float" name="MaxAcceptableError"/>
     </xs:all>
   </xs:complexType>
+  <xs:complexType name="parametricSmileConfigResidualCorrection">
+    <xs:all>
+      <xs:element name="Dimension">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="AbsoluteStrike"/>
+            <xs:enumeration value="StrikeMinusForward"/>
+            <xs:enumeration value="StrikeOverForward"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
   <xs:complexType name="parametricSmileConfig">
     <xs:all>
       <xs:element type="parametricSmileConfigParameters" name="Parameters"/>
       <xs:element type="parametricSmileConfigCalibration" name="Calibration"/>
+      <xs:element type="parametricSmileConfigResidualCorrection" name="ResidualCorrection" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <xs:complexType name="fxSpots">
@@ -1016,6 +1031,23 @@
     </xs:sequence>
   </xs:complexType>
 
+  <xs:complexType name="intradayPowerCurves">
+    <xs:sequence>
+      <xs:element type="intradayPowerCurve" name="IntradayPowerCurve" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="intradayPowerCurve">
+    <xs:all>
+      <xs:element type="xs:string" name="CurveId"/>
+      <xs:element type="xs:string" name="CurveDescription"/>
+      <xs:element type="currencyCode" name="Currency"/>
+      <xs:element type="xs:string" name="DailyAveragePriceCurve"/>
+      <xs:element type="xs:string" name="ShapeQuoteName"/>
+      <xs:element type="xs:string" name="Convention"/>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="segmentsType">
     <xs:choice minOccurs="1" maxOccurs="unbounded">
       <xs:element type="directSegmentType" name="Direct"/>
@@ -1039,6 +1071,7 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="xs:string" name="Conventions" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
     </xs:all>
@@ -1055,6 +1088,7 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="xs:string" name="Conventions"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
       <xs:element type="xs:string" name="ProjectionCurve" minOccurs="0" maxOccurs="1"/>
@@ -1076,6 +1110,7 @@
       <xs:element type="compositeQuoteType" name="Quotes"/>
       <xs:element type="xs:string" name="Conventions"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
       <xs:element type="xs:string" name="ProjectionCurve" minOccurs="0" maxOccurs="1"/>
@@ -1087,6 +1122,7 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="xs:string" name="Conventions"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
       <xs:element type="xs:string" name="ProjectionCurvePay" minOccurs="0" maxOccurs="1"/>
@@ -1108,12 +1144,15 @@
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="xs:string" name="Conventions"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
       <xs:element type="xs:string" name="DiscountCurve"/>
       <xs:element type="xs:string" name="SpotRate"/>
       <xs:element type="xs:string" name="ProjectionCurveDomestic" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="ProjectionCurveForeign" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="PreferTNOverSN" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="PreferONOverSN" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
   <xs:simpleType name="crossCurrencySegmentTypeType">
@@ -1130,6 +1169,7 @@
       <xs:element type="xs:string" name="Conventions"/>
       <xs:element type="xs:string" name="ReferenceCurve"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
     </xs:all>
@@ -1143,6 +1183,7 @@
     <xs:all>
       <xs:element type="discountRatioTypeType" name="Type"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
       <xs:element type="xs:string" name="Conventions" minOccurs="0" maxOccurs="1"/>
@@ -1168,8 +1209,25 @@
       <xs:element type="xs:string" name="Type" fixed="FittedBond"/>
       <xs:element type="quoteType" name="Quotes"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
+      <xs:element name="IndexCurves" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="IndexCurve" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:string">
+                    <xs:attribute name="Index" type="xs:string"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- IborIndexCurves is deprecated, kept for backwards compatibility; use IndexCurves instead -->
       <xs:element name="IborIndexCurves" minOccurs="0">
         <xs:complexType>
           <xs:sequence>
@@ -1185,7 +1243,22 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-      <xs:element type="xs:boolean" name="ExtrapolateFlat" minOccurs="0"/>
+      <xs:element name="InflationIndexCurves" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="InflationIndexCurve" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:string">
+                    <xs:attribute name="inflationIndex" type="xs:string"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element type="bool" name="ExtrapolateFlat" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <xs:complexType name="BondYieldShiftedType">
@@ -1193,6 +1266,22 @@
       <xs:element type="xs:string" name="Type" fixed="Bond Yield Shifted"/>
       <xs:element type="xs:string" name="ReferenceCurve"/>
       <xs:element type="quoteType" name="Quotes"/>
+      <xs:element name="IndexCurves" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="IndexCurve" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:string">
+                    <xs:attribute name="Index" type="xs:string"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- IborIndexCurves is deprecated, kept for backwards compatibility; use IndexCurves instead -->
       <xs:element name="IborIndexCurves" minOccurs="0">
         <xs:complexType>
           <xs:sequence>
@@ -1209,7 +1298,7 @@
         </xs:complexType>
       </xs:element>
       <xs:element type="xs:string" name="Conventions"/>
-      <xs:element type="xs:boolean" name="ExtrapolateFlat" minOccurs="0"/>
+      <xs:element type="bool" name="ExtrapolateFlat" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
   <!-- yieldPlusDefaultType removed by JW, but restored here -->
@@ -1251,6 +1340,7 @@
       <xs:element type="indexNameType" name="RfrIndex" minOccurs="0"/>
       <xs:element type="xs:float" name="Spread" minOccurs="0"/>
       <xs:element type="xs:string" name="PillarChoice" minOccurs="0"/>
+      <xs:element type="xs:string" name="DuplicatePillarPolicy" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="Priority" minOccurs="0"/>
       <xs:element type="xs:nonNegativeInteger" name="MinDistance" minOccurs="0"/>
     </xs:all>
@@ -1295,12 +1385,12 @@
     <xs:all>
       <xs:element type="xs:double" name="Accuracy" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="GlobalAccuracy" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="DontThrow" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="DontThrow" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:positiveInteger" name="MaxAttempts" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="MaxFactor" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="MinFactor" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:positiveInteger" name="DontThrowSteps" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="Global" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="Global" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="SmoothnessLambda" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>

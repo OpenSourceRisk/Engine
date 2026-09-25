@@ -22,7 +22,7 @@
 #include <orea/scenario/scenarioloader.hpp>
 
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 

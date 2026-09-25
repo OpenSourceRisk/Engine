@@ -18,6 +18,7 @@
 
 // clang-format off
 #include <boost/test/unit_test.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
 #include <oret/util/datapaths.hpp>
@@ -29,7 +30,8 @@
 #include <ored/marketdata/csvloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 using namespace std;
 using namespace boost::unit_test_framework;

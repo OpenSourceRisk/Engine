@@ -23,20 +23,19 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/pricingengines/analyticeuropeanenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingcurrencyswapenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingfxforwardenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingswapenginedeltagamma.hpp>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/marketdata/market.hpp>
-#include <ored/utilities/log.hpp>
 #include <ql/pricingengines/swap/discountingswapengine.hpp>
 
 namespace ore {
@@ -206,7 +205,7 @@ protected:
     engineImpl(const string& id, const std::vector<string>& keys, const std::vector<Date>& dates,
                const std::vector<Date>& maturities, const std::vector<std::vector<Real>>& strikes,
                const std::vector<std::vector<Real>>& fxStrikes, const bool isAmerican, const std::string& discountCurve,
-               const std::string& securitySpread, const SwaptionModel&) override;
+               const std::string& securitySpread, const CamOrLgmModel&) override;
 };
   
 } // namespace data

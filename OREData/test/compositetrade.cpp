@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/compositetrade.hpp>
 
 #include <boost/make_shared.hpp>
@@ -27,6 +28,7 @@
 #include <ored/portfolio/builders/equityoption.hpp>
 #include <ored/portfolio/equityforward.hpp>
 #include <ored/portfolio/equityoption.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
@@ -151,6 +153,36 @@ BOOST_AUTO_TEST_CASE(testSyntheticForward) {
 
     BOOST_CHECK_CLOSE(npv_composite, npv_fwd, 0.01);
     BOOST_CHECK_CLOSE(syntheticForward.notional(), eqFwd.notional(), 0.01);
+}
+
+BOOST_AUTO_TEST_CASE(testIndexQuantityPreservesShortOptionSign) {
+    SavedSettings backup;
+
+    InstrumentConventions::instance().setConventions(QuantLib::ext::make_shared<Conventions>());
+
+    QuantLib::ext::shared_ptr<Market> market = QuantLib::ext::make_shared<TestMarket>();
+    Settings::instance().evaluationDate() = market->asofDate();
+    Date expiry = market->asofDate() + 6 * Months + 1 * Days;
+
+    OptionData putData("Short", "Put", "European", true, {to_string(expiry)});
+    Envelope env("CP1");
+    auto shortPut = QuantLib::ext::make_shared<EquityOption>(
+        env, putData, EquityUnderlying("eurCorp"), "EUR", 1.0, TradeStrike(95.0, "EUR"));
+    shortPut->id() = "Short Put";
+
+    auto engineData = QuantLib::ext::make_shared<EngineData>();
+    engineData->model("EquityOption") = "BlackScholesMerton";
+    engineData->engine("EquityOption") = "AnalyticEuropeanEngine";
+    auto engineFactory = QuantLib::ext::make_shared<EngineFactory>(engineData, market);
+
+    Real indexQuantity = 100.0;
+    CompositeTrade indexedShortPut("EUR", {shortPut}, "Sum", 0.0, env, TradeActions(), indexQuantity);
+    indexedShortPut.id() = "Indexed Short Put";
+    indexedShortPut.build(engineFactory);
+
+    Real expectedNpv = indexQuantity * shortPut->instrument()->NPV();
+    BOOST_CHECK_LT(expectedNpv, 0.0);
+    BOOST_CHECK_CLOSE(indexedShortPut.instrument()->NPV(), expectedNpv, 0.0001);
 }
 
 // Simple combination of 2 options in different currencies

@@ -18,10 +18,9 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/referencedata.hpp>
-#include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/indexcreditdefaultswapdata.hpp>
 
 namespace ore {

@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/legbuilders.hpp>
@@ -27,12 +29,14 @@
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
+#include <ql/termstructures/yieldtermstructure.hpp>
 
 #include <ql/indexes/inflation/euhicp.hpp>
 #include <ql/termstructures/yield/zerospreadedtermstructure.hpp>
 #include <ql/time/calendars/target.hpp>
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/floatingratefxlinkednotionalcoupon.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/indexes/fxindex.hpp>
 #include <qle/instruments/currencyswap.hpp>
 #include <qle/instruments/swapoptimized.hpp>
@@ -57,7 +61,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     const QuantLib::ext::shared_ptr<Market> market = engineFactory->market();
 
     // allow minor currencies in case first leg is equity
-    Currency currency = parseCurrencyWithMinors(legData_[0].currency());
+    Currency currency = CurrencyParser::instance().parseCurrencyWithMinors(legData_[0].currency());
     string ccy_str = currency.code();
 
     Size numLegs = legData_.size();
@@ -74,7 +78,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         // allow minor currencies for Equity legs as some exchanges trade in these, e.g LSE in pence - GBX or GBp
         // minor currencies on other legs will fail here
         if (legData_[i].legType() == LegType::Equity)
-            currencies[i] = parseCurrencyWithMinors(legData_[i].currency());
+            currencies[i] = CurrencyParser::instance().parseCurrencyWithMinors(legData_[i].currency());
         else
             currencies[i] = parseCurrency(legData_[i].currency());
 
@@ -439,7 +443,7 @@ std::tuple<Size, Real, std::string, std::string> getSwapNpvAndNotionalInfo(const
         notional = Null<Real>();
         notionalCurrency = "";
         // parse for currency in case first leg is Equity, we only want the major currency for NPV
-        npvCurrency = parseCurrencyWithMinors(legData.front().currency()).code();
+        npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData.front().currency()).code();
     } else {
         if (legData[notionalTakenFromLeg].schedule().hasData()) {
             Schedule schedule = makeSchedule(legData[notionalTakenFromLeg].schedule());
@@ -461,8 +465,8 @@ std::tuple<Size, Real, std::string, std::string> getSwapNpvAndNotionalInfo(const
             notional = legData[notionalTakenFromLeg].notionals().at(0);
         }
         // parse for currency in case leg is Equity, we only want the major currency for NPV and Notional
-        notionalCurrency = parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
-        npvCurrency = parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
+        notionalCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
+        npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(legData[notionalTakenFromLeg].currency()).code();
     }
 
     DLOG("Notional is taken from leg " << notionalTakenFromLeg << ", notional is " << notional << ", npvCurrency is "
@@ -477,8 +481,8 @@ getSwapUnderlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataManager>& 
     map<AssetClass, set<string>> result;
     for (const auto& ld : legData) {
         for (auto ind : ld.indices()) {
-            // only handle equity and commodity for now
-            if (ind.substr(0, 5) != "COMM-" && ind.substr(0, 3) != "EQ-")
+            // only handle equity, commodity, bond indices for now
+            if (ind.substr(0, 5) != "COMM-" && ind.substr(0, 3) != "EQ-" && ind.substr(0, 5) != "BOND-")
                 continue;
 
             QuantLib::ext::shared_ptr<Index> index = parseIndex(ind);
@@ -487,6 +491,8 @@ getSwapUnderlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataManager>& 
                 result[AssetClass::EQ].insert(ei->name());
             } else if (auto ci = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityIndex>(index)) {
                 result[AssetClass::COM].insert(ci->name());
+            } else if (auto bi = QuantLib::ext::dynamic_pointer_cast<QuantExt::BondIndex>(index)) {
+                result[AssetClass::BOND].insert(bi->securityName());
             }
         }
     }

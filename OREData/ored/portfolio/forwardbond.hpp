@@ -22,8 +22,8 @@
  */
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/trade.hpp>
 
 namespace ore {
 namespace data {
@@ -37,10 +37,11 @@ public:
     ForwardBond(Envelope env, const BondData& bondData, string fwdMaturityDate, string fwdSettlementDate,
                 string settlement, string amount, string lockRate, string lockRateDayCounter, string settlementDirty,
                 string compensationPayment, string compensationPaymentDate, string longInForward,
-                string dv01 = string(), string knockOut = string())
+                string dv01 = string(), string knockOut = string(), string settlementCurrency = string(), string fxIndex = string())
         : Trade("ForwardBond", env), originalBondData_(bondData), bondData_(bondData),
           fwdMaturityDate_(fwdMaturityDate), fwdSettlementDate_(fwdSettlementDate), settlement_(settlement),
           amount_(amount), lockRate_(lockRate), lockRateDayCounter_(lockRateDayCounter),
+          settlementCurrency_(settlementCurrency), fxIndex_(fxIndex),
           settlementDirty_(settlementDirty), compensationPayment_(compensationPayment),
           compensationPaymentDate_(compensationPaymentDate), longInForward_(longInForward), dv01_(dv01),
           knockOut_(knockOut) {}
@@ -63,6 +64,8 @@ public:
     const string& amount() const { return amount_; }
     const string& lockRate() const { return lockRate_; }
     const string& lockRateDayCounter() const { return lockRateDayCounter_; }
+    const string& settlementCurrency() const { return settlementCurrency_; }
+    const string& fxIndex() const { return fxIndex_; }
     const string& settlementDirty() const { return settlementDirty_; }
     const string& compensationPayment() const { return compensationPayment_; }
     const string& compensationPaymentDate() const { return compensationPaymentDate_; }
@@ -80,6 +83,8 @@ protected:
     string amount_;
     string lockRate_;
     string lockRateDayCounter_;
+    string settlementCurrency_;
+    string fxIndex_;
     string settlementDirty_;
     string compensationPayment_;
     string compensationPaymentDate_;

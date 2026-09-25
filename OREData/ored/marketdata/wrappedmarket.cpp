@@ -116,7 +116,7 @@ std::pair<string, QuantLib::Period> WrappedMarket::capFloorVolIndexBase(const st
     return market_->capFloorVolIndexBase(key, configuration);
 }
 
-Handle<QuantExt::YoYOptionletVolatilitySurface> WrappedMarket::yoyCapFloorVol(const string& indexName,
+Handle<QuantLib::YoYOptionletVolatilitySurface> WrappedMarket::yoyCapFloorVol(const string& indexName,
                                                                               const string& configuration) const {
     return market_->yoyCapFloorVol(indexName, configuration);
 }
@@ -200,6 +200,16 @@ WrappedMarket::yoyInflationObservationLags(const string& indexName,
 Handle<BlackVolTermStructure> WrappedMarket::bondFutureVol(const string& contractName,
     const string& configuration) const {
     return market_->bondFutureVol(contractName, configuration);
+}
+
+QuantLib::Handle<QuantExt::IntradayPowerPriceTermStructure>
+WrappedMarket::intradayPowerPriceCurve(const std::string& indexName, const std::string& configuration) const {
+    return market_->intradayPowerPriceCurve(indexName, configuration);
+}
+
+QuantLib::Handle<QuantExt::IntradayPowerIndex>
+WrappedMarket::intradayPowerIndex(const std::string& indexName, const std::string& configuration) const {
+    return market_->intradayPowerIndex(indexName, configuration);
 }
 
 } // namespace data

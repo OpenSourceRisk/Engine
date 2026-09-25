@@ -16,8 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bondrepo.hpp>
 #include <ored/portfolio/builders/bondrepo.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <qle/instruments/bondrepo.hpp>
 
 #include <ored/portfolio/bondutils.hpp>

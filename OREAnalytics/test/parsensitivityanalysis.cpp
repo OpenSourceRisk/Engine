@@ -25,6 +25,7 @@
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parsensitivityanalysis.hpp>
+#include <orea/engine/parsensitivityinstrumentbuilder.hpp>
 #include <orea/engine/sensitivityanalysis.hpp>
 #include <orea/engine/valuationcalculator.hpp>
 #include <orea/engine/valuationengine.hpp>
@@ -1378,6 +1379,37 @@ void ParSensitivityAnalysisTest::testParConversionUnregisterObs() {
     testParConversion(ObservationMode::Mode::Unregister);
 }
 
+void ParSensitivityAnalysisTest::testCrossCcyFixFloatDependencies() {
+    SavedSettings backup;
+    Date today(14, April, 2016);
+    Settings::instance().evaluationDate() = today;
+    auto initMarket = QuantLib::ext::make_shared<TestMarket>(today);
+    BOOST_REQUIRE(initMarket);
+
+    auto simMarketData = setupSimMarketData5();
+    simMarketData->addParamsName(RiskFactorKey::KeyType::YieldCurve, {"__XCCY__-CHF"});
+    simMarketData->yieldCurveCurrencies()["__XCCY__-CHF"] = "CHF";
+    auto sensiData = QuantLib::ext::make_shared<SensitivityScenarioData>(true);
+    auto chfData = QuantLib::ext::make_shared<SensitivityScenarioData::CurveShiftParData>();
+    chfData->shiftTenors = {15 * Years};
+    chfData->shiftType = ShiftType::Absolute;
+    chfData->shiftSize = 0.0001;
+    chfData->parInstruments = {"XFF"};
+    chfData->parInstrumentConventions["XFF"] = "CHF-XCCY-FIX-FLOAT-CONVENTIONS";
+    chfData->otherCurrency = "EUR";
+    sensiData->discountCurveShiftData()["CHF"] = chfData;
+
+    ParSensitivityInstrumentBuilder::Instruments instruments;
+    const std::set<RiskFactorKey::KeyType> parTypes = {RiskFactorKey::KeyType::DiscountCurve};
+    ParSensitivityInstrumentBuilder().createParInstruments(instruments, today, simMarketData, *sensiData, {}, parTypes);
+
+    RiskFactorKey helperKey(RiskFactorKey::KeyType::DiscountCurve, "CHF", 0);
+    const auto& dependencies = instruments.parHelperDependencies_.at(helperKey);
+    BOOST_CHECK(dependencies.count(
+                    RiskFactorKey(RiskFactorKey::KeyType::YieldCurve, "__XCCY__-CHF", 0)) == 1);
+    BOOST_CHECK(dependencies.count(RiskFactorKey(RiskFactorKey::KeyType::DiscountCurve, "CHF", 0)) == 0);
+}
+
 void ParSensitivityAnalysisTest::test1dZeroShifts() {
     BOOST_TEST_MESSAGE("Testing 1d shifts");
 
@@ -1621,6 +1653,11 @@ BOOST_AUTO_TEST_CASE(ParConversionDeferObs) {
 BOOST_AUTO_TEST_CASE(ParConversionUnregisterObs) {
     BOOST_TEST_MESSAGE("Testing Par Conversion UnregisterObs");
     ParSensitivityAnalysisTest::testParConversionUnregisterObs();
+}
+
+BOOST_AUTO_TEST_CASE(CrossCcyFixFloatDependencies) {
+    BOOST_TEST_MESSAGE("Testing XFF dependencies with a separate cross-currency curve");
+    ParSensitivityAnalysisTest::testCrossCcyFixFloatDependencies();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -24,14 +24,19 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/referencedata.hpp>
-#include <qle/indexes/bondindex.hpp>
 #include <string_view>
+
+namespace QuantExt {
+class BondFuturesIndex;
+}
 
 namespace ore {
 namespace data {
+
+class BondFutureReferenceDatum;
+class LegData;
 
 //! Populate bond data from name and ReferenceDataManager
 /*! The following elements are references and updated, if empty:
@@ -162,7 +167,7 @@ struct BondFutureUtils {
  * may also store a separate call and put surface in which case the future surface name will be `TYH25_CALL` and
  * `TYH25_PUT` respectively. This helper extracts the bond future contract name from the future surface name.
  */
-std::string_view futureContractName(std::string_view futureSurfaceName);
+std::string futureContractName(std::string_view futureSurfaceName);
 
 } // namespace data
 } // namespace ore

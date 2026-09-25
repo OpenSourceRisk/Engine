@@ -27,8 +27,6 @@
 #include <ored/portfolio/enginefactory.hpp>
 
 #include <ql/cashflows/couponpricer.hpp>
-#include <ql/cashflows/lineartsrpricer.hpp>
-#include <qle/cashflows/lognormalcmsspreadpricer.hpp>
 
 namespace ore {
 namespace data {

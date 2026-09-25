@@ -22,6 +22,9 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/parameters.hpp>
 #include <orea/app/inputvariables.hpp>
 
@@ -102,6 +105,7 @@ struct SetupVariables : public InputVariables {
     bool allFixings_ = false;
     bool eomInflationFixings_ = true;
     bool useMarketDataFixings_ = true;
+    Size gzipCompressionLevel_ = 6;
 
     QuantLib::ext::shared_ptr<ore::data::Portfolio> portfolio_;
     QuantLib::ext::shared_ptr<ore::data::BasicReferenceDataManager> refDataManager_;
@@ -130,6 +134,7 @@ class InputParameters : public QuantLib::ext::enable_shared_from_this<InputParam
 public:
     InputParameters();
     virtual ~InputParameters() {} 
+    
     
     // load an object directly from Parameters if it exists
     template<class T> bool loadFromParameters(T& obj, const std::string& analytic, const std::string& param) {
@@ -238,9 +243,10 @@ public:
             const std::string& param, const bool mandatory = false, Args... args) {
 
         string str;
+
         // first check if we have a parameter of correct type stored in the Parameters object
         if (parameters_.hasGroup(analytic) && parameters_.has(analytic, param)) {
-            try {            
+            try {
                 obj = parameters_.getParameter<QuantLib::ext::shared_ptr<T>>(analytic, param, false);
                 return true;
             } catch (...) {
@@ -252,7 +258,7 @@ public:
             }
         }
 
-        // first get the string provided if needed
+        // then get the string provided if needed
         if (str.empty()) {
             str = loadParameterString(analytic, param, mandatory);
             if (str.empty()) {
@@ -298,13 +304,19 @@ public:
                                                                        << ") from XML string: " << xmlStr[0]);
         for (const auto& s : xmlStr) {            
             try {
-                obj->fromXMLString(s);
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(s, ec) && !ec)
+                    obj->fromFile(s);
+                else
+                    obj->fromXMLString(s);
             } catch (const std::exception& e) {
                 LOG("InputParameters::loadParameterXML(): Failed loading parameter (" << analytic << "," << param
                                                                                << ") from XML string: " << s << " , error: " << + e.what());
                 if (mandatory)
                     QL_FAIL("InputParameters::loadParameterXML(): mandatory parameter (" + analytic + "," + param +
                                 ") parsing failed, with error: " + e.what());
+                else
+                    return false;
             }
         }
         return true;
@@ -331,14 +343,119 @@ public:
     template <class T, typename... Args>
     bool loadParameterXML(QuantLib::ext::shared_ptr<T>& obj, const std::string& analytic, const std::vector<std::string>& params, const bool mandatory = false, Args... args) {
         auto analytics = std::vector<std::string>({analytic});
-        return loadParameterXML<T>(obj, analytics, params, false, args...);
+        return loadParameterXML<T>(obj, analytics, params, mandatory, args...);
     }
 
     template <class T, typename... Args>
     bool loadParameterXML(QuantLib::ext::shared_ptr<T>& obj, const std::vector<std::string>& analytics,
                           const std::string& param, const bool mandatory = false, Args... args) {
         auto params = std::vector<std::string>({param});
-        return loadParameterXML<T>(obj, analytics, params, false, args...);
+        return loadParameterXML<T>(obj, analytics, params, mandatory, args...);
+    }
+
+    //! load a CSVSerializable object from a CSV string for the given (analytic, param) pair
+    template <class T, typename... Args>
+    bool loadParameterCSV(
+        QuantLib::ext::shared_ptr<T>& obj, const std::string& analytic,
+            const std::string& param, const bool mandatory = false, Args... args) {
+
+        string str;
+
+        // first check if we have a parameter of correct type stored in the Parameters object
+        if (parameters_.hasGroup(analytic) && parameters_.has(analytic, param)) {
+            try {
+                obj = parameters_.getParameter<QuantLib::ext::shared_ptr<T>>(analytic, param, false);
+                return true;
+            } catch (...) {
+            }
+
+            try {
+                str = parameters_.getString(analytic, param, false);
+            } catch (...) {
+            }
+        }
+
+        // then get the string provided if needed
+        if (str.empty()) {
+            str = loadParameterString(analytic, param, mandatory);
+            if (str.empty()) {
+                if (mandatory)
+                    QL_FAIL("InputParameters::loadParameterCSV(): mandatory parameter (" + analytic + "," + param +
+                            ") could not be found");
+                else
+                    return false;
+            }
+        }
+
+        if (!obj)
+            obj = QuantLib::ext::make_shared<T>(args...);
+
+        vector<string> csvStr;
+        try {
+            csvStr = loadParameterCSVString(str);
+        } catch (const std::exception& e) {
+            LOG("InputParameters::loadParameterCSV(): Failed loading parameter ("
+                << analytic << "," << param << ") from CSV string: " << str << " , error: " << +e.what());
+            if (mandatory)
+                QL_FAIL("InputParameters::loadParameterCSV(): mandatory parameter (" + analytic + "," + param +
+                        ") CSV parsing failed, with error: " + e.what());
+        }
+
+        // try original string if no CSV string was found
+        if (csvStr.size() == 0)
+            csvStr.push_back(str);
+
+        TLOG("InputParameters::loadParameterCSV(): loading parameter (" << analytic << "," << param
+                                                                        << ") from CSV string: " << csvStr[0]);
+        for (const auto& s : csvStr) {
+            try {
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(s, ec) && !ec)
+                    obj->fromCSVFile(s);
+                else
+                    obj->fromCSVString(s);
+            } catch (const std::exception& e) {
+                LOG("InputParameters::loadParameterCSV(): Failed loading parameter (" << analytic << "," << param
+                                                                              << ") from CSV string: " << s << " , error: " << +e.what());
+                if (mandatory)
+                    QL_FAIL("InputParameters::loadParameterCSV(): mandatory parameter (" + analytic + "," + param +
+                            ") parsing failed, with error: " + e.what());
+                else
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    template <class T, typename... Args>
+    bool loadParameterCSV(QuantLib::ext::shared_ptr<T>& obj, const std::vector<std::string>& analytics,
+                          const std::vector<std::string>& params, const bool mandatory = false, Args... args) {
+        for (const auto& a : analytics) {
+            for (const auto& p : params) {
+                try {
+                    if (loadParameterCSV<T>(obj, a, p, false, args...))
+                        return true;
+                } catch (...) {
+                }
+            }
+        }
+        if (mandatory)
+            QL_FAIL("InputParameters::loadParameterCSV(): mandatory parameter (" + to_string(analytics) + "," + to_string(params) +
+                    ") parsing failed");
+        return false;
+    }
+
+    template <class T, typename... Args>
+    bool loadParameterCSV(QuantLib::ext::shared_ptr<T>& obj, const std::string& analytic, const std::vector<std::string>& params, const bool mandatory = false, Args... args) {
+        auto analytics = std::vector<std::string>({analytic});
+        return loadParameterCSV<T>(obj, analytics, params, mandatory, args...);
+    }
+
+    template <class T, typename... Args>
+    bool loadParameterCSV(QuantLib::ext::shared_ptr<T>& obj, const std::vector<std::string>& analytics,
+                          const std::string& param, const bool mandatory = false, Args... args) {
+        auto params = std::vector<std::string>({param});
+        return loadParameterCSV<T>(obj, analytics, params, mandatory, args...);
     }
 
     virtual QuantLib::ext::shared_ptr<ScenarioReader> loadScenarioReader(const std::string& analytic,
@@ -368,6 +485,11 @@ public:
         
     //! virtual function to load an XML string for the given (analytic, param) pair
     virtual std::vector<std::string> loadParameterXMLString(const string& rawStr) {
+        return std::vector<std::string>({rawStr});
+    };
+
+    //! virtual function to load a CSV string for the given (analytic, param) pair
+    virtual std::vector<std::string> loadParameterCSVString(const string& rawStr) {
         return std::vector<std::string>({rawStr});
     };
 
@@ -476,6 +598,7 @@ public:
         parameters_.set("pnl", "mporDate", d);
         parameters_.set("var", "mporDate", d);
     }
+    void setUseSimulationSpreadedTermStructures(bool b) { useSimulationSpreadedTermStructures_ = b; }
     void setMporCalendar(const std::string& s); 
     void setMporForward(bool b) { mporForward_ = b; }
     void setMarketDataLoaderOutput(const std::string& s) { setupVariables_.marketDataLoaderOutput_ = s; }
@@ -534,7 +657,6 @@ public:
 
     // Setters for stress testing
     void setStressThreshold(Real r) { stressThreshold_ = r; }
-    void setStressOptimiseRiskFactors(bool optimise) { stressOptimiseRiskFactors_ = optimise; }
     void setStressSimMarketParams(const std::string& xml); 
     void setStressSimMarketParamsFromFile(const std::string& fileName); 
     void setStressScenarioData(const std::string& xml); 
@@ -547,13 +669,6 @@ public:
     }
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setStressLowerBoundCapFloorVolatility(const double value) { stressLowerBoundCapFloorVolatility_ = value; }
-    void setStressUpperBoundCapFloorVolatility(const double value) { stressUpperBoundCapFloorVolatility_ = value; }
-    void setStressLowerBoundSurvivalProb(const double value) { stressLowerBoundSurvivalProb_ = value; }
-    void setStressUpperBoundSurvivalProb(const double value) { stressUpperBoundSurvivalProb_ = value; }
-    void setStressLowerBoundRatesDiscountFactor(const double value) { stressLowerBoundRatesDiscountFactor_ = value; }
-    void setStressUpperBoundRatesDiscountFactor(const double value) { stressUpperBoundRatesDiscountFactor_ = value; }
-    void setStressAccurary(const double value) { stressAccurary_ = value; };
     void setStressPrecision(const Size value) { stressPrecision_ = value; };
     void setStressGenerateCashflows(const bool b) { stressGenerateCashflows_ = b; }
     // Setters for VaR
@@ -620,11 +735,11 @@ public:
     void setStoreFlows(bool b) { parameters_.set("simulation", "storeFlows", b); };
     void setStoreExerciseValues(bool b) { parameters_.set("simulation", "storeExerciseValues", b); };
     void setStoreSensis(bool b) { parameters_.set("simulation", "storeSensis", b); };
-    void setAllowPartialScenarios(bool b) { parameters_.set("simulation", "allowPartialScenarios", b); };
-    void setStoreCreditStateNPVs(Size states) { parameters_.set("simulation", "storeCreditStateNPVs", states); };
-    void setStoreSurvivalProbabilities(bool b) { parameters_.set("simulation", "storeSurvivalProbabilities", b); };
-    void setWriteCube(bool b) { parameters_.set("simulation", "writeCube", b); };
-    void setWriteScenarios(bool b) { parameters_.set("simulation", "writeScenarios", b); };
+    void setAllowPartialScenarios(bool b) { parameters_.set("simulation", "allowPartialScenarios", b); }
+    void setStoreCreditStateNPVs(Size states) { parameters_.set("simulation", "storeCreditStateNPVs", states); }
+    void setStoreSurvivalProbabilities(bool b) { parameters_.set("simulation", "storeSurvivalProbabilities", b); }
+    void setWriteCube(bool b) { parameters_.set("simulation", "writeCube", b); }
+    void setWriteScenarios(bool b) { parameters_.set("simulation", "writeScenarios", b); }
     void setExposureSimMarketParams(const std::string& xml) { parameters_.set("simulation", "simulationConfigFile", xml); };
     void setExposureSimMarketParams(const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& xml) { parameters_.set("simulation", "simulationConfigFile", xml); };
     void setScenarioGeneratorData(const std::string& xml) { parameters_.set("simulation", "scenarioGeneratorData", xml); };
@@ -720,7 +835,7 @@ public:
     void setDimRegressionOrder(Size s) { parameters_.set("xva", "dimRegressionOrder", s); }
     void setDimRegressors(const std::string& s) { parameters_.set("xva", "dimRegressors", s); }
     void setDimOutputGridPoints(const std::string& s) { parameters_.set("xva", "dimOutputGridPoints", s); }
-    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimOutputGridPoints", r); }
+    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimDistributionCoveredStdDevs", r); }
     void setDimDistributionGridSize(Size n) { parameters_.set("xva", "dimDistributionGridSize", n); }
     void setDimLocalRegressionEvaluations(Size s) { parameters_.set("xva", "dimLocalRegressionEvaluations", s); }
     void setDimLocalRegressionBandwidth(Real r) { parameters_.set("xva", "dimLocalRegressionBandwidth", r); }
@@ -761,7 +876,6 @@ public:
     void setSensitivityStressScenarioDataFromFile(const std::string& s);
     void setSensitivityStressSensitivityScenarioData(const std::string& xml);
     void setSensitivityStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setSensitivityStressCalculateBaseScenario(const bool calcBaseScenario) { sensitivityStressCalcBaseScenario_ = calcBaseScenario; }
 
     // Setters for xvaSensi
     void setXvaSensiSimMarketParams(const std::string& xml);
@@ -851,13 +965,6 @@ public:
     }
     void setParStressSensitivityScenarioData(const std::string& xml);
     void setParStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setParStressLowerBoundCapFloorVolatility(const double value)  { parStressLowerBoundCapFloorVolatility_ = value; }
-    void setParStressUpperBoundCapFloorVolatility(const double value)  { parStressUpperBoundCapFloorVolatility_ = value; }
-    void setParStressLowerBoundSurvivalProb(const double value)  { parStressLowerBoundSurvivalProb_ = value; }
-    void setParStressUpperBoundSurvivalProb(const double value)  { parStressUpperBoundSurvivalProb_ = value; }
-    void setParStressLowerBoundRatesDiscountFactor(const double value)  { parStressLowerBoundRatesDiscountFactor_ = value; }
-    void setParStressUpperBoundRatesDiscountFactor(const double value)  { parStressUpperBoundRatesDiscountFactor_ = value; }
-    void setParStressAccurary(const double value)  { parStressAccurary_ = value; };
 
     // Setters for zeroToParShift conversion
     void setZeroToParShiftSimMarketParams(const std::string& xml);
@@ -871,6 +978,22 @@ public:
     }
     void setZeroToParShiftSensitivityScenarioData(const std::string& xml);
     void setZeroToParShiftSensitivityScenarioDataFromFile(const std::string& fileName);
+
+    /***************************
+     * Setters for FRTB
+     ***************************/
+
+    void setFrtbCrif(const QuantLib::ext::shared_ptr<ore::analytics::Crif>& crif) { frtbCrif_ = crif; }
+    //! Divide the GIRR Delta Risk Weight by square root of two for some currency
+    //! as defined in MAR 21.44
+    void setFrtbApplyMAR21_44(bool apply = true) { frtbApplyMAR21_44_ = apply; }
+    //! DRC NS calculation variant: 1 = covered bonds use label2 seniority (default), 2 = covered bonds as separate
+    //! COVERED tier
+    void setFrtbDrcNsVariant(QuantLib::Size variant = 1) { frtbDrcNsVariant_ = variant; }
+    //! DRC SC grouping approach: true = decomposition (portfolio HBR, default), false = banking book (per-bucket HBR)
+    void setFrtbDrcScDecomposition(bool decomp = true) { frtbDrcScDecomposition_ = decomp; }
+    //! Regulatory framework for FRTB calculations: BCBS (default) or CRR2
+    void setRegulationParameters(const std::string& params = "BCBS") { regulationParameters_ = params; }
 
     // Set list of analytics that shall be run
     void setAnalytics(const std::string& s); // parse to set<string>
@@ -942,6 +1065,7 @@ public:
   
     QuantLib::Size maxRetries() const { return maxRetries_; }
     QuantLib::Size nThreads() const { return setupVariables_.nThreads_; }
+    Size gzipCompressionLevel() const { return setupVariables_.gzipCompressionLevel_; }
     bool entireMarket() const { return setupVariables_.entireMarket_; }
     bool allFixings() const { return setupVariables_.allFixings_; }
     bool eomInflationFixings() const { return setupVariables_.eomInflationFixings_; }
@@ -984,7 +1108,7 @@ public:
     bool includePastCashflows() const { return setupVariables_.includePastCashflows_; }
 
     /****************************
-     * Getters for curves/markets
+ * Getters for curves/markets
      ****************************/
     bool outputTodaysMarketCalibration() const { return outputTodaysMarketCalibration_; };
     std::size_t todaysMarketCalibrationPrecision() const { return todaysMarketCalibrationPrecision_; }
@@ -1013,6 +1137,7 @@ public:
      ****************************/
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const { return scenarioSimMarketParams_; }
     const std::string& scenarioOutputFile() const { return scenarioOutputFile_; }
+    bool useSimulationSpreadedTermStructures() const {return useSimulationSpreadedTermStructures_; }
 
     /****************************
      * Getters for stress testing
@@ -1020,26 +1145,10 @@ public:
     QuantLib::Real stressThreshold() const { return stressThreshold_; }
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& stressSimMarketParams() const { return stressSimMarketParams_; }
     const QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData>& stressScenarioData() const { return stressScenarioData_; }
-    const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
     const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& stressSensitivityScenarioData() const {
         return stressSensitivityScenarioData_;
     }
-    bool stressOptimiseRiskFactors() const { return stressOptimiseRiskFactors_; }
-    double stressLowerBoundCapFloorVolatility() const {
-        return stressLowerBoundCapFloorVolatility_;
-    }
-    double stressUpperBoundCapFloorVolatility() const {
-        return stressUpperBoundCapFloorVolatility_;
-    }
-    double stressLowerBoundSurvivalProb() const { return stressLowerBoundSurvivalProb_; }
-    double stressUpperBoundSurvivalProb() const { return stressUpperBoundSurvivalProb_; }
-    double stressLowerBoundRatesDiscountFactor() const {
-        return stressLowerBoundRatesDiscountFactor_;
-    }
-    double stressUpperBoundRatesDiscountFactor() const {
-        return stressUpperBoundRatesDiscountFactor_;
-    }
-    double stressAccurary() const { return stressAccurary_; };
+    const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
     Size stressPrecision() const { return stressPrecision_; };
     bool stressGenerateCashflows() const { return stressGenerateCashflows_; }
 
@@ -1072,7 +1181,6 @@ public:
     sensitivityStressSensitivityScenarioData() const {
         return sensitivityStressSensitivityScenarioData_;
     }
-    bool sensitivityStressCalcBaseScenario() const { return sensitivityStressCalcBaseScenario_; }
     bool xvaStressWriteCubes() const { return xvaStressWriteCubes_; }
 
     // Getters for XVA Explain
@@ -1147,14 +1255,6 @@ public:
         return parStressSensitivityScenarioData_;
     }
 
-    double parStressLowerBoundCapFloorVolatility() const { return parStressLowerBoundCapFloorVolatility_; }
-    double parStressUpperBoundCapFloorVolatility() const { return parStressUpperBoundCapFloorVolatility_; }
-    double parStressLowerBoundSurvivalProb() const { return parStressLowerBoundSurvivalProb_; }
-    double parStressUpperBoundSurvivalProb() const { return parStressUpperBoundSurvivalProb_; }
-    double parStressLowerBoundRatesDiscountFactor() const { return parStressLowerBoundRatesDiscountFactor_; }
-    double parStressUpperBoundRatesDiscountFactor() const { return parStressUpperBoundRatesDiscountFactor_; }
-    double parStressAccurary() const { return parStressAccurary_; };
-
     /*************************************
      * XVA Sensitivity
      *************************************/
@@ -1195,6 +1295,15 @@ public:
      ************************************/
     const std::string& detailsConfigType() const { return detailsConfigType_; }
     void setDetailsConfigType(const std::string& type) { detailsConfigType_ = type; }
+
+    /***************************
+     * Getters for FRTB
+     ***************************/
+    std::string regulationParameters() const { return regulationParameters_; }
+    bool frtbDrcScDecomposition() const { return frtbDrcScDecomposition_; }
+    QuantLib::Size frtbDrcNsVariant() const { return frtbDrcNsVariant_; }
+    bool frtbApplyMAR21_44() const { return frtbApplyMAR21_44_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::Crif>& frtbCrif() const { return frtbCrif_; }
 
     /*************************************
      * List of analytics that shall be run
@@ -1237,6 +1346,7 @@ protected:
     bool deriveCounterpartyDefaultCurves_ = false;
     std::string additionalMarketDataInput_;
     std::string fxDeltaMethodOverride_ = "";
+    bool useSimulationSpreadedTermStructures_ = false;
 
     /**************
      * NPV analytic
@@ -1286,14 +1396,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
-    bool stressOptimiseRiskFactors_ = false;
-    double stressLowerBoundCapFloorVolatility_;
-    double stressUpperBoundCapFloorVolatility_;
-    double stressLowerBoundSurvivalProb_;
-    double stressUpperBoundSurvivalProb_;
-    double stressLowerBoundRatesDiscountFactor_;
-    double stressUpperBoundRatesDiscountFactor_;
-    double stressAccurary_;
     Size stressPrecision_ = 2;
     bool xvaStressWriteCubes_ = false;
     bool stressGenerateCashflows_ = false;
@@ -1346,13 +1448,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> parStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> parStressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> parStressPricingEngine_;
-    double parStressLowerBoundCapFloorVolatility_;
-    double parStressUpperBoundCapFloorVolatility_;
-    double parStressLowerBoundSurvivalProb_;
-    double parStressUpperBoundSurvivalProb_;
-    double parStressLowerBoundRatesDiscountFactor_;
-    double parStressUpperBoundRatesDiscountFactor_;
-    double parStressAccurary_;
 
     /*****************
      * ZERO TO PAR SHIFT CONVERSION analytic
@@ -1372,7 +1467,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> sensitivityStressSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> sensitivityStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensitivityStressSensitivityScenarioData_;
-    bool sensitivityStressCalcBaseScenario_ = false;
 
     /*****************
      * XVA Sensitivity analytic
@@ -1400,8 +1494,15 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> xvaExplainSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> xvaExplainSensitivityScenarioData_;
     double xvaExplainShiftThreshold_ = 0;
-};
 
+    // Frtb Calculation
+    QuantLib::ext::shared_ptr<ore::analytics::Crif> frtbCrif_;
+    bool frtbApplyMAR21_44_ = true;
+    QuantLib::Size frtbDrcNsVariant_ = 1;
+    bool frtbDrcScDecomposition_ = true;
+    std::string regulationParameters_ = "BCBS";
+
+};
 
 std::vector<std::string> getFileNames(const std::string& fileString, const std::filesystem::path& path);
     

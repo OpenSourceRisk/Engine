@@ -13,7 +13,7 @@
       <DayCounter>A365F</DayCounter>
     </Parameters>
   <CrossAssetModel>
-    <Discretization>BestMarginalDiscretization</Discretization>
+    <Discretization>Euler</Discretization>
     <Measure>BA</Measure>
     <DomesticCcy>USD</DomesticCcy>
     <Currencies>
@@ -170,7 +170,7 @@
           <nPasses>1</nPasses>
         </SimpleMcParameters>
         <!-- AndreasenHuge: calibration set spec -->
-        <CalibrationMoneyness>-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0 ,4.0</CalibrationMoneyness>
+        <CalibrationMoneyness>-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0</CalibrationMoneyness>
         <CalibrationGrid>140,2W</CalibrationGrid>
       </LocalVol>
 

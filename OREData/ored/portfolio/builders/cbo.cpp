@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/builders/cbo.hpp>
 
 #include <qle/pricingengines/cboengine.hpp>
@@ -23,7 +25,9 @@
 
 #include <ql/currencies/europe.hpp>
 #include <ql/experimental/credit/onefactorgaussiancopula.hpp>
+#include <ql/experimental/credit/pool.hpp>
 #include <ql/experimental/credit/randomdefaultmodel.hpp>
+#include <ql/quotes/simplequote.hpp>
 
 namespace ore {
 namespace data {

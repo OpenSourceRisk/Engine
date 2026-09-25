@@ -21,6 +21,7 @@
     \ingroup builders
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/durationadjustedcms.hpp>
 
 #include <qle/cashflows/durationadjustedcmscoupontsrpricer.hpp>

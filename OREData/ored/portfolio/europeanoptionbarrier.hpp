@@ -23,11 +23,13 @@
 
 #pragma once
 
-#include <ored/portfolio/trade.hpp>
+#include <ored/configuration/conventions.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 
 namespace ore {
 namespace data {
+
+class Underlying;
 
 using namespace ore::data;
 

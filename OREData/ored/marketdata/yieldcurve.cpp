@@ -17,8 +17,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/defaultcurve.hpp>
 #include <ored/marketdata/fittedbondcurvehelpermarket.hpp>
+#include <ored/marketdata/inflationcurve.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/portfolio/bond.hpp>
@@ -28,13 +30,17 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/wildcard.hpp>
 
 #include <qle/indexes/ibor/brlcdi.hpp>
 #include <qle/math/logquadraticinterpolation.hpp>
 #include <qle/math/quadraticinterpolation.hpp>
+#include <qle/quotes/compositevectorquote.hpp>
+#include <qle/quotes/derivedquote.hpp>
 #include <qle/termstructures/averageoisratehelper.hpp>
 #include <qle/termstructures/basistwoswaphelper.hpp>
 #include <qle/termstructures/bondyieldshiftedcurvetermstructure.hpp>
@@ -65,6 +71,7 @@
 #include <ql/pricingengines/bond/bondfunctions.hpp>
 #include <ql/pricingengines/bond/discountingbondengine.hpp>
 #include <ql/quotes/derivedquote.hpp>
+#include <ql/quotes/compositequote.hpp>
 #include <ql/termstructures/yield/bondhelpers.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/termstructures/yield/nonlinearfittingmethods.hpp>
@@ -77,6 +84,7 @@
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/utilities/null_deleter.hpp>
+#include <set>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -90,6 +98,12 @@ namespace {
 // Helper function to return the key required to look up the map in the YieldCurve ctor
 string yieldCurveKey(const Currency& curveCcy, const string& curveID, const Date&) {
     ore::data::YieldCurveSpec tempSpec(curveCcy.code(), curveID);
+    return tempSpec.name();
+}
+
+// Helper function to return the key required to look up the required inflation curve handles map
+string inflationCurveKey(const string& inflationIndex, const string& curveID) {
+    ore::data::InflationCurveSpec tempSpec(inflationIndex, curveID);
     return tempSpec.name();
 }
 
@@ -237,6 +251,13 @@ buildYieldCurve(YieldCurve::InterpolationMethod interpolationMethod,
                                 CubicInterpolation::SecondDerivative, 0.0, CubicInterpolation::SecondDerivative, 0.0),
             extrapolation, excludeT0));
         break;
+    case YieldCurve::InterpolationMethod::LogMixedLinearHermite:
+        yieldts.reset(new CurveType<LogMixedLinearCubic>(
+            dates, data, dayCounter,
+            LogMixedLinearCubic(n, MixedInterpolation::ShareRanges, CubicInterpolation::Parabolic, false,
+                                CubicInterpolation::SecondDerivative, 0.0, CubicInterpolation::SecondDerivative, 0.0),
+            extrapolation, excludeT0));
+        break;
     case YieldCurve::InterpolationMethod::LogNaturalCubic:
         yieldts.reset(new CurveType<LogCubic>(dates, data, dayCounter, LogCubic(CubicInterpolation::Kruger, true),
                                               extrapolation, excludeT0));
@@ -336,6 +357,8 @@ YieldCurve::InterpolationMethod parseYieldCurveInterpolationMethod(const string&
         return YieldCurve::InterpolationMethod::KrugerLogMixedLinearCubic;
     else if (s == "LogMixedLinearCubicNaturalSpline")
         return YieldCurve::InterpolationMethod::LogMixedLinearCubicNaturalSpline;
+    else if (s == "LogMixedLinearHermite")
+        return YieldCurve::InterpolationMethod::LogMixedLinearHermite;
     else if (s == "BackwardFlat")
         return YieldCurve::InterpolationMethod::BackwardFlat;
     else if (s == "NelsonSiegel")
@@ -394,6 +417,8 @@ std::ostream& operator<<(std::ostream& out, const YieldCurve::InterpolationMetho
         return out << "KrugerLogMixedLinearCubic";
     else if (m == YieldCurve::InterpolationMethod::LogMixedLinearCubicNaturalSpline)
         return out << "LogMixedLinearCubicNaturalSpline";
+    else if (m == YieldCurve::InterpolationMethod::LogMixedLinearHermite)
+        return out << "LogMixedLinearHermite";
     else if (m == YieldCurve::InterpolationMethod::BackwardFlat)
         return out << "BackwardFlat";
     else if (m == YieldCurve::InterpolationMethod::NelsonSiegel)
@@ -408,13 +433,15 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                        const CurveConfigurations& curveConfigs, const Loader& loader,
                        const map<string, QuantLib::ext::shared_ptr<YieldCurve>>& requiredYieldCurves,
                        const map<string, QuantLib::ext::shared_ptr<DefaultCurve>>& requiredDefaultCurves,
+                       const map<string, QuantLib::ext::shared_ptr<InflationCurve>>& requiredInflationCurves,
                        const FXTriangulation& fxTriangulation,
                        const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
                        const bool preserveQuoteLinkage, const bool buildCalibrationInfo, const Market* market,
                        const bool useAtParCoupons)
     : asofDate_(asof), curveSpec_(curveSpec), loader_(loader), requiredYieldCurves_(requiredYieldCurves),
-      requiredDefaultCurves_(requiredDefaultCurves), fxTriangulation_(fxTriangulation), referenceData_(referenceData),
+      requiredDefaultCurves_(requiredDefaultCurves), requiredInflationCurves_(requiredInflationCurves),
+      fxTriangulation_(fxTriangulation), referenceData_(referenceData),
       iborFallbackConfig_(iborFallbackConfig), preserveQuoteLinkage_(preserveQuoteLinkage),
       buildCalibrationInfo_(buildCalibrationInfo), market_(market), useAtParCoupons_(useAtParCoupons) {
 
@@ -425,6 +452,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
         CleanUp(YieldCurve* c) : c_(c) {}
         ~CleanUp() {
             c_->requiredYieldCurveHandles_.clear();
+            c_->requiredInflationCurveHandles_.clear();
             c_->discountCurve_.clear();
             c_->multiCurve_.reset();
             c_->rateHelperData_.clear();
@@ -444,6 +472,17 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
 
     for (auto const& s : curveSpec) {
         requiredYieldCurveHandles_[s->name()] = QuantLib::RelinkableHandle<YieldTermStructure>();
+    }
+
+    // copy the required inflation curves container to our handle container. Unlike YieldCurve, InflationCurve does
+    // not expose a term structure handle, so we build a ZeroInflationIndex from its zero inflation term structure.
+
+    for (auto const& [k, v] : requiredInflationCurves_) {
+        if (auto zts =
+                QuantLib::ext::dynamic_pointer_cast<ZeroInflationTermStructure>(v->inflationTermStructure())) {
+            auto index = parseZeroInflationIndex(v->spec().index(), Handle<ZeroInflationTermStructure>(zts));
+            requiredInflationCurveHandles_[k] = QuantLib::RelinkableHandle<ZeroInflationIndex>(index);
+        }
     }
 
     // collect the info we need to build the curves
@@ -889,6 +928,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(ZeroYield, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
         case InterpolationMethod::BackwardFlat:
             PWYC(ZeroYield, BackwardFlat, BackwardFlat())
             break;
@@ -960,6 +1005,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(Discount, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
         case InterpolationMethod::BackwardFlat:
             PWYC(Discount, BackwardFlat, BackwardFlat())
             break;
@@ -1029,6 +1080,12 @@ YieldCurve::buildPiecewiseCurve(const std::size_t index, const std::size_t mixed
             PWYC(ForwardRate, LogMixedLinearCubic,
                  LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
                                      CubicInterpolation::Spline, false, CubicInterpolation::SecondDerivative, 0.0,
+                                     CubicInterpolation::SecondDerivative, 0.0))
+            break;
+        case InterpolationMethod::LogMixedLinearHermite:
+            PWYC(ForwardRate, LogMixedLinearCubic,
+                 LogMixedLinearCubic(mixedInterpolationSize, MixedInterpolation::ShareRanges,
+                                     CubicInterpolation::Parabolic, false, CubicInterpolation::SecondDerivative, 0.0,
                                      CubicInterpolation::SecondDerivative, 0.0))
             break;
         case InterpolationMethod::BackwardFlat:
@@ -1660,6 +1717,11 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
         /* Handle instruments with duplicate (main) pillar dates */
 
         for (Size i = 0; i < curveSegments_[index].size(); ++i) {
+            std::stable_sort(instrumentsPerSegment[i].begin(), instrumentsPerSegment[i].end(),
+                             [](const RateHelperData& x, const RateHelperData& y) {
+                                 return x.mainPillarDate < y.mainPillarDate;
+                             });
+
             for (auto it = instrumentsPerSegment[i].begin(); it != instrumentsPerSegment[i].end();) {
                 if (std::next(it, 1) != instrumentsPerSegment[i].end() && (*it).mainPillarDate != Date() &&
                     it->mainPillarDate == std::next(it, 1)->mainPillarDate) {
@@ -1673,6 +1735,19 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepFirst:
                         instrumentsPerSegment[i].erase(std::next(it, 1));
                         break;
+                    case YieldCurveSegment::DuplicatePillarPolicy::KeepDated: {
+                        auto next = std::next(it, 1);
+                        bool keepFirst = it->datedQuote && !next->datedQuote;
+                        const string retainedQuote = keepFirst ? it->mdQuoteLabel : next->mdQuoteLabel;
+                        const string discardedQuote = keepFirst ? next->mdQuoteLabel : it->mdQuoteLabel;
+                        DLOG("KeepDated retained quote '" << retainedQuote << "' and discarded quote '"
+                                                         << discardedQuote << "'");
+                        if (keepFirst)
+                            instrumentsPerSegment[i].erase(next);
+                        else
+                            it = instrumentsPerSegment[i].erase(it);
+                        break;
+                    }
                     case YieldCurveSegment::DuplicatePillarPolicy::KeepAll:
                         ++it;
                         break;
@@ -1900,12 +1975,12 @@ void YieldCurve::buildFittedBondCurve(const std::size_t index) {
     // the pricing engine here is _not_ used during the curve fitting, for this a local engine is
     // set up within FittedBondDiscountCurve
     auto engineData = QuantLib::ext::make_shared<EngineData>();
-    engineData->model("Bond") = "DiscountedCashflows";
-    engineData->engine("Bond") = "DiscountingRiskyBondEngine";
-    engineData->engineParameters("Bond") = {{"TimestepPeriod", "6M"}};
+    engineData->setModel("Bond", "DiscountedCashflows");
+    engineData->setEngine("Bond", "DiscountingRiskyBondEngine");
+    engineData->setEngineParameters("Bond", {{"TimestepPeriod", "6M"}});
 
     std::map<std::string, Handle<YieldTermStructure>> iborCurveMapping;
-    for (auto const& c : curveSegment->iborIndexCurves()) {
+    for (auto const& c : curveSegment->indexCurves()) {
         auto index = parseIborIndex(c.first);
         auto key = yieldCurveKey(index->currency(), c.second, asofDate_);
         auto y = requiredYieldCurveHandles_.find(key);
@@ -1915,8 +1990,18 @@ void YieldCurve::buildFittedBondCurve(const std::size_t index) {
         iborCurveMapping[c.first] = y->second;
     }
 
+    std::map<std::string, Handle<ZeroInflationIndex>> inflationIndexMapping;
+    for (auto const& c : curveSegment->inflationIndexCurves()) {
+        auto key = inflationCurveKey(c.first, c.second);
+        auto y = requiredInflationCurveHandles_.find(key);
+        QL_REQUIRE(y != requiredInflationCurveHandles_.end(), "required inflation curve '"
+                                                                  << key << "' for inflationIndex '" << c.first
+                                                                  << "' not provided for fitted bond curve");
+        inflationIndexMapping[c.first] = y->second;
+    }
+
     auto engineFactory = QuantLib::ext::make_shared<EngineFactory>(
-        engineData, QuantLib::ext::make_shared<FittedBondCurveHelperMarket>(iborCurveMapping),
+        engineData, QuantLib::ext::make_shared<FittedBondCurveHelperMarket>(iborCurveMapping, inflationIndexMapping),
         std::map<MarketContext, string>(), referenceData_, iborFallbackConfig_);
 
     for (Size i = 0; i < quoteIDs.size(); ++i) {
@@ -2126,13 +2211,13 @@ void YieldCurve::buildBondYieldShiftedCurve(const std::size_t index) {
     Real thisDuration = Null<Real>();
 
     auto engineData = QuantLib::ext::make_shared<EngineData>();
-    engineData->model("Bond") = "DiscountedCashflows";
-    engineData->engine("Bond") = "DiscountingRiskyBondEngine";
-    engineData->engineParameters("Bond") = {{"TimestepPeriod", "3M"}};
+    engineData->setModel("Bond", "DiscountedCashflows");
+    engineData->setEngine("Bond", "DiscountingRiskyBondEngine");
+    engineData->setEngineParameters("Bond", {{"TimestepPeriod", "3M"}});
 
     //  needed to link the ibors in case bond is a floater
     std::map<std::string, Handle<YieldTermStructure>> iborCurveMapping;
-    for (auto const& c : segment->iborIndexCurves()) {
+    for (auto const& c : segment->indexCurves()) {
         auto index = parseIborIndex(c.first);
         auto key = yieldCurveKey(index->currency(), c.second, asofDate_);
         auto y = requiredYieldCurveHandles_.find(key);
@@ -2141,8 +2226,19 @@ void YieldCurve::buildBondYieldShiftedCurve(const std::size_t index) {
         iborCurveMapping[c.first] = y->second;
     }
 
+    //  needed to project the cpi legs in case bond is inflation-linked (e.g. TIPS)
+    std::map<std::string, Handle<ZeroInflationIndex>> inflationIndexMapping;
+    for (auto const& c : segment->inflationIndexCurves()) {
+        auto key = inflationCurveKey(c.first, c.second);
+        auto y = requiredInflationCurveHandles_.find(key);
+        QL_REQUIRE(y != requiredInflationCurveHandles_.end(),
+                   "required inflation index curve '" << key << "' for inflationIndex '" << c.first
+                                                      << "' for bond yield shifted curve");
+        inflationIndexMapping[c.first] = y->second;
+    }
+
     auto engineFactory = QuantLib::ext::make_shared<EngineFactory>(
-        engineData, QuantLib::ext::make_shared<FittedBondCurveHelperMarket>(iborCurveMapping),
+        engineData, QuantLib::ext::make_shared<FittedBondCurveHelperMarket>(iborCurveMapping, inflationIndexMapping),
         std::map<MarketContext, string>(), referenceData_, iborFallbackConfig_);
 
     QL_REQUIRE(quoteIDs.size() > 0, "at least one bond for shifting of the reference curve required.");
@@ -2326,9 +2422,9 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                 // Create a Overnight index future helper
                 Date startDate, endDate;
                 std::pair<Date, Date> startEndDate;
-                startEndDate =
-                    getOiFutureStartEndDate(futureQuote->expiryMonth(), futureQuote->expiryYear(), futureQuote->tenor(),
-                                            futureConvention->dateGenerationRule(), futureConvention->calendar());
+                auto [m, y] = getMonthYear(normaliseDeliveryCode(futureQuote->contractMonth()));
+                startEndDate = getOiFutureStartEndDate(
+                    m, y, futureQuote->tenor(), futureConvention->dateGenerationRule(), futureConvention->calendar());
                 startDate = startEndDate.first;
                 endDate = startEndDate.second;
 
@@ -2391,8 +2487,8 @@ void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared
                     "For MM Futures only 'IMM', 'IMMEUR' (2 bd before ThirdWednesday), 'IMMAUD' (alias 'SecondThursday'), 'IMMNZD', or 'IMMCAD' are allowed "
                     "as date generation rules, check the future convention '"
                         << segment->conventionsID() << "'");
-                Date immDate = getMmFutureExpiryDate(futureQuote->expiryMonth(), futureQuote->expiryYear(),
-                                                     futureConvention->dateGenerationRule());
+                auto [m, y] = getMonthYear(normaliseDeliveryCode(futureQuote->expiry()));
+                Date immDate = getMmFutureExpiryDate(m, y, futureConvention->dateGenerationRule());
 
                 if (immDate < asofDate_) {
                     DLOG("Skipping the " << io::ordinal(i + 1) << " money market future instrument because its "
@@ -2634,6 +2730,7 @@ void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_pt
                                  {}, {});
                          }},
                          std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
+                    instruments.back().datedQuote = true;
                 }
             }
         }
@@ -2884,7 +2981,8 @@ void YieldCurve::addTenorBasisSwaps(const std::size_t index,
                 receiveIndexGiven, discountCurveGiven_[index], basisSwapConvention->spreadOnRec(),
                 basisSwapConvention->includeSpread(), basisSwapConvention->payFrequency(),
                 basisSwapConvention->receiveFrequency(), telescopicValueDates,
-                basisSwapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()));
+                basisSwapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()),
+                Date(), basisSwapConvention->isPayAveraged(), basisSwapConvention->isRecAveraged());
 
             instruments.push_back({helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                                    additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),
@@ -3073,19 +3171,20 @@ void YieldCurve::addBMABasisSwaps(const std::size_t index, const QuantLib::ext::
 void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
                                vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
+    DLOG("YieldCurve::addFXForwards(), create FX forward quotes and helpers");
+
+    // Store yield curve name for warning messages below.
+    string curveName = curveSpec_[index]->name();
+
+    const ext::shared_ptr<Conventions>& conventions = InstrumentConventions::instance().conventions();
+    ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
     QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
     QL_REQUIRE(convention->type() == Convention::Type::FX, "Conventions ID does not give FX forward conventions.");
 
-    QuantLib::ext::shared_ptr<FXConvention> fxConvention =
-        QuantLib::ext::dynamic_pointer_cast<FXConvention>(convention);
+    auto fxConvention = ext::dynamic_pointer_cast<FXConvention>(convention);
+    auto fxForwardSegment = ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
 
-    QuantLib::ext::shared_ptr<CrossCcyYieldCurveSegment> fxForwardSegment =
-        QuantLib::ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
-
-    /* Need to retrieve the discount curve in the other currency. These are called the known discount
-       curve and known discount currency respectively. */
+    // Need to retrieve the discount curve, `knownDiscountCurve`, in the other currency, `knownCurrency`.
     Currency knownCurrency;
     if (currency_[index] == fxConvention->sourceCurrency()) {
         knownCurrency = fxConvention->targetCurrency();
@@ -3098,205 +3197,440 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
     string knownDiscountID = fxForwardSegment->foreignDiscountCurveID();
     Handle<YieldTermStructure> knownDiscountCurve;
-
     if (!knownDiscountID.empty()) {
         knownDiscountID = yieldCurveKey(knownCurrency, knownDiscountID, asofDate_);
         auto it = requiredYieldCurveHandles_.find(knownDiscountID);
         if (it != requiredYieldCurveHandles_.end()) {
             knownDiscountCurve = it->second;
         } else {
-            QL_FAIL("The foreign discount curve, " << knownDiscountID
-                                                   << ", required in the building "
-                                                      "of the curve, "
-                                                   << curveSpec_[index]->name() << ", was not found.");
+            QL_FAIL("YieldCurve: the foreign discount curve, " << knownDiscountID << ", required in the building "
+                "of the curve, " << curveName << ", was not found.");
         }
     } else {
-        // fall back on the foreign discount curve if no index given
-        // look up the inccy discount curve - falls back to defualt if no inccy
-        DLOG("YieldCurve::addFXForwards No discount curve provided for building curve "
-             << curveSpec_[index]->name() << ", looking up the inccy curve in the market.")
+        // Fall back on the foreign discount curve if no index given.
+        // Look up the inccy discount curve. This falls back to default if no inccy curve found.
+        DLOG("YieldCurve: while adding FX forwards, no discount curve provided for building curve "
+             << curveName << ". Looking up the inccy curve in the market.")
         knownDiscountCurve = market_->discountCurve(knownCurrency.code(), Market::inCcyConfiguration);
     }
 
-    /* Need to retrieve the market FX spot rate */
-    string spotRateID = fxForwardSegment->spotRateID();
-    QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
+    // Need to retrieve the market FX spot rate
+    const string& spotRateID = fxForwardSegment->spotRateID();
+    ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
 
-    /* Create an FX spot quote from the retrieved FX spot rate */
+    // Create an FX spot quote from the retrieved FX spot rate
     Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
     Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
 
-    DLOG("YieldCurve::addFXForwards(), create FX forward quotes and helpers");
+    // Configured quotes and whether they are optional or not.
+    const auto& fxForwardQuoteIDs = fxForwardSegment->quotes();
 
-    auto fxForwardQuoteIDs = fxForwardSegment->quotes();
+    // Determine the spot date and the start and end date of the short FX swaps i.e. ON, TN and SN.
+    ShortFxSwapDates fxSwapDates = generateShortFxDates(*fxConvention, asofDate_);
+    const Date& spotDate = fxSwapDates.spotDate;
+    const Date& tnStartDate = fxSwapDates.tnDates.startDate;
+    const Date& tnEndDate = fxSwapDates.tnDates.endDate;
+    const Date& snStartDate = fxSwapDates.snDates.startDate;
+    const Date& snEndDate = fxSwapDates.snDates.endDate;
 
-    /* Determine the absolute maturity dates associated to on, tn and sn quotes */
+    // We may not have ON dates so the logic below needs to check first.
+    const auto& onDates = fxSwapDates.onDates;
 
-    Calendar cal = fxConvention->advanceCalendar();
-    Date adjustedAsof = cal.adjust(asofDate_);
+    // What we use for the settlement calendar depends on whether the FX convention is legacy or new.
+    Calendar settlementCalendar;
+    if (const auto& sc = fxConvention->settlementConvention())
+        // New
+        settlementCalendar = sc->settlementCalendar();
+    else
+        // Legacy
+        settlementCalendar = fxConvention->advanceCalendar();
 
-    Date onEarliestDate = cal.advance(adjustedAsof, 0 * Days);
-    Date tnEarliestDate = cal.advance(adjustedAsof, 1 * Days);
-    Date snEarliestDate = cal.advance(adjustedAsof, fxConvention->spotDays() * Days);
+    // In general, tenors >= 1W are relative to spot for FX forwards. We continue to support the case of spot relative 
+    // being false for backward compatibility. Using the reference date vs. the adjusted reference date is open to 
+    // debate but because the legacy code used the adjusted reference date when spot relative is false, we keep that.
+    // If necessary, we can add an additional flag to FXConvention for this.
+    Date referenceDate = fxConvention->spotRelative() ? fxSwapDates.spotDate : settlementCalendar.adjust(asofDate_);
 
-    Date onDate = cal.advance(onEarliestDate, 1 * Days);
-    Date tnDate = cal.advance(tnEarliestDate, 1 * Days);
-    Date snDate = cal.advance(snEarliestDate, 1 * Days);
-
-    /* identify on, tn, sn quotes, if present in the curve config */
-
-    Size onIndex = Null<Size>(), tnIndex = Null<Size>(), snIndex = Null<Size>();
+    // If present in the curve config, store the ON, TN and SN quotes if the loader has them.
+    using FXTenor = FXForwardQuote::FxFwdString;
+    map<FXTenor, pair<Size, ext::shared_ptr<FXForwardQuote>>> shortFxCache;
     for (Size i = 0; i < fxForwardQuoteIDs.size(); i++) {
-        if (auto q =
-                QuantLib::ext::dynamic_pointer_cast<FXForwardQuote>(loader_.get(fxForwardQuoteIDs[i], asofDate_))) {
-            if (matchFxFwdDate(q->term(), onDate) || matchFxFwdStringTerm(q->term(), FXForwardQuote::FxFwdString::ON))
-                onIndex = i;
-            else if (matchFxFwdDate(q->term(), tnDate) ||
-                     matchFxFwdStringTerm(q->term(), FXForwardQuote::FxFwdString::TN))
-                tnIndex = i;
-            else if (matchFxFwdDate(q->term(), snDate) ||
-                     matchFxFwdStringTerm(q->term(), FXForwardQuote::FxFwdString::SN))
-                snIndex = i;
+        if (auto q = ext::dynamic_pointer_cast<FXForwardQuote>(loader_.get(fxForwardQuoteIDs[i], asofDate_))) {
+            if ((onDates && matchFxFwdDate(q->term(), onDates->endDate))
+                || matchFxFwdStringTerm(q->term(), FXTenor::ON))
+                shortFxCache.emplace(FXTenor::ON, std::make_pair(i, q));
+            else if (matchFxFwdDate(q->term(), tnEndDate) || matchFxFwdStringTerm(q->term(), FXTenor::TN))
+                shortFxCache.emplace(FXTenor::TN, std::make_pair(i, q));
+            else if (matchFxFwdDate(q->term(), snEndDate) || matchFxFwdStringTerm(q->term(), FXTenor::SN))
+                shortFxCache.emplace(FXTenor::SN, std::make_pair(i, q));
         }
     }
 
+    // If we have both a TN and a SN quote and their dates are the same, mark one of them to be skipped.
+    set<Size> indicesToSkip;
+    if (fxSwapDates.tnDates == fxSwapDates.snDates) {
+        auto tnIt = shortFxCache.find(FXTenor::TN);
+        auto snIt = shortFxCache.find(FXTenor::SN);
+        if (tnIt != shortFxCache.end() && snIt != shortFxCache.end()) {
+            bool preferTn = fxForwardSegment->preferTnOverSn();
+            WLOG("YieldCurve: TN and SN dates (" << io::iso_date(tnStartDate) << ", " << io::iso_date(tnEndDate)
+                << ") are the same. Will skip " << (preferTn ? "SN" : "TN") << " because 'preferTnOverSn' is "
+                << std::boolalpha << preferTn << " for yield curve " << curveName << ".");
+            indicesToSkip.insert(preferTn ? snIt->second.first : tnIt->second.first);
+        }
+    }
+
+    // If we have both an ON and a SN quote and their dates are the same, mark one of them to be skipped.
+    if (onDates && *onDates == fxSwapDates.snDates) {
+        auto onIt = shortFxCache.find(FXTenor::ON);
+        auto snIt = shortFxCache.find(FXTenor::SN);
+        if (onIt != shortFxCache.end() && snIt != shortFxCache.end()) {
+            bool preferOn = fxForwardSegment->preferOnOverSn();
+            WLOG("YieldCurve: ON and SN dates (" << io::iso_date(snStartDate) << ", " << io::iso_date(snEndDate)
+                << ") are the same. Will skip " << (preferOn ? "SN" : "ON") << " because 'preferOnOverSn' is "
+                << std::boolalpha << preferOn << " for yield curve " << curveName << ".");
+            indicesToSkip.insert(preferOn ? snIt->second.first : onIt->second.first);
+        }
+    }
+
+    // If the market provides an overnight FX forward quote but we have disallowed it via null ON dates, skip it.
+    if (auto onIt = shortFxCache.find(FXTenor::ON); onIt != shortFxCache.end() && !onDates) {
+        indicesToSkip.insert(onIt->second.first);
+        WLOG("YieldCurve: an ON quote is given in the market data but we will skip it as no ON instrument "
+            "should exist on this date for yield curve " << curveName << ".");
+    }
+
+    // Small helper for the check in the loop below.
+    auto matchesIdx = [&shortFxCache](FXTenor tenor, Size i)
+    {
+        if (auto it = shortFxCache.find(tenor); it != shortFxCache.end())
+            return i == it->second.first;
+        return false;
+    };
+
+    // Helper to make an FX swap quote used in the loop below.
+    // Use when fxForwardQuote has a maturity > spot.
+    Real spotValue = fxSpotQuote->quote()->value();
+    Real pointsFactor = fxConvention->pointsFactor();
+    auto makeFxPointsQuote = [spotValue, pointsFactor](
+        const ext::shared_ptr<FXForwardQuote>& fxForwardQuote, bool reverse = false) -> Handle<Quote>
+    {
+        if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            auto subtractSpot = [spotValue, reverse](Real fwdValue) {
+                return reverse ? spotValue - fwdValue : fwdValue - spotValue;
+            };
+            return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), subtractSpot));
+        }
+
+        auto scalePoints = [pointsFactor](Real fwdValue) { return fwdValue / pointsFactor; };
+        return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), scalePoints));
+    };
+
+    // Used to scale an fxForwardQuote that we know is in points.
+    auto scaleFxPointsQuote = [pointsFactor](const ext::shared_ptr<FXForwardQuote>& fxForwardQuote) -> Handle<Quote>
+    {
+        auto scalePoints = [pointsFactor](Real fwdValue) { return fwdValue / pointsFactor; };
+        return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), scalePoints));
+    };
+
+    // Needed in the creation of the helpers below.
+    bool isFxBaseCurrencyCollateralCurrency = knownCurrency == fxSpotSourceCcy;
+    auto pillarToUse = pillarChoice(segment->pillarChoice());
+
     for (Size i = 0; i < fxForwardQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(fxForwardQuoteIDs[i], asofDate_);
 
-        // Check that we have a valid FX forward quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<FXForwardQuote> fxForwardQuote;
-            Handle<Quote> spotFx;
+        // If this `i` was marked to skip above due to TN and SN or ON and SN dates being equal, skip it.
+        if (indicesToSkip.contains(i))
+            continue;
 
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::FX_FWD,
-                       "Market quote not of type FX forward.");
-            fxForwardQuote = QuantLib::ext::dynamic_pointer_cast<FXForwardQuote>(marketQuote);
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(fxForwardQuoteIDs[i], asofDate_);
 
-            QL_REQUIRE(fxSpotQuote->unitCcy() == fxForwardQuote->unitCcy() &&
-                           fxSpotQuote->ccy() == fxForwardQuote->ccy(),
-                       "Currency mismatch between spot \"" << spotRateID << "\" and fwd \""
-                                                           << fxForwardQuoteIDs[i].first << "\"");
+        // If quote was optional and not found, skip to next quote.
+        if (!marketQuote)
+            continue;
 
-            // QL expects the FX Fwd quote to be per spot, not points. If the quote is an outright, handle conversion to
-            // points convention here.
+        // Check that we have a valid FX forward quote.
+        QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::FX_FWD,
+            "Market quote not of type FX forward.");
+        auto fxForwardQuote = ext::dynamic_pointer_cast<FXForwardQuote>(marketQuote);
+        QL_REQUIRE(fxSpotQuote->unitCcy() == fxForwardQuote->unitCcy() && fxSpotQuote->ccy() == fxForwardQuote->ccy(),
+            "Currency mismatch between spot \"" << spotRateID << "\" and fwd \"" << fxForwardQuoteIDs[i].first << "\"");
 
-            Handle<Quote> qlFXForwardQuote;
+        // The FX swap helper that we create below expects forward points. Create the points quote using the helper.
+        // Handle<Quote> fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+
+        // For proper control of the dates, we populate them here and use the FX swap date based helper.
+        Date fxSwapStartDate;
+        Date fxSwapEndDate;
+
+        // The QuantLib FX swap helper expects a "spot" quote that is the outright FX for the near leg of the FX swap.
+        // In addition it expects a forward points quote such that when the points are added to the "spot" quote, it 
+        // gives the outright FX for the far leg of the FX swap.
+        // This makes sense for FX swaps with a maturity greater than the spot date.
+        // For FX swaps where the true spot quote (e.g. CAD/USD with T+1, EUR/USD with T+2) is effectively the far leg, 
+        // e.g. ON FX swaps, TN FX swaps where spot is T + 2, we need to create a "spot" quote to feed to the FX swap 
+        // rate helper i.e. the near leg outright. We do this by using the true spot quote and the short FX swap 
+        // (i.e ON if it exists & possibly TN) points.
+        Handle<Quote> nearLegOutright;
+        Handle<Quote> fxPointsQuote;
+
+        if (matchesIdx(FXTenor::ON, i)) {
+            // Deal with the ON quote. Note `onIndex` not being Null<Size>() implies that `onDates` is populated.
+            const Date& onStartDate = onDates->startDate;
+            const Date& onEndDate = onDates->endDate;
+
+            // Two paths, the ON quote is an outright price quote else it is treated as a points quote.
             if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
-                auto m = [f = fxSpotQuote->quote()->value()](Real x) { return x - f; };
-                qlFXForwardQuote =
-                    Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxForwardQuote->quote(), m));
-            } else {
-                auto m = [p = fxConvention->pointsFactor()](Real x) { return x / p; };
-                qlFXForwardQuote =
-                    Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxForwardQuote->quote(), m));
-            }
 
-            Natural spotDays = fxConvention->spotDays();
-            if (i == onIndex) {
-                // Overnight rate is the spread over todays fx, for settlement on t+1. We need 'todays' rate in order
-                // to use this to determine yield curve value at t+1.
-                // If spotDays is 0 it is spread over Spot.
-                // If spotDays is 1 we can subtract the ON spread from spot to get todays fx.
-                // If spotDays is 2 we also need Tomorrow next rate to get todays fx.
-                // If spotDays is greater than 2 we can't use this.
-                Real tnSpread = Null<Real>();
-                Real totalSpread = 0.0;
-                switch (spotDays) {
-                case 0:
-                    spotFx = fxSpotQuote->quote();
-                    break;
-                case 1: {
-                    // TODO: this isn't registeredWith the ON basis quote
-                    auto m = [f = qlFXForwardQuote->value()](Real x) { return x - f; };
-                    spotFx =
-                        Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxSpotQuote->quote(), m));
-                    break;
-                }
-                case 2: {
-                    // find the TN quote
-                    if (tnIndex == Null<Size>()) {
-                        WLOG("YieldCurve::AddFxForwards cannot use ON rate, when SpotDays are 2 we also require the TN "
-                             "rate");
+                // We know in this branch that the ON quote is an outright FX rate for settlement today.
+                nearLegOutright = fxForwardQuote->quote();
+
+                if (spotDate == onStartDate) {
+                    // This should only happen when spot days is 0. Unlikely case in practice.
+                    // In this case the ON outright and the spot are the FX rate for settlement today => skip ON.
+                    WLOG("YieldCurve: will not use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                        ", equals the ON start date, " << io::iso_date(onStartDate) << " and the ON is outright "
+                        "for yield curve " << curveName << " .");
+                    continue;
+                } else if (spotDate == onEndDate) {
+                    // Points is spot quote - ON outright quote i.e. reverse set to true in `makeFxPointsQuote` call.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote, true);
+                } else if (spotDate == tnEndDate) {
+                    // We need a TN quote to create the FX points i.e. via TN quote outright - this ON quote outright.
+                    auto itTn = shortFxCache.find(FXTenor::TN);
+                    if (itTn == shortFxCache.end()) {
+                        WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote "
+                            "for yield curve " << curveName << ".");
                         continue;
                     }
-                    QuantLib::ext::shared_ptr<MarketDatum> fxq = loader_.get(fxForwardQuoteIDs[tnIndex], asofDate_);
-                    tnSpread = fxq->quote()->value() / fxConvention->pointsFactor();
-                    totalSpread = tnSpread + qlFXForwardQuote->value();
-                    // TODO: this isn't registeredWith the ON or TN basis quote
-                    auto m2 = [totalSpread](Real x) { return x - totalSpread; };
-                    spotFx =
-                        Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m2)>>(fxSpotQuote->quote(), m2));
-                    break;
-                }
-                default: {
-                    WLOG("YieldCurve::AddFxForwards cannot use ON rate, when SpotDays are "
-                         << spotDays << ", only valid for SpotDays of 0, 1 or 2.");
+                    const auto& tnQuote = itTn->second.second;
+
+                    if (tnQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+                        // Points is TN outright quote - ON outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tnQuote->quote(), nearLegOutright, std::minus<>{});
+                        fxPointsQuote = Handle<Quote>(quotePtr);
+                    } else {
+                        // If the TN quote is a points quote.
+                        Handle<Quote> tnPointsQuote = scaleFxPointsQuote(tnQuote);
+
+                        // TOM outright is spot quote - TN points quote.
+                        auto tomQuotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), tnPointsQuote, std::minus<>{});
+                        Handle<Quote> tomQuoteH(tomQuotePtr);
+
+                        // Points is TN outright quote - ON outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tomQuoteH, nearLegOutright, std::minus<>{});
+                        fxPointsQuote = Handle<Quote>(quotePtr);
+                    }
+                } else {
+                    WLOG("YieldCurve: cannot use ON outright quote because cannot generate ON points "
+                        "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
+                        << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
+                        << ", " << io::iso_date(onEndDate) << ") for yield curve " << curveName << ".");
                     continue;
                 }
-                }
-            } else if (i == tnIndex) {
-                // TODO: this isn't registeredWith the TN basis quote
-                auto m = [f = qlFXForwardQuote->value()](Real x) { return x - f; };
-                spotFx = Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxSpotQuote->quote(), m));
+
             } else {
-                spotFx = fxSpotQuote->quote();
-            }
 
-            bool isFxBaseCurrencyCollateralCurrency = knownCurrency == fxSpotSourceCcy;
-            QuantLib::ext::shared_ptr<RateHelper> fxForwardHelper;
+                // We know in this branch that the ON quote is in points.
+                fxPointsQuote = scaleFxPointsQuote(fxForwardQuote);
 
-            if (isFxFwdDateBased(fxForwardQuote->term())) {
-                Date earliestDate;
-                if (i == onIndex) {
-                    earliestDate = onEarliestDate;
-                } else if (i == tnIndex) {
-                    earliestDate = tnEarliestDate;
-                } else if (i == snIndex) {
-                    earliestDate = snEarliestDate;
+                if (spotDate == onStartDate) {
+                    // This should only happen when spot days is 0. Unlikely case in practice.
+                    nearLegOutright = fxSpotQuote->quote();
+                } else if (spotDate == onEndDate) {
+                    // Create a near leg outright FX rate, i.e. FX rate for settlement today, by subtracting the ON 
+                    // points quote from the FX spot quote.
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    nearLegOutright = Handle<Quote>(quotePtr);
+                } else if (spotDate == tnEndDate) {
+                    // We need a TN quote to create a near leg FX rate.
+                    auto itTn = shortFxCache.find(FXTenor::TN);
+                    if (itTn == shortFxCache.end()) {
+                        WLOG("YieldCurve: cannot use ON quote, because the spot date, " << io::iso_date(spotDate) <<
+                            ", equals the TN end date, " << io::iso_date(tnEndDate) << ", but there is no TN quote "
+                            "for yield curve " << curveName << ".");
+                        continue;
+                    }
+                    const auto& tnQuote = itTn->second.second;
+
+                    if (tnQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+                        // If the TN quote is an outright FX rate quote for settlment TOM.
+                        // Near leg outright, i.e. for settlement today, is created by subtracting the ON points quote 
+                        // from the TOM outright quote.
+                        auto quotePtr = makeCompositeQuotePtr(tnQuote->quote(), fxPointsQuote, std::minus<>{});
+                        nearLegOutright = Handle<Quote>(quotePtr);
+                    } else {
+                        // If the TN quote is a points quote.
+                        Handle<Quote> tnPointsQuote = scaleFxPointsQuote(tnQuote);
+
+                        // Create composite quote which is the sum of the ON points and TN points quote.
+                        auto sumQuotePtr = makeCompositeQuotePtr(fxPointsQuote, tnPointsQuote, std::plus<>{});
+                        Handle<Quote> sumQuoteH(sumQuotePtr);
+
+                        // Now create the near leg outright = spot quote - [ON + TN] quote.
+                        auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), sumQuoteH, std::minus<>{});
+                        nearLegOutright = Handle<Quote>(quotePtr);
+                    }
                 } else {
-                    earliestDate =
-                        cal.advance(adjustedAsof, (fxConvention->spotRelative() ? fxConvention->spotDays() : 0) * Days);
+                    WLOG("YieldCurve: cannot use ON quote because cannot generate an FX rate for settlement today "
+                        "from spot date (" << io::iso_date(spotDate) << "), TN dates (" << io::iso_date(tnStartDate)
+                        << ", " << io::iso_date(tnEndDate) << ") and ON dates (" << io::iso_date(onStartDate)
+                        << ", " << io::iso_date(onEndDate) << ") for yield curve " << curveName << ".");
+                    continue;
                 }
-                fxForwardHelper = QuantLib::ext::make_shared<FxSwapRateHelper>(
-                    qlFXForwardQuote, spotFx, earliestDate, fxFwdQuoteDate(fxForwardQuote->term()),
-                    isFxBaseCurrencyCollateralCurrency, knownDiscountCurve, pillarChoice(segment->pillarChoice()));
-            } else {
-                Period fxForwardTenor = fxFwdQuoteTenor(fxForwardQuote->term());
-                Period fxStartTenor = fxFwdQuoteStartTenor(fxForwardQuote->term(), fxConvention);
-                fxForwardHelper = QuantLib::ext::make_shared<FxSwapRateHelper>(
-                    qlFXForwardQuote, spotFx, fxForwardTenor, fxStartTenor.length(), fxConvention->advanceCalendar(),
-                    fxConvention->convention(), fxConvention->endOfMonth(), isFxBaseCurrencyCollateralCurrency,
-                    knownDiscountCurve, Calendar(), pillarChoice(segment->pillarChoice()));
+
             }
 
-            instruments.push_back(
-                {fxForwardHelper, mainPillarDate(segment->pillarChoice(), fxForwardHelper->pillarDate()),
-                 additionalPillarDates(segment->pillarChoice(), fxForwardHelper->earliestDate()), "FX Forward",
-                 marketQuote->name(), marketQuote->quote()->value(),
-                 std::function<std::vector<TradeCashflowReportData>()>{[fxForwardHelper, knownCurrency,
-                                                                        knownDiscountCurve, fxSpotSourceCcy,
-                                                                        fxSpotTargetCcy, spotFx, this]() {
-                     auto forCurve = knownCurrency == fxSpotSourceCcy
-                                         ? *knownDiscountCurve
-                                         : QuantLib::ext::shared_ptr<YieldTermStructure>(
-                                               fxForwardHelper->termStructure(), null_deleter());
-                     auto domCurve = knownCurrency != fxSpotSourceCcy
-                                         ? *knownDiscountCurve
-                                         : QuantLib::ext::shared_ptr<YieldTermStructure>(
-                                               fxForwardHelper->termStructure(), null_deleter());
-                     Leg forCf = {QuantLib::ext::make_shared<SimpleCashFlow>(1.0, fxForwardHelper->latestDate())};
-                     Leg domCf = {QuantLib::ext::make_shared<SimpleCashFlow>(
-                         fxForwardHelper->impliedQuote() + spotFx->value(), fxForwardHelper->latestDate())};
-                     return getCashflowReportData(
-                         {forCf, domCf}, {false, true}, {1.0E6, 1.0E6}, fxSpotTargetCcy.code(),
-                         {fxSpotSourceCcy.code(), fxSpotTargetCcy.code()}, asofDate_, {forCurve, domCurve},
-                         {spotFx->value() * domCurve->discount(fxForwardHelper->earliestDate()) /
-                              forCurve->discount(fxForwardHelper->earliestDate()),
-                          1.0},
-                         {}, {});
-                 }},
-                 std::function<double()>{[fxForwardHelper]() { return fxForwardHelper->quoteError(); }}});
+            // Populate the FX swap helper dates.
+            fxSwapStartDate = onStartDate;
+            fxSwapEndDate = onEndDate;
+
+        } else if (matchesIdx(FXTenor::TN, i)) {
+            // Deal with the TN quote.
+
+            // Two paths, the ON quote is an outright price quote else it is treated as a points quote.
+            if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+
+                // We know in this branch that the TN quote is an outright FX rate for settlement TOM.
+                if (tnEndDate == spotDate) {
+                    nearLegOutright = fxForwardQuote->quote();
+                    // Points is spot quote - TN outright quote i.e. reverse set to true in `makeFxPointsQuote` call.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote, true);
+                } else if (tnEndDate < spotDate) {
+                    WLOG("YieldCurve: cannot add TN outright quote because its end date, " << io::iso_date(tnEndDate) <<
+                        ", is before the spot date, " << io::iso_date(spotDate) <<
+                        " for yield curve " << curveName << ".");
+                    continue;
+                } else {
+                    // If TN end date is after spot, we use the FX spot quote as the near leg outright.
+                    nearLegOutright = fxSpotQuote->quote();
+                    // Points is TN outright quote - spot quote.
+                    fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+                }
+
+            } else {
+
+                // We know in this branch that the TN quote is in points.
+                fxPointsQuote = scaleFxPointsQuote(fxForwardQuote);
+
+                if (tnEndDate == spotDate) {
+                    // If a TN points quote is provided, it is generally from TOM to spot. Deal with this case here.
+                    // Create a near leg outright FX rate, i.e. FX rate for settlement TOM (next available settlement 
+                    // date for the pair after today) by subtracting the TN points quote from the FX spot quote.
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    nearLegOutright = Handle<Quote>(quotePtr);
+                } else if (tnEndDate < spotDate) {
+                    WLOG("YieldCurve: cannot add TN quote because its end date, " << io::iso_date(tnEndDate) <<
+                        ", is before the spot date, " << io::iso_date(spotDate) <<
+                        " for yield curve " << curveName << ".");
+                    continue;
+                } else {
+                    // If TN end date is after spot, we use the FX spot quote as the near leg outright.
+                    nearLegOutright = fxSpotQuote->quote();
+                }
+
+            }
+
+            // Populate the FX swap helper dates.
+            fxSwapStartDate = tnStartDate;
+            fxSwapEndDate = tnEndDate;
+
+        } else if (matchesIdx(FXTenor::SN, i)) {
+
+            nearLegOutright = fxSpotQuote->quote();
+            fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+
+            // Populate the FX swap helper dates using the known SN dates.
+            fxSwapStartDate = snStartDate;
+            fxSwapEndDate = snEndDate;
+
+        } else {
+
+            // "Standard" FX swap or forward i.e. not an ON, TN or SN.
+            nearLegOutright = fxSpotQuote->quote();
+            fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
+
+            // Calculate the FX swap helper dates.
+            // As noted above, referenceDate will in general be spot since FX forwards are generally spot relative.
+            fxSwapStartDate = referenceDate;
+            const auto& fxFwdTerm = fxForwardQuote->term();
+            if (isFxFwdDateBased(fxFwdTerm)) {
+                // If an explicit maturity date is supplied for the FX forward quote.
+                fxSwapEndDate = fxFwdQuoteDate(fxFwdTerm);
+            } else {
+                Period fxFwdTenor = fxFwdQuoteTenor(fxFwdTerm);
+                fxSwapEndDate = settlementCalendar.advance(referenceDate, fxFwdTenor,
+                    fxConvention->convention(), fxConvention->endOfMonth());
+            }
         }
+
+        // If we get to here and the FX swap helper dates are not populated, it's an error.
+        QL_REQUIRE(fxSwapStartDate != Date(), "YieldCurve: unexpected empty FX swap start date while "
+            "adding FX forward quotes.");
+        QL_REQUIRE(fxSwapEndDate != Date(), "YieldCurve: unexpected empty FX swap end date while "
+            "adding FX forward quotes.");
+
+        // The quote handles should be populated also.
+        QL_REQUIRE(!nearLegOutright.empty(), "YieldCurve: unexpected empty FX swap near leg outright FX "
+            "quote while adding FX forward quotes.");
+        QL_REQUIRE(!fxPointsQuote.empty(), "YieldCurve: unexpected empty FX swap points quote "
+            "while adding FX forward quotes.");
+
+        // Populate the FX swap helper.
+        ext::shared_ptr<RateHelper> fxSwapHelper = ext::make_shared<FxSwapRateHelper>(fxPointsQuote, nearLegOutright,
+            fxSwapStartDate, fxSwapEndDate, isFxBaseCurrencyCollateralCurrency, knownDiscountCurve, pillarToUse);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        RateHelperData data{
+            fxSwapHelper,
+            mainPillarDate(segment->pillarChoice(), fxSwapHelper->pillarDate()),
+            additionalPillarDates(segment->pillarChoice(), fxSwapHelper->earliestDate()),
+            "FX Forward",
+            marketQuote->name(),
+            marketQuote->quote()->value()
+        };
+        data.datedQuote = isFxFwdDateBased(fxForwardQuote->term());
+
+        data.cashflowGenerator = [fxSwapHelper, knownCurrency, knownDiscountCurve, fxSpotSourceCcy,
+            fxSpotTargetCcy, nearLegOutright, asofDate = asofDate_]()
+        {
+            ext::shared_ptr<YieldTermStructure> forCurve;
+            ext::shared_ptr<YieldTermStructure> domCurve;
+            if (knownCurrency == fxSpotSourceCcy) {
+                forCurve = *knownDiscountCurve;
+                domCurve = ext::shared_ptr<YieldTermStructure>(fxSwapHelper->termStructure(), null_deleter());
+            } else {
+                forCurve = ext::shared_ptr<YieldTermStructure>(fxSwapHelper->termStructure(), null_deleter());
+                domCurve = *knownDiscountCurve;
+            }
+
+            Date ld = fxSwapHelper->latestDate();
+            Real domAmount = fxSwapHelper->impliedQuote() + nearLegOutright->value();
+            Leg forCf = { ext::make_shared<SimpleCashFlow>(1.0, ld) };
+            Leg domCf = { ext::make_shared<SimpleCashFlow>(domAmount, ld) };
+
+            // Arguments for the function call below.
+            vector<Leg> legs{ forCf, domCf };
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            string baseCcy = fxSpotTargetCcy.code();
+            vector<string> currencies{ fxSpotSourceCcy.code(), baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ forCurve, domCurve };
+            Date ed = fxSwapHelper->earliestDate();
+            Real fxRate = nearLegOutright->value() * domCurve->discount(ed) / forCurve->discount(ed);
+            vector<Real> fxRates{ fxRate, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate,
+                discountCurves, fxRates, {}, {});
+        };
+
+        data.quoteErrorGenerator = [fxSwapHelper]() {
+            return fxSwapHelper->quoteError();
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 
     DLOG("YieldCurve::addFXForwards() done");
@@ -3328,11 +3662,8 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
 
     /* Determine FX spot date */
-    auto [fxSettlDays, fxCal, fxBdc] = getFxIndexConventions(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = fxCal.advance(fxCal.adjust(asofDate_), fxSettlDays * Days, fxBdc);
-
-    QuantLib::ext::shared_ptr<FXConvention> fxConvention = QuantLib::ext::dynamic_pointer_cast<FXConvention>(
-        conventions->getFxConvention(fxSpotSourceCcy.code(), fxSpotTargetCcy.code()));
+    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
+    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
     /* Need to retrieve the discount curve in the other (foreign) currency. */
     string foreignDiscountID = basisSwapSegment->foreignDiscountCurveID();
@@ -3425,7 +3756,7 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
     Period flatTenor = basisSwapConvention->flatTenor();
     Period spreadTenor = basisSwapConvention->spreadTenor();
 
-    auto basisSwapQuoteIDs = basisSwapSegment->quotes();
+    const auto& basisSwapQuoteIDs = basisSwapSegment->quotes();
     for (Size i = 0; i < basisSwapQuoteIDs.size(); i++) {
         QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(basisSwapQuoteIDs[i], asofDate_);
 
@@ -3448,7 +3779,8 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     flatIndex, spreadIndex, flatDiscountCurve, spreadDiscountCurve, true, true, flatDiscountCurveGiven,
                     spreadDiscountCurveGiven, basisSwapConvention->eom(),
                     flatIndex->currency().code() != fxSpotQuote->unitCcy(), flatTenor, spreadTenor, 0.0, 1.0, 1.0,
-                    Calendar(), Calendar(), std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal},
+                    Calendar(), Calendar(), std::vector<Natural>{fxConv->spotDays()},
+                    std::vector<Calendar>{fxConv->advanceCalendar()},
                     basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
                     basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
                     basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
@@ -3456,7 +3788,7 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
                     basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
                     pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift());
+                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
 
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
@@ -3524,14 +3856,14 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
                     domesticCurveGiven, Handle<YieldTermStructure>(), Handle<YieldTermStructure>(),
                     basisSwapConvention->eom(), spreadOnForeignCcy, foreignTenor, domesticTenor,
                     basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
-                    std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal},
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
                     basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
                     basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
                     basisSwapConvention->isAveraged(), basisSwapConvention->flatIncludeSpread(),
                     basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
                     basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
                     pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift());
+                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
 
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
@@ -3586,6 +3918,12 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     Currency floatLegCcy = floatIndex->currency();
     string foreignDiscountID = swapSegment->foreignDiscountCurveID();
     Handle<YieldTermStructure> floatLegDisc;
+
+    auto floatTenor = swapConvention->floatTenor();
+    if (!floatTenor && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
+        WLOG("For curve spec " << curveSpec_[index]->name() << ", the cross currency fix float swaps have an "
+            "overnight index on the float leg but no float tenor is provided in the conventions.");
+    }
 
     QuantLib::ext::shared_ptr<YieldCurve> foreignDiscountCurve;
     if (!foreignDiscountID.empty()) {
@@ -3643,11 +3981,11 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
     }
 
     /* Determine FX spot date */
-    auto [fxSettlDays, fxCal, fxBdc] = getFxIndexConventions(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = fxCal.advance(fxCal.adjust(asofDate_), fxSettlDays * Days, fxBdc);
+    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
+    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
 
     // Create the helpers
-    auto quoteIds = swapSegment->quotes();
+    const auto& quoteIds = swapSegment->quotes();
     for (Size i = 0; i < quoteIds.size(); i++) {
 
         // Throws if quote not found
@@ -3665,10 +4003,11 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     swapConvention->settlementCalendar(), swapConvention->settlementConvention(), swapQuote->maturity(),
                     currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
                     swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
-                    true, pillarChoice(segment->pillarChoice()), QuantLib::Date(), std::vector<Natural>{fxSettlDays},
-                    std::vector<Calendar>{fxCal}, swapConvention->includeSpread(), swapConvention->lookback(),
+                    true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
+                    swapConvention->includeSpread(), swapConvention->lookback(),
                     swapConvention->fixingDays(), swapConvention->rateCutoff(), swapConvention->isAveraged(),
-                    swapConvention->observationShift());
+                    swapConvention->observationShift(), fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Fix-Float Swap",
@@ -3698,9 +4037,10 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
                     currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
                     swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
                     resetsOnFloatLeg, true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
-                    std::vector<Natural>{fxSettlDays}, std::vector<Calendar>{fxCal}, swapConvention->includeSpread(),
-                    swapConvention->lookback(), swapConvention->fixingDays(), swapConvention->rateCutoff(),
-                    swapConvention->isAveraged(), swapConvention->observationShift());
+                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
+                    swapConvention->includeSpread(), swapConvention->lookback(), swapConvention->fixingDays(),
+                    swapConvention->rateCutoff(), swapConvention->isAveraged(), swapConvention->observationShift(),
+                    fxConv->settlementConvention(), swapConvention->floatTenor());
                 instruments.push_back(
                     {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
                      additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),

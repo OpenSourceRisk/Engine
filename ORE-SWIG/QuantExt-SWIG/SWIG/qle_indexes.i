@@ -33,7 +33,7 @@
 %{
 #include <qle/math/compiledformula.hpp>
 #include <qle/indexes/formulabasedindex.hpp>
-
+#include <qle/indexes/intradaypowerindex.hpp>
 namespace QuantExt {
     CompiledFormula max(CompiledFormula x, const CompiledFormula& y);
     CompiledFormula min(CompiledFormula x, const CompiledFormula& y);
@@ -44,7 +44,6 @@ namespace QuantExt {
     CompiledFormula exp(CompiledFormula x);
     CompiledFormula log(CompiledFormula x);
 }
-
 using QuantExt::BEHICP;
 using QuantExt::BondIndex;
 using QuantExt::BondFuturesIndex;
@@ -105,7 +104,7 @@ class BondIndex : public Index {
 class BondFuturesIndex : public Index {
     public:
         BondFuturesIndex(const std::string& futureContract, const QuantLib::Date& futureExpiryDate = Date(),
-                         const QuantLib::ext::shared_ptr<QuantLib::Bond>& ctd = nullptr,
+                         const ext::shared_ptr<QuantLib::Bond>& ctd = nullptr,
                          const QuantLib::Real conversionFactor = QuantLib::Null<QuantLib::Real>(),
                          const bool dirty = false);
         std::string name() const;
@@ -113,7 +112,7 @@ class BondFuturesIndex : public Index {
         const QuantLib::Date& futureExpiryDate() const;
 
         const std::string& futureContract() const;
-        const QuantLib::ext::shared_ptr<QuantLib::Bond>& ctd();
+        const ext::shared_ptr<QuantLib::Bond>& ctd();
         const bool dirty() const;
 };
 
@@ -268,6 +267,22 @@ public:
         const QuantLib::Date& optionExpiryDate = QuantLib::Date(),
         const QuantLib::ext::optional<QuantLib::Handle<PriceTermStructure>>& ts = QuantLib::ext::nullopt) const;
 };
+
+%shared_ptr(QuantExt::IntradayPowerIndex)
+namespace QuantExt {
+class IntradayPowerIndex : public Index {
+  public:
+    IntradayPowerIndex(const std::string& underlyingName,
+                       const QuantLib::Date& deliveryDate,
+                       const QuantLib::Calendar& fixingCalendar);
+    std::string name() const override;
+    QuantLib::Calendar fixingCalendar() const override;
+    QuantLib::Real fixing(const QuantLib::Date& fixingDate,
+                          bool forecastTodaysFixing = false) const override;
+    const QuantLib::Date& deliveryDate() const;
+    QuantLib::Real totalLoadMWh() const;
+};
+} // namespace QuantExt
 
 // QuantLib BMA Index (not yet wrapped in QL v1.14)
 %shared_ptr(BMAIndex)
@@ -554,6 +569,36 @@ public:
     
     const std::vector<ext::shared_ptr<InterestRateIndex>>& indices() const;
     const CompiledFormula& formula() const;
+};
+} // namespace QuantExt
+
+// QuantExt::InterpolatedIborIndex – interpolation between two ibor tenors.
+// Required dependency of InterpolatedIborCoupon (qle_coupons.i).
+%{
+#include <qle/indexes/interpolatediborindex.hpp>
+using QuantExt::InterpolatedIborIndex;
+%}
+
+%shared_ptr(QuantExt::InterpolatedIborIndex)
+namespace QuantExt {
+class InterpolatedIborIndex : public InterestRateIndex {
+  public:
+    InterpolatedIborIndex(
+        const ext::shared_ptr<QuantLib::IborIndex>& shortIndex,
+        const ext::shared_ptr<QuantLib::IborIndex>& longIndex,
+        Size calendarDays,
+        const Rounding& rounding = Rounding(),
+        const Handle<QuantLib::YieldTermStructure>& overwriteEstimationCurve =
+            Handle<QuantLib::YieldTermStructure>(),
+        bool parCouponMode = false);
+
+    const ext::shared_ptr<QuantLib::IborIndex> shortIndex() const;
+    const ext::shared_ptr<QuantLib::IborIndex> longIndex() const;
+    Size calendarDays() const;
+    const Rounding rounding() const;
+    bool parCouponMode() const;
+    Real shortWeight(const Date& fixingDate) const;
+    Real longWeight(const Date& fixingDate) const;
 };
 } // namespace QuantExt
 

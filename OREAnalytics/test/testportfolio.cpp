@@ -15,6 +15,7 @@
  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
+#include <ored/utilities/dateparsers.hpp>
 #include <boost/test/unit_test.hpp>
 #include <ored/portfolio/basketdata.hpp>
 #include <ored/portfolio/bond.hpp>

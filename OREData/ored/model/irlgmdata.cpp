@@ -18,13 +18,13 @@
 
 #include <ored/model/irlgmdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/indexparser.hpp>
 
 namespace ore {
 namespace data {
 
 void IrLgmData::fromXML(XMLNode* node) {
+    LgmData::fromXML(node);
     qualifier_ = XMLUtils::getAttribute(node, "key");
     if(qualifier_.empty()) {
 	std::string ccy = XMLUtils::getAttribute(node, "ccy");
@@ -54,7 +54,6 @@ void IrLgmData::fromXML(XMLNode* node) {
                                             << optionStrikes()[i]);
         }
     }
-    LgmData::fromXML(node);
 }
 
 XMLNode* IrLgmData::toXML(XMLDocument& doc) const {

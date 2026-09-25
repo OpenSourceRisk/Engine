@@ -15,12 +15,16 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/convertiblebond.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <qle/models/defaultableequityjumpdiffusionmodel.hpp>
 #include <qle/pricingengines/fddefaultableequityjumpdiffusionconvertiblebondengine.hpp>
 
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/indexes/compoequityindex.hpp>
@@ -248,6 +252,13 @@ QuantLib::ext::shared_ptr<QuantLib::PricingEngine> ConvertibleBondFDDefaultableE
     auto calParam = globalParameters_.find("Calibrate");
     if (calParam != globalParameters_.end()) {
         calibrate = parseBool(calParam->second);
+    }
+
+    auto rt = globalParameters_.find("RunType");
+    std::string runType = rt != globalParameters_.end() ? rt->second : "<<no run type set>>";
+    if (staticMesher && (runType != "SensitivityDelta" && runType != "SensitivityDeltaGamma")) {
+        staticMesher = false;
+        LOG("overwrite staticMesher with false, because run type is not Sensitivity*");
     }
 
     // set up model and pricing engine

@@ -72,6 +72,7 @@ public:
     enum class DuplicatePillarPolicy {
         KeepLast,
         KeepFirst,
+        KeepDated,
         KeepAll,
         ThrowError
     };
@@ -325,7 +326,9 @@ public:
     CrossCcyYieldCurveSegment(const string& typeID, const string& conventionsID, const vector<string>& quotes,
                               const string& spotRateID, const string& foreignDiscountCurveID,
                               const string& domesticProjectionCurveID = string(),
-                              const string& foreignProjectionCurveID = string());
+                              const string& foreignProjectionCurveID = string(),
+                              QuantLib::ext::optional<bool> preferTnOverSn = QuantLib::ext::nullopt,
+                              QuantLib::ext::optional<bool> preferOnOverSn = QuantLib::ext::nullopt);
     //! Default destructor
     virtual ~CrossCcyYieldCurveSegment() {}
     //@}
@@ -342,6 +345,8 @@ public:
     const string& foreignDiscountCurveID() const { return foreignDiscountCurveID_; }
     const string& domesticProjectionCurveID() const { return domesticProjectionCurveID_; }
     const string& foreignProjectionCurveID() const { return foreignProjectionCurveID_; }
+    bool preferTnOverSn() const { return preferTnOverSn_.value_or(false); }
+    bool preferOnOverSn() const { return preferOnOverSn_.value_or(false); }
     //@}
 
     //! \name Visitability
@@ -354,6 +359,8 @@ private:
     string foreignDiscountCurveID_;
     string domesticProjectionCurveID_;
     string foreignProjectionCurveID_;
+    QuantLib::ext::optional<bool> preferTnOverSn_;
+    QuantLib::ext::optional<bool> preferOnOverSn_;
 };
 
 //! Zero Spreaded yield curve segment
@@ -544,7 +551,8 @@ public:
     FittedBondYieldCurveSegment() {}
     //! Detailed constructor
     FittedBondYieldCurveSegment(const string& typeID, const vector<string>& quotes,
-                                const map<string, string>& iborIndexCurves, const bool extrapolateFlat);
+                                const map<string, string>& indexCurves, const bool extrapolateFlat,
+                                const map<string, string>& inflationIndexCurves = {});
 
     //! \name Serialisation
     //@{
@@ -554,7 +562,8 @@ public:
 
     //! \name Inspectors
     //@{
-    const map<string, string>& iborIndexCurves() const { return iborIndexCurves_; }
+    const map<string, string>& indexCurves() const { return indexCurves_; }
+    const map<string, string>& inflationIndexCurves() const { return inflationIndexCurves_; }
     const bool extrapolateFlat() const { return extrapolateFlat_; }
     //@}
 
@@ -564,7 +573,8 @@ public:
     //@}
 
 private:
-    map<string, string> iborIndexCurves_;
+    map<string, string> indexCurves_;
+    map<string, string> inflationIndexCurves_;
     bool extrapolateFlat_;
 };
 
@@ -624,7 +634,8 @@ public:
     BondYieldShiftedYieldCurveSegment() {}
     //! Detailed constructor
     BondYieldShiftedYieldCurveSegment(const string& typeID, const string& referenceCurveID, const vector<string>& quotes,
-                                      const map<string, string>& iborIndexCurves, const bool extrapolateFlat);
+                                      const map<string, string>& indexCurves, const bool extrapolateFlat,
+                                      const map<string, string>& inflationIndexCurves = {});
 
     //! Default destructor
     virtual ~BondYieldShiftedYieldCurveSegment() {}
@@ -639,7 +650,8 @@ public:
     //! \name Inspectors
     //@{
     const string& referenceCurveID() const { return referenceCurveID_; }
-    const map<string, string>& iborIndexCurves() const { return iborIndexCurves_; }
+    const map<string, string>& indexCurves() const { return indexCurves_; }
+    const map<string, string>& inflationIndexCurves() const { return inflationIndexCurves_; }
     const bool extrapolateFlat() const { return extrapolateFlat_; }
     //@}
 
@@ -650,7 +662,8 @@ public:
 
 private:
     string referenceCurveID_;
-    map<string, string> iborIndexCurves_;
+    map<string, string> indexCurves_;
+    map<string, string> inflationIndexCurves_;
     bool extrapolateFlat_;
     QuantLib::ext::optional<Real> spread_;
     QuantLib::ext::optional<Real> bondYield_;

@@ -174,7 +174,9 @@ protected:
     bool fullDynamicFx_, fullDynamicIr_, enforceBaseCcy_;
     Size modelSize_, timeStepsPerYear_;
     Model::Params params_;
-    bool interactive_, zeroVolatility_, continueOnCalibrationError_, allowModelFallbacks_;
+    bool interactive_, zeroVolatility_, continueOnCalibrationError_;
+    bool allowModelFallbacks_, allowChangingFallbacks_;
+    string runType_;
     std::vector<Real> calibrationMoneyness_;
     std::string referenceCalibrationGrid_;
     Real bootstrapTolerance_;
@@ -191,6 +193,8 @@ protected:
     Real indicatorSmoothingForValues_, indicatorSmoothingForDerivatives_, sqrtSmoothingForDerivatives_;
     bool generateAdditionalResultsPathLevel_;
     bool enableCgOptimization_;
+    bool usePythonIntegrationPricing_;
+
     // Heston related
     std::vector<Period> hestonCalibrationExpiries_;
     std::vector<Period> hestonCalibrationVarianceTerms_;

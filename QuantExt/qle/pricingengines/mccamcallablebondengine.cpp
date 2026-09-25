@@ -159,16 +159,6 @@ RandomVariable McCamCallableBondBaseEngine::cashflowPathValue(
         }
         states[i] = tmp;
     }
-    /*
-    std::cout << "McCamCallableBondBaseEngine::cashflowPathValue(): calculating amount for cf legNo " << cf.legNo
-              << " cfNo " << cf.cfNo << " payTime " << cf.payTime << " payCcyIndex " << cf.payCcyIndex << " payer "
-              << cf.payer << " amount " << cf.amountCalculator(n, states)[0] << " " << cf.amountCalculator(n, states)[1]
-              << "numerarie "
-              << lgmVectorised_[0].numeraire(
-                     cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
-                     discountCurve)[0]
-              << " df " << discountCurve->discount(cf.payTime) << std::endl;
-    */
     auto numeraire = lgmVectorised_[0].numeraire(
         cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurve);
     auto amount = cf.amountCalculator(n, states) / numeraire;
@@ -357,16 +347,22 @@ void McCamCallableBondBaseEngine::generatePathValues(const std::vector<Real>& si
 
     TimeGrid timeGrid(times.begin(), times.end());
 
-    QuantLib::ext::shared_ptr<StochasticProcess> process = model_->stateProcess();
+    QuantLib::ext::shared_ptr<StochasticProcess> process;
     if (model_->dimension() == 1) {
-        // use lgm process if possible for better performance
-        auto tmp = QuantLib::ext::make_shared<IrLgm1fStateProcess>(model_->irlgm1f(0));
-        tmp->resetCache(timeGrid.size() - 1);
-        process = tmp;
-    } else if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-        // enable cache
-        tmp->resetCache(timeGrid.size() - 1);
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->lgm(0)->stateProcess())) {
+            tmp->resetCache(timeGrid.size() - 1);
+            process = tmp;
+        }
     }
+    if (process == nullptr) {
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(model_->stateProcess())) {
+            tmp->resetCache(timeGrid.size() - 1);
+            process = tmp;
+        }
+    }
+
+    QL_REQUIRE(process != nullptr,
+               "McMultiLegBaseEngine::generatePathValues(): could not get process. Internal error.");
 
     auto pathGenerator = makeMultiPathGenerator(calibrationPathGenerator_, process, timeGrid, calibrationSeed_,
                                                 ordering_, directionIntegers_);

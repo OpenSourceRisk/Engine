@@ -19,6 +19,8 @@
 #include <ored/portfolio/basketdata.hpp>
 
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <set>

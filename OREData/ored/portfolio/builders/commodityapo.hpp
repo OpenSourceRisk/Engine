@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/commodityapomodelbuilder.hpp>
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
@@ -30,8 +31,6 @@
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/pricingengines/commodityapoengine.hpp>
-
-#include <boost/make_shared.hpp>
 
 namespace ore {
 namespace data {

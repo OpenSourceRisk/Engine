@@ -18,6 +18,7 @@
 
 //#include <ored/portfolio/builders/swap/hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -35,7 +36,9 @@
 #include <ored/portfolio/commodityforward.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityforward.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/calendarparser.hpp>
 #include <stdexcept>
 #include <ql/errors.hpp>

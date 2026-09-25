@@ -223,8 +223,15 @@ void TenorFilteredScenarioReader::buildAllowedKeys() {
             [&](const std::string& n) { return simParams_->yoyInflationTenors(n); });
 
     // CommodityCurve
-    allow1D(KT::CommodityCurve, simParams_->commodityNames(),
-            [&](const std::string& n) { return simParams_->commodityCurveTenors(n); });
+    allow1D(KT::CommodityCurve, simParams_->commodityNames(), [&](const std::string& n) {
+        auto commodityPillars = simParams_->commodityCurveTenors(n);
+        if (auto periods = std::get_if<std::vector<Period>>(&commodityPillars)) {
+            return *periods;
+        } else {
+            QL_FAIL("TenorFilteredScenarioReader: commodity curve "
+                    << n << " has continuation values, that is not supported for tenor filtering");
+        }
+    });
 
     // --- No-tenor types (always include) ---
 

@@ -16,13 +16,16 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
@@ -64,7 +67,7 @@ BaseCorrelationCurve::QuoteData BaseCorrelationCurve::loadQuotes(const Date& aso
                                                                  const Loader& loader) const {
     BaseCorrelationCurve::QuoteData res;
     const auto& termStrs = config.terms();
-    QL_REQUIRE(!termStrs.empty(), "BaseCorrelationCurve: need at least one term.");
+    QL_REQUIRE(!termStrs.empty(), "BaseCorrelationCurve: need at least one term in curve config.");
 
     bool termWc = find(termStrs.begin(), termStrs.end(), "*") != termStrs.end();
     if (termWc) {
@@ -88,7 +91,9 @@ BaseCorrelationCurve::QuoteData BaseCorrelationCurve::loadQuotes(const Date& aso
             res.dps.insert(parseReal(dpStr));
         }
         DLOG("Parsed " << res.dps.size() << " unique configured detachment points.");
-        QL_REQUIRE(res.dps.size() > 1, "BaseCorrelationCurve: need at least 2 unique detachment points.");
+        QL_REQUIRE(res.dps.size() > 1,
+                   "BaseCorrelationCurve: need at least 2 unique detachment points in curve config, have "
+                       << dpStrs.size() << ": " << boost::join(dpStrs, ","));
     }
 
     // Read in quotes relevant for the base correlation surface. The points that will be used are stored in data
@@ -175,7 +180,7 @@ BaseCorrelationCurve::BaseCorrelationCurve(
             } else if (quoteType == MarketDatum::QuoteType::PRICE) {
                 buildFromUpfronts(asof, config, qData);
             } else {
-                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or TRANCHE_UPFRONT");
+                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or PRICE");
             }
             break;
         } catch (std::exception& e) {
@@ -297,6 +302,18 @@ BaseCorrelationCurve::adjustForLosses(const vector<Real>& detachPoints) const {
         Real newTranche = tranche - std::max(std::min(recovered - above, tranche), 0.0) -
                           std::max(std::min(lost - below, tranche), 0.0);
         Real newDetach = (newBelow + newTranche) / totalRemainingWeight;
+        if (newDetach > 1.0) {
+            // Log a warning if being greater than 1 is not just numerical noise.
+            if (!close(newDetach, 1.0)) {
+                std::ostringstream detail;
+                detail << std::fixed << std::setprecision(9) << "Adjusted detachment point " << newDetach
+                   << " exceeded 1.0 and was clamped to 1.0. This can happen when the constituent "
+                   << "weights in the CreditIndexReferenceDatum do not sum to 1.";
+                StructuredCurveWarningMessage(spec_.curveConfigID(), "Clamped adjusted detachment point",
+                    detail.str()).log();
+            }
+            newDetach = 1.0;
+        }
 
         TLOG("Quoted detachment point " << detachPoints[i] << " adjusted to " << newDetach << ".");
 
@@ -328,7 +345,8 @@ void BaseCorrelationCurve::buildFromCorrelations(const BaseCorrelationCurveConfi
 
     DLOG("After processing the quotes, we have " << terms.size() << " unique term(s), " << dps.size()
                                                  << " unique detachment points and " << data.size() << " quotes.");
-    QL_REQUIRE(dps.size() > 1, "BaseCorrelationCurve: need at least 2 unique detachment points.");
+    QL_REQUIRE(dps.size() > 1,
+               "BaseCorrelationCurve: need at least 2 unique detachment points in the quotes, have " << dps.size());
     QL_REQUIRE(dps.size() * terms.size() == data.size(),
                "BaseCorrelationCurve: number of quotes ("
                    << data.size() << ") should equal number of detachment points (" << dps.size()
@@ -613,8 +631,7 @@ void BaseCorrelationCurve::buildFromUpfronts(const Date& asof, const BaseCorrela
                 auto targetFunction = [&cdo, &mktUpfront, &baseCorrelQuote, &previousTrancheCleanNPV,
                                        &trancheWidth](const double correlation) {
                     baseCorrelQuote->setValue(correlation);
-                    double implyUpfront = implyUpfront = (cdo->cleanNPV() - previousTrancheCleanNPV) / trancheWidth;
-                    return mktUpfront - implyUpfront;
+                    return mktUpfront - (cdo->cleanNPV() - previousTrancheCleanNPV) / trancheWidth;
                 };
 
                 Brent solver;
