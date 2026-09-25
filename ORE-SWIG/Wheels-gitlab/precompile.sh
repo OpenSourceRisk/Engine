@@ -100,11 +100,7 @@ for PYVER in "$@"; do
     #   -fPIC:   Position-independent code (required for shared libraries).
     #   -w:      Suppress warnings (SWIG-generated code triggers many).
     #
-    # -DBOOST_ALL_DYN_LINK must match the macro CMake defines when building
-    # libOREData/libOREAnalytics (see cmake/commonSettings.cmake), otherwise
-    # Boost.Log headers pick a different ABI tag than libboost_log.so exports,
-    # causing undefined symbols like boost::log::v2_mt_posix::attribute_name at import time.
-    $CXX -pthread -fPIC -DNDEBUG -DBOOST_ALL_DYN_LINK \
+    $CXX -pthread -fPIC -DNDEBUG \
         -I"$PY_INCLUDE" \
         -c "$WRAP_SRC" \
         -o "$OBJ_FILE" \
