@@ -203,14 +203,17 @@ void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
         } catch (...) {
             inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
         }
-        // market price of risk vector w.r.t. decorrelated brownians
-        lambda_ = inv * model_->marketPriceOfRisk();
+        /* market price of risk vector w.r.t. decorrelated brownians plus one zero entry for the state
+           representing log(dQ/dP) */
+        lambda_ = Array(size(), 0.0);
+        auto tmp = inv * model_->marketPriceOfRisk();
+        std::copy(tmp.begin(), tmp.end(), lambda_.begin());
     }
 }
 
 Array CrossAssetStateProcess::initialValues() const {
 
-    Array res(model_->dimension(), 0.0);
+    Array res(size(), 0.0);
 
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
         auto v = model_->irModel(i)->initialValues();
@@ -259,7 +262,7 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
     Size n_eq = model_->components(CrossAssetModel::AssetType::EQ);
     Size n_com = model_->components(CrossAssetModel::AssetType::COM);
     if (cacheNotReady_m_) {
-        res = Array(model_->dimension(), 0.0);
+        res = Array(size(), 0.0);
         Real H0 = model_->irlgm1f(0)->H(t);
         Real alpha0 = model_->irlgm1f(0)->alpha(t);
         /* z0 has drift 0 in the LGM measure but non-zero drift in the bank account measure, so start loop at i = 0 */
@@ -507,7 +510,7 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             // zero drift
         }
     }
-    /* no drift for infdk, crlgm1f, crstate components */
+    /* no drift for infdk, crlgm1f, crstate components; log(dQ/dP) is handled in evolve() */
     return res;
 }
 
@@ -533,7 +536,7 @@ Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrownians(Time t, const Arra
 }
 
 Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const Array& x) const {
-    Matrix res(model_->dimension(), model_->brownians(), 0.0);
+    Matrix res(size(), model_->brownians(), 0.0);
     Size n = model_->components(CrossAssetModel::AssetType::IR);
     Size m = model_->components(CrossAssetModel::AssetType::FX);
     Size d = model_->components(CrossAssetModel::AssetType::INF);
@@ -607,6 +610,8 @@ Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const 
         setValue2(res, alpha0 * H0, model_, CrossAssetModel::AssetType::IR, 0, CrossAssetModel::AssetType::IR, 0, 1, 0);
     }
 
+    // last row contains 0.0 for log(dQ/dP) -> this is handled in evolve()
+
     return res;
 }
 
@@ -673,7 +678,7 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
         // modern code path
 
-        res = Array(model_->dimension());
+        res = Array(size());
 
         // eolve ir processes and store current short rates which are needed to evolve the fx components below
 
