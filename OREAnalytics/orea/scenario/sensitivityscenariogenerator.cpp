@@ -351,7 +351,7 @@ bool SensitivityScenarioGenerator::isScenarioRelevant(bool up, const Sensitivity
 
 void SensitivityScenarioGenerator::storeShiftData(const RiskFactorKey& key, const Real rate, const Real newRate) {
     if (shiftSizes_.find(key) == shiftSizes_.end()) {
-        shiftSizes_[key] = std::abs(newRate - rate);
+        shiftSizes_[key] = newRate - rate;
         baseValues_[key] = rate;
     }
 }
