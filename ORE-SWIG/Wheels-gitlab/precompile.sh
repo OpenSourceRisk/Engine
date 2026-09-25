@@ -9,7 +9,7 @@
 # mechanism fails with "No such file or directory" when multiple clients race).
 # Each compilation at -O0 takes ~4 minutes, which is acceptable.
 #
-# We use -O0 because this is SWIG glue code — thin wrappers that forward
+# We use -O0 because this is SWIG glue code thin wrappers that forward
 # calls to pre-compiled ORE libraries. Optimization provides no measurable
 # runtime benefit for function-call forwarding code but dramatically increases
 # compile time (from ~4 min at -O0 to ~12+ min at -O1 for a ~300k line file).
@@ -87,7 +87,7 @@ for PYVER in "$@"; do
     # We intentionally do NOT use Python's sysconfig CFLAGS here. Those flags
     # (e.g. -O3, -g, -fstack-protector-strong, -specs=...) are tuned for
     # building Python extension modules that contain real application logic.
-    # This file is pure SWIG glue code — every function just marshals
+    # This file is pure SWIG glue code every function just marshals
     # arguments and calls into pre-compiled ORE libraries. The flags we need:
     #
     #   -O0:     No optimization. SWIG glue is call-forwarding code; the
