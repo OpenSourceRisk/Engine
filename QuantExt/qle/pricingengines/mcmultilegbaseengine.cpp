@@ -114,6 +114,11 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
                       cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
                       discountCurves_[0]);
 
+   if (model_->hasNonZeroMarketPriceOfRisk()) {
+        // adjustment for numeraire under P-measure
+        amount *= exp(pathValues[simTimesPayIdx].back());
+    }
+
     if (cf.payCcyIndex > 0) {
         amount *= exp(pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::FX, cf.payCcyIndex - 1)]);
     }

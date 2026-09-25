@@ -132,6 +132,13 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
         auto numeraire_contract = lgmVectorised_[0].numeraire(
             t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], contractCurve_);
 
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            // adjustment for numeraires under P-measure
+            Real adj = exp(-pathValues[simTimesPayIdx].back());
+            numeraire_bonddiscount *= adj;
+            numeraire_numeraire_contract *= adj;
+        }
+
         // compounding with income curve from t to fwd_maturity T
         double compoundingTime = time(incomeCurveDate_);
         auto incomeCompounding = lgmVectorised_[0].discountBond(
