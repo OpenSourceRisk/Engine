@@ -32,6 +32,8 @@ RUN set -e; \
       "${PYBIN}/pip" install --quiet setuptools wheel; \
       ORE_PREBUILT_DIR=/ore/ORE-SWIG/.prebuilt \
         "${PYBIN}/python" setup.py bdist_wheel -d /tmp/wheels; \
+      echo "--- ldd _ORE for $PYVER (checking boost_log resolves) ---"; \
+      ldd build/lib.*/_ORE*.so | grep -i boost_log || echo "WARNING: no boost_log dependency found for $PYVER"; \
       rm -rf build/lib.* build/temp.* *.egg-info; \
     done; \
     echo "=== Repairing wheels with auditwheel ==="; \

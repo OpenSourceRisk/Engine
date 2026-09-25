@@ -3,12 +3,16 @@ FROM ${WHEEL_IMG}
 
 ARG SCCACHE_VERSION=v0.14.0
 
+# Note: ldconfig refreshes the ld cache so ldconfig/lddtree-based tools (e.g. auditwheel) can find libboost_*.so
 RUN \
 curl -O -L https://github.com/boostorg/boost/releases/download/boost-1.83.0/boost-1.83.0.tar.gz && \
 tar xfz boost-1.83.0.tar.gz && \
 cd boost-1.83.0 && \
 ./bootstrap.sh --with-libraries=date_time,filesystem,iostreams,log,program_options,regex,serialization,stacktrace,system,thread,timer && \
-./b2 install
+./b2 install && \
+cd .. && rm -rf boost-1.83.0 boost-1.83.0.tar.gz && \
+ldconfig && \
+ldconfig -p | grep boost_log
 
 # Install sccache from GitHub releases (matches Dockerfile-ORE-Dependencies)
 RUN set -eux \
