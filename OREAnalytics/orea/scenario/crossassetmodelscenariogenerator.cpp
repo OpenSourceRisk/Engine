@@ -524,13 +524,17 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
             copyPathToArray(sample.value, gridIndexInPath_[i + 1], model_->pIdx(CrossAssetModel::AssetType::IR, j),
                             ir_state[j]);
 
-        // Set numeraire from domestic ir process
-        scenarios[i]->setNumeraire(model_->numeraire(0, t, ir_state[0], Handle<YieldTermStructure>()));
-
-        // Set logdqdp, if part of the state process
+        // Set logdqdp, if part of the state process, and set numeraire adjustment if applicable
+        Real numAdj = 1.0;
         if (model_->hasNonZeroMarketPriceOfRisk()) {
-            scenarios[i]->setLogdqdp(sample.value[model_->dimension() - 1][gridIndexInPath_[i + 1]]);
+            Real logdqdp =
+                sample.value[model_->dimension()][gridIndexInPath_[i + 1]];
+            scenarios[i]->setLogdqdp(logdqdp);
+            numAdj = std::exp(-logdqdp);
         }
+
+        // Set numeraire from domestic ir process, adjusted by logdqdp if that is non-zero
+        scenarios[i]->setNumeraire(model_->numeraire(0, t, ir_state[0], Handle<YieldTermStructure>()) * numAdj);
 
         // Discount curves
         for (Size j = 0; j < n_ccy_; j++) {
