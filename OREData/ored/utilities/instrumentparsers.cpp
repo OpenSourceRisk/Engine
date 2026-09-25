@@ -222,8 +222,8 @@ DoubleBarrier::Type parseDoubleBarrierType(const std::string& s) {
 }
 
 
-CdsOption::StrikeType parseCdsOptionStrikeType(const string& s) {
-    using ST = CdsOption::StrikeType;
+QuantExt::CdsOption::StrikeType parseCdsOptionStrikeType(const string& s) {
+    using ST = QuantExt::CdsOption::StrikeType;
     if (s == "Spread") {
         return ST::Spread;
     } else if (s == "Price") {

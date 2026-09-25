@@ -59,7 +59,7 @@ void DependencyGraph::buildDependencyGraph(const std::string& configuration,
     std::set<MarketObject> t = getMarketObjectTypes(); // from todaysmarket parameter
 
     for (auto const& o : t) {
-        auto mapping = params_->mapping(o, configuration);
+        const auto& mapping = params_->mapping(o, configuration);
         for (auto const& m : mapping) {
             Vertex v = boost::add_vertex(g);
             QuantLib::ext::shared_ptr<CurveSpec> spec;
@@ -69,6 +69,8 @@ void DependencyGraph::buildDependencyGraph(const std::string& configuration,
                 spec = parseCurveSpec(m.second);
             g[v] = {index[v], o, m.first, m.second, spec, false};
             TLOG("add vertex # " << index[v] << ": " << g[v]);
+
+            curveLookup_[spec->name()].insert({o, m.first, configuration});
         }
     }
 

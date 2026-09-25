@@ -121,6 +121,7 @@
 #include <orea/engine/npvrecord.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parametricvar.hpp>
+#include <orea/engine/parmarket.hpp>
 #include <orea/engine/parsensitivityanalysis.hpp>
 #include <orea/engine/parsensitivitycubestream.hpp>
 #include <orea/engine/parsensitivityinstrumentbuilder.hpp>

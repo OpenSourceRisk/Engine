@@ -110,6 +110,9 @@ public:
     const std::map<std::string, Graph>& dependencies() const { return dependencies_; }
     const std::map<std::string, ReducedGraph>& reducedDependencies() const { return reducedDependencies_; }
 
+    // Store a lookup to facilitate retrieving curves via their curve spec name.
+    const std::map<std::string, std::set<MarketObjectKey>>& curveLookup() const { return curveLookup_; }
+
 private:
     friend std::ostream& operator<<(std::ostream& o, const Node& n);
 
@@ -124,6 +127,15 @@ private:
     const QuantLib::ext::shared_ptr<const CurveConfigurations> curveConfigs_;
     const QuantLib::ext::shared_ptr<IborFallbackConfig> iborFallbackConfig_;
     QuantLib::ext::shared_ptr<ReferenceDataManager> referenceData_;
+
+    // Map from curve spec name to a set of MarketObjectKey objects.
+    // For example, we may have something like:
+    //   "Yield/USD/USD-SOFR" -> {
+    //       {MarketObject::DiscountCurve, "USD", "inccy"},
+    //       {MarketObject::IndexCurve, "USD-SOFR", "default"},
+    //       ...
+    //   }
+    std::map<std::string, std::set<MarketObjectKey>> curveLookup_;
 };
 
 std::ostream& operator<<(std::ostream& o, const DependencyGraph::Node& n);
