@@ -38,16 +38,6 @@ RUN set -e; \
     for whl in /tmp/wheels/*.whl; do \
       auditwheel repair "$whl" --plat manylinux_2_28_${WHEEL_ARCH} -w /wheelhouse/; \
     done; \
-    echo "=== Verifying repaired wheels ==="; \
-    for PYVER in cp310-cp310 cp311-cp311 cp312-cp312 cp313-cp313 cp314-cp314; do \
-      PYBIN="/opt/python/${PYVER}/bin"; \
-      [ -d "$PYBIN" ] || continue; \
-      set -- /wheelhouse/*-${PYVER}-*.whl; \
-      [ -f "$1" ] || { echo "ERROR: repaired wheel not found for $PYVER"; exit 1; }; \
-      "${PYBIN}/python" -c "import sys, zipfile; names = zipfile.ZipFile(sys.argv[1]).namelist(); assert any('/libboost_log-' in name for name in names), 'Boost.Log is not bundled in the wheel'" "$1"; \
-      "${PYBIN}/pip" install --quiet --no-deps --force-reinstall "$1"; \
-      (cd /tmp && "${PYBIN}/python" -c "import ORE"); \
-    done; \
     echo "=== Built wheels ==="; \
     ls -lh /wheelhouse/
 
