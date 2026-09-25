@@ -649,6 +649,9 @@ public:
         sensiPricingEngine_ = engineData;
     }
     void setSensiOutputPrecision(Size p) { sensiOutputPrecision_ = p; }
+    void setSensiParCurveConfigurations(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& crvConfigs) {
+        sensiParCurveConfigurations_ = crvConfigs;
+    }
 
     // Setters for scenario
     void setScenarioSimMarketParams(const std::string& xml);
@@ -1126,16 +1129,24 @@ public:
     bool sensiRecalibrateModels() const { return sensiRecalibrateModels_; }
     bool sensiLaxFxConversion() const { return sensiLaxFxConversion_; }
     bool sensiDecomposition() const { return sensiDecomposition_; }
-    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& sensiSimMarketParams() const { return sensiSimMarketParams_; }
-    const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& sensiScenarioData() const { return sensiScenarioData_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& sensiSimMarketParams() const {
+        return sensiSimMarketParams_;
+    }
+    const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& sensiScenarioData() const {
+        return sensiScenarioData_;
+    }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& sensiPricingEngine() const { return sensiPricingEngine_; }
-    // const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& sensiTodaysMarketParams() { return sensiTodaysMarketParams_; }
+    const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& sensiParCurveConfigurations() const {
+        return sensiParCurveConfigurations_;
+    }
     QuantLib::Size sensiOutputPrecision() const { return sensiOutputPrecision_; }
 
     /****************************
      * Getters for scenario build
      ****************************/
-    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const { return scenarioSimMarketParams_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const {
+        return scenarioSimMarketParams_;
+    }
     const std::string& scenarioOutputFile() const { return scenarioOutputFile_; }
     bool useSimulationSpreadedTermStructures() const {return useSimulationSpreadedTermStructures_; }
 
@@ -1379,7 +1390,7 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> sensiSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensiScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> sensiPricingEngine_;
-    // QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters> sensiTodaysMarketParams_;
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> sensiParCurveConfigurations_;
     QuantLib::Size sensiOutputPrecision_ = 2;
 
     /**********************

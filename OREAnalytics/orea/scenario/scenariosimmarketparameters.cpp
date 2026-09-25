@@ -188,6 +188,18 @@ const vector<Period>& ScenarioSimMarketParameters::yieldCurveTenors(const string
     return lookup(yieldCurveTenors_, key);
 }
 
+ext::optional<std::reference_wrapper<const vector<Period>>> ScenarioSimMarketParameters::findYieldCurveTenors(
+    const string& key) const {
+
+    if (auto it = yieldCurveTenors_.find(key); it != yieldCurveTenors_.end())
+        return std::cref(it->second);
+
+    if (auto it = yieldCurveTenors_.find(""); it != yieldCurveTenors_.end())
+        return std::cref(it->second);
+
+    return {};
+}
+
 const vector<Period>& ScenarioSimMarketParameters::capFloorVolExpiries(const string& key) const {
     return lookup(capFloorVolExpiries_, key);
 }
