@@ -145,6 +145,8 @@ The final excerpt below is simply another example of the type of configuration t
 </DiscountCurve>
 ```
 
+The `PointwiseLinkedSensiTemplate` example is the same as `PointwiseLinked` except that it tests the use of the sensitivity template key for par rates. This is currently only a functional test where for template `IR_Analytical`, the shift sizes are increased by a factor of 10. We can then see the change filtering through to the results in `sensitivity_scenario.csv`.
+
 ### Example: `PointwiseUnlinked`
 
 The `PointwiseUnlinked` example is identical to the `PointwiseLinked` example except that the `IndexCurve` for `USD-SOFR` is configured as a separate curve in the `IndexCurves` section of the sensitivity XML configuration and is not given as a `LinkedCurve` in the `USD` `DiscountCurve` node. This means that the USD-SOFR index curve is treated as a separate curve from the USD discount curve in the sensitivity analysis and in particular the `Quote` objects in ORE that feed into the bootstrap procedure for the two curves are separate. In the sensitivity output under `ExpectedOutput/Sensi/PointwiseUnlinked`, there are therefore entries for both `DiscountCurve/USD/...` and `IndexCurve/USD-SOFR/...`.
