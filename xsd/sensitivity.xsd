@@ -301,8 +301,8 @@
 
   <xs:complexType name="parShiftDefinition">
     <xs:sequence>
-      <xs:element name="ShiftType" type="shiftTypeEntry" minOccurs="0"/>
-      <xs:element name="ShiftSize" type="shiftSizeEntry" minOccurs="0"/>
+      <xs:element name="ShiftType" type="shiftTypeEntry" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="ShiftSize" type="shiftSizeEntry" minOccurs="0" maxOccurs="unbounded"/>
       <xs:choice>
         <xs:element  name="QuoteRegex" type="xs:string"/>
         <xs:element name="Quotes" type="parShiftQuotes"/>
