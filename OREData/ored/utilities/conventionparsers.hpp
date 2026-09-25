@@ -31,6 +31,8 @@ QuantLib::RateAveraging::Type parseOvernightIndexFutureNettingType(const std::st
 std::ostream& operator<<(std::ostream& os, QuantLib::RateAveraging::Type t);
 FutureConvention::DateGenerationRule parseFutureDateGenerationRule(const std::string& s);
 std::ostream& operator<<(std::ostream& os, FutureConvention::DateGenerationRule t);
+FutureConvention::MmFutureDate parseMmFutureDate(const std::string& s);
+std::ostream& operator<<(std::ostream& os, FutureConvention::MmFutureDate t);
 InflationSwapConvention::PublicationRoll parseInflationSwapPublicationRoll(const string& s);
 std::ostream& operator<<(std::ostream& os, InflationSwapConvention::PublicationRoll pr);
 CommodityFutureConvention::AveragingData::CalculationPeriod parseAveragingDataPeriod(const std::string& s);

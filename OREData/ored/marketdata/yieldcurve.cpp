@@ -105,6 +105,13 @@ string inflationCurveKey(const string& inflationIndex, const string& curveID) {
     return tempSpec.name();
 }
 
+bool usesMmFuturePillarDate(const YieldCurveSegment::PillarChoice c) {
+    return c == YieldCurveSegment::PillarChoice::MaturityDate ||
+           c == YieldCurveSegment::PillarChoice::LastRelevantDate ||
+           c == YieldCurveSegment::PillarChoice::StartDateAndMaturityDate ||
+           c == YieldCurveSegment::PillarChoice::StartDateAndLastRelevantDate;
+}
+
 // Helper function to determine main pillar date in RateHelperData
 QuantLib::Date mainPillarDate(YieldCurveSegment::PillarChoice c, const QuantLib::Date& rateHelperPillarDate) {
     if (c == YieldCurveSegment::PillarChoice::NoPillar)
@@ -4048,9 +4055,31 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
         return nullptr;
     }
 
-    Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
-    return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, convention->index(),
-        0.0, futuresType, pillarChoice(pc));
+    // Determine helper end date.
+    auto futureIndex = convention->index();
+    Date helperEndDate = getMmFutureEndDate(futureIndex, expiryDate, expiryMonth, expiryYear,
+        convention->mmFutureRateHelperEndDate(), dgr);
+
+    // Determine custom pillar date, if configured.
+    Date customPillarDate;
+    bool allowCustomPillarAfterLatestRelevantDate = false;
+    bool useCustomPillar = usesMmFuturePillarDate(pc);
+    auto effPillarChoice = pillarChoice(pc);
+    if (useCustomPillar) {
+        auto mmfpdType = convention->mmFuturePillarDate();
+        customPillarDate = getMmFutureEndDate(futureIndex, expiryDate, expiryMonth, expiryYear, mmfpdType, dgr);
+        effPillarChoice = Pillar::Choice::CustomDate;
+        allowCustomPillarAfterLatestRelevantDate = customPillarDate > helperEndDate;
+    }
+
+    if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
+        Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, 0.0, futuresType,
+            effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+    } else {
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
+            0.0, Futures::Custom, effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+    }
 }
 
 ext::shared_ptr<BRLCdiRateHelper> createBrlCdiHelper(const ext::shared_ptr<SwapQuote>& quote,

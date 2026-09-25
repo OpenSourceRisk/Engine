@@ -155,6 +155,28 @@ std::ostream& operator<<(std::ostream& os, FutureConvention::DateGenerationRule 
     }
 }
 
+FutureConvention::MmFutureDate parseMmFutureDate(const std::string& s) {
+    if (s == "IndexMaturity")
+        return FutureConvention::MmFutureDate::IndexMaturity;
+    else if (s == "NextFutureDate")
+        return FutureConvention::MmFutureDate::NextFutureDate;
+    else {
+        QL_FAIL("FutureConvention / MM future date '" << s
+            << "' not known, expect 'IndexMaturity' or 'NextFutureDate'");
+    }
+}
+
+std::ostream& operator<<(std::ostream& os, FutureConvention::MmFutureDate t) {
+    if (t == FutureConvention::MmFutureDate::IndexMaturity)
+        return os << "IndexMaturity";
+    else if (t == FutureConvention::MmFutureDate::NextFutureDate)
+        return os << "NextFutureDate";
+    else {
+        QL_FAIL("Internal error: unknown FutureConvention::MmFutureDate - check implementation of operator<< "
+            "for this enum");
+    }
+}
+
 InflationSwapConvention::PublicationRoll parseInflationSwapPublicationRoll(const string& s) {
     using IPR = InflationSwapConvention::PublicationRoll;
     if (s == "None") {

@@ -339,6 +339,7 @@ class FutureConvention : public Convention {
 public:
     //! SecondThursday is kept as a backward-compatible alias for IMMAUD.
     enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD, IMMEUR };
+    enum class MmFutureDate { IndexMaturity, NextFutureDate };
     //! \name Constructors
     //@{
     //! Default constructor
@@ -349,7 +350,9 @@ public:
     FutureConvention(const string& id, const string& index,
                      const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
                      const DateGenerationRule dateGeneration, const string& calendar,
-                     const string& strOvernightIndexTenor_ = "");
+                     const string& strOvernightIndexTenor_ = "",
+                     const MmFutureDate mmFutureRateHelperEndDate = MmFutureDate::IndexMaturity,
+                     const MmFutureDate mmFuturePillarDate = MmFutureDate::IndexMaturity);
     //@}
     //! \name Inspectors
     //@{
@@ -360,6 +363,8 @@ public:
         return overnightIndexTenor_;
     }
     DateGenerationRule dateGenerationRule() const { return dateGenerationRule_; }
+    MmFutureDate mmFutureRateHelperEndDate() const { return mmFutureRateHelperEndDate_; }
+    MmFutureDate mmFuturePillarDate() const { return mmFuturePillarDate_; }
     QuantLib::Calendar calendar() const { return calendar_; }
     bool isOvernightIndexFuture() const { return isOisIndex_; }
     std::string indexName() const { return strIndex_; }
@@ -381,6 +386,8 @@ private:
     QuantLib::Calendar calendar_;
     std::optional<QuantLib::Period> overnightIndexTenor_ = std::nullopt;
     bool isOisIndex_;
+    MmFutureDate mmFutureRateHelperEndDate_ = MmFutureDate::IndexMaturity;
+    MmFutureDate mmFuturePillarDate_ = MmFutureDate::IndexMaturity;
 };
 
 //! Container for storing Forward rate Agreement conventions
