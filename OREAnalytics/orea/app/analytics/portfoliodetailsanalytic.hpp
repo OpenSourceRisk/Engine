@@ -39,7 +39,8 @@ class PortfolioDetailsAnalyticImpl : public Analytic::Impl {
 public:
     static constexpr const char* LABEL = "PORTFOLIO_DETAILS";
 
-    PortfolioDetailsAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) : Analytic::Impl(inputs, QuantLib::ext::make_shared<PortfolioDetailsVariables>()) {
+    PortfolioDetailsAnalyticImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs)
+        : Analytic::Impl(inputs, QuantLib::ext::make_shared<PortfolioDetailsVariables>()) {
         setLabel(LABEL);
     }
 
@@ -48,6 +49,9 @@ public:
 
 protected:
     QuantLib::ext::shared_ptr<PortfolioAnalyser> portfolioAnalyser_;
+
+private:
+    void addUnderlyingIndicesReport() const;
 };
 
 class PortfolioDetailsAnalytic : public Analytic {
