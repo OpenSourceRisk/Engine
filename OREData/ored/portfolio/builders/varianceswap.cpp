@@ -206,7 +206,8 @@ QuantLib::ext::shared_ptr<ore::data::Trade> VarSwapScriptedEngineBuilder::build(
         varianceSwap->startDate(), varianceSwap->endDate(), varianceSwap->currency(),
         varianceSwap->notional(), varianceSwap->calendar(), varianceSwap->underlying(),
         varianceSwap->longShort(), varianceSwap->strike(), varianceSwap->momentType(),
-        varianceSwap->cap(), varianceSwap->floor()
+        varianceSwap->cap(), varianceSwap->floor(), varianceSwap->nakedOption(),
+        varianceSwap->premium()
     );
 
     varianceSwapScriptTrade->build(engineFactory);

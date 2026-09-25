@@ -62,6 +62,38 @@ static const string variance_swap_script =
     "Swap =  LongShort * payoff;\n";
 
 
+static const string variance_option_script =
+    "NUMBER i, realisedVariance, adjStrike, payoff;\n"
+    "NUMBER adjCap, adjFloor;\n"
+    "NUMBER price_i, price_i_1;\n"
+    "REQUIRE Cap != 0 OR Floor != 0;\n"
+    "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
+    "    price_i = Underlying(ObservationSchedule[i]);\n"
+    "    price_i_1 = Underlying(ObservationSchedule[i-1]);\n"
+    "    realisedVariance = realisedVariance + pow(ln(price_i/price_i_1), 2);\n"
+    "END;\n"
+    "realisedVariance = (252 / (SIZE(ObservationSchedule) - 1)) * realisedVariance;\n"
+    "adjCap = Strike * Cap;\n"
+    "adjFloor = Strike * Floor;\n"
+    "IF VariancePayoff == 1 THEN\n"
+    "    adjStrike = pow(Strike, 2);\n"
+    "    adjCap = pow(adjCap, 2);\n"
+    "    adjFloor = pow(adjFloor, 2);\n"
+    "ELSE\n"
+    "    realisedVariance = sqrt(realisedVariance);\n"
+    "    adjStrike = Strike;\n"
+    "END;\n"
+    "IF Cap != 0 THEN\n"
+    "    payoff = payoff - max(0, realisedVariance - adjCap);\n"
+    "END;\n"
+    "IF Floor != 0 THEN\n"
+    "    payoff = payoff + max(0, adjFloor - realisedVariance);\n"
+    "END;\n"
+    "payoff = Notional * payoff;\n"
+    "payoff = PAY(payoff, SettlementDate, SettlementDate, PayCcy);\n"
+    "Swap =  LongShort * payoff;\n";
+
+
 void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     clear();
     initIndices();
@@ -70,6 +102,7 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     Date start = parseDate(startDate_);
     Date end = parseDate(endDate_);
     Calendar calendar = parseCalendar(calendar_);
+    string scriptToUse = variance_swap_script;
     auto positionType = parsePositionType(longShort_);
 
     if (calendar.empty())
@@ -91,17 +124,20 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     numbers_.emplace_back("Number", "VariancePayoff", parseMomentType(momentType_) == MomentType::Variance ? "1" : "-1");
     numbers_.emplace_back("Number", "Cap", to_string(cap_));
     numbers_.emplace_back("Number", "Floor", to_string(floor_));
-    
+    numbers_.emplace_back("Number", "NakedOption", nakedOption_ ? "1" : "0");
+
     currencies_.emplace_back("Currency", "PayCcy", currency_);
 
-    // FIXME: handle 'addPastDividends'
+    if (nakedOption_ && (!close_enough(cap_, 0.0) || !close_enough(floor_, 0.0))) 
+        scriptToUse = variance_option_script;
+
     script_ = {{
         "",
-        ScriptedTradeScriptData(variance_swap_script, "Swap", {},
+        ScriptedTradeScriptData(scriptToUse, "Swap", {},
             {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCcy"}}, {})
     }};
 
-    ScriptedTrade::build(engineFactory);
+    ScriptedTrade::build(engineFactory, premium_, positionType == QuantLib::Position::Long ? -1.0 : 1.0);
 }
 
 void VarianceSwapScripted::initIndices() {
