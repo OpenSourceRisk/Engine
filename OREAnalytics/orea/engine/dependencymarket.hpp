@@ -142,8 +142,8 @@ public:
     bool hasRiskFactorType(const ore::analytics::RiskFactorKey::KeyType& riskFactorType) const;
     std::set<std::string> riskFactorNames(const ore::analytics::RiskFactorKey::KeyType& riskFactorType) const;
     std::set<ore::analytics::RiskFactorKey::KeyType> riskFactorTypes() const;
-    std::set<std::string> swapindices() const { return swapindices_; }
-    std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>> riskFactors() const {
+    const std::set<std::string>& swapindices() const { return swapindices_; }
+    const std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>>& riskFactors() const {
         return riskFactors_;
     }
 
