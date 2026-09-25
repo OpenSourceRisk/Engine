@@ -137,7 +137,10 @@ XMLNode* MarketPriceOfRisk::toXML(XMLDocument& doc) const {
         XMLNode* tmp = doc.allocNode("Lambda", to_string(it->second));
         XMLUtils::appendNode(node, tmp);
         RiskFactor f = it->first;
-        XMLUtils::addAttribute(doc, node, "factor", to_string(f.type) + ":" + f.name);
+        XMLUtils::addAttribute(doc, tmp, "factor", to_string(f.type) + ":" + f.name);
+        if (f.index != 0)
+            XMLUtils::addAttribute(doc, tmp, "index", std::to_string(f.index));
+        XMLUtils::appendNode(node, tmp);
     }
     return node;
 }
