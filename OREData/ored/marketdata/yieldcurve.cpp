@@ -76,7 +76,6 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/termstructures/yield/nonlinearfittingmethods.hpp>
 #include <ql/termstructures/yield/oisratehelper.hpp>
-#include <ql/termstructures/yield/overnightindexfutureratehelper.hpp>
 #include <ql/termstructures/yield/piecewiseyieldcurve.hpp>
 #include <ql/termstructures/yield/piecewisezerospreadedtermstructure.hpp>
 #include <ql/termstructures/yield/ratehelpers.hpp>
@@ -96,33 +95,14 @@ namespace data {
 namespace {
 
 // Helper function to return the key required to look up the map in the YieldCurve ctor
-string yieldCurveKey(const Currency& curveCcy, const string& curveID, const Date&) {
-    ore::data::YieldCurveSpec tempSpec(curveCcy.code(), curveID);
-    return tempSpec.name();
+string yieldCurveKey(const Currency& curveCcy, const string& curveID) {
+    return YieldCurveSpec(curveCcy.code(), curveID).name();
 }
 
 // Helper function to return the key required to look up the required inflation curve handles map
 string inflationCurveKey(const string& inflationIndex, const string& curveID) {
     ore::data::InflationCurveSpec tempSpec(inflationIndex, curveID);
     return tempSpec.name();
-}
-
-// Helper function to map an ORE pillar choice to QuantLib::Pillar::Choice
-QuantLib::Pillar::Choice pillarChoice(const YieldCurveSegment::PillarChoice c) {
-    if (c == YieldCurveSegment::PillarChoice::MaturityDate ||
-        c == YieldCurveSegment::PillarChoice::StartDateAndMaturityDate) {
-        return QuantLib::Pillar::Choice::MaturityDate;
-    } else if (c == YieldCurveSegment::PillarChoice::LastRelevantDate ||
-               c == YieldCurveSegment::PillarChoice::StartDateAndLastRelevantDate) {
-        return QuantLib::Pillar::Choice::LastRelevantDate;
-    } else if (c == YieldCurveSegment::PillarChoice::StartDate) {
-        return QuantLib::Pillar::Choice::StartDate;
-    } else if (c == YieldCurveSegment::PillarChoice::NoPillar) {
-        // will not be used, return arbitrary value
-        return QuantLib::Pillar::Choice::LastRelevantDate;
-    } else {
-        QL_FAIL("mapToQUantLibPillarChoice(" << static_cast<int>(c) << ") not handled.");
-    }
 }
 
 bool usesMmFuturePillarDate(const YieldCurveSegment::PillarChoice c) {
@@ -509,7 +489,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             /* If discount curve is not the curve being built, look for it in the map that is passed in. */
             string discountCurveID = curveConfig_.back()->discountCurveID();
             if (discountCurveID != curveConfig_.back()->curveID() && !discountCurveID.empty()) {
-                discountCurveID = yieldCurveKey(currency_.back(), discountCurveID, asofDate_);
+                discountCurveID = yieldCurveKey(currency_.back(), discountCurveID);
                 auto it = requiredYieldCurveHandles_.find(discountCurveID);
                 if (it != requiredYieldCurveHandles_.end()) {
                     discountCurve_.push_back(it->second);
@@ -551,6 +531,8 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     h_.resize(curveSpec_.size());
     calibrationInfo_.resize(curveSpec_.size());
     rateHelperData_.resize(curveSpec_.size());
+    if (preserveQuoteLinkage_)
+        nodeInfo_.resize(curveSpec_.size());
 
     // build all curves which do not require a bootstrap, collect indices of curves to be bootstrapped
 
@@ -714,7 +696,6 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                     else
                         calibrationInfo_[index]->rateHelperQuoteErrors.push_back({});
                 }
-
             }
 
         } catch (const std::exception& e) {
@@ -1405,7 +1386,7 @@ void YieldCurve::buildZeroSpreadedCurve(const std::size_t index) {
     string referenceCurveID = segment->referenceCurveID();
     QuantLib::Handle<YieldTermStructure> referenceCurve;
     if (referenceCurveID != curveConfig_[index]->curveID() && !referenceCurveID.empty()) {
-        referenceCurveID = yieldCurveKey(currency_[index], referenceCurveID, asofDate_);
+        referenceCurveID = yieldCurveKey(currency_[index], referenceCurveID);
         auto it = requiredYieldCurveHandles_.find(referenceCurveID);
         if (it != requiredYieldCurveHandles_.end()) {
             referenceCurve = it->second;
@@ -1437,9 +1418,9 @@ void YieldCurve::buildWeightedAverageCurve(const std::size_t index) {
     auto segment = QuantLib::ext::dynamic_pointer_cast<WeightedAverageYieldCurveSegment>(curveSegments_[index][0]);
     QL_REQUIRE(segment != nullptr, "expected WeightedAverageYieldCurveSegment, this is unexpected");
     auto it1 =
-        requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID1(), asofDate_));
+        requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID1()));
     auto it2 =
-        requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID2(), asofDate_));
+        requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID2()));
     QL_REQUIRE(it1 != requiredYieldCurveHandles_.end(),
                "Could not find reference curve1: " << segment->referenceCurveID1());
     QL_REQUIRE(it2 != requiredYieldCurveHandles_.end(),
@@ -1455,7 +1436,7 @@ void YieldCurve::buildYieldPlusDefaultCurve(const std::size_t index) {
                "The curve segment is not of type Yield Plus Default.");
     auto segment = QuantLib::ext::dynamic_pointer_cast<YieldPlusDefaultYieldCurveSegment>(curveSegments_[index][0]);
     QL_REQUIRE(segment != nullptr, "expected YieldPlusDefaultCurveSegment, this is unexpected");
-    auto it = requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID(), asofDate_));
+    auto it = requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID()));
     QL_REQUIRE(it != requiredYieldCurveHandles_.end(),
                "Could not find reference curve: " << segment->referenceCurveID());
     std::vector<Handle<DefaultProbabilityTermStructure>> defaultCurves;
@@ -1909,6 +1890,7 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
     for (auto const index : indices) {
         p_[index] = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i], instrumentSets[i],
                                           curvePillarDates[i]);
+        populateNodeInfo(index, instrumentSets[i]);
         ++i;
     }
 }
@@ -1938,7 +1920,7 @@ void YieldCurve::buildDiscountRatioCurve(const std::size_t index, const CurveCon
 QuantLib::Handle<YieldTermStructure> YieldCurve::getYieldCurve(const std::size_t index, const string& ccy,
                                                                const string& id) const {
     if (id != curveConfig_[index]->curveID() && !id.empty()) {
-        string idLookup = yieldCurveKey(parseCurrency(ccy), id, asofDate_);
+        string idLookup = yieldCurveKey(parseCurrency(ccy), id);
         auto it = requiredYieldCurveHandles_.find(idLookup);
         QL_REQUIRE(it != requiredYieldCurveHandles_.end(),
                    "The curve '" << idLookup << "' required in the building of the curve '" << curveSpec_[index]->name()
@@ -1989,7 +1971,7 @@ void YieldCurve::buildFittedBondCurve(const std::size_t index) {
     std::map<std::string, Handle<YieldTermStructure>> iborCurveMapping;
     for (auto const& c : curveSegment->indexCurves()) {
         auto index = parseIborIndex(c.first);
-        auto key = yieldCurveKey(index->currency(), c.second, asofDate_);
+        auto key = yieldCurveKey(index->currency(), c.second);
         auto y = requiredYieldCurveHandles_.find(key);
         QL_REQUIRE(y != requiredYieldCurveHandles_.end(), "required yield curve '"
                                                               << key << "' for iborIndex '" << c.first
@@ -2205,7 +2187,7 @@ void YieldCurve::buildBondYieldShiftedCurve(const std::size_t index) {
                "The curve segment is not of type Bond Yield Shifted.");
     auto segment = QuantLib::ext::dynamic_pointer_cast<BondYieldShiftedYieldCurveSegment>(curveSegments_[index][0]);
     QL_REQUIRE(segment != nullptr, "expected BondYieldShiftedYieldCurveSegment, this is unexpected");
-    auto it = requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID(), asofDate_));
+    auto it = requiredYieldCurveHandles_.find(yieldCurveKey(currency_[index], segment->referenceCurveID()));
     QL_REQUIRE(it != requiredYieldCurveHandles_.end(),
                "Could not find reference curve: " << segment->referenceCurveID());
 
@@ -2226,7 +2208,7 @@ void YieldCurve::buildBondYieldShiftedCurve(const std::size_t index) {
     std::map<std::string, Handle<YieldTermStructure>> iborCurveMapping;
     for (auto const& c : segment->indexCurves()) {
         auto index = parseIborIndex(c.first);
-        auto key = yieldCurveKey(index->currency(), c.second, asofDate_);
+        auto key = yieldCurveKey(index->currency(), c.second);
         auto y = requiredYieldCurveHandles_.find(key);
         QL_REQUIRE(y != requiredYieldCurveHandles_.end(),
                    "required ibor curve '" << key << "' for iborIndex '" << c.first << "' not provided");
@@ -2307,893 +2289,680 @@ void YieldCurve::buildBondYieldShiftedCurve(const std::size_t index) {
     p_[index] = QuantLib::ext::make_shared<BondYieldShiftedCurveTermStructure>(it->second, bondYields, bondDurations);
 }
 
-void YieldCurve::addDeposits(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                             vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::Deposit,
-               "Conventions ID does not give deposit rate conventions.");
-    QuantLib::ext::shared_ptr<DepositConvention> depositConvention =
-        QuantLib::ext::dynamic_pointer_cast<DepositConvention>(convention);
+void YieldCurve::addDeposits(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> depositSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    auto depositQuoteIDs = depositSegment->quotes();
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto depositConvention = conventions->get<DepositConvention>(segment->conventionsID());
 
-    for (Size i = 0; i < depositQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(depositQuoteIDs[i], asofDate_);
+    auto depositSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(depositSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing deposits for curve " << curveConfig_[index]->curveID());
 
-        // Check that we have a valid deposit quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<MoneyMarketQuote> depositQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::MM,
-                       "Market quote not of type Deposit.");
-            depositQuote = QuantLib::ext::dynamic_pointer_cast<MoneyMarketQuote>(marketQuote);
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : depositSegment->quotes()) {
 
-            // Create a deposit helper if we do.
-            QuantLib::ext::shared_ptr<DepositRateHelper> depositHelper;
-            Period depositTerm = depositQuote->term();
-            Period fwdStart = depositQuote->fwdStart();
-            Natural fwdStartDays = static_cast<Natural>(fwdStart.length());
-            Handle<Quote> hQuote(depositQuote->quote());
+        // Check that we have a valid quote.
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
 
-            QL_REQUIRE(fwdStart.units() == Days, "The forward start time unit for deposits "
-                                                 "must be expressed in days.");
+        // Check that the quote is of the correct type.
+        auto depositQuote = ext::dynamic_pointer_cast<MoneyMarketQuote>(marketQuote);
+        QL_REQUIRE(depositQuote, "Expected market quote (" << marketQuote->name() << ") to be 'MoneyMarketQuote'.");
 
-            if (depositConvention->indexBased()) {
-                // indexName will have the form ccy-name so examples would be:
-                // EUR-EONIA, USD-FedFunds, EUR-EURIBOR, USD-LIBOR, etc.
-                string indexName = depositConvention->index();
-                QuantLib::ext::shared_ptr<IborIndex> index;
-                if (isOvernightIndex(indexName)) {
-                    // No need for the term here
-                    index = parseIborIndex(indexName);
-                } else {
-                    // Note that a depositTerm with units Days here could end up as a string with another unit
-                    // For example:
-                    // 7 * Days will go to ccy-tenor-1W - CNY IR index is a case
-                    // 28 * Days will go to ccy-tenor-4W - MXN TIIE is a case
-                    // parseIborIndex should be able to handle this for appropriate depositTerm values
-                    stringstream ss;
-                    ss << indexName << "-" << io::short_period(depositTerm);
-                    indexName = ss.str();
-                    index = parseIborIndex(indexName);
-                }
-                depositHelper = QuantLib::ext::make_shared<DepositRateHelper>(
-                    hQuote, depositTerm, fwdStartDays, index->fixingCalendar(), index->businessDayConvention(),
-                    index->endOfMonth(), index->dayCounter(), pillarChoice(segment->pillarChoice()));
-            } else {
-                depositHelper = QuantLib::ext::make_shared<DepositRateHelper>(
-                    hQuote, depositTerm, fwdStartDays, depositConvention->calendar(), depositConvention->convention(),
-                    depositConvention->eom(), depositConvention->dayCounter(), pillarChoice(segment->pillarChoice()));
-            }
+        // Create a deposit helper if we do.
+        auto depositHelper = createDepositHelper(depositQuote, depositConvention, pc);
 
-            instruments.push_back(
-                {depositHelper, mainPillarDate(segment->pillarChoice(), depositHelper->pillarDate()),
-                 additionalPillarDates(segment->pillarChoice(), depositHelper->earliestDate()), "Deposit",
-                 marketQuote->name(), marketQuote->quote()->value(),
-                 std::function<std::vector<TradeCashflowReportData>()>{[depositHelper, index, this]() {
-                     QL_REQUIRE(!depositHelper->iborCoupon()->iborIndex()->forwardingTermStructure().empty(),
-                                "YieldCurve::addDeposits(): ibor index has empty forwarding term structure");
-                     return getCashflowReportData(
-                         {QuantLib::Leg{
-                             depositHelper->iborCoupon(),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(1.0, depositHelper->iborCoupon()->date()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, asofDate_)}},
-                         {false}, {1.0E6}, currency_[index].code(), {currency_[index].code()}, asofDate_,
-                         {*depositHelper->iborCoupon()->iborIndex()->forwardingTermStructure()}, {1.0}, {}, {});
-                 }},
-                 std::function<double()>{[depositHelper]() { return depositHelper->quoteError(); }}});
-        }
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(depositHelper, pc, "Deposit", marketQuote);
+
+        data.cashflowGenerator = [depositHelper, index, this]() {
+            auto cpn = depositHelper->iborCoupon();
+            auto ytsh = cpn->iborIndex()->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addDeposits(): ibor index has empty forwarding term structure");
+
+            Leg leg{
+                cpn,
+                ext::make_shared<SimpleCashFlow>(1.0, cpn->date()),
+                ext::make_shared<SimpleCashFlow>(-1.0, asofDate_)
+            };
+            vector<Leg> legs{ leg };
+            vector<bool> isPayer{ false };
+            vector<Real> multipliers{ 1.0E6 };
+            string baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ *ytsh };
+            vector<Real> fxRates{ 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addFutures(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                            vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::Future,
-               "Conventions ID does not give deposit rate conventions.");
-    QuantLib::ext::shared_ptr<FutureConvention> futureConvention =
-        QuantLib::ext::dynamic_pointer_cast<FutureConvention>(convention);
+void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> futureSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    auto futureQuoteIDs = futureSegment->quotes();
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto futureConvention = conventions->get<FutureConvention>(segment->conventionsID());
 
-    for (Size i = 0; i < futureQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(futureQuoteIDs[i], asofDate_);
+    auto futureSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(futureSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing futures for curve " << curveConfig_[index]->curveID());
 
-        // Check that we have a valid future quote
-        if (marketQuote) {
+    // Store the cashflow generator function for the future instrument.
+    std::function<vector<TradeCashflowReportData>()> cfGenerator;
 
-            if (auto on = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(futureConvention->index())) {
-                // Overnight Index Future
-                QuantLib::ext::shared_ptr<OIFutureQuote> futureQuote;
-                QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::OI_FUTURE,
-                           "Market quote not of type Overnight Index Future.");
-                futureQuote = QuantLib::ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote);
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : futureSegment->quotes()) {
 
-                // check that the tenor of the quote is expressed in months or years, otherwise the date calculations
-                // below do not make sense
-                QL_REQUIRE(futureQuote->tenor().units() == Months || futureQuote->tenor().units() == Years,
-                           "Tenor of future quote (" << futureQuote->name()
-                                                     << ") must be expressed in months or years");
-                QL_REQUIRE(!futureConvention->overnightIndexTenor().has_value() ||
-                               futureConvention->overnightIndexTenor().value() == futureQuote->tenor(),
-                           "Overnight index tenor in future convention for index "
-                               << on->name() << " must match the tenor of the future quote (" << futureQuote->name()
-                               << ")");
-                // Create a Overnight index future helper
-                Date startDate, endDate;
-                std::pair<Date, Date> startEndDate;
-                auto [m, y] = getMonthYear(normaliseDeliveryCode(futureQuote->contractMonth()));
-                startEndDate = getOiFutureStartEndDate(
-                    m, y, futureQuote->tenor(), futureConvention->dateGenerationRule(), futureConvention->calendar());
-                startDate = startEndDate.first;
-                endDate = startEndDate.second;
+        // Check that we have a valid quote.
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
 
-                if (endDate <= asofDate_) {
-                    DLOG("Skipping the " << io::ordinal(i + 1) << " overnight index future instrument because its "
-                                         << "end date, " << io::iso_date(endDate)
-                                         << ", is on or before the valuation date, " << io::iso_date(asofDate_) << ".");
-                    continue;
-                }
+        ext::shared_ptr<RateHelper> helper;
+        string helperType;
 
-                auto helper = QuantLib::ext::make_shared<OvernightIndexFutureRateHelper>(
-                    futureQuote->quote(), startDate, endDate, on, Handle<Quote>(),
-                    futureConvention->overnightIndexFutureNettingType(), pillarChoice(segment->pillarChoice()));
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "Short OI Future",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[helper, index,
-                                                                            r = marketQuote->quote()->value(), this]() {
-                         // Add notional cashflows for benchmarking purposes. These are not actual paid flows
-                         // in real trades, but help with reconciliation in calibration reports.
-                         Leg l{QuantLib::ext::make_shared<FixedRateCoupon>(
-                             helper->future()->maturityDate(), 1.0, 1.0 - helper->impliedQuote() / 100.0,
-                             helper->future()->overnightIndex()->dayCounter(), helper->future()->valueDate(),
-                             helper->future()->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->future()->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->future()->valueDate())};
-                         Leg m{QuantLib::ext::make_shared<FixedRateCoupon>(
-                             helper->future()->maturityDate(), 1.0, 1.0 - r / 100.0,
-                             helper->future()->overnightIndex()->dayCounter(), helper->future()->valueDate(),
-                             helper->future()->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->future()->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->future()->valueDate())};
-                         return getCashflowReportData({l, m}, {false, true}, {1.0E6, 1.0E6}, currency_[index].code(),
-                                                      {currency_[index].code(), currency_[index].code()}, asofDate_,
-                                                      {*helper->future()->overnightIndex()->forwardingTermStructure(),
-                                                       *helper->future()->overnightIndex()->forwardingTermStructure()},
-                                                      {1.0, 1.0}, {}, {});
-                     }},
-                     std::function<double()>{[helper]() { return 0.01 * helper->quoteError(); }}});
+        // Depending on the index type, we have an overnight index future or a money market future.
+        if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(futureConvention->index())) {
 
-                TLOG("adding OI future helper: price=" << futureQuote->quote()->value() << " start=" << startDate
-                                                       << " end=" << endDate << " nettingType="
-                                                       << futureConvention->overnightIndexFutureNettingType());
+            auto futureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote);
+            QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'OIFutureQuote'.");
 
-            } else {
-                // MM Future
-                QuantLib::ext::shared_ptr<MMFutureQuote> futureQuote;
-                QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::MM_FUTURE,
-                           "Market quote not of type Money Market Future.");
-                futureQuote = QuantLib::ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote);
+            auto oiFuturehelper = createOiFutureHelper(asofDate_, futureQuote, futureConvention, onIndex, pc);
+            if (!oiFuturehelper)
+                continue;
 
-                // Create a MM future helper
-                QL_REQUIRE(
-                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMM ||
-                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMEUR ||
-                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMAUD ||
-                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMNZD ||
-                    futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMMCAD,
-                    "For MM Futures only 'IMM', 'IMMEUR' (2 bd before ThirdWednesday), 'IMMAUD' (alias 'SecondThursday'), 'IMMNZD', or 'IMMCAD' are allowed "
-                    "as date generation rules, check the future convention '"
-                        << segment->conventionsID() << "'");
-                auto [m, y] = getMonthYear(normaliseDeliveryCode(futureQuote->expiry()));
-                Date immDate = getMmFutureExpiryDate(m, y, futureConvention->dateGenerationRule());
+            helper = oiFuturehelper;
+            helperType = "Short OI Future";
 
-                if (immDate < asofDate_) {
-                    DLOG("Skipping the " << io::ordinal(i + 1) << " money market future instrument because its "
-                                         << "start date, " << io::iso_date(immDate)
-                                         << ", is before the valuation date, " << io::iso_date(asofDate_) << ".");
-                    continue;
-                }
+            Real price = marketQuote->quote()->value();
+            cfGenerator = [oiFuturehelper, index, price, this]() {
+                // Add notional cashflows for benchmarking purposes. These are not actual paid flows
+                // in real trades, but help with reconciliation in calibration reports.
 
-                auto futureIndex = futureConvention->index();
-                Date helperEndDate = getMmFutureEndDate(
-                    futureIndex, immDate, m, y, futureConvention->mmFutureRateHelperEndDate(),
-                    futureConvention->dateGenerationRule());
-                bool useCustomPillar = usesMmFuturePillarDate(segment->pillarChoice());
-                Date customPillarDate = useCustomPillar
-                                            ? getMmFutureEndDate(futureIndex, immDate, m, y,
-                                                                 futureConvention->mmFuturePillarDate(),
-                                                                 futureConvention->dateGenerationRule())
-                                            : Date();
-                QuantLib::Pillar::Choice helperPillarChoice =
-                    useCustomPillar ? QuantLib::Pillar::Choice::CustomDate : pillarChoice(segment->pillarChoice());
-                bool allowCustomPillarAfterLatestRelevantDate =
-                    useCustomPillar && customPillarDate > helperEndDate;
+                auto future = oiFuturehelper->future();
+                Real impliedRate = 1.0 - oiFuturehelper->impliedQuote() / 100.0;
+                Real quotedRate = 1.0 - price / 100.0;
+                const DayCounter& dc = future->overnightIndex()->dayCounter();
+                Date valueDate = future->valueDate();
+                Date maturity = future->maturityDate();
 
-                QuantLib::ext::shared_ptr<FuturesRateHelper> helper;
-                if (futureConvention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
-                    // Determine the futures type for validation
-                    Futures::Type futuresType =
-                        (futureConvention->dateGenerationRule() == FutureConvention::DateGenerationRule::IMM)
-                            ? Futures::IMM
-                            : Futures::Custom;
-                    helper = QuantLib::ext::make_shared<FuturesRateHelper>(
-                        futureQuote->quote(), immDate, futureIndex, 0.0, futuresType, helperPillarChoice,
-                        customPillarDate, allowCustomPillarAfterLatestRelevantDate);
-                } else {
-                    helper = QuantLib::ext::make_shared<FuturesRateHelper>(
-                        futureQuote->quote(), immDate, helperEndDate, futureIndex->dayCounter(), 0.0, Futures::Custom,
-                        helperPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
-                }
+                auto ytsh = future->overnightIndex()->forwardingTermStructure();
+                QL_REQUIRE(!ytsh.empty(), "YieldCurve::addFutures(): ibor index has empty forwarding term structure");
+                const auto& yts = *ytsh;
 
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "Short MM Future",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[helper, index,
-                                                                            r = marketQuote->quote()->value(), this]() {
-                         // Add notional cashflows for benchmarking purposes. These are not actual paid flows
-                         // in real trades, but help with reconciliation in calibration reports.
-                         Leg l{QuantLib::ext::make_shared<FixedRateCoupon>(
-                             helper->maturityDate(), 1.0, 1.0 - helper->impliedQuote() / 100.0, helper->dayCounter(),
-                             helper->earliestDate(), helper->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->earliestDate())};
-                         Leg m{QuantLib::ext::make_shared<FixedRateCoupon>(
-                             helper->maturityDate(), 1.0, 1.0 - r / 100.0, helper->dayCounter(),
-                             helper->earliestDate(), helper->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->maturityDate()),
-                             QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->earliestDate())};
-                         ext::shared_ptr<YieldTermStructure> ts(helper->termStructure(), QuantLib::null_deleter());
-                         return getCashflowReportData({l, m}, {false, true}, {1.0E6, 1.0E6}, currency_[index].code(),
-                                                      {currency_[index].code(), currency_[index].code()}, asofDate_,
-                                                      {ts, ts}, {1.0, 1.0}, {}, {});
-                     }},
-                     std::function<double()>{[helper]() { return 0.01 * helper->quoteError(); }}});
-            }
-        }
-    }
-}
+                auto cfMaturity = ext::make_shared<SimpleCashFlow>(1.0, maturity);
+                auto cfValue = ext::make_shared<SimpleCashFlow>(-1.0, valueDate);
 
-void YieldCurve::addFras(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                         vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::FRA, "Conventions ID does not give FRA conventions.");
-    QuantLib::ext::shared_ptr<FraConvention> fraConvention =
-        QuantLib::ext::dynamic_pointer_cast<FraConvention>(convention);
+                auto cpn_1 = ext::make_shared<FixedRateCoupon>(maturity, 1.0, impliedRate, dc, valueDate, maturity);
+                Leg leg_1{ cpn_1, cfMaturity, cfValue };
 
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> fraSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    auto fraQuoteIDs = fraSegment->quotes();
+                auto cpn_2 = ext::make_shared<FixedRateCoupon>(maturity, 1.0, quotedRate, dc, valueDate, maturity);
+                Leg leg_2{ cpn_2, cfMaturity, cfValue };
 
-    for (Size i = 0; i < fraQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(fraQuoteIDs[i], asofDate_);
+                vector<Leg> legs{ std::move(leg_1), std::move(leg_2) };
+                vector<bool> isPayer{ false, true };
+                vector<Real> multipliers{ 1.0E6, 1.0E6 };
+                const string& baseCcy = currency_[index].code();
+                vector<string> currencies{ baseCcy, baseCcy };
+                vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+                vector<Real> fxRates{ 1.0, 1.0 };
 
-        // Check that we have a valid FRA quote
-        if (marketQuote) {
-            QL_REQUIRE((marketQuote->instrumentType() == MarketDatum::InstrumentType::FRA) ||
-                           (marketQuote->instrumentType() == MarketDatum::InstrumentType::IMM_FRA),
-                       "Market quote not of type FRA.");
+                return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                    discountCurves, fxRates, {}, {});
+            };
 
-            // Create a FRA helper if we do.
+            TLOG("adding OI future helper: price=" << price
+                << " start=" << oiFuturehelper->future()->valueDate()
+                << " end=" << oiFuturehelper->future()->maturityDate()
+                << " nettingType=" << futureConvention->overnightIndexFutureNettingType());
 
-            QuantLib::ext::shared_ptr<FraRateHelper> helper;
-
-            if (marketQuote->instrumentType() == MarketDatum::InstrumentType::IMM_FRA) {
-                QuantLib::ext::shared_ptr<ImmFraQuote> immFraQuote;
-                immFraQuote = QuantLib::ext::dynamic_pointer_cast<ImmFraQuote>(marketQuote);
-                Size imm1 = immFraQuote->imm1();
-                Size imm2 = immFraQuote->imm2();
-                helper = QuantLib::ext::make_shared<FraRateHelper>(
-                    immFraQuote->quote(), imm1, imm2, fraConvention->index(),
-                    pillarChoice(segment->pillarChoice()), Date(), true,
-                    fraConvention->endDateFromStart());
-            } else if (marketQuote->instrumentType() == MarketDatum::InstrumentType::FRA) {
-                QuantLib::ext::shared_ptr<FRAQuote> fraQuote;
-                fraQuote = QuantLib::ext::dynamic_pointer_cast<FRAQuote>(marketQuote);
-                Period periodToStart = fraQuote->fwdStart();
-
-                helper = QuantLib::ext::make_shared<FraRateHelper>(
-                    fraQuote->quote(), periodToStart, fraConvention->index(),
-                    pillarChoice(segment->pillarChoice()), Date(), true,
-                    fraConvention->endDateFromStart());
-            } else {
-                QL_FAIL("Market quote not of type FRA.");
-            }
-
-            instruments.push_back(
-                {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                 additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "FRA", marketQuote->name(),
-                 marketQuote->quote()->value(),
-                 std::function<std::vector<TradeCashflowReportData>()>{[helper, index,
-                                                                        r = marketQuote->quote()->value(), this]() {
-                     QL_REQUIRE(!helper->iborCoupon()->iborIndex()->forwardingTermStructure().empty(),
-                                "YieldCurve::addFras(): ibor index has empty forwarding term structure");
-                     // Add notional cashflows for benchmarking purposes. These are not actual paid flows
-                     // in real trades, but help with reconciliation in calibration reports.
-                     return getCashflowReportData(
-                         {QuantLib::Leg{helper->iborCoupon(),
-                              QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->iborCoupon()->date()),
-                              QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->iborCoupon()->accrualStartDate())},
-                          QuantLib::Leg{
-                              QuantLib::ext::make_shared<FixedRateCoupon>(
-                                  helper->iborCoupon()->date(), 1.0, r, helper->iborCoupon()->dayCounter(),
-                                  helper->iborCoupon()->accrualStartDate(), helper->iborCoupon()->accrualEndDate(),
-                                  helper->iborCoupon()->referencePeriodStart(),
-                                  helper->iborCoupon()->referencePeriodEnd()),
-                              QuantLib::ext::make_shared<SimpleCashFlow>(1.0, helper->iborCoupon()->date()),
-                              QuantLib::ext::make_shared<SimpleCashFlow>(-1.0, helper->iborCoupon()->accrualStartDate())
-                          }},
-                         {false, true}, {1.0E6, 1.0E6}, currency_[index].code(),
-                         {currency_[index].code(), currency_[index].code()}, asofDate_,
-                         {*helper->iborCoupon()->iborIndex()->forwardingTermStructure(),
-                          *helper->iborCoupon()->iborIndex()->forwardingTermStructure()},
-                         {1.0, 1.0}, {}, {});
-                 }},
-                 std::function<double()>{[helper]() { return helper->quoteError(); }}});
-        }
-    }
-}
-
-void YieldCurve::addOISs(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                         vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::OIS, "Conventions ID does not give OIS conventions.");
-    QuantLib::ext::shared_ptr<OisConvention> oisConvention =
-        QuantLib::ext::dynamic_pointer_cast<OisConvention>(convention);
-
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> oisSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-
-    // If projection curve ID is not the this curve.
-    string projectionCurveID = oisSegment->projectionCurveID();
-    QuantLib::ext::shared_ptr<OvernightIndex> onIndex = oisConvention->index();
-    bool onIndexGiven = false;
-    if (projectionCurveID != curveConfig_[index]->curveID() && !projectionCurveID.empty()) {
-        projectionCurveID = yieldCurveKey(currency_[index], projectionCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> projectionCurve;
-        auto it = requiredYieldCurveHandles_.find(projectionCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            projectionCurve = it->second;
         } else {
-            QL_FAIL("The projection curve, " << projectionCurveID
-                                             << ", required in the building "
-                                                "of the curve, "
-                                             << curveSpec_[index]->name() << ", was not found.");
+
+            auto futureQuote = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote);
+            QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'MMFutureQuote'.");
+
+            // Create a MM future helper
+            auto mmFuturehelper = createMmFutureHelper(asofDate_, futureQuote, futureConvention, pc);
+            if (!mmFuturehelper)
+                continue;
+
+            helper = mmFuturehelper;
+            helperType = "Short MM Future";
+
+            Real price = marketQuote->quote()->value();
+            cfGenerator = [mmFuturehelper, index, price, this]() {
+                // Add notional cashflows for benchmarking purposes. These are not actual paid flows
+                // in real trades, but help with reconciliation in calibration reports.
+
+                Real impliedRate = 1.0 - mmFuturehelper->impliedQuote() / 100.0;
+                Real quotedRate = 1.0 - price / 100.0;
+                const DayCounter& dc = mmFuturehelper->dayCounter();
+                Date earliest = mmFuturehelper->earliestDate();
+                Date maturity = mmFuturehelper->maturityDate();
+                ext::shared_ptr<YieldTermStructure> yts(mmFuturehelper->termStructure(), QuantLib::null_deleter());
+
+                auto cfMaturity = ext::make_shared<SimpleCashFlow>(1.0, maturity);
+                auto cfEarliest = ext::make_shared<SimpleCashFlow>(-1.0, earliest);
+
+                auto cpn_1 = ext::make_shared<FixedRateCoupon>(maturity, 1.0, impliedRate, dc, earliest, maturity);
+                Leg leg_1{ cpn_1, cfMaturity, cfEarliest };
+
+                auto cpn_2 = ext::make_shared<FixedRateCoupon>(maturity, 1.0, quotedRate, dc, earliest, maturity);
+                Leg leg_2{ cpn_2, cfMaturity, cfEarliest };
+
+                vector<Leg> legs{ std::move(leg_1), std::move(leg_2) };
+                vector<bool> isPayer{ false, true };
+                vector<Real> multipliers{ 1.0E6, 1.0E6 };
+                const string& baseCcy = currency_[index].code();
+                vector<string> currencies{ baseCcy, baseCcy };
+                vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+                vector<Real> fxRates{ 1.0, 1.0 };
+
+                return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                    discountCurves, fxRates, {}, {});
+            };
         }
-        onIndex = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(onIndex->clone(projectionCurve));
-        onIndexGiven = true;
+
+        // Create the RateHelperData instance and add it to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, helperType, marketQuote, 0.01);
+        data.cashflowGenerator = cfGenerator;
+        instruments.push_back(std::move(data));
     }
+}
+
+void YieldCurve::addFras(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
+
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto fraConvention = conventions->get<FraConvention>(segment->conventionsID());
+
+    auto fraSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(fraSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing FRAs for curve " << curveConfig_[index]->curveID());
+
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : fraSegment->quotes()) {
+
+        // Check that we have a valid quote.
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        // Create a FRA helper if we do.
+        auto helper = createFraHelper(marketQuote, fraConvention, segment->pillarChoice());
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "FRA", marketQuote);
+
+        data.cashflowGenerator = [helper, index, rate = marketQuote->quote()->value(), this]() {
+            auto iborCpn = helper->iborCoupon();
+            auto ytsh = iborCpn->iborIndex()->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addFras(): ibor index has empty forwarding term structure");
+            const auto& yts = *ytsh;
+
+            Leg floatLeg{
+                iborCpn,
+                ext::make_shared<SimpleCashFlow>(1.0, iborCpn->date()),
+                ext::make_shared<SimpleCashFlow>(-1.0, iborCpn->accrualStartDate())
+            };
+
+            auto fixedCpn = ext::make_shared<FixedRateCoupon>(iborCpn->date(), 1.0, rate, iborCpn->dayCounter(),
+                iborCpn->accrualStartDate(), iborCpn->accrualEndDate(), iborCpn->referencePeriodStart(),
+                iborCpn->referencePeriodEnd());
+
+            Leg fixedLeg{
+                fixedCpn,
+                ext::make_shared<SimpleCashFlow>(1.0, iborCpn->date()),
+                ext::make_shared<SimpleCashFlow>(-1.0, iborCpn->accrualStartDate())
+            };
+
+            vector<Leg> legs{ std::move(floatLeg), std::move(fixedLeg) };
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+            vector<Real> fxRates{ 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
+    }
+}
+
+void YieldCurve::addOISs(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
+
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto oisConvention = conventions->get<OisConvention>(segment->conventionsID());
+
+    auto oisSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(oisSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing overnight indexed swaps for curve " << curveConfig_[index]->curveID());
+
+    // If projection curve ID is not this curve, need to look it up and link the overnight index to it.
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(index, oisConvention->index(), oisSegment->projectionCurveID());
 
     // BRL CDI overnight needs a specialised rate helper so we use this below to switch
-    QuantLib::ext::shared_ptr<BRLCdi> brlCdiIndex = QuantLib::ext::dynamic_pointer_cast<BRLCdi>(onIndex);
+    auto brlCdiIndex = ext::dynamic_pointer_cast<BRLCdi>(onIndex);
 
-    auto oisQuoteIDs = oisSegment->quotes();
-    for (Size i = 0; i < oisQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(oisQuoteIDs[i], asofDate_);
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : oisSegment->quotes()) {
 
-        // Check that we have a valid OIS quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<SwapQuote> oisQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::IR_SWAP,
-                       "Market quote (" << marketQuote->name() << ") not of type swap.");
-            oisQuote = QuantLib::ext::dynamic_pointer_cast<SwapQuote>(marketQuote);
+        // Check that we have a valid quote
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
 
-            // Create a swap helper if we do.
-            Period oisTenor = oisQuote->term();
-            if (brlCdiIndex) {
-                auto oisHelper = QuantLib::ext::make_shared<BRLCdiRateHelper>(
-                    oisTenor, oisQuote->quote(), brlCdiIndex, onIndexGiven, discountCurve_[index],
-                    discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()));
-                instruments.push_back(
-                    {oisHelper, mainPillarDate(segment->pillarChoice(), oisHelper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), oisHelper->earliestDate()), "OIS BRL-CDI",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[oisHelper, index, this]() {
-                         auto dsc = discountCurveGiven_[index]
-                                        ? *discountCurve_[index]
-                                        : *oisHelper->swap()->iborIndex()->forwardingTermStructure();
-                         return getCashflowReportData({oisHelper->swap()->fixedLeg(), oisHelper->swap()->floatingLeg()},
-                                                      {false, true}, {1.0E6, 1.0E6}, currency_[index].code(),
-                                                      {currency_[index].code(), currency_[index].code()}, asofDate_,
-                                                      {dsc, dsc}, {1.0, 1.0}, {}, {});
-                     }},
-                     std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
-            } else {
-                if (oisQuote->startDate() == Null<Date>() || oisQuote->maturityDate() == Null<Date>()) {
-                    auto oisHelper = QuantLib::ext::make_shared<QuantExt::OISRateHelper>(
-                        oisConvention->spotLag(), oisTenor, oisQuote->quote(), onIndex, onIndexGiven,
-                        oisConvention->fixedDayCounter(), oisConvention->fixedCalendar(), oisConvention->paymentLag(),
-                        oisConvention->eom(), oisConvention->fixedFrequency(), oisConvention->fixedConvention(),
-                        oisConvention->fixedPaymentConvention(), oisConvention->rule(), discountCurve_[index],
-                        discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()), Date(),
-                        oisConvention->paymentCalendar(), oisConvention->rateCutoff());
-                    instruments.push_back(
-                        {oisHelper, mainPillarDate(segment->pillarChoice(), oisHelper->pillarDate()),
-                         additionalPillarDates(segment->pillarChoice(), oisHelper->earliestDate()), "OIS",
-                         marketQuote->name(), marketQuote->quote()->value(),
-                         std::function<std::vector<TradeCashflowReportData>()>{[oisHelper, index, this]() {
-                             auto dsc = discountCurveGiven_[index]
-                                            ? *discountCurve_[index]
-                                            : *oisHelper->swap()->iborIndex()->forwardingTermStructure();
-                             return getCashflowReportData(
-                                 {oisHelper->swap()->fixedLeg(), oisHelper->swap()->floatingLeg()}, {false, true},
-                                 {1.0E6, 1.0E6}, currency_[index].code(),
-                                 {currency_[index].code(), currency_[index].code()}, asofDate_, {dsc, dsc}, {1.0, 1.0},
-                                 {}, {});
-                         }},
-                         std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
-                } else {
-                    auto oisHelper = QuantLib::ext::make_shared<QuantExt::DatedOISRateHelper>(
-                        oisQuote->startDate(), oisQuote->maturityDate(), oisQuote->quote(), onIndex, onIndexGiven,
-                        oisConvention->fixedDayCounter(), oisConvention->fixedCalendar(), oisConvention->paymentLag(),
-                        oisConvention->fixedFrequency(), oisConvention->fixedConvention(),
-                        oisConvention->fixedPaymentConvention(), oisConvention->rule(), discountCurve_[index],
-                        discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()), Date(),
-                        oisConvention->paymentCalendar(), oisConvention->rateCutoff());
-                    instruments.push_back(
-                        {oisHelper, mainPillarDate(segment->pillarChoice(), oisHelper->pillarDate()),
-                         additionalPillarDates(segment->pillarChoice(), oisHelper->earliestDate()), "OIS Dated",
-                         marketQuote->name(), marketQuote->quote()->value(),
-                         std::function<std::vector<TradeCashflowReportData>()>{[oisHelper, index, this]() {
-                             auto dsc = discountCurveGiven_[index]
-                                            ? *discountCurve_[index]
-                                            : *oisHelper->swap()->iborIndex()->forwardingTermStructure();
-                             return getCashflowReportData(
-                                 {oisHelper->swap()->fixedLeg(), oisHelper->swap()->floatingLeg()}, {false, true},
-                                 {1.0E6, 1.0E6}, currency_[index].code(),
-                                 {currency_[index].code(), currency_[index].code()}, asofDate_, {dsc, dsc}, {1.0, 1.0},
-                                 {}, {});
-                         }},
-                         std::function<double()>{[oisHelper]() { return oisHelper->quoteError(); }}});
-                    instruments.back().datedQuote = true;
-                }
-            }
+        auto oisQuote = ext::dynamic_pointer_cast<SwapQuote>(marketQuote);
+        QL_REQUIRE(oisQuote, "Expected market quote (" << marketQuote->name() << ") to be of type swap.");
+
+        // Variables needed to create `RateHelperData` instance after if branch below.
+        ext::shared_ptr<RateHelper> helper;
+        ext::shared_ptr<OvernightIndexedSwap> swap;
+        string helperType;
+
+        // Create the relevant helper.
+        bool datedQuote = false;
+        if (brlCdiIndex) {
+            auto brlCdihelper = createBrlCdiHelper(oisQuote, oisConvention, brlCdiIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
+            swap = brlCdihelper->swap();
+            helper = brlCdihelper;
+            helperType = "OIS BRL-CDI";
+        } else if (oisQuote->startDate() == Null<Date>() || oisQuote->maturityDate() == Null<Date>()) {
+            auto oishelper = createOisHelper(oisQuote, oisConvention, onIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
+            swap = oishelper->swap();
+            helper = oishelper;
+            helperType = "OIS";
+        } else {
+            auto oishelper = createDatedOisHelper(oisQuote, oisConvention, onIndex, onIndexTsGiven,
+                discountCurve_[index], discountCurveGiven_[index], pc);
+            swap = oishelper->swap();
+            helper = oishelper;
+            helperType = "OIS Dated";
+            datedQuote = true;
         }
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, helperType, marketQuote);
+        data.datedQuote = datedQuote;
+
+        data.cashflowGenerator = [helper, swap, index, this]() {
+            const auto& dsc = discountCurveGiven_[index] ? *discountCurve_[index]
+                : *swap->iborIndex()->forwardingTermStructure();
+
+            vector<Leg> legs{ swap->fixedLeg(), swap->floatingLeg() };
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            string baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ dsc, dsc };
+            vector<Real> fxRates{ 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addSwaps(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                          vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::Swap, "Conventions ID does not give swap conventions.");
-    QuantLib::ext::shared_ptr<IRSwapConvention> swapConvention =
-        QuantLib::ext::dynamic_pointer_cast<IRSwapConvention>(convention);
+void YieldCurve::addSwaps(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> swapSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    if (swapSegment->projectionCurveID() != curveConfig_[index]->curveID() &&
-        !swapSegment->projectionCurveID().empty()) {
-        QL_FAIL("Solving for discount curve given the projection"
-                " curve is not implemented yet");
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto swapConvention = conventions->get<IRSwapConvention>(segment->conventionsID());
+
+    auto swapSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(swapSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing swaps for curve " << curveConfig_[index]->curveID());
+
+    const string& projCurveId = swapSegment->projectionCurveID();
+    if (!projCurveId.empty() && projCurveId != curveConfig_[index]->curveID()) {
+        QL_FAIL("YieldCurve: while processing swaps for curve " << curveConfig_[index]->curveID()
+            << " got projection curve " << projCurveId << ". Solving for discount given projection is not implemented");
     }
-    auto swapQuoteIDs = swapSegment->quotes();
 
-    for (Size i = 0; i < swapQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(swapQuoteIDs[i], asofDate_);
+    auto pc = segment->pillarChoice();
+    bool subPeriodSwaps = swapConvention->hasSubPeriod();
 
-        // Check that we have a valid swap quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<SwapQuote> swapQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::IR_SWAP,
-                       "Market quote not of type swap.");
-            swapQuote = QuantLib::ext::dynamic_pointer_cast<SwapQuote>(marketQuote);
-            QL_REQUIRE(swapQuote->startDate() == Null<Date>(),
-                       "swap quote with fixed start date is not supported for ibor / subperiods swap instruments");
-            // Create a swap helper if we do.
-            Period swapTenor = swapQuote->term();
-            if (swapConvention->hasSubPeriod()) {
-                auto swapHelper = QuantLib::ext::make_shared<SubPeriodsSwapHelper>(
-                    swapQuote->quote(), swapTenor, Period(swapConvention->fixedFrequency()),
-                    swapConvention->fixedCalendar(), swapConvention->fixedDayCounter(),
-                    swapConvention->fixedConvention(), Period(swapConvention->floatFrequency()),
-                    swapConvention->index(), swapConvention->index()->dayCounter(), discountCurve_[index],
-                    swapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()));
-                instruments.push_back(
-                    {swapHelper, mainPillarDate(segment->pillarChoice(), swapHelper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), swapHelper->earliestDate()), "Subperiod Swap",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[swapHelper, index, this]() {
-                         auto dsc = discountCurveGiven_[index]
-                                        ? *discountCurve_[index]
-                                        : *swapHelper->swap()->floatIndex()->forwardingTermStructure();
-                         return getCashflowReportData({swapHelper->swap()->fixedLeg(), swapHelper->swap()->floatLeg()},
-                                                      {false, true}, {1.0E6, 1.0E6}, currency_[index].code(),
-                                                      {currency_[index].code(), currency_[index].code()}, asofDate_,
-                                                      {dsc, dsc}, {1.0, 1.0}, {}, {});
-                     }},
-                     std::function<double()>{[swapHelper]() { return swapHelper->quoteError(); }}});
-            } else {
-                auto swapHelper = QuantLib::ext::make_shared<SwapRateHelper>(
-                    swapQuote->quote(), swapTenor, swapConvention->fixedCalendar(), swapConvention->fixedFrequency(),
-                    swapConvention->fixedConvention(), swapConvention->fixedDayCounter(), swapConvention->index(),
-                    Handle<Quote>(), 0 * Days, discountCurve_[index], Null<Natural>(),
-                    pillarChoice(segment->pillarChoice()));
-                instruments.push_back(
-                    {swapHelper, mainPillarDate(segment->pillarChoice(), swapHelper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), swapHelper->earliestDate()), "Swap",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[swapHelper, index, this]() {
-                         auto dsc = discountCurveGiven_[index]
-                                        ? *discountCurve_[index]
-                                        : *swapHelper->swap()->iborIndex()->forwardingTermStructure();
-                         return getCashflowReportData(
-                             {swapHelper->swap()->fixedLeg(), swapHelper->swap()->floatingLeg()}, {false, true},
-                             {1.0E6, 1.0E6}, currency_[index].code(),
-                             {currency_[index].code(), currency_[index].code()}, asofDate_, {dsc, dsc}, {1.0, 1.0}, {},
-                             {});
-                     }},
-                     std::function<double()>{[swapHelper]() { return swapHelper->quoteError(); }}});
-            }
+    for (const auto& quoteId : swapSegment->quotes()) {
+
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto swapQuote = ext::dynamic_pointer_cast<SwapQuote>(marketQuote);
+        QL_REQUIRE(swapQuote, "Expected market quote (" << marketQuote->name() << ") to be of type swap.");
+        QL_REQUIRE(swapQuote->startDate() == Null<Date>(), "YieldCurve: swap quote, " << swapQuote->name()
+            << ", has a fixed start date which is not supported for ibor or subperiod swap instruments");
+
+        // Variables needed to create `RateHelperData` instance after if branch below.
+        ext::shared_ptr<RateHelper> helper;
+        string helperType;
+        ext::shared_ptr<IborIndex> iborIndex;
+        vector<Leg> legs;
+        legs.reserve(2);
+
+        if (subPeriodSwaps) {
+            auto swapHelper = createSubPeriodsSwapHelper(swapQuote, swapConvention, discountCurve_[index], pc);
+            helper = swapHelper;
+            helperType = "Subperiod Swap";
+
+            auto swap = swapHelper->swap();
+            iborIndex = swap->floatIndex();
+            legs.emplace_back(swap->fixedLeg());
+            legs.emplace_back(swap->floatLeg());
+        } else {
+            auto swapHelper = createSwapHelper(swapQuote, swapConvention, discountCurve_[index], pc);
+            helper = swapHelper;
+            helperType = "Swap";
+
+            auto swap = swapHelper->swap();
+            iborIndex = swap->iborIndex();
+            legs.emplace_back(swap->fixedLeg());
+            legs.emplace_back(swap->floatingLeg());
         }
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, helperType, marketQuote);
+
+        data.cashflowGenerator = [index, iborIndex = std::move(iborIndex), legs = std::move(legs), this]() {
+
+            auto ytsh = discountCurveGiven_[index] ? discountCurve_[index] : iborIndex->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addSwaps(): ibor index has empty forwarding term structure");
+            const auto& yts = *ytsh;
+
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+            vector<Real> fxRates{ 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addAverageOISs(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::AverageOIS,
-               "Conventions ID does not give average OIS conventions.");
-    QuantLib::ext::shared_ptr<AverageOisConvention> averageOisConvention =
-        QuantLib::ext::dynamic_pointer_cast<AverageOisConvention>(convention);
+void YieldCurve::addAverageOISs(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<AverageOISYieldCurveSegment> averageOisSegment =
-        QuantLib::ext::dynamic_pointer_cast<AverageOISYieldCurveSegment>(segment);
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto avgOisConvention = conventions->get<AverageOisConvention>(segment->conventionsID());
 
-    // If projection curve ID is not the this curve.
-    string projectionCurveID = averageOisSegment->projectionCurveID();
-    QuantLib::ext::shared_ptr<OvernightIndex> onIndex = averageOisConvention->index();
-    bool onIndexGiven = false;
-    if (projectionCurveID != curveConfig_[index]->curveID() && !projectionCurveID.empty()) {
-        projectionCurveID = yieldCurveKey(currency_[index], projectionCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> projectionCurve;
-        auto it = requiredYieldCurveHandles_.find(projectionCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            projectionCurve = it->second;
-        } else {
-            QL_FAIL("The projection curve, " << projectionCurveID
-                                             << ", required in the building "
-                                                "of the curve, "
-                                             << curveSpec_[index]->name() << ", was not found.");
-        }
-        onIndex = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(onIndex->clone(projectionCurve));
-        onIndexGiven = true;
-    }
+    auto avgOisSegment = ext::dynamic_pointer_cast<AverageOISYieldCurveSegment>(segment);
+    QL_REQUIRE(avgOisSegment, "YieldCurve: expected a 'AverageOISYieldCurveSegment' while "
+        "processing average overnight indexed swaps for curve " << curveConfig_[index]->curveID());
 
-    auto averageOisQuoteIDs = averageOisSegment->quotes();
-    for (Size i = 0; i < averageOisQuoteIDs.size(); i += 2) {
-        // we are assuming i = spread, i+1 = rate
-        QL_REQUIRE(i % 2 == 0, "i is not even");
-        /* An average OIS quote is a composite of a swap quote and a basis
-           spread quote. Check first that we have these. */
-        // Firstly, the rate quote.
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(averageOisQuoteIDs[i], asofDate_);
-        QuantLib::ext::shared_ptr<SwapQuote> swapQuote;
-        if (marketQuote) {
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::IR_SWAP,
-                       "Market quote not of type swap.");
-            swapQuote = QuantLib::ext::dynamic_pointer_cast<SwapQuote>(marketQuote);
-            QL_REQUIRE(swapQuote->startDate() == Null<Date>(),
-                       "swap quote with fixed start date is not supported for average ois instrument");
+    // If projection curve ID is not this curve, need to look it up and link the overnight index to it.
+    auto [onIndex, onIndexTsGiven] = getIndexWithTs(index, avgOisConvention->index(),
+        avgOisSegment->projectionCurveID());
 
-            // Secondly, the basis spread quote.
-            marketQuote = loader_.get(averageOisQuoteIDs[i + 1], asofDate_);
-            QuantLib::ext::shared_ptr<BasisSwapQuote> basisQuote;
-            if (marketQuote) {
-                QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::BASIS_SWAP,
-                           "Market quote not of type basis swap.");
-                basisQuote = QuantLib::ext::dynamic_pointer_cast<BasisSwapQuote>(marketQuote);
+    // Average OIS quote is a composite of a swap quote and a basis spread quote. So we expect an even number of quote
+    // IDs in the segment. We assume below, with checks, that `i` gives the swap rate and `i + 1` gives the spread.
+    const auto& avgOisQuoteIds = avgOisSegment->quotes();
+    QL_REQUIRE(avgOisQuoteIds.size() % 2 == 0, "Expected an even number of quotes in average OIS segment but got "
+        << avgOisQuoteIds.size() << " for curve " << curveConfig_[index]->curveID());
 
-                // Create an average OIS helper if we do.
-                Period AverageOisTenor = swapQuote->term();
-                QL_REQUIRE(AverageOisTenor == basisQuote->maturity(),
-                           "The swap "
-                           "and basis swap components of the Average OIS must "
-                           "have the same maturity.");
-                auto helper = QuantLib::ext::make_shared<AverageOISRateHelper>(
-                    swapQuote->quote(), averageOisConvention->spotLag() * Days, AverageOisTenor,
-                    averageOisConvention->fixedTenor(), averageOisConvention->fixedDayCounter(),
-                    averageOisConvention->fixedCalendar(), averageOisConvention->fixedConvention(),
-                    averageOisConvention->fixedPaymentConvention(), onIndex, onIndexGiven,
-                    averageOisConvention->onTenor(), basisQuote->quote(), averageOisConvention->rateCutoff(),
-                    discountCurve_[index], discountCurveGiven_[index], true, pillarChoice(segment->pillarChoice()));
+    auto pc = segment->pillarChoice();
+    for (Size i = 0; i < avgOisQuoteIds.size(); i += 2) {
 
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "Average OIS",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[helper, index, this]() {
-                         auto dsc = discountCurveGiven_[index]
-                                        ? *discountCurve_[index]
-                                        : *helper->averageOIS()->overnightIndex()->forwardingTermStructure();
-                         return getCashflowReportData(
-                             {helper->averageOIS()->fixedLeg(), helper->averageOIS()->overnightLeg(),
-                              helper->spreadLeg()},
-                             {false, true, true}, {1.0E6, 1.0E6, 1.0E6}, currency_[index].code(),
-                             {currency_[index].code(), currency_[index].code(), currency_[index].code()}, asofDate_,
-                             {dsc, dsc, dsc}, {1.0, 1.0, 1.0}, {}, {});
-                     }},
-                     std::function<double()>{[helper]() { return helper->quoteError(); }}});
-            }
-        }
+        // Firstly, the swap rate quote. We continue if we don't have it.
+        ext::shared_ptr<MarketDatum> swapMd = loader_.get(avgOisQuoteIds[i], asofDate_);
+        if (!swapMd)
+            continue;
+
+        // Validation for the swap quote.
+        auto swapQuote = ext::dynamic_pointer_cast<SwapQuote>(swapMd);
+        QL_REQUIRE(swapQuote, "Market quote, " << swapMd->name() << ", not of type swap in average OIS segment.");
+        QL_REQUIRE(swapQuote->startDate() == Null<Date>(), "Swap quote (" << swapMd->name() << ") with fixed start "
+            "date is not supported for average ois instrument");
+
+        // Secondly, the basis spread quote. We continue if we don't have it.
+        ext::shared_ptr<MarketDatum> spreadMd = loader_.get(avgOisQuoteIds[i + 1], asofDate_);
+        if (!spreadMd)
+            continue;
+
+        // Validation for the spread quote.
+        auto spreadQuote = ext::dynamic_pointer_cast<BasisSwapQuote>(spreadMd);
+        QL_REQUIRE(spreadQuote, "Market quote, " << spreadMd->name() << ", not of type basis in average OIS segment.");
+
+        // Create the average OIS helper.
+        auto helper = createAverageOisHelper(swapQuote, spreadQuote, avgOisConvention, onIndex, onIndexTsGiven,
+            discountCurve_[index], discountCurveGiven_[index], pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "Average OIS", spreadQuote);
+
+        data.cashflowGenerator = [helper, index, this]() {
+
+            auto swap = helper->averageOIS();
+            const auto& dsc = discountCurveGiven_[index] ? *discountCurve_[index]
+                : *swap->overnightIndex()->forwardingTermStructure();
+
+            vector<Leg> legs{ swap->fixedLeg(), swap->overnightLeg(), helper->spreadLeg() };
+            vector<bool> isPayer{ false, true, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6, 1.0E6 };
+            string baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ dsc, dsc, dsc };
+            vector<Real> fxRates{ 1.0, 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addTenorBasisSwaps(const std::size_t index,
-                                    const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                    vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::TenorBasisSwap,
-               "Conventions ID does not give tenor basis swap conventions.");
-    QuantLib::ext::shared_ptr<TenorBasisSwapConvention> basisSwapConvention =
-        QuantLib::ext::dynamic_pointer_cast<TenorBasisSwapConvention>(convention);
+void YieldCurve::addTenorBasisSwaps(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<TenorBasisYieldCurveSegment> basisSwapSegment =
-        QuantLib::ext::dynamic_pointer_cast<TenorBasisYieldCurveSegment>(segment);
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto tbsConvention = conventions->get<TenorBasisSwapConvention>(segment->conventionsID());
 
-    bool payIndexGiven = false, receiveIndexGiven = false;
+    auto tbsSegment = ext::dynamic_pointer_cast<TenorBasisYieldCurveSegment>(segment);
+    QL_REQUIRE(tbsSegment, "YieldCurve: expected a 'TenorBasisYieldCurveSegment' while "
+        "processing tenor basis swaps for curve " << curveConfig_[index]->curveID());
 
-    // If short index projection curve ID is not this curve.
-    string receiveCurveID = basisSwapSegment->receiveProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> receiveIndex = basisSwapConvention->receiveIndex();
-    if (receiveCurveID != curveConfig_[index]->curveID() && !receiveCurveID.empty()) {
-        receiveCurveID = yieldCurveKey(currency_[index], receiveCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> shortCurve;
-        auto it = requiredYieldCurveHandles_.find(receiveCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            shortCurve = it->second;
-        } else {
-            QL_FAIL("The short side projection curve, " << receiveCurveID
-                                                        << ", required in the building "
-                                                           "of the curve, "
-                                                        << curveSpec_[index]->name() << ", was not found.");
-        }
-        receiveIndex = receiveIndex->clone(shortCurve);
-        receiveIndexGiven = true;
-    }
+    // Link pay and receive indices to their associated yield term structures, if given.
+    auto [recIndex, recIndexTsGiven] = getIndexWithTs(index, tbsConvention->receiveIndex(),
+        tbsSegment->receiveProjectionCurveID());
+    auto [payIndex, payIndexTsGiven] = getIndexWithTs(index, tbsConvention->payIndex(),
+        tbsSegment->payProjectionCurveID());
 
-    // If long index projection curve ID is not this curve.
-    string payCurveID = basisSwapSegment->payProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> payIndex = basisSwapConvention->payIndex();
-    if (payCurveID != curveConfig_[index]->curveID() && !payCurveID.empty()) {
-        payCurveID = yieldCurveKey(currency_[index], payCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> longCurve;
-        auto it = requiredYieldCurveHandles_.find(payCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            longCurve = it->second;
-        } else {
-            QL_FAIL("The long side projection curve, " << payCurveID
-                                                       << ", required in the building "
-                                                          "of the curve, "
-                                                       << curveSpec_[index]->name() << ", was not found.");
-        }
-        payIndex = payIndex->clone(longCurve);
-        payIndexGiven = true;
-    }
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : tbsSegment->quotes()) {
 
-    auto basisSwapQuoteIDs = basisSwapSegment->quotes();
-    for (Size i = 0; i < basisSwapQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(basisSwapQuoteIDs[i], asofDate_);
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
 
-        // Check that we have a valid basis swap quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<BasisSwapQuote> basisSwapQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::BASIS_SWAP,
-                       "Market quote not of type basis swap.");
-            basisSwapQuote = QuantLib::ext::dynamic_pointer_cast<BasisSwapQuote>(marketQuote);
+        auto tbsQuote = ext::dynamic_pointer_cast<BasisSwapQuote>(marketQuote);
+        QL_REQUIRE(tbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type basis swap.");
 
-            // Create a tenor basis swap helper if we do.
-            Period basisSwapTenor = basisSwapQuote->maturity();
-            bool telescopicValueDates = true;
+        auto helper = createTenorBasisSwapHelper(tbsQuote, tbsConvention, discountCurve_[index],
+            discountCurveGiven_[index], payIndex, payIndexTsGiven, recIndex, recIndexTsGiven, pc);
 
-            auto helper = QuantLib::ext::make_shared<TenorBasisSwapHelper>(
-                basisSwapQuote->quote(), basisSwapTenor, payIndex, receiveIndex, discountCurve_[index], payIndexGiven,
-                receiveIndexGiven, discountCurveGiven_[index], basisSwapConvention->spreadOnRec(),
-                basisSwapConvention->includeSpread(), basisSwapConvention->payFrequency(),
-                basisSwapConvention->receiveFrequency(), telescopicValueDates,
-                basisSwapConvention->subPeriodsCouponType(), pillarChoice(segment->pillarChoice()),
-                Date(), basisSwapConvention->isPayAveraged(), basisSwapConvention->isRecAveraged());
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "Tenor Basis Swap", marketQuote);
 
-            instruments.push_back({helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                                   additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),
-                                   "Tenor Basis Swap", marketQuote->name(), marketQuote->quote()->value(),
+        data.cashflowGenerator = [helper, recIndex, payIndex, index, this]() {
 
-                                   std::function<std::vector<TradeCashflowReportData>()>{[helper, index, this]() {
-                                       QL_REQUIRE(!helper->discountHandle().empty(),
-                                                  "YieldCurve::addTenorBasisSwap(): discount handle is empty.");
-                                       auto dsc = *helper->discountHandle();
-                                       return getCashflowReportData(
-                                           {helper->swap()->recLeg(), helper->swap()->payLeg()}, {false, true},
-                                           {1.0E6, 1.0E6}, currency_[index].code(),
-                                           {currency_[index].code(), currency_[index].code()}, asofDate_, {dsc, dsc},
-                                           {1.0, 1.0}, {}, {});
-                                   }},
-                                   std::function<double()>{[helper]() { return helper->quoteError(); }}});
-        }
+            // The tenor basis swap helper may have an empty discount curve.
+            // Prefer discount, then receive projection, then pay projection.
+            Handle<YieldTermStructure> ytsh = helper->discountHandle();
+            if (ytsh.empty())
+                ytsh = recIndex->forwardingTermStructure();
+            if (ytsh.empty())
+                ytsh = payIndex->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addTenorBasisSwap(): all yield term structure handles empty.");
+            const auto& yts = *ytsh;
+
+            vector<Leg> legs{helper->swap()->recLeg(), helper->swap()->payLeg()};
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+            vector<Real> fxRates{ 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addTenorBasisTwoSwaps(const std::size_t index,
-                                       const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                       vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::TenorBasisTwoSwap,
-               "Conventions ID does not give tenor basis two swap conventions.");
-    QuantLib::ext::shared_ptr<TenorBasisTwoSwapConvention> basisSwapConvention =
-        QuantLib::ext::dynamic_pointer_cast<TenorBasisTwoSwapConvention>(convention);
+void YieldCurve::addTenorBasisTwoSwaps(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<TenorBasisYieldCurveSegment> basisSwapSegment =
-        QuantLib::ext::dynamic_pointer_cast<TenorBasisYieldCurveSegment>(segment);
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto tbsConvention = conventions->get<TenorBasisTwoSwapConvention>(segment->conventionsID());
 
-    // If short index projection curve ID is not this curve.
-    string shortCurveID = basisSwapSegment->receiveProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> shortIndex = basisSwapConvention->shortIndex();
-    bool shortIndexGiven = false;
-    if (shortCurveID != curveConfig_[index]->curveID() && !shortCurveID.empty()) {
-        shortCurveID = yieldCurveKey(currency_[index], shortCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> shortCurve;
-        auto it = requiredYieldCurveHandles_.find(shortCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            shortCurve = it->second;
-        } else {
-            QL_FAIL("The short side projection curve, " << shortCurveID
-                                                        << ", required in the building "
-                                                           "of the curve, "
-                                                        << curveSpec_[index]->name() << ", was not found.");
-        }
-        shortIndex = shortIndex->clone(shortCurve);
-        shortIndexGiven = true;
-    }
+    auto tbsSegment = ext::dynamic_pointer_cast<TenorBasisYieldCurveSegment>(segment);
+    QL_REQUIRE(tbsSegment, "YieldCurve: expected a 'TenorBasisYieldCurveSegment' while "
+        "processing tenor basis swaps for curve " << curveConfig_[index]->curveID());
 
-    // If long index projection curve ID is not this curve.
-    string longCurveID = basisSwapSegment->payProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> longIndex = basisSwapConvention->longIndex();
-    bool longIndexGiven = false;
-    if (longCurveID != curveConfig_[index]->curveID() && !longCurveID.empty()) {
-        longCurveID = yieldCurveKey(currency_[index], longCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> longCurve;
-        auto it = requiredYieldCurveHandles_.find(longCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            longCurve = it->second;
-        } else {
-            QL_FAIL("The projection curve, " << longCurveID
-                                             << ", required in the building "
-                                                "of the curve, "
-                                             << curveSpec_[index]->name() << ", was not found.");
-        }
-        longIndex = longIndex->clone(longCurve);
-        longIndexGiven = true;
-    }
+    // Link short and long indices to their associated yield term structures, if given.
+    auto [shortIndex, shortIndexTsGiven] = getIndexWithTs(index, tbsConvention->shortIndex(),
+        tbsSegment->receiveProjectionCurveID());
+    auto [longIndex, longIndexTsGiven] = getIndexWithTs(index, tbsConvention->longIndex(),
+        tbsSegment->payProjectionCurveID());
 
-    auto basisSwapQuoteIDs = basisSwapSegment->quotes();
-    for (Size i = 0; i < basisSwapQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(basisSwapQuoteIDs[i], asofDate_);
+    auto pc = segment->pillarChoice();
+    for (const auto& quoteId : tbsSegment->quotes()) {
 
-        // Check that we have a valid basis swap quote
-        QuantLib::ext::shared_ptr<BasisSwapQuote> basisSwapQuote;
-        if (marketQuote) {
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::BASIS_SWAP,
-                       "Market quote not of type basis swap.");
-            basisSwapQuote = QuantLib::ext::dynamic_pointer_cast<BasisSwapQuote>(marketQuote);
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
 
-            // Create a tenor basis swap helper if we do.
-            Period basisSwapTenor = basisSwapQuote->maturity();
-            auto helper = QuantLib::ext::make_shared<BasisTwoSwapHelper>(
-                basisSwapQuote->quote(), basisSwapTenor, basisSwapConvention->calendar(),
-                basisSwapConvention->longFixedFrequency(), basisSwapConvention->longFixedConvention(),
-                basisSwapConvention->longFixedDayCounter(), longIndex, longIndexGiven,
-                basisSwapConvention->shortFixedFrequency(), basisSwapConvention->shortFixedConvention(),
-                basisSwapConvention->shortFixedDayCounter(), shortIndex, basisSwapConvention->longMinusShort(),
-                shortIndexGiven, discountCurve_[index], discountCurveGiven_[index],
-                pillarChoice(segment->pillarChoice()));
+        auto tbsQuote = ext::dynamic_pointer_cast<BasisSwapQuote>(marketQuote);
+        QL_REQUIRE(tbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type basis swap.");
 
-            instruments.push_back({helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                                   additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),
-                                   "Tenor Basis Two Swaps", marketQuote->name(), marketQuote->quote()->value(),
-                                   std::function<std::vector<TradeCashflowReportData>()>{[helper, index, this]() {
-                                       QL_REQUIRE(!helper->discountHandle().empty(),
-                                                  "YieldCurve::addTenorBasisSwap(): discount handle is empty.");
-                                       auto dsc = *helper->discountHandle();
-                                       return getCashflowReportData(
-                                           {helper->longSwap()->fixedLeg(), helper->longSwap()->floatingLeg(),
-                                            helper->shortSwap()->fixedLeg(), helper->shortSwap()->floatingLeg()},
-                                           {false, true, true, false}, {1.0E6, 1.0E6, 1.0E6, 1.0E6},
-                                           currency_[index].code(),
-                                           {currency_[index].code(), currency_[index].code(), currency_[index].code(),
-                                            currency_[index].code()},
-                                           asofDate_, {dsc, dsc, dsc, dsc}, {1.0, 1.0, 1.0, 1.0}, {}, {});
-                                   }},
-                                   std::function<double()>{[helper]() { return helper->quoteError(); }}});
-        }
+        auto helper = createBasisTwoSwapHelper(tbsQuote, tbsConvention, discountCurve_[index],
+            discountCurveGiven_[index], shortIndex, shortIndexTsGiven, longIndex, longIndexTsGiven, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "Tenor Basis Two Swaps", marketQuote);
+
+        data.cashflowGenerator = [helper, shortIndex, longIndex, index, this]() {
+
+            // The tenor basis swap helper may have an empty discount curve.
+            // Prefer discount, then short projection, then long projection.
+            Handle<YieldTermStructure> ytsh = helper->discountHandle();
+            if (ytsh.empty())
+                ytsh = shortIndex->forwardingTermStructure();
+            if (ytsh.empty())
+                ytsh = longIndex->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addTenorBasisSwap(): all yield term structure handles empty.");
+            const auto& yts = *ytsh;
+
+            vector<Leg> legs{
+                helper->longSwap()->fixedLeg(),
+                helper->longSwap()->floatingLeg(),
+                helper->shortSwap()->fixedLeg(),
+                helper->shortSwap()->floatingLeg()
+            };
+            vector<bool> isPayer{ false, true, true, false };
+            vector<Real> multipliers{ 1.0E6, 1.0E6, 1.0E6, 1.0E6 };
+            const string& baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy, baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts, yts, yts };
+            vector<Real> fxRates{ 1.0, 1.0, 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
-void YieldCurve::addBMABasisSwaps(const std::size_t index, const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                  vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::BMABasisSwap,
-               "Conventions ID does not give bma basis swap conventions.");
-    QuantLib::ext::shared_ptr<BMABasisSwapConvention> bmaBasisSwapConvention =
-        QuantLib::ext::dynamic_pointer_cast<BMABasisSwapConvention>(convention);
+void YieldCurve::addBMABasisSwaps(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<SimpleYieldCurveSegment> bmaBasisSwapSegment =
-        QuantLib::ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
-    QL_REQUIRE(bmaBasisSwapSegment, "BMA basis swap segment of " + curveSpec_[index]->ccy() + "/" +
-                                        curveSpec_[index]->curveConfigID() +
-                                        " did not successfully cast to a BMA basis swap yield curve segment!");
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto bmaConvention = conventions->get<BMABasisSwapConvention>(segment->conventionsID());
 
-    auto bmaIndex =
-        QuantLib::ext::dynamic_pointer_cast<BMAIndexWrapper>(bmaBasisSwapConvention->bmaIndex()->clone(h_[index]));
+    auto bmaSegment = ext::dynamic_pointer_cast<SimpleYieldCurveSegment>(segment);
+    QL_REQUIRE(bmaSegment, "YieldCurve: expected a 'SimpleYieldCurveSegment' while "
+        "processing BMA basis swaps for curve " << curveConfig_[index]->curveID());
 
-    auto tmpIndex = bmaBasisSwapConvention->index();
-    string indexCurveID = yieldCurveKey(currency_[index], bmaBasisSwapSegment->projectionCurveID(), asofDate_);
-    QuantLib::Handle<YieldTermStructure> indexCurve;
-    if (auto it = requiredYieldCurveHandles_.find(indexCurveID); it != requiredYieldCurveHandles_.end()) {
-        indexCurve = it->second;
-    } else {
-        QL_FAIL("The index projection curve, " << indexCurveID
-                                               << ", required in the building "
-                                                  "of the curve, "
-                                               << curveSpec_[index]->name() << ", was not found.");
-    }
-    tmpIndex = tmpIndex->clone(indexCurve);
+    // BMA index linked to this curve that we will bootstrap as its projection curve.
+    auto bmaIndex = dynamic_pointer_cast<BMAIndexWrapper>(bmaConvention->bmaIndex()->clone(h_[index]));
 
-    auto bmaBasisSwapQuoteIDs = bmaBasisSwapSegment->quotes();
-    for (Size i = 0; i < bmaBasisSwapQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(bmaBasisSwapQuoteIDs[i], asofDate_);
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<BMASwapQuote> bmaBasisSwapQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::BMA_SWAP,
-                       "Market quote not of type bma swap.");
-            QL_REQUIRE(marketQuote->quoteType() == MarketDatum::QuoteType::RATIO, "Market quote not of type ratio.");
-            bmaBasisSwapQuote = QuantLib::ext::dynamic_pointer_cast<BMASwapQuote>(marketQuote);
-            auto helper = QuantLib::ext::make_shared<BMASwapRateHelper>(
-                bmaBasisSwapQuote->quote(), bmaBasisSwapQuote->maturity(), bmaIndex->fixingDays(),
-                bmaIndex->fixingCalendar(), bmaBasisSwapQuote->term(), bmaIndex->businessDayConvention(),
-                bmaIndex->dayCounter(), bmaIndex->bma(), bmaBasisSwapConvention->bmaPaymentCalendar(),
-                bmaBasisSwapConvention->bmaPaymentConvention(), bmaBasisSwapConvention->bmaPaymentLag(),
-                bmaBasisSwapConvention->indexSettlementDays(), bmaBasisSwapConvention->indexPaymentPeriod(),
-                bmaBasisSwapConvention->indexConvention(), tmpIndex, bmaBasisSwapConvention->indexPaymentCalendar(),
-                bmaBasisSwapConvention->indexPaymentConvention(), bmaBasisSwapConvention->indexPaymentLag(),
-                bmaBasisSwapConvention->overnightLockoutDays(), discountCurve_[index],
-                pillarChoice(segment->pillarChoice()));
-            instruments.push_back(
-                {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                 additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "SIFMA Swap",
-                 marketQuote->name(), marketQuote->quote()->value(),
-                 std::function<std::vector<TradeCashflowReportData>()>{[helper, index, this]() {
-                     auto dsc = discountCurveGiven_[index] ? *discountCurve_[index]
-                                                           : *helper->swap()->bmaIndex()->forwardingTermStructure();
-                     return getCashflowReportData({helper->swap()->indexLeg(), helper->swap()->bmaLeg()}, {false, true},
-                                                  {1.0E6, 1.0E6}, currency_[index].code(),
-                                                  {currency_[index].code(), currency_[index].code()}, asofDate_,
-                                                  {dsc, dsc}, {1.0, 1.0}, {}, {});
-                 }},
-                 std::function<double()>{[helper]() { return helper->quoteError(); }}});
-        }
+    // Ibor index for the Ibor index leg.
+    string indexCurveSpec = yieldCurveKey(currency_[index], bmaSegment->projectionCurveID());
+    auto it = requiredYieldCurveHandles_.find(indexCurveSpec);
+    QL_REQUIRE(it != requiredYieldCurveHandles_.end(), "The index projection curve, " << indexCurveSpec
+        << ", required in the building of the curve, " << curveSpec_[index]->name() << ", was not found.");
+    auto iborIndex = bmaConvention->index()->clone(it->second);
+
+    auto pc = segment->pillarChoice();
+    const auto& bmaBasisQuoteIds = bmaSegment->quotes();
+
+    for (const auto& quoteId : bmaBasisQuoteIds) {
+
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto bmaQuote = ext::dynamic_pointer_cast<BMASwapQuote>(marketQuote);
+        QL_REQUIRE(bmaQuote, "Expected market quote (" << marketQuote->name() << ") to be of type BMA swap.");
+        QL_REQUIRE(marketQuote->quoteType() == MarketDatum::QuoteType::RATIO, "Expected market quote ("
+            << marketQuote->name() << ") to be of quote type ratio.");
+
+        auto helper = createBmaSwapHelper(bmaQuote, bmaConvention, discountCurve_[index], bmaIndex, iborIndex, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "SIFMA Swap", marketQuote);
+
+        data.cashflowGenerator = [helper, index, this]() {
+
+            auto swap = helper->swap();
+            auto ytsh = discountCurveGiven_[index] ? discountCurve_[index]
+                : swap->bmaIndex()->forwardingTermStructure();
+            QL_REQUIRE(!ytsh.empty(), "YieldCurve::addTenorBasisSwap(): all yield term structure handles empty.");
+            const auto& yts = *ytsh;
+
+            vector<Leg> legs{ swap->indexLeg(), swap->bmaLeg() };
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = currency_[index].code();
+            vector<string> currencies{ baseCcy, baseCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ yts, yts };
+            vector<Real> fxRates{ 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
 }
 
@@ -3205,13 +2974,12 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
     // Store yield curve name for warning messages below.
     string curveName = curveSpec_[index]->name();
 
-    const ext::shared_ptr<Conventions>& conventions = InstrumentConventions::instance().conventions();
-    ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::FX, "Conventions ID does not give FX forward conventions.");
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto fxConvention = conventions->get<FXConvention>(segment->conventionsID());
 
-    auto fxConvention = ext::dynamic_pointer_cast<FXConvention>(convention);
     auto fxForwardSegment = ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
+    QL_REQUIRE(fxForwardSegment, "YieldCurve: expected a 'CrossCcyYieldCurveSegment' while "
+        "processing FX forwards for curve " << curveName);
 
     // Need to retrieve the discount curve, `knownDiscountCurve`, in the other currency, `knownCurrency`.
     Currency knownCurrency;
@@ -3223,36 +2991,13 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         QL_FAIL("One of the currencies in the FX forward bootstrap "
                 "instruments needs to match the yield curve currency.");
     }
-
-    string knownDiscountID = fxForwardSegment->foreignDiscountCurveID();
-    Handle<YieldTermStructure> knownDiscountCurve;
-    if (!knownDiscountID.empty()) {
-        knownDiscountID = yieldCurveKey(knownCurrency, knownDiscountID, asofDate_);
-        auto it = requiredYieldCurveHandles_.find(knownDiscountID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            knownDiscountCurve = it->second;
-        } else {
-            QL_FAIL("YieldCurve: the foreign discount curve, " << knownDiscountID << ", required in the building "
-                "of the curve, " << curveName << ", was not found.");
-        }
-    } else {
-        // Fall back on the foreign discount curve if no index given.
-        // Look up the inccy discount curve. This falls back to default if no inccy curve found.
-        DLOG("YieldCurve: while adding FX forwards, no discount curve provided for building curve "
-             << curveName << ". Looking up the inccy curve in the market.")
-        knownDiscountCurve = market_->discountCurve(knownCurrency.code(), Market::inCcyConfiguration);
-    }
+    auto knownDiscountCurve = getDiscountCurve(index, fxForwardSegment->foreignDiscountCurveID(), knownCurrency);
 
     // Need to retrieve the market FX spot rate
     const string& spotRateID = fxForwardSegment->spotRateID();
-    ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
-
-    // Create an FX spot quote from the retrieved FX spot rate
+    auto fxSpotQuote = getFxSpotQuote(spotRateID, asofDate_, loader_, fxTriangulation_);
     Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
     Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
-
-    // Configured quotes and whether they are optional or not.
-    const auto& fxForwardQuoteIDs = fxForwardSegment->quotes();
 
     // Determine the spot date and the start and end date of the short FX swaps i.e. ON, TN and SN.
     ShortFxSwapDates fxSwapDates = generateShortFxDates(*fxConvention, asofDate_);
@@ -3279,6 +3024,9 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
     // debate but because the legacy code used the adjusted reference date when spot relative is false, we keep that.
     // If necessary, we can add an additional flag to FXConvention for this.
     Date referenceDate = fxConvention->spotRelative() ? fxSwapDates.spotDate : settlementCalendar.adjust(asofDate_);
+
+    // Configured quotes and whether they are optional or not.
+    const auto& fxForwardQuoteIDs = fxForwardSegment->quotes();
 
     // If present in the curve config, store the ON, TN and SN quotes if the loader has them.
     using FXTenor = FXForwardQuote::FxFwdString;
@@ -3518,7 +3266,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         } else if (matchesIdx(FXTenor::TN, i)) {
             // Deal with the TN quote.
 
-            // Two paths, the ON quote is an outright price quote else it is treated as a points quote.
+            // Two paths, the TN quote is an outright price quote else it is treated as a points quote.
             if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
 
                 // We know in this branch that the TN quote is an outright FX rate for settlement TOM.
@@ -3611,14 +3359,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
             fxSwapStartDate, fxSwapEndDate, isFxBaseCurrencyCollateralCurrency, knownDiscountCurve, pillarToUse);
 
         // Create the RateHelperData instance to be added to the instruments vector.
-        RateHelperData data{
-            fxSwapHelper,
-            mainPillarDate(segment->pillarChoice(), fxSwapHelper->pillarDate()),
-            additionalPillarDates(segment->pillarChoice(), fxSwapHelper->earliestDate()),
-            "FX Forward",
-            marketQuote->name(),
-            marketQuote->quote()->value()
-        };
+        auto data = makeRateHelperData(fxSwapHelper, segment->pillarChoice(), "FX Forward", marketQuote);
         data.datedQuote = isFxFwdDateBased(fxForwardQuote->term());
 
         data.cashflowGenerator = [fxSwapHelper, knownCurrency, knownDiscountCurve, fxSpotSourceCcy,
@@ -3654,10 +3395,6 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                 discountCurves, fxRates, {}, {});
         };
 
-        data.quoteErrorGenerator = [fxSwapHelper]() {
-            return fxSwapHelper->quoteError();
-        };
-
         // Add the rate helper data to the instruments vector.
         instruments.push_back(std::move(data));
     }
@@ -3665,488 +3402,396 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
     DLOG("YieldCurve::addFXForwards() done");
 }
 
-void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index,
-                                       const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                       vector<RateHelperData>& instruments) {
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::CrossCcyBasis, "Conventions ID does not give cross currency "
-                                                                      "basis swap conventions.");
-    QuantLib::ext::shared_ptr<CrossCcyBasisSwapConvention> basisSwapConvention =
-        QuantLib::ext::dynamic_pointer_cast<CrossCcyBasisSwapConvention>(convention);
+void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
 
-    /* Is this yield curve on the flat side or spread side */
-    bool onFlatSide = (currency_[index] == basisSwapConvention->flatIndex()->currency());
+    // Note: in naming below, "this curve currency" refers to the currency of the yield curve being built using the 
+    // cross currency basis swap configuration. It is labelled "Domestic" in the configuration e.g. 
+    // "ProjectionCurveDomestic". The "other curve currency" refers to the other currency in the cross currency basis 
+    // swap. It is labelled "Foreign" in the configuration e.g. "ProjectionCurveForeign".
 
-    QuantLib::ext::shared_ptr<CrossCcyYieldCurveSegment> basisSwapSegment =
-        QuantLib::ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto ccbsConvention = conventions->get<CrossCcyBasisSwapConvention>(segment->conventionsID());
 
-    /* Need to retrieve the market FX spot rate */
-    string spotRateID = basisSwapSegment->spotRateID();
-    QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotQuote = getFxSpotQuote(spotRateID);
+    auto ccbsSegment = ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
+    QL_REQUIRE(ccbsSegment, "YieldCurve: expected a 'CrossCcyYieldCurveSegment' while "
+        "processing cross currency basis swaps for curve " << curveConfig_[index]->curveID());
 
-    /* Create an FX spot quote from the retrieved FX spot rate */
-    Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
-    Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
+    // Is this yield curve on the flat side or spread side
+    const auto& thisCurveCcy = currency_[index];
+    bool thisCurveIsFlatLeg = thisCurveCcy == ccbsConvention->flatIndex()->currency();
 
-    /* Determine FX spot date */
-    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
+    // Need to retrieve the market FX spot rate
+    auto fxSpotQuote = getFxSpotQuote(ccbsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
+    Currency fxSpotForCcy = parseCurrency(fxSpotQuote->unitCcy());
+    Currency fxSpotDomCcy = parseCurrency(fxSpotQuote->ccy());
 
-    /* Need to retrieve the discount curve in the other (foreign) currency. */
-    string foreignDiscountID = basisSwapSegment->foreignDiscountCurveID();
-    Currency foreignCcy = fxSpotSourceCcy == currency_[index] ? fxSpotTargetCcy : fxSpotSourceCcy;
-    Handle<YieldTermStructure> foreignDiscountCurve;
-    if (!foreignDiscountID.empty()) {
-        foreignDiscountID = yieldCurveKey(foreignCcy, foreignDiscountID, asofDate_);
-        auto it = requiredYieldCurveHandles_.find(foreignDiscountID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            foreignDiscountCurve = it->second;
-        } else {
-            QL_FAIL("The foreign discount curve, " << foreignDiscountID
-                                                   << ", required in the building "
-                                                      "of the curve, "
-                                                   << curveSpec_[index]->name() << ", was not found.");
-        }
+    // Need to retrieve the discount curve for the other currency leg in the cross currency basis swap.
+    const Currency& otherCcy = fxSpotForCcy == thisCurveCcy ? fxSpotDomCcy : fxSpotForCcy;
+    auto otherDisc = getDiscountCurve(index, ccbsSegment->foreignDiscountCurveID(), otherCcy);
+
+    // Need to retrieve the projection curve for the other currency leg in the cross currency basis swap.
+    // If its ID is empty, set it equal to the other currency discount curve.
+    auto otherIndex = thisCurveIsFlatLeg ? ccbsConvention->spreadIndex() : ccbsConvention->flatIndex();
+    otherIndex = getIndexWithTs(index, otherIndex, ccbsSegment->foreignProjectionCurveID(), otherDisc);
+
+    // Link the index projection curve on this curve's currency leg of the xccy basis swap if required.
+    auto thisIndex = thisCurveIsFlatLeg ? ccbsConvention->flatIndex() : ccbsConvention->spreadIndex();
+    thisIndex = getIndexWithTs(index, thisIndex, ccbsSegment->domesticProjectionCurveID()).first;
+
+    // Get FX spot convention and date.
+    auto fxConvention = getFxConvention(fxSpotForCcy.code() + fxSpotDomCcy.code());
+    Date fxSpotDate = spotDate(*fxConvention, asofDate_);
+
+    if (ccbsConvention->isResettable()) {
+        addCrossCcyResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotQuote, fxConvention, fxSpotDate,
+            thisCurveIsFlatLeg, thisIndex, otherDisc, otherIndex, instruments);
     } else {
-        // fall back on the foreign discount curve if no index given
-        // look up the inccy discount curve - falls back to defualt if no inccy
-        DLOG("YieldCurve::addCrossCcyBasisSwaps No discount curve provided for building curve "
-             << curveSpec_[index]->name() << ", looking up the inccy curve in the market.")
-        foreignDiscountCurve = market_->discountCurve(foreignCcy.code(), Market::inCcyConfiguration);
-    }
-
-    /* Need to retrieve the foreign projection curve in the other currency. If its ID is empty,
-       set it equal to the foreign discount curve. */
-    string foreignProjectionCurveID = basisSwapSegment->foreignProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> foreignIndex =
-        onFlatSide ? basisSwapConvention->spreadIndex() : basisSwapConvention->flatIndex();
-    if (foreignProjectionCurveID.empty()) {
-        foreignIndex = foreignIndex->clone(foreignDiscountCurve);
-    } else {
-        foreignProjectionCurveID = yieldCurveKey(foreignCcy, foreignProjectionCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> foreignProjectionCurve;
-        auto it = requiredYieldCurveHandles_.find(foreignProjectionCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            foreignProjectionCurve = it->second;
-        } else {
-            QL_FAIL("The foreign projection curve, " << foreignProjectionCurveID
-                                                     << ", required in the building "
-                                                        "of the curve, "
-                                                     << curveSpec_[index]->name() << ", was not found.");
-        }
-        foreignIndex = foreignIndex->clone(foreignProjectionCurve);
-    }
-
-    // If domestic index projection curve ID is not this curve.
-    string domesticProjectionCurveID = basisSwapSegment->domesticProjectionCurveID();
-    QuantLib::ext::shared_ptr<IborIndex> domesticIndex =
-        onFlatSide ? basisSwapConvention->flatIndex() : basisSwapConvention->spreadIndex();
-    if (domesticProjectionCurveID != curveConfig_[index]->curveID() && !domesticProjectionCurveID.empty()) {
-        domesticProjectionCurveID = yieldCurveKey(currency_[index], domesticProjectionCurveID, asofDate_);
-        QuantLib::Handle<YieldTermStructure> domesticProjectionCurve;
-        auto it = requiredYieldCurveHandles_.find(domesticProjectionCurveID);
-        if (it != requiredYieldCurveHandles_.end()) {
-            domesticProjectionCurve = it->second;
-        } else {
-            QL_FAIL("The domestic projection curve, " << domesticProjectionCurveID
-                                                      << ", required in the"
-                                                         " building of the curve, "
-                                                      << curveSpec_[index]->name() << ", was not found.");
-        }
-        domesticIndex = domesticIndex->clone(domesticProjectionCurve);
-    }
-
-    /* Arrange the discount curves and indices for use in the helper */
-    RelinkableHandle<YieldTermStructure> flatDiscountCurve;
-    RelinkableHandle<YieldTermStructure> spreadDiscountCurve;
-    QuantLib::ext::shared_ptr<IborIndex> flatIndex;
-    QuantLib::ext::shared_ptr<IborIndex> spreadIndex;
-    bool flatDiscountCurveGiven, spreadDiscountCurveGiven;
-    if (onFlatSide) {
-        if (!discountCurve_[index].empty())
-            flatDiscountCurve.linkTo(*discountCurve_[index]);
-        spreadDiscountCurve.linkTo(*foreignDiscountCurve);
-        flatIndex = domesticIndex;
-        spreadIndex = foreignIndex;
-        flatDiscountCurveGiven = discountCurveGiven_[index];
-        spreadDiscountCurveGiven = true;
-    } else {
-        flatDiscountCurve.linkTo(*foreignDiscountCurve);
-        if (!discountCurve_[index].empty())
-            spreadDiscountCurve.linkTo(*discountCurve_[index]);
-        flatIndex = foreignIndex;
-        spreadIndex = domesticIndex;
-        flatDiscountCurveGiven = true;
-        spreadDiscountCurveGiven = discountCurveGiven_[index];
-    }
-
-    Period flatTenor = basisSwapConvention->flatTenor();
-    Period spreadTenor = basisSwapConvention->spreadTenor();
-
-    const auto& basisSwapQuoteIDs = basisSwapSegment->quotes();
-    for (Size i = 0; i < basisSwapQuoteIDs.size(); i++) {
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(basisSwapQuoteIDs[i], asofDate_);
-
-        // Check that we have a valid basis swap quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<CrossCcyBasisSwapQuote> basisSwapQuote;
-            QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::CC_BASIS_SWAP,
-                       "Market quote not of type cross "
-                       "currency basis swap.");
-            basisSwapQuote = QuantLib::ext::dynamic_pointer_cast<CrossCcyBasisSwapQuote>(marketQuote);
-
-            // Create a cross currency basis swap helper if we do.
-            Period basisSwapTenor = basisSwapQuote->maturity();
-            bool isResettableSwap = basisSwapConvention->isResettable();
-            if (!isResettableSwap) {
-
-                auto helper = QuantLib::ext::make_shared<CrossCcyBasisSwapHelper>(
-                    basisSwapQuote->quote(), fxSpotQuote->quote(), basisSwapConvention->settlementDays(),
-                    basisSwapConvention->settlementCalendar(), basisSwapTenor, basisSwapConvention->rollConvention(),
-                    flatIndex, spreadIndex, flatDiscountCurve, spreadDiscountCurve, true, true, flatDiscountCurveGiven,
-                    spreadDiscountCurveGiven, basisSwapConvention->eom(),
-                    flatIndex->currency().code() != fxSpotQuote->unitCcy(), flatTenor, spreadTenor, 0.0, 1.0, 1.0,
-                    Calendar(), Calendar(), std::vector<Natural>{fxConv->spotDays()},
-                    std::vector<Calendar>{fxConv->advanceCalendar()},
-                    basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
-                    basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
-                    basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
-                    basisSwapConvention->isAveraged(), basisSwapConvention->flatIncludeSpread(),
-                    basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
-                    basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
-                    pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
-
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Swap",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{
-                         [helper, fxSpotSourceCcy, fxSpotTargetCcy, fxSpotQuote, fxSpotSettlementDate, flatIndex,
-                          flatDiscountCurveGiven, spreadDiscountCurveGiven, flatDiscountCurve, spreadDiscountCurve,
-                          this]() {
-                             QuantLib::ext::shared_ptr<YieldTermStructure> forCurve, domCurve;
-                             auto bootstrappedCurve =
-                                 QuantLib::ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
-                             Size forLegIndex, domLegIndex;
-                             if (flatIndex->currency().code() != fxSpotQuote->unitCcy()) {
-                                 // flat index is dom
-                                 domCurve = flatDiscountCurveGiven ? *flatDiscountCurve : bootstrappedCurve;
-                                 forCurve = spreadDiscountCurveGiven ? *spreadDiscountCurve : bootstrappedCurve;
-                                 domLegIndex = 1;
-                                 forLegIndex = 0;
-                             } else {
-                                 // flat index is for
-                                 forCurve = flatDiscountCurveGiven ? *flatDiscountCurve : bootstrappedCurve;
-                                 domCurve = spreadDiscountCurveGiven ? *spreadDiscountCurve : bootstrappedCurve;
-                                 domLegIndex = 0;
-                                 forLegIndex = 1;
-                             }
-                             return getCashflowReportData(
-                                 {helper->swap()->leg(forLegIndex), helper->swap()->leg(domLegIndex)}, {false, true},
-                                 {1.0E6, 1.0E6}, fxSpotTargetCcy.code(),
-                                 {fxSpotSourceCcy.code(), fxSpotTargetCcy.code()}, asofDate_, {forCurve, domCurve},
-                                 {fxSpotQuote->quote()->value() * domCurve->discount(fxSpotSettlementDate) /
-                                      forCurve->discount(fxSpotSettlementDate),
-                                  1.0},
-                                 {}, {});
-                         }},
-                     std::function<double()>{[helper]() { return helper->quoteError(); }}});
-
-            } else { // the quote is for a cross currency basis swap with a resetting notional
-
-                bool resetsOnFlatLeg = basisSwapConvention->flatIndexIsResettable();
-                // the convention here is to call the resetting leg the "domestic leg",
-                // and the constant notional leg the "foreign leg"
-                bool spreadOnForeignCcy = resetsOnFlatLeg ? true : false;
-                QuantLib::ext::shared_ptr<IborIndex> foreignIndex = resetsOnFlatLeg ? spreadIndex : flatIndex;
-                Handle<YieldTermStructure> foreignDiscount = resetsOnFlatLeg ? spreadDiscountCurve : flatDiscountCurve;
-                QuantLib::ext::shared_ptr<IborIndex> domesticIndex = resetsOnFlatLeg ? flatIndex : spreadIndex;
-                Handle<YieldTermStructure> domesticDiscount = resetsOnFlatLeg ? flatDiscountCurve : spreadDiscountCurve;
-                Handle<Quote> finalFxSpotQuote = fxSpotQuote->quote();
-                // we might have to flip the given fx spot quote
-                if (foreignIndex->currency().code() != fxSpotQuote->unitCcy()) {
-                    auto m = [](Real x) { return 1.0 / x; };
-                    finalFxSpotQuote =
-                        Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxSpotQuote->quote(), m));
-                }
-                Period foreignTenor = resetsOnFlatLeg ? spreadTenor : flatTenor;
-                Period domesticTenor = resetsOnFlatLeg ? flatTenor : spreadTenor;
-
-                bool foreignCurveGiven = resetsOnFlatLeg ? spreadDiscountCurveGiven : flatDiscountCurveGiven;
-                bool domesticCurveGiven = resetsOnFlatLeg ? flatDiscountCurveGiven : spreadDiscountCurveGiven;
-
-                auto helper = QuantLib::ext::make_shared<CrossCcyBasisMtMResetSwapHelper>(
-                    basisSwapQuote->quote(), finalFxSpotQuote, basisSwapConvention->settlementDays(),
-                    basisSwapConvention->settlementCalendar(), basisSwapTenor, basisSwapConvention->rollConvention(),
-                    foreignIndex, domesticIndex, foreignDiscount, domesticDiscount, true, true, foreignCurveGiven,
-                    domesticCurveGiven, Handle<YieldTermStructure>(), Handle<YieldTermStructure>(),
-                    basisSwapConvention->eom(), spreadOnForeignCcy, foreignTenor, domesticTenor,
-                    basisSwapConvention->paymentLag(), basisSwapConvention->flatPaymentLag(),
-                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
-                    basisSwapConvention->includeSpread(), basisSwapConvention->lookback(),
-                    basisSwapConvention->fixingDays(), basisSwapConvention->rateCutoff(),
-                    basisSwapConvention->isAveraged(), basisSwapConvention->flatIncludeSpread(),
-                    basisSwapConvention->flatLookback(), basisSwapConvention->flatFixingDays(),
-                    basisSwapConvention->flatRateCutoff(), basisSwapConvention->flatIsAveraged(), true,
-                    pillarChoice(segment->pillarChoice()), Date(), basisSwapConvention->observationShift(),
-                    basisSwapConvention->flatObservationShift(), fxConv->settlementConvention());
-
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Resettable Swap",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{
-                         [helper, foreignCurveGiven, domesticCurveGiven, foreignDiscount, domesticDiscount,
-                          foreignIndex, domesticIndex, finalFxSpotQuote, fxSpotSettlementDate, this]() {
-                             QuantLib::ext::shared_ptr<YieldTermStructure> forCurve, domCurve;
-                             auto bootstrappedCurve =
-                                 QuantLib::ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
-                             forCurve = foreignCurveGiven ? *foreignDiscount : bootstrappedCurve;
-                             domCurve = domesticCurveGiven ? *domesticDiscount : bootstrappedCurve;
-                             return getCashflowReportData(
-                                 {helper->swap()->leg(0), helper->swap()->leg(1), helper->swap()->leg(2)},
-                                 {false, true, true}, {1.0E6, 1.0E6, 1.0E6}, domesticIndex->currency().code(),
-                                 {foreignIndex->currency().code(), domesticIndex->currency().code(),
-                                  domesticIndex->currency().code()},
-                                 asofDate_, {forCurve, domCurve, domCurve},
-                                 {finalFxSpotQuote->value() * domCurve->discount(fxSpotSettlementDate) /
-                                      forCurve->discount(fxSpotSettlementDate),
-                                  1.0, 1.0},
-                                 {}, {});
-                         }},
-                     std::function<double()>{[helper]() { return helper->quoteError(); }}});
-            }
-        }
+        addCrossCcyNonResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotQuote->quote(), fxSpotDomCcy,
+            fxSpotForCcy, fxConvention, fxSpotDate, thisCurveIsFlatLeg, thisIndex, otherDisc, otherIndex, instruments);
     }
 }
 
-void YieldCurve::addCrossCcyFixFloatSwaps(const std::size_t index,
-                                          const QuantLib::ext::shared_ptr<YieldCurveSegment>& segment,
-                                          vector<RateHelperData>& instruments) {
+void YieldCurve::addCrossCcyNonResettingBasisSwaps(const Size index,
+    const ext::shared_ptr<CrossCcyYieldCurveSegment>& ccbsSegment,
+    const ext::shared_ptr<CrossCcyBasisSwapConvention>& ccbsConvention,
+    const Handle<Quote>& fxSpotQuote,
+    const Currency& fxSpotDomCcy,
+    const Currency& fxSpotForCcy,
+    const ext::shared_ptr<FXConvention>& fxConvention,
+    const Date& fxSpotDate,
+    bool thisCurveIsFlatLeg,
+    const ext::shared_ptr<IborIndex>& thisIndex,
+    const Handle<YieldTermStructure>& otherDisc,
+    const ext::shared_ptr<IborIndex>& otherIndex,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> convention = conventions->get(segment->conventionsID());
-    QL_REQUIRE(convention, "No conventions found with ID: " << segment->conventionsID());
-    QL_REQUIRE(convention->type() == Convention::Type::CrossCcyFixFloat,
-               "Conventions ID does not give cross currency fix float swap conventions.");
-    QuantLib::ext::shared_ptr<CrossCcyFixFloatSwapConvention> swapConvention =
-        QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwapConvention>(convention);
+    // Arrange the flat and spread indices for use in the helper based on `thisCurveIsFlatLeg` value.
+    const auto& flatIndex = thisCurveIsFlatLeg ? thisIndex : otherIndex;
+    const auto& spreadIndex = thisCurveIsFlatLeg ? otherIndex : thisIndex;
 
-    QL_REQUIRE(swapConvention->fixedCurrency() == currency_[index],
-               "The yield curve currency must " << "equal the cross currency fix float swap's fixed leg currency");
+    // Arrange the flat and spread discount curves for use in the helper based on `thisCurveIsFlatLeg` value.
+    const auto& flatDiscCurve = thisCurveIsFlatLeg ? discountCurve_[index] : otherDisc;
+    const auto& spreadDiscCurve = thisCurveIsFlatLeg ? otherDisc : discountCurve_[index];
+    bool flatDiscCurveGiven = !thisCurveIsFlatLeg || discountCurveGiven_[index];
+    bool spreadDiscCurveGiven = thisCurveIsFlatLeg || discountCurveGiven_[index];
 
-    // Cast the segment
-    QuantLib::ext::shared_ptr<CrossCcyYieldCurveSegment> swapSegment =
-        QuantLib::ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
+    // Variables used in the loop below.
+    auto pc = ccbsSegment->pillarChoice();
+    bool flatIsDomestic = flatIndex->currency() == fxSpotDomCcy;
+    Real fxSpotValue = fxSpotQuote->value();
 
-    // Retrieve the discount curve on the float leg
-    QuantLib::ext::shared_ptr<IborIndex> floatIndex = swapConvention->index();
-    Currency floatLegCcy = floatIndex->currency();
-    string foreignDiscountID = swapSegment->foreignDiscountCurveID();
-    Handle<YieldTermStructure> floatLegDisc;
+    for (const auto& quoteId : ccbsSegment->quotes()) {
 
-    auto floatTenor = swapConvention->floatTenor();
-    if (!floatTenor && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto ccbsQuote = ext::dynamic_pointer_cast<CrossCcyBasisSwapQuote>(marketQuote);
+        QL_REQUIRE(ccbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type xccy basis swap.");
+
+        auto helper = createXccyBasisNonResettingHelper(ccbsQuote, ccbsConvention, fxSpotQuote, fxConvention,
+            flatDiscCurve, flatDiscCurveGiven, spreadDiscCurve, spreadDiscCurveGiven, flatIndex, spreadIndex,
+            flatIsDomestic, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "XCCY Swap", marketQuote);
+
+        data.cashflowGenerator = [helper, fxSpotForCcy, fxSpotDomCcy, fxSpotValue, fxSpotDate,
+            flatIsDomestic, flatDiscCurve, spreadDiscCurve, this]() {
+
+            ext::shared_ptr<YieldTermStructure> domCurve;
+            ext::shared_ptr<YieldTermStructure> forCurve;
+            auto thisCurve = ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
+            if (flatIsDomestic) {
+                domCurve = !flatDiscCurve.empty() ? *flatDiscCurve : thisCurve;
+                forCurve = !spreadDiscCurve.empty() ? *spreadDiscCurve : thisCurve;
+            } else {
+                forCurve = !flatDiscCurve.empty() ? *flatDiscCurve : thisCurve;
+                domCurve = !spreadDiscCurve.empty() ? *spreadDiscCurve : thisCurve;
+            }
+
+            Size domLegIdx = flatIsDomestic ? 1 : 0;
+            Size forLegIdx = flatIsDomestic ? 0 : 1;
+
+            vector<Leg> legs{ helper->swap()->leg(forLegIdx), helper->swap()->leg(domLegIdx) };
+            vector<bool> isPayer{ false, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = fxSpotDomCcy.code();
+            vector<string> currencies{ fxSpotForCcy.code(), baseCcy};
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ forCurve, domCurve };
+            Real fxRate = fxSpotValue * domCurve->discount(fxSpotDate) / forCurve->discount(fxSpotDate);
+            vector<Real> fxRates{ fxRate, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
+    }
+}
+
+void YieldCurve::addCrossCcyResettingBasisSwaps(const Size index,
+    const ext::shared_ptr<CrossCcyYieldCurveSegment>& ccbsSegment,
+    const ext::shared_ptr<CrossCcyBasisSwapConvention>& ccbsConvention,
+    const ext::shared_ptr<FXSpotQuote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention,
+    const Date& fxSpotDate,
+    bool thisCurveIsFlatLeg,
+    const ext::shared_ptr<IborIndex>& thisIndex,
+    const Handle<YieldTermStructure>& otherDisc,
+    const ext::shared_ptr<IborIndex>& otherIndex,
+    vector<RateHelperData>& instruments) {
+
+    // The convention when setting up the cross currency resetting basis swap helper is to call the resetting leg the 
+    // "domestic leg" and the constant notional leg the "foreign leg".
+    bool resetsOnFlatLeg = ccbsConvention->flatIndexIsResettable();
+
+    // Arrange the domestic and foreign indices for use in the helper based on `resetsOnFlatLeg` value.
+    const auto& flatIndex = thisCurveIsFlatLeg ? thisIndex : otherIndex;
+    const auto& spreadIndex = thisCurveIsFlatLeg ? otherIndex : thisIndex;
+    const auto& domIndex = resetsOnFlatLeg ? flatIndex : spreadIndex;
+    const auto& forIndex = resetsOnFlatLeg ? spreadIndex : flatIndex;
+
+    // Arrange the domestic and foreign discount curves for use in the helper based on `resetsOnFlatLeg` value.
+    const auto& flatDiscCurve = thisCurveIsFlatLeg ? discountCurve_[index] : otherDisc;
+    const auto& spreadDiscCurve = thisCurveIsFlatLeg ? otherDisc : discountCurve_[index];
+    bool flatDiscCurveGiven = !thisCurveIsFlatLeg || discountCurveGiven_[index];
+    bool spreadDiscCurveGiven = thisCurveIsFlatLeg || discountCurveGiven_[index];
+
+    const auto& domDiscCurve = resetsOnFlatLeg ? flatDiscCurve : spreadDiscCurve;
+    const auto& forDiscCurve = resetsOnFlatLeg ? spreadDiscCurve : flatDiscCurve;
+    bool domDiscCurveGiven = resetsOnFlatLeg ? flatDiscCurveGiven : spreadDiscCurveGiven;
+    bool forDiscCurveGiven = resetsOnFlatLeg ? spreadDiscCurveGiven : flatDiscCurveGiven;
+
+    // Domestic and foreign tenors i.e. the Ibor / ON index tenor on the "domestic" and "foreign" leg for the helper.
+    const Period& domTenor = resetsOnFlatLeg ? ccbsConvention->flatTenor() : ccbsConvention->spreadTenor();
+    const Period& forTenor = resetsOnFlatLeg ? ccbsConvention->spreadTenor() : ccbsConvention->flatTenor();
+
+    // Invert the given FX spot quote if definition of "domestic" and "foreign" for the helper does not align.
+    Handle<Quote> finalFxSpotQuote = fxSpotQuote->quote();
+    if (forIndex->currency().code() != fxSpotQuote->unitCcy())
+        finalFxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(finalFxSpotQuote, [](Real x) { return 1.0 / x; }));
+
+    // Variables used in the loop below.
+    auto pc = ccbsSegment->pillarChoice();
+    Real fxSpotValue = finalFxSpotQuote->value();
+    const string& domCcyCode = domIndex->currency().code();
+    const string& forCcyCode = forIndex->currency().code();
+
+    for (const auto& quoteId : ccbsSegment->quotes()) {
+
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto ccbsQuote = ext::dynamic_pointer_cast<CrossCcyBasisSwapQuote>(marketQuote);
+        QL_REQUIRE(ccbsQuote, "Expected market quote (" << marketQuote->name() << ") to be of type xccy basis swap.");
+
+        auto helper = createXccyBasisResettingHelper(ccbsQuote, ccbsConvention, finalFxSpotQuote, fxConvention,
+            domDiscCurve, domDiscCurveGiven, forDiscCurve, forDiscCurveGiven, domIndex, forIndex, domTenor, forTenor,
+            resetsOnFlatLeg, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "XCCY Resettable Swap", marketQuote);
+
+        data.cashflowGenerator = [helper, domDiscCurve, forDiscCurve, domCcyCode, forCcyCode, fxSpotValue,
+            fxSpotDate, this]() {
+
+            auto thisCurve = ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
+            const auto& domCurve = !domDiscCurve.empty() ? *domDiscCurve : thisCurve;
+            const auto& forCurve = !forDiscCurve.empty() ? *forDiscCurve : thisCurve;
+
+            auto swap = helper->swap();
+            vector<Leg> legs{ swap->leg(0), swap->leg(1), swap->leg(2)};
+            vector<bool> isPayer{ false, true, true };
+            vector<Real> multipliers{ 1.0E6, 1.0E6, 1.0E6 };
+            const string& baseCcy = domCcyCode;
+            vector<string> currencies{ forCcyCode, domCcyCode, domCcyCode };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ forCurve, domCurve, domCurve };
+            Real fxRate = fxSpotValue * domCurve->discount(fxSpotDate) / forCurve->discount(fxSpotDate);
+            vector<Real> fxRates{ fxRate, 1.0, 1.0 };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
+    }
+}
+
+void YieldCurve::addCrossCcyFixFloatSwaps(const size_t index, const ext::shared_ptr<YieldCurveSegment>& segment,
+    vector<RateHelperData>& instruments) {
+
+    // Note: this curve's yield curve is being determined via that fixed leg of the cross currency fix vs. float swap.
+    // The floating leg is in a different currency and it is assumed that the discount and projection curves for that
+    // leg are already known and available.
+    const Currency& fixedCcy = currency_[index];
+
+    const auto& conventions = InstrumentConventions::instance().conventions();
+    auto ccffsConvention = conventions->get<CrossCcyFixFloatSwapConvention>(segment->conventionsID());
+    QL_REQUIRE(ccffsConvention->fixedCurrency() == fixedCcy, "YieldCurve: the yield curve currency ("
+        << fixedCcy << ") must equal the cross currency fix float swap's fixed leg currency ("
+        << ccffsConvention->fixedCurrency() << ") for curve " << curveConfig_[index]->curveID());
+
+    auto ccffsSegment = ext::dynamic_pointer_cast<CrossCcyYieldCurveSegment>(segment);
+    QL_REQUIRE(ccffsSegment, "YieldCurve: expected a 'CrossCcyYieldCurveSegment' while "
+        "processing cross currency fix vs. float swaps for curve " << curveConfig_[index]->curveID());
+
+    // Floating leg index and currency.
+    auto floatIndex = ccffsConvention->index();
+    // Note: cannot take by const reference here because floatIndex is potentially cloned below in getIndexWithTs and 
+    //       then floatCcy is unusable after that. We use if after that so take it by value.
+    Currency floatCcy = floatIndex->currency();
+
+    if (!ccffsConvention->floatTenor() && ext::dynamic_pointer_cast<OvernightIndex>(floatIndex)) {
         WLOG("For curve spec " << curveSpec_[index]->name() << ", the cross currency fix float swaps have an "
             "overnight index on the float leg but no float tenor is provided in the conventions.");
     }
 
-    QuantLib::ext::shared_ptr<YieldCurve> foreignDiscountCurve;
-    if (!foreignDiscountID.empty()) {
-        string floatLegDiscId = yieldCurveKey(floatLegCcy, foreignDiscountID, asofDate_);
-        auto it = requiredYieldCurveHandles_.find(floatLegDiscId);
-        if (it != requiredYieldCurveHandles_.end()) {
-            floatLegDisc = it->second;
-        } else {
-            QL_FAIL("The foreign discount curve, " << floatLegDiscId
-                                                   << ", required in the building "
-                                                      "of the curve, "
-                                                   << curveSpec_[index]->name() << ", was not found.");
-        }
+    // Discount curve on the floating leg.
+    auto floatDisc = getDiscountCurve(index, ccffsSegment->foreignDiscountCurveID(), floatCcy);
+
+    // Need to retrieve the projection curve for the floating leg.
+    // If its ID is empty, set it equal to the floating leg currency discount curve.
+    floatIndex = getIndexWithTs(index, floatIndex, ccffsSegment->foreignProjectionCurveID(), floatDisc);
+
+    // Create the FX spot quote for the helper. The quote needs to be number of units of fixed leg currency for 1 unit 
+    // of float leg currency. We convert the market quote here if needed.
+    auto fxSpotDetails = getFxSpotForFixFloat(fixedCcy.code(), floatCcy.code(), curveSpec_[index]->name(),
+        ccffsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
+    const auto& fxSpotQuote = fxSpotDetails.quote;
+    Currency fxSpotForCcy = parseCurrency(fxSpotDetails.forCcy);
+    Currency fxSpotDomCcy = parseCurrency(fxSpotDetails.domCcy);
+
+    // Get the FX convention and spot date
+    auto fxConvention = getFxConvention(fxSpotDetails.forCcy + fxSpotDetails.domCcy);
+    Date fxSpotDate = spotDate(*fxConvention, asofDate_);
+
+    if (ccffsConvention->isResettable()) {
+        addCrossCcyResettingFixFloatSwaps(index, ccffsSegment, ccffsConvention, fxSpotQuote, fxConvention,
+            fxSpotDomCcy, fxSpotForCcy, fxSpotDate, floatDisc, floatIndex, instruments);
     } else {
-        // fall back on the foreign discount curve if no index given
-        // look up the inccy discount curve - falls back to defualt if no inccy
-        DLOG("YieldCurve::addCrossCcyFixFloatSwaps No discount curve provided for building curve "
-             << curveSpec_[index]->name() << ", looking up the inccy curve in the market.")
-        floatLegDisc = market_->discountCurve(floatLegCcy.code(), Market::inCcyConfiguration);
-    }
-
-    // Retrieve the projection curve on the float leg. If empty, use discount curve.
-    string floatLegProjId = swapSegment->foreignProjectionCurveID();
-    if (floatLegProjId.empty()) {
-        floatIndex = floatIndex->clone(floatLegDisc);
-    } else {
-        floatLegProjId = yieldCurveKey(floatLegCcy, floatLegProjId, asofDate_);
-        auto it = requiredYieldCurveHandles_.find(floatLegProjId);
-        QL_REQUIRE(it != requiredYieldCurveHandles_.end(),
-                   "The projection curve " << floatLegProjId << " required in the building of curve "
-                                           << curveSpec_[index]->name() << " was not found.");
-        floatIndex = floatIndex->clone(it->second);
-    }
-
-    // Create the FX spot quote for the helper. The quote needs to be number of units of fixed leg
-    // currency for 1 unit of float leg currency. We convert the market quote here if needed.
-    string fxSpotId = swapSegment->spotRateID();
-    QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotMd = getFxSpotQuote(fxSpotId);
-    Currency mdUnitCcy = parseCurrency(fxSpotMd->unitCcy());
-    Currency mdCcy = parseCurrency(fxSpotMd->ccy());
-    Currency fxSpotSourceCcy, fxSpotTargetCcy;
-    Handle<Quote> fxSpotQuote;
-    if (mdUnitCcy == floatLegCcy && mdCcy == currency_[index]) {
-        fxSpotQuote = fxSpotMd->quote();
-        fxSpotSourceCcy = mdUnitCcy;
-        fxSpotTargetCcy = mdCcy;
-    } else if (mdUnitCcy == currency_[index] && mdCcy == floatLegCcy) {
-        auto m = [](Real x) { return 1.0 / x; };
-        fxSpotQuote = Handle<Quote>(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(fxSpotMd->quote(), m));
-        fxSpotTargetCcy = mdUnitCcy;
-        fxSpotSourceCcy = mdCcy;
-    } else {
-        QL_FAIL("The FX spot market quote " << mdUnitCcy << "/" << mdCcy << " cannot be used "
-                                            << "in the building of the curve " << curveSpec_[index]->name() << ".");
-    }
-
-    /* Determine FX spot date */
-    auto fxConv = getFxConvention(fxSpotSourceCcy.code() + fxSpotTargetCcy.code());
-    Date fxSpotSettlementDate = spotDate(*fxConv, asofDate_);
-
-    // Create the helpers
-    const auto& quoteIds = swapSegment->quotes();
-    for (Size i = 0; i < quoteIds.size(); i++) {
-
-        // Throws if quote not found
-        QuantLib::ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteIds[i], asofDate_);
-
-        // Check that we have a valid basis swap quote
-        if (marketQuote) {
-            QuantLib::ext::shared_ptr<CrossCcyFixFloatSwapQuote> swapQuote =
-                QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwapQuote>(marketQuote);
-            QL_REQUIRE(swapQuote, "Market quote should be of type 'CrossCcyFixFloatSwapQuote'");
-            bool isResettableSwap = swapConvention->isResettable();
-            if (!isResettableSwap) {
-                auto helper = QuantLib::ext::make_shared<CrossCcyFixFloatSwapHelper>(
-                    swapQuote->quote(), fxSpotQuote, swapConvention->settlementDays(),
-                    swapConvention->settlementCalendar(), swapConvention->settlementConvention(), swapQuote->maturity(),
-                    currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
-                    swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
-                    true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
-                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
-                    swapConvention->includeSpread(), swapConvention->lookback(),
-                    swapConvention->fixingDays(), swapConvention->rateCutoff(), swapConvention->isAveraged(),
-                    swapConvention->observationShift(), fxConv->settlementConvention(), swapConvention->floatTenor());
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()), "XCCY Fix-Float Swap",
-                     marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{[helper, floatLegDisc, fxSpotSourceCcy,
-                                                                            fxSpotTargetCcy, fxSpotQuote,
-                                                                            fxSpotSettlementDate, this]() {
-                         QuantLib::ext::shared_ptr<YieldTermStructure> forCurve, domCurve;
-                         auto bootstrappedCurve =
-                             QuantLib::ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
-                         forCurve = *floatLegDisc;
-                         domCurve = bootstrappedCurve;
-                         return getCashflowReportData(
-                             {helper->swap()->leg(0), helper->swap()->leg(1)}, {true, false}, {1.0E6, 1.0E6},
-                             fxSpotTargetCcy.code(), {fxSpotTargetCcy.code(), fxSpotSourceCcy.code()}, asofDate_,
-                             {domCurve, forCurve},
-                             {1.0, fxSpotQuote->value() * domCurve->discount(fxSpotSettlementDate) /
-                                       forCurve->discount(fxSpotSettlementDate)},
-                             {}, {});
-                     }},
-                     std::function<double()>{[helper]() { return helper->quoteError(); }}});
-            } else {
-                bool resetsOnFloatLeg = swapConvention->floatIndexIsResettable();
-                auto helper = QuantLib::ext::make_shared<CrossCcyFixFloatMtMResetSwapHelper>(
-                    swapQuote->quote(), fxSpotQuote, swapConvention->settlementDays(),
-                    swapConvention->settlementCalendar(), swapConvention->settlementConvention(), swapQuote->maturity(),
-                    currency_[index], swapConvention->fixedFrequency(), swapConvention->fixedConvention(),
-                    swapConvention->fixedDayCounter(), floatIndex, floatLegDisc, Handle<Quote>(), swapConvention->eom(),
-                    resetsOnFloatLeg, true, pillarChoice(segment->pillarChoice()), QuantLib::Date(),
-                    std::vector<Natural>{fxConv->spotDays()}, std::vector<Calendar>{fxConv->advanceCalendar()},
-                    swapConvention->includeSpread(), swapConvention->lookback(), swapConvention->fixingDays(),
-                    swapConvention->rateCutoff(), swapConvention->isAveraged(), swapConvention->observationShift(),
-                    fxConv->settlementConvention(), swapConvention->floatTenor());
-                instruments.push_back(
-                    {helper, mainPillarDate(segment->pillarChoice(), helper->pillarDate()),
-                     additionalPillarDates(segment->pillarChoice(), helper->earliestDate()),
-                     "XCCY Fix-Float Resettable Swap", marketQuote->name(), marketQuote->quote()->value(),
-                     std::function<std::vector<TradeCashflowReportData>()>{
-                         [helper, floatLegDisc, fxSpotSourceCcy, fxSpotTargetCcy, fxSpotQuote, fxSpotSettlementDate,
-                          resetsOnFloatLeg, this]() {
-                             QuantLib::ext::shared_ptr<YieldTermStructure> forCurve, domCurve;
-                             auto bootstrappedCurve =
-                                 QuantLib::ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
-                             forCurve = *floatLegDisc;
-                             domCurve = bootstrappedCurve;
-                             double fxConv = fxSpotQuote->value() * domCurve->discount(fxSpotSettlementDate) /
-                                             forCurve->discount(fxSpotSettlementDate);
-                             return getCashflowReportData(
-                                 {helper->swap()->leg(0), helper->swap()->leg(1), helper->swap()->leg(2)},
-                                 {true, false, resetsOnFloatLeg}, {1.0E6, 1.0E6, 1.0E6}, fxSpotTargetCcy.code(),
-                                 {fxSpotSourceCcy.code(), fxSpotTargetCcy.code(),
-                                  resetsOnFloatLeg ? fxSpotSourceCcy.code() : fxSpotTargetCcy.code()},
-                                 asofDate_, {forCurve, domCurve, resetsOnFloatLeg ? forCurve : domCurve},
-                                 {fxConv, 1.0, resetsOnFloatLeg ? fxConv : 1.0}, {}, {});
-                         }},
-                     std::function<double()>{[helper]() { return helper->quoteError(); }}});
-            }
-        }
+        addCrossCcyNonResettingFixFloatSwaps(index, ccffsSegment, ccffsConvention, fxSpotQuote, fxConvention,
+            fxSpotDomCcy, fxSpotForCcy, fxSpotDate, floatDisc, floatIndex, instruments);
     }
 }
 
-QuantLib::ext::shared_ptr<FXSpotQuote> YieldCurve::getFxSpotQuote(string spotId) {
-    // check the spot id, if like FX/RATE/CCY/CCY we go straight to the loader first
-    std::vector<string> tokens;
-    split(tokens, spotId, boost::is_any_of("/"));
+void YieldCurve::addCrossCcyNonResettingFixFloatSwaps(const Size index,
+    const ext::shared_ptr<CrossCcyYieldCurveSegment>& ccffsSegment,
+    const ext::shared_ptr<CrossCcyFixFloatSwapConvention>& ccffsConvention, const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention, const Currency& fxSpotDomCcy, const Currency& fxSpotForCcy,
+    const Date& fxSpotDate, const Handle<YieldTermStructure>& floatDisc, const ext::shared_ptr<IborIndex>& floatIndex,
+    vector<RateHelperData>& instruments) {
 
-    QuantLib::ext::shared_ptr<FXSpotQuote> fxSpotQuote;
-    if (tokens.size() == 4 && tokens[0] == "FX" && tokens[1] == "RATE") {
-        if (loader_.has(spotId, asofDate_)) {
-            QuantLib::ext::shared_ptr<MarketDatum> fxSpotMarketQuote = loader_.get(spotId, asofDate_);
+    // Variables used in the loop below.
+    auto pc = ccffsSegment->pillarChoice();
+    Real fxSpotValue = fxSpotQuote->value();
 
-            if (fxSpotMarketQuote) {
-                QL_REQUIRE(fxSpotMarketQuote->instrumentType() == MarketDatum::InstrumentType::FX_SPOT,
-                           "Market quote not of type FX spot.");
-                fxSpotQuote = QuantLib::ext::dynamic_pointer_cast<FXSpotQuote>(fxSpotMarketQuote);
-                return fxSpotQuote;
-            }
-        }
+    for (const auto& quoteId : ccffsSegment->quotes()) {
+
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto ccffsQuote = ext::dynamic_pointer_cast<CrossCcyFixFloatSwapQuote>(marketQuote);
+        QL_REQUIRE(ccffsQuote, "Expected market quote (" << marketQuote->name() << ") to be xccy fix float swap.");
+
+        auto helper = createXccyFixFloatNonResettingHelper(ccffsQuote, ccffsConvention, fxSpotQuote, fxConvention,
+            currency_[index], floatDisc, floatIndex, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "XCCY Fix-Float Swap", marketQuote);
+
+        data.cashflowGenerator = [helper, fxSpotValue, fxSpotDate, fxSpotDomCcy, fxSpotForCcy, floatDisc, this]() {
+
+            auto domCurve = ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
+            const auto& forCurve = *floatDisc;
+
+            vector<Leg> legs{ helper->swap()->leg(0), helper->swap()->leg(1) };
+            vector<bool> isPayer{ true, false };
+            vector<Real> multipliers{ 1.0E6, 1.0E6 };
+            const string& baseCcy = fxSpotDomCcy.code();
+            vector<string> currencies{ baseCcy, fxSpotForCcy.code() };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ domCurve, forCurve };
+            Real fxRate = fxSpotValue * domCurve->discount(fxSpotDate) / forCurve->discount(fxSpotDate);
+            vector<Real> fxRates{ 1.0, fxRate };
+
+            return getCashflowReportData(legs, isPayer, multipliers, baseCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
+}
 
-    // Try to use triangulation otherwise
-    string unitCcy;
-    string ccy;
-    Handle<Quote> spot;
-    if (tokens.size() > 1 && tokens[0] == "FX") {
-        if (tokens.size() == 3) {
-            unitCcy = tokens[1];
-            ccy = tokens[2];
-        } else if (tokens.size() == 4 && tokens[1] == "RATE") {
-            unitCcy = tokens[2];
-            ccy = tokens[3];
-        } else {
-            QL_FAIL("Invalid FX spot ID " << spotId);
-        }
-    } else if (tokens.size() == 1 && spotId.size() == 6) {
-        unitCcy = spotId.substr(0, 3);
-        ccy = spotId.substr(3);
-    } else {
-        QL_FAIL("Could not find quote for ID " << spotId << " with as of date " << io::iso_date(asofDate_) << ".");
+void YieldCurve::addCrossCcyResettingFixFloatSwaps(const Size index,
+    const ext::shared_ptr<CrossCcyYieldCurveSegment>& ccffsSegment,
+    const ext::shared_ptr<CrossCcyFixFloatSwapConvention>& ccffsConvention, const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention, const Currency& fxSpotDomCcy, const Currency& fxSpotForCcy,
+    const Date& fxSpotDate, const Handle<YieldTermStructure>& floatDisc, const ext::shared_ptr<IborIndex>& floatIndex,
+    vector<RateHelperData>& instruments) {
+
+    // Variables used in the loop below.
+    auto pc = ccffsSegment->pillarChoice();
+    Real fxSpotValue = fxSpotQuote->value();
+    bool resetsOnFloatLeg = ccffsConvention->floatIndexIsResettable();
+
+    for (const auto& quoteId : ccffsSegment->quotes()) {
+
+        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+
+        auto ccffsQuote = ext::dynamic_pointer_cast<CrossCcyFixFloatSwapQuote>(marketQuote);
+        QL_REQUIRE(ccffsQuote, "Expected market quote (" << marketQuote->name() << ") to be xccy fix float swap.");
+
+        auto helper = createXccyFixFloatResettingHelper(ccffsQuote, ccffsConvention, fxSpotQuote, fxConvention,
+            currency_[index], floatDisc, floatIndex, resetsOnFloatLeg, pc);
+
+        // Create the RateHelperData instance to be added to the instruments vector.
+        auto data = makeRateHelperData(helper, pc, "XCCY Fix-Float Resettable Swap", marketQuote);
+
+        data.cashflowGenerator = [helper, fxSpotValue, fxSpotDate, fxSpotDomCcy, fxSpotForCcy,
+            floatDisc, resetsOnFloatLeg, this]() {
+
+            auto domCurve = ext::shared_ptr<YieldTermStructure>(helper->termStructure(), null_deleter());
+            const auto& forCurve = *floatDisc;
+            Real fxRate = fxSpotValue * domCurve->discount(fxSpotDate) / forCurve->discount(fxSpotDate);
+
+            const string& domCcy = fxSpotDomCcy.code();
+            const string& forCcy = fxSpotForCcy.code();
+            const auto& resetCcy = resetsOnFloatLeg ? forCcy : domCcy;
+            const auto& resetCurve = resetsOnFloatLeg ? forCurve : domCurve;
+            const auto& resetFx = resetsOnFloatLeg ? fxRate : 1.0;
+
+            vector<Leg> legs{ helper->swap()->leg(0), helper->swap()->leg(1), helper->swap()->leg(2) };
+            vector<bool> isPayer{ true, false, resetsOnFloatLeg };
+            vector<Real> multipliers{ 1.0E6, 1.0E6, 1.0E6 };
+            vector<string> currencies{ forCcy, domCcy, resetCcy };
+            vector<ext::shared_ptr<YieldTermStructure>> discountCurves{ forCurve, domCurve, resetCurve };
+            vector<Real> fxRates{ fxRate, 1.0, resetFx };
+
+            return getCashflowReportData(legs, isPayer, multipliers, domCcy, currencies, asofDate_,
+                discountCurves, fxRates, {}, {});
+        };
+
+        // Add the rate helper data to the instruments vector.
+        instruments.push_back(std::move(data));
     }
-    spot = fxTriangulation_.getQuote(unitCcy + ccy);
-    fxSpotQuote = QuantLib::ext::make_shared<FXSpotQuote>(spot->value(), asofDate_, spotId,
-                                                          MarketDatum::QuoteType::RATE, unitCcy, ccy);
-    return fxSpotQuote;
 }
 
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
 
 QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> YieldCurve::calibrationInfo(const std::string& specName) const {
     return calibrationInfo_[index(specName)];
+}
+
+const std::vector<YieldCurve::NodeInfo>& YieldCurve::nodeInfo(const string& specName) const {
+    return nodeInfo_[index(specName)];
 }
 
 std::size_t YieldCurve::index(const std::string& specName) const {
@@ -4157,6 +3802,131 @@ std::size_t YieldCurve::index(const std::string& specName) const {
                      [&specName](const QuantLib::ext::shared_ptr<YieldCurveSpec>& s) { return s->name() == specName; });
     QL_REQUIRE(i != curveSpec_.end(), "YieldCurve::index(" << specName << "): spec name not found.");
     return std::distance(curveSpec_.begin(), i);
+}
+
+bool YieldCurve::isThisCurve(QuantLib::Size index, const std::string& projCurveId) const {
+    return projCurveId.empty() || projCurveId == curveConfig_[index]->curveID();
+}
+
+const Handle<YieldTermStructure>& YieldCurve::projCurveTs(const Currency& projCurveCcy,
+    const string& projCurveId, const string& curveSpecBeingBuilt) const {
+
+    string projCurveSpec = yieldCurveKey(projCurveCcy, projCurveId);
+    auto it = requiredYieldCurveHandles_.find(projCurveSpec);
+    QL_REQUIRE(it != requiredYieldCurveHandles_.end(), "YieldCurve: the projection curve, " << projCurveSpec <<
+        ", required in the building of the curve, " << curveSpecBeingBuilt << ", was not found.");
+    return it->second;
+}
+
+pair<ext::shared_ptr<IborIndex>, bool> YieldCurve::getIndexWithTs(Size index,
+    const ext::shared_ptr<IborIndex>& iborIndex, const string& projCurveId) const {
+
+    if (isThisCurve(index, projCurveId))
+        return {iborIndex, false};
+
+    return {iborIndex->clone(projCurveTs(iborIndex->currency(), projCurveId, curveSpec_[index]->name())), true};
+}
+
+pair<ext::shared_ptr<OvernightIndex>, bool> YieldCurve::getIndexWithTs(Size index,
+    const ext::shared_ptr<OvernightIndex>& onIndex, const string& projCurveId) const {
+
+    if (isThisCurve(index, projCurveId))
+        return {onIndex, false};
+
+    string curveSpecBeingBuilt = curveSpec_[index]->name();
+    const auto& projCurveYtsh = projCurveTs(onIndex->currency(), projCurveId, curveSpecBeingBuilt);
+    auto cloned = ext::dynamic_pointer_cast<OvernightIndex>(onIndex->clone(projCurveYtsh));
+    QL_REQUIRE(cloned, "YieldCurve: expected the cloned index for the projection curve, " << projCurveId <<
+        ", required in the building of the curve, " << curveSpecBeingBuilt << ", to be an overnight index.");
+    return {cloned, true};
+}
+
+ext::shared_ptr<IborIndex> YieldCurve::getIndexWithTs(Size index, const ext::shared_ptr<IborIndex>& iborIndex,
+    const std::string& projCurveId, const Handle<YieldTermStructure>& discYtsh) const {
+
+    if (projCurveId.empty())
+        return iborIndex->clone(discYtsh);
+
+    return iborIndex->clone(projCurveTs(iborIndex->currency(), projCurveId, curveSpec_[index]->name()));
+}
+
+Handle<YieldTermStructure> YieldCurve::getDiscountCurve(Size index, const string& discCurveId,
+    const Currency& discCurveCcy) const {
+
+    if (!discCurveId.empty()) {
+        auto it = requiredYieldCurveHandles_.find(yieldCurveKey(discCurveCcy, discCurveId));
+        QL_REQUIRE(it != requiredYieldCurveHandles_.end(), "The discount curve, " << discCurveId
+            << ", required in the building of the curve, " << curveSpec_[index]->name() << ", was not found.");
+        return it->second;
+    }
+
+    QL_REQUIRE(market_, "YieldCurve: while building curve " << curveSpec_[index]->name() << " an attempt is being "
+        "made to look up the discount curve for currency " << discCurveCcy.code() << " but there is no market. "
+        "Provide the explicit discount curve ID in the curve configuration.");
+
+    // Fall back on the discount curve in the discount curve currency if no discount curve ID given.
+    // Look up the `inccy` configuration discount curve. It falls back to `default` if no `inccy`.
+    DLOG("YieldCurve: no discount curve provided for building curve " << curveSpec_[index]->name()
+        << ", looking up the inccy curve in the market.");
+    return market_->discountCurve(discCurveCcy.code(), Market::inCcyConfiguration);
+}
+
+YieldCurve::RateHelperData YieldCurve::makeRateHelperData(const ext::shared_ptr<RateHelper>& helper,
+    YieldCurveSegment::PillarChoice pc, const std::string& instrumentType,
+    const ext::shared_ptr<MarketDatum>& marketQuote, Real qeScaling) {
+
+    RateHelperData data{
+        helper,
+        mainPillarDate(pc, helper->pillarDate()),
+        additionalPillarDates(pc, helper->earliestDate()),
+        instrumentType,
+        marketQuote->name(),
+        marketQuote->quote()->value()
+    };
+
+    if (preserveQuoteLinkage_)
+        data.marketDatum = marketQuote;
+
+    data.quoteErrorGenerator = [helper, qeScaling]() {
+        return qeScaling * helper->quoteError();
+    };
+
+    return data;
+}
+
+void YieldCurve::populateNodeInfo(Size index, const vector<RateHelperData>& rateHelperData) {
+
+    // In future, we may want a separate flag for finer control over whether to populate node information or not.
+    if (!preserveQuoteLinkage_)
+        return;
+
+    vector<NodeInfo> tmpNodes;
+    tmpNodes.reserve(rateHelperData.size());
+
+    for (const auto& rhd : rateHelperData) {
+
+        if (rhd.mainPillarDate == Date()) {
+            WLOG("YieldCurve: expected non-empty main pillar date when populating node information for "
+                << curveSpec_[index]->name() << " on date " << io::iso_date(asofDate_));
+            return;
+        }
+
+        if (!rhd.marketDatum) {
+            WLOG("YieldCurve: expected non-null market data quote when when populating node information for "
+                << curveSpec_[index]->name() << " on date " << io::iso_date(asofDate_));
+            return;
+        }
+
+        Time pillarTime = p_[index]->timeFromReference(rhd.mainPillarDate);
+        tmpNodes.emplace_back(pillarTime, rhd.marketDatum);
+    }
+
+    // Make sure `tmpNodes` are sorted by `mainPillarTime`.
+    std::sort(tmpNodes.begin(), tmpNodes.end(), [](const NodeInfo& a, const NodeInfo& b) {
+        return a.mainPillarTime < b.mainPillarTime; });
+
+    // Populate the main `nodeInfo_` container.
+    nodeInfo_[index] = std::move(tmpNodes);
 }
 
 YieldCurve::ExtrapolationMethod parseYieldCurveExtrapolationMethod(const std::string& s) {
@@ -4177,6 +3947,459 @@ std::ostream& operator<<(std::ostream& os, const YieldCurve::ExtrapolationMethod
         return os << "DiscreteForward";
     } else {
         QL_FAIL("Unknonw YieldCurve::ExtrapolationMethod value " << static_cast<std::size_t>(c));
+    }
+}
+
+ext::shared_ptr<DepositRateHelper> createDepositHelper(const ext::shared_ptr<MoneyMarketQuote>& quote,
+    const ext::shared_ptr<DepositConvention>& convention, YieldCurveSegment::PillarChoice pc) {
+
+    Period depositTerm = quote->term();
+    Period fwdStart = quote->fwdStart();
+    QL_REQUIRE(fwdStart.units() == Days, "The forward start time unit for deposits must be expressed in days.");
+    Natural fwdStartDays = static_cast<Natural>(fwdStart.length());
+    Handle<Quote> hQuote(quote->quote());
+
+    if (convention->indexBased()) {
+        // indexName will have the form ccy-name so examples would be: EUR-EONIA, USD-FedFunds, EUR-EURIBOR, etc.
+        string indexName = convention->index();
+        ext::shared_ptr<IborIndex> index;
+        if (isOvernightIndex(indexName)) {
+            // No need for the term here
+            index = parseIborIndex(indexName);
+        } else {
+            // Note that a depositTerm with units Days here could end up as a string with another unit
+            // For example:
+            // 7 * Days will go to ccy-tenor-1W - CNY IR index is a case
+            // 28 * Days will go to ccy-tenor-4W - MXN TIIE is a case
+            // parseIborIndex should be able to handle this for appropriate depositTerm values
+            stringstream ss;
+            ss << indexName << "-" << io::short_period(depositTerm);
+            indexName = ss.str();
+            index = parseIborIndex(indexName);
+        }
+        return ext::make_shared<DepositRateHelper>(
+            hQuote, depositTerm, fwdStartDays, index->fixingCalendar(), index->businessDayConvention(),
+            index->endOfMonth(), index->dayCounter(), pillarChoice(pc));
+    } else {
+        return ext::make_shared<DepositRateHelper>(
+            hQuote, depositTerm, fwdStartDays, convention->calendar(), convention->convention(),
+            convention->eom(), convention->dayCounter(), pillarChoice(pc));
+    }
+}
+
+ext::shared_ptr<FraRateHelper> createFraHelper(const ext::shared_ptr<MarketDatum>& quote,
+    const ext::shared_ptr<FraConvention>& convention, YieldCurveSegment::PillarChoice pc) {
+
+    if (auto immFraQuote = ext::dynamic_pointer_cast<ImmFraQuote>(quote)) {
+        auto immOffsetStart = static_cast<Natural>(immFraQuote->imm1());
+        auto immOffsetEnd = static_cast<Natural>(immFraQuote->imm2());
+        return ext::make_shared<FraRateHelper>(immFraQuote->quote(), immOffsetStart, immOffsetEnd, convention->index(),
+            pillarChoice(pc), Date(), true, convention->endDateFromStart());
+    }
+
+    if (auto fraQuote = ext::dynamic_pointer_cast<FRAQuote>(quote)) {
+        Period periodToStart = fraQuote->fwdStart();
+        return ext::make_shared<FraRateHelper>(fraQuote->quote(), periodToStart, convention->index(),
+            pillarChoice(pc), Date(), true, convention->endDateFromStart());
+    }
+
+    QL_FAIL("Market quote '" << quote->name() << "' was not of type 'ImmFraQuote' or 'FRAQuote'.");
+}
+
+ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date& asof,
+    const ext::shared_ptr<OIFutureQuote>& quote, const ext::shared_ptr<FutureConvention>& convention,
+    const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
+
+    // Check that the tenor of the quote is expressed in months or years.
+    // Otherwise, the date calculations below do not make sense.
+    const Period& qTenor = quote->tenor();
+    auto qTenorUnits = qTenor.units();
+    QL_REQUIRE(qTenorUnits == Months || qTenorUnits == Years, "Tenor of overnight indexed future quote ("
+        << quote->name() << ") must be expressed in months or years");
+
+    auto tenorInConv = convention->overnightIndexTenor();
+    QL_REQUIRE(!tenorInConv || *tenorInConv == qTenor, "Overnight index tenor in future convention for index "
+        << onIndex->name() << " must match the tenor of the future quote (" << quote->name() << ")");
+
+    auto [contractMonth, contractYear] = getMonthYear(normaliseDeliveryCode(quote->contractMonth()));
+    auto [startDate, endDate] = getOiFutureStartEndDate(contractMonth, contractYear, qTenor,
+        convention->dateGenerationRule(), convention->calendar());
+
+    if (endDate <= asof) {
+        DLOG("Skipping the overnight index future quote " << quote->name() << " because its "
+            << "end date, " << io::iso_date(endDate) << ", is not greater than the valuation date, "
+            << io::iso_date(asof) << ".");
+        return nullptr;
+    }
+
+    return ext::make_shared<OvernightIndexFutureRateHelper>(quote->quote(), startDate, endDate, onIndex,
+        Handle<Quote>(), convention->overnightIndexFutureNettingType(), pillarChoice(pc));
+}
+
+ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const ext::shared_ptr<MMFutureQuote>& quote,
+    const ext::shared_ptr<FutureConvention>& convention, YieldCurveSegment::PillarChoice pc) {
+
+    // Validate the date generation rule.
+    using FCDGR = FutureConvention::DateGenerationRule;
+    auto dgr = convention->dateGenerationRule();
+    QL_REQUIRE(dgr == FCDGR::IMM || dgr == FCDGR::IMMEUR || dgr == FCDGR::IMMAUD || dgr == FCDGR::IMMNZD
+        || dgr == FCDGR::IMMCAD, "For MM Futures only 'IMM', 'IMMEUR', 'IMMAUD', 'IMMNZD', or 'IMMCAD' are allowed "
+        "as date generation rules, check the future convention '" << convention->id() << "'");
+
+    auto [expiryMonth, expiryYear] = getMonthYear(normaliseDeliveryCode(quote->expiry()));
+    Date expiryDate = getMmFutureExpiryDate(expiryMonth, expiryYear, dgr);
+
+    if (expiryDate < asof) {
+        DLOG("Skipping the money market future quote " << quote->name() << " because its expiry date, "
+            << io::iso_date(expiryDate) << ", is less than the valuation date, " << io::iso_date(asof) << ".");
+        return nullptr;
+    }
+
+    // Determine helper end date.
+    auto futureIndex = convention->index();
+    Date helperEndDate = getMmFutureEndDate(futureIndex, expiryDate, expiryMonth, expiryYear,
+        convention->mmFutureRateHelperEndDate(), dgr);
+
+    // Determine custom pillar date, if configured.
+    Date customPillarDate;
+    bool allowCustomPillarAfterLatestRelevantDate = false;
+    bool useCustomPillar = usesMmFuturePillarDate(pc);
+    auto effPillarChoice = pillarChoice(pc);
+    if (useCustomPillar) {
+        auto mmfpdType = convention->mmFuturePillarDate();
+        customPillarDate = getMmFutureEndDate(futureIndex, expiryDate, expiryMonth, expiryYear, mmfpdType, dgr);
+        effPillarChoice = Pillar::Choice::CustomDate;
+        allowCustomPillarAfterLatestRelevantDate = customPillarDate > helperEndDate;
+    }
+
+    if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
+        Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, 0.0, futuresType,
+            effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+    } else {
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
+            0.0, Futures::Custom, effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+    }
+}
+
+ext::shared_ptr<BRLCdiRateHelper> createBrlCdiHelper(const ext::shared_ptr<SwapQuote>& quote,
+    const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<BRLCdi>& brlCdiIndex,
+    bool brlCdiIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
+
+    bool telescopicDates = true;
+
+    return ext::make_shared<BRLCdiRateHelper>(quote->term(), quote->quote(), brlCdiIndex, brlCdiIndexTsGiven,
+        discountCurve, discountTsGiven, telescopicDates, pillarChoice(pc));
+}
+
+ext::shared_ptr<QuantExt::OISRateHelper> createOisHelper(const ext::shared_ptr<SwapQuote>& quote,
+    const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
+    bool onIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
+
+    bool telescopicDates = true;
+
+    return ext::make_shared<QuantExt::OISRateHelper>(convention->spotLag(), quote->term(), quote->quote(), onIndex,
+        onIndexTsGiven, convention->fixedDayCounter(), convention->fixedCalendar(), convention->paymentLag(),
+        convention->eom(), convention->fixedFrequency(), convention->fixedConvention(),
+        convention->fixedPaymentConvention(), convention->rule(), discountCurve, discountTsGiven, telescopicDates,
+        pillarChoice(pc), Date(), convention->paymentCalendar(), convention->rateCutoff());
+}
+
+ext::shared_ptr<QuantExt::DatedOISRateHelper> createDatedOisHelper(const ext::shared_ptr<SwapQuote>& quote,
+    const ext::shared_ptr<OisConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
+    bool onIndexTsGiven, const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven,
+    YieldCurveSegment::PillarChoice pc) {
+
+    bool telescopicDates = true;
+
+    return ext::make_shared<QuantExt::DatedOISRateHelper>(quote->startDate(), quote->maturityDate(), quote->quote(),
+        onIndex, onIndexTsGiven, convention->fixedDayCounter(), convention->fixedCalendar(), convention->paymentLag(),
+        convention->fixedFrequency(), convention->fixedConvention(), convention->fixedPaymentConvention(),
+        convention->rule(), discountCurve, discountTsGiven, telescopicDates, pillarChoice(pc), Date(),
+        convention->paymentCalendar(), convention->rateCutoff());
+}
+
+ext::shared_ptr<QuantExt::AverageOISRateHelper> createAverageOisHelper(const ext::shared_ptr<SwapQuote>& swapQuote,
+    const ext::shared_ptr<BasisSwapQuote>& spreadQuote, const ext::shared_ptr<AverageOisConvention>& convention,
+    const ext::shared_ptr<OvernightIndex>& onIndex, bool onIndexTsGiven,
+    const Handle<YieldTermStructure>& discountCurve, bool discountTsGiven, YieldCurveSegment::PillarChoice pc) {
+
+    const Period& tenor = swapQuote->term();
+    QL_REQUIRE(tenor == spreadQuote->maturity(), "The swap quote tenor (" << tenor << ") and basis spread quote tenor ("
+        << spreadQuote->maturity() << ") of the average OIS quote should be the same.");
+
+    bool telescopicDates = true;
+
+    return ext::make_shared<AverageOISRateHelper>(swapQuote->quote(), convention->spotLag() * Days, tenor,
+        convention->fixedTenor(), convention->fixedDayCounter(), convention->fixedCalendar(),
+        convention->fixedConvention(), convention->fixedPaymentConvention(), onIndex, onIndexTsGiven,
+        convention->onTenor(), spreadQuote->quote(), convention->rateCutoff(), discountCurve, discountTsGiven,
+        telescopicDates, pillarChoice(pc));
+}
+
+ext::shared_ptr<QuantExt::SubPeriodsSwapHelper> createSubPeriodsSwapHelper(const ext::shared_ptr<SwapQuote>& quote,
+    const ext::shared_ptr<IRSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
+    YieldCurveSegment::PillarChoice pc) {
+
+    return ext::make_shared<SubPeriodsSwapHelper>(quote->quote(), quote->term(), Period(convention->fixedFrequency()),
+        convention->fixedCalendar(), convention->fixedDayCounter(), convention->fixedConvention(),
+        Period(convention->floatFrequency()), convention->index(), convention->index()->dayCounter(), discountCurve,
+        convention->subPeriodsCouponType(), pillarChoice(pc));
+}
+
+ext::shared_ptr<SwapRateHelper> createSwapHelper(const ext::shared_ptr<SwapQuote>& quote,
+    const ext::shared_ptr<IRSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
+    YieldCurveSegment::PillarChoice pc) {
+
+    return ext::make_shared<SwapRateHelper>(quote->quote(), quote->term(), convention->fixedCalendar(),
+        convention->fixedFrequency(), convention->fixedConvention(), convention->fixedDayCounter(), convention->index(),
+        Handle<Quote>(), 0 * Days, discountCurve, Null<Natural>(), pillarChoice(pc));
+}
+
+ext::shared_ptr<TenorBasisSwapHelper> createTenorBasisSwapHelper(const ext::shared_ptr<BasisSwapQuote>& quote,
+    const ext::shared_ptr<TenorBasisSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
+    bool discountTsGiven, const ext::shared_ptr<IborIndex>& payIndex, bool payIndexTsGiven,
+    const ext::shared_ptr<IborIndex>& receiveIndex, bool receiveIndexTsGiven, YieldCurveSegment::PillarChoice pc) {
+
+    bool telescopicDates = true;
+
+    return ext::make_shared<TenorBasisSwapHelper>(quote->quote(), quote->maturity(), payIndex, receiveIndex,
+        discountCurve, payIndexTsGiven, receiveIndexTsGiven, discountTsGiven, convention->spreadOnRec(),
+        convention->includeSpread(), convention->payFrequency(), convention->receiveFrequency(), telescopicDates,
+        convention->subPeriodsCouponType(), pillarChoice(pc), Date(), convention->isPayAveraged(),
+        convention->isRecAveraged());
+}
+
+ext::shared_ptr<BasisTwoSwapHelper> createBasisTwoSwapHelper(const ext::shared_ptr<BasisSwapQuote>& quote,
+    const ext::shared_ptr<TenorBasisTwoSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
+    bool discountTsGiven, const ext::shared_ptr<IborIndex>& shortIndex, bool shortIndexTsGiven,
+    const ext::shared_ptr<IborIndex>& longIndex, bool longIndexTsGiven, YieldCurveSegment::PillarChoice pc) {
+
+    return ext::make_shared<BasisTwoSwapHelper>(quote->quote(), quote->maturity(), convention->calendar(),
+        convention->longFixedFrequency(), convention->longFixedConvention(), convention->longFixedDayCounter(),
+        longIndex, longIndexTsGiven, convention->shortFixedFrequency(), convention->shortFixedConvention(),
+        convention->shortFixedDayCounter(), shortIndex, convention->longMinusShort(), shortIndexTsGiven, discountCurve,
+        discountTsGiven, pillarChoice(pc));
+}
+
+ext::shared_ptr<BMASwapRateHelper> createBmaSwapHelper(const ext::shared_ptr<BMASwapQuote>& quote,
+    const ext::shared_ptr<BMABasisSwapConvention>& convention, const Handle<YieldTermStructure>& discountCurve,
+    const ext::shared_ptr<BMAIndexWrapper>& bmaIndex, const ext::shared_ptr<IborIndex>& iborIndex,
+    YieldCurveSegment::PillarChoice pc) {
+
+    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), bmaIndex->fixingDays(),
+        bmaIndex->fixingCalendar(), quote->term(), bmaIndex->businessDayConvention(), bmaIndex->dayCounter(),
+        bmaIndex->bma(), convention->bmaPaymentCalendar(), convention->bmaPaymentConvention(),
+        convention->bmaPaymentLag(), convention->indexSettlementDays(), convention->indexPaymentPeriod(),
+        convention->indexConvention(), iborIndex, convention->indexPaymentCalendar(),
+        convention->indexPaymentConvention(), convention->indexPaymentLag(), convention->overnightLockoutDays(),
+        discountCurve, pillarChoice(pc));
+}
+
+ext::shared_ptr<CrossCcyBasisSwapHelper> createXccyBasisNonResettingHelper(
+    const ext::shared_ptr<CrossCcyBasisSwapQuote>& quote,
+    const ext::shared_ptr<CrossCcyBasisSwapConvention>& convention, const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention, const Handle<YieldTermStructure>& flatDiscCurve,
+    bool flatDiscCurveGiven, const Handle<YieldTermStructure>& spreadDiscCurve, bool spreadDiscCurveGiven,
+    const ext::shared_ptr<IborIndex>& flatIndex, const ext::shared_ptr<IborIndex>& spreadIndex, bool flatIsDomestic,
+    YieldCurveSegment::PillarChoice pc) {
+
+    // Variables used in the ctor below.
+    bool flatIndexGiven = true;
+    bool spreadIndexGiven = true;
+    Real spreadOnFlatLeg = 0.0;
+    Real flatGearing = 1.0;
+    Real spreadGearing = 1.0;
+    Calendar flatCalendar;
+    Calendar spreadCalendar;
+    bool telescopicDates = true;
+    Date customPillarDate;
+
+    // These are not used if FX convention has a settlement convention.
+    vector<Natural> fxSpotSettleDays{ fxConvention->spotDays() };
+    vector<Calendar> fxSpotSettleCals{ fxConvention->advanceCalendar() };
+
+    return ext::make_shared<CrossCcyBasisSwapHelper>(quote->quote(), fxSpotQuote, convention->settlementDays(),
+        convention->settlementCalendar(), quote->maturity(), convention->rollConvention(), flatIndex, spreadIndex,
+        flatDiscCurve, spreadDiscCurve, flatIndexGiven, spreadIndexGiven, flatDiscCurveGiven, spreadDiscCurveGiven,
+        convention->eom(), flatIsDomestic, convention->flatTenor(), convention->spreadTenor(), spreadOnFlatLeg,
+        flatGearing, spreadGearing, flatCalendar, spreadCalendar, fxSpotSettleDays, fxSpotSettleCals,
+        convention->paymentLag(), convention->flatPaymentLag(), convention->includeSpread(), convention->lookback(),
+        convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(), convention->flatIncludeSpread(),
+        convention->flatLookback(), convention->flatFixingDays(), convention->flatRateCutoff(),
+        convention->flatIsAveraged(), telescopicDates, pillarChoice(pc), customPillarDate,
+        convention->observationShift(), convention->flatObservationShift(), fxConvention->settlementConvention());
+}
+
+ext::shared_ptr<CrossCcyBasisMtMResetSwapHelper> createXccyBasisResettingHelper(
+    const ext::shared_ptr<CrossCcyBasisSwapQuote>& quote,
+    const ext::shared_ptr<CrossCcyBasisSwapConvention>& convention, const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention, const Handle<YieldTermStructure>& domDisc, bool domDiscGiven,
+    const Handle<YieldTermStructure>& forDisc, bool forDiscGiven, const ext::shared_ptr<IborIndex>& domIndex,
+    const ext::shared_ptr<IborIndex>& forIndex, const Period& domTenor, const Period& forTenor,
+    bool spreadOnForeignCcy, YieldCurveSegment::PillarChoice pc) {
+
+    // Variables used in the ctor below.
+    bool domIndexTsGiven = true;
+    Handle<YieldTermStructure> domFxFwdCurve;
+    bool forIndexTsGiven = true;
+    Handle<YieldTermStructure> forFxFwdCurve;
+
+    // These are not used if FX convention has a settlement convention.
+    vector<Natural> fxSpotSettleDays{ fxConvention->spotDays() };
+    vector<Calendar> fxSpotSettleCals{ fxConvention->advanceCalendar() };
+
+    bool telescopicDates = true;
+    Date customPillarDate;
+
+    return ext::make_shared<CrossCcyBasisMtMResetSwapHelper>(quote->quote(), fxSpotQuote,
+        convention->settlementDays(), convention->settlementCalendar(), quote->maturity(), convention->rollConvention(),
+        forIndex, domIndex, forDisc, domDisc, forIndexTsGiven, domIndexTsGiven, forDiscGiven, domDiscGiven,
+        forFxFwdCurve, domFxFwdCurve, convention->eom(), spreadOnForeignCcy, forTenor, domTenor, convention->paymentLag(),
+        convention->flatPaymentLag(), fxSpotSettleDays, fxSpotSettleCals, convention->includeSpread(),
+        convention->lookback(), convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(),
+        convention->flatIncludeSpread(), convention->flatLookback(), convention->flatFixingDays(),
+        convention->flatRateCutoff(), convention->flatIsAveraged(), telescopicDates, pillarChoice(pc), customPillarDate,
+        convention->observationShift(), convention->flatObservationShift(), fxConvention->settlementConvention());
+}
+
+ext::shared_ptr<CrossCcyFixFloatSwapHelper> createXccyFixFloatNonResettingHelper(
+    const ext::shared_ptr<CrossCcyFixFloatSwapQuote>& quote,
+    const ext::shared_ptr<CrossCcyFixFloatSwapConvention>& convention,
+    const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention,
+    const Currency& fixedCcy,
+    const Handle<YieldTermStructure>& floatDisc,
+    const ext::shared_ptr<IborIndex>& floatIndex,
+    YieldCurveSegment::PillarChoice pc) {
+
+    // Variables used in the ctor below.
+    Handle<Quote> spread;
+    bool telescopicDates = true;
+    Date customPillarDate;
+
+    // These are not used if FX convention has a settlement convention.
+    vector<Natural> fxSpotSettleDays{ fxConvention->spotDays() };
+    vector<Calendar> fxSpotSettleCals{ fxConvention->advanceCalendar() };
+
+    return ext::make_shared<CrossCcyFixFloatSwapHelper>(quote->quote(), fxSpotQuote, convention->settlementDays(),
+        convention->settlementCalendar(), convention->settlementConvention(), quote->maturity(), fixedCcy,
+        convention->fixedFrequency(), convention->fixedConvention(), convention->fixedDayCounter(), floatIndex,
+        floatDisc, spread, convention->eom(), telescopicDates, pillarChoice(pc), customPillarDate,
+        fxSpotSettleDays, fxSpotSettleCals, convention->includeSpread(), convention->lookback(),
+        convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
+        fxConvention->settlementConvention(), convention->floatTenor());
+}
+
+ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingHelper(
+    const ext::shared_ptr<CrossCcyFixFloatSwapQuote>& quote,
+    const ext::shared_ptr<CrossCcyFixFloatSwapConvention>& convention,
+    const Handle<Quote>& fxSpotQuote,
+    const ext::shared_ptr<FXConvention>& fxConvention,
+    const Currency& fixedCcy,
+    const Handle<YieldTermStructure>& floatDisc,
+    const ext::shared_ptr<IborIndex>& floatIndex,
+    bool resetsOnFloatLeg,
+    YieldCurveSegment::PillarChoice pc) {
+
+    // Variables used in the ctor below.
+    Handle<Quote> spread;
+    bool telescopicDates = true;
+    Date customPillarDate;
+
+    // These are not used if FX convention has a settlement convention.
+    vector<Natural> fxSpotSettleDays{ fxConvention->spotDays() };
+    vector<Calendar> fxSpotSettleCals{ fxConvention->advanceCalendar() };
+
+    return ext::make_shared<CrossCcyFixFloatMtMResetSwapHelper>(quote->quote(), fxSpotQuote,
+        convention->settlementDays(), convention->settlementCalendar(), convention->settlementConvention(),
+        quote->maturity(), fixedCcy, convention->fixedFrequency(), convention->fixedConvention(),
+        convention->fixedDayCounter(), floatIndex, floatDisc, spread, convention->eom(), resetsOnFloatLeg,
+        telescopicDates, pillarChoice(pc), customPillarDate, fxSpotSettleDays, fxSpotSettleCals,
+        convention->includeSpread(), convention->lookback(), convention->fixingDays(),
+        convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
+        fxConvention->settlementConvention(), convention->floatTenor());
+}
+
+ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const string& spotId, const Date& asof,
+    const Loader& loader, const FXTriangulation& fxTriangulation) {
+
+    // Tokenise the `spotId`.
+    vector<string> tokens;
+    split(tokens, spotId, boost::is_any_of("/"));
+
+    // If `spotId` is like FX/RATE/<CCY_1>/<CCY_2>, try to get the quote from the `loader`.
+    if (tokens.size() == 4 && tokens[0] == "FX" && tokens[1] == "RATE") {
+        if (loader.has(spotId, asof)) {
+            if (auto md = loader.get(spotId, asof)) {
+                auto fxSpotQuote = ext::dynamic_pointer_cast<FXSpotQuote>(md);
+                QL_REQUIRE(fxSpotQuote, "getFxSpotQuote: market quote " << md->name() << " not an FX spot.");
+                return fxSpotQuote;
+            }
+        }
+    }
+
+    // Get `unitCcy`, i.e. foreign currency, and `ccy`, i.e. domestic currency.
+    string unitCcy;
+    string ccy;
+    if (tokens.size() > 1 && tokens[0] == "FX") {
+        if (tokens.size() == 3) {
+            // FX/<CCY_1>/<CCY_2>
+            unitCcy = tokens[1];
+            ccy = tokens[2];
+        } else if (tokens.size() == 4 && tokens[1] == "RATE") {
+            // FX/RATE/<CCY_1>/<CCY_2>
+            unitCcy = tokens[2];
+            ccy = tokens[3];
+        }
+    } else if (tokens.size() == 1 && spotId.size() == 6) {
+        // <CCY_1><CCY_2>
+        unitCcy = spotId.substr(0, 3);
+        ccy = spotId.substr(3);
+    }
+    QL_REQUIRE(!unitCcy.empty(), "getFxSpotQuote: could not determine currencies from FX spot ID " << spotId);
+
+    // Create the FX spot quote using triangulation.
+    auto spot = fxTriangulation.getQuote(unitCcy + ccy);
+    return ext::make_shared<FXSpotQuote>(spot->value(), asof, spotId, MarketDatum::QuoteType::RATE, unitCcy, ccy);
+}
+
+FxSpotForFixFloat getFxSpotForFixFloat(const string& fixedCcy, const string& floatCcy, const string& curveId,
+    const string& spotId, const Date& asof, const Loader& loader, const FXTriangulation& fxTriangulation) {
+
+    auto fxSpotMd = getFxSpotQuote(spotId, asof, loader, fxTriangulation);
+    const string& mdForCcy = fxSpotMd->unitCcy();
+    const string& mdDomCcy = fxSpotMd->ccy();
+    bool floatIsFor = mdForCcy == floatCcy && mdDomCcy == fixedCcy;
+    QL_REQUIRE(floatIsFor || (mdForCcy == fixedCcy && mdDomCcy == floatCcy), "The FX spot market quote " << mdForCcy
+        << "/" << mdDomCcy << " cannot be used in the building of the curve " << curveId << ".");
+
+    Handle<Quote> fxSpotQuote = fxSpotMd->quote();
+    if (!floatIsFor)
+        fxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(fxSpotQuote, [](Real x) { return 1.0 / x; }));
+
+    const string& fxSpotDomCcy = floatIsFor ? mdDomCcy : mdForCcy;
+    const string& fxSpotForCcy = floatIsFor ? mdForCcy : mdDomCcy;
+
+    return { fxSpotQuote, fxSpotForCcy, fxSpotDomCcy };
+}
+
+Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c) {
+    using YCPC = YieldCurveSegment::PillarChoice;
+    using QPC = QuantLib::Pillar::Choice;
+    if (c == YCPC::MaturityDate || c == YCPC::StartDateAndMaturityDate) {
+        return QPC::MaturityDate;
+    } else if (c == YCPC::LastRelevantDate || c == YCPC::StartDateAndLastRelevantDate) {
+        return QPC::LastRelevantDate;
+    } else if (c == YCPC::StartDate) {
+        return QPC::StartDate;
+    } else if (c == YCPC::NoPillar) {
+        // will not be used, return arbitrary value
+        return QPC::LastRelevantDate;
+    } else {
+        QL_FAIL("pillarChoice: yield curve pillar choice (" << static_cast<int>(c) << ") not handled.");
     }
 }
 

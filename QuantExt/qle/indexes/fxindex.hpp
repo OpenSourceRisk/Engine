@@ -53,16 +53,22 @@ using namespace QuantLib;
 /*!
  * Internal base class providing the common implementation shared by \ref FxRateQuote and \ref FxSpotQuote.
  */
-class FxQuoteBase : public Quote, public Observer {
+class FxQuoteBase : public Quote, public Observer, public NotificationFinalizer {
 public:
     //! \name Quote interface
     //@{
     Real value() const override;
     bool isValid() const override;
     //@}
+
     //! \name Observer interface
     //@{
     void update() override;
+    //@}
+
+    //! \name NotificationFinalizer interface
+    //@{
+    void finalizeNotification() override;
     //@}
 
 protected:

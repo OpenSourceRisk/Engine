@@ -205,6 +205,11 @@ public:
     //! Send an explicit update() call to all term structures
     void refresh(const string& configuration = Market::defaultConfiguration) override;
 
+    //! Read only access to the FX triangulation object.
+    QuantLib::ext::shared_ptr<const FXTriangulation> fxTriangulation() const {
+        return fx_;
+    }
+
 protected:
     /*! Require a market object, this can be used in derived classes to build objects lazily. If the
         method is not overwritten in a derived class, it is assumed that the class builds all market

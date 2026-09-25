@@ -75,14 +75,14 @@ public:
         const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketData,
         const QuantLib::ext::shared_ptr<SensitivityScenarioData>& sensitivityData, const bool recalibrateModels,
         const bool laxFxConversion = false,
-
         const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& curveConfigs = nullptr,
         const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& todaysMarketParams = nullptr,
         const bool nonShiftedBaseCurrencyConversion = false,
         const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData = nullptr,
         const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
             QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
-        const bool continueOnError = false, const bool dryRun = false, const bool useAtParCouponsTrades = true);
+        const bool continueOnError = false, const bool dryRun = false, const bool useAtParCouponsTrades = true,
+        QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs = nullptr);
 
     //! Constructor using multi-threaded engine
     SensitivityAnalysis(const Size nThreads, const Date& asof,
@@ -101,7 +101,8 @@ public:
                             QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
                         const bool continueOnError = false, bool dryRun = false,
                         const std::string& context = "sensi analysis", const bool useAtParCouponsCurves = true,
-                        const bool useAtParCouponsTrades = true);
+                        const bool useAtParCouponsTrades = true,
+                        QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs = nullptr);
 
     virtual ~SensitivityAnalysis() {}
 
@@ -192,6 +193,10 @@ private:
     std::string context_;
     bool useAtParCouponsCurves_ = true;
     bool useAtParCouponsTrades_ = true;
+
+    // If `sensitivityData` that is used to configure the sensitivity analysis has direct par shift configurations, then
+    // `parCurveConfigs_` is used to build the par shift curves.
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs_;
 
 protected:
     QuantLib::ext::shared_ptr<Scenario> offsetScenario_;
