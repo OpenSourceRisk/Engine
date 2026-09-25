@@ -24,6 +24,7 @@
 #include <ored/marketdata/inmemoryloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <qle/quotes/derivedquote.hpp>
 #include <qle/termstructures/averageoisratehelper.hpp>
