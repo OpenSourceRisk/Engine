@@ -1180,7 +1180,10 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
             QL_FAIL("ParSensitivityInstrumentBuilder::makeIrFuture(): OIS Future with expiry "
                     << term << " has already expired (expiry date: " << immDate << ", asof: " << asof << ")");
         }
-        auto helper = QuantLib::ext::make_shared<MoneyMarketFuture>(index, immDate, Handle<Quote>());
+        Date maturityDate = getMmFutureEndDate(index, immDate, term.month(), term.year(),
+                                               futureConvention->mmFutureRateHelperEndDate(),
+                                               futureConvention->dateGenerationRule());
+        auto helper = QuantLib::ext::make_shared<MoneyMarketFuture>(index, immDate, maturityDate, Handle<Quote>());
 
         return {helper, helper->maturityDate()};
     }

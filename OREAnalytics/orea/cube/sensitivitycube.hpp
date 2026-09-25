@@ -59,13 +59,15 @@ public:
                     const std::vector<ShiftScenarioDescription>& scenarioDescriptions,
                     const std::map<RiskFactorKey, QuantLib::Real>& targetShiftSizes,
                     const std::map<RiskFactorKey, QuantLib::Real>& actualShiftSizes,
-                    const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes);
+                    const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes,
+                    std::set<RiskFactorKey> parRiskFactors = {});
 
     //! Constructor using a vector of scenario description strings
     SensitivityCube(const QuantLib::ext::shared_ptr<NPVSensiCube>& cube, const std::vector<std::string>& scenarioDescriptions,
                     const std::map<RiskFactorKey, QuantLib::Real>& targetShiftSizes,
                     const std::map<RiskFactorKey, QuantLib::Real>& actualshiftSizes,
-                    const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes);
+                    const std::map<RiskFactorKey, ShiftScheme>& shiftSchemes,
+                    std::set<RiskFactorKey> parRiskFactors = {});
 
     //! \name Inspectors
     //@{
@@ -156,6 +158,8 @@ public:
     //! Get the relevant risk factors
     std::set<RiskFactorKey> relevantRiskFactors() const;
 
+    //! Check if the given risk factor key is a par risk factor.
+    bool isPar(const RiskFactorKey& riskFactorKey) const;
 
 private:
     //! Initialise method used by the constructors
@@ -166,6 +170,7 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> targetShiftSizes_;
     std::map<RiskFactorKey, QuantLib::Real> actualShiftSizes_;
     std::map<RiskFactorKey, ShiftScheme> shiftSchemes_;
+    std::set<RiskFactorKey> parRiskFactors_;
 
     // Duplication between map keys below and these sets but trade-off
     // Means that we can return by reference in public inspector methods

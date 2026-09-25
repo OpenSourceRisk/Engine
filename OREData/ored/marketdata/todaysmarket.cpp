@@ -139,13 +139,13 @@ void TodaysMarket::initialise(const Date& asof) {
 
     auto timingStart = data::os::nanosecondsClock();
     if (loader_->hasQuotes(asof_)) {
-	std::map<std::string, Handle<Quote>> fxQuotes;
+        std::map<std::string, Handle<Quote>> fxQuotes;
         for (auto& md : loader_->get(Wildcard("FX/RATE/*"), asof_)) {
             QuantLib::ext::shared_ptr<FXSpotQuote> q = QuantLib::ext::dynamic_pointer_cast<FXSpotQuote>(md);
             QL_REQUIRE(q, "Failed to cast " << md->name() << " to FXSpotQuote");
             fxQuotes[q->unitCcy() + q->ccy()] = q->quote();
         }
-	fx_  = QuantLib::ext::make_shared<FXTriangulation>(fxQuotes);
+        fx_ = QuantLib::ext::make_shared<FXTriangulation>(fxQuotes);
     } else {
         WLOG("TodaysMarket::Initialise: no quotes available for date " << asof_);
         return;
@@ -161,6 +161,7 @@ void TodaysMarket::initialise(const Date& asof) {
         dg.buildDependencyGraph(configuration.first, buildErrors);
     }
     dependencies_ = dg.reducedDependencies();
+    curveLookup_ = dg.curveLookup();
     timings["4 build dep graphs"] = data::os::nanosecondsClock() - timingStart;
 
     // if market is not build lazily, sort the dependency graph and build the objects
@@ -1085,6 +1086,34 @@ void TodaysMarket::require(const MarketObject o, const string& name, const strin
         }
     }
 } // TodaysMarket::require()
+
+Handle<YieldTermStructure> TodaysMarket::yieldCurveBySpecName(const string& specName) const {
+    // The curve may already be built and stored in the requiredYieldCurves_ map.
+    if (auto it = requiredYieldCurves_.find(specName); it != requiredYieldCurves_.end()) {
+        return it->second->handle(specName);
+    }
+
+    // If not built yet, look up the keys under which the yield curve spec is built.
+    auto it = curveLookup_.find(specName);
+    QL_REQUIRE(it != curveLookup_.end(), "yieldCurveBySpecName: yield curve not found for spec " << specName);
+    const auto& lookupKeys = it->second;
+    QL_REQUIRE(!lookupKeys.empty(), "yieldCurveBySpecName: lookup keys are empty for spec " << specName);
+
+    // Use the first lookup key to request a handle to the underlying yield term structure.
+    // It doesn' matter which one we use, as they all point to the same yield curve spec.
+    const auto& lookupKey = *lookupKeys.begin();
+    switch (lookupKey.marketObject) {
+    case MarketObject::DiscountCurve:
+        return discountCurve(lookupKey.name, lookupKey.configuration);
+    case MarketObject::YieldCurve:
+        return yieldCurve(lookupKey.name, lookupKey.configuration);
+    case MarketObject::IndexCurve:
+        return iborIndex(lookupKey.name, lookupKey.configuration)->forwardingTermStructure();
+    default:
+        QL_FAIL("yieldCurveBySpecName: unexpected market object type '" << lookupKey.marketObject
+            << "' for spec " << specName);
+    }
+}
 
 } // namespace data
 } // namespace ore

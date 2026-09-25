@@ -819,6 +819,28 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivity", "outputPrecision", false);
         if (tmp != "")
             setSensiOutputPrecision(parseInteger(tmp));
+
+        // If a par curve configuration is provided, use it as an override to the base curve configurations.
+        const auto& baseCurveConfigs = curveConfig();
+
+        // Try to load the par curve configuration overrides.
+        ext::shared_ptr<CurveConfigurations> parCurveConfigOverrides;
+        loadParameterXML<CurveConfigurations>(parCurveConfigOverrides, "sensitivity", "parCurveConfigFile", false,
+            setupVariables_.refDataManager_, setupVariables_.iborFallbackConfig_);
+
+        if (parCurveConfigOverrides) {
+            LOG("Sensitivity par curve configurations provided in 'parCurveConfigFile'.");
+            // Make a copy of the base curve configurations to use for par sensitivities.
+            auto parCurveConfig = ext::make_shared<CurveConfigurations>(*baseCurveConfigs);
+            // Replace the override on the copy with the par curve configuration overrides.
+            // If the base configuration already had an override, any required entries from it
+            // must also be present in parCurveConfigOverrides, either as a copy or a true par override.
+            parCurveConfig->setCurveConfigOverride(parCurveConfigOverrides);
+            setSensiParCurveConfigurations(parCurveConfig);
+        } else {
+            LOG("Sensitivity par curve configurations not provided in 'parCurveConfigFile', using global");
+            setSensiParCurveConfigurations(baseCurveConfigs);
+        }
     }
 
     /************

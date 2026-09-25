@@ -66,6 +66,14 @@ private:
     map<MarketObject, string> marketObjectIds_;
 };
 
+// To locate an element in the market, you need these three attributes.
+struct MarketObjectKey {
+    MarketObject marketObject;
+    std::string name;
+    std::string configuration;
+    auto operator<=>(const MarketObjectKey&) const = default;
+};
+
 //! Today's Market Parameters
 /*!
   This class is a container of instructions (all text) for how to build

@@ -131,7 +131,7 @@ string ShiftScenarioGenerator::ScenarioDescription::factors() const {
 
 ShiftScenarioGenerator::ShiftScenarioGenerator(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
                                                const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketData,
-					       const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket)
+                                               const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket)
   : baseScenario_(baseScenario), simMarketData_(simMarketData), simMarket_(simMarket), counter_(0) {
     QL_REQUIRE(baseScenario_ != NULL, "ShiftScenarioGenerator: baseScenario is null");
     QL_REQUIRE(simMarketData_ != NULL, "ShiftScenarioGenerator: simMarketData is null");
@@ -400,6 +400,20 @@ void ShiftScenarioGenerator::applyShift(Size i, Size j, Real shiftSize, bool up,
                 shiftedData[ix][iy] += data[ix][iy] * (w * wx * wy * shiftSize);
         }
     }
+}
+
+Real ShiftScenarioGenerator::applyShift(Real baseValue, bool up, ShiftType shiftType, Real shiftValue) const {
+
+    if (shiftType == ShiftType::Absolute)
+        return up ? baseValue + shiftValue : baseValue - shiftValue;
+
+    if (shiftType == ShiftType::Relative)
+        return up ? baseValue * (1.0 + shiftValue) : baseValue * (1.0 - shiftValue);
+
+    if (shiftType == ShiftType::EqualTo)
+        return up ? shiftValue : baseValue - (shiftValue - baseValue);
+
+    QL_FAIL("ShiftScenarioGenerator: shift type (" << static_cast<int>(shiftType) << ") not recognised.");
 }
 
 ShiftScenarioLoaderGenerator::ShiftScenarioLoaderGenerator(

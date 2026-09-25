@@ -1,0 +1,530 @@
+<SensitivityAnalysis>
+  <ParConversionExcludes>
+    <Type>OptionletVolatility</Type>
+  </ParConversionExcludes>
+  <ParConversionMatrixRegularisation>Silent</ParConversionMatrixRegularisation>
+  <DiscountCurves>
+    <DiscountCurve ccy="AUD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">AUD-ON-DEPOSIT</Convention>
+          <Convention id="OIS">AUD-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="BRL">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">BRL-ON-DEPOSIT</Convention>
+          <Convention id="OIS">BRL-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="EUR">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-ON-DEPOSIT</Convention>
+          <Convention id="OIS">EUR-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="GBP">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">GBP-ON-DEPOSIT</Convention>
+          <Convention id="OIS">GBP-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="SEK">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">SEK-ON-DEPOSIT</Convention>
+          <Convention id="OIS">SEK-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="TRY">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">TRY-ON-DEPOSIT</Convention>
+          <Convention id="OIS">TRY-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="TWD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">TWD-DEPOSIT</Convention>
+          <Convention id="IRS">TWD-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+    <DiscountCurve ccy="USD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">USD-ON-DEPOSIT</Convention>
+          <Convention id="OIS">USD-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </DiscountCurve>
+  </DiscountCurves>
+  <IndexCurves>
+    <IndexCurve index="AUD-AONIA">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">AUD-ON-DEPOSIT</Convention>
+          <Convention id="OIS">AUD-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="AUD-BBSW-3M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>AUD-AONIA</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">AUD-DEPOSIT</Convention>
+          <Convention id="IRS">AUD-BBSW-3M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="BRL-CDI">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">BRL-ON-DEPOSIT</Convention>
+          <Convention id="OIS">BRL-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="EUR-EONIA">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-ON-DEPOSIT-EONIA</Convention>
+          <Convention id="OIS">EUR-OIS-EONIA</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="EUR-ESTER">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-ON-DEPOSIT</Convention>
+          <Convention id="OIS">EUR-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="EUR-EURIBOR-1M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>EUR-ESTER</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-DEPOSIT</Convention>
+          <Convention id="IRS">EUR-EURIBOR-1M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="EUR-EURIBOR-3M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>EUR-ESTER</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-DEPOSIT</Convention>
+          <Convention id="IRS">EUR-EURIBOR-3M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="EUR-EURIBOR-6M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>EUR-ESTER</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">EUR-DEPOSIT</Convention>
+          <Convention id="IRS">EUR-EURIBOR-6M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="GBP-BoEBASE">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>GBP-SONIA</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">GBP-ON-DEPOSIT</Convention>
+          <Convention id="OIS">GBP-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="GBP-LIBOR-3M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>GBP-SONIA</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">GBP-DEPOSIT</Convention>
+          <Convention id="IRS">GBP-LIBOR-3M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="GBP-SONIA">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">GBP-ON-DEPOSIT</Convention>
+          <Convention id="OIS">GBP-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="SEK-SIOR">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">SEK-ON-DEPOSIT</Convention>
+          <Convention id="OIS">SEK-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="SEK-STIBOR-3M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <DiscountCurve>SEK-SIOR</DiscountCurve>
+        <Conventions>
+          <Convention id="DEP">SEK-DEPOSIT</Convention>
+          <Convention id="IRS">SEK-STIBOR-3M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="TRY-TLREF">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">TRY-ON-DEPOSIT</Convention>
+          <Convention id="OIS">TRY-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="TWD-TAIBOR-3M">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">TWD-DEPOSIT</Convention>
+          <Convention id="IRS">TWD-TAIBOR-3M-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="USD-SIFMA">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, IRS, IRS, IRS, IRS, IRS, IRS, IRS, IRS</Instruments>
+        <SingleCurve>false</SingleCurve>
+        <Conventions>
+          <!-- Convention id="DEP">USD-DEPOSIT</Convention -->
+          <Convention id="DEP">USD-SIFMA-DEPOSIT</Convention>
+          <Convention id="IRS">USD-SIFMA-SWAP</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+    <IndexCurve index="USD-SOFR">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>DEP, DEP, DEP, DEP, OIS, OIS, OIS, OIS, OIS, OIS, OIS, OIS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <Conventions>
+          <Convention id="DEP">USD-ON-DEPOSIT</Convention>
+          <Convention id="OIS">USD-OIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </IndexCurve>
+  </IndexCurves>
+  <YieldCurves>
+    <YieldCurve name="__XCCY__-AUD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-AUD-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-BRL">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-BRL-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-EUR">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-EUR-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-GBP">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-GBP-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-SEK">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-SEK-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-TRY">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-TRY-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+    <YieldCurve name="__XCCY__-TWD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+      <ParConversion>
+        <Instruments>XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS, XBS</Instruments>
+        <SingleCurve>true</SingleCurve>
+        <OtherCurrency>USD</OtherCurrency>
+        <Conventions>
+          <Convention id="XBS">USD-TWD-XCCY-BASIS</Convention>
+        </Conventions>
+      </ParConversion>
+    </YieldCurve>
+  </YieldCurves>
+  <FxSpots>
+    <FxSpot ccypair="AUDUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="BRLUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="EURUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="GBPUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="SEKUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="TRYUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+    <FxSpot ccypair="TWDUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+  </FxSpots>
+  <FxVolatilities>
+    <FxVolatility ccypair="AUDUSD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.01</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftExpiries>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftExpiries>
+      <ShiftStrikes>-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</ShiftStrikes>
+    </FxVolatility>
+    <FxVolatility ccypair="EURAUD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.01</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftExpiries>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftExpiries>
+      <ShiftStrikes>-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</ShiftStrikes>
+    </FxVolatility>
+    <FxVolatility ccypair="EURUSD">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.01</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftExpiries>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftExpiries>
+      <ShiftStrikes>-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</ShiftStrikes>
+    </FxVolatility>
+  </FxVolatilities>
+  <ComputeGamma>false</ComputeGamma>
+  <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+</SensitivityAnalysis>

@@ -249,10 +249,13 @@ FutureConvention::FutureConvention(const string& id, const string& index)
 FutureConvention::FutureConvention(const string& id, const string& index,
                                    const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
                                    const DateGenerationRule dateGenerationRule, const string& calendar,
-                                   const string& strOvernightIndexTenor)
+                                   const string& strOvernightIndexTenor,
+                                   const MmFutureDate mmFutureRateHelperEndDate,
+                                   const MmFutureDate mmFuturePillarDate)
     : Convention(id, Type::Future), strIndex_(index), strCalendar_(calendar),
       strOvernightIndexTenor_(strOvernightIndexTenor),
-      overnightIndexFutureNettingType_(overnightIndexFutureNettingType), dateGenerationRule_(dateGenerationRule) {
+      overnightIndexFutureNettingType_(overnightIndexFutureNettingType), dateGenerationRule_(dateGenerationRule),
+      mmFutureRateHelperEndDate_(mmFutureRateHelperEndDate), mmFuturePillarDate_(mmFuturePillarDate) {
     build();
 }
 
@@ -277,6 +280,13 @@ void FutureConvention::fromXML(XMLNode* node) {
     string dateGenerationStr = XMLUtils::getChildValue(node, "DateGenerationRule", false);
     dateGenerationRule_ =
         dateGenerationStr.empty() ? DateGenerationRule::IMM : parseFutureDateGenerationRule(dateGenerationStr);
+    string mmFutureRateHelperEndDateStr = XMLUtils::getChildValue(node, "MmFutureRateHelperEndDate", false);
+    mmFutureRateHelperEndDate_ = mmFutureRateHelperEndDateStr.empty()
+                                     ? MmFutureDate::IndexMaturity
+                                     : parseMmFutureDate(mmFutureRateHelperEndDateStr);
+    string mmFuturePillarDateStr = XMLUtils::getChildValue(node, "MmFuturePillarDate", false);
+    mmFuturePillarDate_ =
+        mmFuturePillarDateStr.empty() ? MmFutureDate::IndexMaturity : parseMmFutureDate(mmFuturePillarDateStr);
     strCalendar_ = XMLUtils::getChildValue(node, "Calendar", false);
     strOvernightIndexTenor_ = XMLUtils::getChildValue(node, "OvernightIndexTenor", false);
     build();
@@ -289,6 +299,8 @@ XMLNode* FutureConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "OvernightIndexFutureNettingType", ore::data::to_string(overnightIndexFutureNettingType_));
     XMLUtils::addChild(doc, node, "DateGenerationRule", ore::data::to_string(dateGenerationRule_));
+    XMLUtils::addChild(doc, node, "MmFutureRateHelperEndDate", ore::data::to_string(mmFutureRateHelperEndDate_));
+    XMLUtils::addChild(doc, node, "MmFuturePillarDate", ore::data::to_string(mmFuturePillarDate_));
     if (!strCalendar_.empty())
         XMLUtils::addChild(doc, node, "Calendar", strCalendar_);
     if (!strOvernightIndexTenor_.empty())

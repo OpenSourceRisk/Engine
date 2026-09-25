@@ -252,6 +252,71 @@
     </xs:simpleContent>
   </xs:complexType>
 
+  <xs:simpleType name="linkedCurveType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="DiscountCurve"/>
+      <xs:enumeration value="IndexCurve"/>
+      <xs:enumeration value="YieldCurve"/>
+      <xs:enumeration value="DividendYieldCurve"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="linkedCurve">
+    <xs:attribute name="type" type="linkedCurveType" use="required"/>
+    <xs:attribute name="identifier" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="linkedCurves">
+    <xs:sequence>
+      <xs:element name="LinkedCurve" type="linkedCurve" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="parShift">
+    <xs:sequence>
+      <xs:element name="CurveId" type="xs:string"/>
+      <xs:element name="ParCurveId" type="xs:string" minOccurs="0"/>
+      <xs:element name="Groupings" type="parShiftGroupings" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="parShiftGroupings">
+    <xs:sequence>
+      <xs:element name="Grouping" type="parShiftGrouping" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="parShiftGrouping">
+    <xs:sequence>
+      <xs:element name="Definitions" type="parShiftDefinitions"/>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="parShiftDefinitions">
+    <xs:sequence>
+      <xs:element name="Definition" type="parShiftDefinition" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="parShiftDefinition">
+    <xs:sequence>
+      <xs:element name="ShiftType" type="shiftTypeEntry" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="ShiftSize" type="shiftSizeEntry" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:choice>
+        <xs:element  name="QuoteRegex" type="xs:string"/>
+        <xs:element name="Quotes" type="parShiftQuotes"/>
+      </xs:choice>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="optional"/>
+  </xs:complexType>
+
+  <xs:complexType name="parShiftQuotes">
+    <xs:sequence>
+      <xs:element name="Quote" type="xs:string" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
   <xs:complexType name="survivalprobability">
     <xs:sequence>
       <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
@@ -268,28 +333,32 @@
 
   <xs:complexType name="discountcurve">
     <xs:sequence>
-      <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-      <xs:choice>
+      <xs:element type="shiftTypeEntry" name="ShiftType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:choice minOccurs="0">
         <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
         <xs:element type="xs:string" name="Shifts"/>
       </xs:choice>
       <xs:element type="shiftSchemeEntry" name="ShiftScheme" minOccurs="0" maxOccurs="unbounded"/>
-      <xs:element type="xs:string" name="ShiftTenors"/>
+      <xs:element type="xs:string" name="ShiftTenors" minOccurs="0"/>
       <xs:element type="parconversion" name="ParConversion" minOccurs="0"/>
+      <xs:element name="LinkedCurves" type="linkedCurves" minOccurs="0"/>
+      <xs:element name="ParShift" type="parShift" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute type="currencyCode" name="ccy" use="required"/>
   </xs:complexType>
 
   <xs:complexType name="indexcurve">
     <xs:sequence>
-      <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-      <xs:choice>
+      <xs:element type="shiftTypeEntry" name="ShiftType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:choice minOccurs="0">
         <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
         <xs:element type="xs:string" name="Shifts"/>
       </xs:choice>
       <xs:element type="shiftSchemeEntry" name="ShiftScheme" minOccurs="0" maxOccurs="unbounded"/>
-      <xs:element type="xs:string" name="ShiftTenors"/>
+      <xs:element type="xs:string" name="ShiftTenors" minOccurs="0"/>
       <xs:element type="parconversion" name="ParConversion" minOccurs="0"/>
+      <xs:element name="LinkedCurves" type="linkedCurves" minOccurs="0"/>
+      <xs:element name="ParShift" type="parShift" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute type="indexNameType" name="index" use="required"/>
   </xs:complexType>
@@ -297,14 +366,16 @@
   <xs:complexType name="yieldcurve">
     <xs:sequence>
       <xs:element type="xs:string" name="CurveType" minOccurs="0"/>
-      <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-      <xs:choice>
+      <xs:element type="shiftTypeEntry" name="ShiftType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:choice minOccurs="0">
         <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
         <xs:element type="xs:string" name="Shifts"/>
       </xs:choice>
       <xs:element type="shiftSchemeEntry" name="ShiftScheme" minOccurs="0" maxOccurs="unbounded"/>
-      <xs:element type="xs:string" name="ShiftTenors"/>
+      <xs:element type="xs:string" name="ShiftTenors" minOccurs="0"/>
       <xs:element type="parconversion" name="ParConversion" minOccurs="0"/>
+      <xs:element name="LinkedCurves" type="linkedCurves" minOccurs="0"/>
+      <xs:element name="ParShift" type="parShift" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute type="xs:string" name="name" use="required"/>
   </xs:complexType>
@@ -563,13 +634,15 @@
 
   <xs:complexType name="dividendyield">
     <xs:sequence>
-      <xs:element type="shiftTypeEntry" name="ShiftType" maxOccurs="unbounded"/>
-      <xs:choice>
+      <xs:element type="shiftTypeEntry" name="ShiftType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:choice minOccurs="0">
         <xs:element type="shiftSizeEntry" name="ShiftSize" maxOccurs="unbounded"/>
         <xs:element type="xs:string" name="Shifts"/>
       </xs:choice>
       <xs:element type="shiftSchemeEntry" name="ShiftScheme" minOccurs="0" maxOccurs="unbounded"/>
-      <xs:element type="xs:string" name="ShiftTenors"/>
+      <xs:element type="xs:string" name="ShiftTenors" minOccurs="0"/>
+      <xs:element name="LinkedCurves" type="linkedCurves" minOccurs="0"/>
+      <xs:element name="ParShift" type="parShift" minOccurs="0"/>
     </xs:sequence>
     <xs:attribute type="xs:string" name="equity" use="required"/>
   </xs:complexType>

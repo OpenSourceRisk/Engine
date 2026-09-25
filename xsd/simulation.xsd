@@ -911,7 +911,7 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-      <xs:element name="YieldCurves">
+      <xs:element name="YieldCurves" minOccurs="0">
         <xs:complexType>
           <xs:sequence>
             <xs:element name="Configuration" maxOccurs="unbounded" minOccurs="0">

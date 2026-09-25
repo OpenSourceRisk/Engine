@@ -35,6 +35,7 @@
 #include <qle/indexes/fxindex.hpp>
 #include <qle/termstructures/calendarspreadfuturepricetermstructure.hpp>
 
+#include <ql/indexes/iborindex.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/canada.hpp>
@@ -465,6 +466,22 @@ Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiry
     } else {
         QL_FAIL("getMmFutureExpiryDate: DateGenerationRule '" << rule << "' not supported for MM Futures");
     }
+}
+
+Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
+                         FutureConvention::DateGenerationRule rule, const QuantLib::Period& gapToNextFuture) {
+    Date nextDeliveryMonth = Date(1, expiryMonth, expiryYear) + gapToNextFuture;
+    return getMmFutureExpiryDate(nextDeliveryMonth.month(), nextDeliveryMonth.year(), rule);
+}
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index, const Date& startDate,
+                        Month expiryMonth, Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule) {
+    if (dateType == FutureConvention::MmFutureDate::IndexMaturity) {
+        QL_REQUIRE(index, "getMmFutureEndDate: null index");
+        return index->maturityDate(startDate);
+    }
+    return getMmFutureNextDate(expiryMonth, expiryYear, rule);
 }
 
 std::string fxIndexNameForDailyLowsOrHighs(const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool lows) {
