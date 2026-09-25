@@ -20,11 +20,6 @@
 
 #include <ored/utilities/log.hpp>
 
-#include <qle/math/kendallrankcorrelation.hpp>
-
-#include <ql/quotes/derivedquote.hpp>
-#include <ql/quotes/simplequote.hpp>
-
 using namespace QuantLib;
 using namespace std;
 
