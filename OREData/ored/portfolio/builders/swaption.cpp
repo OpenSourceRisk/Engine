@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/camcorrelationsfromindexcorrelations.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/model/irlgmdata.hpp>
@@ -26,7 +27,9 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 

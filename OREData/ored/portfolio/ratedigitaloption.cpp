@@ -16,12 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/ratedigitaloption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/ratedigitaloption.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/exercise.hpp>

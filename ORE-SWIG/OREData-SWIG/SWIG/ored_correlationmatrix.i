@@ -22,7 +22,7 @@
 %{
 #include <ored/model/crossassetmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/quotes/simplequote.hpp>
 
 #include <sstream>

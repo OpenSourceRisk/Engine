@@ -16,13 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/simmconcentration.hpp>
 #include <orea/simm/simmbucketmapper.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/errors.hpp>
 
-using ore::data::checkCurrency;
 using QuantLib::Real;
 using std::map;
 using std::set;
@@ -43,7 +42,7 @@ Real SimmConcentrationBase::thresholdImpl(const QuantLib::ext::shared_ptr<SimmBu
     if (riskType == RiskType::IRCurve || riskType == RiskType::IRVol || riskType == RiskType::FX) {
 
         QL_REQUIRE(qualifier.size() == 3, "Expect the qualifier, " << qualifier << ", to be a valid currency code");
-        QL_REQUIRE(checkCurrency(qualifier),
+        QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(qualifier),
                    "The qualifier, " << qualifier << ", is not a supported currency code");
         auto cat = riskType == RiskType::FX ? category(qualifier, fxCategories_) : category(qualifier, irCategories_);
 
@@ -97,10 +96,10 @@ Real SimmConcentrationBase::fxVolThreshold(const string& fxPair) const {
     QL_REQUIRE(fxPair.size() == 6, "Expected '" << fxPair << "' to be a currency pair so it should be of length 6.");
 
     string ccy_1 = fxPair.substr(0, 3);
-    QL_REQUIRE(checkCurrency(ccy_1),
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(ccy_1),
                "First currency in pair " << fxPair << " (" << ccy_1 << ") is not a supported currency code");
     string ccy_2 = fxPair.substr(3);
-    QL_REQUIRE(checkCurrency(ccy_2),
+    QL_REQUIRE(ore::data::CurrencyParser::instance().isValidCurrency(ccy_2),
                "Second currency in pair " << fxPair << " (" << ccy_2 << ") is not a supported currency code");
 
     // Find category of currency 1 and currency 2

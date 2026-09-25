@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/aggregation/postprocess.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <orea/aggregation/exposureallocator.hpp>

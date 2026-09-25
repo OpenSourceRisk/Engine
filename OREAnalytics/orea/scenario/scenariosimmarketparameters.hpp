@@ -27,7 +27,6 @@
 
 #include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/scenario.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
 #include <ql/optional.hpp>

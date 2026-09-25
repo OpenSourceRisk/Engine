@@ -25,7 +25,7 @@
 
 #include <ql/shared_ptr.hpp>
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/time/date.hpp>
 #include <ql/types.hpp>

@@ -19,7 +19,8 @@
 #include <ored/configuration/iborfallbackconfig.hpp>
 #include <ored/portfolio/structuredconfigurationwarning.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/time/date.hpp>

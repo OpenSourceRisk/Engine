@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/simmcreditqualifiermapping.hpp>
 
 #include <ored/portfolio/trade.hpp>

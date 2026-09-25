@@ -38,7 +38,7 @@
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/report/inmemoryreport.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 using namespace ore::data;
 using namespace std::filesystem;

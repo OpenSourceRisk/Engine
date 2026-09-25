@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/aggregation/nettedexposurecalculator.hpp>
 
 #include <ored/portfolio/trade.hpp>

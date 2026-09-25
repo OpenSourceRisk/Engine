@@ -21,6 +21,7 @@
     \ingroup
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>
 #include <ored/configuration/swaptionvolcurveconfig.hpp>

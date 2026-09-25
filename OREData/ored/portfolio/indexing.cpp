@@ -18,7 +18,7 @@
 
 #include <ored/portfolio/indexing.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/log.hpp>
 
 namespace ore {

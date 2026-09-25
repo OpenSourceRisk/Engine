@@ -17,7 +17,10 @@
  */
 
 #include <ored/portfolio/builders/scriptedtrade.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/worstofbasketswap.hpp>
 #include <ored/scripting/utilities.hpp>

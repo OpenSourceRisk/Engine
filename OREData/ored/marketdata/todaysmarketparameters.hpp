@@ -25,7 +25,6 @@
 
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <unordered_map>
 

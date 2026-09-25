@@ -42,6 +42,10 @@ using namespace QuantExt;
 
 CurrencyParser::CurrencyParser() { reset(); }
 
+QuantLib::Currency parseCurrency(const std::string& name) {
+    return CurrencyParser::instance().parseCurrency(name);
+}
+
 QuantLib::Currency CurrencyParser::parseCurrency(const std::string& name) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
     {
@@ -63,6 +67,33 @@ QuantLib::Currency CurrencyParser::parseCurrency(const std::string& name) const 
         }
     }
     QL_FAIL("Currency \"" << name << "\" not recognized");
+}
+
+bool CurrencyParser::tryParseCurrency(const std::string& name, QuantLib::Currency& currency) const {
+    try {
+        currency = parseCurrency(name);
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
+QuantExt::ConfigurableCurrency::Type CurrencyParser::parseCurrencyType(const std::string& s) const {
+    static const std::map<std::string, QuantExt::ConfigurableCurrency::Type> m = {
+        {"Major", QuantExt::ConfigurableCurrency::Type::Major}, {"Fiat Currency", QuantExt::ConfigurableCurrency::Type::Major},
+        {"Fiat", QuantExt::ConfigurableCurrency::Type::Major}, {"Metal", QuantExt::ConfigurableCurrency::Type::Metal},
+        {"Precious Metal", QuantExt::ConfigurableCurrency::Type::Metal}, {"Crypto", QuantExt::ConfigurableCurrency::Type::Crypto},
+        {"Cryptocurrency", QuantExt::ConfigurableCurrency::Type::Crypto}};
+
+    if (s.empty()) {
+        return QuantExt::ConfigurableCurrency::Type::Major;
+    }
+
+    auto it = m.find(s);
+    if (it != m.end()) {
+        return it->second;
+    }
+    QL_FAIL("Currency type \"" << s << "\" not recognised");
 }
 
 QuantLib::Currency CurrencyParser::parseMinorCurrency(const std::string& name) const {

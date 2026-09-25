@@ -24,6 +24,8 @@
 #pragma warning(disable : 4503)
 #endif
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/cleanupsingletons.hpp>
 #include <orea/app/marketdatabinaryloader.hpp>
@@ -908,10 +910,6 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "")
             setStressThreshold(parseReal(tmp));
 
-        tmp = params_->getString("stress", "optimiseRiskFactors", false);
-        if (tmp != "")
-            setStressOptimiseRiskFactors(parseBool(tmp));
-
         tmp = params_->getString("stress", "sensitivityConfigFile", false);
         if (tmp != "") {
             string file = (setupVariables_.inputPath_ / tmp).generic_string();
@@ -921,34 +919,6 @@ void OREAppInputParameters::loadParameters() {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
-        tmp = params_->getString("stress", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "accuracy", false);
-        if (tmp != "") {
-            setStressAccurary(parseReal(tmp));
-        }
         tmp = params_->getString("stress", "precision", false);
         if (tmp != "") {
             setStressPrecision((Size)parseReal(tmp));
@@ -1001,35 +971,6 @@ void OREAppInputParameters::loadParameters() {
             setParStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
-        }
-
-        tmp = params_->getString("parStressConversion", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setParStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setParStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "accuracy", false);
-        if (tmp != "") {
-            setParStressAccurary(parseReal(tmp));
         }
     }
 

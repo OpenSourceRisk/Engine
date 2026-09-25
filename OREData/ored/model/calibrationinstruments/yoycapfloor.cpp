@@ -17,7 +17,8 @@
 */
 
 #include <ored/model/calibrationinstruments/yoycapfloor.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using QuantLib::Period;

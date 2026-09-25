@@ -26,7 +26,6 @@
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/analyticdoublebarrierbinaryengine.hpp>
 #include <ql/processes/blackscholesprocess.hpp>
