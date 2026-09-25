@@ -228,9 +228,11 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
         auto gearingDate = std::upper_bound(gearingDates.begin(), gearingDates.end(), *startDate);
         Real gearing = gearings[std::min<Size>(gearings.size() - 1, std::distance(gearingDates.begin(), gearingDate))];
 
+        Size couponFixingDays = index->fixingCalendar().businessDaysBetween(fixingDate, *startDate);
+
         // build coupon
         if (capsInput.empty() && floorsInput.empty()) {
-            leg.push_back(QuantLib::ext::make_shared<IborCoupon>(payDate, notional, *startDate, endDate, fixingDate,
+            leg.push_back(QuantLib::ext::make_shared<IborCoupon>(payDate, notional, *startDate, endDate, couponFixingDays,
                                                                  index, gearing, spread, Date(), Date(), dayCounter));
         } else {
             Real cap = Null<Real>();
@@ -248,7 +250,7 @@ Leg makeNonStandardIborLeg(const QuantLib::ext::shared_ptr<IborIndex>& index, co
             }
 
             leg.push_back(QuantLib::ext::make_shared<CappedFlooredIborCoupon>(payDate, notional, *startDate, endDate,
-                                                                              fixingDate, index, gearing, spread, cap,
+                                                                              couponFixingDays, index, gearing, spread, cap,
                                                                               floor, Date(), Date(), dayCounter));
         }
     }
