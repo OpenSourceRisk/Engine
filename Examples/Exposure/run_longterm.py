@@ -24,7 +24,7 @@ oreex.decorate_plot(title="Simulated exposures with and without horizon shift")
 oreex.save_plot_to_file()
 
 oreex.setup_plot("exposure_longterm_rates")
-oreex.plot_zeroratedist("longterm_1/scenariodump.csv", 0, 23, 5, 'r', label="No horizon shift", title="")
-oreex.plot_zeroratedist("longterm_2/scenariodump.csv", 0, 23, 5, 'b', label="Shifted horizon", title="5y zero rate (EUR) distribution with and without horizon shift")
+oreex.plot_zeroratedist("longterm_1/scenariodump.csv", 0, 24, 5, 'r', label="No horizon shift", title="")
+oreex.plot_zeroratedist("longterm_2/scenariodump.csv", 0, 24, 5, 'b', label="Shifted horizon", title="5y zero rate (EUR) distribution with and without horizon shift")
 oreex.save_plot_to_file()
 
