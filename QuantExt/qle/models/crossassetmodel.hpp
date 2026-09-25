@@ -491,13 +491,6 @@ public:
     std::optional<QuantLib::DayCounter> dayCounter() const;
 
 protected:
-    /* ctor to be used in extensions, initialize is not called */
-    CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
-                    const Matrix& correlation, SalvagingAlgorithm::Type salvaging, IrModel::Measure measure,
-                    const Discretization discretization, const Array& marketPriceOfRisk, const bool)
-        : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
-          salvaging_(salvaging), measure_(measure), discretization_(discretization) {}
-
     /*! number of arguments for a component */
     Size arguments(const AssetType t, const Size i) const;
 

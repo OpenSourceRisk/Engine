@@ -134,9 +134,9 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
 
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             // adjustment for numeraires under P-measure
-            Real adj = exp(-pathValues[simTimesPayIdx].back());
+            auto adj = exp(-paths[ind].back());
             numeraire_bonddiscount *= adj;
-            numeraire_numeraire_contract *= adj;
+            numeraire_contract *= adj;
         }
 
         // compounding with income curve from t to fwd_maturity T

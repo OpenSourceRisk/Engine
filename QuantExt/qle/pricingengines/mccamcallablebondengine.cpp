@@ -236,13 +236,13 @@ void McCamCallableBondBaseEngine::calculateModels(
         regModelUndDirty[counter].train(polynomOrder_, polynomType_, pathValueUndDirty / survivalProb, pathValuesRef,
                                         simulationTimes);
         if (isExerciseTime) {
-            auto timeIndex = timeIndex(*t, simulationTimes);
+            auto idx = timeIndex(*t, simulationTimes);
             auto numeraire = lgmVectorised_[0].numeraire(
-                *t, pathValues[timeIndex][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
+                *t, pathValues[idx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
                 discountCurve);
             if (model_->hasNonZeroMarketPriceOfRisk()) {
                 // adjustment for numeraire under P-measure
-                numeraire *= exp(pathValues[timeIndex].back());
+                numeraire *= exp(pathValues[idx].back());
             }
 
             const RandomVariable zero(calibrationSamples_, 0.0);
