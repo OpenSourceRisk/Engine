@@ -742,7 +742,7 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
                 }
                 timer.stop();
                 updateTime += timer.elapsed().wall * 1e-9;
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 Real fx = 1.0;
                 if (!testCase.inBaseCcy)
                     fx = simMarket->fxRate("USDEUR")->value();

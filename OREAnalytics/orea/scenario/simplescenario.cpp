@@ -36,10 +36,10 @@ void SimpleScenario::SharedData::refreshKeysHash() {
     });
 }
 
-SimpleScenario::SimpleScenario(QuantLib::Date asof, const std::string& label, QuantLib::Real numeraire,
+SimpleScenario::SimpleScenario(QuantLib::Date asof, const std::string& label, QuantLib::Real numeraireRatio,
                                QuantLib::Real logdqdp, const QuantLib::ext::shared_ptr<SharedData>& sharedData)
     : sharedData_(sharedData == nullptr ? QuantLib::ext::make_shared<SharedData>() : sharedData), asof_(asof),
-      label_(label), numeraire_(numeraire), logdqdp_(logdqdp) {
+      label_(label), numeraireRatio_(numeraireRatio), logdqdp_(logdqdp) {
     data_.resize(sharedData_->keys.size(), QuantLib::Null<QuantLib::Real>());
 }
 

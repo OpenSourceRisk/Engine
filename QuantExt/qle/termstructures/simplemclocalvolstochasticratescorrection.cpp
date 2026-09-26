@@ -150,13 +150,13 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
                     qState[p] = q_->marginalStep(t0, qState[p], dt, getProjectedArray(dw, m_r, m_q));
                     r[p] = -std::log(r_->discountBond(t0, t1, rState[p], r0_)) / dt;
                     q[p] = -std::log(q_->discountBond(t0, t1, qState[p], q0_)) / dt;
-                    n[p] = r_->numeraire(t1, rState[p], r0_);
+                    n[p] = r_->numeraireRatio(t1, rState[p], r0_);
 
                     rState_u[p] = r_->marginalStep(t0, rState_u[p], dt, Array(m_r, 0.0));
                     qState_u[p] = q_->marginalStep(t0, qState_u[p], dt, Array(m_q, 0.0));
                     r_u[p] = -std::log(r_->discountBond(t0, t1, rState_u[p], r0_)) / dt;
                     q_u[p] = -std::log(q_->discountBond(t0, t1, qState_u[p], q0_)) / dt;
-                    n_u[p] = r_->numeraire(t1, rState_u[p], r0_);
+                    n_u[p] = r_->numeraireRatio(t1, rState_u[p], r0_);
 
                     sState_u[p] = S_->marginalStep(t0, sState_u[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r_u[p],
                                                    q_u[p], true);

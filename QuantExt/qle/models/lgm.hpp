@@ -68,9 +68,9 @@ public:
                                 const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                     Handle<YieldTermStructure>()) const override;
 
-    QuantLib::Real numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                             const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
-                                 Handle<YieldTermStructure>()) const override;
+    QuantLib::Real numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
+                                      Handle<YieldTermStructure>()) const override;
 
     QuantLib::Real shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                              const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
@@ -82,7 +82,7 @@ public:
 
     const QuantLib::ext::shared_ptr<IrLgm1fParametrization> parametrization() const;
 
-    Real numeraire(const Time t, const Real x,
+    Real numeraireRatio(const Time t, const Real x,
                    const Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
 
     /*! Bank account measure numeraire B(t) as a function of LGM state variable x (with drift) and auxiliary state
@@ -208,10 +208,10 @@ LinearGaussMarkovModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
 }
 
 inline QuantLib::Real
-LinearGaussMarkovModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
+LinearGaussMarkovModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                       const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     if (measure() == Measure::LGM) {
-        return numeraire(t, x[0], discountCurve);
+        return numeraireRatio(t, x[0], discountCurve);
     } else {
         return bankAccountNumeraire(t, x[0], x[n()], discountCurve);
     }
@@ -221,7 +221,7 @@ inline const QuantLib::ext::shared_ptr<IrLgm1fParametrization> LinearGaussMarkov
     return parametrization_;
 }
 
-inline Real LinearGaussMarkovModel::numeraire(const Time t, const Real x,
+inline Real LinearGaussMarkovModel::numeraireRatio(const Time t, const Real x,
                                               const Handle<YieldTermStructure> discountCurve) const {
     // we use a cache (if enabled) specifically in this method for usage in CrossAssetModelScenarioGenerator
     if (numeraireCacheReady_) {
@@ -288,7 +288,7 @@ LinearGaussMarkovModel::shortRate(const QuantLib::Time t, const QuantLib::Array&
 inline Real LinearGaussMarkovModel::reducedDiscountBond(const Time t, const Time T, const Real x,
                                                         const Handle<YieldTermStructure> discountCurve) const {
     if (QuantLib::close_enough(t, T))
-        return 1.0 / numeraire(t, x, discountCurve);
+        return 1.0 / numeraireRatio(t, x, discountCurve);
     QL_REQUIRE(T >= t && t >= 0.0, "T(" << T << ") >= t(" << t << ") >= 0 required in LGM::reducedDiscountBond");
     Real HT = parametrization_->H(T);
     return (discountCurve.empty() ? parametrization_->termStructure()->discount(T) : discountCurve->discount(T)) *

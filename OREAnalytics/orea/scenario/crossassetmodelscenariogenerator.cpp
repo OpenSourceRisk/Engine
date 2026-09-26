@@ -534,7 +534,8 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
 
         // Set numeraire from domestic ir process, adjusted by logdqdp if that is non-zero
-        scenarios[i]->setNumeraire(model_->numeraire(0, t, ir_state[0], Handle<YieldTermStructure>()) * numAdj);
+        scenarios[i]->setNumeraireRatio(model_->numeraireRatio(0, t, ir_state[0], Handle<YieldTermStructure>()) *
+                                        numAdj);
 
         // Discount curves
         for (Size j = 0; j < n_ccy_; j++) {

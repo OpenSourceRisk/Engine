@@ -52,8 +52,8 @@ public:
     const std::string& label() const override { return delta_->label(); }
     void label(const std::string& s) override { delta_->label(s); }
 
-    Real getNumeraire() const override;
-    void setNumeraire(Real n) override { delta_->setNumeraire(n); }
+    Real getNumeraireRatio() const override;
+    void setNumeraireRatio(Real n) override { delta_->setNumeraireRatio(n); }
     Real getLogdqdp() const override;
     void setLogdqdp(Real d) override { delta_->setLogdqdp(d); }
 

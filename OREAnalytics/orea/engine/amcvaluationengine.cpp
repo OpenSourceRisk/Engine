@@ -95,14 +95,14 @@ Real numRatio(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
         return 1.0;
     Real state_base = state(irStateBuffer, 0, timeIndex, sample);
     Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
-    return model->numeraire(ccyIndex, time, state_curr) / model->numeraire(0, time, state_base);
+    return model->numeraireRatio(ccyIndex, time, state_curr) / model->numeraireRatio(0, time, state_base);
 }
 
 Real num(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
          const std::vector<std::vector<std::vector<Real>>>& irStateBuffer, const Size ccyIndex, const Size timeIndex,
          const Real time, const Size sample) {
     Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
-    return model->numeraire(ccyIndex, time, state_curr);
+    return model->numeraireRatio(ccyIndex, time, state_curr);
 }
 
 Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,

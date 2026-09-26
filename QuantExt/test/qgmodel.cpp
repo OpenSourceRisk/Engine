@@ -202,8 +202,8 @@ BOOST_AUTO_TEST_CASE(testQqZeroBondPricingConstantParameters) {
                     x[k] = p[k].back();
                 }
 
-                s1(qgModel.discountBond(t, T, x) / qgModel.numeraire(t, x));
-                s2(1.0 / qgModel.numeraire(t, x));
+                s1(qgModel.discountBond(t, T, x) / qgModel.numeraireRatio(t, x));
+                s2(1.0 / qgModel.numeraireRatio(t, x));
             }
 
             BOOST_TEST_MESSAGE("     market   : " << curve->discount(T));
@@ -347,7 +347,7 @@ BOOST_AUTO_TEST_CASE(testQqSwaptionPricingConstantParameters) {
 
                         Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
 
-                        s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraire(t, x, curve)));
+                        s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraireRatio(t, x, curve)));
                     }
 
                     // {
@@ -367,7 +367,7 @@ BOOST_AUTO_TEST_CASE(testQqSwaptionPricingConstantParameters) {
 
                     //     Real S = (1.0 - hwModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
 
-                    //     s2(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / hwModel->numeraire(t, x,
+                    //     s2(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / hwModel->numeraireRatio(t, x,
                     //     curve)));
                     // }
                 }
@@ -487,8 +487,8 @@ BOOST_AUTO_TEST_CASE(testQqPiecewiseParametrization) {
                 x[k] = p[k].back();
             }
 
-            s1(qgModel->discountBond(t, T, x) / qgModel->numeraire(t, x));
-            s2(1.0 / qgModel->numeraire(t, x));
+            s1(qgModel->discountBond(t, T, x) / qgModel->numeraireRatio(t, x));
+            s2(1.0 / qgModel->numeraireRatio(t, x));
         }
 
         BOOST_TEST_MESSAGE("     market   : " << curve->discount(T));
@@ -565,7 +565,7 @@ BOOST_AUTO_TEST_CASE(testQqPiecewiseParametrization) {
 
                     Real S = (1.0 - qgModel->discountBond(T0, fixedPaymentTimes[N - 1], x, curve)) / A;
 
-                    s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraire(t, x, curve)));
+                    s1(std::max(0.0, A * multiplier * (S - effectiveFixedRate) / qgModel->numeraireRatio(t, x, curve)));
                 }
 
             }

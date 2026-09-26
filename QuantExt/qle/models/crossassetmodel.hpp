@@ -165,9 +165,9 @@ public:
     /* ir model */
     const QuantLib::ext::shared_ptr<IrModel> irModel(const Size ccy) const;
 
-    /*! numeraire */
+    /*! numeraire ratio N(t) / N(0) */
     QuantLib::Real
-    numeraire(const Size ccy, const QuantLib::Time t, const QuantLib::Array& x,
+    numeraireRatio(const Size ccy, const QuantLib::Time t, const QuantLib::Array& x,
               const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     /*! discount bond */
@@ -188,7 +188,7 @@ public:
     const QuantLib::ext::shared_ptr<IrLgm1fParametrization> irlgm1f(const Size ccy) const;
 
     /*! DEPRECATED LGM measure numeraire */
-    Real numeraire(const Size ccy, const Time t, const Real x,
+    Real numeraireRatio(const Size ccy, const Time t, const Real x,
                    Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
 
     /*! DEPRECATED LGM - Bank account measure numeraire B(t) as a function of drifted LGM state variable x and
@@ -703,14 +703,14 @@ inline const QuantLib::ext::shared_ptr<CrStateParametrization> CrossAssetModel::
 }
 
 inline QuantLib::Real
-CrossAssetModel::numeraire(const Size ccy, const QuantLib::Time t, const QuantLib::Array& x,
-                           const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    return irModel(ccy)->numeraire(t, x, discountCurve);
+CrossAssetModel::numeraireRatio(const Size ccy, const QuantLib::Time t, const QuantLib::Array& x,
+                                const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
+    return irModel(ccy)->numeraireRatio(t, x, discountCurve);
 }
 
-inline Real CrossAssetModel::numeraire(const Size ccy, const Time t, const Real x,
+inline Real CrossAssetModel::numeraireRatio(const Size ccy, const Time t, const Real x,
                                        Handle<YieldTermStructure> discountCurve) const {
-    return lgm(ccy)->numeraire(t, x, discountCurve);
+    return lgm(ccy)->numeraireRatio(t, x, discountCurve);
 }
 
 inline Real CrossAssetModel::bankAccountNumeraire(const Size ccy, const Time t, const Real x, const Real y,

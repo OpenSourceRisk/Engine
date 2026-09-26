@@ -166,7 +166,7 @@ BOOST_AUTO_TEST_CASE(test2FAgainstMC) {
         x[2] = p[2].back();
         modelDiscount->state(x);
         modelForward->state(x);
-        acc(std::max(swap->NPV(), 0.0) / hwModel->numeraire(T, x, discount));
+        acc(std::max(swap->NPV(), 0.0) / hwModel->numeraireRatio(T, x, discount));
     }
 
     Real mcNpv = boost::accumulators::mean(acc);

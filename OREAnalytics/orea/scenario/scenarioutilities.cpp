@@ -176,7 +176,7 @@ QuantLib::ext::shared_ptr<Scenario> getDifferenceScenario(const QuantLib::ext::s
     auto result = s1->clone();
     result->setAsof(asof);
     result->label("differenceScenario(" + s1->label() + "," + s2->label() + ")");
-    result->setNumeraire(s1->getNumeraire());
+    result->setNumeraireRatio(s1->getNumeraireRatio());
     result->setAbsolute(false);
 
     for (auto const& k : s1->keys()) {
@@ -206,7 +206,7 @@ QuantLib::ext::shared_ptr<Scenario> addDifferenceToScenario(const QuantLib::ext:
     auto result = s->clone();
     result->setAsof(asof);
     result->label("sumScenario(" + s->label() + "," + d->label() + ")");
-    result->setNumeraire(s->getNumeraire());
+    result->setNumeraireRatio(s->getNumeraireRatio());
     result->setAbsolute(s->isAbsolute());
 
     //keep delta_keys and loop over them
@@ -290,7 +290,7 @@ recastScenario(const QuantLib::ext::shared_ptr<Scenario>& scenario,
 
     auto result =
         QuantLib::ext::make_shared<SimpleScenario>(scenario->asof(), scenario->label() + " (mapped to new coordinates)",
-                                                   scenario->getNumeraire(), scenario->getLogdqdp());
+                                                   scenario->getNumeraireRatio(), scenario->getLogdqdp());
     result->setAbsolute(scenario->isAbsolute());
 
     std::set<std::pair<RiskFactorKey::KeyType, std::string>> keys;

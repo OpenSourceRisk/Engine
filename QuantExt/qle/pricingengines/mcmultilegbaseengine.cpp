@@ -727,7 +727,7 @@ void McMultiLegBaseEngine::calculate() const {
 
     // set the result value for t0
 
-    resultUnderlyingNpv_ = expectation(pathValueUndDirty).at(0) * model_->numeraire(0, 0.0, 0.0, discountCurves_[0]);
+    resultUnderlyingNpv_ = expectation(pathValueUndDirty).at(0);
 
     if (rpaDiscretizationDates_.empty()) {
 
@@ -735,7 +735,7 @@ void McMultiLegBaseEngine::calculate() const {
 
         resultValue_ = resultUnderlyingNpv_;
         if (exercise_ != nullptr) {
-            auto optionPv = expectation(pathValueOption).at(0) * model_->numeraire(0, 0.0, 0.0, discountCurves_[0]);
+            auto optionPv = expectation(pathValueOption).at(0);
             if (nakedOption_)
                 resultValue_ = optionPv;
             else

@@ -596,8 +596,8 @@ void McCamCallableBondBaseEngine::calculate() const {
 
     // set the result value (= underlying value if no exercise is given, otherwise option value)
 
-    resultUnderlyingNpv_ = expectation(pathValueUndDirty).at(0) * model_->numeraire(0, 0.0, 0.0, effDiscountCurve);
-    resultOptionValue_ = expectation(pathValueOption).at(0) * model_->numeraire(0, 0.0, 0.0, effDiscountCurve);
+    resultUnderlyingNpv_ = expectation(pathValueUndDirty).at(0);
+    resultOptionValue_ = expectation(pathValueOption).at(0);
     resultTotalNpv_ = resultUnderlyingNpv_ + resultOptionValue_;
     resultUnderlyingSettlementValue_ = resultUnderlyingNpv_ / effIncomeCurve->discount(settlementDate_) /
                                        effCreditCurve->survivalProbability(settlementDate_) *
