@@ -147,8 +147,7 @@ BOOST_AUTO_TEST_CASE(testQqZeroBondPricingConstantParameters) {
             Real T1 = 10.0;
             Real ht = 0.001;
             while (T < T1 + tol) {
-                BOOST_CHECK_CLOSE(curve->discount(T),
-                                  qgModel.discountBond(0, T, Array(qgModel.n() + qgModel.n_aux(), 0.0)), tol);
+                BOOST_CHECK_CLOSE(curve->discount(T), qgModel.discountBond(0, T, Array(qgModel.n(), 0.0)), tol);
                 T += ht;
             }
         }
@@ -192,7 +191,7 @@ BOOST_AUTO_TEST_CASE(testQqZeroBondPricingConstantParameters) {
 
             accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2, s3, s4;
 
-            Array x(qgModel.n() + qgModel.n_aux());
+            Array x(qgModel.n());
 
             for (Size i = 0; i < n; ++i) {
 
@@ -327,7 +326,7 @@ BOOST_AUTO_TEST_CASE(testQqSwaptionPricingConstantParameters) {
 
                 accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2;
 
-                Array x(qgModel->n() + qgModel->n_aux());
+                Array x(qgModel->n());
 
                 for (Size i = 0; i < n; ++i) {
 
@@ -456,8 +455,7 @@ BOOST_AUTO_TEST_CASE(testQqPiecewiseParametrization) {
         Real T1 = 10.0;
         Real ht = 0.001;
         while (T < T1 + tol) {
-            BOOST_CHECK_CLOSE(curve->discount(T), qgModel->discountBond(0, T, Array(qgModel->n() + qgModel->n_aux(), 0.0)),
-                              tol);
+            BOOST_CHECK_CLOSE(curve->discount(T), qgModel->discountBond(0, T, Array(qgModel->n(), 0.0)), tol);
             T += ht;
         }
     }
@@ -477,7 +475,7 @@ BOOST_AUTO_TEST_CASE(testQqPiecewiseParametrization) {
 
         accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2, s3, s4;
 
-        Array x(qgModel->n() + qgModel->n_aux());
+        Array x(qgModel->n());
 
         for (Size i = 0; i < n; ++i) {
 
@@ -545,7 +543,7 @@ BOOST_AUTO_TEST_CASE(testQqPiecewiseParametrization) {
 
             accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean>>> s1, s2;
 
-            Array x(qgModel->n() + qgModel->n_aux());
+            Array x(qgModel->n());
 
             for (Size i = 0; i < n; ++i) {
 
