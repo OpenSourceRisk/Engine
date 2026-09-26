@@ -81,7 +81,6 @@ public:
     virtual Handle<YieldTermStructure> termStructure() const = 0;
     virtual Size n() const = 0;
     virtual Size m() const = 0;
-    virtual Size n_aux() const = 0;
     virtual Size m_aux() const = 0;
     virtual ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
 };
