@@ -82,8 +82,8 @@ public:
     virtual void setAsof(const Date& d) = 0;
     virtual const std::string& label() const = 0;
     virtual void label(const std::string&) = 0;
-    virtual Real getNumeraire() const = 0;
-    virtual void setNumeraire(Real n) = 0;
+    virtual Real getNumeraireRatio() const = 0;
+    virtual void setNumeraireRatio(Real n) = 0;
     virtual bool has(const QuantExt::RiskFactorKey& key) const = 0;
     virtual const std::vector<QuantExt::RiskFactorKey>& keys() const = 0;
     virtual void add(const QuantExt::RiskFactorKey& key, Real value) = 0;
@@ -127,8 +127,8 @@ public:
     void setAsof(const QuantLib::Date& d) override;
     const std::string& label() const override;
     void label(const std::string& s) override;
-    QuantLib::Real getNumeraire() const override;
-    void setNumeraire(QuantLib::Real n) override;
+    QuantLib::Real getNumeraireRatio() const override;
+    void setNumeraireRatio(QuantLib::Real n) override;
     bool has(const QuantExt::RiskFactorKey& key) const override;
     const std::vector<QuantExt::RiskFactorKey>& keys() const override;
     void add(const QuantExt::RiskFactorKey& key, QuantLib::Real value) override;
@@ -200,7 +200,7 @@ public:
     void updateScenario(const Date& d = Date());
     virtual void postUpdate() = 0;
     virtual void updateAsd() = 0;
-    Real numeraire() { return numeraire_; }
+    Real numeraireRatio() { return numeraire_; }
     const std::string& label() { return label_; }
     virtual void reset() = 0;
 };
