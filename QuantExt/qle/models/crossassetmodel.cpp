@@ -480,19 +480,19 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i])) {
         HwModel m(p, measure_,
                   getDiscretization<HwModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW), i == 0);
-        return m.n() + m.n_aux();
+        return m.n();
     }
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
         QGModel m(p, measure_,
                   getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG), i == 0);
-        return m.n() + m.n_aux();
+        return m.n();
     }
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i])) {
         LGM m(p, measure_,
               getDiscretization<LinearGaussMarkovModel::Discretization>(discretization_,
                                                                         CrossAssetModel::ModelType::LGM1F),
               i == 0);
-        return m.n() + m.n_aux();
+        return m.n();
     }
     if (QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]))
         return 1;

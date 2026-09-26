@@ -47,9 +47,6 @@ public:
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
 
-    /*! (effective) dimension of auxilliary state */
-    virtual Size n_aux() const = 0;
-
     /*! (effective) number of Brownians required to evolve the auxilliary state */
     virtual Size m_aux() const = 0;
 
@@ -70,7 +67,7 @@ public:
 // inline
 
 inline Array FxModel::initialValues() const {
-    Array res(n() + n_aux(), 0.0);
+    Array res(n(), 0.0);
     res[0] = std::log(fxSpotToday()->value());
     return res;
 }

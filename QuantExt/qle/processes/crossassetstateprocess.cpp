@@ -685,12 +685,11 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         Array shortRates(model_->components(CrossAssetModel::AssetType::IR));
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
             auto p = model_->irModel(i)->stateProcess();
-            auto r = p->evolve(t0,
-                               getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::IR, i, 0),
-                                                 model_->irModel(i)->n() + model_->irModel(i)->n_aux()),
-                               dt,
-                               getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::IR, i, 0),
-                                                 model_->irModel(i)->m() + model_->irModel(i)->m_aux()));
+            auto r = p->evolve(
+                t0, getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::IR, i, 0), model_->irModel(i)->n()),
+                dt,
+                getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::IR, i, 0),
+                                  model_->irModel(i)->m() + model_->irModel(i)->m_aux()));
             std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::IR, i, 0)));
             shortRates[i] = model_->irModel(i)->shortRate(
                 t0, getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::IR, i, 0), model_->irModel(i)->n()));

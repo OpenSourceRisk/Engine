@@ -43,21 +43,18 @@ public:
     /*! yield term structure to which the IrModel is (initially) calibrated */
     virtual Handle<YieldTermStructure> termStructure() const = 0;
 
-    /*! dimension of model state, excluding auxilliary states */
+    /*! dimension of model state */
     virtual Size n() const = 0;
 
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
-
-    /*! (effective) dimension of auxilliary state, typically to evaluate the numeraire in the BA-measure */
-    virtual Size n_aux() const = 0;
 
     /*! (effective) number of Brownians required to evolve the auxilliary state, typcially for exact discretization
      * schemes */
     virtual Size m_aux() const = 0;
 
     /*! get initial value of state */
-    virtual Array initialValues() const { return Array(n() + n_aux(), 0.0); }
+    virtual Array initialValues() const { return Array(n(), 0.0); }
 
     /*! stochastic process, this has dimension n() + n_aux() and m() + m_aux() Brownian drivers */
     virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
