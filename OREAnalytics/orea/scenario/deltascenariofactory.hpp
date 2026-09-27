@@ -41,10 +41,10 @@ public:
                          const QuantLib::ext::shared_ptr<ore::analytics::ScenarioFactory>& scenarioFactory =
                              QuantLib::ext::make_shared<ore::analytics::SimpleScenarioFactory>(false));
     //! returns a new scenario, using the base scenario as a starting point
-    const QuantLib::ext::shared_ptr<ore::analytics::Scenario>
-    buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false, const std::string& label = "",
-                  QuantLib::Real numeraire = QuantLib::Null<QuantLib::Real>(),
-                  QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const override;
+    const QuantLib::ext::shared_ptr<ore::analytics::Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute,
+                                                                            bool isPar, const std::string& label,
+                                                                            QuantLib::Real numeraire,
+                                                                            QuantLib::Real logdqdp) const override;
 
 private:
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> baseScenario_;

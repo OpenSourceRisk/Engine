@@ -43,12 +43,12 @@ public:
         : useCommonSharedDataBlock_(useCommonSharedDataBlock) {}
     explicit SimpleScenarioFactory(const QuantLib::ext::shared_ptr<SimpleScenario::SharedData>& sharedData)
         : useCommonSharedDataBlock_(true), sharedData_(sharedData) {}
-    const QuantLib::ext::shared_ptr<Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar = false,
-                                                            const std::string& label = "",
-                                                            QuantLib::Real numeraireRatio = 1.0,
-                                                            QuantLib::Real logdqdp = 0.0) const override {
-        auto tmp = QuantLib::ext::make_shared<SimpleScenario>(asof, label, numeraireRatio, logdqdp,
-                                                              useCommonSharedDataBlock_ ? sharedData_ : nullptr);
+    const QuantLib::ext::shared_ptr<Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute, bool isPar,
+                                                            const std::string& label, QuantLib::Real numeraireRatio,
+                                                            QuantLib::Real logdqdp) const override {
+        auto tmp = QuantLib::ext::make_shared<SimpleScenario>(
+            asof, label, numeraireRatio == Null<Real>() ? 1.0 : numeraireRatio,
+            logdqdp == Null<Real>() ? 0.0 : numeraireRatio, useCommonSharedDataBlock_ ? sharedData_ : nullptr);
         tmp->setAbsolute(isAbsolute);
         tmp->setPar(isPar);
         if (useCommonSharedDataBlock_ && sharedData_ == nullptr)
