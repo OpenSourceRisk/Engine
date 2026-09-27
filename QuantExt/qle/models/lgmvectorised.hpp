@@ -42,7 +42,7 @@ public:
 
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> parametrization() const { return p_; }
 
-    RandomVariable numeraire(const Time t, const RandomVariable& x,
+    RandomVariable numeraireRatio(const Time t, const RandomVariable& x,
                              const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     RandomVariable discountBond(const Time t, const Time T, const RandomVariable& x,

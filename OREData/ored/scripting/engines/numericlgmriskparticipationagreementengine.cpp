@@ -804,7 +804,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
 
             if (arguments_.premium[j]->date() > eventDates[i]) {
                 swaptionPv += RandomVariable(gridSize(), premiumAmount) /
-                             lgm.numeraire(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
+                             lgm.numeraireRatio(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
             }
         }
         
@@ -829,7 +829,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
 
         for (Size k = 0; k < fixedCoupons[i].size(); ++k) {
             RandomVariable tmp = RandomVariable(gridSize(), fixedCoupons[i][k]) /
-                                 lgm.numeraire(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
+                                 lgm.numeraireRatio(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
             getRv(underlyingPv, fixedCouponsLatestRelevantCallEventIndex[i][k], gridSize()) += tmp;
         }
 

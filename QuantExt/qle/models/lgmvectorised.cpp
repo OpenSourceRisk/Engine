@@ -29,9 +29,9 @@
 
 namespace QuantExt {
 
-RandomVariable LgmVectorised::numeraire(const Time t, const RandomVariable& x,
+RandomVariable LgmVectorised::numeraireRatio(const Time t, const RandomVariable& x,
                                         const Handle<YieldTermStructure>& discountCurve) const {
-    QL_REQUIRE(t >= 0.0, "t (" << t << ") >= 0 required in LGMVectorised::numeraire");
+    QL_REQUIRE(t >= 0.0, "t (" << t << ") >= 0 required in LGMVectorised::numeraireRatio");
     Real Ht = p_->H(t);
     return exp(Ht * x + 0.5 * p_->zeta(t) * Ht * Ht) /
            (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
@@ -52,7 +52,7 @@ RandomVariable LgmVectorised::discountBond(const Time t, const Time T, const Ran
 RandomVariable LgmVectorised::reducedDiscountBond(const Time t, const Time T, const RandomVariable& x,
                                                   const Handle<YieldTermStructure>& discountCurve) const {
     if (QuantLib::close_enough(t, T))
-        return RandomVariable(x.size(), 1.0) / numeraire(t, x, discountCurve);
+        return RandomVariable(x.size(), 1.0) / numeraireRatio(t, x, discountCurve);
     QL_REQUIRE(T >= t && t >= 0.0,
                "T(" << T << ") >= t(" << t << ") >= 0 required in LGMVectorised::reducedDiscountBond");
     Real HT = p_->H(T);
