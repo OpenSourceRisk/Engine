@@ -34,7 +34,7 @@ namespace data {
 struct RiskFactor {
     QuantExt::CrossAssetModel::AssetType type;
     std::string name;
-    QuantLib::Size index;
+    QuantLib::Size index = 0;
 };
 
 //! \name Compare <code>RiskFactor</code>s.

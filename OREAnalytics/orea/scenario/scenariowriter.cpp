@@ -141,8 +141,9 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
             fprintf(fp_, "\n");
         }
 
-        fprintf(fp_, "%s%c%s%c%.*f", to_string(d).c_str(), sep_,
-                s->label().empty() ? to_string(i_).c_str() : s->label().c_str(), sep_, precision_, s->getNumeraireRatio());
+        fprintf(fp_, "%s%c%s%c%.*f%c%.*f", to_string(d).c_str(), sep_,
+                s->label().empty() ? to_string(i_).c_str() : s->label().c_str(), sep_, precision_,
+                s->getNumeraireRatio(), sep_, precision_, s->getLogdqdp());
         for (auto k : keys_)
             fprintf(fp_, "%c%.8f", sep_, s->get(k));
         fprintf(fp_, "\n");
