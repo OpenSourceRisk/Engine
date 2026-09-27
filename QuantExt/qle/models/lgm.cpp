@@ -60,7 +60,7 @@ Real LinearGaussMarkovModel::bankAccountNumeraire(const Time t, const Real x, co
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
-Size LinearGaussMarkovModel::n() const { return 1 + (evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0); }
+Size LinearGaussMarkovModel::n() const { return 1 + evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size LinearGaussMarkovModel::m() const { return 1; }
 Size LinearGaussMarkovModel::m_aux() const {
     return evaluateBankAccount_ && measure_ == Measure::BA && discretization_ == Discretization::ExactGlobal ? 1 : 0;

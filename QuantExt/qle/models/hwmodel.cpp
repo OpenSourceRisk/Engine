@@ -74,7 +74,7 @@ void HwModel::generateArguments() {
     parametrization_->updateParametrization();
 }
 
-Size HwModel::n() const { return parametrization_->n() + (evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0); }
+Size HwModel::n() const { return parametrization_->n() + evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size HwModel::m() const { return parametrization_->m(); }
 Size HwModel::m_aux() const { return 0; }
 
