@@ -18,9 +18,9 @@
 
 #include <qle/models/crossassetanalytics.hpp>
 #include <qle/models/crossassetmodel.hpp>
-#include <qle/processes/irlgm1fstateprocess.hpp>
-#include <qle/processes/irlgm1fbastateprocess.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
+#include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/processes/irqgstateprocess.hpp>
 #include <qle/utilities/inflation.hpp>
 #include <qle/utilities/time.hpp>
@@ -95,8 +95,8 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
             useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::IR, c) == CrossAssetModel::ModelType::LGM1F;
     }
     for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
-        useLegacyPath_ =
-            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::FX, c) != CrossAssetModel::ModelType::HESTON;
+        useLegacyPath_ = useLegacyPath_ &&
+                         model_->modelType(CrossAssetModel::AssetType::FX, c) != CrossAssetModel::ModelType::HESTON;
     }
 
     QL_REQUIRE(useLegacyPath_ || model_->discretization() != CrossAssetModel::Discretization::Exact,
@@ -157,7 +157,10 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
     }
 }
 
-Size CrossAssetStateProcess::size() const { return model_->dimension() + (model_->hasNonZeroMarketPriceOfRisk() ? 1 : 0); }
+Size CrossAssetStateProcess::size() const {
+    // one additional state for log(dQdP) if market price of risk is given
+    return model_->dimension() + (model_->hasNonZeroMarketPriceOfRisk() ? 1 : 0);
+}
 
 Size CrossAssetStateProcess::factors() const { return model_->brownians() + model_->auxBrownians(); }
 
@@ -203,11 +206,8 @@ void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
         } catch (...) {
             inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
         }
-        /* market price of risk vector w.r.t. decorrelated brownians plus one zero entry for the state
-           representing log(dQ/dP) */
-        lambda_ = Array(size(), 0.0);
-        auto tmp = inv * model_->marketPriceOfRisk();
-        std::copy(tmp.begin(), tmp.end(), lambda_.begin());
+        /* market price of risk vector w.r.t. decorrelated brownians */
+        lambda_ = inv * model_->marketPriceOfRisk();
     }
 }
 
@@ -668,7 +668,8 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
     Array res;
 
     if (model_->discretization() == CrossAssetModel::Discretization::Exact) {
-        // we know from prior checks in the ctor that we are on the legacy code path and no market price of risk is present
+        // we know from prior checks in the ctor that we are on the legacy code path and no market price of risk is
+        // present
         return StochasticProcess::evolve(t0, x0, dt, dw);
     }
 
@@ -734,7 +735,8 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             const Matrix diff = diffusion(t0, x0);
             res += diff * lambda_ * dt;
-            res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
+            res[model_->pIdxDqDp()] =
+                x0[model_->pIdxDqDp()] - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
         }
 
     } else {
@@ -771,9 +773,9 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             // same formula as in modern path, but reusing df in order not to interfere with caching
             res += df * sqrtCorrelation_ * lambda_ * dt;
-            res.back() = x0.back() - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
+            res[model_->pIdxDqDp()] =
+                x0[model_->pIdxDqDp()] - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
         }
-
     }
 
     return res;

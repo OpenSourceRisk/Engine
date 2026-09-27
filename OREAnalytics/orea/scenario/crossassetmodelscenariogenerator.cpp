@@ -528,7 +528,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         Real numAdj = 1.0;
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             Real logdqdp =
-                sample.value[model_->dimension()][gridIndexInPath_[i + 1]];
+                sample.value[model_->pIdxDqDp()][gridIndexInPath_[i + 1]];
             scenarios[i]->setLogdqdp(logdqdp);
             numAdj = std::exp(-logdqdp);
         }

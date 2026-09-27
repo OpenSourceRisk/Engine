@@ -302,6 +302,12 @@ Size CrossAssetModel::pIdx(const AssetType t, const Size i, const Size offset) c
     return pIdx_[(Size)t][i] + offset;
 }
 
+Size CrossAssetModel::pIdxDqDp() const {
+    QL_REQUIRE(hasNonZeroMarketPriceOfRisk(), "p-idx for dqdp does not exist, because no non-zero market price of risk is present");
+    // by convention, the last component for the state process array contains log(dqdp)
+    return dimension();
+}
+
 Size CrossAssetModel::aIdx(const AssetType t, const Size i, const Size offset) const {
     QL_REQUIRE(offset < arguments(t, i), "a-offset (" << offset << ") for asset class " << t << " and index " << i
                                                       << " must be in 0..." << arguments(t, i) - 1);

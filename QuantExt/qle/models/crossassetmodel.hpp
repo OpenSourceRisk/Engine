@@ -278,6 +278,9 @@ public:
     /*! index of component in the stochastic process array, by offset */
     Size pIdx(const AssetType t, const Size i, const Size offset = 0) const;
 
+    /*! index of log(dqdp) in the stochastic process array if market price of risk is present */
+    Size pIdxDqDp() const;
+
     /*! correlation between two components */
     Real correlation(const AssetType s, const Size i, const AssetType t, const Size j, const Size iOffset = 0,
                      const Size jOffset = 0) const;
