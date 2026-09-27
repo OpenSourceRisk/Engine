@@ -325,7 +325,7 @@ void SensitivityAnalysis::generateSensitivities() {
                     -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
                     return {QuantLib::ext::make_shared<NPVCalculator>(baseCcy, 0, laxFxConversion_, true)};
                 },
-                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_);
+                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_, sensitivityData_, parCurveConfigs_);
             std::vector<QuantLib::ext::shared_ptr<NPVSensiCube>> miniCubes;
             for (auto const& c : engine.outputCubes()) {
                 miniCubes.push_back(QuantLib::ext::dynamic_pointer_cast<NPVSensiCube>(c));

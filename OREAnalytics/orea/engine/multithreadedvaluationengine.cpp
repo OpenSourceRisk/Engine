@@ -22,6 +22,7 @@
 #include <orea/engine/multithreadedvaluationengine.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
+#include <orea/scenario/sensitivityscenariodata.hpp>
 
 #include <ored/marketdata/clonedloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
@@ -39,6 +40,7 @@ namespace ore {
 namespace analytics {
 
 using QuantLib::Size;
+using ore::data::CurveConfigurations;
 
 MultiThreadedValuationEngine::MultiThreadedValuationEngine(
     const Size nThreads, const QuantLib::Date& today, const QuantLib::ext::shared_ptr<ore::data::DateGrid>& dateGrid,
@@ -115,7 +117,9 @@ void MultiThreadedValuationEngine::buildCube(
     const ValuationEngine::ErrorPolicy errorPolicy,
     const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
         cptyCalculators,
-    bool mporStickyDate, bool dryRun) {
+    bool mporStickyDate, bool dryRun,
+    ext::shared_ptr<SensitivityScenarioData> sensitivityData,
+    ext::shared_ptr<CurveConfigurations> parCurveConfigs) {
 
     boost::timer::cpu_timer timer;
 
@@ -283,7 +287,7 @@ void MultiThreadedValuationEngine::buildCube(
 
         auto job = [this, &cpuIds, obsMode, includeTodaysCashFlows, localIncRefDateEvents, dryRun, &calculators,
                     errorPolicy, &cptyCalculators, mporStickyDate, &portfoliosAsString, &scenarioGenerators, &loaders,
-                    &workerPricingStats, &progressIndicator](int id) -> resultType {
+                    &workerPricingStats, &progressIndicator, sensitivityData, parCurveConfigs](int id) -> resultType {
 
             setThreadCpuAffinity(id, cpuIds, "[MULTITHREADING]");
 
@@ -302,10 +306,18 @@ void MultiThreadedValuationEngine::buildCube(
 
                 // build todays market using cloned market data
 
-                QuantLib::ext::shared_ptr<ore::data::Market> initMarket =
+                auto initMarket =
                     QuantLib::ext::make_shared<ore::data::TodaysMarket>(
                         today_, todaysMarketParams_, loaders[id], curveConfigs_, true, true, true, referenceData_,
                         false, iborFallbackConfig_, false, handlePseudoCurrenciesTodaysMarket_, useAtParCouponsCurves_);
+
+                // If we have a sensitivity configuration and it contains direct par curves, populate a ParMarket.
+                ext::shared_ptr<ParMarket> parMarket;
+                if (sensitivityData && sensitivityData->directPar()) {
+                    // If par curve configs are provided, use them, otherwise use curve configs from the main engine.
+                    const auto& effCurveConfigs = parCurveConfigs ? parCurveConfigs : curveConfigs_;
+                    parMarket = ext::make_shared<ParMarket>(initMarket, effCurveConfigs, *sensitivityData);
+                }
 
                 // build sim market
 
@@ -313,7 +325,7 @@ void MultiThreadedValuationEngine::buildCube(
                     QuantLib::ext::make_shared<ore::analytics::ScenarioSimMarket>(
                         initMarket, simMarketData_, configuration_, *curveConfigs_, *todaysMarketParams_, true,
                         useSpreadedTermStructures_, cacheSimData_, false, iborFallbackConfig_,
-                        handlePseudoCurrenciesSimMarket_, offsetScenario_);
+                        handlePseudoCurrenciesSimMarket_, offsetScenario_, parMarket);
 
                 // set aggregation scenario data, but only in one of the sim markets, that's sufficient to populate it
 
