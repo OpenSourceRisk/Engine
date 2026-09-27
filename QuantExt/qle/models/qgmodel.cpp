@@ -123,10 +123,9 @@ void QGModel::generateArguments() {
     initabc();
 }
 
-Size QGModel::n() const {
-    return parametrization_->n() + 1 + evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0;
-}
+Size QGModel::n() const { return parametrization_->n() + 1; }
 Size QGModel::m() const { return parametrization_->m() + 1; }
+Size QGModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
 Size QGModel::m_aux() const { return 0; }
 
 void QGModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(

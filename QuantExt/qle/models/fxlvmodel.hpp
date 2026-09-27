@@ -41,6 +41,7 @@ public:
     Handle<Quote> fxSpotToday() const override { return parametrization_->fxSpotToday(); }
     Size n() const override { return 1; }
     Size m() const override { return 1; }
+    Size n_aux() const override { return 0; }
     Size m_aux() const override { return 0; }
 
     double volatility(const Time t, const Array& s) const override;

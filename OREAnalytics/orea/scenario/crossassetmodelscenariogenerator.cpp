@@ -508,7 +508,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
 
     std::vector<Array> ir_state(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
-        ir_state[j] = Array(model_->irModel(j)->n());
+        ir_state[j] = Array(model_->irModel(j)->n() + model_->irModel(j)->n_aux());
     }
 
     for (Size i = 0; i < dates_.size(); i++) {

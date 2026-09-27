@@ -60,6 +60,7 @@ public:
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
     Size n() const override;
     Size m() const override;
+    Size n_aux() const override;
     Size m_aux() const override;
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override;
 
@@ -212,7 +213,7 @@ LinearGaussMarkovModel::numeraireRatio(const QuantLib::Time t, const QuantLib::A
     if (measure() == Measure::LGM) {
         return numeraireRatio(t, x[0], discountCurve);
     } else {
-        return bankAccountNumeraire(t, x[0], x[1], discountCurve);
+        return bankAccountNumeraire(t, x[0], x[n()], discountCurve);
     }
 }
 
