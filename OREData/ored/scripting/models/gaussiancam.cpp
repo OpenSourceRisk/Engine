@@ -877,15 +877,16 @@ RandomVariable GaussianCam::getFutureBarrierProb(const std::string& index, const
     Real t2 = timeFromReference(obsdate2);
     Real variance = 0.0;
 
-    if (ind1 != Null<Size>() && ind2 == Null<Size>()) {
-        // index found directly in indices_
-        if (indices_[ind1].isFx()) {
-            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind1]));
+    if ((ind1 != Null<Size>() && ind2 == Null<Size>()) || (ind2 != Null<Size>() && ind1 == Null<Size>())) {
+        // index directly found or a reverse fx pair of a directly found index
+        Size ind = ind1 != Null<Size>() ? ind1 : ind2;
+        if (indices_[ind].isFx()) {
+            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind]));
             QL_REQUIRE(ccyIdx > 0, "GaussianCam::getFutureBarrierProb(): FX index is base currency");
             variance = cam_->fxbs(ccyIdx - 1)->variance(t2) - cam_->fxbs(ccyIdx - 1)->variance(t1);
-        } else if (eqIndexInCam_[ind1] != Null<Size>()) {
-            variance = cam_->eqbs(eqIndexInCam_[ind1])->variance(t2) -
-                       cam_->eqbs(eqIndexInCam_[ind1])->variance(t1);
+        } else if (eqIndexInCam_[ind] != Null<Size>()) {
+            variance = cam_->eqbs(eqIndexInCam_[ind])->variance(t2) -
+                       cam_->eqbs(eqIndexInCam_[ind])->variance(t1);
         } else {
             QL_FAIL("GaussianCam::getFutureBarrierProb(): index '" << index << "' is not FX or EQ");
         }
