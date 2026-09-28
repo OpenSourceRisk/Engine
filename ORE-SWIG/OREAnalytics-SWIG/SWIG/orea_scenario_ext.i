@@ -120,7 +120,7 @@ public:
     };
 
     SimpleScenario();
-    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0.0,
+    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 1.0,
                    QuantLib::Real logdqdp = 0.0, const ext::shared_ptr<SharedData>& sharedData = nullptr);
 
     const QuantLib::Date& asof() const override;
@@ -148,7 +148,8 @@ public:
     virtual const ext::shared_ptr<QuantExt::Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute,
                                                                      bool isPar = false,
                                                                      const std::string& label = "",
-                                                                     QuantLib::Real numeraire = 0.0) const = 0;
+                                                                    QuantLib::Real numeraireRatio = QuantLib::Null<QuantLib::Real>(),
+                                                                    QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const = 0;
 };
 
 class CloneScenarioFactory : public ScenarioFactory {
@@ -156,7 +157,8 @@ public:
     CloneScenarioFactory(const ext::shared_ptr<QuantExt::Scenario>& baseScenario);
     const ext::shared_ptr<QuantExt::Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute,
                                                             bool isPar = false, const std::string& label = "",
-                                                            QuantLib::Real numeraire = 0.0) const override;
+                                                                    QuantLib::Real numeraireRatio = QuantLib::Null<QuantLib::Real>(),
+                                                                    QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const override;
 };
 
 class ScenarioGenerator {
