@@ -21,7 +21,6 @@
 #include <ql/math/interpolations/bilinearinterpolation.hpp>
 #include <ql/math/interpolations/flatextrapolation2d.hpp>
 
-#include <ql/experimental/math/laplaceinterpolation.hpp>
 #include <ql/indexes/swapindex.hpp>
 #include <ql/math/interpolations/linearinterpolation.hpp>
 
@@ -102,20 +101,18 @@ void SwaptionSabrCube::performCalculations() const {
                                                Matrix(allSwapLengths.size(), allOptionTimes.size(), Null<Real>()));
 
     for (Size k = 0; k < strikeSpreads_.size(); ++k) {
-
-        Matrix volSpreadMatrix(optionTimes.size(),swapLengths.size());
+        Matrix volSpreadMatrix(optionTimes.size(), swapLengths.size());
         for (Size i = 0; i < optionTenors_.size(); ++i) {
             for (Size j = 0; j < swapTenors_.size(); ++j) {
                 volSpreadMatrix(i, j) = volSpreads_[i * swapTenors_.size() + j][k]->value();
             }
         }
-
-        BilinearInterpolation volSpreadInterpolator(swapLengths.begin(), swapLengths.end(), optionTimes.begin(),
-                                                    optionTimes.end(), volSpreadMatrix);
-
+        FlatExtrapolator2D volSpreadInterpolator(ext::make_shared<BilinearInterpolation>(
+            swapLengths.begin(), swapLengths.end(), optionTimes.begin(), optionTimes.end(), volSpreadMatrix));
+        volSpreadInterpolator.enableExtrapolation();
         for (Size i = 0; i < allOptionTenors.size(); ++i) {
             for (Size j = 0; j < allSwapTenors.size(); ++j) {
-                interpolatedVolSpreads[k](j,i) = volSpreadInterpolator(allSwapLengths[j], allOptionTimes[i]);
+                interpolatedVolSpreads[k](j, i) = volSpreadInterpolator(allSwapLengths[j], allOptionTimes[i]);
             }
         }
     }
