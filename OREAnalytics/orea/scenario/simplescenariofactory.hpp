@@ -47,8 +47,9 @@ public:
                                                             const std::string& label, QuantLib::Real numeraireRatio,
                                                             QuantLib::Real logdqdp) const override {
         auto tmp = QuantLib::ext::make_shared<SimpleScenario>(
-            asof, label, numeraireRatio == Null<Real>() ? 1.0 : numeraireRatio,
-            logdqdp == Null<Real>() ? 0.0 : numeraireRatio, useCommonSharedDataBlock_ ? sharedData_ : nullptr);
+            asof, label, numeraireRatio == QuantLib::Null<QuantLib::Real>() ? 1.0 : numeraireRatio,
+            logdqdp == QuantLib::Null<QuantLib::Real>() ? 0.0 : numeraireRatio,
+            useCommonSharedDataBlock_ ? sharedData_ : nullptr);
         tmp->setAbsolute(isAbsolute);
         tmp->setPar(isPar);
         if (useCommonSharedDataBlock_ && sharedData_ == nullptr)
