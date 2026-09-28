@@ -928,8 +928,7 @@ void CrossAssetModelBuilder::buildModel() const {
 
     model_.linkTo(QuantLib::ext::make_shared<QuantExt::CrossAssetModel>(
         parametrizations, corrMatrix, config_->getSalvagingAlgorithm(), measure, config_->discretization(),
-        parseIntegrationPolicy(config_->integrationPolicy()), config_->piecewiseIntegration(),
-        config_->marketPriceOfRisk()));
+        parseIntegrationPolicy(config_->integrationPolicy()), config_->piecewiseIntegration(), marketPriceOfRisk));
 
     /*************************
      * Relink IR discount curves to curves used for EQ calibration
