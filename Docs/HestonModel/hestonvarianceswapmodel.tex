@@ -34,21 +34,20 @@
 \lstset{language=C++,basicstyle=\ttfamily\footnotesize,
   columns=fullflexible,keepspaces=true,showstringspaces=false,
   breaklines=true,breakatwhitespace=true,tabsize=4}
-\hypersetup{hidelinks,pdftitle={Heston variance swap model and semi-analytical volatility swap pricer}}
+\hypersetup{hidelinks,pdftitle={Heston variance and volatility swap model}}
 \allowdisplaybreaks[1]
 
 %--------------------------------------------------------
 
 \begin{document}
 
-\title[Heston variance and volatility swaps]{Heston variance swap model
-  and semi-analytical volatility swap pricer}
-\date{18 September 2026}
+\title[Heston variance and volatility swaps]{Heston variance and volatility swap model}
+\date{28 September 2026}
 
 \begin{abstract}
 Specification of the Heston model with constant parameters for variance and volatility swaps. We develop analytical
-variance pricing, the integrated-variance Laplace transform, accrued and forward-starting extensions, and numerical
-evaluation of the square-root payoff.
+variance pricing and the semi-analytical volatility convexity adjustment used by a unified Heston pricing engine,
+including accrued and forward-starting extensions and numerical evaluation of the square-root payoff.
 \end{abstract}
 \maketitle
 
@@ -128,9 +127,9 @@ spot-starting or forward-starting trade. The future contribution and total annua
   \qquad V=\frac{I_{\rm acc}+I_{\rm fut}}{T_{\rm tot}}.
 \end{equation}
 
-Here $T_{\rm tot}>0$ is the \emph{payoff annualisation denominator}. Under the continuous-time convention used in the
-implemented semi-analytical engine, $T_{\rm tot}=\tau_{\rm dc}(d_s,d_m)$. It is not the time from today to maturity for a forward-starting
-trade. The implemented semi-analytical engine uses this year-fraction convention for the payoff annualisation.
+Here $T_{\rm tot}>0$ is the \emph{payoff annualisation denominator}. Under the continuous-time convention used for the volatility-swap calculation in the implemented engine,
+$T_{\rm tot}=\tau_{\rm dc}(d_s,d_m)$. It is not the time from today to maturity for a forward-starting trade.
+The same year-fraction convention is used for the volatility-swap payoff annualisation.
 
 The three cases are therefore
 
@@ -148,18 +147,14 @@ long stochastic variance contributes to that payoff.
 
 \subsection{Scope and implementation basis}\label{sec:scope}
 
-We describe the mathematical basis of the two engine classes
+We describe the mathematical basis of the unified
+\texttt{AnalyticalHeston\allowbreak VarianceSwap\allowbreak Engine}. The class name is retained to distinguish it
+from the Monte Carlo implementation, but the same engine supports both variance and volatility swaps.
 
-\begin{center}
-\begin{tabular}{l}
-\texttt{AnalyticalHeston\allowbreak VarianceSwap\allowbreak Engine}\\
-\texttt{SemiAnalyticalHeston\allowbreak VolatilitySwap\allowbreak Engine}.
-\end{tabular}
-\end{center}
-
-We implemented two Heston-based engines. The analytical variance engine uses the Heston expectation through the common
-variance-swap base engine. The semi-analytical volatility engine implements the accrued, spot-starting and
-forward-starting cases directly, including the CIR transition to a random future starting variance.
+For a variance swap, the engine supplies the analytical Heston expectation through the common variance-swap base
+engine. For a volatility swap, it uses the same fair-variance calculation and evaluates a semi-analytical convexity
+adjustment from the integrated-variance Laplace transform. The volatility-swap calculation covers accrued,
+spot-starting and forward-starting cases, including the CIR transition to a random future starting variance.
 
 The analytical formulas are exact for the stated constant-parameter CIR model and continuously integrated future
 variance. Using a time integral for a contractual sum of sampled squared returns is a modelling approximation.
@@ -261,7 +256,7 @@ means would otherwise be subtracted to obtain a short forward window.
 
 \subsection{Aggregation in the analytical engine}\label{sec:analytical_engine_aggregation}
 
-The analytical Heston variance engine supplies the Heston expectation
+For a variance swap, the Heston engine supplies the analytical expectation
 \eqref{spot_fair_variance} to the common variance-swap base engine. The implemented base engine performs the trade-state
 aggregation with business-day counts. For a forward-starting trade, let $n_{0s}$, $n_{0m}$ and $n_{sm}$ denote the
 business-day counts from today to start, today to maturity, and start to maturity using the endpoint conventions in the
@@ -280,7 +275,7 @@ the base engine uses
   =\frac{v_{\rm acc}n_{\rm acc}+\overline v(t_M)n_{\rm fut}}{n_{\rm tot}}.
 \end{equation}
 
-Thus the analytical variance engine combines the continuous-time Heston expectation with business-day weighting in the
+Thus the variance-swap path in the engine combines the continuous-time Heston expectation with business-day weighting in the
 base engine. Equations~\eqref{total_fair_variance} and \eqref{forward_fair_variance} are the corresponding pure
 continuous-time model formulas; \eqref{base_forward_variance} and \eqref{base_accrued_weighting} describe the implemented
 engine aggregation.
@@ -301,7 +296,7 @@ These equations specify the units explicitly; a base engine using a decimal-vari
 $10^4$ into that notional. The contract and base-engine conversion must be checked before identifying either convention
 with \texttt{arguments\_.notional}.
 
-\section{Semi-Analytical Volatility Swap Pricer}\label{sec:volatility_pricer}
+\section{Volatility Swap Pricing and Convexity Adjustment}\label{sec:volatility_pricer}
 
 \subsection{Square-root payoff and Laplace representation}\label{sec:sqrt_laplace}
 
@@ -311,9 +306,12 @@ A volatility swap requires $E[\sqrt V]$, not $\sqrt{E[V]}$. Since the square-roo
   0\leq E[\sqrt V]\leq\sqrt{E[V]}.
 \end{equation}
 
-The difference $\sqrt{E[V]}-E[\sqrt V]$ is the volatility convexity adjustment. The analytical variance-swap formula
-alone does not determine it. We use the Laplace-transform approach discussed in \cite{Brockhaus_Long_2000}, rather than
-a finite-order Taylor approximation.
+For the implemented volatility-swap path, define the convexity adjustment by
+\begin{equation}\label{volatility_convexity_adjustment}
+  C_{\rm vol}=E[\sqrt V]-\sqrt{E[V]}\leq0.
+\end{equation}
+The analytical variance-swap formula alone does not determine $C_{\rm vol}$. We use the Laplace-transform approach
+discussed in \cite{Brockhaus_Long_2000}, rather than a finite-order Taylor approximation.
 
 For a nonnegative realised variance, define
 
@@ -330,8 +328,7 @@ The square-root expectation has the representation
 
 This integral representation is given in \cite{Brockhaus_Long_2000} immediately after their equation (14), where it is
 used to obtain the exact volatility-swap value from the Laplace transform of realised variance. The transform is
-available in closed form under CIR; the remaining one-dimensional integral is evaluated numerically. This is the reason
-for describing the volatility-swap pricer as \emph{semi-analytical}.
+available in closed form under CIR; the remaining one-dimensional integral is evaluated numerically. Hence the volatility-swap calculation within the unified engine is semi-analytical.
 
 \subsection{Volatility swap payoff and present value}\label{sec:volatility_payoff}
 
@@ -352,8 +349,10 @@ Taking expectation under the pricing measure and discounting to the valuation da
    \left(E[\sqrt V]-K_{\rm vol}\right).
 \end{equation}
 
-The implemented semi-analytical Heston volatility-swap engine therefore requires the quantity $E[\sqrt V]$ directly.
-It does not approximate the fair volatility by $\sqrt{E[V]}$. In the implementation,
+For a volatility swap, the implemented Heston engine evaluates $E[\sqrt V]$ directly and does not approximate the fair
+volatility by $\sqrt{E[V]}$. Equivalently, it computes the adjustment in
+\eqref{volatility_convexity_adjustment} through \texttt{calculateConvexityAdjustment}, which returns
+$E[\sqrt V]-\sqrt{E[V]}$. In the implementation,
 
 \begin{equation}\label{volatility_code_mapping}
   K_{\rm vol}=\sqrt{\texttt{arguments\_.strike}},\qquad

@@ -94,7 +94,8 @@ Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment(const Real
     const Real kappa = model_->kappa(0.0);
     const Real theta = model_->theta(0.0); // theta^2
     const Real sigma = model_->sigma(0.0);
-    QL_REQUIRE(sigma > 1.0e-12, "AnalyticalHestonVarianceSwapEngine: sigma must be positive.");
+    if (sigma < 1.0e-12)
+        return 0.0;
 
     const Real tFuture = dc.yearFraction(today, arguments_.maturityDate);
 
