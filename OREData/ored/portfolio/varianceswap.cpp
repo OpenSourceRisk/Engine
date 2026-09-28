@@ -239,7 +239,8 @@ XMLNode* VarSwap::toXML(ore::data::XMLDocument& doc) const {
         XMLUtils::addChild(doc, vNode, "Cap", cap_);
     if (!close_enough(floor_, 0.0))
         XMLUtils::addChild(doc, vNode, "Floor", floor_);
-    XMLUtils::appendNode(vNode, premium_.toXML(doc));
+    if (!premium_.premiumData().empty())
+        XMLUtils::appendNode(vNode, premium_.toXML(doc));
     return node;
 }
 
