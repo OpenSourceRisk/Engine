@@ -30,6 +30,7 @@
 #include <qle/termstructures/dynamicstype.hpp>
 
 #include <boost/variant.hpp>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -47,11 +48,38 @@ using std::vector;
  */
 class StressTestScenarioData : public XMLSerializable {
 public:
+
+    // If neither quoteNames nor quoteRegex is given, the shift is applied to all quotes of the curve.
+    struct ParShift {
+        // Give an explicit list of quote names.
+        std::set<std::string> quotes;
+        // A regex to match quotes.
+        std::string quoteRegex;
+        // An optional shift type, if not given the default from the parent CurveShiftParData is used.
+        QuantLib::ext::optional<ShiftType> shiftType;
+        Real shift = 0.0;
+    };
+
+    struct CurveShiftParData {
+        // The curve config ID of the curve in the original market.
+        std::string curveId;
+        // The curve config ID in the new par curve configuration if one is provided.
+        // It is generally the same as `curveId` but there is the flexibility to have a curve ID.
+        std::string parCurveId;
+        // Optional default inherited by ParShift entries.
+        QuantLib::ext::optional<ShiftType> shiftType;
+        // The list of shifts applying to different blocks of par rates in the curve.
+        std::vector<ParShift> shifts;
+    };
+
     struct CurveShiftData {
-        ShiftType shiftType;
+        ShiftType shiftType = ShiftType::Absolute;
         bool shiftingZeros = true;
         vector<Real> shifts;
         vector<ScenarioCurvePillar> shiftTenors;
+        // Optional par shift data for direct par configuration.
+        // If provided, all configuration is taken from it and the other members of this struct are ignored.
+        QuantLib::ext::shared_ptr<CurveShiftParData> parData;
     };
 
     struct SpotShiftData {
@@ -80,13 +108,14 @@ public:
         vector<Real> weights;
         AtmShiftMode mode = AtmShiftMode::Explicit;
     };
-    
+
     struct CapFloorVolShiftData {
         ShiftType shiftType;
         vector<Period> shiftExpiries;
         vector<double> shiftStrikes;
         std::map<Period, vector<Real>> shifts;
     };
+
     struct SwaptionVolShiftData {
         ShiftType shiftType;
         Real parallelShiftSize;
@@ -94,11 +123,12 @@ public:
         vector<Period> shiftTerms;
         map<pair<Period, Period>, Real> shifts;
     };
+
     struct CommodityVolShiftData {
         ShiftType shiftType;
         vector<Period> shiftExpiries;
         vector<Real> shiftMoneyness;
-        vector<Real> shifts; 
+        vector<Real> shifts;
     };
 
     struct IntradayPowerShiftData {
@@ -106,7 +136,6 @@ public:
         vector<Period> shiftTenors;
         vector<Real> shifts;
     };
-
 
     struct StressTestData {
         string label;
@@ -302,7 +331,7 @@ public:
     };
 
     //! Default constructor
-    StressTestScenarioData(){};
+    StressTestScenarioData() {}
 
     //! \name Inspectors
     //@{
@@ -370,6 +399,19 @@ public:
 private:
     vector<StressTestData> data_;
     bool useSpreadedTermStructures_ = false;
+
+    // `containerName` is `DiscountCurves`, `IndexCurves` or `YieldCurves`.
+    // `childName` is `DiscountCurve`, `IndexCurve` or `YieldCurve`.
+    // `keyAttr` is `ccy`, `index` or `name`.
+    // shiftDataMap is a reference to the map in a StressTestData instance to be populated.
+    void yieldCurveShiftDataFromXML(ore::data::XMLNode* node, const std::string& containerName,
+        const std::string& childName, const std::string& keyAttr,
+        std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
+    QuantLib::ext::shared_ptr<CurveShiftData> yieldCurveZeroShiftDataFromXML(ore::data::XMLNode* node,
+        const std::string& curveType, const std::string& curveName);
+    QuantLib::ext::shared_ptr<CurveShiftData> yieldCurveParShiftDataFromXML(ore::data::XMLNode* node,
+        const std::string& curveType, const std::string& curveName);
 };
+
 } // namespace analytics
 } // namespace ore

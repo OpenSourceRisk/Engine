@@ -304,7 +304,7 @@
       <xs:element name="ShiftType" type="shiftTypeEntry" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="ShiftSize" type="shiftSizeEntry" minOccurs="0" maxOccurs="unbounded"/>
       <xs:choice>
-        <xs:element  name="QuoteRegex" type="xs:string"/>
+        <xs:element name="QuoteRegex" type="xs:string"/>
         <xs:element name="Quotes" type="parShiftQuotes"/>
       </xs:choice>
     </xs:sequence>
