@@ -55,6 +55,8 @@ QuantLib::Handle<QuantExt::LGM> FlexiSwapBGSLGMGridEngineBuilderBase::model(cons
     bool allowModelFallbacks =
         globalParameters_.count("AllowModelFallbakcs") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
 
+    Real maxAtmStdDev = parseReal(modelParameter("MaxAtmStdDev", {}, false, "3.0"));
+
     auto data = QuantLib::ext::make_shared<IrLgmData>();
 
     // check for allowed calibration / bermudan strategy settings
@@ -140,7 +142,7 @@ QuantLib::Handle<QuantExt::LGM> FlexiSwapBGSLGMGridEngineBuilderBase::model(cons
         market_, data, configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
         referenceCalibrationGrid, generateAdditionalResults(), id, BlackCalibrationHelper::RelativePriceError,
         allowChangingFallbacks, allowModelFallbacks,
-        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")));
+        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")), maxAtmStdDev);
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 

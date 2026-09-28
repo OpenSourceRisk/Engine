@@ -99,7 +99,7 @@ CrossAssetModelBuilder::CrossAssetModelBuilder(
     const std::string& configurationEqCalibration, const std::string& configurationInfCalibration,
     const std::string& configurationCrCalibration, const std::string& configurationFinalModel, const bool dontCalibrate,
     const bool continueOnError, const std::string& referenceCalibrationGrid, const std::string& id,
-    const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks)
+    const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks, const Real maxAtmStdDev)
     : market_(market), config_(config), configurationLgmCalibration_(configurationLgmCalibration),
       configurationFxCalibration_(configurationFxCalibration), configurationEqCalibration_(configurationEqCalibration),
       configurationInfCalibration_(configurationInfCalibration),
@@ -108,7 +108,7 @@ CrossAssetModelBuilder::CrossAssetModelBuilder(
       dontCalibrate_(dontCalibrate), continueOnError_(continueOnError),
       referenceCalibrationGrid_(referenceCalibrationGrid), id_(id),
       allowChangingFallbacksUnderScenarios_(allowChangingFallbacksUnderScenarios),
-      allowModelFallbacks_(allowModelFallbacks),
+      allowModelFallbacks_(allowModelFallbacks), maxAtmStdDev_(maxAtmStdDev),
       optimizationMethod_(QuantLib::ext::shared_ptr<OptimizationMethod>(new LevenbergMarquardt(1E-8, 1E-8, 1E-8))),
       endCriteria_(EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8)) {
 
@@ -347,7 +347,7 @@ void CrossAssetModelBuilder::buildModel() const {
                 subBuilders_[CrossAssetModel::AssetType::IR][i] = QuantLib::ext::make_shared<LgmBuilder>(
                     market_, ir, configurationLgmCalibration_, config_->bootstrapTolerance(), continueOnError_,
                     referenceCalibrationGrid_, false, id_, BlackCalibrationHelper::RelativePriceError,
-                    allowChangingFallbacksUnderScenarios_, allowModelFallbacks_, dontCalibrate_);
+                    allowChangingFallbacksUnderScenarios_, allowModelFallbacks_, dontCalibrate_, maxAtmStdDev_);
             }
             auto builder =
                 QuantLib::ext::dynamic_pointer_cast<LgmBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
@@ -372,7 +372,7 @@ void CrossAssetModelBuilder::buildModel() const {
                     market_, ir, measure, QGModel::Discretization::Euler, true, configurationLgmCalibration_,
                     config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
                     BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
-                    allowModelFallbacks_, dontCalibrate_);
+                    allowModelFallbacks_, dontCalibrate_, maxAtmStdDev_);
             }
             auto builder =
                 QuantLib::ext::dynamic_pointer_cast<QGBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
@@ -397,7 +397,7 @@ void CrossAssetModelBuilder::buildModel() const {
                     market_, ir, measure, HwModel::Discretization::Euler, true, configurationLgmCalibration_,
                     config_->bootstrapTolerance(), continueOnError_, referenceCalibrationGrid_, false, id_,
                     BlackCalibrationHelper::RelativePriceError, allowChangingFallbacksUnderScenarios_,
-                    allowModelFallbacks_, dontCalibrate_);
+                    allowModelFallbacks_, dontCalibrate_, maxAtmStdDev_);
             }
             auto builder =
                 QuantLib::ext::dynamic_pointer_cast<HwBuilder>(subBuilders_[CrossAssetModel::AssetType::IR][i]);
