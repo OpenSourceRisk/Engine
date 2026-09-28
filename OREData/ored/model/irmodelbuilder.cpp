@@ -84,7 +84,7 @@ createSwaptionHelper(const E& expiry, const T& term, const Handle<SwaptionVolati
     if (vt == ShiftedLognormal) {
         atmStdDev *= sd.atmForward + shift;
     }
-    std::cout<<"maxAtmStdDev = "<<maxAtmStdDev<<std::endl;
+
     if (strike != Null<Real>() &&
         std::abs(strike - sd.atmForward) > maxAtmStdDev * atmStdDev) {
         DLOG("Helper with expiry " << expiry << " and term " << term << " has a strike (" << strike
