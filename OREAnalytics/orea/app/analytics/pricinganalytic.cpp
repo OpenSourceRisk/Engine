@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/pricinganalytic.hpp>
 #include <orea/app/inputparameters.hpp>
 #include <orea/app/reportwriters/pricingreportwriter.hpp>
@@ -233,10 +235,9 @@ void PricingAnalyticImpl::runAnalytic(
                     inputs_->sensiRecalibrateModels(), inputs_->sensiLaxFxConversion(),
                     analytic()->configurations().curveConfig, analytic()->configurations().todaysMarketParams, ccyConv,
                     inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, inputs_->dryRun(),
-                    inputs_->useAtParCouponsTrades());
+                    inputs_->useAtParCouponsTrades(), inputs_->sensiParCurveConfigurations());
                 LOG("Single-threaded sensi analysis created");
-            }
-            else {
+            } else {
                 LOG("Multi-threaded sensi analysis");
                 sensiAnalysis_ = QuantLib::ext::make_shared<SensitivityAnalysis>(
                     inputs_->nThreads(), inputs_->asof(), analytic()->loader(), analytic()->portfolio(), marketConfig,
@@ -245,7 +246,8 @@ void PricingAnalyticImpl::runAnalytic(
                     inputs_->sensiLaxFxConversion(), analytic()->configurations().curveConfig,
                     analytic()->configurations().todaysMarketParams, ccyConv, inputs_->refDataManager(),
                     inputs_->iborFallbackConfig(), true, inputs_->dryRun(), "sensi analysis",
-                    inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades());
+                    inputs_->useAtParCouponsCurves(), inputs_->useAtParCouponsTrades(),
+                    inputs_->sensiParCurveConfigurations());
                 LOG("Multi-threaded sensi analysis created");
             }
 

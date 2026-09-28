@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/compositetrade.hpp>
 
 #include <boost/make_shared.hpp>

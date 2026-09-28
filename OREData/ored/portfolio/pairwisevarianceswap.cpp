@@ -21,7 +21,10 @@
 \ingroup tradedata
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <ored/portfolio/pairwisevarianceswap.hpp>
 #include <qle/instruments/pairwisevarianceswap.hpp>

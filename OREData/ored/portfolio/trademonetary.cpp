@@ -16,8 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/trademonetary.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 namespace ore {
 namespace data {
@@ -36,7 +37,7 @@ void TradeMonetary::toXMLNode(XMLDocument& doc, XMLNode* node) {
 
 std::string TradeMonetary::currency() const { 
     if (!currency_.empty())
-        return parseCurrencyWithMinors(currency_).code();
+        return CurrencyParser::instance().parseCurrencyWithMinors(currency_).code();
     else
         return currency_;
 }
@@ -45,7 +46,7 @@ QuantLib::Real TradeMonetary::value() const {
     if (currency_.empty())
         return value_;
     else
-        return convertMinorToMajorCurrency(currency_, value_); 
+        return CurrencyParser::instance().convertMinorToMajorCurrency(currency_, value_);
 }
 
 } // namespace data

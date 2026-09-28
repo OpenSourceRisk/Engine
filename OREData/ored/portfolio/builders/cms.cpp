@@ -18,7 +18,7 @@
 
 #include <ored/portfolio/builders/cms.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 #include <ql/cashflows/conundrumpricer.hpp>
 #include <ql/cashflows/lineartsrpricer.hpp>

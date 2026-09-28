@@ -32,7 +32,7 @@
 #include <orea/scenario/stressscenariogenerator.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 namespace ore {
 namespace analytics {

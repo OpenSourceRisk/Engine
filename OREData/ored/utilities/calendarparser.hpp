@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/dateparsers.hpp>
 #include <map>
 #include <ql/patterns/singleton.hpp>
 #include <ql/time/calendar.hpp>

@@ -18,7 +18,7 @@
 
 #include <ored/portfolio/builders/equity.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 #include <boost/make_shared.hpp>
 

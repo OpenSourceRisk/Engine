@@ -18,7 +18,8 @@
 
 #include <ored/model/inflation/infdkdata.hpp>
 #include <ored/model/calibrationinstruments/cpicapfloor.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 using std::vector;
 

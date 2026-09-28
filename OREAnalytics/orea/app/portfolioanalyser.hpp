@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/engine/dependencymarket.hpp>
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
@@ -52,8 +53,9 @@ public:
     bool hasMarketObjectType(const ore::data::MarketObject& marketObject) const {
         return market_->hasMarketObjectType(marketObject);
     }
-    //! Return the rrisk factor names per risk factor key type in the portfolio
-    std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>> riskFactors() const {
+
+    //! Return the risk factor names per risk factor key type in the portfolio
+    const std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>>& riskFactors() const {
         return market_->riskFactors();
     }
 
@@ -66,14 +68,15 @@ public:
     std::set<RiskFactorKey::KeyType> riskFactorTypes() const { return market_->riskFactorTypes(); }
 
     //! Return all of the market objects needed by the portfolio
-    std::map<ore::data::MarketObject, std::set<std::string>>
-    marketObjects(const QuantLib::ext::optional<std::string> config = QuantLib::ext::nullopt) const;
-    std::map<std::string, std::map<ore::data::MarketObject, std::set<std::string>>> allMarketObjects() const {
+    std::map<ore::data::MarketObject, std::set<std::string>> marketObjects(
+        const QuantLib::ext::optional<std::string> config = QuantLib::ext::nullopt) const;
+
+    const std::map<std::string, std::map<ore::data::MarketObject, std::set<std::string>>>& allMarketObjects() const {
         return marketObjects_;
     }
 
     //! Return the names of swap indices needed by the portfolio
-    std::set<std::string> swapindices() const { return market_->swapindices(); }
+    const std::set<std::string>& swapindices() const { return market_->swapindices(); }
 
     //! Populate a report with the type and name of each risk factor in the portfolio
     //! Report has headers 'RiskFactorType', 'RiskFactorName'
@@ -82,19 +85,21 @@ public:
     //! Populate a report with the type and name of each market object in the portfolio
     //! Report has headers 'MarketObjectType', 'MarketObjectName'
     void marketObjectReport(ore::data::Report& reportOut) const;
-    
+
     //! Return a set of all counterparties 
-    std::set<std::string> counterparties() { return counterparties_; }
+    const std::set<std::string>& counterparties() { return counterparties_; }
 
     //! Return portfolio maturity date
-    QuantLib::Date maturity() { return maturity_; }
+    const QuantLib::Date& maturity() const { return maturity_; }
 
     //! pointer to portfolio
     const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio() const { return portfolio_; }
 
     //! return underlying indices of portfolio
-    std::map<ore::data::AssetClass, std::set<std::string>> underlyingIndices() const { return underlyingIndices_; }
-    
+    const std::map<ore::data::AssetClass, std::set<std::string>>& underlyingIndices() const {
+        return underlyingIndices_;
+    }
+
     //! add any missing market dependencies
     void addDependencies();
 

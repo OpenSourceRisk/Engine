@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/marketdata/bondspreadimply.hpp>
 #include <ored/configuration/securityconfig.hpp>
 #include <ql/math/solvers1d/brent.hpp>

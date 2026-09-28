@@ -20,7 +20,9 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 
 #include <orea/scenario/scenariosimmarketparameters.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
@@ -184,6 +186,18 @@ void ScenarioSimMarketParameters::reset() {
 
 const vector<Period>& ScenarioSimMarketParameters::yieldCurveTenors(const string& key) const {
     return lookup(yieldCurveTenors_, key);
+}
+
+ext::optional<std::reference_wrapper<const vector<Period>>> ScenarioSimMarketParameters::findYieldCurveTenors(
+    const string& key) const {
+
+    if (auto it = yieldCurveTenors_.find(key); it != yieldCurveTenors_.end())
+        return std::cref(it->second);
+
+    if (auto it = yieldCurveTenors_.find(""); it != yieldCurveTenors_.end())
+        return std::cref(it->second);
+
+    return {};
 }
 
 const vector<Period>& ScenarioSimMarketParameters::capFloorVolExpiries(const string& key) const {

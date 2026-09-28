@@ -25,7 +25,7 @@
 #include <ored/portfolio/fxtouchoption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ql/settings.hpp>
 
 namespace ore {

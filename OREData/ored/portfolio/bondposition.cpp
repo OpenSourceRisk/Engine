@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bondposition.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/enginefactory.hpp>

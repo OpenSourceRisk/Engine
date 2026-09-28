@@ -27,6 +27,7 @@
 #include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/exercise.hpp>
+#include <ql/time/calendar.hpp>
 namespace ore {
 namespace data {
 
@@ -43,10 +44,10 @@ public:
     void toXMLNode(XMLDocument& doc, XMLNode* node) const;
 
     QuantLib::Natural priority() const { return priority_; };
-    Calendar calendar() const { return calendar_; };
+    QuantLib::Calendar calendar() const { return calendar_; };
 
 private:
-    Calendar calendar_;
+    QuantLib::Calendar calendar_;
     string calendarStr_;
     QuantLib::Natural priority_;
     

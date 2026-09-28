@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/builders/commodityoption.hpp>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>

@@ -107,6 +107,7 @@ engine/multistatenpvcalculator.cpp
 engine/multithreadedvaluationengine.cpp
 engine/npvrecord.cpp
 engine/parametricvar.cpp
+engine/parmarket.cpp
 engine/parsensitivityanalysis.cpp
 engine/parsensitivitycubestream.cpp
 engine/parsensitivityinstrumentbuilder.cpp
@@ -352,6 +353,7 @@ engine/multithreadedvaluationengine.hpp
 engine/npvrecord.hpp
 engine/observationmode.hpp
 engine/parametricvar.hpp
+engine/parmarket.hpp
 engine/parsensitivityanalysis.hpp
 engine/parsensitivitycubestream.hpp
 engine/parsensitivityinstrumentbuilder.hpp

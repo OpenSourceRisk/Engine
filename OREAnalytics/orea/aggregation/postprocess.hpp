@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/aggregation/collatexposurehelper.hpp>
 #include <orea/aggregation/creditmigrationcalculator.hpp>
 #include <orea/aggregation/dimcalculator.hpp>

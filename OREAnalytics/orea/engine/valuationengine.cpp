@@ -30,7 +30,6 @@
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/progressbar.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/osutils.hpp>

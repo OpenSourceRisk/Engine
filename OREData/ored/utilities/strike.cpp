@@ -16,10 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <ql/errors.hpp>
+#include <ql/math/comparison.hpp>
 #include <regex>
 
 namespace ore {

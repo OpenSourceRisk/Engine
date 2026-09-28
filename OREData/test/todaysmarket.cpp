@@ -34,7 +34,10 @@
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/legbuilders.hpp>
 #include <ored/portfolio/swap.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 #include <ql/time/calendars/all.hpp>

@@ -41,7 +41,7 @@
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <orea/engine/smrc.hpp>

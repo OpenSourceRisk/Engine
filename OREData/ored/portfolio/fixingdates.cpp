@@ -17,6 +17,7 @@
 */
 
 #include <ored/configuration/iborfallbackconfig.hpp>
+#include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/utilities/indexnametranslator.hpp>

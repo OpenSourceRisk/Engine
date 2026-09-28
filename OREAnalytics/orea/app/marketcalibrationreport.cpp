@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/marketcalibrationreport.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/to_string.hpp>

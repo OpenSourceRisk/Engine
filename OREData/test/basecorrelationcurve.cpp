@@ -30,7 +30,8 @@
 #include <ored/marketdata/csvloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 using namespace std;
 using namespace boost::unit_test_framework;

@@ -17,7 +17,8 @@
 */
 
 #include <ored/marketdata/marketdatum.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>
@@ -28,6 +29,11 @@ using boost::lexical_cast;
 
 namespace ore {
 namespace data {
+
+using QuantLib::Option;
+using QuantLib::Protection;
+namespace ext = QuantLib::ext;
+namespace io = QuantLib::io;
 
 bool operator<(const MarketDatum& a, const MarketDatum& b) {
     if (a.asofDate() != b.asofDate())
