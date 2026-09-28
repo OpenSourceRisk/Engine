@@ -44,7 +44,7 @@ public:
 protected:
     Real calculateAccruedVariance(const Calendar& jointCal) const;
     virtual Real calculateFutureVariance(const Date& maturity) const = 0;
-    virtual Real calculateConvexityAdjustment() const;
+    virtual Real calculateConvexityAdjustment(const Real variance) const;
     virtual Real todaysSpot() const = 0;
 
     QuantLib::ext::shared_ptr<Index> index_;

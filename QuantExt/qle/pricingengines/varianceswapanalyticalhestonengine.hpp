@@ -42,7 +42,7 @@ public:
 protected:
     Real calculateFutureVariance(const Date& maturity) const override;
     Real todaysSpot() const override;
-    Real calculateConvexityAdjustment() const override;
+    Real calculateConvexityAdjustment(const Real variance) const override;
 
     Handle<GenericHestonModel> model_;
 };

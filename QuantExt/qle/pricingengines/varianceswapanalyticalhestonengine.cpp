@@ -80,7 +80,7 @@ Real AnalyticalHestonVarianceSwapEngine::calculateFutureVariance(const Date& mat
 
 }
 
-Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment() const {
+Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment(const Real variance) const {
 
     Date today = Settings::instance().evaluationDate();
     if (today >= arguments_.maturityDate)
@@ -98,7 +98,7 @@ Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment() const {
 
     const Real tFuture = dc.yearFraction(today, arguments_.maturityDate);
 
-    // t, use ACT/ACT
+    // t
     Real tStart = 0.0;   // today -> start of the accrual window
     Real tFwd = tFuture; // length of the future measurement window
     Real accIntegratedVar = 0.0;
@@ -206,7 +206,7 @@ Real AnalyticalHestonVarianceSwapEngine::calculateConvexityAdjustment() const {
         results_.additionalResults["TailUpperCutoff"] = Umax;
     }
 
-    return fairVolatility - std::sqrt(EVtotal);
+    return fairVolatility - std::sqrt(variance);
 }
 
 } // namespace QuantExt

@@ -104,7 +104,7 @@ void VarianceSwapBaseEngine::calculate() const {
         results_.value = multiplier * df * arguments_.notional * 10000.0 *
                          (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
     } else {
-        const Real fairVolatility = std::sqrt(variance) + calculateConvexityAdjustment();
+        const Real fairVolatility = std::sqrt(variance) + calculateConvexityAdjustment(variance);
         results_.variance = fairVolatility * fairVolatility;
         results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volStrike); 
     }
@@ -169,6 +169,6 @@ Real VarianceSwapBaseEngine::calculateAccruedVariance(const Calendar& jointCal) 
     return days * variance / counter;
 }
 
-Real VarianceSwapBaseEngine::calculateConvexityAdjustment() const { return 0.0; }
+Real VarianceSwapBaseEngine::calculateConvexityAdjustment(const Real variance) const { return 0.0; }
 
 } // namespace QuantExt
