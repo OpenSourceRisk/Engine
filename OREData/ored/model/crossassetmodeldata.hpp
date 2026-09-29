@@ -107,7 +107,7 @@ private:
 class MarketPriceOfRisk : public XMLSerializable {
 public:
     MarketPriceOfRisk() = default;
-    MarketPriceOfRisk(const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk)
+    explicit MarketPriceOfRisk(const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk)
         : marketPriceOfRisk_(marketPriceOfRisk) {}
 
     const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk() const { return marketPriceOfRisk_; }
