@@ -67,6 +67,7 @@ static const string variance_option_script =
     "NUMBER adjCap, adjFloor;\n"
     "NUMBER price_i, price_i_1;\n"
     "REQUIRE Cap != 0 OR Floor != 0;\n"
+    "REQUIRE SIZE(ObservationSchedule) > 1;\n"
     "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
     "    price_i = Underlying(ObservationSchedule[i]);\n"
     "    price_i_1 = Underlying(ObservationSchedule[i-1]);\n"
