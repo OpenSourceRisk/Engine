@@ -41,7 +41,6 @@ void MarketPriceOfRiskVectorBuilder::reset() { marketPriceOfRisk_.clear(); }
 
 QuantLib::Array MarketPriceOfRiskVectorBuilder::marketPriceOfRiskVector(const ProcessInfo& processInfo) const {
 
-    // Get the dimension of the array to create and create the list of factors.
     Size dim = 0;
     vector<RiskFactor> factors;
     for (const auto& kv : processInfo) {
@@ -53,10 +52,8 @@ QuantLib::Array MarketPriceOfRiskVectorBuilder::marketPriceOfRiskVector(const Pr
         }
     }
 
-    // Start with an array containing 0.0
     Array marketPriceOfRisk(dim, 0.0);
 
-    // Populate all of the off-diagonal elements
     for (Size i = 0; i < dim; ++i) {
         marketPriceOfRisk[i] = getMarketPriceOfRisk(factors[i]);
     }
