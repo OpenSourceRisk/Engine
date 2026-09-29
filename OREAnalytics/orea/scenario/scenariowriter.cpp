@@ -135,7 +135,7 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
     if (fp_) {
         if (writeHeader) {
             QL_REQUIRE(keys_.size() > 0, "No keys in scenario");
-            fprintf(fp_, "Date%cScenario%cNumeraire%c%s", sep_, sep_, sep_, to_string(keys_[0]).c_str());
+            fprintf(fp_, "Date%cScenario%cNumeraire%cLogdqdp%c%s", sep_, sep_, sep_, to_string(keys_[0]).c_str());
             for (Size i = 1; i < keys_.size(); i++)
                 fprintf(fp_, "%c%s", sep_, to_string(keys_[i]).c_str());
             fprintf(fp_, "\n");

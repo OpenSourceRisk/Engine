@@ -41,10 +41,11 @@ ScenarioCSVReader::ScenarioCSVReader(const QuantLib::ext::shared_ptr<ore::data::
     QL_REQUIRE(reader_->fields()[0] == "Date", "First column must be 'Date'");
     QL_REQUIRE(reader_->fields()[1] == "Scenario", "Second column should be 'Scenario'");
     QL_REQUIRE(reader_->fields()[2] == "Numeraire", "Third column should be 'Numeraire'");
+    QL_REQUIRE(reader_->fields()[3] == "Logdqdp", "Third column should be 'Logdqdp'");
 
     // Populate the risk factor keys vector
-    keys_.reserve(reader_->fields().size() - 3);
-    for (Size k = 3; k < reader_->fields().size(); ++k) {
+    keys_.reserve(reader_->fields().size() - 4);
+    for (Size k = 4; k < reader_->fields().size(); ++k) {
         keys_.push_back(QuantExt::parseRiskFactorKey(reader_->fields()[k]));
     }
 }
@@ -68,10 +69,11 @@ QuantLib::ext::shared_ptr<ore::analytics::Scenario> ScenarioCSVReader::scenario(
     } else {
         Date date = parseDate(reader_->get("Date"));
         Real numeraire = parseReal(reader_->get("Numeraire"));
+        Real logdqdp = parseReal(reader_->get("Logdqdp"));
         string label = reader_->get("Scenario");
         TLOG("Creating scenario for date " << io::iso_date(date));
         QuantLib::ext::shared_ptr<Scenario> scenario =
-            scenarioFactory_->buildScenario(date, true, false, label, numeraire);
+            scenarioFactory_->buildScenario(date, true, false, label, numeraire, logdqdp);
         Real value;
         for (Size k = 0; k < keys_.size(); ++k) {
             if (ore::data::tryParseReal(reader_->get(k + 3), value))
