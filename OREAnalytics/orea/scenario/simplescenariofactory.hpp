@@ -49,7 +49,7 @@ public:
                   QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const override {
         auto tmp = QuantLib::ext::make_shared<SimpleScenario>(
             asof, label, numeraireRatio == QuantLib::Null<QuantLib::Real>() ? 1.0 : numeraireRatio,
-            logdqdp == QuantLib::Null<QuantLib::Real>() ? 0.0 : numeraireRatio,
+            logdqdp == QuantLib::Null<QuantLib::Real>() ? 0.0 : logdqdp,
             useCommonSharedDataBlock_ ? sharedData_ : nullptr);
         tmp->setAbsolute(isAbsolute);
         tmp->setPar(isPar);

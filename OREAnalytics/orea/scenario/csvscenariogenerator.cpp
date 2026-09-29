@@ -21,8 +21,6 @@
 
 #include <ored/utilities/csvfilereader.hpp>
 
-using ore::data::to_string;
-using namespace ore::data;
 using QuantLib::Size;
 
 namespace ore {
