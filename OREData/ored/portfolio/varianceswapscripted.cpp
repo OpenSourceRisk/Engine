@@ -67,7 +67,6 @@ static const string variance_option_script =
     "NUMBER adjCap, adjFloor;\n"
     "NUMBER price_i, price_i_1;\n"
     "REQUIRE Cap != 0 OR Floor != 0;\n"
-    "REQUIRE SIZE(ObservationSchedule) > 1;\n"
     "FOR i IN (2, SIZE(ObservationSchedule), 1) DO\n"
     "    price_i = Underlying(ObservationSchedule[i]);\n"
     "    price_i_1 = Underlying(ObservationSchedule[i-1]);\n"
@@ -116,6 +115,7 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     vector<string> observationDates;
     for (Date d = calendar.advance(start, 1 * Days); d <= end; d = calendar.advance(d, 1 * Days))
         observationDates.push_back(to_string(d));
+    QL_REQUIRE(observationDates.size() > 1, "VarianceSwapScripted requires at least two observation dates");
     ScheduleData observationSchedule(ScheduleDates("NullCalendar", "Unadjusted", "", observationDates));
     productTag_ = "SingleAssetOption({AssetClass})";
 
