@@ -54,7 +54,7 @@ QuantLib::ext::shared_ptr<Scenario> FilteredScenarioReader::scenario() const {
 
     auto filtered =
         factory_->buildScenario(fullScenario->asof(), fullScenario->isAbsolute(), fullScenario->isPar(),
-                                fullScenario->label(), fullScenario->getNumeraireRatio(), fullScenario->getdqdp());
+                                fullScenario->label(), fullScenario->getNumeraireRatio(), fullScenario->getLogdqdp());
 
     for (const auto& key : fullScenario->keys()) {
         if (allowedKeys_.count(key) > 0) {
