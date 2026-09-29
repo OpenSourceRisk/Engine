@@ -250,6 +250,7 @@ public:
     // Commodity volatility data getters
     bool commodityVolSimulate() const { return paramsSimulate(RiskFactorKey::KeyType::CommodityVolatility); }
     bool simulateCommodityVolATMOnly() const { return commodityVolSimulateATMOnly_; }
+    bool commodityVolUseAbsoluteMoneyness(const std::string& commodityName) const;
     const std::string& commodityVolDecayMode() const { return commodityVolDecayMode_; }
     std::vector<std::string> commodityVolNames() const {
         return paramsLookup(RiskFactorKey::KeyType::CommodityVolatility);
@@ -440,6 +441,7 @@ public:
     // Commodity volatility data setters
     void setCommodityVolSimulate(bool simulate);
     void setSimulateCommodityVolATMOnly(bool simulateATMOnly) { commodityVolSimulateATMOnly_ = simulateATMOnly; }
+    void setCommodityVolUseAbsoluteMoneyness(const string& key, bool useAbsoluteMoneyness);
     std::string& commodityVolDecayMode() { return commodityVolDecayMode_; }
     void setCommodityVolNames(vector<string> names);
     std::vector<QuantLib::Period>& commodityVolExpiries(const std::string& commodityName) {
@@ -591,6 +593,7 @@ private:
 
     // Commodity volatility data
     bool commodityVolSimulateATMOnly_ = false;
+    std::map<std::string, bool> commodityVolUseAbsoluteMoneyness_;
     std::string commodityVolDecayMode_;
     std::map<std::string, std::vector<QuantLib::Period>> commodityVolExpiries_;
     std::map<std::string, std::vector<QuantLib::Real>> commodityVolMoneyness_;

@@ -447,6 +447,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
         parseFloatSpreadMapping(builder->modelParameter("FloatSpreadMapping", {}, false, "proRata"));
     bool allowModelFallbacks = builder->globalParameters().count("AllowModelFallbacks") > 0 &&
                                parseBool(builder->globalParameters().at("AllowModelFallbacks"));
+    Real maxAtmStdDev = parseReal(builder->modelParameter("MaxAtmStdDev", {}, false, "3.0"));
 
     // required for american options to set up calibration basket
     std::string referenceCalibrationGrid = builder->modelParameter("ReferenceCalibrationGrid", {}, isAmerican, "");
@@ -687,7 +688,8 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
             builder->market(), ext::dynamic_pointer_cast<IrLgmData>(irData.front()),
             builder->configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
             referenceCalibrationGrid, builder->generateAdditionalResults(), id,
-            BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate);
+            BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate,
+            maxAtmStdDev);
 
         builder->engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
         return calib->modelAsLgm();
@@ -703,7 +705,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
                                                   QuantLib::SalvagingAlgorithm::Spectral),
             configurationInCcy, configurationXois, configurationXois, configurationInCcy, configurationInCcy,
             configurationXois, dontCalibrate, continueOnCalibrationError, referenceCalibrationGrid, id,
-            allowChangingFallbacks, allowModelFallbacks);
+            allowChangingFallbacks, allowModelFallbacks, maxAtmStdDev);
 
         builder->engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
         return calib->model();

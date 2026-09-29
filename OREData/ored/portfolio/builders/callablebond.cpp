@@ -63,6 +63,8 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
     bool allowModelFallbacks =
         globalParameters_.count("AllowModelFallbacks") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
 
+    Real maxAtmStdDev = parseReal(modelParameter("MaxAtmStdDev", {}, false, "3.0"));
+
     auto floatSpreadMapping = parseFloatSpreadMapping(modelParameter("FloatSpreadMapping", {}, false, "proRata"));
 
     auto data = ext::make_shared<IrLgmData>();
@@ -161,7 +163,7 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
         market_, data, configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
         referenceCalibrationGrid, generateAdditionalResults, id, BlackCalibrationHelper::RelativePriceError,
         allowChangingFallbacks, allowModelFallbacks,
-        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")));
+        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")), maxAtmStdDev);
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 
@@ -190,6 +192,8 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
 
     bool allowModelFallbacks =
         globalParameters_.count("AllowModelFallbacks") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
+
+    Real maxAtmStdDev = parseReal(modelParameter("MaxAtmStdDev", {}, false, "3.0"));
 
     auto floatSpreadMapping = parseFloatSpreadMapping(modelParameter("FloatSpreadMapping", {}, false, "proRata"));
 
@@ -330,7 +334,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
 
     QuantLib::ext::shared_ptr<CrossAssetModelBuilder> calib = QuantLib::ext::make_shared<CrossAssetModelBuilder>(
         market_, camModelData, Market::defaultConfiguration, Market::defaultConfiguration, Market::defaultConfiguration, Market::defaultConfiguration
-    ,Market::defaultConfiguration,Market::defaultConfiguration, false, continueOnCalibrationError, "", id, allowChangingFallbacks, allowModelFallbacks);
+    ,Market::defaultConfiguration,Market::defaultConfiguration, false, continueOnCalibrationError, "", id, allowChangingFallbacks, allowModelFallbacks, maxAtmStdDev);
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 

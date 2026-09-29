@@ -43,13 +43,13 @@ QGBuilder::QGBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                      const std::string& referenceCalibrationGrid, const bool setCalibrationInfo, const std::string& id,
                      BlackCalibrationHelper::CalibrationErrorType calibrationErrorType,
                      const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks,
-                     const bool dontCalibrate)
+                     const bool dontCalibrate, const Real maxAtmStdDev)
     : IrModelBuilder(market, data, data->optionExpiries(), data->optionTerms(), data->optionStrikes(), configuration,
                      bootstrapTolerance, continueOnError, referenceCalibrationGrid, calibrationErrorType,
                      allowChangingFallbacksUnderScenarios, allowModelFallbacks,
                      (data->calibrateSigma() || data->calibrateKappa() || data->calibratePcaSigma0()) &&
                          data->calibrationType() != CalibrationType::None,
-                     dontCalibrate, "QG", "QG"),
+                     dontCalibrate, "QG", "QG", maxAtmStdDev),
       setCalibrationInfo_(setCalibrationInfo), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount), swaptionEngineMcSamples_(data->swaptionEngineMcSamples()) {}
 
