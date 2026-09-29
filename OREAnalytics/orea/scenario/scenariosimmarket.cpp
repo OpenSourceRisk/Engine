@@ -5214,6 +5214,10 @@ void ScenarioSimMarket::linkParCurvesToFx(const BuildContext& bc) {
 void ScenarioSimMarket::linkParCurvesToFx(RiskFactorKey::KeyType rfKeyType, const set<string>& rfNames,
     const BuildContext& bc) {
 
+    // Only applies if there are par curves in SSM.
+    if (!bc.parMarket)
+        return;
+
     for (const auto& rfName : rfNames) {
 
         auto ycDataResult = bc.parMarket->yieldCurveData(rfKeyType, rfName);
