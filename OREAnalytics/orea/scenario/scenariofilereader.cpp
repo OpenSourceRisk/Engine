@@ -18,9 +18,9 @@
 
 #include <orea/scenario/scenariofilereader.hpp>
 
-#include <ored/utilities/log.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ql/errors.hpp>
 
 using ore::data::CSVFileReader;
@@ -33,26 +33,26 @@ namespace ore {
 namespace analytics {
 
 ScenarioCSVReader::ScenarioCSVReader(const QuantLib::ext::shared_ptr<ore::data::CSVReader>& reader,
-                                       const QuantLib::ext::shared_ptr<ScenarioFactory>& scenarioFactory)
+                                     const QuantLib::ext::shared_ptr<ScenarioFactory>& scenarioFactory)
     : scenarioFactory_(scenarioFactory), reader_(reader), finished_(false) {
 
     // Do some checks
-    QL_REQUIRE(reader_->fields().size() >= 2, "Need at least 2 columns" );
+    QL_REQUIRE(reader_->fields().size() >= 2, "Need at least 2 columns");
     QL_REQUIRE(reader_->fields()[0] == "Date", "First column must be 'Date'");
     QL_REQUIRE(reader_->fields()[1] == "Scenario", "Second column should be 'Scenario'");
-    Size col = 2;
-    if (reader_->fields().size() >= col + 1 && reader_->fields()[col] == "Numeraire") {
+    col_ = 2;
+    if (reader_->fields().size() >= col_ + 1 && reader_->fields()[col_] == "Numeraire") {
         hasNumeraire_ = true;
-        ++col;
+        ++col_;
     }
-    if(reader_->fields().size() >= col +1 && reader_->fields()[col] == "Logdqdp") {
+    if (reader_->fields().size() >= col_ + 1 && reader_->fields()[col_] == "Logdqdp") {
         hasLogdqdp_ = true;
-        ++col;
+        ++col_;
     }
 
     // Populate the risk factor keys vector
-    keys_.reserve(reader_->fields().size() - col);
-    for (Size k = col; k < reader_->fields().size(); ++k) {
+    keys_.reserve(reader_->fields().size() - col_);
+    for (Size k = col_; k < reader_->fields().size(); ++k) {
         keys_.push_back(QuantExt::parseRiskFactorKey(reader_->fields()[k]));
     }
 }
@@ -83,7 +83,7 @@ QuantLib::ext::shared_ptr<ore::analytics::Scenario> ScenarioCSVReader::scenario(
             scenarioFactory_->buildScenario(date, true, false, label, numeraire, logdqdp);
         Real value;
         for (Size k = 0; k < keys_.size(); ++k) {
-            if (ore::data::tryParseReal(reader_->get(k + 3), value))
+            if (ore::data::tryParseReal(reader_->get(k + col_), value))
                 scenario->add(keys_[k], value);
         }
         return scenario;
@@ -91,7 +91,7 @@ QuantLib::ext::shared_ptr<ore::analytics::Scenario> ScenarioCSVReader::scenario(
 }
 
 ScenarioFileReader::~ScenarioFileReader() {
-    if(auto file = QuantLib::ext::dynamic_pointer_cast<CSVFileReader>(reader_)) {
+    if (auto file = QuantLib::ext::dynamic_pointer_cast<CSVFileReader>(reader_)) {
         file->close();
         LOG("The file has been closed");
     }
