@@ -594,7 +594,7 @@ RandomVariable GaussianCam::getDiscount(const Size idx, const Date& s, const Dat
 
 RandomVariable GaussianCam::getNumeraire(const Date& s) const {
     LgmVectorised lgmv(cam_->lgm(currencyPositionInCam_[0])->parametrization());
-    return lgmv.numeraireRatio(timeFromReference(s), irStates_.at(s)[0], curves_.front());
+    return lgmv.numeraireRatio(timeFromReference(s), irStates_.at(s)[0], {}, curves_.front());
 }
 
 Real GaussianCam::getFxSpot(const Size idx) const { return fxSpots_.at(idx)->value(); }
