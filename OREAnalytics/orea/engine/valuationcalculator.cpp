@@ -192,7 +192,7 @@ void NPVCalculatorFXT0::calculate(const QuantLib::ext::shared_ptr<Trade>& trade,
         Real flows = 0.0;
         if (includeAggregateFlows_) {
             if (dateIndex > 0) {
-                CashflowWindow window(d0, outputCube->dates()[dateIndex - 1]);
+                CashflowWindow window(outputCube->dates()[dateIndex - 1], date);
                 flows = getAggregateTradeFlows(trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration,
                                                                 false, &window, CashflowDataMode::Core),
                                                t0Market_, Market::defaultConfiguration, baseCcyCode_) /
