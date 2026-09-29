@@ -129,7 +129,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     additionalData_["strike"] = strike_;
     additionalData_["index"] = index_;
     additionalData_["fixingDate"] = fixingDate_;
-    additionalData_["paymentDate"] = paymentDate_.empty() ? ore::data::to_string(expiryDate) : paymentDate_;
+    additionalData_["paymentDate"] = payDate;
 
     LOG("RateDigitalOption::build() done for trade " << id());
 }
