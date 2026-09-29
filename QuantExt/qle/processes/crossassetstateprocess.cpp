@@ -773,8 +773,8 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             // same formula as in modern path, but reusing df in order not to interfere with caching
             res += df * sqrtCorrelation_ * lambda_ * dt;
-            res[model_->pIdxDqDp()] =
-                x0[model_->pIdxDqDp()] - DotProduct(lambda_, dw) - 0.5 * DotProduct(lambda_, lambda_) * dt;
+            res[model_->pIdxDqDp()] = x0[model_->pIdxDqDp()] - DotProduct(lambda_, std::sqrt(dt) * dw) -
+                                      0.5 * DotProduct(lambda_, lambda_) * dt;
         }
     }
 
