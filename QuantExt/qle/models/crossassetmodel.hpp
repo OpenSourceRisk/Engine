@@ -201,7 +201,7 @@ public:
                       Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
 
     /*! DEPRECATED LGM specific discountBond */
-    Real reducedDiscountBond(const Size ccy, const Time t, const Time T, const Real x,
+    Real reducedDiscountBond(const Size ccy, const Time t, const Time T, const Real x, const Real y = Null<Real>(),
                              Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
 
     /*! DEPRECATED LGM specific discountBond */
@@ -726,9 +726,9 @@ inline Real CrossAssetModel::discountBond(const Size ccy, const Time t, const Ti
     return lgm(ccy)->discountBond(t, T, x, discountCurve);
 }
 
-inline Real CrossAssetModel::reducedDiscountBond(const Size ccy, const Time t, const Time T, const Real x,
+inline Real CrossAssetModel::reducedDiscountBond(const Size ccy, const Time t, const Time T, const Real x, const Real y,
                                                  Handle<YieldTermStructure> discountCurve) const {
-    return lgm(ccy)->reducedDiscountBond(t, T, x, discountCurve);
+    return lgm(ccy)->reducedDiscountBond(t, T, x, y, discountCurve);
 }
 
 inline Real CrossAssetModel::discountBondOption(const Size ccy, Option::Type type, const Real K, const Time t,

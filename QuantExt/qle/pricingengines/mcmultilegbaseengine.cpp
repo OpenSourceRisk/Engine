@@ -112,9 +112,9 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
     auto amount = cf.amountCalculator(n, states) /
                   lgmVectorised_[0].numeraireRatio(
                       cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
-                      discountCurves_[0]);
+                      RandomVariable(), discountCurves_[0]);
 
-   if (model_->hasNonZeroMarketPriceOfRisk()) {
+    if (model_->hasNonZeroMarketPriceOfRisk()) {
         // adjustment for numeraire under P-measure
         amount *= exp(pathValues[simTimesPayIdx][model_->pIdxDqDp()]);
     }
@@ -236,9 +236,10 @@ void McMultiLegBaseEngine::calculateModels(
                     Size simulationTimes_idx = std::distance(simulationTimes.begin(), simulationTimes.find(*t));
                     Real payTime = time(rebatedExercise->rebatePaymentDate(rebateIndex));
                     if (payTime >= 0.0) {
-                        auto tmpRebate = lgmVectorised_[0].reducedDiscountBond(
-                                             *t, payTime, pathValues[simulationTimes_idx][0], discountCurves_[0]) *
-                                         rebatedExercise->rebate(rebateIndex, k);
+                        auto tmpRebate =
+                            lgmVectorised_[0].reducedDiscountBond(*t, payTime, pathValues[simulationTimes_idx][0],
+                                                                  RandomVariable(), discountCurves_[0]) *
+                            rebatedExercise->rebate(rebateIndex, k);
                         if (ccyIndex > 0) {
                             tmpRebate *= exp(pathValues[simulationTimes_idx]
                                                        [model_->pIdx(CrossAssetModel::AssetType::FX, ccyIndex - 1)]);
@@ -494,7 +495,7 @@ void McMultiLegBaseEngine::calculate() const {
 
     if (lgmVectorised_.empty()) {
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-            lgmVectorised_.push_back(LgmVectorised(model_->irlgm1f(i)));
+            lgmVectorised_.push_back(LgmVectorised(model_->irlgm1f(i), model_->measure()));
         }
     }
 

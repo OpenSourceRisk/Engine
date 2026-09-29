@@ -790,6 +790,7 @@ AMCValuationEngine::AMCValuationEngine(
                           const std::vector<QuantLib::Date>& dates, const Size samples) {
             return QuantLib::ext::make_shared<ore::analytics::InMemoryCubeOpt<double>>(asof, ids, dates, samples);
         };
+    QL_REQUIRE(crossAssetModelData->measure() == "LGM", "AMCValuationEngine: LGM measure required.");
 }
 
 AMCValuationEngine::AMCValuationEngine(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& model,
@@ -817,6 +818,7 @@ AMCValuationEngine::AMCValuationEngine(const QuantLib::ext::shared_ptr<QuantExt:
             << scenarioGeneratorData_->getGrid()->dayCounter() << ") is different from model day counter ("
             << model->irlgm1f(0)->termStructure()->dayCounter()
             << "), align these e.g. by setting the day counter in the simulation parameters to the model day counter");
+    QL_REQUIRE(model->measure() == IrModel::Measure::LGM, "AMCValuationEngine: LGM measure required.");
 }
 
 void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,

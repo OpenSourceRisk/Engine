@@ -80,6 +80,7 @@ GaussianCam::GaussianCam(
     // check inputs
 
     QL_REQUIRE(!cam_.empty(), "model is empty");
+    QL_REQUIRE(cam_->measure() == IrModel::Measure::LGM, "GaussianCam: measure LGM required.");
 
     // register with observables
 

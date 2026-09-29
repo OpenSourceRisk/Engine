@@ -160,7 +160,8 @@ RandomVariable McCamCallableBondBaseEngine::cashflowPathValue(
         states[i] = tmp;
     }
     auto numeraire = lgmVectorised_[0].numeraireRatio(
-        cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurve);
+        cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(),
+        discountCurve);
     auto amount = cf.amountCalculator(n, states) / numeraire;
 
     if (model_->hasNonZeroMarketPriceOfRisk()) {
@@ -238,7 +239,7 @@ void McCamCallableBondBaseEngine::calculateModels(
         if (isExerciseTime) {
             auto idx = timeIndex(*t, simulationTimes);
             auto numeraire = lgmVectorised_[0].numeraireRatio(
-                *t, pathValues[idx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurve);
+                *t, pathValues[idx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(), discountCurve);
             if (model_->hasNonZeroMarketPriceOfRisk()) {
                 // adjustment for numeraire under P-measure
                 numeraire *= exp(pathValues[idx][model_->pIdxDqDp()]);

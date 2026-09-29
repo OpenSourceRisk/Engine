@@ -127,10 +127,10 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
 
         // numeraire adjustment {ref + spread} (t) / ois (t) ... ois below with return ...
         auto numeraire_bonddiscount = lgmVectorised_[0].numeraireRatio(
-            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurves_[0]);
+            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(), discountCurves_[0]);
 
         auto numeraire_contract = lgmVectorised_[0].numeraireRatio(
-            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], contractCurve_);
+            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(), contractCurve_);
 
         if (model_->hasNonZeroMarketPriceOfRisk()) {
             // adjustment for numeraires under P-measure
