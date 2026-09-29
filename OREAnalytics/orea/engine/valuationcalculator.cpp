@@ -64,13 +64,13 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
     if (!isCloseOut) {
         Real flows = 0.0;
         if (includeAggregateFlows_) {
-            Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
-            CashflowWindow window(d0, date);
-            flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window,
-                                         CashflowDataMode::Core),
-                        simMarket, Market::defaultConfiguration, baseCcyCode_) /
-                    simMarket->numeraire();
+            if (dateIndex > 0) {
+                CashflowWindow window(outputCube->dates()[dateIndex - 1], date);
+                flows = getAggregateTradeFlows(trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration,
+                                                                true, &window, CashflowDataMode::Core),
+                                               simMarket, Market::defaultConfiguration, baseCcyCode_) /
+                        simMarket->numeraire();
+            }
         }
         outputCube->set(npv(tradeIndex, trade, simMarket) + flows, tradeIndex, dateIndex, sample, index_);
     }
@@ -191,13 +191,13 @@ void NPVCalculatorFXT0::calculate(const QuantLib::ext::shared_ptr<Trade>& trade,
     if (!isCloseOut) {
         Real flows = 0.0;
         if (includeAggregateFlows_) {
-            Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
-            CashflowWindow window(d0, date);
-            flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window,
-                                         CashflowDataMode::Core),
-                        t0Market_, Market::defaultConfiguration, baseCcyCode_) /
-                    simMarket->numeraire();
+            if (dateIndex > 0) {
+                CashflowWindow window(d0, outputCube->dates()[dateIndex - 1]);
+                flows = getAggregateTradeFlows(trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration,
+                                                                false, &window, CashflowDataMode::Core),
+                                               t0Market_, Market::defaultConfiguration, baseCcyCode_) /
+                        simMarket->numeraire();
+            }
         }
         outputCube->set(npv(tradeIndex, trade, simMarket) + flows / simMarket->numeraire(), tradeIndex, dateIndex,
                         sample, index_);
