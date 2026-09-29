@@ -1,0 +1,147 @@
+<PricingEngines>
+  <Product type="Swap">
+    <Model>DiscountedCashflows</Model>
+    <ModelParameters/>
+    <Engine>DiscountingSwapEngine</Engine>
+    <EngineParameters>
+      <Parameter name="SensitivityTemplate">IR_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="CrossCurrencySwap">
+    <Model>DiscountedCashflows</Model>
+    <ModelParameters/>
+    <Engine>DiscountingCrossCurrencySwapEngine</Engine>
+    <EngineParameters>
+      <Parameter name="SensitivityTemplate">FX_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="BermudanSwaption">
+    <Model>LGM</Model>
+    <ModelParameters>
+      <Parameter name="Calibration">Bootstrap</Parameter>
+      <Parameter name="CalibrationStrategy">CoterminalDealStrike</Parameter>
+      <Parameter name="ReferenceCalibrationGrid">400,3M</Parameter>
+      <Parameter name="Reversion">0.0</Parameter>
+      <Parameter name="ReversionType">HullWhite</Parameter>
+      <Parameter name="Volatility">0.01</Parameter>
+      <Parameter name="VolatilityType">Hagan</Parameter>
+      <!-- shift horizon as ratio of maturity time -->
+      <Parameter name="ShiftHorizon">0.5</Parameter>
+      <Parameter name="Tolerance">0.20</Parameter>
+    </ModelParameters>
+    <Engine>Grid</Engine>
+    <EngineParameters>
+      <Parameter name="sy">5.0</Parameter>
+      <Parameter name="ny">30</Parameter>
+      <Parameter name="sx">5.0</Parameter>
+      <Parameter name="nx">30</Parameter>
+      <Parameter name="SensitivityTemplate">IR_FD</Parameter>
+    </EngineParameters>
+  </Product>
+  <!-- <Product type="BermudanSwaption_XCcy"> -->
+  <!--   <Model>LGM</Model> -->
+  <!--   <ModelParameters> -->
+  <!--     <Parameter name="Calibration">Bootstrap</Parameter> -->
+  <!--     <Parameter name="CalibrationStrategy">CoterminalATM</Parameter> -->
+  <!--     <Parameter name="FxCalibration">Bootstrap</Parameter> -->
+  <!--     <Parameter name="ReferenceCalibrationGrid">400,3M</Parameter> -->
+  <!--     <Parameter name="Reversion_EUR">0.0</Parameter> -->
+  <!--     <Parameter name="Reversion_SEK">0.0</Parameter> -->
+  <!--     <Parameter name="ReversionType">HullWhite</Parameter> -->
+  <!--     <Parameter name="Volatility">0.01</Parameter> -->
+  <!--     <Parameter name="VolatilityType">Hagan</Parameter> -->
+  <!--     <Parameter name="FxVolatility">0.10</Parameter> -->
+  <!--     <Parameter name="ShiftHorizon">0.5</Parameter> -->
+  <!--     <Parameter name="Tolerance">0.20</Parameter> -->
+  <!--   </ModelParameters> -->
+  <!--   <Engine>MC</Engine> -->
+  <!--   <EngineParameters> -->
+  <!--     <Parameter name="Training.Sequence">SobolBrownianBridge</Parameter> -->
+  <!--     <Parameter name="Training.Samples">10000</Parameter> -->
+  <!--     <Parameter name="Training.Seed">42</Parameter> -->
+  <!--     <Parameter name="Training.BasisFunctionOrder">2</Parameter> -->
+  <!--     <!-\- <Parameter name="Regression.VarGroupMode">Trivial</Parameter> -\-> -->
+  <!--     <Parameter name="Training.BasisFunction">Monomial</Parameter> -->
+  <!--     <Parameter name="SensitivityTemplate">IR_MC</Parameter> -->
+  <!--   </EngineParameters> -->
+  <!-- </Product> -->
+  <Product type="BermudanSwaption_XCcy">
+    <Model>LGM</Model>
+    <ModelParameters>
+      <Parameter name="Calibration">Bootstrap</Parameter>
+      <Parameter name="CalibrationStrategy">CoterminalDealStrike</Parameter>
+      <Parameter name="FxCalibration">Bootstrap</Parameter>
+      <Parameter name="ReferenceCalibrationGrid">400,3M</Parameter>
+      <Parameter name="Reversion_EUR">0.0</Parameter>
+      <Parameter name="Reversion_SEK">0.0</Parameter>
+      <Parameter name="ReversionType">HullWhite</Parameter>
+      <Parameter name="Volatility">0.01</Parameter>
+      <Parameter name="VolatilityType">Hagan</Parameter>
+      <Parameter name="FxVolatility">0.10</Parameter>
+      <Parameter name="ShiftHorizon">0.5</Parameter>
+      <Parameter name="Tolerance">0.20</Parameter>
+    </ModelParameters>
+    <Engine>MCCG</Engine>
+    <EngineParameters>
+      <Parameter name="UseAD">true</Parameter>
+      <Parameter name="TimeStepsPerYear">24</Parameter>
+      <Parameter name="Training.Seed">42</Parameter>
+      <Parameter name="Training.Sequence">SobolBrownianBridge</Parameter>
+      <Parameter name="Training.BasisFunctionOrder">2</Parameter>
+      <Parameter name="Training.BasisFunction">Monomial</Parameter>
+      <Parameter name="Training.Samples">5000</Parameter>
+      <Parameter name="IndicatorSmoothingForValues">0.0</Parameter>
+      <Parameter name="IndicatorSmoothingForDerivatives">0.0</Parameter>
+      <Parameter name="SqrtSmoothingForDerivatives">1E-4</Parameter>
+      <Parameter name="SensitivityTemplate">IR_MC</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="CapFlooredIborLeg">
+    <Model>BlackOrBachelier</Model>
+    <ModelParameters/>
+    <Engine>BlackIborCouponPricer</Engine>
+    <EngineParameters>
+      <!-- Black76 or BivariateLognormal -->
+      <Parameter name="TimingAdjustment">Black76</Parameter>
+      <!-- Correlation Parameter for BivariateLognormal -->
+      <Parameter name="Correlation">1.0</Parameter>
+      <Parameter name="SensitivityTemplate">IR_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="CapFlooredOvernightIndexedCouponLeg">
+    <Model>BlackOrBachelier</Model>
+    <ModelParameters/>
+    <Engine>BlackOvernightIndexedCouponPricer</Engine>
+    <EngineParameters>
+      <Parameter name="SensitivityTemplate">IR_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="CapFlooredAverageONIndexedCouponLeg">
+    <Model>BlackOrBachelier</Model>
+    <ModelParameters/>
+    <Engine>BlackAverageONIndexedCouponPricer</Engine>
+    <EngineParameters>
+      <Parameter name="SensitivityTemplate">IR_Analytical</Parameter>
+    </EngineParameters>
+  </Product>
+  <Product type="FlexiSwap">
+    <Model>Replication</Model>
+    <ModelParameters>
+      <Parameter name="GlobalModel">true</Parameter>
+    </ModelParameters>
+    <Engine>Replication</Engine>
+    <EngineParameters/>
+  </Product>
+  <!-- Global Parameters -->
+  <GlobalParameters>
+    <Parameter name="ContinueOnCalibrationError">true</Parameter>
+    <Parameter name="PseudoCurrency.TreatAsFX">false</Parameter>
+    <Parameter name="PseudoCurrency.BaseCurrency">USD</Parameter>
+    <Parameter name="PseudoCurrency.FXIndexTag">GENERIC</Parameter>
+    <Parameter name="PseudoCurrency.Curve.XAU">PM:XAUUSD</Parameter>
+    <Parameter name="PseudoCurrency.Curve.XAG">PM:XAGUSD</Parameter>
+    <Parameter name="PseudoCurrency.Curve.XPT">PM:XPTUSD</Parameter>
+    <Parameter name="PseudoCurrency.Curve.XPD">PM:XPDUSD</Parameter>
+    <Parameter name="ImplyAbsMaturityForRegex">^(?!RED:(?:137BENAR7|137BENAO4)$)RED:[0-9A-Z]{9}$</Parameter>
+  </GlobalParameters>
+</PricingEngines>

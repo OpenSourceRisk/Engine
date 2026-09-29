@@ -150,27 +150,46 @@ struct FxEqCommVolCalibrationInfo {
 };
 
 struct IrVolCalibrationInfo {
-    std::string dayCounter;
-    std::string calendar;
-    bool isArbitrageFree;
-    std::vector<QuantLib::Date> expiryDates;
-    std::vector<QuantLib::Period> underlyingTenors;
-    std::string volatilityType;
-    std::vector<double> times;
-    std::vector<double> strikeSpreads;
-    std::vector<double> strikes;
-    std::vector<std::vector<double>> forwards;
-    std::vector<std::vector<std::vector<double>>> strikeSpreadGridStrikes;
-    std::vector<std::vector<std::vector<double>>> strikeSpreadGridProb;
-    std::vector<std::vector<std::vector<double>>> strikeSpreadGridImpliedVolatility;
-    std::vector<std::vector<std::vector<double>>> strikeGridStrikes;
-    std::vector<std::vector<std::vector<double>>> strikeGridProb;
-    std::vector<std::vector<std::vector<double>>> strikeGridImpliedVolatility;
-    std::vector<std::vector<std::vector<bool>>> strikeSpreadGridCallSpreadArbitrage;
-    std::vector<std::vector<std::vector<bool>>> strikeSpreadGridButterflyArbitrage;
-    std::vector<std::vector<std::vector<bool>>> strikeGridCallSpreadArbitrage;
-    std::vector<std::vector<std::vector<bool>>> strikeGridButterflyArbitrage;
-    std::vector<std::string> messages;
+	struct Grid {
+		std::string source;
+		std::vector<double> strikes;
+		std::vector<std::vector<std::vector<double>>> gridStrikes;
+		std::vector<std::vector<std::vector<double>>> gridProb;
+		std::vector<std::vector<std::vector<double>>> gridImpliedVolatility;
+		std::vector<std::vector<std::vector<bool>>> gridCallSpreadArbitrage;
+		std::vector<std::vector<std::vector<bool>>> gridButterflyArbitrage;
+	};
+	std::string dayCounter;
+	std::string calendar;
+	bool isArbitrageFree;
+	std::vector<QuantLib::Date> expiryDates;
+	std::vector<QuantLib::Period> underlyingTenors;
+	std::string volatilityType;
+	std::vector<double> times;
+	std::vector<std::vector<double>> forwards;
+	std::vector<Grid> strikeGrids;
+	std::vector<double> strikeSpreads;
+	std::vector<std::vector<std::vector<double>>> strikeSpreadGridStrikes;
+	std::vector<std::vector<std::vector<double>>> strikeSpreadGridProb;
+	std::vector<std::vector<std::vector<double>>> strikeSpreadGridImpliedVolatility;
+	std::vector<std::vector<std::vector<bool>>> strikeSpreadGridCallSpreadArbitrage;
+	std::vector<std::vector<std::vector<bool>>> strikeSpreadGridButterflyArbitrage;
+	std::vector<std::string> messages;
+	std::string calibrationStrikeSource;
+	struct ParametricSmileInfo {
+		std::string modelVariant;
+		std::vector<double> expiryTimes;
+		std::vector<double> underlyingLengths;
+		QuantLib::Matrix alpha;
+		QuantLib::Matrix beta;
+		QuantLib::Matrix nu;
+		QuantLib::Matrix rho;
+		QuantLib::Matrix logNormalShift;
+		QuantLib::Matrix calibrationError;
+		QuantLib::Matrix numberOfCalibrationAttempts;
+		QuantLib::Matrix isInterpolated;
+	};
+	QuantLib::ext::shared_ptr<ParametricSmileInfo> parametricSmileInfo;
 };
 
 struct CpiVolCalibrationInfo {
