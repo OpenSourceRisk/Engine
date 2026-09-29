@@ -720,6 +720,8 @@ There are two methods in ORE for commodity volatility simulation:
 \item Simulating the full volatility surface. The node {\tt <SimulateATMOnly>} should be omitted or set to false, and explicit moneyness levels for simulation should be provided.
 \end{itemize}
 
+For a commodity volatility surface with normal vols, moneyness is expressed as strike minus forward instead of strike over forward, because commodity prices can be zero or negative. This is enabled per commodity name by setting {\tt <AbsoluteMoneyness>} to true within the corresponding {\tt <Name>} node, defaults to false. The node is ignored for lognormal vols.
+
 For commodity curves in the simulation market, pillars can be specified either as tenors or as continuation expiries:
 \begin{itemize}
 \item {\tt <Tenors name="...">...</Tenors>} uses tenor-based pillars.
