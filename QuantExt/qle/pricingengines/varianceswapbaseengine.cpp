@@ -30,12 +30,12 @@
 namespace QuantExt {
 using namespace QuantLib;
 
-VarianceSwapBaseEngine::VarianceSwapBaseEngine(
-    const QuantLib::ext::shared_ptr<Index>& index,
-    const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot,
-    const bool generateAdditionalResults)
-    : index_(index), discountingTS_(discountingTS), 
-      staticTodaysSpot_(staticTodaysSpot), generateAdditionalResults_(generateAdditionalResults) {
+VarianceSwapBaseEngine::VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<Index>& index,
+                                               const Handle<YieldTermStructure>& discountingTS,
+                                               const bool staticTodaysSpot, const bool generateAdditionalResults,
+                                               const bool isVariance)
+    : index_(index), discountingTS_(discountingTS), staticTodaysSpot_(staticTodaysSpot),
+      generateAdditionalResults_(generateAdditionalResults), isVariance_(isVariance) {
 
     QL_REQUIRE(index_, "VarianceSwapBaseEngine: index not present.");
 
@@ -97,12 +97,18 @@ void VarianceSwapBaseEngine::calculate() const {
 
     DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
     Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
-
-    results_.variance = variance;
-    results_.value = multiplier * df * arguments_.notional * 10000.0 *
-                     (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
-
     Real volStrike = std::sqrt(arguments_.strike);
+
+    if (isVariance_) {
+        results_.variance = variance;
+        results_.value = multiplier * df * arguments_.notional * 10000.0 *
+                         (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
+    } else {
+        const Real fairVolatility = std::sqrt(variance) + calculateConvexityAdjustment(variance);
+        results_.variance = fairVolatility * fairVolatility;
+        results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volStrike); 
+    }
+
     if (generateAdditionalResults_) {
         results_.additionalResults["MaturityDiscountFactor"] = df;
         results_.additionalResults["VarianceNotional"] = arguments_.notional;
@@ -162,5 +168,7 @@ Real VarianceSwapBaseEngine::calculateAccruedVariance(const Calendar& jointCal) 
     Size days = 252; // FIXME: maybe get days from calendar?
     return days * variance / counter;
 }
+
+Real VarianceSwapBaseEngine::calculateConvexityAdjustment(const Real variance) const { return 0.0; }
 
 } // namespace QuantExt
