@@ -30,7 +30,6 @@
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
-#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>  
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 
 namespace ore {
@@ -126,15 +125,10 @@ VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const 
     if (auto it = globalParameters_.find("RunType"); it != globalParameters_.end() && it->second != "Exposure") {
         staticTodaysSpot = parseBool(modelParameter("StaticTodaysSpot", {}, false, "false"));
     }
+    return QuantLib::ext::make_shared<QuantExt::GeneralisedReplicatingVarianceSwapEngine>(
+        index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
+        staticTodaysSpot, generateAdditionalResults(), momentType == MomentType::Variance);
 
-    if (momentType == MomentType::Variance)
-        return QuantLib::ext::make_shared<QuantExt::GeneralisedReplicatingVarianceSwapEngine>(
-            index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
-            staticTodaysSpot, generateAdditionalResults());
-    else
-        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapReplicationEngine>(
-            index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
-            staticTodaysSpot, generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(const string& underlyingName,
@@ -186,12 +180,9 @@ QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(
     if (auto it = globalParameters_.find("RunType"); it != globalParameters_.end() && it->second != "Exposure") {
         staticTodaysSpot = parseBool(modelParameter("StaticTodaysSpot", {}, false, "false"));
     }
-    if (momentType == MomentType::Variance)
-        return QuantLib::ext::make_shared<QuantExt::AnalyticalHestonVarianceSwapEngine>(
-            index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
-    else
-        return QuantLib::ext::make_shared<QuantExt::VolatilityFromVarianceSwapAnalyticalHestonEngine>(
-            index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
+    return QuantLib::ext::make_shared<QuantExt::AnalyticalHestonVarianceSwapEngine>(
+        index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults(),
+        momentType == MomentType::Variance);
 }
 
 QuantLib::ext::shared_ptr<ore::data::Trade> VarSwapScriptedEngineBuilder::build(const Trade* trade,

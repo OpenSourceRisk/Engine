@@ -100,7 +100,7 @@ public:
                    BlackCalibrationHelper::RelativePriceError,
                const bool allowChangingFallbacksUnderScenarios = false,
                const bool allowModelFallbacks = false,
-               const bool dontCalibrate = false);
+               const bool dontCalibrate = false, const Real maxAtmStdDev = 3.0);
     QuantLib::Handle<QuantExt::LGM> modelAsLgm() const;
 };
 
@@ -127,7 +127,7 @@ public:
                   BlackCalibrationHelper::RelativePriceError,
               const bool allowChangingFallbacksUnderScenarios = false,
               const bool allowModelFallbacks = false,
-              const bool dontCalibrate = false);
+              const bool dontCalibrate = false, const Real maxAtmStdDev = 3.0);
     QuantLib::Handle<QuantExt::HwModel> modelAsHw() const;
 };
 
