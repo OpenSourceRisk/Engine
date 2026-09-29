@@ -41,6 +41,8 @@
 #include <ql/termstructures/yield/overnightindexfutureratehelper.hpp>
 #include <ql/termstructures/yield/ratehelpers.hpp>
 
+#include <set>
+
 namespace QuantExt {
 class AverageOISRateHelper;
 class BasisTwoSwapHelper;
@@ -158,16 +160,32 @@ public:
     calibrationInfo(const std::string& specName = std::string()) const;
     //@}
 
+    //! \name Par rate analysis support
+    //!
+    //! Methods providing access to curve construction data required for par rate sensitivity and stress analysis.
+    //@{
+
     //! Hold information for each yield curve node.
     struct NodeInfo {
         Time mainPillarTime;
         ext::shared_ptr<MarketDatum> marketDatum;
     };
+
     /*!
      * Return node information for yield term structure with spec name `specName` sorted by `mainPillarTime`.
      * This vector is empty if `preserveQuoteLinkage` is `false` when constructing the `YieldCurve`.
      */
     const std::vector<NodeInfo>& nodeInfo(const std::string& specName = "") const;
+
+    /*!
+     * Return FX spot information for yield term structure with spec name `specName`.
+     * This map is empty if the yield curve does not use FX spot quotes in its creation.
+     * This map is empty if `preserveQuoteLinkage` is `false` when constructing the `YieldCurve`.
+     */
+    using FxPair = std::pair<std::string, std::string>;
+    const std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>>& fxSpotInfo(
+        const std::string& specName = "") const;
+    //@}
 
 private:
     struct RateHelperData {
@@ -207,6 +225,12 @@ private:
     std::vector<QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo>> calibrationInfo_;
     std::vector<std::vector<RateHelperData>> rateHelperData_;
     std::vector<std::vector<NodeInfo>> nodeInfo_;
+
+    struct FxSpotInfo {
+        const FxPair& pair;
+        const RelinkableHandle<Quote>& quote;
+    };
+    std::vector<std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>>> fxSpotInfo_;
 
     void buildBootstrappedCurve(const std::set<std::size_t>& indices);
 
@@ -297,7 +321,7 @@ private:
     void addCrossCcyResettingBasisSwaps(const QuantLib::Size index,
         const QuantLib::ext::shared_ptr<CrossCcyYieldCurveSegment>& ccbsSegment,
         const QuantLib::ext::shared_ptr<CrossCcyBasisSwapConvention>& ccbsConvention,
-        const QuantLib::ext::shared_ptr<FXSpotQuote>& fxSpotQuote,
+        const FxSpotInfo& fxSpotInfo,
         const QuantLib::ext::shared_ptr<FXConvention>& fxConvention,
         const QuantLib::Date& fxSpotDate,
         bool thisCurveIsFlatLeg,
@@ -360,6 +384,10 @@ private:
 
     // Populate Node information if necessary.
     void populateNodeInfo(QuantLib::Size index, const std::vector<RateHelperData>& rateHelperData);
+
+    // Get reference to FX spot information in `fxSpotInfo_` associated with `fxSpotQuote`. The element in `fxSpotInfo_`
+    // is created if it does not exist.
+    FxSpotInfo getFxSpotInfo(QuantLib::Size index, const QuantLib::ext::shared_ptr<FXSpotQuote>& fxSpotQuote);
 };
 
 //! Helper function for parsing interpolation method
@@ -372,12 +400,6 @@ std::ostream& operator<<(std::ostream& out, const YieldCurve::InterpolationVaria
 
 //! Output operator for interpolation method
 std::ostream& operator<<(std::ostream& out, const YieldCurve::InterpolationMethod m);
-
-//! Templated function to build a YieldTermStructure and apply interpolation methods to it
-template <template <class> class CurveType>
-QuantLib::ext::shared_ptr<YieldTermStructure>
-buildYieldCurve(const vector<Date>& dates, const vector<QuantLib::Real>& rates, const DayCounter& dayCounter,
-                YieldCurve::InterpolationMethod interpolationMethod, Size n = 0);
 
 //! Create a Interpolated Zero Curve and apply interpolators
 QuantLib::ext::shared_ptr<YieldTermStructure>
@@ -551,16 +573,6 @@ QuantLib::ext::shared_ptr<QuantExt::CrossCcyFixFloatMtMResetSwapHelper> createXc
 
 QuantLib::ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const std::string& spotId, const QuantLib::Date& asof,
     const Loader& loader, const FXTriangulation& fxTriangulation);
-
-// Get FX spot quote details for fix vs. float cross currency swap helpers.
-struct FxSpotForFixFloat {
-    QuantLib::Handle<QuantLib::Quote> quote;
-    std::string forCcy;
-    std::string domCcy;
-};
-FxSpotForFixFloat getFxSpotForFixFloat(const std::string& fixedCcy, const std::string& floatCcy,
-    const std::string& curveId, const std::string& spotId, const QuantLib::Date& asof, const Loader& loader,
-    const FXTriangulation& fxTriangulation);
 
 // Helper function to map an ORE pillar choice to QuantLib::Pillar::Choice
 QuantLib::Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c);
