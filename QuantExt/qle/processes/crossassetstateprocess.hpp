@@ -73,7 +73,6 @@ protected:
 
     mutable Matrix sqrtCorrelation_;
 
-    mutable bool applyMarketPriceOfRisk_ = false;
     mutable Array lambda_;
 
     bool useLegacyPath_;

@@ -148,7 +148,7 @@ private:
     RandomVariable fastestDiscountBondVariant(const Time t, const Time T, const RandomVariable& x,
                                               const Handle<YieldTermStructure>& discountCurve) const;
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> p_;
-    IrModel::Measure measure_;
+    IrModel::Measure measure_ = IrModel::Measure::LGM;
     QuantLib::ext::shared_ptr<Integrator> integrator_;
 };
 
