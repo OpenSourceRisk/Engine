@@ -134,6 +134,12 @@ private:
                               const QuantLib::ext::shared_ptr<CapFloorVolatilityCurveConfig> config,
                               const QuantLib::ext::shared_ptr<IborIndex>& iborIndex);
 
+    // SABR parametric volatility
+    QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> sabrParametricVol() const;
+
+    // Add SABR parameters to calibration info
+    void addSabrParameters();
+
     //! Log SABR parameters if that model was used
     void logSABRParameters() const;
 };
