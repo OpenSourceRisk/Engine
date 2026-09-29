@@ -24,6 +24,7 @@ tex_files=(
   "ore/Docs/SabrModel/sabrmodel.tex"
   "ore/Docs/Inflation/inflation_simulation.tex"
   "ore/Docs/SviModel/svimodel.tex"
+  "ore/Docs/HestonModel/hestonvarianceswapmodel.tex"
 )
 
 # Base directory of the repository. This script lives in ore/Docs, which is two
