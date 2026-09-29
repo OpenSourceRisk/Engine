@@ -115,11 +115,16 @@ public:
     };
 
     //! Container for storing yield curve data in the ParMarket.
+    using FxPair = std::pair<std::string, std::string>;
     struct YieldCurveData {
         //! The underlying QuantLib yield term structure handle.
         QuantLib::Handle<QuantLib::YieldTermStructure> ytsh;
         //! The pillar times and market data quotes used to build the QuantLib yield term structure handle.
         std::vector<YieldCurveNodeInfo> nodeInfo;
+        //! Any FX quotes used in building the QuantLib yield term structure handle.
+        //! This member is `mutable` so that the relinkable quote handles can be relinked later in `ScenarioSimMarket` 
+        //! while `YieldCurveData` remains const. Callers should not otherwise modify this map.
+        mutable std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>> fxSpotInfo;
     };
 
     //! Struct to hold the result of querying ParMarket for yield curve data.

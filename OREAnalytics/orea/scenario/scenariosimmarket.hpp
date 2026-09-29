@@ -452,6 +452,11 @@ private:
 
     // Build base scenario(s) (absolute and relative) when all structures and quotes have been populated.
     void buildBaseScenario(const QuantLib::ext::shared_ptr<ore::data::Market>& initMarket);
+
+    // Link any par curves to their associated SSM FX quotes.
+    void linkParCurvesToFx(const BuildContext& bc);
+    void linkParCurvesToFx(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::set<std::string>& rfNames,
+        const BuildContext& bc);
 };
 
 } // namespace analytics
