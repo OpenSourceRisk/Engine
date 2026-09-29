@@ -27,6 +27,9 @@
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/loader.hpp>
 #include <ored/marketdata/todaysmarketcalibrationinfo.hpp>
+
+#include <qle/termstructures/sabrparametricvolatility.hpp>
+
 #include <ql/termstructures/volatility/optionlet/optionletvolatilitystructure.hpp>
 #include <ql/termstructures/volatility/optionlet/strippedoptionlet.hpp>
 #include <qle/termstructures/capfloortermvolcurve.hpp>
