@@ -1,0 +1,2 @@
+#TradeId,TradeType,Maturity,MaturityTime,NPV,NpvCurrency,NPV(Base),BaseCurrency,Notional,NotionalCurrency,Notional(Base),NettingSet,CounterParty
+"64849200_XCCY_BGS_SEK_EUR","FlexiSwap","2036-01-31",10.005255,18246976.845985,"SEK",2072451.488336,"USD",5499651510.15,"SEK",624638319.75,"SANTANDER AS TEST1","Nordea Bank Abp - Santander Consumer Bank AS Cpty"

@@ -66,7 +66,7 @@ std::ostream& operator<<(std::ostream& oss, const CalibrationType& type) {
     else if (type == CalibrationType::BestFit)
         oss << "BestFit";
     else if (type == CalibrationType::FirstBestFitThenBootstrap)
-        oss << "FirstBestFitThenBootsrap";
+        oss << "FirstBestFitThenBootstrap";
     else if (type == CalibrationType::None)
         oss << "None";
     else

@@ -38,6 +38,7 @@ rollback.
       <Parameter name="VolatilityType">Hagan</Parameter>
       <Parameter name="ShiftHorizon">0.5</Parameter>
       <Parameter name="Tolerance">0.10</Parameter>
+      <Parameter name="MaxAtmStdDev">3.0</Parameter>
     </ModelParameters>
     <Engine>Grid</Engine>
     <EngineParameters>
@@ -224,6 +225,15 @@ e = {p-m}
 \end{equation}
 
 in the target function for this swaption instead of a relative one. Again, this is done to stabilize the calibration.
+
+To keep the calibration robust (Fallback Rule 1), a calibration swaption strike $K$ is not allowed to lie too far away
+from the ATM forward level $F$, measured in units of the relevant ATM standard deviation $s_{ATM}$ (where the volatility
+surface is often unreliable and the calibration becomes unstable). If $|K - F| > m\, s_{ATM}$, the strike is moved back
+closer to the ATM level and reset to $F + m\, s_{ATM}$ if $K > F$, resp. $F - m\, s_{ATM}$ if $K < F$. Here $m$ is the
+value given by the optional model parameter ``MaxAtmStdDev'' (see listing \ref{lst:ir_bermswaption_pricing_config},
+defaults to $3.0$ if not given), and the relevant ATM standard deviation is $s_{ATM} = \sigma_{ATM}\sqrt{T}$ for normal
+volatilities, resp. $s_{ATM} = (F+\delta)\,\sigma_{ATM}\sqrt{T}$ for (shifted) lognormal volatilities with displacement
+$\delta$, where $\sigma_{ATM}$ is the ATM volatility and $T$ the option expiry time.
 
 In the case of a best fit calibration we optimize the model parameters simultaneously. In case of a bootstrap
 calibration we perform a series of one dimensional optimizations for each calibration swaption in ascending order of
