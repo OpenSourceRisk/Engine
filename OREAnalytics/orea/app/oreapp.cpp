@@ -621,6 +621,7 @@ void OREApp::setupLog(Size mask, const std::string& path, const std::string& fil
     QL_REQUIRE(std::filesystem::is_directory(p), "output path '" << path << "' is not a directory.");
 
     Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    Log::instance().registerLogger(QuantLib::ext::make_shared<BufferLogger>(mask));
     std::filesystem::path oreRootPath =
         logRootPath.empty() ? std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path()
                             : logRootPath;
