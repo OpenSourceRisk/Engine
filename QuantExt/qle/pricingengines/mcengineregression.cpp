@@ -121,13 +121,24 @@ McRegressionModel::McRegressionModel(const Real observationTime,
     } else {
         QL_FAIL("RegressionModelRegressionModel(): unknown regressionVarGroupMode");
     }
+
+    // prepare a weighted regression
+
+    // if (model.hasNonZeroMarketPriceOfRisk()) {
+    //     weightTime_ = 0.0;
+    //     for (Size i = 0; i < cashflowInfo.size(); ++i) {
+    //         if (!cashflowRelevant(i))
+    //             continue;
+    //         weightTime_ = std::max(weightTime_, cashflowInfo[i].payTime);
+    //     }
+    //     weightProcessIndex_ = model.pIdxDqDp();
+    // }
 }
 
-void McRegressionModel::train(const Size polynomOrder,
-                                                  const LsmBasisSystem::PolynomialType polynomType,
-                                                  const RandomVariable& regressand,
-                                                  const std::vector<std::vector<const RandomVariable*>>& paths,
-                                                  const std::set<Real>& pathTimes, const Filter& filter) {
+void McRegressionModel::train(const Size polynomOrder, const LsmBasisSystem::PolynomialType polynomType,
+                              const RandomVariable& regressand,
+                              const std::vector<std::vector<const RandomVariable*>>& paths,
+                              const std::set<Real>& pathTimes, const Filter& filter) {
 
     // check if the model is in the correct state
 
@@ -141,9 +152,8 @@ void McRegressionModel::train(const Size polynomOrder,
     if (!regressand.deterministic() || !QuantLib::close_enough(regressand.at(0), 0.0)) {
         for (auto const& [t, modelIdx] : regressorTimesModelIndices_) {
             auto pt = pathTimes.find(t);
-            QL_REQUIRE(pt != pathTimes.end(),
-                       "RegressionModeltrain(): internal error: did not find regressor time "
-                           << t << " in pathTimes.");
+            QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error: did not find regressor time "
+                                                  << t << " in pathTimes.");
             regressor.push_back(paths[std::distance(pathTimes.begin(), pt)][modelIdx]);
         }
     }
@@ -169,10 +179,24 @@ void McRegressionModel::train(const Size polynomOrder,
 
         basisFns_ = multiPathBasisSystem(regressor.size(), polynomOrder, polynomType, varGroups_, Null<Size>());
 
+        // determine weights (if market price of risk is present)
+        RandomVariable weights;
+        // if(weightProcessIndex_ != Null<Size>()) {
+        //     auto pt = pathTimes.find(weightTime_);
+        //     QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
+        //                                           << weightTime_ << " in pathTimes.");
+        //     auto pt0 = pathTimes.find(observationTime_);
+        //     QL_REQUIRE(pt0 != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
+        //                                            << observationTime_ << " in pathTimes.");
+        //     // weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_]);
+        //     weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_] - *paths[std::distance(pathTimes.begin(), pt0)][weightProcessIndex_]);
+        //     std::cout << "weighted regression with time " << weightTime_ << "," << expectation(weights).at(0) << std::endl;
+        // }
+
         // compute the regression coefficients
 
-        regressionCoeffs_ =
-            regressionCoefficients(regressand, regressor, basisFns_, filter, {}, RandomVariableRegressionMethod::QR);
+        regressionCoeffs_ = regressionCoefficients(regressand, regressor, basisFns_, filter, weights,
+                                                   RandomVariableRegressionMethod::QR);
 
     } else {
 
