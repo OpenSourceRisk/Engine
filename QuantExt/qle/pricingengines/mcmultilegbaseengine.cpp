@@ -406,7 +406,9 @@ void McMultiLegBaseEngine::generatePathValues(const std::vector<Real>& simulatio
     TimeGrid timeGrid(times.begin(), times.end());
 
     QuantLib::ext::shared_ptr<StochasticProcess> process;
-    if (model_->dimension() == 1) {
+    if (model_->dimension() == 1 && model_->measure() == IrModel::Measure::LGM &&
+        !model_->hasNonZeroMarketPriceOfRisk()) {
+        // we use the lgm1f state process for performance reasons, if possible
         if (auto tmp = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->lgm(0)->stateProcess())) {
             tmp->resetCache(timeGrid.size() - 1);
             process = tmp;
