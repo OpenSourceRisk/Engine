@@ -78,6 +78,7 @@ protected:
 
 private:
     void initIndexName();
+    void buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory, const EngineBuilder& builder);
     string longShort_;
     string currency_;
     double strike_;
@@ -97,6 +98,7 @@ private:
     QuantLib::Calendar cal_;
 
     QuantLib::ext::shared_ptr<ore::data::Trade> delegatingBuilderTrade_;
+    QuantLib::ext::shared_ptr<VarSwap> decomposedSwap_, decomposedCapFloor_;
 
     /*! The index name. Not sure why the index was not just used in the trade XML.
         This is set to "FX-" + name for FX and left as name for the others for the moment.
