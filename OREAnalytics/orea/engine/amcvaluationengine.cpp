@@ -331,7 +331,10 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 
         const Time t = sgd->getGrid()->timeGrid()[k];
         const Date d = sgd->getGrid()->dates()[k - 1];
-        copyToRow(baseLgm.numeraireRatio(t, pathData.paths[k - 1][0], {}), (*numeraireRawData)[dateIndex]);
+        auto tmp = baseLgm.numeraireRatio(t, pathData.paths[k - 1][0], {});
+        if (model->hasNonZeroMarketPriceOfRisk())
+            tmp *= exp(-pathData.paths[k - 1][model->pIdxDqDp()]);
+        copyToRow(tmp, (*numeraireRawData)[dateIndex]);
 
         for (Size j = 0; j < asdCurrencyIndex.size(); ++j)
             (*fxSpotRawData[j])[dateIndex] = pathData.fxBuffer[asdCurrencyIndex[j] - 1][k];
