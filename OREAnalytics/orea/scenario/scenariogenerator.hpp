@@ -43,7 +43,7 @@ using std::vector;
 class ScenarioGenerator {
 public:
     //! Default destructor
-    virtual ~ScenarioGenerator() {}
+    virtual ~ScenarioGenerator() = default;
 
     //! Return the next scenario for the given date.
     virtual QuantLib::ext::shared_ptr<Scenario> next(const Date& d = Date()) = 0;

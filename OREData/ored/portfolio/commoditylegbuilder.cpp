@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ql/utilities/dataformatters.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
@@ -26,7 +27,9 @@
 #include <ored/portfolio/commoditylegbuilder.hpp>
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
@@ -844,7 +847,7 @@ Leg IntradayPowerFloatingLegBuilder::buildLeg(
     auto index = engineFactory->market()->intradayPowerIndex(indexName, configuration);
     auto curve = index->priceCurve();
 
-    auto legCurrency = parseCurrencyWithMinors(data.currency());
+    auto legCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     auto priceCurrency = curve->currency();
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex = nullptr;
     // if price currency differs from the leg currency we need an FxIndex

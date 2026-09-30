@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/marketcalibrationreport.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -473,7 +474,7 @@ void MarketCalibrationReport::addCommodityCurveImpl(
     const std::string& id, const std::string& label, const std::string& type) {
 
     addRowReport(type, id, "calendar", "", "", "", info->calendar);
-    addRowReport(type, id, "currenct", "", "", "", info->currency);
+    addRowReport(type, id, "currency", "", "", "", info->currency);
     addRowReport(type, id, "interpolationMethod", "", "", "", info->interpolationMethod);
 
     for (Size i = 0; i < info->pillarDates.size(); ++i) {
@@ -594,8 +595,8 @@ void MarketCalibrationReportBase::addCommVol(const QuantLib::Date& refdate,
 
 
 void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
-                                       QuantLib::ext::shared_ptr<ore::data::IrVolCalibrationInfo> info,
-                                       const std::string& id, const std::string& label, const std::string& type) {
+                                           QuantLib::ext::shared_ptr<ore::data::IrVolCalibrationInfo> info,
+                                           const std::string& id, const std::string& label, const std::string& type) {
     addRowReport(type, id, "dayCounter", "", "", "", info->dayCounter);
     addRowReport(type, id, "calendar", "", "", "", info->calendar);
     addRowReport(type, id, "isArbitrageFree", "", "", "", info->isArbitrageFree);
@@ -612,22 +613,25 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
         addRowReport(type, id, "tenor", std::to_string(i), "", "", ore::data::to_string(info->underlyingTenors.at(i)));
     }
 
-    for (Size i = 0; i < info->times.size(); ++i) {
-        std::string tStr = std::to_string(info->times.at(i));
-        for (Size u = 0; u < info->underlyingTenors.size(); ++u) {
-            std::string uStr = ore::data::to_string(info->underlyingTenors[u]);
-            for (Size j = 0; j < info->strikes.size(); ++j) {
-                std::string kStr = std::to_string(info->strikes.at(j));
-                addRowReport(type, id, "forward", tStr, kStr, uStr, info->forwards.at(i).at(u));
-                addRowReport(type, id, "strike", tStr, kStr, uStr, info->strikeGridStrikes.at(i).at(u).at(j));
-                addRowReport(type, id, "vol", tStr, kStr, uStr, info->strikeGridImpliedVolatility.at(i).at(u).at(j));
-                addRowReport(type, id, "prob", tStr, kStr, uStr, info->strikeGridProb.at(i).at(u).at(j));
-                addRowReport(type, id, "callSpreadArb", tStr, kStr, uStr,
-                             static_cast<bool>(info->strikeGridCallSpreadArbitrage.at(i).at(u).at(j)));
-                addRowReport(type, id, "butterflyArb", tStr, kStr, uStr,
-                             static_cast<bool>(info->strikeGridButterflyArbitrage.at(i).at(u).at(j)));
+    for (const auto& g : info->strikeGrids) {
+        for (Size i = 0; i < info->times.size(); ++i) {
+            std::string tStr = std::to_string(info->times.at(i));
+            for (Size u = 0; u < info->underlyingTenors.size(); ++u) {
+                std::string uStr = ore::data::to_string(info->underlyingTenors[u]);
+                    for (Size j = 0; j < g.strikes.size(); ++j) {
+                        std::string kStr = std::to_string(g.strikes.at(j));
+                        addRowReport(type, id, "forward", tStr, kStr, uStr, info->forwards.at(i).at(u));
+                        addRowReport(type, id, g.source + ".strike", tStr, kStr, uStr, g.gridStrikes.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".vol", tStr, kStr, uStr,
+                                     g.gridImpliedVolatility.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".prob", tStr, kStr, uStr, g.gridProb.at(i).at(u).at(j));
+                        addRowReport(type, id, g.source + ".callSpreadArb", tStr, kStr, uStr,
+                                     static_cast<bool>(g.gridCallSpreadArbitrage.at(i).at(u).at(j)));
+                        addRowReport(type, id, g.source + ".butterflyArb", tStr, kStr, uStr,
+                                     static_cast<bool>(g.gridButterflyArbitrage.at(i).at(u).at(j)));
+                    }
+                }
             }
-        }
     }
 
     for (Size i = 0; i < info->times.size(); ++i) {
@@ -648,7 +652,39 @@ void MarketCalibrationReport::addIrVolImpl(const QuantLib::Date& refdate,
             }
         }
     }
-}
+
+    if (info->parametricSmileInfo) {
+        const auto& p = info->parametricSmileInfo;
+        
+        //some parameters carry dummy rows for interpolation puposes, only the relevant grid points are reported
+        const int rows = p->underlyingLengths.empty() ? 1 : p->underlyingLengths.size();
+        const int cols = p->expiryTimes.size();
+
+        auto addMatrix = [&](const std::string& name, const QuantLib::Matrix & m) {
+            if (m.rows() < rows || m.columns() < cols) {
+                DLOG("Skipping parametric smile matrix " <<
+                     name << " for curve " << id << " as it has fewer rows or columns than the underlying grid");
+                return;
+            }
+
+            for (int i = 0; i < rows; ++i) {
+                for (int j = 0; j < cols; ++j) {
+                    addRowReport(type, id, "parametricSmile." + name, std::to_string(p->expiryTimes[j]),
+                                 p->underlyingLengths.empty() ? "" : std::to_string(p->underlyingLengths[i]), "", m[i][j]);
+                }
+            }
+        };
+
+        addMatrix("alpha", p->alpha);
+        addMatrix("beta", p->beta);
+        addMatrix("nu", p->nu);
+        addMatrix("rho", p->rho);
+        addMatrix("logNormalShift", p->logNormalShift);
+        addMatrix("calibrationError", p->calibrationError);
+        addMatrix("numberOfCalibrationAttempts", p->numberOfCalibrationAttempts);
+        addMatrix("isInterpolated", p->isInterpolated);
+    }
+}        
 
 // Add ir vol curve data to array
 void MarketCalibrationReportBase::addIrVol(const QuantLib::Date& refdate,
@@ -743,8 +779,8 @@ void MarketCalibrationReport::addDefaultCurve(const QuantLib::Date& refdate,
 
     for (Size i = 0; i < info->pillarDates.size(); ++i) {
         std::string tStr = to_string(info->pillarDates.at(i));
-        addRowReport(defaultStr, id, "defaultProbabilty", tStr, "", "", info->defaultProb.at(i));
-        addRowReport(defaultStr, id, "survivalProbabilty", tStr, "", "", info->survivalProb.at(i));
+        addRowReport(defaultStr, id, "defaultProbability", tStr, "", "", info->defaultProb.at(i));
+        addRowReport(defaultStr, id, "survivalProbability", tStr, "", "", info->survivalProb.at(i));
         addRowReport(defaultStr, id, "hazardRates", tStr, "", "", info->hazardRates.at(i));
         addRowReport(defaultStr, id, "defaultDensities", tStr, "", "", info->defaultDensities.at(i));
     }

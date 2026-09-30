@@ -25,7 +25,6 @@
 
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <unordered_map>
 
@@ -65,6 +64,14 @@ public:
 
 private:
     map<MarketObject, string> marketObjectIds_;
+};
+
+// To locate an element in the market, you need these three attributes.
+struct MarketObjectKey {
+    MarketObject marketObject;
+    std::string name;
+    std::string configuration;
+    auto operator<=>(const MarketObjectKey&) const = default;
 };
 
 //! Today's Market Parameters

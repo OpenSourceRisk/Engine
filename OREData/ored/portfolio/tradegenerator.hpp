@@ -25,7 +25,6 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
 #include <ored/portfolio/referencedata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/optional.hpp>
 #include <qle/cashflows/equitycouponpricer.hpp>
 #include <qle/cashflows/indexedcoupon.hpp>

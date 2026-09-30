@@ -111,6 +111,20 @@ bool FxQuoteBase::isValid() const {
 }
 
 void FxQuoteBase::update() {
+    // Do not recalculate the FX quote immediately. While running direct par sensitivities, the yield-curve 
+    // notification cascade is still in progress. A single market-data change can notify many RateHelpers on a 
+    // bootstrapped curve, and eagerly calculating here can therefore bootstrap the same curve repeatedly.
+    //
+    // Finalization preserves the existing behaviour of notifying our observers only when the effective FX quote has 
+    // actually changed, but performs the comparison once after the notification cascade has completed.
+    //
+    // Note: deriving FxQuoteBase from LazyObject was considered here. It would avoid bootstrapping the same curve 
+    //       repeatedly in the case above. However it was not suitable because it notifies observers even if the 
+    //       effective FX quote has not changed i.e. the logic in `finalizeNotification` below would be lost.
+    registerNotificationFinalizer();
+}
+
+void FxQuoteBase::finalizeNotification() {
     Real tmp = value_;
     try {
         calculate();

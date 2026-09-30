@@ -5,7 +5,7 @@
 #include <orea/simm/simmconcentrationcalibration.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ql/errors.hpp>
 
 using namespace QuantLib;

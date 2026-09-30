@@ -18,7 +18,9 @@
 
 #include <orea/app/zerosensitivityloader.hpp>
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ql/math/comparison.hpp>
+#include <ql/utilities/null.hpp>
 
 namespace ore {
 namespace analytics {

@@ -18,7 +18,7 @@
 
 #include <ored/portfolio/builders/cmsspread.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <qle/cashflows/lognormalcmsspreadpricer.hpp>
 #include <qle/termstructures/flatcorrelation.hpp>
 

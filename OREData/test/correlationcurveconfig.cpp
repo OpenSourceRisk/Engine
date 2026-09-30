@@ -18,7 +18,7 @@
 
 #include <boost/test/unit_test.hpp>
 #include <ored/configuration/correlationcurveconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 
 using namespace std;

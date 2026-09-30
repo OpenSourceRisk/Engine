@@ -5,7 +5,7 @@
 
 #include <orea/simm/simmconcentrationcalibration.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ql/math/matrix.hpp>
 
 #include <boost/algorithm/string/predicate.hpp>

@@ -25,6 +25,9 @@
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
 #include <ql/processes/blackscholesprocess.hpp>
 #include <ql/index.hpp>
 

@@ -28,7 +28,7 @@
 #include <ored/portfolio/counterpartymanager.hpp>
 #include <ored/portfolio/nettingsetmanager.hpp>
 #include <ored/report/inmemoryreport.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 using RFType = ore::analytics::RiskFactorKey::KeyType;
 

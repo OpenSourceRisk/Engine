@@ -911,7 +911,7 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-      <xs:element name="YieldCurves">
+      <xs:element name="YieldCurves" minOccurs="0">
         <xs:complexType>
           <xs:sequence>
             <xs:element name="Configuration" maxOccurs="unbounded" minOccurs="0">
@@ -1671,6 +1671,7 @@
                       <xs:all>
                         <xs:element type="xs:string" name="Expiries"/>
                         <xs:element type="xs:string" name="Moneyness" maxOccurs="1" minOccurs="0"/>
+                        <xs:element type="xs:boolean" name="AbsoluteMoneyness" maxOccurs="1" minOccurs="0"/>
                       </xs:all>
                       <xs:attribute name="id" type="xs:string" />
                     </xs:complexType>

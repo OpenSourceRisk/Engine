@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/legdata.hpp>
 

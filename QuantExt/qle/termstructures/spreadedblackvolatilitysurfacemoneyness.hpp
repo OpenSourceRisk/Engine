@@ -24,7 +24,7 @@
 #pragma once
 
 #include <qle/termstructures/dynamicstype.hpp>
-
+#include <qle/termstructures/pricetermstructure.hpp>
 #include <ql/math/interpolation.hpp>
 #include <ql/math/interpolations/interpolation2d.hpp>
 #include <ql/patterns/lazyobject.hpp>
@@ -51,6 +51,14 @@ public:
         bool stickyStrike, ReactionToTimeDecay decayMode = ReactionToTimeDecay::ForwardForwardVariance,
         YieldCurveRollDown yieldCurveRollDown = YieldCurveRollDown::ForwardForward);
 
+    SpreadedBlackVolatilitySurfaceMoneyness(const Handle<BlackVolTermStructure>& referenceVol,
+                                            const std::vector<Time>& times, const std::vector<Real>& moneyness,
+                                            const std::vector<std::vector<Handle<Quote>>>& volSpreads,
+                                            const Handle<PriceTermStructure>& stickyPriceTs,
+                                            const Handle<PriceTermStructure>& movingPriceTs, bool stickyStrike,
+                                            ReactionToTimeDecay decayMode = ReactionToTimeDecay::ForwardForwardVariance,
+                                            YieldCurveRollDown yieldCurveRollDown = YieldCurveRollDown::ForwardForward);
+
     Date maxDate() const override;
     Real minStrike() const override;
     Real maxStrike() const override;
@@ -59,11 +67,24 @@ public:
     const std::vector<QuantLib::Real>& moneyness() const;
 
 protected:
+    void init();
+
     virtual Real strikeFromMoneyness(Time t, Real moneyness, const bool stickyReference,
                                      const bool noRollDown = false) const = 0;
     virtual Real moneynessFromStrike(Time t, Real strike, const bool stickyReference) const = 0;
 
     Real getRollDownDiscount(const Handle<YieldTermStructure>& movingDividendTs, Time t, bool noRollDown = false) const;
+
+    //! Roll down forward read directly from a price term structure (analog of getRollDownDiscount)
+    Real getRollDownForward(const Handle<PriceTermStructure>& priceTs, Time t, bool noRollDown = false) const;
+
+    /*! Reference forward, built from spot and yield curves if a spot quote is available, otherwise read
+        directly from the price term structure. Spot and yield curves take precedence over the price curve. */
+    Real forwardFromReference(Time t, bool stickyReference, bool noRollDown = false) const;
+
+    /*! Reference spot, taken from the spot quote if available, otherwise from the price term structure.
+        The price term structure fallback is only permitted for normal vols. */
+    Real spotFromReference(bool stickyReference) const;
 
     Handle<BlackVolTermStructure> referenceVol_;
     Handle<Quote> movingSpot_;
@@ -75,9 +96,12 @@ protected:
     Handle<YieldTermStructure> stickyRiskFreeTs_;
     Handle<YieldTermStructure> movingDividendTs_;
     Handle<YieldTermStructure> movingRiskFreeTs_;
+    Handle<PriceTermStructure> stickyPriceTs_;
+    Handle<PriceTermStructure> movingPriceTs_;
     bool stickyStrike_;
     ReactionToTimeDecay decayMode_;
     YieldCurveRollDown yieldCurveRollDown_;
+    bool usePriceTermStructure_ = false;
 
     mutable Matrix data_;
     mutable Interpolation2D volSpreadSurface_;

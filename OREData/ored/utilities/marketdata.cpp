@@ -23,7 +23,9 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -33,6 +35,7 @@
 #include <qle/indexes/fxindex.hpp>
 #include <qle/termstructures/calendarspreadfuturepricetermstructure.hpp>
 
+#include <ql/indexes/iborindex.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/canada.hpp>
@@ -278,7 +281,7 @@ ext::shared_ptr<FXConvention> convertToFxConvention(const ext::shared_ptr<Commod
 }
 
 void addToRules(vector<FXConvention::SettlementRule>& rules, const string& ccy) {
-    if (isPseudoCurrency(ccy) || ccy == "USD") {
+    if (CurrencyParser::instance().isPseudoCurrency(ccy) || ccy == "USD") {
         // USD is the default calendar for pseudo currencies.
         rules.emplace_back(ccy, 2, "USD", false);
     } else {
@@ -334,7 +337,7 @@ ext::shared_ptr<FXConvention> getFxConvention(const string& indexOrPair) {
 
     // If either source or target is a pseudo currency, check for CommodityForwardConvention and return an 
     // FXConvention corresponding to the commodity forward convention details.
-    if (isPseudoCurrency(sourceCcy) || isPseudoCurrency(targetCcy)) {
+    if (CurrencyParser::instance().isPseudoCurrency(sourceCcy) || CurrencyParser::instance().isPseudoCurrency(targetCcy)) {
         // Check convention name
         if (auto res = conventions->get(convName, ConvType::CommodityForward); res.first) {
             auto commFwdConv = ext::dynamic_pointer_cast<CommodityForwardConvention>(res.second);
@@ -463,6 +466,22 @@ Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiry
     } else {
         QL_FAIL("getMmFutureExpiryDate: DateGenerationRule '" << rule << "' not supported for MM Futures");
     }
+}
+
+Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
+                         FutureConvention::DateGenerationRule rule, const QuantLib::Period& gapToNextFuture) {
+    Date nextDeliveryMonth = Date(1, expiryMonth, expiryYear) + gapToNextFuture;
+    return getMmFutureExpiryDate(nextDeliveryMonth.month(), nextDeliveryMonth.year(), rule);
+}
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index, const Date& startDate,
+                        Month expiryMonth, Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule) {
+    if (dateType == FutureConvention::MmFutureDate::IndexMaturity) {
+        QL_REQUIRE(index, "getMmFutureEndDate: null index");
+        return index->maturityDate(startDate);
+    }
+    return getMmFutureNextDate(expiryMonth, expiryYear, rule);
 }
 
 std::string fxIndexNameForDailyLowsOrHighs(const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool lows) {

@@ -30,7 +30,6 @@
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/portfolio.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <oret/util/datapaths.hpp>
 #include <ored/utilities/toplevelfixture.hpp>

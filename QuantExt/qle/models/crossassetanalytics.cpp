@@ -730,8 +730,8 @@ Real infy_com_covariance(const CrossAssetModel& x, const Size i, const Size j, c
         Real Hi_i = Hz(i_i).eval(x, t0 + dt);
         // H_{i}^{y}(t_0 + dt)
         Real Hi = Hy(i).eval(x, t0 + dt);
-        res += Hi_i*integral(x, P(rzc(i_i, i), az(i_i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
-        res -= integral(x, P(rzc(i_i, i), Hz(i_i), az(i_i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
+        res += Hi_i*integral(x, P(rzc(i_i, j), az(i_i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
+        res -= integral(x, P(rzc(i_i, j), Hz(i_i), az(i_i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
         res -= Hi*integral(x, P(ryc(i, j, 0), ay(i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
         res += integral(x, P(ryc(i, j, 0), Hy(i), ay(i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);
         res += integral(x, P(ryc(i, j, 1), sy(i), comDiffusionIntegrand(t0 + dt,j)), t0, t0 + dt);

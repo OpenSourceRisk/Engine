@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
@@ -24,7 +25,7 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/strike.hpp>
 
 #include <qle/models/irmodel.hpp>
@@ -64,7 +65,8 @@ createSwaptionHelper(const E& expiry, const T& term, const Handle<SwaptionVolati
                      const Handle<Quote>& vol, const QuantLib::ext::shared_ptr<IborIndex>& iborIndex,
                      const Period& fixedLegTenor, const DayCounter& fixedDayCounter, const DayCounter& floatDayCounter,
                      const Handle<YieldTermStructure>& yts, BlackCalibrationHelper::CalibrationErrorType errorType,
-                     Real strike, Real shift, const Size settlementDays, const RateAveraging::Type averagingMethod) {
+                     Real strike, Real shift, const Size settlementDays, const RateAveraging::Type averagingMethod,
+                     const Real& maxAtmStdDev) {
 
     DLOG("IrModelBuilder::createSwaptionHelper(" << expiry << ", " << term << ")");
 
@@ -82,16 +84,17 @@ createSwaptionHelper(const E& expiry, const T& term, const Handle<SwaptionVolati
     if (vt == ShiftedLognormal) {
         atmStdDev *= sd.atmForward + shift;
     }
+
     if (strike != Null<Real>() &&
-        std::abs(strike - sd.atmForward) > ore::data::IrModelBuilder::maxAtmStdDev * atmStdDev) {
+        std::abs(strike - sd.atmForward) > maxAtmStdDev * atmStdDev) {
         DLOG("Helper with expiry " << expiry << " and term " << term << " has a strike (" << strike
                                    << ") that is too far out of the money (atm = " << sd.atmForward
                                    << ", atmStdDev = " << atmStdDev << "). Adjusting the strike using maxAtmStdDev "
-                                   << ore::data::IrModelBuilder::maxAtmStdDev);
+                                   << maxAtmStdDev);
         if (strike > sd.atmForward)
-            strike = sd.atmForward + ore::data::IrModelBuilder::maxAtmStdDev * atmStdDev;
+            strike = sd.atmForward + maxAtmStdDev * atmStdDev;
         else
-            strike = sd.atmForward - ore::data::IrModelBuilder::maxAtmStdDev * atmStdDev;
+            strike = sd.atmForward - maxAtmStdDev * atmStdDev;
         helper = QuantLib::ext::make_shared<SwaptionHelper>(expiry, term, vol, iborIndex, fixedLegTenor,
                                                             fixedDayCounter, floatDayCounter, yts, errorType, strike,
                                                             1.0, vt, shift, settlementDays, averagingMethod);
@@ -117,7 +120,7 @@ IrModelBuilder::IrModelBuilder(
     const bool continueOnError, const std::string& referenceCalibrationGrid,
     BlackCalibrationHelper::CalibrationErrorType calibrationErrorType, const bool allowChangingFallbacksUnderScenarios,
     const bool allowModelFallbacks, const bool requiresCalibration, const bool dontCalibrate,
-    const std::string& modelLabel, const std::string& id)
+    const std::string& modelLabel, const std::string& id, const Real& maxAtmStdDev)
     : market_(market), configuration_(configuration), data_(data), optionExpiries_(optionExpiries),
       optionTerms_(optionTerms), optionStrikes_(optionStrikes), bootstrapTolerance_(bootstrapTolerance),
       continueOnError_(continueOnError), referenceCalibrationGrid_(referenceCalibrationGrid),
@@ -126,7 +129,7 @@ IrModelBuilder::IrModelBuilder(
       allowModelFallbacks_(allowModelFallbacks), requiresCalibration_(requiresCalibration),
       dontCalibrate_(dontCalibrate), modelLabel_(modelLabel), id_(id),
       optimizationMethod_(QuantLib::ext::shared_ptr<OptimizationMethod>(new LevenbergMarquardt(1E-8, 1E-8, 1E-8))),
-      endCriteria_(EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8)) {
+      endCriteria_(EndCriteria(1000, 500, 1E-8, 1E-8, 1E-8)), maxAtmStdDev_(maxAtmStdDev) {
 
     LOG("IrModelBuilder called.");
 
@@ -446,7 +449,8 @@ void IrModelBuilder::buildSwaptionBasket(const bool enforceFullRebuild) const {
             Real shift = svts_->volatilityType() == ShiftedLognormal ? svts_->shift(expiryDb, termT) : 0.0;
             std::tie(helper, updatedStrike, fallbackType) = createSwaptionHelper(
                 expiryDb, termDb, svts_, vol, iborIndex, fixedLegTenor, fixedDayCounter, floatDayCounter,
-                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod);
+                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod,
+                maxAtmStdDev_);
         }
         if (expiryDateBased && !termDateBased) {
             double v = svts_->volatility(expiryDb, termPb, strikeValue);
@@ -454,7 +458,8 @@ void IrModelBuilder::buildSwaptionBasket(const bool enforceFullRebuild) const {
             Real shift = svts_->volatilityType() == ShiftedLognormal ? svts_->shift(expiryDb, termPb) : 0.0;
             std::tie(helper, updatedStrike, fallbackType) = createSwaptionHelper(
                 expiryDb, termPb, svts_, vol, iborIndex, fixedLegTenor, fixedDayCounter, floatDayCounter,
-                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod);
+                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod,
+                maxAtmStdDev_);
         }
         if (!expiryDateBased && termDateBased) {
             double v = svts_->volatility(expiryPb, termT, strikeValue);
@@ -463,7 +468,8 @@ void IrModelBuilder::buildSwaptionBasket(const bool enforceFullRebuild) const {
             Real shift = svts_->volatilityType() == ShiftedLognormal ? svts_->shift(expiryPb, termT) : 0.0;
             std::tie(helper, updatedStrike, fallbackType) = createSwaptionHelper(
                 expiry, termDb, svts_, vol, iborIndex, fixedLegTenor, fixedDayCounter, floatDayCounter,
-                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod);
+                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod,
+                maxAtmStdDev_);
         }
         if (!expiryDateBased && !termDateBased) {
             double v = svts_->volatility(expiryPb, termPb, strikeValue);
@@ -471,7 +477,8 @@ void IrModelBuilder::buildSwaptionBasket(const bool enforceFullRebuild) const {
             Real shift = svts_->volatilityType() == ShiftedLognormal ? svts_->shift(expiryPb, termPb) : 0.0;
             std::tie(helper, updatedStrike, fallbackType) = createSwaptionHelper(
                 expiryPb, termPb, svts_, vol, iborIndex, fixedLegTenor, fixedDayCounter, floatDayCounter,
-                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod);
+                calibrationDiscountCurve_, calibrationErrorType_, strikeValue, shift, settlementDays, averagingMethod,
+                maxAtmStdDev_);
         }
 
         if (!fullRebuild && allowChangingFallbacksUnderScenarios_) {

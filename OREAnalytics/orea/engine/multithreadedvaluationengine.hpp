@@ -87,7 +87,11 @@ public:
               const ValuationEngine::ErrorPolicy errorPolicy = ValuationEngine::ErrorPolicy::RemoveAll,
               const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
                   cptyCalculators = {},
-              bool mporStickyDate = true, bool dryRun = false);
+              bool mporStickyDate = true,
+              bool dryRun = false,
+              // Needed only if running sensitivity analysis with direct par data.
+              QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData = nullptr,
+              QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs = nullptr);
 
     // result output cubes (mini-cubes, one per thread)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCubes() const { return miniCubes_; }

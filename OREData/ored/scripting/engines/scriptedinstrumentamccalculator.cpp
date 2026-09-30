@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
 #include <ored/scripting/scriptengine.hpp>
 #include <ored/scripting/utilities.hpp>
@@ -23,7 +24,6 @@
 #include <qle/math/randomvariable.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {

@@ -37,7 +37,9 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 
@@ -596,7 +598,8 @@ ScenarioSimMarket::ScenarioSimMarket(const ext::shared_ptr<Market>& initMarket,
     const CurveConfigurations& curveConfigs, const TodaysMarketParameters& todaysMarketParams,
     const bool continueOnError, const bool useSpreadedTermStructures, const bool cacheSimData,
     const bool allowPartialScenarios, const ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
-    const bool handlePseudoCurrencies, const ext::shared_ptr<Scenario>& offSetScenario)
+    const bool handlePseudoCurrencies, const ext::shared_ptr<Scenario>& offSetScenario,
+    const ext::shared_ptr<const ParMarket>& parMarket)
     : SimMarket(handlePseudoCurrencies), parameters_(parameters), filter_(ext::make_shared<ScenarioFilter>()),
       useSpreadedTermStructures_(useSpreadedTermStructures), cacheSimData_(cacheSimData),
       allowPartialScenarios_(allowPartialScenarios), iborFallbackConfig_(iborFallbackConfig),
@@ -609,7 +612,7 @@ ScenarioSimMarket::ScenarioSimMarket(const ext::shared_ptr<Market>& initMarket,
     validateParameters();
 
     // Create all of the market structures and populate the SSM quote containers.
-    BuildContext bc{ initMarket, configuration, curveConfigs, todaysMarketParams, continueOnError };
+    BuildContext bc{ initMarket, configuration, curveConfigs, todaysMarketParams, parMarket, continueOnError };
     createMarketStructures(bc);
 
     // If specified, modify curves following the curve algebra specs.
@@ -1496,11 +1499,26 @@ void ScenarioSimMarket::createYieldCurve(RiskFactorKey::KeyType rfKeyType, const
     DLOG("ScenarioSimMarket: start adding yield curve for " << name);
 
     auto yct = riskFactorYieldCurve(rfKeyType);
-    Handle<YieldTermStructure> initYts = yct == YieldCurveType::Discount ?
-        bc.initMarket->discountCurve(name, bc.configuration) : bc.initMarket->yieldCurve(yct, name, bc.configuration);
-    const vector<Period>& tenors = yct == YieldCurveType::EquityDividend ?
-        parameters_->equityDividendTenors(name) : parameters_->yieldCurveTenors(name);
-    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initYts, TARGET(), tenors);
+    Handle<YieldTermStructure> ych;
+
+    // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
+    if (bc.parMarket) {
+        if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
+            ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
+        }
+    }
+
+    // If we didn't have a par curve, ych will still be empty so we use the usual approach to populate it.
+    if (ych.empty()) {
+        Handle<YieldTermStructure> initYts = yct == YieldCurveType::Discount ?
+            bc.initMarket->discountCurve(name, bc.configuration) :
+            bc.initMarket->yieldCurve(yct, name, bc.configuration);
+        const vector<Period>& tenors = yct == YieldCurveType::EquityDividend ?
+            parameters_->equityDividendTenors(name) : parameters_->yieldCurveTenors(name);
+        ych = createYts(name, rfKeyType, simulate, simDataWritten, initYts, TARGET(), tenors);
+    }
+
+    // Add the SSM yield curve handle to the market container.
     yieldCurves_.try_emplace(std::tuple{ Market::defaultConfiguration, yct, name }, ych);
 
     DLOG("ScenarioSimMarket: finished adding yield curve for " << name);
@@ -1524,10 +1542,41 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
     QL_REQUIRE(!index.empty(), "ScenarioSimMarket: Ibor index handle for " << name << " is empty");
 
     // Create the new SSM yield term structure handle.
-    Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
-    const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
-    Handle<YieldTermStructure> ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts,
-        index->fixingCalendar(), tenors);
+    Handle<YieldTermStructure> ych;
+
+    // A special case below is where:
+    // - the index is an active Ibor fallback index with respect to the as of date
+    // - we have a non-null ParMarket
+    // - we have direct par data for the underlying RFR index in the ParMarket
+    // - the Ibor fallback index is marked as "linked" in the ParMarket to the RFR index
+    // In this case, the Ibor fallback index does not have its own yield curve in SSM. It is simply linked to the 
+    // underlying RFR index. We use the flag `linkedToRfr` to denote this case below.
+    //
+    // Note: the only way the ParMarket can have a yield curve data result for an active Ibor fallback index is via it 
+    //       being linked to an RFR index. So, we check this below also.
+    bool linkedToRfr = false;
+    bool iborFallbackActive = iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_);
+
+    // If we have a par market and if it provides yield curve data for this rfKeyType and name, use it.
+    if (bc.parMarket) {
+        if (auto data = bc.parMarket->yieldCurveData(rfKeyType, name)) {
+            if (iborFallbackActive) {
+                QL_REQUIRE(data->linked, "ScenarioSimMarket: we have a ParMarket providing yield curve data for an "
+                    "Ibor fallback index " << name << ", active as of " << io::iso_date(asof_)
+                    << ", but the yield curve data is not linked to an RFR.");
+                linkedToRfr = true;
+            } else {
+                ych = createParYts(name, rfKeyType, simulate, simDataWritten, *data);
+            }
+        }
+    }
+
+    // If we didn't have a par curve, ych will still be empty so we use the usual approach to populate it.
+    if (ych.empty() && !linkedToRfr) {
+        Handle<YieldTermStructure> initIndexYts = index->forwardingTermStructure();
+        const vector<Period>& tenors = parameters_->yieldCurveTenors(name);
+        ych = createYts(name, rfKeyType, simulate, simDataWritten, initIndexYts, index->fixingCalendar(), tenors);
+    }
 
     // Get the original index if `index` is a fallback index.
     if (auto fallbackIndex = ext::dynamic_pointer_cast<FallbackOvernightIndex>(*index))
@@ -1536,10 +1585,14 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         index = Handle<IborIndex>(fallbackIndex->originalIndex());
 
     // Clone the index linked to the new SSM yield term structure handle as forwarding term structure.
-    ext::shared_ptr<IborIndex> ssmIndex = index->clone(ych);
+    // Note: if `linkedToRfr` is true, ych is still empty and the creation of the fallback index in the if branch below 
+    //       fails due to calls like `originalIndex->forwardingTermStructure()->dayCounter()` in 
+    //       `SpreadedIndexYieldCurve`. So set `ssmIndex` to `index` in this case. It then gets replaced in the if 
+    //        branch below in any case.
+    ext::shared_ptr<IborIndex> ssmIndex = linkedToRfr ? *index : index->clone(ych);
 
     // Handle Ibor fallback indices.
-    if (iborFallbackConfig_ && iborFallbackConfig_->isIndexReplaced(name, asof_)) {
+    if (iborFallbackActive) {
 
         const auto& fallbackData = iborFallbackConfig_->fallbackData(name);
         auto ssmRfrIndexIt = iborIndices_.find(std::pair{Market::defaultConfiguration, fallbackData.rfrIndex});
@@ -1551,7 +1604,7 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         QL_REQUIRE(ssmRfrIndex, "Could not cast '" << fallbackData.rfrIndex << "' to overnight index when "
             "building the ibor fallback index '" << name << "'");
 
-        bool useRfr = iborFallbackConfig_->useRfrCurveInSimulationMarket();
+        bool useRfr = linkedToRfr || iborFallbackConfig_->useRfrCurveInSimulationMarket();
         if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(ssmIndex))
             ssmIndex = ext::make_shared<QuantExt::FallbackOvernightIndex>(onIndex, ssmRfrIndex, fallbackData.spread,
                 fallbackData.switchDate, useRfr);
@@ -3561,6 +3614,59 @@ Handle<YieldTermStructure> ScenarioSimMarket::createYts(const string& name, Risk
     return ych;
 }
 
+Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, RiskFactorKey::KeyType rfKeyType,
+    bool simulate, bool& simDataWritten, const ParMarket::YieldCurveDataResult& ycdResult) {
+
+    const auto& ycd = ycdResult.data.get();
+
+    // If this is a linked yield curve, we don't write any quotes for it. The quotes that will be bumped will be 
+    // written for the top-level parent curve from ParMarket. We return the yield curve handle and it will be added to
+    // the yieldCurves_ container or linked to an IR index and added to iborIndices_ at the call site so that SSM can 
+    // still be queried for the yield curve or index.
+    //
+    // As a concrete example. The parent curve could DiscountCurve, USD and the linked curve could be 
+    // IndexCurve, USD-SOFR. The yield curve handles for both have a handle to the same USD-SOFR yield term structure.
+    // A handle will be added to `yieldCurves_` for YieldCurveType=Discount, Key=USD. An Ibor index will be linked to 
+    // the handle and added to `iborIndices_` with name USD-SOFR. Quotes will only be added in SSM under 
+    // RiskFactorKey's { DiscountCurve, USD, <RiskFactorIndex> }. Bumping these quotes will impact both the USD 
+    // discount curve and the USD-SOFR forwarding term structure.
+    if (ycdResult.linked)
+        return ycd.ytsh;
+
+    // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
+    map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
+    map<RiskFactorKey, Real> absoluteSimDataTmp;
+
+    // Populate pillar times and par quotes.
+    vector<Time> ycSsmTimes;
+    ycSsmTimes.reserve(ycd.nodeInfo.size());
+    for (Size i = 0; i < ycd.nodeInfo.size(); ++i) {
+
+        const auto& nodeInfo = ycd.nodeInfo[i];
+
+        // Add the pillar time.
+        ycSsmTimes.push_back(nodeInfo.mainPillarTime);
+
+        // We know that a MarketDatum stores a SimpleQuote but we use dynamic pointer cast and check in case.
+        const Handle<Quote>& qh = nodeInfo.marketDatum->quote();
+        auto q = dynamic_pointer_cast<SimpleQuote>(*qh);
+        QL_REQUIRE(q, "ScenarioSimMarket: could not generate simple quote while adding par yield curve quote "
+            << nodeInfo.marketDatum->name() << " for (" << rfKeyType << ", " << name << ").");
+
+        RiskFactorKey riskFactorKey(rfKeyType, name, i);
+        simDataTmp.try_emplace(riskFactorKey, q);
+        // Store the absolute value for now to "maintain symmetry" but we will need to shift the par quote.
+        if (useSpreadedTermStructures_)
+            absoluteSimDataTmp.try_emplace(riskFactorKey, q->value());
+    }
+
+    // Write the simulation data for the yield curve to the global containers.
+    writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { ycSsmTimes });
+    simDataWritten = true;
+
+    return ycd.ytsh;
+}
+
 ext::shared_ptr<SwaptionVolatilityStructure> ScenarioSimMarket::createNonSimYieldSwaptionVol(const string& name,
     const Handle<SwaptionVolatilityStructure>& initSvsh, const string& decayMode, bool cubeConfigured,
     bool initIsAtmOrConstant) {
@@ -4864,8 +4970,16 @@ ext::shared_ptr<BlackVolTermStructure> ScenarioSimMarket::createCommodityVolMone
         initPriceYtsh->enableExtrapolation();
         // A new spot quote i.e. does not update as SSM's spot quote updates.
         Handle<Quote> newSpot(ext::make_shared<SimpleQuote>(spot->value()));
-        return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(ctx.initCommVolh, spot, ctx.expiryTimes,
-            ctx.moneynessLevels, quotes, newSpot, initPriceYtsh, initYts, ssmPriceYtsh, ssmDiscCopyh, stickyStrike);
+        if (parameters_->commodityVolUseAbsoluteMoneyness(name) &&
+            ctx.initCommVolh->volType() == VolatilityType::Normal) {
+            // Absolute moneyness surface driven directly by the price curves, bypassing the price term structure adapter.
+            return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForwardAbsolute>(
+                ctx.initCommVolh, ctx.expiryTimes, ctx.moneynessLevels, quotes,
+                Handle<PriceTermStructure>(ctx.initPts), Handle<PriceTermStructure>(ctx.ssmPts), stickyStrike);
+        }
+        return ext::make_shared<SpreadedBlackVolatilitySurfaceMoneynessForward>(
+            ctx.initCommVolh, spot, ctx.expiryTimes, ctx.moneynessLevels, quotes, newSpot, initPriceYtsh, initYts,
+            ssmPriceYtsh, ssmDiscCopyh, stickyStrike);
     } else {
         return ext::make_shared<BlackVarianceSurfaceMoneynessForward>(ctx.initCommVolh->calendar(), spot,
             ctx.expiryTimes, ctx.moneynessLevels, quotes, ctx.dc, ssmPriceYtsh, ssmDiscCopyh, stickyStrike,

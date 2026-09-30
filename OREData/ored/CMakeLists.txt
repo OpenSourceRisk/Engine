@@ -401,9 +401,11 @@ scripting/scriptparser.cpp
 scripting/staticanalyser.cpp
 scripting/utilities.cpp
 scripting/value.cpp
+utilities/basicparsers.cpp
 utilities/bondindexbuilder.cpp
 utilities/calendaradjustmentconfig.cpp
 utilities/calendarparser.cpp
+utilities/conventionparsers.cpp
 utilities/conventionsbasedfutureexpiry.cpp
 utilities/correlationmatrix.cpp
 utilities/csvfilereader.cpp
@@ -412,6 +414,7 @@ utilities/currencyhedgedequityindexdecomposition.cpp
 utilities/currencyparser.cpp
 utilities/databuilders.cpp
 utilities/dategrid.cpp
+utilities/dateparsers.cpp
 utilities/dependencies.cpp
 utilities/fileio.cpp
 utilities/flowanalysis.cpp
@@ -419,10 +422,11 @@ utilities/formulaparser.cpp
 utilities/indexnametranslator.cpp
 utilities/indexparser.cpp
 utilities/inflationstartdate.cpp
+utilities/instrumentparsers.cpp
 utilities/log.cpp
 utilities/marketdata.cpp
+utilities/modelparsers.cpp
 utilities/osutils.cpp
-utilities/parsers.cpp
 utilities/progressbar.cpp
 utilities/simmcurrencies.cpp
 utilities/strike.cpp
@@ -866,8 +870,10 @@ scripting/staticanalyser.hpp
 scripting/utilities.hpp
 scripting/value.hpp
 utilities/bondindexbuilder.hpp
+utilities/basicparsers.hpp
 utilities/calendaradjustmentconfig.hpp
 utilities/calendarparser.hpp
+utilities/conventionparsers.hpp
 utilities/conventionsbasedfutureexpiry.hpp
 utilities/correlationmatrix.hpp
 utilities/credit.hpp
@@ -876,6 +882,7 @@ utilities/csvutils.hpp
 utilities/currencyhedgedequityindexdecomposition.hpp
 utilities/currencyparser.hpp
 utilities/databuilders.hpp
+utilities/dateparsers.hpp
 utilities/dategrid.hpp
 utilities/dependencies.hpp
 utilities/fileio.hpp
@@ -884,10 +891,11 @@ utilities/formulaparser.hpp
 utilities/indexnametranslator.hpp
 utilities/indexparser.hpp
 utilities/inflationstartdate.hpp
+utilities/instrumentparsers.hpp
 utilities/log.hpp
 utilities/marketdata.hpp
+utilities/modelparsers.hpp
 utilities/osutils.hpp
-utilities/parsers.hpp
 utilities/progressbar.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
@@ -928,7 +936,7 @@ if (QL_USE_PCH)
     set(ORED_PCH_HEADERS
         $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
         $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-        $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/currencyparser.hpp$<ANGLE-R>>
     )
 
     # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 

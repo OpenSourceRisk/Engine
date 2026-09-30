@@ -364,7 +364,6 @@ pricingengines/ratedigitalcallspreadengine.cpp
 pricingengines/varianceswapbaseengine.cpp
 pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
-pricingengines/volatilityfromvarianceswapengine.cpp
 processes/commodityschwartzstateprocess.cpp
 processes/crcirppstateprocess.cpp
 processes/crossassetstateprocess.cpp
@@ -994,7 +993,6 @@ pricingengines/tflattice.hpp
 pricingengines/varianceswapbaseengine.hpp
 pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
-pricingengines/volatilityfromvarianceswapengine.hpp
 processes/commodityschwartzstateprocess.hpp
 processes/crcirppstateprocess.hpp
 processes/crossassetstateprocess.hpp

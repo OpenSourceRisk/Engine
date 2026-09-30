@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/dependencymarket.hpp>
 #include <qle/termstructures/creditvolcurve.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>
@@ -33,7 +34,9 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
@@ -562,7 +565,7 @@ Handle<EquityIndex2> DependencyMarket::equityCurve(const string& name, const str
         auto ccyStr = curveConfigs_->equityCurveConfig(name)->currency();
         auto calStr = curveConfigs_->equityCurveConfig(name)->calendar();
         equityCal = parseCalendar(calStr.empty() ? ccyStr : calStr);
-        equityCcy = parseCurrencyWithMinors(ccyStr);
+        equityCcy = CurrencyParser::instance().parseCurrencyWithMinors(ccyStr);
     } else {
         equityCal = WeekendsOnly();
         equityCcy = Currency();

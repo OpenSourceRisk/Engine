@@ -18,7 +18,8 @@
 #include <ored/portfolio/builders/equitybarrieroption.hpp>
 #include <ored/portfolio/genericbarrieroption.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 namespace ore {
 namespace data {

@@ -30,6 +30,10 @@
 
 #include <string>
 
+namespace QuantLib {
+class IborIndex;
+}
+
 namespace ore {
 namespace data {
 
@@ -124,6 +128,15 @@ std::pair<Date, Date> getOiFutureStartEndDate(QuantLib::Month contractMonth, Qua
 
 Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
                            FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM);
+
+Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
+                         FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM,
+                         const QuantLib::Period& gapToNextFuture = 3 * QuantLib::Months);
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
+                        const QuantLib::Date& startDate, QuantLib::Month expiryMonth,
+                        QuantLib::Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule);
 
 /*! convert the creditCurveId into the internal name for the index tranche credit curve*/
 std::string indexTrancheSpecificCreditCurveName(const std::string& creditCurveId, const double assumedRecoveryRate);

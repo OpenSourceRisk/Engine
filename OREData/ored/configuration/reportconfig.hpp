@@ -37,6 +37,7 @@ public:
     ReportConfig() {}
     ReportConfig(const QuantLib::ext::optional<bool>& reportOnDeltaGrid, const QuantLib::ext::optional<bool>& reportOnMoneynessGrid,
                  const QuantLib::ext::optional<bool>& reportOnStrikeGrid, const QuantLib::ext::optional<bool>& reportOnStrikeSpreadGrid,
+                 const QuantLib::ext::optional<bool>& reportOnMarketStrikeGrid,
                  const QuantLib::ext::optional<std::vector<std::string>>& deltas,
                  const QuantLib::ext::optional<std::vector<Real>>& moneyness, const QuantLib::ext::optional<std::vector<Real>>& strikes,
                  const QuantLib::ext::optional<std::vector<Real>>& strikeSpreads,
@@ -45,7 +46,8 @@ public:
                  const QuantLib::ext::optional<std::vector<Period>>& underlyingTenors,
                  const QuantLib::ext::optional<std::vector<QuantLib::ext::shared_ptr<Expiry>>>& continuationExpiries)
         : reportOnDeltaGrid_(reportOnDeltaGrid), reportOnMoneynessGrid_(reportOnMoneynessGrid),
-          reportOnStrikeGrid_(reportOnStrikeGrid), reportOnStrikeSpreadGrid_(reportOnStrikeSpreadGrid), deltas_(deltas),
+          reportOnStrikeGrid_(reportOnStrikeGrid), reportOnStrikeSpreadGrid_(reportOnStrikeSpreadGrid),
+          reportOnMarketStrikeGrid_(reportOnMarketStrikeGrid), deltas_(deltas),
           moneyness_(moneyness), strikes_(strikes), strikeSpreads_(strikeSpreads), expiries_(expiries),
           pillarDates_(pillarDates), underlyingTenors_(underlyingTenors), continuationExpiries_(continuationExpiries) {}
 
@@ -53,6 +55,7 @@ public:
     const QuantLib::ext::optional<bool> reportOnMoneynessGrid() const { return reportOnMoneynessGrid_; }
     const QuantLib::ext::optional<bool> reportOnStrikeGrid() const { return reportOnStrikeGrid_; }
     const QuantLib::ext::optional<bool> reportOnStrikeSpreadGrid() const { return reportOnStrikeSpreadGrid_; }
+    const QuantLib::ext::optional<bool> reportOnMarketStrikeGrid() const { return reportOnMarketStrikeGrid_; }
     const QuantLib::ext::optional<std::vector<std::string>>& deltas() const { return deltas_; }
     const QuantLib::ext::optional<std::vector<Real>>& moneyness() const { return moneyness_; }
     const QuantLib::ext::optional<std::vector<Real>>& strikes() const { return strikes_; }
@@ -69,6 +72,7 @@ private:
     QuantLib::ext::optional<bool> reportOnMoneynessGrid_;
     QuantLib::ext::optional<bool> reportOnStrikeGrid_;
     QuantLib::ext::optional<bool> reportOnStrikeSpreadGrid_;
+    QuantLib::ext::optional<bool> reportOnMarketStrikeGrid_;
 
     QuantLib::ext::optional<std::vector<std::string>> deltas_;
     QuantLib::ext::optional<std::vector<Real>> moneyness_;

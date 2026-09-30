@@ -26,6 +26,8 @@
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 
+#include <ql/instruments/swaption.hpp>
+
 namespace QuantExt {
 class RiskParticipationAgreement;
 }

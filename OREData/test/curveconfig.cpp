@@ -36,7 +36,7 @@
 #include <ored/configuration/swaptionvolcurveconfig.hpp>
 #include <ored/configuration/yieldcurveconfig.hpp>
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <oret/util/datapaths.hpp>
 #include <oret/util/fileutilities.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
