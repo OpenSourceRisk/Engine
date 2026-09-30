@@ -589,7 +589,7 @@ void ParMarket::populateYieldCurveData(const ext::shared_ptr<YieldCurve>& yieldC
         nodeInfo.emplace_back(ycNodeInfo.mainPillarTime, ycNodeInfo.marketDatum);
 
     // Add it to yieldCurveData_, for the given curve key.
-    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo) };
+    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo), yieldCurve->fxSpotInfo(ycSpecName) };
     yieldCurveData_.try_emplace(curveKey, std::move(ycd));
 }
 
@@ -1455,21 +1455,31 @@ void ParMarket::processCrossCcyFixFloatSwaps(const ext::shared_ptr<ore::data::Yi
 
     // Create the FX spot quote for the helper. The quote needs to be number of units of fixed leg currency for 1 unit 
     // of float leg currency. We convert the market quote here if needed.
-    auto fxSpotDetails = getFxSpotForFixFloat(curveCcy, floatCcy, curveId, ccffsSegment->spotRateID(),
-        baseMarket_->asofDate(), *baseMarket_->loader(), *baseMarket_->fxTriangulation());
+    auto fxSpotMd = getFxSpotQuote(ccffsSegment->spotRateID(), baseMarket_->asofDate(),
+        *baseMarket_->loader(), *baseMarket_->fxTriangulation());
+
+    bool floatIsFor = fxSpotMd->unitCcy() == floatCcy && fxSpotMd->ccy() == curveCcy;
+    QL_REQUIRE(floatIsFor || (fxSpotMd->unitCcy() == curveCcy && fxSpotMd->ccy() == floatCcy),
+        "The FX spot market quote " << fxSpotMd->unitCcy() << "/" << fxSpotMd->ccy() << " cannot be used in the "
+        "building of the curve " << curveId << ".");
+
+    Handle<Quote> fxSpotQuote = fxSpotMd->quote();
+    if (!floatIsFor)
+        fxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(fxSpotMd->quote(), [](Real x) { return 1.0 / x; }));
 
     // Get FX convention.
-    auto fxConvention = getFxConvention(fxSpotDetails.forCcy + fxSpotDetails.domCcy);
+    string ccyPair = floatIsFor ? floatCcy + curveCcy : curveCcy + floatCcy;
+    auto fxConvention = getFxConvention(ccyPair);
 
     // Fixed leg currency is this curve's currency.
     Currency fixedCcy = parseCurrency(curveCcy);
 
     if (ccffsConvention->isResettable()) {
         processCrossCcyResettingFixFloatSwaps(ccffsSegment, ccffsConvention, ytsh, curveId, fixedCcy,
-            fxSpotDetails.quote, fxConvention, floatDisc, floatIndex);
+            fxSpotQuote, fxConvention, floatDisc, floatIndex);
     } else {
         processCrossCcyNonResettingFixFloatSwaps(ccffsSegment, ccffsConvention, ytsh, curveId, fixedCcy,
-            fxSpotDetails.quote, fxConvention, floatDisc, floatIndex);
+            fxSpotQuote, fxConvention, floatDisc, floatIndex);
     }
 }
 

@@ -83,7 +83,6 @@
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/utilities/null_deleter.hpp>
-#include <set>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -136,38 +135,6 @@ YieldTermStructure::Extrapolation getExtrapolation(YieldCurve::ExtrapolationMeth
     else {
         QL_FAIL("getExtrapolation(): extrapolation (" << static_cast<int>(extrapolationMethod) << ") not handled.");
     }
-}
-
-} // namespace
-
-Date YieldCurve::RateHelperData::minPillarDate() const {
-    Date result = Date::maxDate();
-    if (mainPillarDate != Date())
-        result = std::min(result, mainPillarDate);
-    std::for_each(addPillarDates.begin(), addPillarDates.end(),
-                  [&result](const Date& d) { result = std::min(result, d); });
-    return result;
-}
-
-Date YieldCurve::RateHelperData::maxPillarDate() const {
-    Date result = Date::minDate();
-    if (mainPillarDate != Date())
-        result = std::max(result, mainPillarDate);
-    std::for_each(addPillarDates.begin(), addPillarDates.end(),
-                  [&result](const Date& d) { result = std::max(result, d); });
-    return result;
-}
-
-std::ostream& operator<<(std::ostream& os, YieldCurve::InterpolationVariable v) {
-    switch (v) {
-    case YieldCurve::InterpolationVariable::Zero:
-        return os << "Zero";
-    case YieldCurve::InterpolationVariable::Discount:
-        return os << "Discount";
-    case YieldCurve::InterpolationVariable::Forward:
-        return os << "Forward";
-    }
-    QL_FAIL("Unknown InterpolationVariable");
 }
 
 template <template <typename> typename CurveType>
@@ -279,6 +246,38 @@ buildYieldCurve(YieldCurve::InterpolationMethod interpolationMethod,
         QL_FAIL("Interpolation method '" << interpolationMethod << "' not recognised.");
     }
     return yieldts;
+}
+
+} // namespace
+
+Date YieldCurve::RateHelperData::minPillarDate() const {
+    Date result = Date::maxDate();
+    if (mainPillarDate != Date())
+        result = std::min(result, mainPillarDate);
+    std::for_each(addPillarDates.begin(), addPillarDates.end(),
+                  [&result](const Date& d) { result = std::min(result, d); });
+    return result;
+}
+
+Date YieldCurve::RateHelperData::maxPillarDate() const {
+    Date result = Date::minDate();
+    if (mainPillarDate != Date())
+        result = std::max(result, mainPillarDate);
+    std::for_each(addPillarDates.begin(), addPillarDates.end(),
+                  [&result](const Date& d) { result = std::max(result, d); });
+    return result;
+}
+
+std::ostream& operator<<(std::ostream& os, YieldCurve::InterpolationVariable v) {
+    switch (v) {
+    case YieldCurve::InterpolationVariable::Zero:
+        return os << "Zero";
+    case YieldCurve::InterpolationVariable::Discount:
+        return os << "Discount";
+    case YieldCurve::InterpolationVariable::Forward:
+        return os << "Forward";
+    }
+    QL_FAIL("Unknown InterpolationVariable");
 }
 
 QuantLib::ext::shared_ptr<YieldTermStructure> zerocurve(const vector<Date>& dates, const vector<Rate>& yields,
@@ -443,6 +442,9 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             c_->discountCurve_.clear();
             c_->multiCurve_.reset();
             c_->rateHelperData_.clear();
+            if (!c_->preserveQuoteLinkage_) {
+                c_->fxSpotInfo_.clear();
+            }
         }
         YieldCurve* c_;
     } cleanUp(this);
@@ -531,8 +533,10 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     h_.resize(curveSpec_.size());
     calibrationInfo_.resize(curveSpec_.size());
     rateHelperData_.resize(curveSpec_.size());
-    if (preserveQuoteLinkage_)
+    fxSpotInfo_.resize(curveSpec_.size());
+    if (preserveQuoteLinkage_) {
         nodeInfo_.resize(curveSpec_.size());
+    }
 
     // build all curves which do not require a bootstrap, collect indices of curves to be bootstrapped
 
@@ -2995,9 +2999,15 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
     // Need to retrieve the market FX spot rate
     const string& spotRateID = fxForwardSegment->spotRateID();
-    auto fxSpotQuote = getFxSpotQuote(spotRateID, asofDate_, loader_, fxTriangulation_);
-    Currency fxSpotSourceCcy = parseCurrency(fxSpotQuote->unitCcy());
-    Currency fxSpotTargetCcy = parseCurrency(fxSpotQuote->ccy());
+    auto fxSpotMarketDatum = getFxSpotQuote(spotRateID, asofDate_, loader_, fxTriangulation_);
+    Currency fxSpotSourceCcy = parseCurrency(fxSpotMarketDatum->unitCcy());
+    Currency fxSpotTargetCcy = parseCurrency(fxSpotMarketDatum->ccy());
+
+    // Create a RelinkableHandle from the spot quote.
+    // Need to use this everywhere we need a spot quote below to ensure that relinking works correctly later.
+    FxSpotInfo fxSpotInfo = getFxSpotInfo(index, fxSpotMarketDatum);
+    const auto& fxSpotQh = fxSpotInfo.quote;
+    const auto& [fxSpotForCcy, fxSpotDomCcy] = fxSpotInfo.pair;
 
     // Determine the spot date and the start and end date of the short FX swaps i.e. ON, TN and SN.
     ShortFxSwapDates fxSwapDates = generateShortFxDates(*fxConvention, asofDate_);
@@ -3087,16 +3097,15 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
     // Helper to make an FX swap quote used in the loop below.
     // Use when fxForwardQuote has a maturity > spot.
-    Real spotValue = fxSpotQuote->quote()->value();
     Real pointsFactor = fxConvention->pointsFactor();
-    auto makeFxPointsQuote = [spotValue, pointsFactor](
+    auto makeFxPointsQuote = [fxSpotQh, pointsFactor](
         const ext::shared_ptr<FXForwardQuote>& fxForwardQuote, bool reverse = false) -> Handle<Quote>
     {
         if (fxForwardQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
-            auto subtractSpot = [spotValue, reverse](Real fwdValue) {
-                return reverse ? spotValue - fwdValue : fwdValue - spotValue;
-            };
-            return Handle<Quote>(makeDerivedQuotePtr(fxForwardQuote->quote(), subtractSpot));
+            if (reverse)
+                return Handle<Quote>(makeCompositeQuotePtr(fxSpotQh, fxForwardQuote->quote(), std::minus<>{}));
+            else
+                return Handle<Quote>(makeCompositeQuotePtr(fxForwardQuote->quote(), fxSpotQh, std::minus<>{}));
         }
 
         auto scalePoints = [pointsFactor](Real fwdValue) { return fwdValue / pointsFactor; };
@@ -3130,7 +3139,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::FX_FWD,
             "Market quote not of type FX forward.");
         auto fxForwardQuote = ext::dynamic_pointer_cast<FXForwardQuote>(marketQuote);
-        QL_REQUIRE(fxSpotQuote->unitCcy() == fxForwardQuote->unitCcy() && fxSpotQuote->ccy() == fxForwardQuote->ccy(),
+        QL_REQUIRE(fxSpotForCcy == fxForwardQuote->unitCcy() && fxSpotDomCcy == fxForwardQuote->ccy(),
             "Currency mismatch between spot \"" << spotRateID << "\" and fwd \"" << fxForwardQuoteIDs[i].first << "\"");
 
         // The FX swap helper that we create below expects forward points. Create the points quote using the helper.
@@ -3192,7 +3201,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                         Handle<Quote> tnPointsQuote = scaleFxPointsQuote(tnQuote);
 
                         // TOM outright is spot quote - TN points quote.
-                        auto tomQuotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), tnPointsQuote, std::minus<>{});
+                        auto tomQuotePtr = makeCompositeQuotePtr(fxSpotQh, tnPointsQuote, std::minus<>{});
                         Handle<Quote> tomQuoteH(tomQuotePtr);
 
                         // Points is TN outright quote - ON outright quote.
@@ -3214,11 +3223,11 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
                 if (spotDate == onStartDate) {
                     // This should only happen when spot days is 0. Unlikely case in practice.
-                    nearLegOutright = fxSpotQuote->quote();
+                    nearLegOutright = fxSpotQh;
                 } else if (spotDate == onEndDate) {
                     // Create a near leg outright FX rate, i.e. FX rate for settlement today, by subtracting the ON 
                     // points quote from the FX spot quote.
-                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQh, fxPointsQuote, std::minus<>{});
                     nearLegOutright = Handle<Quote>(quotePtr);
                 } else if (spotDate == tnEndDate) {
                     // We need a TN quote to create a near leg FX rate.
@@ -3246,7 +3255,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                         Handle<Quote> sumQuoteH(sumQuotePtr);
 
                         // Now create the near leg outright = spot quote - [ON + TN] quote.
-                        auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), sumQuoteH, std::minus<>{});
+                        auto quotePtr = makeCompositeQuotePtr(fxSpotQh, sumQuoteH, std::minus<>{});
                         nearLegOutright = Handle<Quote>(quotePtr);
                     }
                 } else {
@@ -3281,7 +3290,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     continue;
                 } else {
                     // If TN end date is after spot, we use the FX spot quote as the near leg outright.
-                    nearLegOutright = fxSpotQuote->quote();
+                    nearLegOutright = fxSpotQh;
                     // Points is TN outright quote - spot quote.
                     fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
                 }
@@ -3295,7 +3304,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     // If a TN points quote is provided, it is generally from TOM to spot. Deal with this case here.
                     // Create a near leg outright FX rate, i.e. FX rate for settlement TOM (next available settlement 
                     // date for the pair after today) by subtracting the TN points quote from the FX spot quote.
-                    auto quotePtr = makeCompositeQuotePtr(fxSpotQuote->quote(), fxPointsQuote, std::minus<>{});
+                    auto quotePtr = makeCompositeQuotePtr(fxSpotQh, fxPointsQuote, std::minus<>{});
                     nearLegOutright = Handle<Quote>(quotePtr);
                 } else if (tnEndDate < spotDate) {
                     WLOG("YieldCurve: cannot add TN quote because its end date, " << io::iso_date(tnEndDate) <<
@@ -3304,7 +3313,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
                     continue;
                 } else {
                     // If TN end date is after spot, we use the FX spot quote as the near leg outright.
-                    nearLegOutright = fxSpotQuote->quote();
+                    nearLegOutright = fxSpotQh;
                 }
 
             }
@@ -3315,7 +3324,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
 
         } else if (matchesIdx(FXTenor::SN, i)) {
 
-            nearLegOutright = fxSpotQuote->quote();
+            nearLegOutright = fxSpotQh;
             fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
 
             // Populate the FX swap helper dates using the known SN dates.
@@ -3325,7 +3334,7 @@ void YieldCurve::addFXForwards(const std::size_t index, const QuantLib::ext::sha
         } else {
 
             // "Standard" FX swap or forward i.e. not an ON, TN or SN.
-            nearLegOutright = fxSpotQuote->quote();
+            nearLegOutright = fxSpotQh;
             fxPointsQuote = makeFxPointsQuote(fxForwardQuote);
 
             // Calculate the FX swap helper dates.
@@ -3422,9 +3431,14 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index, const ext::share
     bool thisCurveIsFlatLeg = thisCurveCcy == ccbsConvention->flatIndex()->currency();
 
     // Need to retrieve the market FX spot rate
-    auto fxSpotQuote = getFxSpotQuote(ccbsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
-    Currency fxSpotForCcy = parseCurrency(fxSpotQuote->unitCcy());
-    Currency fxSpotDomCcy = parseCurrency(fxSpotQuote->ccy());
+    auto fxSpotMarketDatum = getFxSpotQuote(ccbsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
+    Currency fxSpotForCcy = parseCurrency(fxSpotMarketDatum->unitCcy());
+    Currency fxSpotDomCcy = parseCurrency(fxSpotMarketDatum->ccy());
+
+    // Create a RelinkableHandle from the spot quote.
+    // Need to use this everywhere we need a spot quote below to ensure that relinking works correctly later.
+    FxSpotInfo fxSpotInfo = getFxSpotInfo(index, fxSpotMarketDatum);
+    const auto& fxSpotQh = fxSpotInfo.quote;
 
     // Need to retrieve the discount curve for the other currency leg in the cross currency basis swap.
     const Currency& otherCcy = fxSpotForCcy == thisCurveCcy ? fxSpotDomCcy : fxSpotForCcy;
@@ -3444,10 +3458,10 @@ void YieldCurve::addCrossCcyBasisSwaps(const std::size_t index, const ext::share
     Date fxSpotDate = spotDate(*fxConvention, asofDate_);
 
     if (ccbsConvention->isResettable()) {
-        addCrossCcyResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotQuote, fxConvention, fxSpotDate,
+        addCrossCcyResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotInfo, fxConvention, fxSpotDate,
             thisCurveIsFlatLeg, thisIndex, otherDisc, otherIndex, instruments);
     } else {
-        addCrossCcyNonResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotQuote->quote(), fxSpotDomCcy,
+        addCrossCcyNonResettingBasisSwaps(index, ccbsSegment, ccbsConvention, fxSpotQh, fxSpotDomCcy,
             fxSpotForCcy, fxConvention, fxSpotDate, thisCurveIsFlatLeg, thisIndex, otherDisc, otherIndex, instruments);
     }
 }
@@ -3535,7 +3549,7 @@ void YieldCurve::addCrossCcyNonResettingBasisSwaps(const Size index,
 void YieldCurve::addCrossCcyResettingBasisSwaps(const Size index,
     const ext::shared_ptr<CrossCcyYieldCurveSegment>& ccbsSegment,
     const ext::shared_ptr<CrossCcyBasisSwapConvention>& ccbsConvention,
-    const ext::shared_ptr<FXSpotQuote>& fxSpotQuote,
+    const FxSpotInfo& fxSpotInfo,
     const ext::shared_ptr<FXConvention>& fxConvention,
     const Date& fxSpotDate,
     bool thisCurveIsFlatLeg,
@@ -3570,8 +3584,8 @@ void YieldCurve::addCrossCcyResettingBasisSwaps(const Size index,
     const Period& forTenor = resetsOnFlatLeg ? ccbsConvention->spreadTenor() : ccbsConvention->flatTenor();
 
     // Invert the given FX spot quote if definition of "domestic" and "foreign" for the helper does not align.
-    Handle<Quote> finalFxSpotQuote = fxSpotQuote->quote();
-    if (forIndex->currency().code() != fxSpotQuote->unitCcy())
+    Handle<Quote> finalFxSpotQuote = fxSpotInfo.quote;
+    if (forIndex->currency().code() != fxSpotInfo.pair.first)
         finalFxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(finalFxSpotQuote, [](Real x) { return 1.0 / x; }));
 
     // Variables used in the loop below.
@@ -3660,22 +3674,31 @@ void YieldCurve::addCrossCcyFixFloatSwaps(const size_t index, const ext::shared_
 
     // Create the FX spot quote for the helper. The quote needs to be number of units of fixed leg currency for 1 unit 
     // of float leg currency. We convert the market quote here if needed.
-    auto fxSpotDetails = getFxSpotForFixFloat(fixedCcy.code(), floatCcy.code(), curveSpec_[index]->name(),
-        ccffsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
-    const auto& fxSpotQuote = fxSpotDetails.quote;
-    Currency fxSpotForCcy = parseCurrency(fxSpotDetails.forCcy);
-    Currency fxSpotDomCcy = parseCurrency(fxSpotDetails.domCcy);
+    auto fxSpotMarketDatum = getFxSpotQuote(ccffsSegment->spotRateID(), asofDate_, loader_, fxTriangulation_);
+
+    // Create a RelinkableHandle from the spot quote.
+    FxSpotInfo fxSpotInfo = getFxSpotInfo(index, fxSpotMarketDatum);
+    const auto& [fxSpotForCcyStr, fxSpotDomCcyStr] = fxSpotInfo.pair;
+
+    bool floatIsFor = fxSpotForCcyStr == floatCcy.code() && fxSpotDomCcyStr == fixedCcy.code();
+    QL_REQUIRE(floatIsFor || (fxSpotForCcyStr == fixedCcy.code() && fxSpotDomCcyStr == floatCcy.code()),
+        "The FX spot market quote " << fxSpotForCcyStr << "/" << fxSpotDomCcyStr << " cannot be used in the "
+        "building of the curve " << curveSpec_[index]->name() << ".");
+
+    Handle<Quote> fxSpotQuote = fxSpotInfo.quote;
+    if (!floatIsFor)
+        fxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(fxSpotInfo.quote, [](Real x) { return 1.0 / x; }));
 
     // Get the FX convention and spot date
-    auto fxConvention = getFxConvention(fxSpotDetails.forCcy + fxSpotDetails.domCcy);
+    auto fxConvention = getFxConvention(floatCcy.code() + fixedCcy.code());
     Date fxSpotDate = spotDate(*fxConvention, asofDate_);
 
     if (ccffsConvention->isResettable()) {
         addCrossCcyResettingFixFloatSwaps(index, ccffsSegment, ccffsConvention, fxSpotQuote, fxConvention,
-            fxSpotDomCcy, fxSpotForCcy, fxSpotDate, floatDisc, floatIndex, instruments);
+            fixedCcy, floatCcy, fxSpotDate, floatDisc, floatIndex, instruments);
     } else {
         addCrossCcyNonResettingFixFloatSwaps(index, ccffsSegment, ccffsConvention, fxSpotQuote, fxConvention,
-            fxSpotDomCcy, fxSpotForCcy, fxSpotDate, floatDisc, floatIndex, instruments);
+            fixedCcy, floatCcy, fxSpotDate, floatDisc, floatIndex, instruments);
     }
 }
 
@@ -3792,6 +3815,10 @@ QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> YieldCurve::calibrationInfo
 
 const std::vector<YieldCurve::NodeInfo>& YieldCurve::nodeInfo(const string& specName) const {
     return nodeInfo_[index(specName)];
+}
+
+const map<YieldCurve::FxPair, RelinkableHandle<Quote>>& YieldCurve::fxSpotInfo(const string& specName) const {
+    return fxSpotInfo_[index(specName)];
 }
 
 std::size_t YieldCurve::index(const std::string& specName) const {
@@ -3927,6 +3954,15 @@ void YieldCurve::populateNodeInfo(Size index, const vector<RateHelperData>& rate
 
     // Populate the main `nodeInfo_` container.
     nodeInfo_[index] = std::move(tmpNodes);
+}
+
+YieldCurve::FxSpotInfo YieldCurve::getFxSpotInfo(Size index, const ext::shared_ptr<FXSpotQuote>& fxSpotQuote) {
+    FxPair key{ fxSpotQuote->unitCcy(), fxSpotQuote->ccy() };
+
+    auto [it, _] = fxSpotInfo_[index].try_emplace(std::move(key),
+        RelinkableHandle<Quote>(fxSpotQuote->quote().currentLink()));
+
+    return { it->first, it->second };
 }
 
 YieldCurve::ExtrapolationMethod parseYieldCurveExtrapolationMethod(const std::string& s) {
@@ -4364,26 +4400,6 @@ ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const string& spotId, const Date& as
     // Create the FX spot quote using triangulation.
     auto spot = fxTriangulation.getQuote(unitCcy + ccy);
     return ext::make_shared<FXSpotQuote>(spot->value(), asof, spotId, MarketDatum::QuoteType::RATE, unitCcy, ccy);
-}
-
-FxSpotForFixFloat getFxSpotForFixFloat(const string& fixedCcy, const string& floatCcy, const string& curveId,
-    const string& spotId, const Date& asof, const Loader& loader, const FXTriangulation& fxTriangulation) {
-
-    auto fxSpotMd = getFxSpotQuote(spotId, asof, loader, fxTriangulation);
-    const string& mdForCcy = fxSpotMd->unitCcy();
-    const string& mdDomCcy = fxSpotMd->ccy();
-    bool floatIsFor = mdForCcy == floatCcy && mdDomCcy == fixedCcy;
-    QL_REQUIRE(floatIsFor || (mdForCcy == fixedCcy && mdDomCcy == floatCcy), "The FX spot market quote " << mdForCcy
-        << "/" << mdDomCcy << " cannot be used in the building of the curve " << curveId << ".");
-
-    Handle<Quote> fxSpotQuote = fxSpotMd->quote();
-    if (!floatIsFor)
-        fxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(fxSpotQuote, [](Real x) { return 1.0 / x; }));
-
-    const string& fxSpotDomCcy = floatIsFor ? mdDomCcy : mdForCcy;
-    const string& fxSpotForCcy = floatIsFor ? mdForCcy : mdDomCcy;
-
-    return { fxSpotQuote, fxSpotForCcy, fxSpotDomCcy };
 }
 
 Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c) {
