@@ -198,8 +198,8 @@ void SensitivityAnalysis::generateSensitivities() {
             if (todaysMarket) {
                 parMarket = ext::make_shared<ParMarket>(todaysMarket, parCurveConfigs_, *sensitivityData_);
             } else {
-                WLOG("SensitivitiyAnalysis: the sensitivity configuration data has direct par data but it cannot be used "
-                    "because the base market is not of type TodaysMarket.");
+                WLOG("SensitivitiyAnalysis: the sensitivity configuration data has direct par data but it cannot be "
+                    "used because the base market is not of type TodaysMarket.");
             }
         }
 

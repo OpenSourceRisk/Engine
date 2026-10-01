@@ -147,8 +147,8 @@ public:
     virtual void loadParameters() override;
 
     //! write out parameters
-    virtual void writeOutParameters() override{};
-          
+    virtual void writeOutParameters() override {}
+
     std::string loadParameterString(const std::string& analytic, const std::string& param, bool mandatory) override;
     std::vector<std::string> loadParameterXMLString(const std::string& rawString) override;
     std::vector<std::string> loadParameterCSVString(const std::string& rawString) override;
@@ -156,6 +156,11 @@ public:
 
 protected:
     QuantLib::ext::shared_ptr<Parameters> params_;
+
+private:
+    using CurveConfigSetter =
+        void (InputParameters::*)(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>&);
+    void loadParCurveConfigurations(const std::string& analytic, CurveConfigSetter setter);
 };
 
 } // namespace analytics

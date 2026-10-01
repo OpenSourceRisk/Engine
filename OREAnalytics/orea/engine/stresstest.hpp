@@ -39,9 +39,11 @@
 #include <tuple>
 
 namespace ore {
+
 namespace data {
 class EngineData;
 }
+
 namespace analytics {
 
 //! Stress Test Analysis
@@ -72,7 +74,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                        QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
                    bool continueOnError = false,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport = nullptr,
-                   const bool useAtParCouponsTrades = true, const Size nThreads = 1);
+                   const bool useAtParCouponsTrades = true, const Size nThreads = 1,
+                   const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& parCurveConfigs = nullptr);
 
 void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
                    const QuantLib::ext::shared_ptr<ore::data::Market>& market, const string& marketConfiguration,
@@ -90,7 +93,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                        QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
                    bool continueOnError = false,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport = nullptr,
-                   const bool useAtParCouponsTrades = true, const Size nThreads = 1);
+                   const bool useAtParCouponsTrades = true, const Size nThreads = 1,
+                   const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& parCurveConfigs = nullptr);
 
 void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio, const Date& asof,
                    const QuantLib::ext::shared_ptr<ScenarioSimMarket> simMarket, const string& marketConfiguration,

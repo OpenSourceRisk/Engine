@@ -35,6 +35,8 @@ using namespace std;
 namespace ore {
 namespace analytics {
 
+using RFKT = RiskFactorKey::KeyType;
+
 namespace {
 
 void curveShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
@@ -51,6 +53,10 @@ void curveShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
         XMLUtils::addAttribute(doc, childNode, identifier, key);
 
         if (csd->parData) {
+
+            // Linked curves only applicable for par curves for now.
+            linkedCurvesToXml(doc, childNode, csd->linkedCurves);
+
             const auto& pd = *csd->parData;
             auto psNode = XMLUtils::addChild(doc, childNode, "ParShift");
             XMLUtils::addChild(doc, psNode, "CurveId", pd.curveId);
@@ -178,10 +184,17 @@ void spotShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
     }
 }
 
+} // namespace
+
+bool StressTestScenarioData::containsParCurves() const {
+    return !parShiftCurves_.empty();
 }
 
 void StressTestScenarioData::fromXML(XMLNode* root) {
+
     data_.clear();
+    parShiftCurves_.clear();
+    nonParShiftCurves_.clear();
 
     XMLNode* node = XMLUtils::locateNode(root, "StressTesting");
     XMLUtils::checkNode(node, "StressTesting");
@@ -525,6 +538,9 @@ void StressTestScenarioData::fromXML(XMLNode* root) {
         data_.push_back(test);
         DLOG("Loading stress test label " << test.label << " done");
     }
+
+    validate(data_);
+
     DLOG("Loading stress tests done");
 }
 
@@ -632,40 +648,56 @@ XMLNode* StressTestScenarioData::toXML(ore::data::XMLDocument& doc) const {
     return node;
 }
 
-void StressTestScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const string& containerName,
+void StressTestScenarioData::setData(const vector<StressTestData>& data) {
+    parShiftCurves_.clear();
+    nonParShiftCurves_.clear();
+    data_ = data;
+    populateLinkedCurves(data_);
+    validate(data_);
+}
+
+void StressTestScenarioData::setData(const StressTestData& data) {
+    populateLinkedCurves(data);
+    validate(data);
+    data_.push_back(data);
+}
+
+void StressTestScenarioData::yieldCurveShiftDataFromXML(XMLNode* testCaseNode, const string& containerName,
     const string& childName, const string& keyAttr, map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) {
 
     DLOG("Get " << childName << " shift parameters.");
 
     shiftDataMap.clear();
 
-    XMLNode* curves = XMLUtils::getChildNode(node, containerName);
-    if (!curves)
+    // `containerName` is DiscountCurves, IndexCurves or YieldCurves.
+    XMLNode* curvesNode = XMLUtils::getChildNode(testCaseNode, containerName);
+    if (!curvesNode)
         return;
 
-    for (XMLNode* child : XMLUtils::children(curves, childName)) {
+    // Each DiscountCurve under DiscountCurves, IndexCurve under IndexCurves or YieldCurve under YieldCurves.
+    for (XMLNode* curveNode : XMLUtils::children(curvesNode, childName)) {
 
-        string key = XMLUtils::getAttribute(child, keyAttr);
+        string key = XMLUtils::getAttribute(curveNode, keyAttr);
         DLOG("Loading stress parameters for " << childName << " " << key);
 
         ext::shared_ptr<CurveShiftData> data;
-        if (XMLNode* psNode = XMLUtils::getChildNode(child, "ParShift"); psNode) {
-            shiftDataMap[key] = yieldCurveParShiftDataFromXML(child, childName, key);
+        if (XMLNode* psNode = XMLUtils::getChildNode(curveNode, "ParShift"); psNode) {
+            shiftDataMap[key] = yieldCurveParShiftDataFromXML(curveNode, psNode, childName, key);
         } else {
-            shiftDataMap[key] = yieldCurveZeroShiftDataFromXML(child, childName, key);
+            shiftDataMap[key] = yieldCurveZeroShiftDataFromXML(curveNode, childName, key);
         }
     }
 }
 
 ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::yieldCurveZeroShiftDataFromXML(
-    XMLNode* node, const string& curveType, const string& curveName) {
+    XMLNode* curveNode, const string& curveType, const string& curveName) {
 
     auto data = ext::make_shared<CurveShiftData>();
-    data->shiftType = parseShiftType(XMLUtils::getChildValue(node, "ShiftType", true));
+    data->shiftType = parseShiftType(XMLUtils::getChildValue(curveNode, "ShiftType", true));
     bool shiftingZerosMandatory = data->shiftType == ShiftType::EqualTo ? true : false;
-    data->shiftingZeros = XMLUtils::getChildValueAsBool(node, "ShiftingZeros", shiftingZerosMandatory, true);
-    data->shifts = XMLUtils::getChildrenValuesAsDoublesCompact(node, "Shifts", true);
-    string shiftTenorsStr = XMLUtils::getChildValue(node, "ShiftTenors", true);
+    data->shiftingZeros = XMLUtils::getChildValueAsBool(curveNode, "ShiftingZeros", shiftingZerosMandatory, true);
+    data->shifts = XMLUtils::getChildrenValuesAsDoublesCompact(curveNode, "Shifts", true);
+    string shiftTenorsStr = XMLUtils::getChildValue(curveNode, "ShiftTenors", true);
     data->shiftTenors = parseListOfValues<ScenarioCurvePillar>(shiftTenorsStr, &parseScenarioCurvePillar);
     QL_REQUIRE(data->shifts.size() == data->shiftTenors.size(), "number of tenors (" << data->shiftTenors.size()
         << ") and shifts (" << data->shifts.size() << ") does not match in stress data for "
@@ -676,21 +708,22 @@ ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::
 }
 
 ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::yieldCurveParShiftDataFromXML(
-    XMLNode* node, const string& curveType, const string& curveName) {
+    XMLNode* curveNode, XMLNode* parShiftNode, const string& curveType, const string& curveName) {
 
+    // Create and populate the CurveShiftParData.
     auto cspd = ext::make_shared<CurveShiftParData>();
 
     // Must supply a curve ID. This is the curve ID that is used to look up the curve defn. in curve configurations.
-    cspd->curveId = XMLUtils::getChildValue(node, "CurveId");
+    cspd->curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
     QL_REQUIRE(!cspd->curveId.empty(), "ParShift node for " << curveType << " " << curveName
         << " does not provide a non-empty 'CurveId' value.");
 
-    cspd->parCurveId = XMLUtils::getChildValue(node, "ParCurveId");
+    cspd->parCurveId = XMLUtils::getChildValue(parShiftNode, "ParCurveId");
 
-    if (XMLNode* shiftTypeNode = XMLUtils::getChildNode(node, "ShiftType"); shiftTypeNode)
+    if (XMLNode* shiftTypeNode = XMLUtils::getChildNode(parShiftNode, "ShiftType"); shiftTypeNode)
         cspd->shiftType = parseShiftType(XMLUtils::getNodeValue(shiftTypeNode));
 
-    XMLNode* shiftsNode = XMLUtils::getChildNode(node, "Shifts");
+    XMLNode* shiftsNode = XMLUtils::getChildNode(parShiftNode, "Shifts");
     QL_REQUIRE(shiftsNode, "StressTestScenarioData: 'Shifts' node not found in 'ParShift' for "
         << curveType << " " << curveName);
 
@@ -716,10 +749,70 @@ ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::
         cspd->shifts.push_back(std::move(parShift));
     }
 
+    // Create the enclosing CurveShiftData, add the CurveShiftParData and populate any linked curves.
     auto data = ext::make_shared<CurveShiftData>();
     data->parData = cspd;
+    ore::analytics::populateLinkedCurves(curveNode, curveName, data->linkedCurves, linkedCurveToParentCurve_);
 
     return data;
+}
+
+void StressTestScenarioData::validate(const vector<StressTestData>& data) {
+    for (const auto& datum : data)
+        validate(datum);
+}
+
+void StressTestScenarioData::validate(const StressTestData& data) {
+
+    auto recordAndValidateCurveShifts = [this](const auto& curveShifts, RFKT rfkt) {
+        for (const auto& [name, shiftData] : curveShifts) {
+
+            // No parent, i.e top level, curve should be a linked curve.
+            QL_REQUIRE(!linkedCurveToParentCurve_.contains({ to_string(rfkt), name }),
+                "StressTestScenarioData: parent curve " << rfkt << " " << name << " can't also be a linked curve.");
+
+            if (shiftData->parData) {
+                auto it = nonParShiftCurves_.find(rfkt);
+                QL_REQUIRE(it == nonParShiftCurves_.end() || !it->second.contains(name),
+                    "StressTestScenarioData: cannot specify par and non-par shifts for " << rfkt << " " << name);
+                parShiftCurves_[rfkt].insert(name);
+            } else {
+                auto it = parShiftCurves_.find(rfkt);
+                QL_REQUIRE(it == parShiftCurves_.end() || !it->second.contains(name),
+                    "StressTestScenarioData: cannot specify par and non-par shifts for " << rfkt << " " << name);
+                nonParShiftCurves_[rfkt].insert(name);
+            }
+        }
+    };
+
+    recordAndValidateCurveShifts(data.discountCurveShifts, RFKT::DiscountCurve);
+    recordAndValidateCurveShifts(data.indexCurveShifts, RFKT::IndexCurve);
+    recordAndValidateCurveShifts(data.yieldCurveShifts, RFKT::YieldCurve);
+}
+
+void StressTestScenarioData::populateLinkedCurves(const vector<StressTestData>& data) {
+    for (const auto& datum : data)
+        populateLinkedCurves(datum);
+}
+
+void StressTestScenarioData::populateLinkedCurves(const StressTestData& data) {
+
+    auto updateLinkedCurves = [this](const auto& curveShifts, const string& curveType) {
+        for (const auto& [name, shiftData] : curveShifts) {
+            // Currently, linked curves are only used with par shifts, so we only process them if parData is present.
+            if (shiftData->parData && !shiftData->linkedCurves.empty()) {
+                for (const auto& linkedCurve : shiftData->linkedCurves) {
+                    QL_REQUIRE(isValidLinkedCurveType(linkedCurve.first), "LinkedCurve " << linkedCurve.first << " "
+                        << linkedCurve.second << " for " << curveType << " " << name << " is an invalid type.");
+                    linkedCurveToParentCurve_[linkedCurve] = {curveType, name};
+                }
+            }
+        }
+    };
+
+    updateLinkedCurves(data.discountCurveShifts, "DiscountCurve");
+    updateLinkedCurves(data.indexCurveShifts, "IndexCurve");
+    updateLinkedCurves(data.yieldCurveShifts, "YieldCurve");
 }
 
 } // namespace analytics

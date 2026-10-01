@@ -146,7 +146,10 @@
         <xs:element type="xs:string" name="Shifts"/>
         <xs:element type="xs:string" name="ShiftTenors"/>
       </xs:sequence>
-      <xs:element name="ParShift" type="stressParShiftContainer"/>
+      <xs:sequence>
+        <xs:element name="LinkedCurves" type="linkedCurves" minOccurs="0"/>
+        <xs:element name="ParShift" type="stressParShiftContainer"/>
+      </xs:sequence>
     </xs:choice>
   </xs:group>
 

@@ -67,26 +67,12 @@ void checkUniqueKeys(const vector<string>& keys, const string& shiftAttr, const 
         "attributes for " << shiftAttr << " in node '" << nodeName << "'");
 }
 
-void validateLinkedCurveType(const string& type, const string& parentNodeName, const string& parentKey) {
-
-    static const set<string> validTypes{
-        "DiscountCurve",
-        "IndexCurve",
-        "YieldCurve",
-        "DividendYieldCurve"
-    };
-
-    QL_REQUIRE(validTypes.contains(type), "LinkedCurve node in " << parentNodeName << " " << parentKey
-        << " has an invalid 'type' attribute. Allowable values are: " << to_string(validTypes));
-}
-
 } // namespace
 
 using RFType = RiskFactorKey::KeyType;
 using ShiftData = SensitivityScenarioData::ShiftData;
 using ParDefinition = SensitivityScenarioData::ParDefinition;
 using CurveShiftDirectParData = SensitivityScenarioData::CurveShiftDirectParData;
-using ShiftDetails = SensitivityScenarioData::ShiftDetails;
 
 ShiftType ShiftData::getShiftType(const string& key) const {
     if (auto it = keyedShiftType.find(key); it != keyedShiftType.end())
@@ -295,7 +281,7 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
     auto result = ext::make_shared<CurveShiftDirectParData>(curveId, parCurveId);
 
     // Populate any linked curves.
-    populateLinkedCurves(parentNode, *result, name);
+    populateLinkedCurves(parentNode, name, result->linkedCurves, linkedCurveToParentCurve_);
 
     // If the parent node has a 'ShiftTenors' node, we use it and it overrides everything else.
     XMLNode* shiftTenorsNode = XMLUtils::getChildNode(parentNode, "ShiftTenors");
@@ -371,41 +357,6 @@ ext::shared_ptr<SensitivityScenarioData::CurveShiftDirectParData> SensitivitySce
     return result;
 }
 
-void SensitivityScenarioData::populateLinkedCurves(XMLNode* child, CurveShiftData& data, const string& key) {
-
-    // Read in the linked curve if any.
-    XMLNode* linkedCurvesNode = XMLUtils::getChildNode(child, "LinkedCurves");
-    if (!linkedCurvesNode)
-        return;
-
-    string nodeName = XMLUtils::getNodeName(child);
-    for (XMLNode* linkedCurveNode : XMLUtils::children(linkedCurvesNode, "LinkedCurve")) {
-
-        QL_REQUIRE(XMLUtils::hasAttribute(linkedCurveNode, "type"), "LinkedCurve node in " << nodeName << " "
-            << key << " is missing the 'type' attribute.");
-        string type = XMLUtils::getAttribute(linkedCurveNode, "type");
-        validateLinkedCurveType(type, nodeName, key);
-
-        QL_REQUIRE(XMLUtils::hasAttribute(linkedCurveNode, "identifier"), "LinkedCurve node in " << nodeName << " "
-            << key << " is missing the 'identifier' attribute.");
-        string id = XMLUtils::getAttribute(linkedCurveNode, "identifier");
-        QL_REQUIRE(!id.empty(), "LinkedCurve node in " << nodeName << " " << key
-            << " has an empty 'identifier' attribute.");
-
-        CurveShiftData::CurveId parentCurveId{ nodeName, key };
-        CurveShiftData::CurveId curveId{ type, id };
-        QL_REQUIRE(curveId != parentCurveId, "LinkedCurve node in " << nodeName << " "
-            << key << " is pointing at itself.");
-        if (auto it = linkedCurveToParentCurve_.find(curveId); it != linkedCurveToParentCurve_.end()) {
-            WLOG("Could not add linked curve (" << type << ", " << id << ") for (" << nodeName << ", " << key
-                << ") because it was linked to (" << it->second.first << ", " << it->second.second << ")");
-        } else {
-            data.linkedCurves.insert(curveId);
-            linkedCurveToParentCurve_.emplace(curveId, CurveShiftData::CurveId{ nodeName, key });
-        }
-    }
-}
-
 void SensitivityScenarioData::yieldCurveShiftDataFromXML(XMLNode* node, const string& containerName,
     const string& childName, const string& keyAttr, map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) {
 
@@ -468,19 +419,10 @@ void SensitivityScenarioData::shiftDataToXML(XMLDocument& doc, XMLNode* node, co
 void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const {
     shiftDataToXML(doc, node, data);
     XMLUtils::addGenericChildAsList(doc, node, "ShiftTenors", data.shiftTenors);
-
-    if (data.linkedCurves.empty())
-        return;
-
-    XMLNode* linkedCurvesNode = XMLUtils::addChild(doc, node, "LinkedCurves");
-    for (const auto& [type, id] : data.linkedCurves) {
-        XMLNode* linkedCurveNode = XMLUtils::addChild(doc, linkedCurvesNode, "LinkedCurve");
-        XMLUtils::addAttribute(doc, linkedCurveNode, "type", type);
-        XMLUtils::addAttribute(doc, linkedCurveNode, "identifier", id);
-    }
+    linkedCurvesToXml(doc, node, data.linkedCurves);
 }
 
-void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* node,
+void SensitivityScenarioData::curveShiftParDataToXML(XMLDocument& doc, XMLNode* node,
     const CurveShiftDirectParData& data) const {
 
     XMLNode* parShiftNode = XMLUtils::addChild(doc, node, "ParShift");
@@ -492,6 +434,8 @@ void SensitivityScenarioData::curveShiftDataToXML(XMLDocument& doc, XMLNode* nod
         curveShiftDataToXML(doc, node, data);
         return;
     }
+
+    linkedCurvesToXml(doc, node, data.linkedCurves);
 
     if (data.groupings.empty()) {
         shiftDataToXML(doc, node, data);
@@ -544,7 +488,7 @@ void SensitivityScenarioData::yieldCurveShiftDataToXML(XMLDocument& doc, XMLNode
         XMLNode* node = XMLUtils::addChild(doc, parent, childName);
         XMLUtils::addAttribute(doc, node, keyAttr, keyName);
         if (auto csdpd = ext::dynamic_pointer_cast<CurveShiftDirectParData>(csd))
-            curveShiftDataToXML(doc, node, *csdpd);
+            curveShiftParDataToXML(doc, node, *csdpd);
         else
             curveShiftDataToXML(doc, node, *csd);
     }

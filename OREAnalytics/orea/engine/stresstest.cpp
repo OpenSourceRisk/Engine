@@ -64,14 +64,27 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                    const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool continueOnError,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport,
-                   const bool useAtParCouponsTrades, const Size nThreads) {
+                   const bool useAtParCouponsTrades, const Size nThreads,
+                   const ext::shared_ptr<CurveConfigurations>& parCurveConfigs) {
 
     // run stress simulation
     LOG("Run Stress Test");
 
+    // If stress test was configured with direct par curves, attempt to populate a ParMarket.
+    ext::shared_ptr<ParMarket> parMarket;
+    if (stressData->containsParCurves()) {
+        auto todaysMarket = ext::dynamic_pointer_cast<TodaysMarket>(market);
+        if (todaysMarket) {
+            parMarket = ext::make_shared<ParMarket>(todaysMarket, parCurveConfigs, *stressData);
+        } else {
+            WLOG("runStressTest: the stress test configuration data has direct par data but it cannot be "
+                "used because the base market is not of type TodaysMarket.");
+        }
+    }
+
     QuantLib::ext::shared_ptr<ScenarioSimMarket> simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(
         market, simMarketData, marketConfiguration, curveConfigs, todaysMarketParams, continueOnError,
-        stressData->useSpreadedTermStructures(), false, false, iborFallbackConfig, true);
+        stressData->useSpreadedTermStructures(), false, false, iborFallbackConfig, true, nullptr, parMarket);
 
     QuantLib::ext::shared_ptr<Scenario> baseScenario = simMarket->baseScenario();
     auto scenFactory =
@@ -100,7 +113,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                    const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool continueOnError,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport,
-                   const bool useAtParCouponsTrades, const Size nThreads) {
+                   const bool useAtParCouponsTrades, const Size nThreads,
+                   const ext::shared_ptr<CurveConfigurations>& parCurveConfigs) {
 
     // run stress simulation
     LOG("Run Stress Test");
