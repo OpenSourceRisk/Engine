@@ -88,21 +88,11 @@ Real state(const std::vector<std::vector<std::vector<Real>>>& irStateBuffer, con
     return irStateBuffer[ccyIndex][timeIndex][sample];
 }
 
-Real numRatio(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
-              const std::vector<std::vector<std::vector<Real>>>& irStateBuffer, const Size ccyIndex,
-              const Size timeIndex, const Real time, const Size sample) {
-    if (ccyIndex == 0)
-        return 1.0;
-    Real state_base = state(irStateBuffer, 0, timeIndex, sample);
-    Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
-    return model->numeraireRatio(ccyIndex, time, state_curr) / model->numeraireRatio(0, time, state_base);
-}
-
-Real num(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
-         const std::vector<std::vector<std::vector<Real>>>& irStateBuffer, const Size ccyIndex, const Size timeIndex,
-         const Real time, const Size sample) {
-    Real state_curr = state(irStateBuffer, ccyIndex, timeIndex, sample);
-    return model->numeraireRatio(ccyIndex, time, state_curr);
+Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
+            const std::vector<std::vector<std::vector<Real>>>& irStateBuffer, const Size timeIndex, const Real time,
+            const Size sample) {
+    Real state_curr = state(irStateBuffer, 0, timeIndex, sample);
+    return model->numeraireRatio(0, time, state_curr);
 }
 
 Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model,
@@ -159,8 +149,8 @@ feeContributions(const QuantLib::ext::shared_ptr<ScenarioGeneratorData>& sgd, co
                         Real t = sgd->getGrid()->timeGrid()[k];
                         Real T = model->irModel(0)->termStructure()->timeFromReference(tradeFees[f].payDate);
                         tmp += tradeFees[f].amount * fx(fxBuffer, tradeFees[f].ccyIndex, k, i) *
-                               discount(model, irStateBuffer, tradeFees[f].ccyIndex, k, t, T, i) *
-                               num(model, irStateBuffer, 0, k, t, i);
+                               discount(model, irStateBuffer, tradeFees[f].ccyIndex, k, t, T, i) /
+                               domNum(model, irStateBuffer, k, t, i);
                     }
                 }
                 result.back().set(i, tmp);
@@ -569,9 +559,8 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                                                   allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
                 Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                 outputCube->setT0(v +
-                                      res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) *
-                                          numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex, 0, 0.0, 0) *
-                                          amcCalc.multiplier +
+                                      res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) /
+                                          domNum(model, pathData.irStateBuffer, 0, 0.0, 0) * amcCalc.multiplier +
                                       resFee[0][0],
                                   tradeInfo.tradeCubeIndex, 0);
                 for (Size k = 1; k < res.size(); ++k) {
@@ -581,7 +570,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                         outputCube->set(
                             v +
                                 res[k][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k, i) *
-                                    numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex, k, t, i) *
+                                    domNum(model, pathData.irStateBuffer, k, t, i) *
                                     amcCalc.multiplier +
                                 resFee[k][i],
                             tradeInfo.tradeCubeIndex, k - 1, i, 0);
@@ -599,13 +588,12 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                         simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, closeOutTimeIdx,
                                                valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
-                    outputCube->setT0(
-                        v +
-                            res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) *
-                                numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex, 0, 0.0, 0) *
-                                amcCalc.multiplier +
-                            resFee[0][0],
-                        tradeInfo.tradeCubeIndex, 0);
+                    outputCube->setT0(v +
+                                          res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) *
+                                              domNum(model, pathData.irStateBuffer, amcCalc.currencyIndex, 0.0, 0) *
+                                              amcCalc.multiplier +
+                                          resFee[0][0],
+                                      tradeInfo.tradeCubeIndex, 0);
                     int dateIndex = -1;
                     std::map<QuantLib::Date, std::vector<std::tuple<QuantLib::Date, double, size_t>>>
                         closeOutDateToValuationDate;
@@ -623,8 +611,6 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                                     outputCube->set(v +
                                                         resLag[valuationIndex + 1][i] *
                                                             fx(pathData.fxBuffer, amcCalc.currencyIndex, k + 1, i) *
-                                                            num(model, pathData.irStateBuffer, amcCalc.currencyIndex,
-                                                                k + 1, valuationTime, i) *
                                                             amcCalc.multiplier +
                                                         resFee[valuationIndex + 1][i],
                                                     tradeInfo.tradeCubeIndex, valuationIndex, i, 1);
@@ -638,14 +624,12 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                                 std::make_tuple(valuationDate, t, ++dateIndex));
                             for (Size i = 0; i < outputCube->samples(); ++i) {
                                 Real v = outputCube->get(tradeInfo.tradeCubeIndex, dateIndex, i, 0);
-                                outputCube->set(v +
-                                                    res[dateIndex + 1][i] *
-                                                        fx(pathData.fxBuffer, amcCalc.currencyIndex, k + 1, i) *
-                                                        numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex,
-                                                                 k + 1, t, i) *
-                                                        amcCalc.multiplier +
-                                                    resFee[dateIndex + 1][i],
-                                                tradeInfo.tradeCubeIndex, dateIndex, i, 0);
+                                outputCube->set(
+                                    v +
+                                        res[dateIndex + 1][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k + 1, i) *
+                                            domNum(model, pathData.irStateBuffer, k + 1, t, i) * amcCalc.multiplier +
+                                        resFee[dateIndex + 1][i],
+                                    tradeInfo.tradeCubeIndex, dateIndex, i, 0);
                             }
                         }
                     }
@@ -654,13 +638,12 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, allTimes,
                                                       allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
-                    outputCube->setT0(
-                        v +
-                            res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) *
-                                numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex, 0, 0.0, 0) *
-                                amcCalc.multiplier +
-                            resFee[0][0],
-                        tradeInfo.tradeCubeIndex, 0);
+                    outputCube->setT0(v +
+                                          res[0].at(0) * fx(pathData.fxBuffer, amcCalc.currencyIndex, 0, 0) *
+                                              domNum(model, pathData.irStateBuffer, amcCalc.currencyIndex, 0.0, 0) *
+                                              amcCalc.multiplier +
+                                          resFee[0][0],
+                                      tradeInfo.tradeCubeIndex, 0);
                     std::map<QuantLib::Date, std::vector<std::tuple<QuantLib::Date, double, size_t>>>
                         closeOutDateToValuationDate;
                     int dateIndex = -1;
@@ -674,13 +657,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                             for (const auto& [valuationDate, valuationTime, valuationIndex] : dateIndexIt->second) {
                                 for (Size i = 0; i < outputCube->samples(); ++i) {
                                     Real v = outputCube->get(tradeInfo.tradeCubeIndex, valuationIndex, i, 1);
-                                    outputCube->set(
-                                        v +
-                                            res[k][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k, i) *
-                                                num(model, pathData.irStateBuffer, amcCalc.currencyIndex, k, t, i) *
-                                                amcCalc.multiplier +
-                                            resFee[k][i],
-                                        tradeInfo.tradeCubeIndex, valuationIndex, i, 1);
+                                    outputCube->set(v +
+                                                        res[k][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k, i) *
+                                                            amcCalc.multiplier +
+                                                        resFee[k][i],
+                                                    tradeInfo.tradeCubeIndex, valuationIndex, i, 1);
                                 }
                             }
                         }
@@ -691,13 +672,12 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                                 std::make_tuple(valuationDate, t, ++dateIndex));
                             for (Size i = 0; i < outputCube->samples(); ++i) {
                                 Real v = outputCube->get(tradeInfo.tradeCubeIndex, dateIndex, i, 0);
-                                outputCube->set(
-                                    v +
-                                        res[k][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k, i) *
-                                            numRatio(model, pathData.irStateBuffer, amcCalc.currencyIndex, k, t, i) *
-                                            amcCalc.multiplier +
-                                        resFee[k][i],
-                                    tradeInfo.tradeCubeIndex, dateIndex, i, 0);
+                                outputCube->set(v +
+                                                    res[k][i] * fx(pathData.fxBuffer, amcCalc.currencyIndex, k, i) *
+                                                        domNum(model, pathData.irStateBuffer, k, t, i) *
+                                                        amcCalc.multiplier +
+                                                    resFee[k][i],
+                                                tradeInfo.tradeCubeIndex, dateIndex, i, 0);
                             }
                         }
                     }

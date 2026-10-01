@@ -731,10 +731,11 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
             state = vec2vecptr(transformedState);
         }
 
-        // train coefficients
-
+        /* train coefficients, note that we compound amount back to obsDate before training, because then
+           under the bank account measure (not supported yet, but for later) we do not need to include an
+           additional state representing the integrated state path from t=0 to obsDate */
         coeff = regressionCoefficients(
-            amount, state,
+            amount * getNumeraire(obsdate), state,
             multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter, {},
             RandomVariableRegressionMethod::QR);
         DLOG("GaussianCam::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
@@ -758,10 +759,13 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
         }
     }
 
-    // compute conditional expectation and return the result
+    /* compute conditional expectation and return the result, deflated to t=0 (see above for the compounding of
+       the regressand) */
 
     return conditionalExpectation(
-        state, multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), coeff);
+               state, multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize),
+               coeff) /
+           getNumeraire(obsdate);
 }
 
 void GaussianCam::toggleTrainingPaths() const {
