@@ -138,6 +138,7 @@ void AnalyticQGSwaptionEngine::calculate() const {
         fixedLegNpv += fixedLeg[j]->amount() * c_->discount(fixedLeg[j]->date());
     }
 
+    QL_REQUIRE(!QuantLib::close_enough(annuity, 0.0), "AnalyticQGSwaptionEngine: fixed-leg annuity must be non-zero");
     Real effectiveFixedRate = (fixedLegNpv - (floatLegNpv - flatFloatLegNpv)) / annuity;
 
     // 6 calculate the approximate swaption npv as in Piterbarg, 12.3.4.2
