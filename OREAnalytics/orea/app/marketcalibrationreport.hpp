@@ -25,6 +25,7 @@
 #include <ored/marketdata/todaysmarketcalibrationinfo.hpp>
 #include <ored/marketdata/todaysmarketparameters.hpp>
 #include <ored/report/report.hpp>
+#include <ql/indexes/iborindex.hpp>
 
 namespace ore {
 namespace analytics {
