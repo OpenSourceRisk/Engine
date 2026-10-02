@@ -17,6 +17,8 @@
 */
 
 #include <orea/simulation/fixingmanager.hpp>
+#include <ored/portfolio/enginefactory.hpp>
+#include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/flowanalysis.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -61,8 +63,10 @@ inline Date nextValidFixingDate(Date d, const QuantLib::ext::shared_ptr<Index>& 
 
 FixingManager::~FixingManager() { reset(); }
 
-FixingManager::FixingManager(Date anchor, Mode mode)
-    : anchor_(std::move(anchor)), mode_(mode), fixingsEnd_(anchor_), modifiedFixingHistory_(false) {}
+FixingManager::FixingManager(Date anchor, Mode mode,
+                             const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory)
+    : anchor_(std::move(anchor)), mode_(mode), engineFactory_(engineFactory), fixingsEnd_(anchor_),
+      modifiedFixingHistory_(false) {}
 
 void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
                                const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration) {
@@ -85,7 +89,11 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     fixingMap_[*market->equityCurve(index->familyName(), configuration)].insert(dates.begin(),
                                                                                                 dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<BondIndex>(rawIndex)) {
-                    QL_FAIL("FixingManager: BondIndex not handled");
+                    QL_REQUIRE(engineFactory_, "FixingManager: BondIndex fixings require an engine factory, none was provided");
+                    // The parsed index has no underlying bond; rebuild it from reference data so prices can be projected.
+                    BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
+                                             index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
+                    fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<CommodityIndex>(rawIndex)) {
                     // for comm indices with non-daily expiries the expiry date's day of month is 1 always
                     Date safeExpiryDate = index->expiryDate();
@@ -100,7 +108,7 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<GenericIndex>(rawIndex)) {
                     QL_FAIL("FixingManager: GenericIndex not handled");
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(rawIndex)) {
-                    QL_FAIL("FixingManager: ConstantMaturityBondIndex not handled");
+                    // TODO: CMB (self-referencing) fixings are not yet handled here.
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<IborIndex>(rawIndex)) {
                     fixingMap_[*market->iborIndex(name, configuration)].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<SwapIndex>(rawIndex)) {

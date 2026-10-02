@@ -26,6 +26,9 @@
 #include <ored/portfolio/portfolio.hpp>
 
 namespace ore {
+namespace data {
+class EngineFactory;
+}
 namespace analytics {
 using namespace QuantLib;
 using ore::data::Market;
@@ -75,13 +78,17 @@ class FixingManager {
 public:
     enum class Mode { BackwardFlat, Projected };
 
-    explicit FixingManager(Date anchor, Mode mode = Mode::BackwardFlat);
+    explicit FixingManager(Date anchor, Mode mode = Mode::BackwardFlat,
+                           const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory = nullptr);
     virtual ~FixingManager();
 
     //! Initialise the manager with these flows and indices from the given portfolio
     void initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
                     const QuantLib::ext::shared_ptr<Market>& market,
                     const std::string& configuration = Market::defaultConfiguration);
+
+    //! Set the engine factory used to build bond-backed indices (required for BondIndex/CMBIndex fixings)
+    void setEngineFactory(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) { engineFactory_ = engineFactory; }
 
     Mode mode() const { return mode_; }
     const Date& fixingsEnd() const { return fixingsEnd_; }
@@ -99,6 +106,7 @@ private:
     // inputs
     Date anchor_;
     Mode mode_;
+    QuantLib::ext::shared_ptr<ore::data::EngineFactory> engineFactory_;
 
     // calculated from inputs
     FixingMap fixingMap_;
