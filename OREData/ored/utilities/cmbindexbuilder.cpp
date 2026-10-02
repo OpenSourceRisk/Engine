@@ -76,8 +76,6 @@ CMBIndexBuilder::CMBIndexBuilder(const std::string& cmbIndexName,
 
 QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex> CMBIndexBuilder::bondIndex(const QuantLib::Date& fixingDate) const {
 
-    // Building the index below does a reference-data lookup plus a full bond build/price, which is costly to
-    // repeat; return a previously built index for this fixing date if we already have one.
     if (auto it = cache_.find(fixingDate); it != cache_.end())
         return it->second;
 
