@@ -19,6 +19,7 @@
 #include <orea/simulation/fixingmanager.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/flowanalysis.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -89,11 +90,15 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     fixingMap_[*market->equityCurve(index->familyName(), configuration)].insert(dates.begin(),
                                                                                                 dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<BondIndex>(rawIndex)) {
-                    QL_REQUIRE(engineFactory_, "FixingManager: BondIndex fixings require an engine factory, none was provided");
-                    // The parsed index has no underlying bond; rebuild it from reference data so prices can be projected.
-                    BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
-                                             index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
-                    fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
+                    // Rebuilding the bond to project its price needs an engine factory (reference data +
+                    // curves). The builder is required for XVA calcs but not CRIF/SIMM etc.
+                    if (engineFactory_) {
+                        BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
+                                                 index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
+                        fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
+                    } else {
+                        DLOG("FixingManager: no engine factory, skipping BondIndex fixings for '" << name << "'");
+                    }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<CommodityIndex>(rawIndex)) {
                     // for comm indices with non-daily expiries the expiry date's day of month is 1 always
                     Date safeExpiryDate = index->expiryDate();
@@ -108,7 +113,8 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<GenericIndex>(rawIndex)) {
                     QL_FAIL("FixingManager: GenericIndex not handled");
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(rawIndex)) {
-                    // TODO: CMB (self-referencing) fixings are not yet handled here.
+                    // CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
+                    // fixingMap_[cmbBuilder.bondIndex()].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<IborIndex>(rawIndex)) {
                     fixingMap_[*market->iborIndex(name, configuration)].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<SwapIndex>(rawIndex)) {
@@ -210,13 +216,29 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
                "FixingManager::applyFixing(): mode backward flat requires end date ("
                    << end << ") = today (" << today << "). Internal error, check orchestration.");
 
-    for (auto const& [index, dates] : fixingMap_) {
+    auto applyForIndex = [&](const QuantLib::ext::shared_ptr<Index>& index, const std::set<Date>& dates) {
 
         Date fixStart = start;
         Date fixEnd = end;
         Date currentFixingDate;
-
         getStartEndCurrentDate(index, fixStart, fixEnd, currentFixingDate);
+
+        // Inflation indices need special treatment: an inflation-linked instrument repriced at an
+        // arbitrary simulation date looks up CPI at the inflation-period start covering (date - lag),
+        // which is generally NOT one of the required coupon/valuation dates. We therefore fill EVERY
+        // inflation-period start spanned by the window.
+        if (auto zii = QuantLib::ext::dynamic_pointer_cast<ZeroInflationIndex>(index)) {
+            if (fixStart < fixEnd) {
+                Rate currentFixing = getFixing(index, currentFixingDate);
+                TimeSeries<Real> history;
+                for (Date p = fixStart; p <= fixEnd; p = inflationPeriod(p + Period(zii->frequency()), zii->frequency()).first) {
+                    history[p] = currentFixing;
+                    modifiedFixingHistory_ = true;
+                }
+                index->addFixings(history, true);
+            }
+            return;
+        }
 
         auto l = dates.lower_bound(fixStart);
         auto h = dates.lower_bound(fixEnd);
@@ -238,6 +260,22 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
             }
             index->addFixings(history, true);
         }
+    };
+
+    // all non-bond indices first. Computing a BondIndex fixing reprices the underlying bond,
+    // which may be inflation-linked (or otherwise reference other indices); those underlying fixings
+    // must already be present in the IndexManager before the bond is priced.
+    for (auto const& [index, dates] : fixingMap_) {
+        if (QuantLib::ext::dynamic_pointer_cast<BondIndex>(index))
+            continue;
+        applyForIndex(index, dates);
+    }
+
+    //bond indices, now that their underlying fixings (e.g. CPI) are available.
+    for (auto const& [index, dates] : fixingMap_) {
+        if (!QuantLib::ext::dynamic_pointer_cast<BondIndex>(index))
+            continue;
+        applyForIndex(index, dates);
     }
 }
 
