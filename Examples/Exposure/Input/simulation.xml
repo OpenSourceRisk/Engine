@@ -7,13 +7,13 @@
     
     <Parameters>
 
-      <Discretization>Euler</Discretization>
-      <Grid>243,1M</Grid>
+      <Discretization>Exact</Discretization>
+      <Grid>81,3M</Grid>
+      <!--<Grid>242,1M</Grid>-->
       <Calendar>EUR,USD,GBP,CHF</Calendar>
       <Sequence>SobolBrownianBridge</Sequence>
       <Scenario>Simple</Scenario>
       <Seed>42</Seed>
-      <!-- <Samples>100</Samples> -->
       <Samples>1000</Samples>
       <Ordering>Steps</Ordering>
       <DirectionIntegers>JoeKuoD7</DirectionIntegers>
@@ -25,7 +25,6 @@
     -->
   <CrossAssetModel>
     <DomesticCcy>EUR</DomesticCcy>
-    <Measure>BA</Measure>
     <Currencies>
       <Currency>EUR</Currency>
       <Currency>USD</Currency>
@@ -271,10 +270,6 @@
       <Correlation factor1="IR:EUR" factor2="CR:CPTY_A">0.0</Correlation>
       <Correlation factor1="CR:CPTY_A" factor2="CR:CPTY_B">0.8</Correlation>
     </InstantaneousCorrelations>
-    <MarketPriceOfRisk>
-      <Lambda factor="IR:EUR">0.2</Lambda>
-      <Lambda factor="IR:USD">0.15</Lambda>
-    </MarketPriceOfRisk>
   </CrossAssetModel>
   <!--
 	This setion determines the composition of the market used for
