@@ -63,7 +63,7 @@ QuantLib::Array MarketPriceOfRiskVectorBuilder::marketPriceOfRiskVector(const Pr
 
 QuantLib::Real MarketPriceOfRiskVectorBuilder::getMarketPriceOfRisk(const RiskFactor& f) const {
 
-    // If we have the correlation via direct lookup, return it.
+    // If we have the market price of risk via direct lookup, return it.
     if (auto it = marketPriceOfRisk_.find(f); it != marketPriceOfRisk_.end())
         return it->second;
 

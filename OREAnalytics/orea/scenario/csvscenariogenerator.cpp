@@ -35,7 +35,9 @@ CSVScenarioGenerator::CSVScenarioGenerator(const std::string& filename,
 
 QuantLib::ext::shared_ptr<Scenario> CSVScenarioGenerator::next(const Date& d) {
     QL_REQUIRE(scenarioCsvReader_->next(), "unexpected end of scenario file " << filename_);
-    return scenarioCsvReader_->scenario();
+    auto s = scenarioCsvReader_->scenario();
+    QL_REQUIRE(s->asof() == d, "Incompatible date " << s->asof() << " in " << filename_);
+    return s;
 }
 
 void CSVScenarioGenerator::reset() { init(); }
