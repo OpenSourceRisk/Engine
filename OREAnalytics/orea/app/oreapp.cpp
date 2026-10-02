@@ -72,18 +72,23 @@ namespace ore {
 namespace analytics {
 
 //! Constructor that uses ORE parameters and input data from files
-OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console, const std::filesystem::path& logRootPath)
+OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console,
+               const std::filesystem::path& logRootPath)
     : params_(params), inputs_(nullptr), console_(console), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
 
 //! Constructor that assumes we have already assembled input parameters via API
 OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
-               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+               bool console, bool clearLog, bool bufferLog, const std::filesystem::path& logRootPath)
     : params_(nullptr), inputs_(inputs), logFile_(logFile), logMask_(logLevel), console_(console), clearLog_(clearLog),
-      logRootPath_(logRootPath) {
+      bufferLog_(bufferLog || logFile.empty()), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
+
+OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
+               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+    : OREApp(inputs, logFile, logLevel, console, clearLog, false, logRootPath) {}
 
 std::set<std::string> OREApp::getAnalyticTypes() {
     QL_REQUIRE(analyticsManager_, "analyticsManager_ not set yet, call analytics first");
@@ -620,8 +625,10 @@ void OREApp::setupLog(Size mask, const std::string& path, const std::string& fil
     }
     QL_REQUIRE(std::filesystem::is_directory(p), "output path '" << path << "' is not a directory.");
 
-    Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
-    Log::instance().registerLogger(QuantLib::ext::make_shared<BufferLogger>(mask));
+    if (!file.empty())
+        Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    if (bufferLog_)
+        Log::instance().registerLogger(QuantLib::ext::make_shared<BufferLogger>(mask));
     std::filesystem::path oreRootPath =
         logRootPath.empty() ? std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path()
                             : logRootPath;
