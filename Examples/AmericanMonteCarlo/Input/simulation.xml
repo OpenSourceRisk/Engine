@@ -5,13 +5,14 @@
 	given the model defined below.
     -->
   <Parameters>
-    <Discretization>Exact</Discretization>
-    <Grid>88,3M</Grid>
+    <Discretization>Euler</Discretization>
+    <Grid>243,1M</Grid>
     <Calendar>EUR,USD,GBP,CHF</Calendar>
     <Sequence>SobolBrownianBridge</Sequence>
     <Scenario>Simple</Scenario>
     <Seed>42</Seed>
-    <Samples>10000</Samples>
+    <Samples>1000</Samples>
+    <!-- <Samples>25000</Samples> -->
     <CloseOutLag>2W</CloseOutLag>
     <MporMode>StickyDate</MporMode>
     <DayCounter>A365F</DayCounter>
@@ -22,6 +23,7 @@
     -->
   <CrossAssetModel>
     <DomesticCcy>EUR</DomesticCcy>
+    <!-- <DomesticCcy>USD</DomesticCcy> -->
     <Currencies>
       <Currency>EUR</Currency>
       <Currency>USD</Currency>
@@ -120,6 +122,7 @@
     <ForeignExchangeModels>
       <CrossCcyLGM foreignCcy="default">
         <DomesticCcy>EUR</DomesticCcy>
+        <!-- <DomesticCcy>USD</DomesticCcy> -->
         <CalibrationType>Bootstrap</CalibrationType>
         <Sigma>
           <Calibrate>Y</Calibrate>
@@ -176,6 +179,10 @@
       <Correlation factor1="FX:USDEUR" factor2="FX:GBPEUR">0</Correlation>
       <!-- ... -->
     </InstantaneousCorrelations>
+    <!-- <MarketPriceOfRisk> -->
+    <!--   <Lambda factor="IR:EUR">0.2</Lambda> -->
+    <!--   <Lambda factor="IR:USD">0.15</Lambda> -->
+    <!-- </MarketPriceOfRisk> -->
   </CrossAssetModel>
   <!--
 	This setion determines the composition of the market used for

@@ -50,8 +50,9 @@
       <Parameter name="pricingEnginesFile">../../Input/pricingengine.xml</Parameter>
       <Parameter name="baseCurrency">EUR</Parameter>
       <Parameter name="observationModel">Disable</Parameter>
-      <Parameter name="cubeFile">cube.csv.gz</Parameter>
-      <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter>
+      <!-- <Parameter name="cubeFile">cube.csv.gz</Parameter> -->
+      <!-- <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter> -->
+      <!-- <Parameter name="scenariodump">scenariodump.csv</Parameter> -->
     </Analytic>
     <Analytic type="xva">
       <Parameter name="active">Y</Parameter>
@@ -63,8 +64,8 @@
       <Parameter name="exposureProfiles">Y</Parameter>
       <Parameter name="exposureProfilesByTrade">Y</Parameter>
       <Parameter name="cva">Y</Parameter>
-      <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
-      <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+      <!-- <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter> -->
+      <!-- <Parameter name="netCubeOutputFile">netcube.csv</Parameter> -->
     </Analytic>
   </Analytics>
 </ORE>
