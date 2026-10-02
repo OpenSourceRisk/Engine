@@ -117,7 +117,6 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
     if (model_->hasNonZeroMarketPriceOfRisk()) {
         // adjustment for numeraire under P-measure
         amount *= exp(pathValues[simTimesPayIdx][model_->pIdxDqDp()]);
-        std::cout << "mpor training: " << model_->marketPriceOfRisk() << std::endl;
     }
 
     if (cf.payCcyIndex > 0) {
