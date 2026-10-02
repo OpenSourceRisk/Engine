@@ -76,6 +76,11 @@ CMBIndexBuilder::CMBIndexBuilder(const std::string& cmbIndexName,
 
 QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex> CMBIndexBuilder::bondIndex(const QuantLib::Date& fixingDate) const {
 
+    // Building the index below does a reference-data lookup plus a full bond build/price, which is costly to
+    // repeat; return a previously built index for this fixing date if we already have one.
+    if (auto it = cache_.find(fixingDate); it != cache_.end())
+        return it->second;
+
     // Construct the forward starting bond with start date = fixingDate and maturity = fixingDate + term
     BondData bondData(securityFamily_, 1.0, hasCreditRisk_);
     std::string startDate = to_string(fixingDate);
@@ -87,10 +92,12 @@ QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex> CMBIndexBuilder::
     auto bond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(bondTrade.instrument()->qlInstrument());
     QL_REQUIRE(bond, "CMBIndexBuilder::bondIndex(): internal error, could not cast to QuantLib::Bond");
 
-    return QuantLib::ext::make_shared<QuantExt::ConstantMaturityBondIndex>(
+    auto index = QuantLib::ext::make_shared<QuantExt::ConstantMaturityBondIndex>(
         securityFamily_, underlyingPeriod_, bondSettlementDays_, bondCurrency_, bondCalendar_, 
         bondDayCounter_, bondConvention_, bondEndOfMonth_, bond, conv_->compounding(), bondFrequency_, 
         conv_->accuracy(), conv_->maxEvaluations(), conv_->guess(), conv_->priceType());
+    cache_[fixingDate] = index;
+    return index;
 }
 
 } // namespace data
