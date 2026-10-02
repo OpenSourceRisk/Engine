@@ -117,6 +117,7 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
     if (model_->hasNonZeroMarketPriceOfRisk()) {
         // adjustment for numeraire under P-measure
         amount *= exp(pathValues[simTimesPayIdx][model_->pIdxDqDp()]);
+        std::cout << "mpor training: " << model_->marketPriceOfRisk() << std::endl;
     }
 
     if (cf.payCcyIndex > 0) {
@@ -325,7 +326,7 @@ void McMultiLegBaseEngine::calculateModels(
                 polynomOrder_, polynomType_,
                 (useOverwritePathValueUndDirty()
                      ? overwritePathValueUndDirty(*t, pathValueUndDirty, exerciseXvaRpaTimes, pathValues)
-                     : pathValueUndDirty) /
+                     : pathValueUndDirty) *
                     numeraireAtSimTime,
                 pathValuesRef, simulationTimes);
         }
@@ -349,7 +350,7 @@ void McMultiLegBaseEngine::calculateModels(
 
             if (exercise_ != nullptr) {
                 auto optionPv = regModelOption[counter].apply(model_->stateProcess()->initialValues(), pathValuesRef,
-                                                              simulationTimes) *
+                                                              simulationTimes) /
                                 numeraireAtSimTime;
                 if (nakedOption_) {
                     optionPv = exerciseLong_ * optionPv;

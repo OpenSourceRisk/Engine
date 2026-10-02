@@ -247,14 +247,6 @@ void McCamCallableBondBaseEngine::calculateModels(
         regModelUndDirty[counter].train(polynomOrder_, polynomType_, pathValueUndDirty / survivalProb, pathValuesRef,
                                         simulationTimes);
         if (isExerciseTime) {
-            auto numeraire = lgmVectorised_[0].numeraireRatio(
-                *t, pathValues[simTimeIndex][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(),
-                discountCurve);
-            if (model_->hasNonZeroMarketPriceOfRisk()) {
-                // adjustment for numeraire under P-measure
-                numeraire *= exp(pathValues[simTimeIndex][model_->pIdxDqDp()]);
-            }
-
             const RandomVariable zero(calibrationSamples_, 0.0);
             auto underlyingValue = regModelUndDirty[counter].apply(model_->stateProcess()->initialValues(),
                                                                    pathValuesRef, simulationTimes);
@@ -269,7 +261,7 @@ void McCamCallableBondBaseEngine::calculateModels(
                                                           callData->price, notionalAccrualCalculator_->notional(*t),
                                                           notionalAccrualCalculator_->accrual(*t));
 
-                auto callAmount = RandomVariable(calibrationSamples_, callPriceAmount) / numeraire;
+                auto callAmount = RandomVariable(calibrationSamples_, callPriceAmount) / numeraireAtSimTime;
                 auto callExerciseValue = callAmount - pathValueUndDirty;
 
                 regModelCallExerciseValue[counter] = McRegressionModel(
@@ -310,7 +302,7 @@ void McCamCallableBondBaseEngine::calculateModels(
                 auto putPriceAmount = getCallPriceAmount(putData->priceType, putData->includeAccrual, putData->price,
                                                          notionalAccrualCalculator_->notional(*t),
                                                          notionalAccrualCalculator_->accrual(*t));
-                auto putAmount = RandomVariable(calibrationSamples_, putPriceAmount) / numeraire;
+                auto putAmount = RandomVariable(calibrationSamples_, putPriceAmount) / numeraireAtSimTime;
                 auto putExerciseValue = putAmount - pathValueUndDirty;
 
                 regModelPutExerciseValue[counter] = McRegressionModel(
