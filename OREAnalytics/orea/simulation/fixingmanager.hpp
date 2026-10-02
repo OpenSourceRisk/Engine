@@ -25,6 +25,8 @@
 #include <ored/marketdata/market.hpp>
 #include <ored/portfolio/portfolio.hpp>
 
+#include <qle/indexes/bondindex.hpp>
+
 namespace ore {
 namespace data {
 class EngineFactory;
@@ -37,7 +39,18 @@ using ore::data::Portfolio;
 namespace detail {
 struct IndexComparator {
     bool operator()(const QuantLib::ext::shared_ptr<Index>& a, const QuantLib::ext::shared_ptr<Index>& b) const {
-        return a->name() < b->name();
+        if (a->name() != b->name())
+            return a->name() < b->name();
+        // A CMB index is built per required date and they all share the same name but carry different
+        // forward-starting bonds, so tie-break on the bond start date to keep them as distinct keys.
+        auto ca = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(a);
+        auto cb = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(b);
+        if (ca && cb) {
+            Date sa = ca->bond() ? ca->bond()->startDate() : Date();
+            Date sb = cb->bond() ? cb->bond()->startDate() : Date();
+            return sa < sb;
+        }
+        return false;
     }
 };
 } // namespace detail

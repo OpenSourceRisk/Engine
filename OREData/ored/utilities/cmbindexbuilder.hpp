@@ -62,6 +62,7 @@ private:
     QuantLib::BusinessDayConvention bondConvention_;
     bool bondEndOfMonth_;
     QuantLib::Frequency bondFrequency_;
+    mutable std::map<QuantLib::Date, QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex>> cache_;
 };
 
 } // namespace data

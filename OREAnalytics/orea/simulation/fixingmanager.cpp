@@ -113,8 +113,16 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<GenericIndex>(rawIndex)) {
                     QL_FAIL("FixingManager: GenericIndex not handled");
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(rawIndex)) {
-                    // CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
-                    // fixingMap_[cmbBuilder.bondIndex()].insert(dates.begin(), dates.end());
+                    // Like BondIndex, building the index needs an engine factory. Unlike BondIndex, a CMB index
+                    // can only fix at its bond's start date (forecastFixing requires fixingDate == bondStartDate_),
+                    // so build a separate forward-starting index per required date.
+                    if (engineFactory_) {
+                        CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
+                        for (const auto& d : dates)
+                            fixingMap_[cmbBuilder.bondIndex(d)].insert(d);
+                    } else {
+                        DLOG("FixingManager: no engine factory, skipping CMB fixings for '" << name << "'");
+                    }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<IborIndex>(rawIndex)) {
                     fixingMap_[*market->iborIndex(name, configuration)].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<SwapIndex>(rawIndex)) {
@@ -200,6 +208,10 @@ Rate getFixing(const QuantLib::ext::shared_ptr<Index>& index, const Date& curren
     if (auto comm = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityIndex>(index);
         comm != nullptr && comm->expiryDate() < currentFixingDate) {
         currentFixing = comm->priceCurve()->price(currentFixingDate);
+    } else if (auto cmb = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(index)) {
+        // A CMB index only fixes at its bond start date; forecast there directly rather than at the generic
+        // currentFixingDate (which would route through the historical lookup and fail).
+        currentFixing = cmb->forecastFixing(cmb->bond()->startDate());
     } else {
         currentFixing = index->fixing(currentFixingDate);
     }
@@ -262,18 +274,20 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
         }
     };
 
-    // all non-bond indices first. Computing a BondIndex fixing reprices the underlying bond,
+    // all non-bond indices first. Computing a BondIndex or CMB fixing reprices the underlying bond,
     // which may be inflation-linked (or otherwise reference other indices); those underlying fixings
     // must already be present in the IndexManager before the bond is priced.
     for (auto const& [index, dates] : fixingMap_) {
-        if (QuantLib::ext::dynamic_pointer_cast<BondIndex>(index))
+        if (QuantLib::ext::dynamic_pointer_cast<BondIndex>(index) ||
+            QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(index))
             continue;
         applyForIndex(index, dates);
     }
 
-    //bond indices, now that their underlying fixings (e.g. CPI) are available.
+    // bond and CMB indices, now that their underlying fixings (e.g. CPI) are available.
     for (auto const& [index, dates] : fixingMap_) {
-        if (!QuantLib::ext::dynamic_pointer_cast<BondIndex>(index))
+        if (!QuantLib::ext::dynamic_pointer_cast<BondIndex>(index) &&
+            !QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(index))
             continue;
         applyForIndex(index, dates);
     }
