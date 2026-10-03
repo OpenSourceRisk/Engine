@@ -22,6 +22,7 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariofactory.hpp>
+#include <orea/scenario/scenariofilereader.hpp>
 #include <orea/scenario/scenariogenerator.hpp>
 
 namespace ore {
@@ -33,20 +34,16 @@ public:
     CSVScenarioGenerator(const std::string& filename, const QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory,
                          const char sep = ',');
 
-    virtual ~CSVScenarioGenerator();
-
-    virtual QuantLib::ext::shared_ptr<Scenario> next(const Date& d) override;
-
-    virtual void reset() override;
+    QuantLib::ext::shared_ptr<Scenario> next(const Date& d) override;
+    void reset() override;
 
 private:
-    void readKeys();
-
-    vector<RiskFactorKey> keys_;
-    std::ifstream file_;
-    const char sep_;
-    const std::string& filename_;
-    const QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory_;
+    void init();
+    std::string filename_;
+    QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory_;
+    char sep_;
+    QuantLib::ext::shared_ptr<ScenarioCSVReader> scenarioCsvReader_;
 };
+
 } // namespace analytics
 } // namespace ore

@@ -45,16 +45,10 @@ RandomVariable
 McLgmBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& pathValueUndDirty,
                                             const std::set<Real>& exerciseXvaTimes,
                                             const std::vector<std::vector<QuantExt::RandomVariable>>& paths) const {
-
-    Size ind = std::distance(exerciseXvaTimes.begin(), exerciseXvaTimes.find(t));
-
-    // numeraire adjustment {ref + spread} (t) / ois (t) ... ois below with return ...
-    auto numeraire_bonddiscount =
-        lgmVectorised_[0].numeraire(t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurves_[0]);
-
-    auto numeraire_ccyDiscount =
-        lgmVectorised_[0].numeraire(t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], ccyDiscount_);
-
-    return pathValueUndDirty * numeraire_bonddiscount / numeraire_ccyDiscount;
+    // multiply by ratio of numeraires w.r.t. bond discount and ccy discount
+    return pathValueUndDirty *
+           (ccyDiscount_.empty() ? model_->irlgm1f(0)->termStructure() : ccyDiscount_)->discount(t) /
+           (discountCurves_[0].empty() ? model_->irlgm1f(0)->termStructure() : discountCurves_[0])->discount(t);
 }
+
 } // namespace QuantExt

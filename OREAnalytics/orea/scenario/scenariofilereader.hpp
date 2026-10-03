@@ -57,6 +57,10 @@ protected:
     QuantLib::ext::shared_ptr<ore::data::CSVReader> reader_;
     //! The risk factor keys of the scenarios in the file
     std::vector<RiskFactorKey> keys_;
+    //! Whether the input provides numeraire, logdqdp
+    bool hasNumeraire_ = false, hasLogdqdp_ = false;
+    //! The first column with risk factor key data
+    QuantLib::Size col_ = 0;
     //! Flag indicating if the reader has no more scenarios to read
     bool finished_;
 };

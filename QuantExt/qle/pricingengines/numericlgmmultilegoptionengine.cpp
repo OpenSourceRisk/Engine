@@ -128,7 +128,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                             lgm.fixing(ibor->index(), ibor->fixingDate(), t, x) +
                         RandomVariable(x.size(), ibor->spread())) *
                        RandomVariable(x.size(), ibor->accrualPeriod() * ibor->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto fix = QuantLib::ext::dynamic_pointer_cast<FixedRateCoupon>(cpn)) {
@@ -137,7 +137,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                             const RandomVariable& x,
                                                             const Handle<YieldTermStructure>& discountCurve) {
                 return multiplier * RandomVariable(x.size(), fix->amount() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto ibor = QuantLib::ext::dynamic_pointer_cast<InterpolatedIborCoupon>(cpn)) {
@@ -155,7 +155,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        (RandomVariable(x.size(), ibor->gearing()) * shortW * shortFixing + longW * longFixing +
                         RandomVariable(x.size(), ibor->spread())) *
                        RandomVariable(x.size(), ibor->accrualPeriod() * ibor->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto on = QuantLib::ext::dynamic_pointer_cast<QuantExt::OvernightIndexedCoupon>(cpn)) {
@@ -169,7 +169,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             on->includeSpread(), on->spread(), on->gearing(), on->lookback(),
                                             Null<Real>(), Null<Real>(), false, false, t, x) *
                        RandomVariable(x.size(), on->accrualPeriod() * on->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto on = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndexedCoupon>(cpn)) {
@@ -183,7 +183,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             on->spread(), on->gearing(), 0 * Days, Null<Real>(), Null<Real>(), false,
                                             false, t, x) *
                        RandomVariable(x.size(), on->accrualPeriod() * on->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto av = QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageONIndexedCoupon>(cpn)) {
@@ -197,7 +197,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                           av->spread(), av->gearing(), av->lookback(), Null<Real>(), Null<Real>(),
                                           false, false, t, x) *
                        RandomVariable(x.size(), av->accrualPeriod() * av->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto bma = QuantLib::ext::dynamic_pointer_cast<QuantLib::AverageBMACoupon>(cpn)) {
@@ -210,7 +210,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                            bma->fixingDates(), bma->accrualStartDate(), bma->accrualEndDate(), false,
                                            bma->spread(), bma->gearing(), Null<Real>(), Null<Real>(), false, t, x) *
                        RandomVariable(x.size(), bma->accrualPeriod() * bma->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cf = QuantLib::ext::dynamic_pointer_cast<QuantLib::CappedFlooredCoupon>(cpn)) {
@@ -228,7 +228,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                     lgm.fixing(undibor->index(), undibor->fixingDate(), t, x) +
                                                 RandomVariable(x.size(), undibor->spread())))) *
                            RandomVariable(x.size(), undibor->accrualPeriod() * undibor->nominal() * payrec) *
-                           lgm.reducedDiscountBond(t, T, x, discountCurve);
+                           lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
                 };
                 done = true;
             }
@@ -246,7 +246,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             cfon->cap(), cfon->floor(), cfon->localCapFloor(), cfon->nakedOption(), t,
                                             x) *
                        RandomVariable(x.size(), cfon->accrualPeriod() * cfon->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cfav =
@@ -263,7 +263,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                           cfav->cap(), cfav->floor(), cfav->localCapFloor(), cfav->nakedOption(), t,
                                           x) *
                        RandomVariable(x.size(), cfav->accrualPeriod() * cfav->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cfbma = QuantLib::ext::dynamic_pointer_cast<QuantExt::CappedFlooredAverageBMACoupon>(cpn)) {
@@ -278,7 +278,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                            cfbma->includeSpread(), und->spread(), und->gearing(), cfbma->cap(),
                                            cfbma->floor(), cfbma->nakedOption(), t, x) *
                        RandomVariable(x.size(), cfbma->accrualPeriod() * cfbma->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto sub = QuantLib::ext::dynamic_pointer_cast<QuantExt::SubPeriodsCoupon1>(cpn)) {
@@ -290,7 +290,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        lgm.subPeriodsRate(sub->index(), sub->fixingDates(), t, x, sub->accrualFractions(), sub->type(),
                                           sub->includeSpread(), sub->spread(), sub->gearing(), sub->accrualPeriod()) *
                        RandomVariable(x.size(), sub->accrualPeriod() * sub->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto ra = QuantLib::ext::dynamic_pointer_cast<QuantLib::RangeAccrualFloatersCoupon>(cpn)) {
@@ -314,7 +314,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        lgm.rangeAccrualRate(iborIndex, ra->fixingDate(), ra->observationDates(), ra->lowerTrigger(),
                                             ra->upperTrigger(), ra->gearing(), ra->spread(), T, t, x, raFixedRate) *
                        RandomVariable(x.size(), ra->accrualPeriod() * ra->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         }
@@ -327,7 +327,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                           const RandomVariable& x,
                                                           const Handle<YieldTermStructure>& discountCurve) {
                 return RandomVariable(x.size(), multiplier * c->amount() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         }
@@ -371,7 +371,7 @@ RandomVariable getRebatePv(const LgmVectorised& lgm, const Real t, const RandomV
                            exercise->rebatePaymentCalendar().advance(
                                lgm.parametrization()->termStructure()->referenceDate(),
                                exercise->rebateSettlementPeriod(), exercise->rebatePaymentConvention())),
-                   x, discountCurve);
+                   x, {}, discountCurve);
     } else {
         auto f = std::find(exercise->dates().begin(), exercise->dates().end(), d);
         QL_REQUIRE(f != exercise->dates().end(), "NumericLgmMultiLegOptionEngine: internal error: exercise date "
@@ -379,7 +379,7 @@ RandomVariable getRebatePv(const LgmVectorised& lgm, const Real t, const RandomV
         Size index = std::distance(exercise->dates().begin(), f);
         return RandomVariable(x.size(), exercise->rebate(index)) *
                lgm.reducedDiscountBond(
-                   t, lgm.parametrization()->termStructure()->timeFromReference(exercise->rebatePaymentDate(index)), x,
+                   t, lgm.parametrization()->termStructure()->timeFromReference(exercise->rebatePaymentDate(index)), x, {},
                    discountCurve);
     }
 }

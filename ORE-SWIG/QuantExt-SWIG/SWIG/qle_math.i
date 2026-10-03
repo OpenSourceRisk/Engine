@@ -912,6 +912,7 @@ namespace QuantExt {
         const QuantExt::RandomVariable& r,
         const std::vector<QuantExt::RandomVariable>& basisValues,
         const QuantExt::Filter& filter = QuantExt::Filter(),
+        const QuantExt::RandomVariable& weights = QuantExt::RandomVariable(),
         const QuantExt::RandomVariableRegressionMethod method = QuantExt::RandomVariableRegressionMethod::QR) {
         
         std::vector<std::function<QuantExt::RandomVariable(const std::vector<const QuantExt::RandomVariable*>&)>> basisFn;
@@ -923,7 +924,7 @@ namespace QuantExt {
         }
         
         std::vector<const QuantExt::RandomVariable*> emptyRegressor;
-        return QuantExt::regressionCoefficients(r, emptyRegressor, basisFn, filter, method);
+        return QuantExt::regressionCoefficients(r, emptyRegressor, basisFn, filter, weights, method);
     }
 
     QuantExt::RandomVariable conditionalExpectation(const std::vector<QuantExt::RandomVariable>& regressor,

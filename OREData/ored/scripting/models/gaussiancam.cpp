@@ -80,6 +80,7 @@ GaussianCam::GaussianCam(
     // check inputs
 
     QL_REQUIRE(!cam_.empty(), "model is empty");
+    QL_REQUIRE(cam_->measure() == IrModel::Measure::LGM, "GaussianCam: measure LGM required.");
 
     // register with observables
 
@@ -122,8 +123,10 @@ void GaussianCam::releaseMemory() {
     underlyingPaths_.clear();
     underlyingPathsTraining_.clear();
     irStates_.clear();
+    logdqdp_.clear();
     infStates_.clear();
     irStatesTraining_.clear();
+    logdqdpTraining_.clear();
     infStatesTraining_.clear();
     irIndexValueCache_.clear();
 }
@@ -167,13 +170,20 @@ void GaussianCam::performCalculations() const {
     underlyingPaths_.clear();
     underlyingPathsTraining_.clear();
     irStates_.clear();
+    logdqdp_.clear();
+    irStatesTraining_.clear();
+    logdqdpTraining_.clear();
     infStates_.clear();
+    infStatesTraining_.clear();
 
     // init underlying path where we map a date to a randomvariable representing the path values
 
     for (auto const& d : effectiveSimulationDates_) {
         underlyingPaths_[d] = std::vector<RandomVariable>(indices_.size(), RandomVariable(size(), 0.0));
         irStates_[d] = std::vector<RandomVariable>(currencies_.size(), RandomVariable(size(), 0.0));
+        if(cam_->hasNonZeroMarketPriceOfRisk()) {
+            logdqdp_[d] = RandomVariable(size(), 0.0);
+        }
         infStates_[d] = std::vector<std::pair<RandomVariable, RandomVariable>>(
             infIndices_.size(), std::make_pair(RandomVariable(size(), 0.0), RandomVariable(size(), 0.0)));
 
@@ -182,6 +192,9 @@ void GaussianCam::performCalculations() const {
                 std::vector<RandomVariable>(indices_.size(), RandomVariable(trainingSamples(), 0.0));
             irStatesTraining_[d] =
                 std::vector<RandomVariable>(currencies_.size(), RandomVariable(trainingSamples(), 0.0));
+            if (cam_->hasNonZeroMarketPriceOfRisk()) {
+                logdqdpTraining_[d] = RandomVariable(size(), 0.0);
+            }
             infStatesTraining_[d] = std::vector<std::pair<RandomVariable, RandomVariable>>(
                 infIndices_.size(),
                 std::make_pair(RandomVariable(trainingSamples(), 0.0), RandomVariable(trainingSamples(), 0.0)));
@@ -198,6 +211,9 @@ void GaussianCam::performCalculations() const {
         currencyPositionInCam_.push_back(
             cam_->idx(CrossAssetModel::AssetType::IR, cam_->ccyIndex(parseCurrency(currencies_[i]))));
     }
+
+    if (cam_->hasNonZeroMarketPriceOfRisk())
+        logdqdpPositionInProcess_ = cam_->pIdxDqDp();
 
     irIndexPositionInCam_.clear();
     for (Size i = 0; i < irIndices_.size(); ++i) {
@@ -241,15 +257,16 @@ void GaussianCam::performCalculations() const {
 
     // populate path values
 
-    populatePathValues(size(), underlyingPaths_, irStates_, infStates_, times, false);
+    populatePathValues(size(), underlyingPaths_, irStates_, logdqdp_, infStates_, times, false);
     if (trainingSamples() != Null<Size>() && injectedPathTimes_ == nullptr) {
-        populatePathValues(trainingSamples(), underlyingPathsTraining_, irStatesTraining_, infStatesTraining_, times,
-                           true);
+        populatePathValues(trainingSamples(), underlyingPathsTraining_, irStatesTraining_, logdqdpTraining_,
+                           infStatesTraining_, times, true);
     }
 }
 
 void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::vector<RandomVariable>>& paths,
                                      std::map<Date, std::vector<RandomVariable>>& irStates,
+                                     std::map<Date, RandomVariable>& logdqdp,
                                      std::map<Date, std::vector<std::pair<RandomVariable, RandomVariable>>>& infStates,
                                      const std::vector<Real>& times, const bool isTraining) const {
     // get state process
@@ -268,6 +285,11 @@ void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::ve
         irStates[referenceDate()][k].setAll(0.0);
     }
 
+    // logdqdp
+    if (cam_->hasNonZeroMarketPriceOfRisk()) {
+        logdqdp[referenceDate()].setAll(0.0);
+    }
+
     // INF DK or JY state, we happen to have two components (x,y) for each, so no case distinction needed
     for (Size k = 0; k < infIndices_.size(); ++k) {
         infStates[referenceDate()].push_back(
@@ -280,7 +302,7 @@ void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::ve
 
     // populate path values
 
-    if (process->size() == 1 && injectedPathTimes_ == nullptr) {
+    if (process->size() == 1 && injectedPathTimes_ == nullptr && !cam_->hasNonZeroMarketPriceOfRisk()) {
 
         // we treat the case of a one dimensional process separately for optimisation reasons; we know that in
         // this case we have a single, driftless LGM process for currency 0
@@ -408,6 +430,22 @@ void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::ve
             for (Size j = 1; j < effectiveSimulationDates_.size(); ++j) {
                 for (Size i = 0; i < nSamples; ++i) {
                     rvs2[k][j - 1]->data()[i] = pathValues[j - 1][currencyPositionInProcess_[k]][i];
+                }
+            }
+        }
+
+        // logdqdp
+        if (cam_->hasNonZeroMarketPriceOfRisk()) {
+            std::vector<RandomVariable*> rvs3(effectiveSimulationDates_.size() - 1);
+            auto date2 = effectiveSimulationDates_.begin();
+            for (Size i = 0; i < effectiveSimulationDates_.size() - 1; ++i) {
+                ++date2;
+                rvs3[i] = &logdqdp[*date2];
+                rvs3[i]->expand();
+            }
+            for (Size j = 1; j < effectiveSimulationDates_.size(); ++j) {
+                for (Size i = 0; i < nSamples; ++i) {
+                    rvs3[j - 1]->data()[i] = pathValues[j - 1][logdqdpPositionInProcess_][i];
                 }
             }
         }
@@ -593,7 +631,11 @@ RandomVariable GaussianCam::getDiscount(const Size idx, const Date& s, const Dat
 
 RandomVariable GaussianCam::getNumeraire(const Date& s) const {
     LgmVectorised lgmv(cam_->lgm(currencyPositionInCam_[0])->parametrization());
-    return lgmv.numeraire(timeFromReference(s), irStates_.at(s)[0], curves_.front());
+    auto tmp = lgmv.numeraireRatio(timeFromReference(s), irStates_.at(s)[0], {}, curves_.front());
+    if(cam_->hasNonZeroMarketPriceOfRisk()) {
+        tmp *= exp(-logdqdp_.at(s));
+    }
+    return tmp;
 }
 
 Real GaussianCam::getFxSpot(const Size idx) const { return fxSpots_.at(idx)->value(); }
@@ -689,11 +731,12 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
             state = vec2vecptr(transformedState);
         }
 
-        // train coefficients
-
+        /* train coefficients, note that we compound amount back to obsDate before training, because then
+           under the bank account measure (not supported yet, but for later) we do not need to include an
+           additional state representing the integrated state path from t=0 to obsDate */
         coeff = regressionCoefficients(
-            amount, state,
-            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
+            amount * getNumeraire(obsdate), state,
+            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter, {},
             RandomVariableRegressionMethod::QR);
         DLOG("GaussianCam::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                  << " (got model state size " << nModelStates << " and " << nAddReg
@@ -716,15 +759,19 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
         }
     }
 
-    // compute conditional expectation and return the result
+    /* compute conditional expectation and return the result, deflated to t=0 (see above for the compounding of
+       the regressand) */
 
     return conditionalExpectation(
-        state, multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), coeff);
+               state, multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize),
+               coeff) /
+           getNumeraire(obsdate);
 }
 
 void GaussianCam::toggleTrainingPaths() const {
     std::swap(underlyingPaths_, underlyingPathsTraining_);
     std::swap(irStates_, irStatesTraining_);
+    std::swap(logdqdp_, logdqdpTraining_);
     std::swap(infStates_, infStatesTraining_);
     inTrainingPhase_ = !inTrainingPhase_;
     irIndexValueCache_.clear();
@@ -877,15 +924,16 @@ RandomVariable GaussianCam::getFutureBarrierProb(const std::string& index, const
     Real t2 = timeFromReference(obsdate2);
     Real variance = 0.0;
 
-    if (ind1 != Null<Size>() && ind2 == Null<Size>()) {
-        // index found directly in indices_
-        if (indices_[ind1].isFx()) {
-            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind1]));
+    if ((ind1 != Null<Size>() && ind2 == Null<Size>()) || (ind2 != Null<Size>() && ind1 == Null<Size>())) {
+        // index directly found or a reverse fx pair of a directly found index
+        Size ind = ind1 != Null<Size>() ? ind1 : ind2;
+        if (indices_[ind].isFx()) {
+            Size ccyIdx = cam_->ccyIndex(parseCurrency(indexCurrencies_[ind]));
             QL_REQUIRE(ccyIdx > 0, "GaussianCam::getFutureBarrierProb(): FX index is base currency");
             variance = cam_->fxbs(ccyIdx - 1)->variance(t2) - cam_->fxbs(ccyIdx - 1)->variance(t1);
-        } else if (eqIndexInCam_[ind1] != Null<Size>()) {
-            variance = cam_->eqbs(eqIndexInCam_[ind1])->variance(t2) -
-                       cam_->eqbs(eqIndexInCam_[ind1])->variance(t1);
+        } else if (eqIndexInCam_[ind] != Null<Size>()) {
+            variance = cam_->eqbs(eqIndexInCam_[ind])->variance(t2) -
+                       cam_->eqbs(eqIndexInCam_[ind])->variance(t1);
         } else {
             QL_FAIL("GaussianCam::getFutureBarrierProb(): index '" << index << "' is not FX or EQ");
         }

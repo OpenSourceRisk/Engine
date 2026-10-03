@@ -42,24 +42,20 @@ using namespace QuantLib;
 */
 class DeltaScenario : public virtual QuantExt::Scenario {
 public:
-    //! Constructor
     DeltaScenario() {}
-    //! Constructor
     DeltaScenario(const QuantLib::ext::shared_ptr<ore::analytics::Scenario>& baseScenario,
                   const QuantLib::ext::shared_ptr<ore::analytics::Scenario>& incrementalScenario);
 
     const Date& asof() const override { return delta_->asof(); }
     void setAsof(const Date& d) override { delta_->setAsof(d); }
 
-    //! Return the scenario label
     const std::string& label() const override { return delta_->label(); }
-    //! set the label
     void label(const std::string& s) override { delta_->label(s); }
 
-    //! Get Numeraire ratio n = N(t) / N(0) so that Price(0) = N(0) * E [Price(t) / N(t) ]
-    Real getNumeraire() const override;
-    //! Set the Numeraire ratio n = N(t) / N(0) so that Price(0) = N(0) * E [Price(t) / N(t) ]
-    void setNumeraire(Real n) override { delta_->setNumeraire(n); }
+    Real getNumeraireRatio() const override;
+    void setNumeraireRatio(Real n) override { delta_->setNumeraireRatio(n); }
+    Real getLogdqdp() const override;
+    void setLogdqdp(Real d) override { delta_->setLogdqdp(d); }
 
     //! Check, get, add a single market point
     bool has(const ore::analytics::RiskFactorKey& key) const override { return baseScenario_->has(key); }
