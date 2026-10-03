@@ -272,7 +272,7 @@ void test_measure(std::string measureName, Real shiftHorizon, std::string discNa
             simMarket->update(d);
             timer.stop();
             if (d == grid->dates().back()) {
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 Real usdeurFX = simMarket->fxRate("USDEUR")->value();
                 Real gbpeurFX = simMarket->fxRate("GBPEUR")->value();
                 Real eurDiscount = simMarket->discountCurve("EUR")->discount(1.0 * horizon);

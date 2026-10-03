@@ -53,11 +53,12 @@ RandomVariableRegressionCache::RandomVariableRegressionCache(const std::size_t m
 RandomVariableRegressionCache::Key::Key(
     const std::vector<const RandomVariable*>& regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-    const Filter& filter, const RandomVariableRegressionMethod regressionMethod) {
+    const Filter& filter, const RandomVariable& weights, const RandomVariableRegressionMethod regressionMethod) {
     value_ = 0;
     for (auto const& r : regressor)
         boost::hash_combine(value_, *r);
     boost::hash_combine(value_, filter);
+    boost::hash_combine(value_, weights);
     boost::hash_combine(value_, static_cast<int>(regressionMethod));
     boost::hash_combine(value_, &basisFn);
 }

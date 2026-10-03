@@ -62,8 +62,8 @@ map<CorrelationKey, Handle<Quote>> getCamCorrelationsFromIndexCorrelations(
 
     map<CorrelationKey, Handle<Quote>> camCorrelations;
     for (auto const& c : tmpCorrelations) {
-        CorrelationFactor f_1 = parseCorrelationFactor(c.first.first, '#');
-        CorrelationFactor f_2 = parseCorrelationFactor(c.first.second, '#');
+        RiskFactor f_1 = parseRiskFactor(c.first.first, '#');
+        RiskFactor f_2 = parseRiskFactor(c.first.second, '#');
         // update index for JY from 0 to 1 (i.e. to the factor driving the inf index ("fx") process)
         // in all other cases the index 0 is fine, since there is only one driving factor always
         if (infModelType == "JY") {

@@ -469,7 +469,6 @@ ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
         Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
     ext::shared_ptr<PricingEngine> pricingEngine;
     if(ir_r_ != nullptr) {
-        std::cout << "heston mc mc pricing" << std::endl;
         // mc pricing, because we have stochastic (and generic) ir models
         std::set<Date> expiries;
         std::for_each(helpers_.begin(), helpers_.end(), [&expiries](auto& h) {

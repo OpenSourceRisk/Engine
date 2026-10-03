@@ -153,9 +153,10 @@ CrossAssetModel::CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Par
                                  const Matrix& correlation, const SalvagingAlgorithm::Type salvaging,
                                  const IrModel::Measure measure, const Discretization discretization,
                                  const QuantLib::ext::shared_ptr<Integrator>& integrator,
-                                 const bool piecewiseIntegrationWrapper)
-    : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), salvaging_(salvaging), measure_(measure),
-      discretization_(discretization), piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
+                                 const bool piecewiseIntegrationWrapper, const Array& marketPriceOfRisk)
+    : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
+      salvaging_(salvaging), measure_(measure), discretization_(discretization),
+      piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
     initialize(integrator);
 }
 
@@ -164,9 +165,10 @@ CrossAssetModel::CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<IrM
                                  const Matrix& correlation, const SalvagingAlgorithm::Type salvaging,
                                  const IrModel::Measure measure, const Discretization discretization,
                                  const QuantLib::ext::shared_ptr<Integrator>& integrator,
-                                 const bool piecewiseIntegrationWrapper)
-    : LinkableCalibratedModel(), irModels_(currencyModels), rho_(correlation), salvaging_(salvaging), measure_(measure),
-      discretization_(discretization), piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
+                                 const bool piecewiseIntegrationWrapper, const Array& marketPriceOfRisk)
+    : LinkableCalibratedModel(), irModels_(currencyModels), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
+      salvaging_(salvaging), measure_(measure), discretization_(discretization),
+      piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
     for (Size i = 0; i < currencyModels.size(); ++i) {
         p_.push_back(currencyModels[i]->parametrizationBase());
     }
@@ -300,6 +302,12 @@ Size CrossAssetModel::pIdx(const AssetType t, const Size i, const Size offset) c
     return pIdx_[(Size)t][i] + offset;
 }
 
+Size CrossAssetModel::pIdxDqDp() const {
+    QL_REQUIRE(hasNonZeroMarketPriceOfRisk(), "p-idx for dqdp does not exist, because no non-zero market price of risk is present");
+    // by convention, the last component for the state process array contains log(dqdp)
+    return dimension();
+}
+
 Size CrossAssetModel::aIdx(const AssetType t, const Size i, const Size offset) const {
     QL_REQUIRE(offset < arguments(t, i), "a-offset (" << offset << ") for asset class " << t << " and index " << i
                                                       << " must be in 0..." << arguments(t, i) - 1);
@@ -327,9 +335,14 @@ void CrossAssetModel::setCorrelation(const AssetType s, const Size i, const Asse
     update();
 }
 
+Real CrossAssetModel::marketPriceOfRisk(const AssetType s, const Size i, const Size iOffset) const {
+    return marketPriceOfRisk_[cIdx(s, i, iOffset)];
+}
+
 void CrossAssetModel::initialize(const QuantLib::ext::shared_ptr<Integrator>& integrator) {
     initializeParametrizations();
     initializeCorrelation();
+    initializeMarketPriceOfRisk();
     initializeArguments();
     finalizeArguments();
     checkModelConsistency();
@@ -803,6 +816,19 @@ void CrossAssetModel::checkCorrelationMatrix() const {
                        "correlation matrix has negative eigenvalue at " << i << " (" << ssd.eigenvalues()[i] << ")");
         }
     }
+}
+
+void CrossAssetModel::initializeMarketPriceOfRisk() {
+    Size n = brownians();
+    if (marketPriceOfRisk_.empty()) {
+        marketPriceOfRisk_ = Array(n, 0.0);
+    } else {
+        QL_REQUIRE(marketPriceOfRisk_.size() == n,
+                   "CrossAssetModel::initializeMarketPriceOfRisk(): market price of risk size ("
+                       << marketPriceOfRisk_.size() << ") must match number of Brownians (" << n << ")");
+    }
+    hasNonZeroMarketPriceOfRisk_ =
+        std::any_of(marketPriceOfRisk_.begin(), marketPriceOfRisk_.end(), [](Real v) { return !close_enough(v, 0.0); });
 }
 
 void CrossAssetModel::initializeArguments() {

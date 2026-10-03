@@ -30,13 +30,19 @@ CloneScenarioFactory::CloneScenarioFactory(const QuantLib::ext::shared_ptr<Scena
 
 const QuantLib::ext::shared_ptr<Scenario> CloneScenarioFactory::buildScenario(QuantLib::Date asof, bool isAbsolute,
                                                                               bool isPar, const std::string& label,
-                                                                              QuantLib::Real numeraire) const {
+                                                                              QuantLib::Real numeraireRatio,
+                                                                              QuantLib::Real logdqdp) const {
     QuantLib::ext::shared_ptr<Scenario> newScen = baseScenario_->clone();
     newScen->setAsof(asof);
     newScen->label(label);
     newScen->setAbsolute(isAbsolute);
     newScen->setPar(isPar);
+    if (numeraireRatio != QuantLib::Null<QuantLib::Real>())
+        newScen->setNumeraireRatio(numeraireRatio);
+    if (logdqdp != QuantLib::Null<QuantLib::Real>())
+        newScen->setLogdqdp(logdqdp);
     return newScen;
 }
+
 } // namespace analytics
 } // namespace ore

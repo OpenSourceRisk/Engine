@@ -63,9 +63,9 @@ public:
                                 const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                     Handle<YieldTermStructure>()) const override;
 
-    QuantLib::Real numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                             const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
-                                 Handle<YieldTermStructure>()) const override;
+    QuantLib::Real numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
+                                      Handle<YieldTermStructure>()) const override;
 
     QuantLib::Real shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                              const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =

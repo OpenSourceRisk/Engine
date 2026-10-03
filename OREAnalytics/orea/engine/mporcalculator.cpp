@@ -41,7 +41,7 @@ void MPORCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Si
                                Size sample, bool isCloseOut) {
     Size index = isCloseOut ? closeOutIndex_ : defaultIndex_;
     Real npv = npvCalc_->npv(tradeIndex, trade, simMarket);
-    outputCube->set(npv * (isCloseOut ? simMarket->numeraire() : 1.0), tradeIndex, dateIndex, sample, index);
+    outputCube->set(npv * (isCloseOut ? simMarket->numeraireRatio() : 1.0), tradeIndex, dateIndex, sample, index);
 }
 
 void MPORCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,

@@ -1561,14 +1561,14 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
 
     // correlation overwrite from pricing engine parameters
 
-    std::set<CorrelationFactor> allCorrRiskFactors;
+    std::set<RiskFactor> allCorrRiskFactors;
 
     for (auto const& m : modelIndices_)
-        allCorrRiskFactors.insert(parseCorrelationFactor(convertIndexToCamCorrelationEntry(m).first, '#'));
+        allCorrRiskFactors.insert(parseRiskFactor(convertIndexToCamCorrelationEntry(m).first, '#'));
     for (auto const& m : modelIrIndices_)
-        allCorrRiskFactors.insert(parseCorrelationFactor(convertIndexToCamCorrelationEntry(m.first).first, '#'));
+        allCorrRiskFactors.insert(parseRiskFactor(convertIndexToCamCorrelationEntry(m.first).first, '#'));
     for (auto const& m : modelInfIndices_)
-        allCorrRiskFactors.insert(parseCorrelationFactor(convertIndexToCamCorrelationEntry(m.first).first, '#'));
+        allCorrRiskFactors.insert(parseRiskFactor(convertIndexToCamCorrelationEntry(m.first).first, '#'));
     for (auto const& ccy : modelCcys_)
         allCorrRiskFactors.insert({CrossAssetModel::AssetType::IR, ccy, 0});
 

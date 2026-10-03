@@ -216,7 +216,7 @@ void NumericLgmCallableBondEngineBase::calculate() const {
 
                 RandomVariable f = RandomVariable(
                     solver_->gridSize(), getCallPriceAmount(events.getCallData(i), notionalAccrualCalc.notional(t_from), notionalAccrualCalc.accrual(t_from)));
-                RandomVariable num = lgmv.numeraire(t_from, solver_->stateGrid(t_from), effDiscountCurve);
+                RandomVariable num = lgmv.numeraireRatio(t_from, solver_->stateGrid(t_from), {}, effDiscountCurve);
                 RandomVariable c = f / num;
 
                 RandomVariable tmp = c - (underlyingNpv + provisionalNpv);
@@ -237,7 +237,7 @@ void NumericLgmCallableBondEngineBase::calculate() const {
 
                 RandomVariable f = RandomVariable(
                     solver_->gridSize(), getCallPriceAmount(events.getPutData(i), notionalAccrualCalc.notional(t_from), notionalAccrualCalc.accrual(t_from)));
-                RandomVariable num = lgmv.numeraire(t_from, solver_->stateGrid(t_from), effDiscountCurve);
+                RandomVariable num = lgmv.numeraireRatio(t_from, solver_->stateGrid(t_from), {}, effDiscountCurve);
                 RandomVariable p = f / num;
 
                 RandomVariable tmp = p - underlyingNpv + provisionalNpv;

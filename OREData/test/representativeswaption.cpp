@@ -249,7 +249,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
                     lgmEuribor->addFixing(*currentFixing, lgmEuribor->fixing(evalDateAdj), false);
                     ++currentFixing;
                 }
-                acc[i](std::max(lgmUnderlying.NPV(), 0.0) / lgm->numeraire(evalTimes[i], path[0][i + 1]));
+                acc[i](std::max(lgmUnderlying.NPV(), 0.0) / lgm->numeraireRatio(evalTimes[i], path[0][i + 1]));
             }
             Settings::instance().evaluationDate() = today;
             lgmEuribor->clearFixings();

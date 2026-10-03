@@ -11,7 +11,7 @@ def run_pca():
         data = pd.read_csv('Output/scenariodump.csv')
 
         # just keep the discount factors
-        data = data.iloc[:, 3:]
+        data = data.iloc[:, 4:]
 
         # convert to zero rates
         data = -np.log(data).div(curve_times)

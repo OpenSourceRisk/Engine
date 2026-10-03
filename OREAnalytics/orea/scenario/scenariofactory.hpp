@@ -39,7 +39,8 @@ public:
     //! Build a scenario instance without filling it
     virtual const QuantLib::ext::shared_ptr<Scenario> buildScenario(QuantLib::Date asof, bool isAbsolute,
                                                                     bool isPar = false, const std::string& label = "",
-                                                                    QuantLib::Real numeraire = 0.0) const = 0;
+                                                                    QuantLib::Real numeraireRatio = QuantLib::Null<QuantLib::Real>(),
+                                                                    QuantLib::Real logdqdp = QuantLib::Null<QuantLib::Real>()) const = 0;
 };
 
 } // namespace analytics

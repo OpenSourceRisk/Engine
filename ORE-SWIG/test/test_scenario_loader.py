@@ -14,10 +14,10 @@ import ORE
 
 # Minimal CSV content matching ScenarioCSVReader expected format:
 # Date,Scenario,Numeraire,<RiskFactorKey>,<RiskFactorKey>,...
-_CSV_HEADER = "Date,Scenario,Numeraire,DiscountCurve/EUR/0,FXSpot/EURUSD/0\n"
-_CSV_ROW1   = "2020-01-03,1,1.00000,0.99500,1.12000\n"
-_CSV_ROW2   = "2020-01-06,1,1.00000,0.99490,1.12100\n"
-_CSV_ROW3   = "2020-01-07,1,1.00000,0.99480,1.12200\n"
+_CSV_HEADER = "Date,Scenario,Numeraire,Logdqdp,DiscountCurve/EUR/0,FXSpot/EURUSD/0\n"
+_CSV_ROW1   = "2020-01-03,1,1.00000,0.00000,0.99500,1.12000\n"
+_CSV_ROW2   = "2020-01-06,1,1.00000,0.00000,0.99490,1.12100\n"
+_CSV_ROW3   = "2020-01-07,1,1.00000,0.00000,0.99480,1.12200\n"
 _CSV_CONTENT = _CSV_HEADER + _CSV_ROW1 + _CSV_ROW2 + _CSV_ROW3
 
 

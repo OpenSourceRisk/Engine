@@ -62,6 +62,17 @@ public:
     /*! perform a marginal step given short rates for the rates */
     virtual Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                                const Real r_for, const bool enforceEuler = false) const = 0;
+
+    /*! get initial value of state */
+    virtual Array initialValues() const;
 };
+
+// inline
+
+inline Array FxModel::initialValues() const {
+    Array res(n() + n_aux(), 0.0);
+    res[0] = std::log(fxSpotToday()->value());
+    return res;
+}
 
 } // namespace QuantExt
