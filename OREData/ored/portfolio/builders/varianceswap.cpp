@@ -196,7 +196,9 @@ QuantLib::ext::shared_ptr<ore::data::Trade> VarSwapScriptedEngineBuilder::build(
     auto varianceSwapScriptTrade = QuantLib::ext::make_shared<VarianceSwapScripted>(
         varianceSwap->startDate(), varianceSwap->endDate(), varianceSwap->currency(),
         varianceSwap->notional(), varianceSwap->calendar(), varianceSwap->underlying(),
-        varianceSwap->longShort(), varianceSwap->strike(), varianceSwap->momentType()
+        varianceSwap->longShort(), varianceSwap->strike(), varianceSwap->momentType(),
+        varianceSwap->cap(), varianceSwap->floor(), varianceSwap->nakedOption(),
+        varianceSwap->premium()
     );
 
     varianceSwapScriptTrade->build(engineFactory);
