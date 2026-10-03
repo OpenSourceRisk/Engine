@@ -81,12 +81,12 @@ Real fx(const PathData& data, const Size ccyIndex, const Size timeIndex,
     if (ccyIndex == 0)
         return 1.0;
     return std::exp(timeIndex == 0 ? data.initialValues[data.fxIndices[ccyIndex - 1]]
-                                   : data.paths[data.fxIndices[ccyIndex - 1]][timeIndex - 1][sample]);
+                                   : data.paths[timeIndex - 1][data.fxIndices[ccyIndex - 1]][sample]);
 }
 
 Real state(const PathData& data, const Size ccyIndex, const Size timeIndex, const Size sample) {
     return timeIndex == 0 ? data.initialValues[data.irIndices[ccyIndex]]
-                          : data.paths[data.irIndices[ccyIndex]][timeIndex - 1][sample];
+                          : data.paths[timeIndex - 1][data.irIndices[ccyIndex]][sample];
 }
 
 Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathData& data, const Size timeIndex,
