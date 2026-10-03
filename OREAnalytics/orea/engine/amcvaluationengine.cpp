@@ -96,6 +96,7 @@ Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathD
     if (model->hasNonZeroMarketPriceOfRisk() && timeIndex > 0) {
         tmp *= std::exp(-data.paths[timeIndex - 1][data.logdqdpIndex][sample]);
     }
+    return tmp;
 }
 
 Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathData& data, const Size ccyIndex,
