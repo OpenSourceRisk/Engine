@@ -602,7 +602,7 @@ void XvaAnalyticImpl::buildScenarioSimMarket() {
     simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
         analytic()->market(), analytic()->configurations().simMarketParams, configuration,
         *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(),
-        false, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false,
+        false, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), true,
         analytic()->offsetScenario());
 
     if (analytic()->offsetScenario() == nullptr) {

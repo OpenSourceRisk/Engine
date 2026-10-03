@@ -349,6 +349,10 @@ const vector<Real>& ScenarioSimMarketParameters::commodityVolMoneyness(const str
     }
 }
 
+bool ScenarioSimMarketParameters::commodityVolUseAbsoluteMoneyness(const string& commodityName) const {
+    return lookup(commodityVolUseAbsoluteMoneyness_, commodityName, false);
+}
+
 const vector<Real>& ScenarioSimMarketParameters::bondFutureVolMoneyness(const string& contractName) const {
     if (bondFutureVolMoneyness_.count(contractName) > 0) {
         return bondFutureVolMoneyness_.at(contractName);
@@ -411,6 +415,10 @@ void ScenarioSimMarketParameters::setFxVolSmileDynamics(const string& key, const
 }
 void ScenarioSimMarketParameters::setCommodityVolSmileDynamics(const string& key, const string& smileDynamics) {
     commodityVolSmileDynamics_[key] = smileDynamics;
+}
+
+void ScenarioSimMarketParameters::setCommodityVolUseAbsoluteMoneyness(const string& key, bool useAbsoluteMoneyness) {
+    commodityVolUseAbsoluteMoneyness_[key] = useAbsoluteMoneyness;
 }
 
 void ScenarioSimMarketParameters::setBondFutureVolSmileDynamics(const string& key, const string& smileDynamics) {
@@ -812,6 +820,7 @@ bool ScenarioSimMarketParameters::operator==(const ScenarioSimMarketParameters& 
         commodityCurveExtrapolation_ != rhs.commodityCurveExtrapolation_ ||
         commodityVolExpiries_ != rhs.commodityVolExpiries_ || commodityVolMoneyness_ != rhs.commodityVolMoneyness_ ||
         commodityVolSimulateATMOnly_ != rhs.commodityVolSimulateATMOnly_ ||
+        commodityVolUseAbsoluteMoneyness_ != rhs.commodityVolUseAbsoluteMoneyness_ ||
         bondFutureVolSmileDynamics_ != rhs.bondFutureVolSmileDynamics_ ||
         bondFutureVolExpiries_ != rhs.bondFutureVolExpiries_ ||
         bondFutureVolMoneyness_ != rhs.bondFutureVolMoneyness_ ||
@@ -1691,6 +1700,8 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
                 if (moneyness.empty())
                     moneyness = {1.0};
                 commodityVolMoneyness_[name] = moneyness;
+                commodityVolUseAbsoluteMoneyness_[name] =
+                    XMLUtils::getChildValueAsBool(child, "AbsoluteMoneyness", false, false);
             }
         }
         setCommodityVolNames(names);
@@ -2243,6 +2254,9 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
             XMLUtils::addAttribute(doc, nameNode, "id", name);
             XMLUtils::addGenericChildAsList(doc, nameNode, "Expiries", commodityVolExpiries_.find(name)->second);
             XMLUtils::addGenericChildAsList(doc, nameNode, "Moneyness", commodityVolMoneyness_.find(name)->second);
+            if (auto it = commodityVolUseAbsoluteMoneyness_.find(name); it != commodityVolUseAbsoluteMoneyness_.end() && it->second) {
+                XMLUtils::addChild(doc, nameNode, "AbsoluteMoneyness", it->second);
+            }
             XMLUtils::appendNode(namesNode, nameNode);
         }
         for (auto it = commodityVolSmileDynamics_.begin(); it != commodityVolSmileDynamics_.end(); it++) {
@@ -2252,6 +2266,7 @@ XMLNode* ScenarioSimMarketParameters::toXML(XMLDocument& doc) const {
             XMLUtils::addChild(doc, commodityVolatilitiesNode, "SimulateATMOnly", commodityVolSimulateATMOnly_);
         }
     }
+
 
     // Bond future volatilities
     if (!bondFutureVolNames().empty()) {
