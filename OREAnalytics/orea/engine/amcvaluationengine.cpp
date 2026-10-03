@@ -92,7 +92,10 @@ Real state(const PathData& data, const Size ccyIndex, const Size timeIndex, cons
 Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathData& data, const Size timeIndex,
             const Real time, const Size sample) {
     Real state0 = state(data, 0, timeIndex, sample);
-    return model->numeraireRatio(0, time, state0);
+    auto tmp = model->numeraireRatio(0, time, state0);
+    if (model->hasNonZeroMarketPriceOfRisk() && timeIndex > 0) {
+        tmp *= std::exp(-data.paths[timeIndex - < ][data.logdqdpIndex][sample]);
+    }
 }
 
 Real discount(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathData& data, const Size ccyIndex,
