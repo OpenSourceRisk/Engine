@@ -447,7 +447,9 @@ void CrossAssetModelScenarioGenerator::init() {
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
             pathData_.irIndices.push_back(model_->pIdx(CrossAssetModel::AssetType::IR, i));
         }
-        pathData_.logdqdpIndex = model_->pIdxDqDp();
+        if (model_->hasNonZeroMarketPriceOfRisk())
+            pathData_.logdqdpIndex = model_->pIdxDqDp();
+        pathData_.initialValues.resize(model_->stateProcess()->size());
         for (Size i = 0; i < model_->stateProcess()->size(); ++i)
             pathData_.initialValues[i] = model_->stateProcess()->initialValues()[i];
         pathData_.pathTimes =

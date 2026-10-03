@@ -86,7 +86,7 @@ Real fx(const PathData& data, const Size ccyIndex, const Size timeIndex,
 
 Real state(const PathData& data, const Size ccyIndex, const Size timeIndex, const Size sample) {
     return timeIndex == 0 ? data.initialValues[data.irIndices[ccyIndex]]
-                          : data.paths[data.irIndices[ccyIndex]][timeIndex][sample];
+                          : data.paths[data.irIndices[ccyIndex]][timeIndex - 1][sample];
 }
 
 Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathData& data, const Size timeIndex,
@@ -197,8 +197,10 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
             data.irIndices.push_back(model->pIdx(CrossAssetModel::AssetType::IR, i));
         }
 
-        data.logdqdpIndex = model->pIdxDqDp();
+        if (model->hasNonZeroMarketPriceOfRisk())
+            data.logdqdpIndex = model->pIdxDqDp();
 
+        data.initialValues.resize(process->size());
         for (Size i = 0; i < process->size(); ++i)
             data.initialValues[i] = process->initialValues()[i];
 
