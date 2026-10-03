@@ -46,8 +46,11 @@ public:
 
     //! Constructor that assumes we have already assembled input parameters via API
     OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile = "",
-           Size logLevel = 31, bool console = false, bool clearLog = true,
+           Size logLevel = 31, bool console = false, bool clearLog = true, bool bufferLog = false,
            const std::filesystem::path& logRootPath = std::filesystem::path());
+    OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
+           bool console, bool clearLog,
+           const std::filesystem::path& logRootPath);
 
     //! Destructor
     virtual ~OREApp();
@@ -128,6 +131,7 @@ protected:
     bool console_;
     string outputPath_;
     bool clearLog_ = true;
+    bool bufferLog_ = false;
     std::filesystem::path logRootPath_;
     string progressLogFile_ = "";
     QuantLib::Size progressLogRotationSize_ = 100 * 1024 * 1024;
