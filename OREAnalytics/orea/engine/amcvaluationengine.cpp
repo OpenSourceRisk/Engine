@@ -94,7 +94,7 @@ Real domNum(const QuantLib::ext::shared_ptr<CrossAssetModel>& model, const PathD
     Real state0 = state(data, 0, timeIndex, sample);
     auto tmp = model->numeraireRatio(0, time, state0);
     if (model->hasNonZeroMarketPriceOfRisk() && timeIndex > 0) {
-        tmp *= std::exp(-data.paths[timeIndex - < ][data.logdqdpIndex][sample]);
+        tmp *= std::exp(-data.paths[timeIndex - 1][data.logdqdpIndex][sample]);
     }
 }
 
