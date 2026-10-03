@@ -440,10 +440,16 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // if we have an amcPathDataOutput create the PathData
     if (!amcPathDataOutput_.empty()) {
-        pathData_.fxBuffer.resize(
-            n_fx_, std::vector<std::vector<Real>>(dateGrid_->size() + 1, std::vector<Real>(totalSamples_)));
-        pathData_.irStateBuffer.resize(
-            n_ccy_, std::vector<std::vector<Real>>(dateGrid_->dates().size() + 1, std::vector<Real>(totalSamples_)));
+        pathData_.samples = totalSamples_;
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
+            pathData_.fxIndices.push_back(model_->pIdx(CrossAssetModel::AssetType::FX, i));
+        }
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+            pathData_.irIndices.push_back(model_->pIdx(CrossAssetModel::AssetType::IR, i));
+        }
+        pathData_.logdqdpIndex = model_->pIdxDqDp();
+        for (Size i = 0; i < model_->stateProcess()->size(); ++i)
+            pathData_.initialValues[i] = model_->stateProcess()->initialValues()[i];
         pathData_.pathTimes =
             std::vector<Real>(std::next(dateGrid_->timeGrid().begin(), 1), dateGrid_->timeGrid().end());
         pathData_.paths.resize(pathData_.pathTimes.size(),
@@ -483,23 +489,9 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
     DayCounter dc = model_->irModel(0)->termStructure()->dayCounter();
 
     if (!amcPathDataOutput_.empty()) {
-        for (Size k = 0; k < n_fx_; ++k) {
-            for (Size j = 0; j < timeGrid_.size(); ++j) {
-                pathData_.fxBuffer[k][j][currentSample_ - 1] =
-                    std::exp(sample.value[model_->pIdx(CrossAssetModel::AssetType::FX, k)][j]);
-            }
-        }
-
-        for (Size k = 0; k < n_ccy_; ++k) {
-            for (Size j = 0; j < timeGrid_.size(); ++j) {
-                pathData_.irStateBuffer[k][j][currentSample_ - 1] =
-                    sample.value[model_->pIdx(CrossAssetModel::AssetType::IR, k)][j];
-            }
-        }
-
         for (Size k = 0; k < n_states_; ++k) {
             for (Size j = 0; j < pathData_.pathTimes.size(); ++j) {
-                pathData_.paths[j][k].set(currentSample_ - 1, sample.value[k][j + 1]);
+                pathData_.paths[j][k].set(currentSample_ - 1, sample.value[k][gridIndexInPath_[j + 1]]);
             }
         }
     }
