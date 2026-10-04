@@ -47,7 +47,7 @@ public:
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
 
-    /*! (effective) dimension of auxilxiary state */
+    /*! (effective) dimension of auxiliary state */
     virtual Size n_aux() const = 0;
 
     /*! (effective) number of Brownians required to evolve the auxiliary state */

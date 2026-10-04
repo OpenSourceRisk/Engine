@@ -41,7 +41,6 @@ FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametriza
 }
 
 Matrix FxHestonModel::diffusion(const Time t, const Array& s) const {
-    QL_REQUIRE(s.size() == 2, "FxHestonModel::volatility(" << t << "," << s << "): state array of size 2 required.");
     Matrix res(2, 2);
     res(0, 0) = s[1] > 0.0 ? std::sqrt(s[1])
                            : (disc_ == FxHestonModel::Discretization::Reflection ? Real(-std::sqrt(s[1])) : 0.0);
