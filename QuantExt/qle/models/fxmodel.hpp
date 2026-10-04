@@ -24,9 +24,9 @@
 #pragma once
 
 #include <ql/stochasticprocess.hpp>
+#include <qle/models/irmodel.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
-#include <qle/models/irmodel.hpp>
 
 namespace QuantExt {
 
@@ -53,11 +53,14 @@ public:
     /*! (effective) number of Brownians required to evolve the auxilliary state */
     virtual Size m_aux() const = 0;
 
+    /*! state process, this has n() + n_aux() state and m() + m_aux() factors, not mandatory to implement */
+    virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
+
     /*! get initial value of state */
     virtual Array initialValue() const { return Array(1, std::log(fxSpotToday()->value())); }
 
-    /*! get spot volatility at time t for state s */
-    virtual double volatility(const Time t, const Array& s) const = 0;
+    /*! get diffusion matrix, this is of size (n + n_aux) x (m + m_aux) */
+    virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const = 0;
 
     /*! perform a marginal step given short rates for the rates */
     virtual Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
@@ -73,6 +76,10 @@ inline Array FxModel::initialValues() const {
     Array res(n() + n_aux(), 0.0);
     res[0] = std::log(fxSpotToday()->value());
     return res;
+}
+
+inline Matrix FxModel::diffusion(const QuantLib::Time t, const QuantLib::Array& x) const {
+    return stateProcess()->diffusion(t, x);
 }
 
 } // namespace QuantExt

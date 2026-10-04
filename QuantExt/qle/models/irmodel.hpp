@@ -59,7 +59,10 @@ public:
     /*! get initial value of state */
     virtual Array initialValues() const { return Array(n() + n_aux(), 0.0); }
 
-    /*! stochastic process, this has dimension n() + n_aux() and m() + m_aux() Brownian drivers */
+    /*! get diffusion matrix, this is of size (n + n_aux) x (m + m_aux) */
+    virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const;
+
+    /*! state process, this has n() + n_aux() state and m() + m_aux() factors, not mandatory to implement */
     virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
 
     /*! discount bond depending on state (of dimension n()) */
@@ -88,5 +91,11 @@ public:
     /*! clone the irmodel */
     virtual ext::shared_ptr<IrModel> clone() const = 0;
 };
+
+// definitions
+
+inline Matrix IrModel::diffusion(const QuantLib::Time t, const QuantLib::Array& x) const {
+    return stateProcess()->diffusion(t, x);
+}
 
 } // namespace QuantExt

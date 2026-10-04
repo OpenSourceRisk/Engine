@@ -44,7 +44,9 @@ public:
     Size n_aux() const override { return 0; }
     Size m_aux() const override { return 0; }
 
-    double volatility(const Time t, const Array& s) const override;
+    QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override;
+
+    Matrix diffusion(const Time t, const Array& s) const override;
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                        const Real r_for, const bool enforceEuler = false) const override;
@@ -75,7 +77,13 @@ inline FxBsModel::FxBsModel(const QuantLib::ext::shared_ptr<FxBsParametrization>
     arguments_[0] = parametrization_->parameter(0);
 }
 
-inline double FxBsModel::volatility(const Time t, const Array&) const { return parametrization_->sigma(t); }
+inline QuantLib::ext::shared_ptr<StochasticProcess> FxBsModel::stateProcess() const {
+    QL_FAIL("FxBsModel: state process not yet implemented.");
+}
+
+inline Matrix FxBsModel::diffusion(const Time t, const Array&) const {
+    return Matrix(1, 1, parametrization_->sigma(t));
+}
 
 inline Array FxBsModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                                      const Real r_for, const bool enforceEuler) const {
