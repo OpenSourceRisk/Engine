@@ -41,19 +41,20 @@ public:
     /*! today's fx rate on which the model is based */
     virtual Handle<Quote> fxSpotToday() const = 0;
 
-    /*! dimension of model state, excluding auxilliary states */
+    /*! dimension of model state, excluding auxiliary states */
     virtual Size n() const = 0;
 
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
 
-    /*! (effective) dimension of auxilliary state */
+    /*! (effective) dimension of auxilxiary state */
     virtual Size n_aux() const = 0;
 
-    /*! (effective) number of Brownians required to evolve the auxilliary state */
+    /*! (effective) number of Brownians required to evolve the auxiliary state */
     virtual Size m_aux() const = 0;
 
-    /*! state process, this has n() + n_aux() state and m() + m_aux() factors, not mandatory to implement */
+    /*! state process, this has n() + n_aux() state and m() + m_aux() factors;
+        subclasses must implement, but may QL_FAIL if not yet supported */
     virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
 
     /*! get initial value of state */

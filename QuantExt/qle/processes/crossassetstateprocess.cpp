@@ -651,7 +651,7 @@ Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const 
             setSubMatrix(res,
                          model_->comModel(i)->diffusion(
                              t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0),
-                                                  model_->comModel(i)->n() + model_->fxModel(i)->n_aux())),
+                                                  model_->comModel(i)->n() + model_->comModel(i)->n_aux())),
                          model_, CrossAssetModel::AssetType::COM, i);
         }
 

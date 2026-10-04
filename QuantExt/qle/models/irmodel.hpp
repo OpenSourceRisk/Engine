@@ -43,16 +43,16 @@ public:
     /*! yield term structure to which the IrModel is (initially) calibrated */
     virtual Handle<YieldTermStructure> termStructure() const = 0;
 
-    /*! dimension of model state, excluding auxilliary states */
+    /*! dimension of model state, excluding auxiliary states */
     virtual Size n() const = 0;
 
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
 
-    /*! (effective) dimension of auxilliary state, typically to evaluate the numeraire in the BA-measure */
+    /*! (effective) dimension of auxiliary state, typically to evaluate the numeraire in the BA-measure */
     virtual Size n_aux() const = 0;
 
-    /*! (effective) number of Brownians required to evolve the auxilliary state, typcially for exact discretization
+    /*! (effective) number of Brownians required to evolve the auxiliary state, typcially for exact discretization
      * schemes */
     virtual Size m_aux() const = 0;
 
@@ -62,7 +62,8 @@ public:
     /*! get diffusion matrix, this is of size (n + n_aux) x (m + m_aux) */
     virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const;
 
-    /*! state process, this has n() + n_aux() state and m() + m_aux() factors, not mandatory to implement */
+    /*! state process, this has n() + n_aux() state and m() + m_aux() factors;
+        subclasses must implement, but may QL_FAIL if not yet supported */
     virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
 
     /*! discount bond depending on state (of dimension n()) */
