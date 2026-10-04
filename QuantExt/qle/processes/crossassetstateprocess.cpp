@@ -65,8 +65,7 @@ inline void setSubMatrix(Matrix& m, const Matrix& tmp,
                          const QuantExt::CrossAssetModel::AssetType& t, const Size& i) {
     for (Size i2 = 0; i2 < tmp.rows(); ++i2)
         for (Size j2 = 0; j2 < tmp.columns(); ++j2)
-            setValue2(m, tmp(i2, j2), model, CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::IR, i, i2,
-                      j2);
+            setValue2(m, tmp(i2, j2), model, t, i, t, i, i2, j2);
 }
 
 inline Array getProjectedArray(const Array& source, Size start, Size length) {
