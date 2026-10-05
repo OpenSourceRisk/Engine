@@ -68,8 +68,10 @@ void populateLinkedCurves(XMLNode* node, const string& key, set<LinkedCurveId>& 
         QL_REQUIRE(curveId != parentCurveId, "LinkedCurve node in " << nodeName << " "
             << key << " is pointing at itself.");
         if (auto it = linkedCurveToParentCurve.find(curveId); it != linkedCurveToParentCurve.end()) {
-            WLOG("Could not add linked curve (" << type << ", " << id << ") for (" << nodeName << ", " << key
-                << ") because it was linked to (" << it->second.first << ", " << it->second.second << ")");
+            if (parentCurveId != it->second) {
+                WLOG("Could not add linked curve (" << type << ", " << id << ") for (" << nodeName << ", " << key
+                    << ") because it was linked to (" << it->second.first << ", " << it->second.second << ")");
+            }
         } else {
             linkedCurves.insert(curveId);
             linkedCurveToParentCurve.emplace(curveId, LinkedCurveId{ nodeName, key });
