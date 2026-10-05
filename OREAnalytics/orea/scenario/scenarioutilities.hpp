@@ -37,7 +37,6 @@ QuantLib::Real getDifferenceScenario(const RiskFactorKey::KeyType keyType, const
 QuantLib::ext::shared_ptr<Scenario> getDifferenceScenario(const QuantLib::ext::shared_ptr<Scenario>& s1,
                                                           const QuantLib::ext::shared_ptr<Scenario>& s2,
                                                           const QuantLib::Date& targetScenarioAsOf = QuantLib::Date(),
-                                                          const QuantLib::Real targetScenarioNumeraire = 0.0,
                                                           const bool allowAdditionalKeysInS2 = false);
 
 QuantLib::Real addDifferenceToScenario(const RiskFactorKey::KeyType keyType, const QuantLib::Real v,
@@ -46,7 +45,6 @@ QuantLib::Real addDifferenceToScenario(const RiskFactorKey::KeyType keyType, con
 QuantLib::ext::shared_ptr<Scenario> addDifferenceToScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
                                                             const QuantLib::ext::shared_ptr<Scenario>& d,
                                                             const QuantLib::Date& targetScenarioAsOf = QuantLib::Date(),
-                                                            const QuantLib::Real targetScenarioNumeraire = 0.0,
                                                             const bool allowAdditionalKeysInD = false);
 
 QuantLib::ext::shared_ptr<Scenario>

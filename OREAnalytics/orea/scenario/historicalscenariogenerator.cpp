@@ -390,13 +390,13 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::nextKey(const D
     calculationDetails_.resize(baseScenario_->keys().size());
 
     if (generateDifferenceScenarios_)
-        scen = getDifferenceScenario(s1, s2, d, 1.0); 
+        scen = getDifferenceScenario(s1, s2, d);
     if (!s1->has(key) || !s2->has(key))
             DLOG("Missing key in historical scenario (" << io::iso_date(s1->asof()) << "," << io::iso_date(s2->asof())
                                                         << "): " << key << " => no move in this factor");
 
     if (generateDifferenceScenarios_)
-        scen = getDifferenceScenario(s1, s2, d, 1.0); 
+        scen = getDifferenceScenario(s1, s2, d);
     else {
         Real base = baseScenario_->get(key);
         Real v1 = 1.0, v2 = 1.0;

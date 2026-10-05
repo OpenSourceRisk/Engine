@@ -16,23 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <qle/pricingengines/mcengineregression.hpp>
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>
 #include <boost/serialization/array.hpp>
+#include <qle/pricingengines/mcengineregression.hpp>
 
 namespace QuantExt {
 
-McRegressionModel::McRegressionModel(const Real observationTime,
-                                                       const std::vector<McCashflowInfo>& cashflowInfo,
-                                                       const std::function<bool(std::size_t)>& cashflowRelevant,
-                                                       const CrossAssetModel& model,
-                                                       const McRegressionModel::RegressorModel regressorModel,
-                                                       const Real regressionVarianceCutoff,
-                                                       const Size regressionMaxSimTimesIr,
-                                                       const Size regressionMaxSimTimesFx,
-                                                       const Size regressionMaxSimTimesEq,
-                                                       const McRegressionModel::VarGroupMode regressionVarGroupMode)
+McRegressionModel::McRegressionModel(const Real observationTime, const std::vector<McCashflowInfo>& cashflowInfo,
+                                     const std::function<bool(std::size_t)>& cashflowRelevant,
+                                     const CrossAssetModel& model,
+                                     const McRegressionModel::RegressorModel regressorModel,
+                                     const Real regressionVarianceCutoff, const Size regressionMaxSimTimesIr,
+                                     const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
+                                     const McRegressionModel::VarGroupMode regressionVarGroupMode)
     : observationTime_(observationTime), regressionVarianceCutoff_(regressionVarianceCutoff) {
 
     // we always include the full model state as of the observation time
@@ -70,8 +67,8 @@ McRegressionModel::McRegressionModel(const Real observationTime,
             modelEqIndices.insert(model.pIdx(CrossAssetModel::AssetType::EQ, i));
     }
 
-    auto fillRegressorTimesModelIndices = [this, &cashflowInfo, &cashflowRelevant] (
-        const std::set<Size>& modelIndices, Size maxSimTimes) {
+    auto fillRegressorTimesModelIndices = [this, &cashflowInfo, &cashflowRelevant](const std::set<Size>& modelIndices,
+                                                                                   Size maxSimTimes) {
         if (modelIndices.empty()) {
             return;
         }
@@ -121,13 +118,25 @@ McRegressionModel::McRegressionModel(const Real observationTime,
     } else {
         QL_FAIL("RegressionModelRegressionModel(): unknown regressionVarGroupMode");
     }
+
+    // prepare a weighted regression
+    // for this alternative, we need to comment out the numeraire adjustment under P in mcmultilegbaseengine.hpp
+
+    // if (model.hasNonZeroMarketPriceOfRisk()) {
+    //     weightTime_ = 0.0;
+    //     for (Size i = 0; i < cashflowInfo.size(); ++i) {
+    //         if (!cashflowRelevant(i))
+    //             continue;
+    //         weightTime_ = std::max(weightTime_, cashflowInfo[i].payTime);
+    //     }
+    //     weightProcessIndex_ = model.pIdxDqDp();
+    // }
 }
 
-void McRegressionModel::train(const Size polynomOrder,
-                                                  const LsmBasisSystem::PolynomialType polynomType,
-                                                  const RandomVariable& regressand,
-                                                  const std::vector<std::vector<const RandomVariable*>>& paths,
-                                                  const std::set<Real>& pathTimes, const Filter& filter) {
+void McRegressionModel::train(const Size polynomOrder, const LsmBasisSystem::PolynomialType polynomType,
+                              const RandomVariable& regressand,
+                              const std::vector<std::vector<const RandomVariable*>>& paths,
+                              const std::set<Real>& pathTimes, const Filter& filter) {
 
     // check if the model is in the correct state
 
@@ -141,9 +150,8 @@ void McRegressionModel::train(const Size polynomOrder,
     if (!regressand.deterministic() || !QuantLib::close_enough(regressand.at(0), 0.0)) {
         for (auto const& [t, modelIdx] : regressorTimesModelIndices_) {
             auto pt = pathTimes.find(t);
-            QL_REQUIRE(pt != pathTimes.end(),
-                       "RegressionModeltrain(): internal error: did not find regressor time "
-                           << t << " in pathTimes.");
+            QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error: did not find regressor time "
+                                                  << t << " in pathTimes.");
             regressor.push_back(paths[std::distance(pathTimes.begin(), pt)][modelIdx]);
         }
     }
@@ -169,10 +177,24 @@ void McRegressionModel::train(const Size polynomOrder,
 
         basisFns_ = multiPathBasisSystem(regressor.size(), polynomOrder, polynomType, varGroups_, Null<Size>());
 
+        // determine weights (if market price of risk is present)
+        RandomVariable weights;
+        // if(weightProcessIndex_ != Null<Size>()) {
+        //     auto pt = pathTimes.find(weightTime_);
+        //     QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
+        //                                           << weightTime_ << " in pathTimes.");
+        //     auto pt0 = pathTimes.find(observationTime_);
+        //     QL_REQUIRE(pt0 != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
+        //                                            << observationTime_ << " in pathTimes.");
+        //     // weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_]);
+        //     weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_] -
+        //     *paths[std::distance(pathTimes.begin(), pt0)][weightProcessIndex_]);
+        // }
+
         // compute the regression coefficients
 
-        regressionCoeffs_ =
-            regressionCoefficients(regressand, regressor, basisFns_, filter, RandomVariableRegressionMethod::QR);
+        regressionCoeffs_ = regressionCoefficients(regressand, regressor, basisFns_, filter, weights,
+                                                   RandomVariableRegressionMethod::QR);
 
     } else {
 
@@ -189,10 +211,9 @@ void McRegressionModel::train(const Size polynomOrder,
     isTrained_ = true;
 }
 
-RandomVariable
-McRegressionModel::apply(const Array& initialState,
-                                             const std::vector<std::vector<const RandomVariable*>>& paths,
-                                             const std::set<Real>& pathTimes) const {
+RandomVariable McRegressionModel::apply(const Array& initialState,
+                                        const std::vector<std::vector<const RandomVariable*>>& paths,
+                                        const std::set<Real>& pathTimes) const {
 
     // check if model is trained
 
@@ -293,19 +314,19 @@ McRegressionModel::apply(const Array& initialState,
 }
 
 template <class Archive> void McRegressionModel::serialize(Archive& ar, const unsigned int version) {
-    ar& observationTime_;
-    ar& regressionVarianceCutoff_;
-    ar& isTrained_;
-    ar& regressorTimesModelIndices_;
-    ar& coordinateTransform_;
-    ar& regressionCoeffs_;
-    ar& varGroups_;
+    ar & observationTime_;
+    ar & regressionVarianceCutoff_;
+    ar & isTrained_;
+    ar & regressorTimesModelIndices_;
+    ar & coordinateTransform_;
+    ar & regressionCoeffs_;
+    ar & varGroups_;
 
     // serialise the function by serialising the paramters needed
-    ar& basisDim_;
-    ar& basisOrder_;
-    ar& basisType_;
-    ar& basisSystemSizeBound_;
+    ar & basisDim_;
+    ar & basisOrder_;
+    ar & basisType_;
+    ar & basisSystemSizeBound_;
 
     // if deserialising, recreate the basisFns_ by passing the individual parameters to the function
     if (Archive::is_loading::value) {
@@ -314,10 +335,8 @@ template <class Archive> void McRegressionModel::serialize(Archive& ar, const un
     }
 }
 
-template void QuantExt::McRegressionModel::serialize(boost::archive::binary_iarchive& ar,
-                                                                         const unsigned int version);
-template void QuantExt::McRegressionModel::serialize(boost::archive::binary_oarchive& ar,
-                                                                         const unsigned int version);
+template void QuantExt::McRegressionModel::serialize(boost::archive::binary_iarchive& ar, const unsigned int version);
+template void QuantExt::McRegressionModel::serialize(boost::archive::binary_oarchive& ar, const unsigned int version);
 } // namespace QuantExt
 
 BOOST_CLASS_EXPORT_IMPLEMENT(QuantExt::McRegressionModel);

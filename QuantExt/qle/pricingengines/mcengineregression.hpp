@@ -77,6 +77,8 @@ private:
     LsmBasisSystem::PolynomialType basisType_ = LsmBasisSystem::PolynomialType::Monomial;
     Size basisSystemSizeBound_ = Null<Size>();
     std::set<std::set<Size>> varGroups_ = {};
+    // Size weightProcessIndex_ = Null<Size>();
+    // Real weightTime_ = Null<Real>();
 
     friend class boost::serialization::access;
     template <class Archive> void serialize(Archive& ar, const unsigned int version);

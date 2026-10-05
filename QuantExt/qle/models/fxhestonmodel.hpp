@@ -70,6 +70,8 @@ public:
 
     const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization() const { return parametrization_; }
 
+    Array initialValues() const override;
+
 private:
     void generateArguments() override;
     QuantLib::ext::shared_ptr<FxHestonParametrization> parametrization_;

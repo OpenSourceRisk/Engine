@@ -30,14 +30,20 @@ namespace ore {
 namespace analytics {
 
 struct PathData {
-    std::vector<std::vector<std::vector<QuantLib::Real>>> fxBuffer;
-    std::vector<std::vector<std::vector<QuantLib::Real>>> irStateBuffer;
+    QuantLib::Size samples = 0;
+    std::vector<QuantLib::Size> fxIndices;
+    std::vector<QuantLib::Size> irIndices;
+    QuantLib::Size logdqdpIndex = 0;
+    std::vector<QuantLib::Real> initialValues;
     std::vector<QuantLib::Real> pathTimes;
     std::vector<std::vector<QuantExt::RandomVariable>> paths;
     friend class boost::serialization::access;
     template <class Archive> void serialize(Archive& ar, const unsigned int version) {
-        ar& fxBuffer;
-        ar& irStateBuffer;
+        ar& samples;
+        ar& fxIndices;
+        ar& irIndices;
+        ar& logdqdpIndex;
+        ar& initialValues;
         ar& pathTimes;
         ar& paths;
     }

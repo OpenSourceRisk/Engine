@@ -58,9 +58,9 @@ public:
 
 class TestSimMarket : public SimMarket {
 public:
-    TestSimMarket(const Date& asof, Real numeraire) : SimMarket(false) {
+    TestSimMarket(const Date& asof, Real numeraireRatio) : SimMarket(false) {
         asof_ = asof;
-        numeraire_ = numeraire;
+        numeraireRatio_ = numeraireRatio;
     }
 
     void preUpdate() override {}

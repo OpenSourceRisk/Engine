@@ -71,7 +71,7 @@ HestonModelBuilder::HestonModelBuilder(
       earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError), discretization_(discretization),
       referenceCalibrationGrid_(referenceCalibrationGrid), dontCalibrate_(dontCalibrate) {
 
-    if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None")
+    if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None" || dontCalibrate_)
         processType_ = AssetModelWrapper::ProcessType::Heston;
     else
         processType_ = AssetModelWrapper::ProcessType::PiecewiseHeston;
@@ -111,7 +111,12 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
         DLOG("Build a Heston Model with constant parameters");
         auto model = hmc.model();
 
-        if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None") {
+        // Skip building the piecewise time-dependent model when calibration is disabled (e.g. when this builder
+        // is used by PortfolioAnalyser against a DependencyMarket with Calibrate=false): in that case
+        // HestonModelCalibration::model() never calls buildHelpers(), so expiryDates_ stays empty and
+        // ptdModel() would fail to construct a TimeGrid from an empty time sequence. Fall back to the
+        // uncalibrated constant-parameter process instead, same as for ConstantBestFit / None.
+        if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None" || dontCalibrate_) {
             processes.push_back(model->process());
             calibrationResults_.push_back(hmc.results());
         } else {

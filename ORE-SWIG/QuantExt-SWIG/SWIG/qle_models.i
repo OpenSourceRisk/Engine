@@ -296,7 +296,7 @@ public:
                            const bool evaluateBankAccount = true);
     ext::shared_ptr<StochasticProcess> stateProcess() const override;
     const ext::shared_ptr<QuantExt::IrLgm1fParametrization> parametrization() const;
-    Real numeraire(const Time t, const Real x,
+    Real numeraireRatio(const Time t, const Real x,
                    const Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
     Real bankAccountNumeraire(const Time t, const Real x, const Real y,
                               const Handle<YieldTermStructure> discountCurve = Handle<YieldTermStructure>()) const;
