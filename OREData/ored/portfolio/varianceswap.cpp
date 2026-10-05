@@ -101,9 +101,24 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
         cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
 
     bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
-    // FIXME: missing prefix for isCapOrFloor gate
+    string assetPrefix;
+    switch (assetClassUnderlying_) {
+    case AssetClass::EQ:
+        assetPrefix = "Equity";
+        break;
+    case AssetClass::FX:
+        assetPrefix = "Fx";
+        break;
+    case AssetClass::COM:
+        assetPrefix = "Commodity";
+        break;
+    default:
+        QL_FAIL("Unsupported asset class " << assetClassUnderlying_);
+    }
+
     string tradeTypeBuilder = !isCapOrFloor ? tradeType_
-                                            : (nakedOption_ ? "VarianceCapFloor" : "CappedFlooredVarianceSwap");
+                                            : nakedOption_ ? assetPrefix + "VarianceCapFloor"
+                                            : assetPrefix + "CappedFlooredVarianceSwap";
     // Pricing Engine
     QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeTypeBuilder);
     QL_REQUIRE(builder, "No builder found for " << tradeTypeBuilder);
@@ -124,12 +139,25 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
 
     QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
 
+    string configuration = varSwapBuilder->configuration(MarketContext::pricing);
     varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
     setSensitivityTemplate(*varSwapBuilder);
     addProductModelEngine(*varSwapBuilder);
 
+    Real mult = (longShort == QuantLib::Position::Long ? 1.0 : -1.0);
+
+    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
+    vector<Real> additionalMultipliers;
+    string discountCurve = envelope().additionalField("discount_curve", false, string());
+    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mult, premium_,
+                                       -mult, ccy, discountCurve,
+                                       engineFactory, configuration, varSwapBuilder);
+    maturity_ = max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
+
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap));
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers  ));
 
     npvCurrency_ = currency_;
     notionalCurrency_ = currency_;
@@ -187,6 +215,7 @@ void VarSwap::fromXML(XMLNode* node) {
     floor_ = XMLUtils::getChildValueAsDouble(vNode, "Floor", false);
     string nakedOptionStr = XMLUtils::getChildValue(vNode, "NakedOption", false);
     nakedOption_ = nakedOptionStr.empty() ? false : parseBool(nakedOptionStr);
+    premium_.fromXML(vNode);
     initIndexName();
 }
 
@@ -215,6 +244,8 @@ XMLNode* VarSwap::toXML(ore::data::XMLDocument& doc) const {
         XMLUtils::addChild(doc, vNode, "Cap", cap_);
     if (!close_enough(floor_, 0.0))
         XMLUtils::addChild(doc, vNode, "Floor", floor_);
+    if (!premium_.premiumData().empty())
+        XMLUtils::appendNode(vNode, premium_.toXML(doc));
     return node;
 }
 

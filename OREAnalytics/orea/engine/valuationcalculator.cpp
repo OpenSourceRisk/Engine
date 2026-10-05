@@ -70,7 +70,7 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
                         trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window,
                                          CashflowDataMode::Core),
                         simMarket, Market::defaultConfiguration, baseCcyCode_) /
-                    simMarket->numeraire();
+                    simMarket->numeraireRatio();
         }
         outputCube->set(npv(tradeIndex, trade, simMarket) + flows, tradeIndex, dateIndex, sample, index_);
     }
@@ -84,7 +84,7 @@ void NPVCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, S
 
 Real NPVCalculator::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Trade>& trade,
                         const QuantLib::ext::shared_ptr<SimMarket>& simMarket) {
-    return trade->instrument()->NPV() * fxRates_[tradeCcyIndex_[tradeIndex]] / simMarket->numeraire();
+    return trade->instrument()->NPV() * fxRates_[tradeCcyIndex_[tradeIndex]] / simMarket->numeraireRatio();
 }
 
 Real ExerciseCalculator::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Trade>& trade,
@@ -99,7 +99,7 @@ Real ExerciseCalculator::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Tr
       
     Real exerciseValue = optionWrapper->cachedExerciseValue();
     Real fx = fxRates_[tradeCcyIndex_[tradeIndex]];
-    Real numeraire = simMarket->numeraire();
+    Real numeraire = simMarket->numeraireRatio();
 
     return exerciseValue * fx / numeraire;
 }
@@ -160,7 +160,7 @@ void CashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade
         netNegativeFlow = 0;
     }
 
-    Real numeraire = simMarket->numeraire();
+    Real numeraire = simMarket->numeraireRatio();
 
     outputCube->set(netPositiveFlow / numeraire, tradeIndex, dateIndex, sample, index_);
     outputCube->set(netNegativeFlow / numeraire, tradeIndex, dateIndex, sample, index_+1);
@@ -197,9 +197,9 @@ void NPVCalculatorFXT0::calculate(const QuantLib::ext::shared_ptr<Trade>& trade,
                         trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window,
                                          CashflowDataMode::Core),
                         t0Market_, Market::defaultConfiguration, baseCcyCode_) /
-                    simMarket->numeraire();
+                    simMarket->numeraireRatio();
         }
-        outputCube->set(npv(tradeIndex, trade, simMarket) + flows / simMarket->numeraire(), tradeIndex, dateIndex,
+        outputCube->set(npv(tradeIndex, trade, simMarket) + flows / simMarket->numeraireRatio(), tradeIndex, dateIndex,
                         sample, index_);
     }
 }
@@ -217,7 +217,7 @@ Real NPVCalculatorFXT0::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Tra
     if (close_enough(npv, 0.0))
         return npv;
     Real fx = fxRates_[tradeCcyIndex_[tradeIndex]];
-    Real numeraire = simMarket->numeraire();
+    Real numeraire = simMarket->numeraireRatio();
     return npv * fx / numeraire;
 }
 

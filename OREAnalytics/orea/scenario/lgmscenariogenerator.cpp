@@ -53,7 +53,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> LgmScenarioGenerator::nextPath(
         // Asset index 0 in sample.value[0][i+1] refers to the domestic currency process,
         // the only one here.
         Real z0 = sample.value[0][i + 1]; // second index = 0 holds initial values
-        scenarios[i]->setNumeraire(model_->numeraire(t, z0));
+        scenarios[i]->setNumeraireRatio(model_->numeraireRatio(t, z0));
 
         Real z = sample.value[0][i + 1]; // LGM factor value, second index = 0 holds initial values
         for (Size k = 0; k < simMarketConfig_->yieldCurveTenors(ccy).size(); k++) {

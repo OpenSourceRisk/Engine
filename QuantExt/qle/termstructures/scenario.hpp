@@ -146,9 +146,14 @@ public:
     virtual void label(const string&) = 0;
 
     //! Get Numeraire ratio n = N(t) / N(0) so that Price(0) = N(0) * E [Price(t) / N(t) ]
-    virtual Real getNumeraire() const = 0;
+    virtual Real getNumeraireRatio() const = 0;
     //! Set the Numeraire ratio n = N(t) / N(0) so that Price(0) = N(0) * E [Price(t) / N(t) ]
-    virtual void setNumeraire(Real n) = 0;
+    virtual void setNumeraireRatio(Real n) = 0;
+
+    //! Get log(dQ/dP)
+    virtual Real getLogdqdp() const = 0;
+    //! Set log(dQ/dP)
+    virtual void setLogdqdp(Real d) = 0;
 
     //! Check whether this scenario provides the data for the given key
     virtual bool has(const RiskFactorKey& key) const = 0;
