@@ -271,17 +271,12 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
     report->addColumn("TradeType", string());
     report->addColumn("Maturity", Date());
     report->addColumn("MaturityTime", double(), 6);
-    report->addColumn("NPV_Base", double(), precision);
-    report->addColumn("NPV_Scenario", double(), precision);
-    report->addColumn("NPV_Diff", double(), precision);
-    report->addColumn("NpvCurrency", string());
     report->addColumn("NPV(Base)_Base", double(), precision);
     report->addColumn("NPV(Base)_Scenario", double(), precision);
     report->addColumn("NPV(Base)_Diff", double(), precision);
     report->addColumn("BaseCurrency", string());
-    report->addColumn("Notional", double(), 2);
     report->addColumn("Notional(Base)", double(), 2);
-    report->addColumn("NettingSet", string());
+    report->addColumn("NettingSetId", string());
     report->addColumn("Counterparty", string());
 
     for (auto const& [tradeId, trade] : portfolio->trades()) {
@@ -299,10 +294,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             Date maturity = trade->maturity();
             DayCounter dc = ActualActual(ActualActual::ISDA);
             Date today = Settings::instance().evaluationDate();
-            string npvCcy = trade->npvCurrency();
-            Real fx = 1.0, fxNotional = 1.0;
-            if (npvCcy != baseCcy)
-                fx = simMarket->fxRate(npvCcy + baseCcy, marketConfiguration)->value();
+            Real fxNotional = 1.0;
             if (trade->notionalCurrency() != "" && trade->notionalCurrency() != baseCcy)
                 fxNotional = simMarket->fxRate(trade->notionalCurrency() + baseCcy, marketConfiguration)->value();
             if (fabs(sensi) > threshold || QuantLib::close_enough(sensi, threshold)) {
@@ -312,15 +304,10 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                 report->add(trade->tradeType());
                 report->add(maturity);
                 report->add(maturity == QuantLib::Null<Date>() ? Null<Real>() : dc.yearFraction(today, maturity));
-                report->add(npv0);
-                report->add(npv);
-                report->add(sensi);
-                report->add(npvCcy);
-                report->add(npv0 * fx);
-                report->add(npv * fx);
-                report->add(sensi * fx);
+                report->add(npv0); //NPV base ccy
+                report->add(npv); //NPV Scenario base ccy
+                report->add(sensi); //NPV Diff
                 report->add(baseCcy);
-                report->add(trade->notional());
                 report->add(trade->notional() == Null<Real>() || trade->notionalCurrency() == "" ? Null<Real>() : trade->notional() * fxNotional);
                 report->add(trade->envelope().nettingSetId());
                 report->add(trade->envelope().counterparty());
