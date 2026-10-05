@@ -78,7 +78,7 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen,
     const QuantLib::ext::shared_ptr<NPVCube>& cube,
     const set<std::pair<string, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>& modelBuilders, bool dryRun,
-    bool includePeriodCashflow)
+    bool includePeriodCashflow, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory)
     : useSingleThreadedEngine_(true), portfolio_(portfolio), simMarket_(simMarket), hisScenGen_(hisScenGen),
       cube_(cube), dryRun_(dryRun),
       npvCalculator_([baseCurrency, includePeriodCashflow](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
@@ -109,7 +109,8 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     auto grid = QuantLib::ext::make_shared<DateGrid>();
     valuationEngine_ = QuantLib::ext::make_shared<ValuationEngine>(
         simMarket_->asofDate(), grid, simMarket_, modelBuilders, true,
-        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), false);
+        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), false,
+        engineFactory);
 }
 
 HistoricalPnlGenerator::HistoricalPnlGenerator(
@@ -303,7 +304,8 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                             auto grid = QuantLib::ext::make_shared<ore::data::DateGrid>();
                             auto valEngine = QuantLib::ext::make_shared<ValuationEngine>(
                                 simMkt->asofDate(), grid, simMkt, engFactory->modelBuilders(), true,
-                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected));
+                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected),
+                                true, engFactory);
 
                             // Process assigned risk factor keys
                             for (auto const& key : threadKeys[id]) {
