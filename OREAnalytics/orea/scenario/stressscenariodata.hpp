@@ -31,6 +31,7 @@
 #include <qle/termstructures/dynamicstype.hpp>
 
 #include <boost/variant.hpp>
+#include <regex>
 #include <set>
 
 namespace ore {
@@ -52,13 +53,26 @@ public:
 
     // If neither quoteNames nor quoteRegex is given, the shift is applied to all quotes of the curve.
     struct ParShift {
+        ParShift(QuantLib::Real shift, QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt)
+            : shift(shift), shiftType(std::move(shiftType)) {}
+        ParShift(std::string quoteRegexStr, QuantLib::Real shift,
+            QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt);
+        ParShift(std::set<std::string> quotes, QuantLib::Real shift,
+            QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt)
+            : quotes(std::move(quotes)), shift(shift), shiftType(std::move(shiftType)) {}
+
         // Give an explicit list of quote names.
         std::set<std::string> quotes;
         // A regex to match quotes.
-        std::string quoteRegex;
+        std::string quoteRegexStr;
+        QuantLib::ext::optional<std::regex> quoteRegex;
+        // Shift value.
+        QuantLib::Real shift = 0.0;
         // An optional shift type, if not given the default from the parent CurveShiftParData is used.
         QuantLib::ext::optional<ShiftType> shiftType;
-        Real shift = 0.0;
+
+        // Check if this ParShift applies to the given quote name.
+        bool appliesToQuote(const std::string& quoteName) const;
     };
 
     struct CurveShiftParData {
@@ -71,6 +85,9 @@ public:
         QuantLib::ext::optional<ShiftType> shiftType;
         // The list of shifts applying to different blocks of par rates in the curve.
         std::vector<ParShift> shifts;
+
+        // Get the shift details for a given quote name. If no shift is found, return an invalid ShiftDetails.
+        ShiftDetails getShift(const std::string& quoteName) const;
     };
 
     struct CurveShiftData {

@@ -170,10 +170,16 @@ public:
     virtual const bool isAbsolute() const = 0;
     //! Set if this is an absolute scenario
     virtual void setAbsolute(const bool b) = 0;
-    //! Does this scenario contain par rates
+
+    //! Return the scenario-wide default par / non-par interpretation.
     virtual const bool isPar() const = 0;
-    //! Set if this is a par scenario
+    //! Set the scenario-wide default par / non-par interpretation.
     virtual void setPar(const bool b) = 0;
+    //! Return the par / non-par interpretation for the risk factor structure with type `rfType` and name `rfName`.
+    virtual bool isPar(RiskFactorKey::KeyType rfType, const std::string& rfName) const = 0;
+    //! Set the par / non-par interpretation for the risk factor structure with type `rfType` and name `rfName`.
+    virtual void setPar(RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) = 0;
+
     //! Get coordinates
     virtual const std::map<std::pair<RiskFactorKey::KeyType, std::string>, std::vector<std::vector<Real>>>&
     coordinates() const = 0;

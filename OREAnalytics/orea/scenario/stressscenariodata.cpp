@@ -70,8 +70,8 @@ void curveShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
                 auto shiftNode = XMLUtils::addChild(doc, shiftsNode, "Shift");
                 if (shift.shiftType)
                     XMLUtils::addChild(doc, shiftNode, "ShiftType", ore::data::to_string(*shift.shiftType));
-                if (!shift.quoteRegex.empty())
-                    XMLUtils::addChild(doc, shiftNode, "QuoteRegex", shift.quoteRegex);
+                if (!shift.quoteRegexStr.empty())
+                    XMLUtils::addChild(doc, shiftNode, "QuoteRegex", shift.quoteRegexStr);
                 if (!shift.quotes.empty()) {
                     XMLNode* quotesNode = XMLUtils::addChild(doc, shiftNode, "Quotes");
                     for (const string& quote : shift.quotes)
@@ -185,6 +185,99 @@ void spotShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
 }
 
 } // namespace
+
+StressTestScenarioData::ParShift::ParShift(string quoteRegexStr, Real shift, ext::optional<ShiftType> shiftType)
+    : quoteRegexStr(std::move(quoteRegexStr)), shift(shift), shiftType(std::move(shiftType)) {
+
+    try {
+        quoteRegex.emplace(this->quoteRegexStr);
+    } catch (const std::regex_error& e) {
+        WLOG("ParShift: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
+            "Par shift will not match any quotes.");
+    }
+}
+
+bool StressTestScenarioData::ParShift::appliesToQuote(const std::string& quoteName) const {
+    if (quoteRegex)
+        return std::regex_match(quoteName, *quoteRegex);
+    else if (!quotes.empty())
+        return quotes.contains(quoteName);
+    else
+        return true;
+}
+
+ShiftDetails StressTestScenarioData::CurveShiftParData::getShift(const string& quoteName) const {
+
+    // If quoteName is matched by a ParShift that has neither a quoteRegexStr nor quotes, store it here.
+    ext::optional<ShiftDetails> resultDefault;
+    // If quoteName is matched by a quote in ParShift quotes, store it here.
+    ext::optional<ShiftDetails> resultQuotes;
+    // If quoteName is matched by a ParShift regex, store it here.
+    ext::optional<ShiftDetails> resultRegex;
+
+    // Store an already matched regex for better error messages in case of multiple matches.
+    string matchedRegex;
+
+    // Small helper to resolve the shift type for a given ParShift.
+    auto resolveShiftType = [&](const ParShift& parShift) -> ext::optional<ShiftType> {
+        return parShift.shiftType ? parShift.shiftType : shiftType;
+    };
+
+    for (const auto& parShift : shifts) {
+
+        if (!parShift.appliesToQuote(quoteName))
+            continue;
+
+        auto resolvedShiftType = resolveShiftType(parShift);
+
+        if (!parShift.quoteRegexStr.empty()) {
+            QL_REQUIRE(!resultRegex, "getShift: quote '" << quoteName << "' matched by multiple regexes. "
+                "Current: " << parShift.quoteRegexStr << ", previous: " << matchedRegex << ".");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' is matched by regex " << parShift.quoteRegexStr
+                    << " but there is no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultRegex = ShiftDetails{ *resolvedShiftType, parShift.shift, true};
+            matchedRegex = parShift.quoteRegexStr;
+
+        } else if (!parShift.quotes.empty()) {
+            QL_REQUIRE(!resultQuotes, "getShift: quote '" << quoteName << "' appears in multiple sets of quotes.");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' appears in a set of quotes"
+                    " but there is no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultQuotes = ShiftDetails{ *resolvedShiftType, parShift.shift, true};
+
+        } else {
+            QL_REQUIRE(!resultDefault, "getShift: quote '" << quoteName << "' already matched by a default shift.");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' is matched by a default shift but it has"
+                    " no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultDefault = ShiftDetails{ *resolvedShiftType, parShift.shift, true };
+        }
+    }
+
+    // Exact quote beats a regex match which in turn beats a default match. This is the order of precedence.
+    if (resultQuotes)
+        return *resultQuotes;
+    else if (resultRegex)
+        return *resultRegex;
+    else if (resultDefault)
+        return *resultDefault;
+    else
+        // Users can legitimately ignore quotes in a stress test configuration so just use a 0 shift in this case.
+        return ShiftDetails{ShiftType::Absolute, 0.0, true};
+}
 
 bool StressTestScenarioData::containsParCurves() const {
     return !parShiftCurves_.empty();
@@ -729,24 +822,25 @@ ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::
 
     for (XMLNode* shiftNode : XMLUtils::children(shiftsNode, "Shift")) {
 
-        ParShift parShift;
-
         auto quotes = XMLUtils::getChildrenValues(shiftNode, "Quotes", "Quote");
-        parShift.quotes.insert(quotes.begin(), quotes.end());
-
-        parShift.quoteRegex = XMLUtils::getChildValue(shiftNode, "QuoteRegex");
-
-        QL_REQUIRE(parShift.quotes.empty() || parShift.quoteRegex.empty(), "StressTestScenarioData: 'Shift' node "
+        string quoteRegexStr = XMLUtils::getChildValue(shiftNode, "QuoteRegex");
+        QL_REQUIRE(quotes.empty() || quoteRegexStr.empty(), "StressTestScenarioData: 'Shift' node "
             "cannot specify both 'Quotes' and 'QuoteRegex' for " << curveType << " " << curveName);
 
+        ext::optional<ShiftType> shiftType;
         if (XMLNode* shiftTypeNode = XMLUtils::getChildNode(shiftNode, "ShiftType"); shiftTypeNode)
-            parShift.shiftType = parseShiftType(XMLUtils::getNodeValue(shiftTypeNode));
-        QL_REQUIRE(cspd->shiftType || parShift.shiftType, "StressTestScenarioData: 'Shift' node does not specify a "
+            shiftType = parseShiftType(XMLUtils::getNodeValue(shiftTypeNode));
+        QL_REQUIRE(cspd->shiftType || shiftType, "StressTestScenarioData: 'Shift' node does not specify a "
             "'ShiftType' for " << curveType << " " << curveName << " and there is no default provided.");
 
-        parShift.shift = XMLUtils::getChildValueAsDouble(shiftNode, "Shift", true);
+        Real shift = XMLUtils::getChildValueAsDouble(shiftNode, "Shift", true);
 
-        cspd->shifts.push_back(std::move(parShift));
+        if (!quoteRegexStr.empty())
+            cspd->shifts.emplace_back(quoteRegexStr, shift, shiftType);
+        else if (!quotes.empty())
+            cspd->shifts.emplace_back(set<string>(quotes.begin(), quotes.end()), shift, shiftType);
+        else
+            cspd->shifts.emplace_back(shift, shiftType);
     }
 
     // Create the enclosing CurveShiftData, add the CurveShiftParData and populate any linked curves.

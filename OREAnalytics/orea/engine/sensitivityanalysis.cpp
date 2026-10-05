@@ -318,14 +318,16 @@ void SensitivityAnalysis::generateSensitivities() {
             for (auto const& i : this->progressIndicators())
                 engine.registerProgressIndicator(i);
 
-            auto baseCcy = simMarketData_->baseCcy();
+            const auto& baseCcy = simMarketData_->baseCcy();
+            engine.setParCurveConfigs(parCurveConfigs_);
+            engine.setSensitivityData(sensitivityData_);
             engine.buildCube(
                 pf,
                 [&baseCcy, this](const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>& p)
                     -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
                     return {QuantLib::ext::make_shared<NPVCalculator>(baseCcy, 0, laxFxConversion_, true)};
                 },
-                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_, sensitivityData_, parCurveConfigs_);
+                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_);
             std::vector<QuantLib::ext::shared_ptr<NPVSensiCube>> miniCubes;
             for (auto const& c : engine.outputCubes()) {
                 miniCubes.push_back(QuantLib::ext::dynamic_pointer_cast<NPVSensiCube>(c));

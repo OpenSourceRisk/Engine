@@ -238,9 +238,6 @@ private:
         const std::vector<QuantLib::Real>& baseQuoteValues,
         const std::vector<QuantLib::Time>& baseTimes);
 
-    // Get day counter from simulation market for the given risk factor key and name.
-    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const;
-
     // Get effective yield curve shift tenors.
     std::vector<QuantLib::Period> getYieldShiftTenors(const SensitivityScenarioData::CurveShiftData& curveShiftData,
         QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName,

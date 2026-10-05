@@ -104,7 +104,7 @@ void StressTestAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::da
     QuantLib::ext::shared_ptr<InMemoryReport> scenarioReport =
         QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
     analytic()->addReport(label(), "stress_scenarios", scenarioReport);
-    
+
     if (stressVars->scenarioReader_) {
         runStressTest(analytic()->portfolio(), analytic()->market(), marketConfig, inputs_->pricingEngine(),
                       analytic()->configurations().simMarketParams, stressVars->scenarioReader_, report, loader,
@@ -119,7 +119,8 @@ void StressTestAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::da
                       inputs_->stressThreshold(), inputs_->stressPrecision(), inputs_->includePastCashflows(),
                       *analytic()->configurations().curveConfig, *analytic()->configurations().todaysMarketParams,
                       nullptr, inputs_->refDataManager(), inputs_->iborFallbackConfig(), inputs_->continueOnError(),
-                      scenarioReport, inputs_->useAtParCouponsTrades(), inputs_->nThreads());
+                      scenarioReport, inputs_->useAtParCouponsTrades(), inputs_->nThreads(),
+                      inputs_->stressParCurveConfigurations());
     }
 
     analytic()->addReport(label(), "stress", report);

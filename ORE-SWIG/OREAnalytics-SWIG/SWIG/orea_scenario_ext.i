@@ -92,6 +92,8 @@ public:
     virtual void setAbsolute(const bool b) = 0;
     virtual const bool isPar() const = 0;
     virtual void setPar(const bool b) = 0;
+    virtual bool isPar(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const = 0;
+    virtual void setPar(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) = 0;
     virtual const std::map<std::pair<QuantExt::RiskFactorKey::KeyType, std::string>, std::vector<std::vector<Real>>>&
     coordinates() const = 0;
     virtual ext::shared_ptr<QuantExt::Scenario> clone() const = 0;
@@ -137,6 +139,8 @@ public:
     void setAbsolute(const bool b) override;
     const bool isPar() const override;
     void setPar(const bool b) override;
+    bool isPar(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const override;
+    void setPar(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) override;
     const std::map<std::pair<QuantExt::RiskFactorKey::KeyType, std::string>, std::vector<std::vector<QuantLib::Real>>>&
     coordinates() const override;
     ext::shared_ptr<QuantExt::Scenario> clone() const override;

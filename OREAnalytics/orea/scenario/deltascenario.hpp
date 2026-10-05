@@ -40,7 +40,7 @@ using namespace QuantLib;
 
   \ingroup scenario
 */
-class DeltaScenario : public virtual QuantExt::Scenario {
+class DeltaScenario : public QuantExt::Scenario {
 public:
     //! Constructor
     DeltaScenario() {}
@@ -72,6 +72,12 @@ public:
     void setAbsolute(const bool b) override { baseScenario_->setAbsolute(b); }
     const bool isPar() const override { return baseScenario_->isPar(); }
     void setPar(const bool b) override { baseScenario_->setPar(b); }
+    bool isPar(RiskFactorKey::KeyType rfType, const std::string& rfName) const override {
+        return baseScenario_->isPar(rfType, rfName);
+    }
+    void setPar(RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) override {
+        baseScenario_->setPar(rfType, rfName, isPar);
+    }
 
     const std::map<std::pair<RiskFactorKey::KeyType, std::string>, std::vector<std::vector<Real>>>&
     coordinates() const override {

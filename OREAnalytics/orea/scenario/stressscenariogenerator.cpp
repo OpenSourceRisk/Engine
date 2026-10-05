@@ -17,6 +17,7 @@
 */
 #include <ored/utilities/dateparsers.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
+#include <orea/engine/parmarket.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
@@ -33,6 +34,7 @@ using namespace std;
 namespace ore {
 namespace analytics {
 
+using CurveShiftData = StressTestScenarioData::CurveShiftData;
 using RFKT = RiskFactorKey::KeyType;
 using StressTestData = StressTestScenarioData::StressTestData;
 
@@ -99,10 +101,12 @@ StressScenarioGenerator::StressScenarioGenerator(const QuantLib::ext::shared_ptr
                                                  const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
                                                  const QuantLib::ext::shared_ptr<ScenarioFactory>& stressScenarioFactory,
                                                  const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute,
-                                                 QuantLib::ext::optional<bool> useSpreadedTermStructuresOverride)
+                                                 QuantLib::ext::optional<bool> useSpreadedTermStructuresOverride,
+                                                 ext::shared_ptr<const ParMarket> parMarket)
     : ShiftScenarioGenerator(baseScenario, simMarketData, simMarket), stressData_(stressData),
       stressScenarioFactory_(stressScenarioFactory),
-      baseScenarioAbsolute_(baseScenarioAbsolute == nullptr ? baseScenario : baseScenarioAbsolute) {
+      baseScenarioAbsolute_(baseScenarioAbsolute == nullptr ? baseScenario : baseScenarioAbsolute),
+      parMarket_(std::move(parMarket)) {
 
     useSpreadedTermStructures_ = useSpreadedTermStructuresOverride ? *useSpreadedTermStructuresOverride
                                                                    : stressData_->useSpreadedTermStructures();
@@ -113,68 +117,69 @@ StressScenarioGenerator::StressScenarioGenerator(const QuantLib::ext::shared_ptr
 }
 
 void StressScenarioGenerator::generateScenarios() {
-    Date asof = baseScenario_->asof();
-    for (Size i = 0; i < stressData_->data().size(); ++i) {
-        StressTestScenarioData::StressTestData data = stressData_->data().at(i);
+
+    const auto& stressData = stressData_->data();
+    for (Size i = 0; i < stressData.size(); ++i) {
+        // Intentional copy to avoid modifying the original stress data when replacing wildcard shifts, if any.
+        StressTestData data = stressData.at(i);
         DLOG("Generate stress scenario #" << i << " '" << data.label << "'");
-
-        Date d = asof;
-
-        if (data.date.which() == 1)
-            d = boost::get<Date>(data.date);
-        else if (data.date.which() == 2)
-            d = asof + boost::get<Period>(data.date);
-
-        QuantLib::ext::shared_ptr<Scenario> scenario =
-            stressScenarioFactory_->buildScenario(d, !useSpreadedTermStructures_, false, data.label);
-
-        if (simMarketData_->simulateFxSpots())
-            addFxShifts(data, scenario);
-        addEquityShifts(data, scenario);
-        if (simMarketData_->commodityCurveSimulate())
-            addCommodityCurveShifts(data, scenario);
-        if (simMarketData_->intradayPowerCurveSimulate())
-            addIntradayPowerCurveShifts(data, scenario);
-        addDiscountCurveShifts(data, scenario);
-        addIndexCurveShifts(data, scenario);
-        addYieldCurveShifts(data, scenario);
-        if (simMarketData_->simulateFXVols())
-            addFxVolShifts(data, scenario);
-        if (simMarketData_->simulateEquityVols())
-            addEquityVolShifts(data, scenario);
-        if (simMarketData_->commodityVolSimulate())
-            addCommodityVolShifts(data, scenario);
-        if (simMarketData_->simulateSwapVols())
-            addSwaptionVolShifts(data, scenario);
-        if (simMarketData_->simulateCapFloorVols())
-            addCapFloorVolShifts(data, scenario);
-        if (simMarketData_->securitySpreadsSimulate())
-            addSecuritySpreadShifts(data, scenario);
-        if (simMarketData_->simulateRecoveryRates())
-            addRecoveryRateShifts(data, scenario);
-        if (simMarketData_->simulateSurvivalProbabilities())
-            addSurvivalProbabilityShifts(data, scenario);
-
-        scenarios_.push_back(scenario);
+        generateScenario(data);
     }
 
     // Structured warning for missing risk factors in base scenario
     if (!missingBaseScenarioKeys_.empty()) {
-        std::string riskFactorKeys;
-        for (const auto& key : missingBaseScenarioKeys_)
-            riskFactorKeys += (riskFactorKeys.empty() ? "" : ", ") + ore::data::to_string(key);
-        StructuredAnalyticsWarningMessage(
-            "Stress", "Risk factor keys missing in base scenario",
+        StructuredAnalyticsWarningMessage{
+            "Stress",
+            "Risk factor keys missing in base scenario",
             "Skipped stress shifts for risk factor keys that are not in the base scenario.",
-            {{"numberOfRiskFactors", std::to_string(missingBaseScenarioKeys_.size())},
-             {"riskFactorKeys", riskFactorKeys}})
-            .log();
+            {
+                { "numberOfRiskFactors", std::to_string(missingBaseScenarioKeys_.size()) },
+                { "riskFactorKeys", to_string(missingBaseScenarioKeys_) },
+            }
+        }.log();
     }
 
     DLOG("stress scenario generator: all scenarios generated.");
 }
 
+void StressScenarioGenerator::generateScenario(StressTestData& data) {
+
+    // Get date associated with the stress test case.
+    Date d = baseScenario_->asof();
+    if (auto p = boost::get<Date>(&data.date))
+        d = *p;
+    else if (auto p = boost::get<Period>(&data.date))
+        d += *p;
+
+    // Scenario to be populated.
+    auto scenario = stressScenarioFactory_->buildScenario(d, !useSpreadedTermStructures_,
+        baseScenario_->isPar(), data.label);
+
+    // Populate the scenario.
+    addFxShifts(data, scenario);
+    addEquityShifts(data, scenario);
+    addCommodityCurveShifts(data, scenario);
+    addIntradayPowerCurveShifts(data, scenario);
+    addYieldCurveShifts(RFKT::DiscountCurve, data.discountCurveShifts, scenario);
+    addYieldCurveShifts(RFKT::IndexCurve, data.indexCurveShifts, scenario);
+    addYieldCurveShifts(RFKT::YieldCurve, data.yieldCurveShifts, scenario);
+    addFxVolShifts(data, scenario);
+    addEquityVolShifts(data, scenario);
+    addCommodityVolShifts(data, scenario);
+    addSwaptionVolShifts(data, scenario);
+    addCapFloorVolShifts(data, scenario);
+    addSecuritySpreadShifts(data, scenario);
+    addRecoveryRateShifts(data, scenario);
+    addSurvivalProbabilityShifts(data, scenario);
+
+    // Add the scenario to the list of scenarios.
+    scenarios_.push_back(std::move(scenario));
+}
+
 void StressScenarioGenerator::addFxShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+
+    if (!simMarketData_->simulateFxSpots())
+        return;
 
     updateShiftData(std.fxShifts, RFKT::FXSpot, baseScenarioAbsolute_->keys());
 
@@ -288,6 +293,9 @@ void StressScenarioGenerator::addEquityShifts(StressTestData& std, ext::shared_p
 
 void StressScenarioGenerator::addCommodityCurveShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->commodityCurveSimulate())
+        return;
+
     updateShiftData(std.commodityCurveShifts, RFKT::CommodityCurve, baseScenarioAbsolute_->keys());
 
     Date asof = baseScenario_->asof();
@@ -376,6 +384,9 @@ void StressScenarioGenerator::addCommodityCurveShifts(StressTestData& std, ext::
 
 void StressScenarioGenerator::addIntradayPowerCurveShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->intradayPowerCurveSimulate())
+        return;
+
     updateShiftData(std.intradayPowerCurveShifts, RFKT::IntradayPowerCurve, baseScenarioAbsolute_->keys());
 
     Date asof = baseScenario_->asof();
@@ -427,92 +438,106 @@ void StressScenarioGenerator::addIntradayPowerCurveShifts(StressTestData& std, e
     DLOG("Intraday power curve stress scenarios done");
 }
 
-void StressScenarioGenerator::addDiscountCurveShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+void StressScenarioGenerator::addYieldCurveShifts(RiskFactorKey::KeyType rfType,
+    map<string, ext::shared_ptr<CurveShiftData>>& curveShifts, ext::shared_ptr<Scenario>& scenario) {
 
-    updateShiftData(std.discountCurveShifts, RFKT::DiscountCurve, baseScenarioAbsolute_->keys());
+    updateShiftData(curveShifts, rfType, baseScenarioAbsolute_->keys());
 
-    Date asof = baseScenario_->asof();
-    for (const auto& d : std.discountCurveShifts) {
-        string ccy = d.first;
+    const Date& asof = baseScenario_->asof();
+    for (const auto& [rfName, shiftData] : curveShifts) {
 
-        // Check if base scenario contains the discount curve
-        RiskFactorKey checkKey(RiskFactorKey::KeyType::DiscountCurve, ccy, 0);
-        if (!baseScenarioAbsolute_->has(checkKey)) {
-            missingBaseScenarioKeys_.insert(checkKey);
+        // Check if base scenario contains the risk factor curve.
+        if (RiskFactorKey rfKey{ rfType, rfName, 0 }; !baseScenarioAbsolute_->has(rfKey)) {
+            missingBaseScenarioKeys_.insert(rfKey);
             continue;
         }
 
-        TLOG("Apply stress scenario to discount curve " << ccy);
-
-        Size n_ten = simMarketData_->yieldCurveTenors(ccy).size();
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> times(n_ten);
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-
-        StressTestScenarioData::CurveShiftData data = *d.second;
-        ShiftType shiftType = data.shiftType;
-        //DayCounter dc = parseDayCounter(simMarketData_->yieldCurveDayCounter(ccy));
-        DayCounter dc;
-        if(auto s = simMarket_.lock()) {
-            dc = s->discountCurve(ccy)->dayCounter();
-        } else {
-            QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
+        // If we have a direct par shift configured, delegate to specific method addParYieldCurveShifts.
+        if (shiftData->parData) {
+            QL_REQUIRE(parMarket_, "The curve shift data for risk factor name " << rfName << " of type " << rfType
+                << " has direct par shifts and requires a par market but none is provided.");
+            addParYieldCurveShifts(shiftData, rfType, rfName, scenario);
+            continue;
         }
 
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(ccy)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::DiscountCurve, ccy, j);
-            Real quote = baseScenarioAbsolute_->get(key);
-            zeros[j] = -std::log(quote) / times[j];
+        TLOG("Apply stress scenario to " << rfType << " " << rfName);
+
+        // Get the tenors configured in simulation market parameters.
+        auto optSimMktTenors = simMarketData_->findYieldCurveTenors(rfName);
+        if (!optSimMktTenors) {
+            ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
+                << " since there are no tenors configured in simulation market.");
+            continue;
+        }
+        const auto& simMktTenors = optSimMktTenors->get();
+        Size numSimMktTenors = simMktTenors.size();
+
+        // Get the curve day counter from simulation market.
+        DayCounter simMktDc = getDayCounter(rfType, rfName);
+
+        // Populate the base zero rate curve.
+        vector<Real> times(numSimMktTenors);
+        vector<Real> zeros(numSimMktTenors);
+        for (Size i = 0; i < numSimMktTenors; ++i) {
+            times[i] = simMktDc.yearFraction(asof, asof + simMktTenors[i]);
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            DiscountFactor df = baseScenarioAbsolute_->get(rfKey);
+            zeros[i] = -std::log(df) / times[i];
         }
 
-        std::vector<Period> shiftTenors;
-        for (const auto& t : data.shiftTenors) {
-            if (auto p = std::get_if<Period>(&t)) {
-                shiftTenors.push_back(*p);
-            } else {
-                QL_FAIL("Unsupported stresstest shift tenor type '" << t <<  "' for discount curve '" << ccy << "'");
-            }
+        // Get the shift tenors.
+        vector<Period> shiftTenors;
+        shiftTenors.reserve(shiftData->shiftTenors.size());
+        for (const auto& tenor : shiftData->shiftTenors) {
+            if (const auto* period = std::get_if<Period>(&tenor))
+                shiftTenors.push_back(*period);
+            else
+                QL_FAIL("Unsupported stress test shift tenor type for " << rfType << " " << rfName);
         }
-        QL_REQUIRE(shiftTenors.size() > 0, "Discount shift tenors not specified");
-        std::vector<Real> shifts = data.shifts;
-        QL_REQUIRE(shiftTenors.size() == shifts.size(), "shift tenor and shift size vectors do not match");
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        bool eqShift = shiftType == ShiftType::EqualTo;
-        bool givenZeros = data.shiftingZeros;
+        QL_REQUIRE(!shiftTenors.empty(), "Shift tenors not specified for " << rfType << " " << rfName);
+        Size numShiftTenors = shiftTenors.size();
 
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-            // if we are given fixed discount curves, convert them to their zeros
-            if (eqShift && !givenZeros) {
-                shifts[j] = -std::log(shifts[j]) / shiftTimes[j];
-            }
+        // Get the specified zero shifts and validate.
+        // Intentional copy because we may be given fixed discount factors that we need to convert to zero rates below.
+        vector<Real> zeroShifts = shiftData->shifts;
+        QL_REQUIRE(numShiftTenors == zeroShifts.size(), "Size of shift tenors and shifts do not match for "
+            << rfType << " " << rfName);
+
+        // Calculate the times associated with the zero shifts.
+        vector<Time> shiftTimes(numShiftTenors);
+        for (Size j = 0; j < numShiftTenors; ++j) {
+            shiftTimes[j] = simMktDc.yearFraction(asof, asof + shiftTenors[j]);
+            // If we are given fixed discount factors, convert them to their zeros.
+            if (shiftData->shiftType == ShiftType::EqualTo && !shiftData->shiftingZeros)
+                zeroShifts[j] = -std::log(zeroShifts[j]) / shiftTimes[j];
         }
 
-        // apply zero rate shift at tenor point j
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            applyShift(j, shifts[j], true, shiftType, shiftTimes, zeros, times, shiftedZeros,
-                        j == 0 ? true : false);
+        // Populate the shifted zero rates, `shiftedZeros`, by applying each shift in `zeroShifts`.
+        bool up = true;
+        vector<Real> shiftedZeros = zeros;
+        for (Size j = 0; j < numShiftTenors; ++j)
+            applyShift(j, zeroShifts[j], up, shiftData->shiftType, shiftTimes, zeros, times, shiftedZeros, false);
 
-        // store shifted discount curve in the scenario
-        for (Size k = 0; k < n_ten; ++k) {
-            RiskFactorKey key(RiskFactorKey::KeyType::DiscountCurve, ccy, k);
-            Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
+        // Store the shifted discount factors for the yield curve in the scenario.
+        for (Size i = 0; i < numSimMktTenors; ++i) {
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            DiscountFactor shiftedDf = std::exp(-shiftedZeros[i] * times[i]);
             if (useSpreadedTermStructures_) {
-                Real discount = std::exp(-zeros[k] * times[k]);
-                scenario->add(key, shiftedDiscount / discount);
+                DiscountFactor baseDf = std::exp(-zeros[i] * times[i]);
+                scenario->add(rfKey, shiftedDf / baseDf);
             } else {
-                scenario->add(key, shiftedDiscount);
+                scenario->add(rfKey, shiftedDf);
             }
         }
     }
-    DLOG("Discount curve stress scenarios done");
+
+    DLOG("Stress scenarios for " << rfType << " done");
 }
 
 void StressScenarioGenerator::addSurvivalProbabilityShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+
+    if (!simMarketData_->simulateSurvivalProbabilities())
+        return;
 
     updateShiftData(std.survivalProbabilityShifts, RFKT::SurvivalProbability, baseScenarioAbsolute_->keys());
 
@@ -594,178 +619,10 @@ void StressScenarioGenerator::addSurvivalProbabilityShifts(StressTestData& std, 
     DLOG("Default Curve stress scenarios done");
 }
 
-void StressScenarioGenerator::addIndexCurveShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
-
-    updateShiftData(std.indexCurveShifts, RFKT::IndexCurve, baseScenarioAbsolute_->keys());
-
-    Date asof = baseScenario_->asof();
-    for (const auto& d : std.indexCurveShifts) {
-        string indexName = d.first;
-
-        // Check if base scenario contains the yield curve
-        RiskFactorKey checkKey(RiskFactorKey::KeyType::IndexCurve, indexName, 0);
-        if (!baseScenarioAbsolute_->has(checkKey)) {
-            missingBaseScenarioKeys_.insert(checkKey);
-            continue;
-        }
-
-        TLOG("Apply stress scenario to index curve " << indexName);
-
-        Size n_ten = simMarketData_->yieldCurveTenors(indexName).size();
-
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> times(n_ten);
-
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-
-        StressTestScenarioData::CurveShiftData data = *d.second;
-        ShiftType shiftType = data.shiftType;
-        //DayCounter dc = parseDayCounter(simMarketData_->yieldCurveDayCounter(indexName));
-        DayCounter dc;
-        if(auto s = simMarket_.lock()) {
-            dc = s->iborIndex(indexName)->forwardingTermStructure()->dayCounter();
-        } else {
-            QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-        }
-
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(indexName)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::IndexCurve, indexName, j);
-            Real quote = baseScenarioAbsolute_->get(key);
-            zeros[j] = -std::log(quote) / times[j];
-        }
-
-        std::vector<Period> shiftTenors;
-        for (const auto& t : data.shiftTenors) {
-            if (auto p = std::get_if<Period>(&t)) {
-                shiftTenors.push_back(*p);
-            } else {
-                QL_FAIL("Unsupported stresstest shift tenor type '" << t << "' for index curve '" << indexName << "'");
-            }
-        }
-        QL_REQUIRE(shiftTenors.size() > 0, "Index curve shift tenors not specified");
-        std::vector<Real> shifts = data.shifts;
-        QL_REQUIRE(shiftTenors.size() == shifts.size(), "shift tenor and shift size vectors do not match");
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        bool eqShift = shiftType == ShiftType::EqualTo;
-        bool givenZeros = data.shiftingZeros;
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-            if (eqShift && !givenZeros)
-                shifts[j] = -std::log(shifts[j]) / shiftTimes[j];
-        }
-
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            applyShift(j, shifts[j], true, shiftType, shiftTimes, zeros, times, shiftedZeros, j == 0 ? true : false);
-
-        // store shifted discount curve for this index in the scenario
-        for (Size k = 0; k < n_ten; ++k) {
-            RiskFactorKey key(RiskFactorKey::KeyType::IndexCurve, indexName, k);
-            Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-            if (useSpreadedTermStructures_) {
-                Real discount = std::exp(-zeros[k] * times[k]);
-                scenario->add(key, shiftedDiscount / discount);
-            } else {
-                scenario->add(key, shiftedDiscount);
-            }
-        }
-    }
-    DLOG("Index curve scenarios done");
-}
-
-void StressScenarioGenerator::addYieldCurveShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
-
-    updateShiftData(std.yieldCurveShifts, RFKT::YieldCurve, baseScenarioAbsolute_->keys());
-
-    Date asof = baseScenario_->asof();
-    for (const auto& d : std.yieldCurveShifts) {
-        string name = d.first;
-
-        // Check if base scenario contains the yield curve
-        RiskFactorKey checkKey(RiskFactorKey::KeyType::YieldCurve, name, 0);
-        if (!baseScenarioAbsolute_->has(checkKey)) {
-            missingBaseScenarioKeys_.insert(checkKey);
-            continue;
-        }
-        TLOG("Apply stress scenario to yield curve " << name);
-
-        Size n_ten = simMarketData_->yieldCurveTenors(name).size();
-
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> times(n_ten);
-
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-
-        StressTestScenarioData::CurveShiftData data = *d.second;
-        ShiftType shiftType = data.shiftType;
-        bool eqShift = shiftType == ShiftType::EqualTo;
-        bool givenZeros = data.shiftingZeros;
-        //DayCounter dc = parseDayCounter(simMarketData_->yieldCurveDayCounter(name));
-        DayCounter dc;
-        if(auto s = simMarket_.lock()) {
-            dc = s->yieldCurve(name)->dayCounter();
-        } else {
-            QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-        }
-
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(name)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::YieldCurve, name, j);
-            Real quote = baseScenarioAbsolute_->get(key);
-            zeros[j] = -std::log(quote) / times[j];
-        }
-
-        std::vector<Period> shiftTenors;
-        for (const auto& t : data.shiftTenors) {
-            if (auto p = std::get_if<Period>(&t)) {
-                shiftTenors.push_back(*p);
-            } else {
-                QL_FAIL("Unsupported stresstest shift tenor type '" << t << "' for yield curve '" << name << "'");
-            }
-        }
-        QL_REQUIRE(shiftTenors.size() > 0, "Yield curve shift tenors not specified");
-        std::vector<Real> shifts = data.shifts;
-        QL_REQUIRE(shiftTenors.size() == shifts.size(), "shift tenor and shift size vectors do not match");
-        std::vector<Time> shiftTimes(shiftTenors.size());
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-            if (eqShift && !givenZeros)
-                shifts[j] = -std::log(shifts[j]) / shiftTimes[j];
-        }
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-            // DLOG("apply yield curve shift " << shifts[j] << " to curve " << name << " at tenor " <<
-            // shiftTenors[j]
-            //                                 << ", time " << shiftTimes[j]);
-            // apply zero rate shift at tenor point j
-            applyShift(j, shifts[j], true, shiftType, shiftTimes, zeros, times, shiftedZeros,
-                        j == 0 ? true : false);
-        }
-
-        // store shifted discount curve in the scenario
-        for (Size k = 0; k < n_ten; ++k) {
-            RiskFactorKey key(RiskFactorKey::KeyType::YieldCurve, name, k);
-            Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-            if (useSpreadedTermStructures_) {
-                Real discount = std::exp(-zeros[k] * times[k]);
-                scenario->add(key, shiftedDiscount / discount);
-            } else {
-                scenario->add(key, shiftedDiscount);
-            }
-        }
-    } // end of shift curve tenors
-    DLOG("Yield curve scenarios done");
-}
-
 void StressScenarioGenerator::addFxVolShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+
+    if (!simMarketData_->simulateFXVols())
+        return;
 
     updateShiftData(std.fxVolShifts, RFKT::FXVolatility, baseScenarioAbsolute_->keys());
 
@@ -895,6 +752,9 @@ void StressScenarioGenerator::addFxVolShifts(StressTestData& std, ext::shared_pt
 
 void StressScenarioGenerator::addEquityVolShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->simulateEquityVols())
+        return;
+
     updateShiftData(std.equityVolShifts, RFKT::EquityVolatility, baseScenarioAbsolute_->keys());
 
     Date asof = baseScenario_->asof();
@@ -964,6 +824,9 @@ void StressScenarioGenerator::addEquityVolShifts(StressTestData& std, ext::share
 }
 
 void StressScenarioGenerator::addCommodityVolShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+
+    if (!simMarketData_->commodityVolSimulate())
+        return;
 
     updateShiftData(std.commodityVolShifts, RFKT::CommodityVolatility, baseScenarioAbsolute_->keys());
 
@@ -1044,6 +907,9 @@ void StressScenarioGenerator::addCommodityVolShifts(StressTestData& std, ext::sh
 }
 
 void StressScenarioGenerator::addSwaptionVolShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
+
+    if (!simMarketData_->simulateSwapVols())
+        return;
 
     updateShiftData(std.swaptionVolShifts, RFKT::SwaptionVolatility, baseScenarioAbsolute_->keys());
 
@@ -1144,6 +1010,9 @@ void StressScenarioGenerator::addSwaptionVolShifts(StressTestData& std, ext::sha
 
 void StressScenarioGenerator::addCapFloorVolShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->simulateCapFloorVols())
+        return;
+
     updateShiftData(std.capVolShifts, RFKT::OptionletVolatility, baseScenarioAbsolute_->keys());
 
     Date asof = baseScenario_->asof();
@@ -1239,6 +1108,9 @@ void StressScenarioGenerator::addCapFloorVolShifts(StressTestData& std, ext::sha
 
 void StressScenarioGenerator::addSecuritySpreadShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->securitySpreadsSimulate())
+        return;
+
     updateShiftData(std.securitySpreadShifts, RFKT::SecuritySpread, baseScenarioAbsolute_->keys());
 
     for(const auto& d : std.securitySpreadShifts) {
@@ -1269,6 +1141,9 @@ void StressScenarioGenerator::addSecuritySpreadShifts(StressTestData& std, ext::
 
 void StressScenarioGenerator::addRecoveryRateShifts(StressTestData& std, ext::shared_ptr<Scenario>& scenario) {
 
+    if (!simMarketData_->simulateRecoveryRates())
+        return;
+
     updateShiftData(std.recoveryRateShifts, RFKT::RecoveryRate, baseScenarioAbsolute_->keys());
 
     for(const auto& d : std.recoveryRateShifts) {
@@ -1295,6 +1170,37 @@ void StressScenarioGenerator::addRecoveryRateShifts(StressTestData& std, ext::sh
                                                                : new_recoveryRate);
     }
     DLOG("Recovery rate scenarios done");
+}
+
+void StressScenarioGenerator::addParYieldCurveShifts(const ext::shared_ptr<CurveShiftData>& shiftData,
+    RiskFactorKey::KeyType rfType, const string& rfName, ext::shared_ptr<Scenario>& scenario) {
+
+    // Par market needs to have yield curve data for the risk factor type and name.
+    auto optYcdResult = parMarket_->yieldCurveData(rfType, rfName);
+    QL_REQUIRE(optYcdResult, "Par market needs to have yield curve data for risk factor key and name pair ("
+        << rfType << ", " << rfName << ").");
+    const auto& ycData = optYcdResult->data.get();
+
+    // Apply the par shifts to the base par rates and add to the scenario.
+    const auto& parShiftData = shiftData->parData;
+    bool up = true;
+    Size numYcNodes = ycData.nodeInfo.size();
+    for (Size i = 0; i < numYcNodes; ++i) {
+
+        // Get the shift type, size and whether we found a valid shift or not.
+        // We should always have a valid shift but we check it in any case.
+        const string& quoteName = ycData.nodeInfo[i].marketDatum->name();
+        auto [shiftType, shiftSize, isValid] = parShiftData->getShift(quoteName);
+        QL_REQUIRE(isValid, "No valid shift found for quote " << quoteName << " while processing "
+            << rfType << " " << rfName << " for scenario " << scenario->label());
+
+        RiskFactorKey rfKey{ rfType, rfName, i };
+        Real baseQuoteValue = baseScenarioAbsolute_->get(rfKey);
+        Real shiftedValue = applyShift(baseQuoteValue, up, shiftType, shiftSize);
+        scenario->add(rfKey, shiftedValue);
+    }
+
+    scenario->setPar(rfType, rfName);
 }
 
 } // namespace analytics

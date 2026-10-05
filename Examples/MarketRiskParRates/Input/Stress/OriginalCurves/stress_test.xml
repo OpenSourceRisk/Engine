@@ -296,7 +296,7 @@
             <Shift>
               <!-- Bump FX forward points down by 10% relative -->
               <ShiftType>Relative</ShiftType>
-              <QuoteRegex>FXFWD/RATE/GBP/USD/.+</QuoteRegex>
+              <QuoteRegex>FXFWD/RATE/USD/SEK/.+</QuoteRegex>
               <Shift>-0.10</Shift>
             </Shift>
             <Shift>
@@ -469,7 +469,7 @@
           </Shifts>
         </ParShift>
       </IndexCurve>
-      <IndexCurve ccy="EUR-EURIBOR-3M">
+      <IndexCurve index="EUR-EURIBOR-3M">
         <ParShift>
           <CurveId>EUR-EURIBOR-3M</CurveId>
           <!-- Optional default for all Shift nodes -->
@@ -540,7 +540,7 @@
           </Shifts>
         </ParShift>
       </IndexCurve>
-      <IndexCurve ccy="SEK-STIBOR-3M">
+      <IndexCurve index="SEK-STIBOR-3M">
         <ParShift>
           <CurveId>SEK-STIBOR-3M</CurveId>
           <!-- Optional default for all Shift nodes -->

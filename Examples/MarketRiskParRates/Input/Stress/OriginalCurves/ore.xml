@@ -2,7 +2,7 @@
   <Setup>
     <Parameter name="asofDate">2026-08-17</Parameter>
     <Parameter name="inputPath">Input</Parameter>
-    <Parameter name="outputPath">Output/Stress/PointwiseLinked</Parameter>
+    <Parameter name="outputPath">Output/Stress/OriginalCurves</Parameter>
     <Parameter name="logFile">log.txt</Parameter>
     <Parameter name="logMask">31</Parameter>
     <Parameter name="marketDataFile">SharedInputs/marketdata.csv</Parameter>
@@ -21,7 +21,7 @@
       <Parameter name="active">Y</Parameter>
       <Parameter name="precision">6</Parameter>
       <Parameter name="marketConfigFile">SharedInputs/simulation_par.xml</Parameter>
-      <Parameter name="stressConfigFile">Stress/PointwiseLinked/stress_test.xml</Parameter>
+      <Parameter name="stressConfigFile">Stress/OriginalCurves/stress_test.xml</Parameter>
       <Parameter name="outputThreshold">0.0001</Parameter>
     </Analytic>
   </Analytics>

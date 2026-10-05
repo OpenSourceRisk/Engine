@@ -104,7 +104,7 @@ ParDefinition::ParDefinition(std::string quoteRegexStr, ext::optional<string> na
     }
 }
 
-bool SensitivityScenarioData::ParDefinition::appliesToQuote(const string& quoteName) const {
+bool ParDefinition::appliesToQuote(const string& quoteName) const {
     if (quoteRegex)
         return std::regex_match(quoteName, *quoteRegex);
     return quotes.contains(quoteName);

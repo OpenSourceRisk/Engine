@@ -3667,6 +3667,9 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { ycSsmTimes });
     simDataWritten = true;
 
+    // Record this risk factor type and name as having par rates.
+    parRiskFactors_.insert(RiskFactorKey{rfKeyType, name});
+
     return ycd.ytsh;
 }
 
@@ -5181,6 +5184,11 @@ void ScenarioSimMarket::buildBaseScenario(const ext::shared_ptr<Market>& initMar
         }
         baseScenario_ = tmp;
         baseScenarioAbsolute_ = tmpAbs;
+    }
+
+    for (const auto& parRiskFactor : parRiskFactors_) {
+        baseScenario_->setPar(parRiskFactor.keytype, parRiskFactor.name);
+        baseScenarioAbsolute_->setPar(parRiskFactor.keytype, parRiskFactor.name);
     }
 
     LOG("ScenarioSimMarket: finished building base scenario.");

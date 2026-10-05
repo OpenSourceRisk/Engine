@@ -13,5 +13,5 @@ sys.path.append(str(example_root.parent))
 from ore_examples_helper import OreExample  # noqa
 
 oreex = OreExample(sys.argv[1] if len(sys.argv)>1 else False)
-oreex.print_headline("ORE - Pointwise Linked Example")
-oreex.run("Input/Sensi/PointwiseLinked/ore.xml")
+oreex.print_headline("ORE - Original Curves Example")
+oreex.run("Input/Stress/OriginalCurves/ore.xml")

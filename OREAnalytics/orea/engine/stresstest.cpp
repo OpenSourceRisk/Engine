@@ -86,17 +86,16 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         market, simMarketData, marketConfiguration, curveConfigs, todaysMarketParams, continueOnError,
         stressData->useSpreadedTermStructures(), false, false, iborFallbackConfig, true, nullptr, parMarket);
 
-    QuantLib::ext::shared_ptr<Scenario> baseScenario = simMarket->baseScenario();
-    auto scenFactory =
-        scenarioFactory ? scenarioFactory : QuantLib::ext::make_shared<CloneScenarioFactory>(baseScenario);
-    QuantLib::ext::shared_ptr<StressScenarioGenerator> scenarioGenerator =
-        QuantLib::ext::make_shared<StressScenarioGenerator>(stressData, baseScenario, simMarketData, simMarket,
-                                                            scenFactory, simMarket->baseScenarioAbsolute());
+    ext::shared_ptr<Scenario> baseScenario = simMarket->baseScenario();
+    auto scenFactory = scenarioFactory ? scenarioFactory : ext::make_shared<CloneScenarioFactory>(baseScenario);
+    auto scenarioGenerator = ext::make_shared<StressScenarioGenerator>(stressData, baseScenario, simMarketData,
+        simMarket, scenFactory, simMarket->baseScenarioAbsolute(), ext::nullopt, parMarket);
 
     runStressTest(portfolio, market->asofDate(), simMarket, marketConfiguration, engineData, simMarketData,
                   scenarioGenerator, report, loader, cfReport, threshold, precision, includePastCashflows, curveConfigs,
                   todaysMarketParams, referenceData, iborFallbackConfig, continueOnError, scenarioReport,
-                  useAtParCouponsTrades, stressData->useSpreadedTermStructures(), nThreads);
+                  useAtParCouponsTrades, stressData->useSpreadedTermStructures(), nThreads, stressData,
+                  parCurveConfigs);
 }
 
 void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
@@ -113,8 +112,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                    const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool continueOnError,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport,
-                   const bool useAtParCouponsTrades, const Size nThreads,
-                   const ext::shared_ptr<CurveConfigurations>& parCurveConfigs) {
+                   const bool useAtParCouponsTrades, const Size nThreads) {
 
     // run stress simulation
     LOG("Run Stress Test");
@@ -147,7 +145,9 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                    const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool continueOnError,
                    const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& scenarioReport,
-                   const bool useAtParCouponsTrades, const bool useSpreadedTermStructures, const Size nThreads) {
+                   const bool useAtParCouponsTrades, const bool useSpreadedTermStructures, const Size nThreads,
+                   const ext::shared_ptr<StressTestScenarioData>& stressData,
+                   const ext::shared_ptr<CurveConfigurations>& parCurveConfigs) {
 
     std::string& baseCcy = simMarketData->baseCcy();
 
@@ -216,6 +216,8 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
         engine.registerProgressIndicator(
             QuantLib::ext::make_shared<ProgressLog>("stress scenarios", 100, oreSeverity::notice));
+        engine.setParCurveConfigs(parCurveConfigs);
+        engine.setStressTestData(stressData);
         engine.buildCube(portfolio, calculatorsFactory, ValuationEngine::ErrorPolicy::RemoveSample);
 
         // Merge mini-cubes into single cube
