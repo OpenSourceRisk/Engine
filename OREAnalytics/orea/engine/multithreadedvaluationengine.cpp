@@ -344,12 +344,11 @@ void MultiThreadedValuationEngine::buildCube(
                 QuantLib::ext::shared_ptr<FixingManager> threadFixingManager;
                 if (fixingManager_) {
                     threadFixingManager = QuantLib::ext::make_shared<FixingManager>(*fixingManager_);
-                    threadFixingManager->setEngineFactory(engineFactory);
                 }
 
                 auto valEngine = QuantLib::ext::make_shared<ore::analytics::ValuationEngine>(
                     today_, dateGrid_, simMarket, engineFactory->modelBuilders(), recalibrateModels_,
-                    threadFixingManager, resetAfterEachPath_);
+                    threadFixingManager, resetAfterEachPath_, engineFactory);
                 valEngine->registerProgressIndicator(progressIndicator);
 
                 // build mini-cube
