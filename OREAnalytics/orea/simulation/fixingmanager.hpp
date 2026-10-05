@@ -98,7 +98,8 @@ public:
     //! Initialise the manager with these flows and indices from the given portfolio
     void initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
                     const QuantLib::ext::shared_ptr<Market>& market,
-                    const std::string& configuration = Market::defaultConfiguration);
+                    const std::string& configuration = Market::defaultConfiguration,
+                    const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory = nullptr);
 
     //! Set the engine factory used to build bond-backed indices (required for BondIndex/CMBIndex fixings)
     void setEngineFactory(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) { engineFactory_ = engineFactory; }

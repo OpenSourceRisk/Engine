@@ -70,7 +70,10 @@ FixingManager::FixingManager(Date anchor, Mode mode,
       modifiedFixingHistory_(false) {}
 
 void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-                               const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration) {
+                               const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration,
+                               const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
+
+    const auto& factory = engineFactory ? engineFactory : engineFactory_;
 
     for (auto const& [tradeId, t] : portfolio->trades()) {
 
@@ -90,14 +93,15 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     fixingMap_[*market->equityCurve(index->familyName(), configuration)].insert(dates.begin(),
                                                                                                 dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<BondIndex>(rawIndex)) {
-                    // Rebuilding the bond to project its price needs an engine factory (reference data +
-                    // curves). The builder is required for XVA calcs but not CRIF/SIMM etc.
-                    if (engineFactory_) {
+                    // The parsed index has no bond or pricing engine.
+                    if (factory) {
                         BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
-                                                 index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
+                                                 index->fixingCalendar(), index->conditionalOnSurvival(), factory);
                         fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
                     } else {
-                        DLOG("FixingManager: no engine factory, skipping BondIndex fixings for '" << name << "'");
+                        StructuredTradeErrorMessage(t, "FixingManager: no fixings are added for index '" + name + "'",
+                                                    "BondIndex projections require an engine factory, none was provided").log();
+                        continue;
                     }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<CommodityIndex>(rawIndex)) {
                     // for comm indices with non-daily expiries the expiry date's day of month is 1 always
@@ -116,12 +120,14 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     // Like BondIndex, building the index needs an engine factory. Unlike BondIndex, a CMB index
                     // can only fix at its bond's start date (forecastFixing requires fixingDate == bondStartDate_),
                     // so build a separate forward-starting index per required date.
-                    if (engineFactory_) {
-                        CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
+                    if (factory) {
+                        CMBIndexBuilder cmbBuilder(index->name(), factory, true);
                         for (const auto& d : dates)
                             fixingMap_[cmbBuilder.bondIndex(d)].insert(d);
                     } else {
-                        DLOG("FixingManager: no engine factory, skipping CMB fixings for '" << name << "'");
+                        StructuredTradeErrorMessage(t, "FixingManager: no fixings are added for index '" + name + "'",
+                                                    "CMB projections require an engine factory, none was provided").log();
+                        continue;
                     }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<IborIndex>(rawIndex)) {
                     fixingMap_[*market->iborIndex(name, configuration)].insert(dates.begin(), dates.end());
