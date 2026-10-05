@@ -43,7 +43,7 @@ namespace ore {
 namespace analytics {
 
 namespace {
-Real diffWithNull(const Real x, const Real y) {
+Real diffWithNull(Real x, Real y) {
     if (x == Null<Real>() || y == Null<Real>())
         return Null<Real>();
     return x - y;
@@ -281,7 +281,6 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
     }
 
     // write stressed npv report
-
     report->addColumn("TradeId", string());
     report->addColumn("ScenarioLabel", string());
     report->addColumn("TradeType", string());
@@ -295,46 +294,80 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
     report->addColumn("NettingSetId", string());
     report->addColumn("Counterparty", string());
 
+    // Variables used in the loop below.
+    const auto& idsAndIndexes = cube->idsAndIndexes();
+    const auto& scenarios = scenGenerator->scenarios();
+    Date today = Settings::instance().evaluationDate();
+    DayCounter dc = ActualActual(ActualActual::ISDA);
+
     for (auto const& [tradeId, trade] : portfolio->trades()) {
-        auto index = cube->idsAndIndexes().find(tradeId);
-        QL_REQUIRE(index != cube->idsAndIndexes().end(), "runStressTest(): tradeId not found in cube, internal error.");
-        Real npv0 = errors.t0.find(index->second) == errors.t0.end() ? cube->getT0(index->second, 0) : Null<Real>();
+
+        auto indexIt = idsAndIndexes.find(tradeId);
+        QL_REQUIRE(indexIt != idsAndIndexes.end(), "runStressTest(): tradeId '" << tradeId
+            << "' not found in cube, internal error.");
+
+        Size tradeIndex = indexIt->second;
+
+        // T0 calculation failed, so skip this trade.
+        if (errors.t0.contains(tradeIndex))
+            continue;
+
+        // Base NPV with defensive check in case null value stored in the cube even though there are no errors.
+        Real npv0 = cube->getT0(tradeIndex, 0);
+        if (npv0 == Null<Real>()) {
+            WLOG("Unexpected null T0 NPV for trade '" << tradeId << "'");
+            continue;
+        }
+
+        const Date& maturity = trade->maturity();
+        Time timeToMaturity = maturity == Null<Date>() ? Null<Time>() : dc.yearFraction(today, maturity);
+
+        Real baseCcyNotional = Null<Real>();
+        if (trade->notional() != Null<Real>() && !trade->notionalCurrency().empty()) {
+            Real fx = 1.0;
+            if (trade->notionalCurrency() != baseCcy)
+                fx = simMarket->fxRate(trade->notionalCurrency() + baseCcy, marketConfiguration)->value();
+            baseCcyNotional = trade->notional() * fx;
+        }
+
         for (Size j = 0; j < scenGenerator->samples(); ++j) {
-            const string& label = scenGenerator->scenarios()[j]->label();
+
+            const string& label = scenarios[j]->label();
             TLOG("Adding stress test result for trade '" << tradeId << "' and scenario #" << j << " '" << label << "'");
-            Real npv =
-                npv0 != Null<Real>() && errors.samples.find(std::make_pair(index->second, j)) == errors.samples.end()
-                    ? cube->get(index->second, 0, j, 0)
-                    : Null<Real>();
-            Real sensi = npv0 == Null<Real>() || npv == Null<Real>() ? Null<Real>() : npv - npv0;
-            Date maturity = trade->maturity();
-            DayCounter dc = ActualActual(ActualActual::ISDA);
-            Date today = Settings::instance().evaluationDate();
-            Real fxNotional = 1.0;
-            if (trade->notionalCurrency() != "" && trade->notionalCurrency() != baseCcy)
-                fxNotional = simMarket->fxRate(trade->notionalCurrency() + baseCcy, marketConfiguration)->value();
-            if (fabs(sensi) > threshold || QuantLib::close_enough(sensi, threshold)) {
-                report->next();
-                report->add(tradeId);
-                report->add(label);
-                report->add(trade->tradeType());
-                report->add(maturity);
-                report->add(maturity == QuantLib::Null<Date>() ? Null<Real>() : dc.yearFraction(today, maturity));
-                report->add(npv0); //NPV base ccy
-                report->add(npv); //NPV Scenario base ccy
-                report->add(sensi); //NPV Diff
-                report->add(baseCcy);
-                report->add(trade->notional() == Null<Real>() || trade->notionalCurrency() == "" ? Null<Real>() : trade->notional() * fxNotional);
-                report->add(trade->envelope().nettingSetId());
-                report->add(trade->envelope().counterparty());
+
+            // Scenario calculation failed, so skip this sample.
+            if (errors.samples.contains({tradeIndex, j}))
+                continue;
+
+            // Scenario NPV with defensive check in case null value stored in the cube even though there are no errors.
+            Real npv = cube->get(tradeIndex, 0, j, 0);
+            if (npv == Null<Real>()) {
+                WLOG("Unexpected null NPV for trade '" << tradeId << "' on scenario #" << j << " '" << label << "'");
+                continue;
             }
+
+            Real sensi = npv - npv0;
+            if (std::fabs(sensi) < threshold && !QuantLib::close_enough(std::fabs(sensi), threshold))
+                continue;
+
+            report->next();
+            report->add(tradeId);
+            report->add(label);
+            report->add(trade->tradeType());
+            report->add(maturity);
+            report->add(timeToMaturity);
+            report->add(npv0);
+            report->add(npv);
+            report->add(sensi);
+            report->add(baseCcy);
+            report->add(baseCcyNotional);
+            report->add(trade->envelope().nettingSetId());
+            report->add(trade->envelope().counterparty());
         }
     }
-
     report->end();
 
     // write stressed cashflow report
-
     if (cfReport) {
         cfReport->addColumn("TradeId", string());
         cfReport->addColumn("ScenarioLabel", string());
@@ -385,56 +418,46 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         cfReport->addColumn("EffectiveCapVolatility_Base", double(), 6);
         cfReport->addColumn("EffectiveCapVolatility_Scen", double(), 6);
 
-        for (auto const& [tradeId, trade] : portfolio->trades()) {
-            auto index = cube->idsAndIndexes().find(tradeId);
-            QL_REQUIRE(index != cube->idsAndIndexes().end(),
-                       "runStressTest(): tradeId not found in cube, internal error.");
+        // Helpers used in the loop below.
+        auto addBaseScenDiff = [&](Real base, Real scen) {
+            cfReport->add(base);
+            cfReport->add(scen);
+            cfReport->add(diffWithNull(scen, base));
+        };
 
-            std::map<std::pair<Size, Size>, TradeCashflowReportData> baseCf;
-            for (auto const& t : cfCube[index->second][0])
-                baseCf[std::make_pair(t.legNo, t.cashflowNo)] = t;
+        auto addBaseScen = [&](Real base, Real scen) {
+            cfReport->add(base);
+            cfReport->add(scen);
+        };
+
+        for (auto const& [tradeId, trade] : portfolio->trades()) {
+
+            auto indexIt = idsAndIndexes.find(tradeId);
+            QL_REQUIRE(indexIt != idsAndIndexes.end(), "runStressTest(): tradeId '" << tradeId
+                << "' not found in cube, internal error.");
+            Size tradeIndex = indexIt->second;
+
+            map<pair<Size, Size>, TradeCashflowReportData> baseCf;
+            for (const auto& t : cfCube[tradeIndex][0])
+                baseCf[{t.legNo, t.cashflowNo}] = t;
 
             for (Size j = 0; j < scenGenerator->samples(); ++j) {
 
-                const string& label = scenGenerator->scenarios()[j]->label();
-                TLOG("Adding stress test cashflow result for trade '" << tradeId << "' and scenario #" << j << " '"
-                                                                      << label << "'");
+                const string& label = scenarios[j]->label();
+                TLOG("Adding stress test cashflow result for trade '" << tradeId << "' and scenario #"
+                    << j << " '" << label << "'");
 
-                std::map<std::pair<Size, Size>, TradeCashflowReportData> scenCf;
-                for (auto const& t : cfCube[index->second][j + 1])
-                    scenCf[std::make_pair(t.legNo, t.cashflowNo)] = t;
+                map<pair<Size, Size>, TradeCashflowReportData> scenCf;
+                for (const auto& t : cfCube[tradeIndex][j + 1])
+                    scenCf[{t.legNo, t.cashflowNo}] = t;
 
-                for (auto const& [idx, t0] : baseCf) {
-                    Real amount0 = t0.amount, amount1 = Null<Real>();
-                    Real coupon0 = t0.coupon, coupon1 = Null<Real>();
-                    Real accruedAmount0 = t0.accruedAmount, accruedAmount1 = Null<Real>();
-                    Real fixingValue0 = t0.fixingValue, fixingValue1 = Null<Real>();
-                    Real notional0 = t0.notional, notional1 = Null<Real>();
-                    Real discountFactor0 = t0.discountFactor, discountFactor1 = Null<Real>();
-                    Real presentValue0 = t0.presentValue, presentValue1 = Null<Real>();
-                    Real fxRateLocalBase0 = t0.fxRateLocalBase, fxRateLocalBase1 = Null<Real>();
-                    Real presentValueBase0 = t0.presentValueBase, presentValueBase1 = Null<Real>();
-                    Real floorVolatility0 = t0.floorVolatility, floorVolatility1 = Null<Real>();
-                    Real capVolatility0 = t0.capVolatility, capVolatility1 = Null<Real>();
-                    Real effectiveFloorVolatility0 = t0.effectiveFloorVolatility,
-                         effectiveFloorVolatility1 = Null<Real>();
-                    Real effectiveCapVolatility0 = t0.effectiveCapVolatility, effectiveCapVolatility1 = Null<Real>();
+                // We are iterating here over the base cashflows. If there are cashflows in the scenario that are not in
+                // the base, they will be ignored. In a lot of cases this is fine but it might cause issues with trades 
+                // that have path dependent cashflows e.g. touch options, knock-in options etc.
+                for (const auto& [idx, t0] : baseCf) {
 
-                    if (auto scen = scenCf.find(idx); scen != scenCf.end()) {
-                        amount1 = scen->second.amount;
-                        coupon1 = scen->second.coupon;
-                        accruedAmount1 = scen->second.accruedAmount;
-                        fixingValue1 = scen->second.fixingValue;
-                        notional1 = scen->second.notional;
-                        discountFactor1 = scen->second.discountFactor;
-                        presentValue1 = scen->second.presentValue;
-                        fxRateLocalBase1 = scen->second.fxRateLocalBase;
-                        presentValueBase1 = scen->second.presentValueBase;
-                        floorVolatility1 = scen->second.floorVolatility;
-                        capVolatility1 = scen->second.capVolatility;
-                        effectiveFloorVolatility1 = scen->second.effectiveFloorVolatility;
-                        effectiveCapVolatility1 = scen->second.effectiveCapVolatility;
-                    }
+                    auto scenIt = scenCf.find(idx);
+                    const TradeCashflowReportData* t1 = scenIt != scenCf.end() ? &scenIt->second : nullptr;
 
                     cfReport->next();
                     cfReport->add(tradeId);
@@ -444,47 +467,27 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     cfReport->add(idx.first);
                     cfReport->add(t0.payDate);
                     cfReport->add(t0.flowType);
-                    cfReport->add(amount0);
-                    cfReport->add(amount1);
-                    cfReport->add(diffWithNull(amount1, amount0));
+                    addBaseScenDiff(t0.amount, t1 ? t1->amount : Null<Real>());
                     cfReport->add(t0.currency);
-                    cfReport->add(coupon0);
-                    cfReport->add(coupon1);
-                    cfReport->add(diffWithNull(coupon1, coupon0));
+                    addBaseScenDiff(t0.coupon, t1 ? t1->coupon : Null<Real>());
                     cfReport->add(t0.accrual);
                     cfReport->add(t0.accrualStartDate);
                     cfReport->add(t0.accrualEndDate);
-                    cfReport->add(accruedAmount0);
-                    cfReport->add(accruedAmount1);
-                    cfReport->add(diffWithNull(accruedAmount1, accruedAmount0));
+                    addBaseScenDiff(t0.accruedAmount, t1 ? t1->accruedAmount : Null<Real>());
                     cfReport->add(t0.fixingDate);
-                    cfReport->add(fixingValue0);
-                    cfReport->add(fixingValue1);
-                    cfReport->add(diffWithNull(fixingValue1, fixingValue0));
-                    cfReport->add(notional0);
-                    cfReport->add(notional1);
-                    cfReport->add(diffWithNull(notional1, notional0));
-                    cfReport->add(discountFactor0);
-                    cfReport->add(discountFactor1);
-                    cfReport->add(presentValue0);
-                    cfReport->add(presentValue1);
-                    cfReport->add(diffWithNull(presentValue1, presentValue0));
-                    cfReport->add(fxRateLocalBase0);
-                    cfReport->add(fxRateLocalBase1);
-                    cfReport->add(presentValueBase0);
-                    cfReport->add(presentValueBase1);
-                    cfReport->add(diffWithNull(presentValueBase1, presentValueBase0));
+                    addBaseScenDiff(t0.fixingValue, t1 ? t1->fixingValue : Null<Real>());
+                    addBaseScenDiff(t0.notional, t1 ? t1->notional : Null<Real>());
+                    addBaseScen(t0.discountFactor, t1 ? t1->discountFactor : Null<Real>());
+                    addBaseScenDiff(t0.presentValue, t1 ? t1->presentValue : Null<Real>());
+                    addBaseScen(t0.fxRateLocalBase, t1 ? t1->fxRateLocalBase : Null<Real>());
+                    addBaseScenDiff(t0.presentValueBase, t1 ? t1->presentValueBase : Null<Real>());
                     cfReport->add(t0.baseCurrency);
                     cfReport->add(t0.floorStrike);
                     cfReport->add(t0.capStrike);
-                    cfReport->add(floorVolatility0);
-                    cfReport->add(floorVolatility1);
-                    cfReport->add(capVolatility0);
-                    cfReport->add(capVolatility1);
-                    cfReport->add(effectiveFloorVolatility0);
-                    cfReport->add(effectiveFloorVolatility1);
-                    cfReport->add(effectiveCapVolatility0);
-                    cfReport->add(effectiveCapVolatility1);
+                    addBaseScen(t0.floorVolatility, t1 ? t1->floorVolatility : Null<Real>());
+                    addBaseScen(t0.capVolatility, t1 ? t1->capVolatility : Null<Real>());
+                    addBaseScen(t0.effectiveFloorVolatility, t1 ? t1->effectiveFloorVolatility : Null<Real>());
+                    addBaseScen(t0.effectiveCapVolatility, t1 ? t1->effectiveCapVolatility : Null<Real>());
                 }
             }
         }
