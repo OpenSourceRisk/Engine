@@ -17,6 +17,7 @@
 */
 
 #include <orea/scenario/scenariodatautilities.hpp>
+#include <ored/utilities/log.hpp>
 
 using ore::data::XMLDocument;
 using ore::data::XMLNode;

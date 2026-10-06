@@ -15,7 +15,8 @@ cases = [
     "Input/Sensi/PointwiseRedefined/run.py",
     "Input/Sensi/Mixed/run.py",
     "Input/Stress/OriginalCurves/run.py",
-    "Input/Stress/OriginalCurvesMultiThreaded/run.py"
+    "Input/Stress/OriginalCurvesMultiThreaded/run.py",
+    "Input/Stress/RedefinedCurves/run.py"
 ]
 
 sys.exit(run_scripts(cases))
