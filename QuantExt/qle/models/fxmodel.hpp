@@ -61,7 +61,7 @@ public:
     virtual Array initialValue() const { return Array(1, std::log(fxSpotToday()->value())); }
 
     /*! get diffusion matrix, this is of size (n + n_aux) x (m + m_aux) */
-    virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const = 0;
+    virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const;
 
     /*! perform a marginal step given short rates for the rates */
     virtual Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
