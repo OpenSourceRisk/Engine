@@ -247,13 +247,9 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
         // inflation-period start spanned by the window.
         if (auto zii = QuantLib::ext::dynamic_pointer_cast<ZeroInflationIndex>(index)) {
             if (fixStart < fixEnd) {
-                auto cached = fixingCache_.find(index);
                 Rate currentFixing = getFixing(index, currentFixingDate);
                 TimeSeries<Real> history;
                 for (Date p = fixStart; p <= fixEnd; p = inflationPeriod(p + Period(zii->frequency()), zii->frequency()).first) {
-                    // Preserve fixings that existed before simulation (e.g. the published base-period CPI).
-                    if (cached != fixingCache_.end() && std::as_const(cached->second)[p] != Null<Real>())
-                        continue;
                     history[p] = currentFixing;
                     modifiedFixingHistory_ = true;
                 }
