@@ -193,8 +193,8 @@ StressTestScenarioData::ParShift::ParShift(string quoteRegexStr, Real shift, ext
     try {
         quoteRegex.emplace(this->quoteRegexStr);
     } catch (const std::regex_error& e) {
-        WLOG("ParShift: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
-            "Par shift will not match any quotes.");
+        QL_FAIL("ParShift: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
+            "Please correct the configuration.");
     }
 }
 

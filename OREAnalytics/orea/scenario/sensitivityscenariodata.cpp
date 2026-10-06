@@ -99,8 +99,8 @@ ParDefinition::ParDefinition(std::string quoteRegexStr, ext::optional<string> na
         quoteRegex.emplace(this->quoteRegexStr);
     } catch (const std::regex_error& e) {
         string optReference = this->name ? " (" + *this->name + ") " : " ";
-        WLOG("ParDefinition: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
-            "Par definition" << optReference << "will not match any quotes.");
+        QL_FAIL("ParDefinition: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
+            "Please correct the configuration.");
     }
 }
 
