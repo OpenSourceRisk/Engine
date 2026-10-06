@@ -25,8 +25,9 @@
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/scenariowriter.hpp>
 
-#include <ored/utilities/log.hpp>
+#include <ored/marketdata/todaysmarket.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <ql/utilities/null_deleter.hpp>
 #include <ql/errors.hpp>
