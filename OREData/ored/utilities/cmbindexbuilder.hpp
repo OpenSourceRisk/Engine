@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <qle/indexes/bondindex.hpp>
+
 namespace ore {
 namespace data {
 

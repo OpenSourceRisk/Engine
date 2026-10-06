@@ -29,8 +29,6 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 
-#include <qle/indexes/bondindex.hpp>
-
 using namespace QuantLib;
 
 namespace ore {
