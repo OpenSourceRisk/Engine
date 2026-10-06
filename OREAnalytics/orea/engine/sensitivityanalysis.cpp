@@ -251,8 +251,7 @@ void SensitivityAnalysis::generateSensitivities() {
             }
             pf->reset();
             pf->build(factory, "sensi analysis", true, useAtParCouponsTrades_);
-            ValuationEngine engine(asof_, dg, simMarket_, factory->modelBuilders(), recalibrateModels_, fixingManager,
-                                   true);
+            ValuationEngine engine(asof_, dg, simMarket_, factory->modelBuilders(), recalibrateModels_, fixingManager);
             for (auto const& i : this->progressIndicators())
                 engine.registerProgressIndicator(i);
             engine.buildCube(pf, cube, calculators, ValuationEngine::ErrorPolicy::RemoveAll, true, nullptr, nullptr, {},
