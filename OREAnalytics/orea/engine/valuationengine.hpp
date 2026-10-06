@@ -94,9 +94,7 @@ public:
         //! a fixing manager, if required
         const QuantLib::ext::shared_ptr<FixingManager>& fixingManager = nullptr,
         //! if true, fixing manager and global eval date are reset after each path
-        const bool resetAfterEachPath = true,
-        //! Simulation-market engine factory used to build bond-backed fixing indices
-        const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory = nullptr);
+        const bool resetAfterEachPath = true);
 
     //! Build NPV cube
     void buildCube(
@@ -168,7 +166,6 @@ private:
     bool recalibrate_ = true;
     QuantLib::ext::shared_ptr<FixingManager> fixingManager_;
     bool resetAfterEachPath_ = true;
-    QuantLib::ext::shared_ptr<ore::data::EngineFactory> engineFactory_;
 };
 } // namespace analytics
 } // namespace ore

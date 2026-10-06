@@ -109,8 +109,8 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     auto grid = QuantLib::ext::make_shared<DateGrid>();
     valuationEngine_ = QuantLib::ext::make_shared<ValuationEngine>(
         simMarket_->asofDate(), grid, simMarket_, modelBuilders, true,
-        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), false,
-        engineFactory);
+        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected, engineFactory),
+        false);
 }
 
 HistoricalPnlGenerator::HistoricalPnlGenerator(
@@ -304,8 +304,8 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                             auto grid = QuantLib::ext::make_shared<ore::data::DateGrid>();
                             auto valEngine = QuantLib::ext::make_shared<ValuationEngine>(
                                 simMkt->asofDate(), grid, simMkt, engFactory->modelBuilders(), true,
-                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected),
-                                true, engFactory);
+                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected, engFactory),
+                                true);
 
                             // Process assigned risk factor keys
                             for (auto const& key : threadKeys[id]) {

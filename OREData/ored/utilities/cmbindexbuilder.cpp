@@ -19,6 +19,7 @@
 #include <ored/utilities/cmbindexbuilder.hpp>
 
 #include <ored/configuration/conventions.hpp>
+#include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/basicparsers.hpp>
@@ -27,6 +28,8 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
+
+#include <qle/indexes/bondindex.hpp>
 
 using namespace QuantLib;
 

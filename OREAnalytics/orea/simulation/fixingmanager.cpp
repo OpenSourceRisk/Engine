@@ -17,7 +17,10 @@
 */
 
 #include <orea/simulation/fixingmanager.hpp>
+#include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/forwardbond.hpp>
+#include <ored/portfolio/swap.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/flowanalysis.hpp>
@@ -70,10 +73,7 @@ FixingManager::FixingManager(Date anchor, Mode mode,
       modifiedFixingHistory_(false) {}
 
 void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-                               const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration,
-                               const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
-
-    const auto& factory = engineFactory ? engineFactory : engineFactory_;
+                               const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration) {
 
     for (auto const& [tradeId, t] : portfolio->trades()) {
 
@@ -94,9 +94,9 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                                                                                                 dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<BondIndex>(rawIndex)) {
                     // The parsed index has no bond or pricing engine.
-                    if (factory) {
+                    if (engineFactory_) {
                         BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
-                                                 index->fixingCalendar(), index->conditionalOnSurvival(), factory);
+                                                 index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
                         fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
                     } else {
                         StructuredTradeErrorMessage(t, "FixingManager: no fixings are added for index '" + name + "'",
@@ -120,8 +120,8 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     // Like BondIndex, building the index needs an engine factory. Unlike BondIndex, a CMB index
                     // can only fix at its bond's start date (forecastFixing requires fixingDate == bondStartDate_),
                     // so build a separate forward-starting index per required date.
-                    if (factory) {
-                        CMBIndexBuilder cmbBuilder(index->name(), factory, true);
+                    if (engineFactory_) {
+                        CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
                         for (const auto& d : dates)
                             fixingMap_[cmbBuilder.bondIndex(d)].insert(d);
                     } else {
@@ -247,13 +247,18 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
         // inflation-period start spanned by the window.
         if (auto zii = QuantLib::ext::dynamic_pointer_cast<ZeroInflationIndex>(index)) {
             if (fixStart < fixEnd) {
+                auto cached = fixingCache_.find(index);
                 Rate currentFixing = getFixing(index, currentFixingDate);
                 TimeSeries<Real> history;
                 for (Date p = fixStart; p <= fixEnd; p = inflationPeriod(p + Period(zii->frequency()), zii->frequency()).first) {
+                    // Preserve fixings that existed before simulation (e.g. the published base-period CPI).
+                    if (cached != fixingCache_.end() && std::as_const(cached->second)[p] != Null<Real>())
+                        continue;
                     history[p] = currentFixing;
                     modifiedFixingHistory_ = true;
                 }
-                index->addFixings(history, true);
+                if (!history.empty())
+                    index->addFixings(history, true);
             }
             return;
         }
