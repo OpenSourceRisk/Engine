@@ -32,7 +32,8 @@ McRegressionModel::McRegressionModel(const Real observationTime, const std::vect
                                      const McRegressionModel::VarGroupMode regressionVarGroupMode)
     : observationTime_(observationTime), regressionVarianceCutoff_(regressionVarianceCutoff) {
 
-    // we always include the full model state as of the observation time
+    /* we always include the full model state as of the observation time
+       note: we do _not_ include the log(dqdp) state (if this is present) */
 
     for (Size m = 0; m < model.dimension(); ++m) {
         regressorTimesModelIndices_.insert(std::make_pair(observationTime, m));
