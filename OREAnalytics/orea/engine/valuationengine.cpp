@@ -49,9 +49,9 @@ ValuationEngine::ValuationEngine(const Date& today, const QuantLib::ext::shared_
                                  const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
                                  const set<std::pair<string, QuantLib::ext::shared_ptr<ModelBuilder>>>& modelBuilders,
                                  const bool recalibrate, const QuantLib::ext::shared_ptr<FixingManager>& fixingManager,
-                                 const bool resetAfterEachPath, const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory)
+                                 const bool resetAfterEachPath)
     : today_(today), dg_(dg), simMarket_(simMarket), modelBuilders_(modelBuilders), recalibrate_(recalibrate),
-      fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath), engineFactory_(engineFactory) {
+      fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath) {
 
     QL_REQUIRE(dg_->size() > 0, "Error, DateGrid size must be > 0");
     QL_REQUIRE(today <= dg_->dates().front(), "ValuationEngine: Error today ("
@@ -196,7 +196,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
     LOG("Total number of trades = " << portfolio->size());
 
     if (fixingManager_ != nullptr) {
-        fixingManager_->initialise(portfolio, simMarket_, Market::defaultConfiguration, engineFactory_);
+        fixingManager_->initialise(portfolio, simMarket_, Market::defaultConfiguration);
     }
 
     Size nTrades = trades.size();
