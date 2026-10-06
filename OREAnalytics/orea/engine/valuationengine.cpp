@@ -196,7 +196,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
     LOG("Total number of trades = " << portfolio->size());
 
     if (fixingManager_ != nullptr) {
-        fixingManager_->initialise(portfolio, simMarket_, Market::defaultConfiguration);
+        fixingManager_->initialise(portfolio, simMarket_);
     }
 
     Size nTrades = trades.size();
