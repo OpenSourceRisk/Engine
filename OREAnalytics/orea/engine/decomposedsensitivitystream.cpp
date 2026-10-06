@@ -43,7 +43,7 @@ DecomposedSensitivityStream::DecomposedSensitivityStream(
     reset();
     for (const auto& [tradeId, trade] : portfolio->trades()) {
         bool decomposeCredit = false;
-        std::map<string, double> sensitivityDecompositionWeights;
+        std::map<std::string, std::map<string, double>> sensitivityDecompositionWeights;
         const map<string, string>& additionalFields = trade->envelope().additionalFields();
         auto itAddFields = additionalFields.find("index_decomposition");
         bool decomposeEquityCommodities = false;
@@ -164,15 +164,20 @@ std::vector<SensitivityRecord>
 DecomposedSensitivityStream::decomposeSurvivalProbability(const SensitivityRecord& record) const {
     std::vector<SensitivityRecord> results;
     auto decompRecord = record;
-    for (const auto& [constituent, weight] : defaultRiskDecompositionWeights_.at(record.tradeId)) {
-        decompRecord.key_1 = RiskFactorKey(record.key_1.keytype, constituent, record.key_1.index);
-        decompRecord.delta = record.delta * weight;
-        decompRecord.gamma = record.gamma;
-        if (decompRecord.gamma != QuantLib::Null<QuantLib::Real>()) {
-            decompRecord.gamma *= weight;
+    const auto& tradeWeights = defaultRiskDecompositionWeights_.at(record.tradeId);
+    auto indexWeightsIt = tradeWeights.find(record.key_1.name);
+    if (indexWeightsIt != tradeWeights.end()) {
+        for (const auto& [constituent, weight] : indexWeightsIt->second) {
+            decompRecord.key_1 = RiskFactorKey(record.key_1.keytype, constituent, record.key_1.index);
+            decompRecord.delta = record.delta * weight;
+            decompRecord.gamma = record.gamma;
+            if (decompRecord.gamma != QuantLib::Null<QuantLib::Real>()) {
+                decompRecord.gamma *= weight;
+            }
+            results.push_back(decompRecord);
         }
-        results.push_back(decompRecord);
-    }
+    } else
+        results.push_back(record);
     return results;
 }
 

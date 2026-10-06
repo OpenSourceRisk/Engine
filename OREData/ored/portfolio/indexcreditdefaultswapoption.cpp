@@ -193,10 +193,12 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     auto side = legData.isPayer() ? Protection::Side::Buyer : Protection::Side::Seller;
 
     // Populate the constituents and determine the various notional amounts.
+    constituents_.clear();
+    auto [constituentsIt, inserted] = constituents_.try_emplace(entity, map<string, QuantLib::Real>());
     if (swap_.basket().constituents().size() > 1) {
-        fromBasket(asof, constituents_);
+        fromBasket(asof, constituentsIt->second);
     } else {
-        fromReferenceData(asof, constituents_, engineFactory->referenceData());
+        fromReferenceData(asof, constituentsIt->second, engineFactory->referenceData());
     }
 
     // Check if a default trade date might lead to an inaccurate valuation
@@ -216,7 +218,8 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     constituentIds.reserve(constituents_.size());
     vector<Real> constituentNtls;
     constituentNtls.reserve(constituents_.size());
-    for (const auto& kv : constituents_) {
+    auto constituents = constituents_[entity];
+    for (const auto& kv : constituents) {
         constituentIds.push_back(kv.first);
         constituentNtls.push_back(kv.second);
     }
@@ -722,7 +725,7 @@ std::string IndexCreditDefaultSwapOption::creditCurveId() const {
 
 const std::string& IndexCreditDefaultSwapOption::volCurveId() const { return volCurveId_; }
 
-const map<string, Real>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
+const map<string, map<string, Real>>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
 
 } // namespace data
 } // namespace ore
