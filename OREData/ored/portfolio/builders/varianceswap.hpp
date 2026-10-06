@@ -42,8 +42,10 @@ using namespace QuantLib;
 class VarSwapEngineBuilderBase : public ore::data::CachingPricingEngineBuilder<string, const string&, const Currency&,
                                                                                const AssetClass&, const MomentType&> {
 public:
-    VarSwapEngineBuilderBase(const string& model, const string& engine)
-        : CachingEngineBuilder(model, engine, {"EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap"}) {}
+    VarSwapEngineBuilderBase(const string& model, const string& engine,
+                             const set<string>& products = {"EquityVarianceSwap", "FxVarianceSwap",
+                                                            "CommodityVarianceSwap"})
+        : CachingEngineBuilder(model, engine, products) {}
 
 protected:
     string keyImpl(const string& underlyingName, const Currency& ccy, const AssetClass& assetClassUnderlying,
@@ -54,6 +56,10 @@ protected:
                                         const AssetClass& assetClassUnderlying,
                                         QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& gbsp,
                                         QuantLib::ext::shared_ptr<Index>& index);
+
+    Handle<QuantExt::GenericHestonModel>
+    buildHestonModel(const string& underlyingName,
+                     const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& gbsp);
 };
 
 //! Replication Engine Builder for Variance Swaps
@@ -81,6 +87,18 @@ class VarSwapHestonEngineBuilder : public VarSwapEngineBuilderBase {
 public:
     VarSwapHestonEngineBuilder()
         : VarSwapEngineBuilderBase("Heston", "AnalyticalHestonVarianceSwapEngine") {}
+
+protected:
+    virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
+                                                                const AssetClass& assetClassUnderlying,
+                                                                const MomentType& momentType) override;
+};
+
+class VarCapFloorFatoneEngineBuilder : public VarSwapEngineBuilderBase {
+public:
+    VarCapFloorFatoneEngineBuilder()
+        : VarSwapEngineBuilderBase("Heston", "FatoneVarianceCapFloorEngine",
+                                   {"EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor"}) {}
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,

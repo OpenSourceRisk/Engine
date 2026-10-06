@@ -495,6 +495,7 @@
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
 #include <qle/pricingengines/ratedigitalcallspreadengine.hpp>
 #include <qle/pricingengines/tflattice.hpp>
+#include <qle/pricingengines/variancecapfloorfatoneengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 #include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>

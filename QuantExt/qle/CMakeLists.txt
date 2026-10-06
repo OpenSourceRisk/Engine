@@ -361,6 +361,7 @@ pricingengines/numericlgmmultilegoptionengine.cpp
 pricingengines/pairwisevarianceswapengine.cpp
 pricingengines/paymentdiscountingengine.cpp
 pricingengines/ratedigitalcallspreadengine.cpp
+pricingengines/variancecapfloorfatoneengine.cpp
 pricingengines/varianceswapbaseengine.cpp
 pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
@@ -990,6 +991,7 @@ pricingengines/pairwisevarianceswapengine.hpp
 pricingengines/paymentdiscountingengine.hpp
 pricingengines/ratedigitalcallspreadengine.hpp
 pricingengines/tflattice.hpp
+pricingengines/variancecapfloorfatoneengine.hpp
 pricingengines/varianceswapbaseengine.hpp
 pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
