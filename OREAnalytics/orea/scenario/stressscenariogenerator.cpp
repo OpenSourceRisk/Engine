@@ -24,6 +24,7 @@
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/structuredconfigurationerror.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
+#include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/log.hpp>
 #include <ql/time/calendars/target.hpp>
 

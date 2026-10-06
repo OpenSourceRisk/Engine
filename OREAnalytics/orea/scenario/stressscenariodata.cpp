@@ -27,6 +27,7 @@
 #include <qle/termstructures/scenario.hpp>
 
 using ore::data::parseListOfValues;
+using ore::data::to_string;
 using ore::data::XMLNode;
 using QuantExt::parseShiftType;
 using namespace QuantLib;
