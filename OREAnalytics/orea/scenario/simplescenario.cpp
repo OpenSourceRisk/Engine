@@ -36,10 +36,10 @@ void SimpleScenario::SharedData::refreshKeysHash() {
     });
 }
 
-SimpleScenario::SimpleScenario(QuantLib::Date asof, const std::string& label, QuantLib::Real numeraire,
-                               const QuantLib::ext::shared_ptr<SharedData>& sharedData)
+SimpleScenario::SimpleScenario(QuantLib::Date asof, const std::string& label, QuantLib::Real numeraireRatio,
+                               QuantLib::Real logdqdp, const QuantLib::ext::shared_ptr<SharedData>& sharedData)
     : sharedData_(sharedData == nullptr ? QuantLib::ext::make_shared<SharedData>() : sharedData), asof_(asof),
-      label_(label), numeraire_(numeraire) {
+      label_(label), numeraireRatio_(numeraireRatio), logdqdp_(logdqdp) {
     data_.resize(sharedData_->keys.size(), QuantLib::Null<QuantLib::Real>());
 }
 
@@ -66,7 +66,8 @@ void SimpleScenario::add(const RiskFactorKey& key, QuantLib::Real value) {
 QuantLib::Real SimpleScenario::get(const RiskFactorKey& key) const {
     auto i = sharedData_->keyIndex.find(key);
     QL_REQUIRE(i != sharedData_->keyIndex.end(), "SimpleScenario does not provide data for key " << key);
-    return isAbsolute() ? sanitizeScenarioValue(key.keytype, isPar(), data_[i->second]) : data_[i->second];
+    return isAbsolute() ? sanitizeScenarioValue(key.keytype, isPar(key.keytype, key.name), data_[i->second])
+        : data_[i->second];
 }
 
 Size SimpleScenario::getIndex(const RiskFactorKey& key) const {
@@ -76,7 +77,8 @@ Size SimpleScenario::getIndex(const RiskFactorKey& key) const {
 }
 
 Real SimpleScenario::get(const Size index) const {
-    return isAbsolute() ? sanitizeScenarioValue(sharedData_->keys[index].keytype, isPar(), data_[index]) : data_[index];
+    const auto& key = sharedData_->keys[index];
+    return isAbsolute() ? sanitizeScenarioValue(key.keytype, isPar(key.keytype, key.name), data_[index]) : data_[index];
 }
 
 void SimpleScenario::add(const Size index, QuantLib::Real value) {
@@ -92,6 +94,27 @@ void SimpleScenario::setAbsolute(const bool isAbsolute) { isAbsolute_ = isAbsolu
 void SimpleScenario::setCoordinates(const RiskFactorKey::KeyType type, const std::string& name,
                                     const std::vector<std::vector<QuantLib::Real>>& coordinates) {
     sharedData_->coordinates[std::make_pair(type, name)] = coordinates;
+}
+
+bool SimpleScenario::isPar(RiskFactorKey::KeyType rfType, const string& rfName) const {
+    // Recall the meaning of a RiskFactorKey (with index 0) being in parOverrides_. It means that the par / non-par
+    // interpretation of the value(s) for that RiskFactorKey is the opposite of the scenario-wide default.
+    //
+    // global isPar_ | override? | effective
+    // =====================================
+    // false         | false     | false
+    // false         | true      | true
+    // true          | false     | true
+    // true          | true      | false
+    return isPar_ != parOverrides_.contains(RiskFactorKey{rfType, rfName});
+}
+
+void SimpleScenario::setPar(RiskFactorKey::KeyType rfType, const string& rfName, bool isPar) {
+    RiskFactorKey rfKey{rfType, rfName};
+    if (isPar != isPar_)
+        parOverrides_.insert(rfKey);
+    else
+        parOverrides_.erase(rfKey);
 }
 
 } // namespace analytics

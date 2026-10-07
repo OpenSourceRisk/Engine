@@ -19,10 +19,18 @@ cost of an agreed strike price. For a cash settlement, the net difference betwee
 strike price and the price at the determination date is paid, although the settlement type
 does not affect pricing.
 
-We denote the determination dates as $t_1^d, \ldots, t_m^d$, its corresponding settlement
-dates as $t_1^s, \ldots, t_m^s$ and its corresponding fixing dates as $t_1^f, \ldots, t_m^f$.
-Note that $t_1^d$ is the effective/start date of the contract, and $t_1^s$ is when the initial
-fixed amount is paid.
+We denote the floating period dates as $t_1^d, \ldots, t_m^d$, the floating payment
+dates as $t_1^s, \ldots, t_{m-1}^s$ and the corresponding fixing dates as
+$t_1^f, \ldots, t_{m-1}^f$. The first period date $t_1^d$ is the effective/start date
+of the contract. Fixed-coupon and knock-out observations may use schedules that are
+sparser than the floating period schedule; an observation is applied to the floating
+period with the same date. The corresponding fixed payment date is matched by date
+against the floating payment date for that period.
+
+For backwards compatibility, a fixed determination or knock-out schedule may also
+include the initial period date as an anchor. In that case, its level vector contains
+one fewer entry than the schedule. Alternatively, a level vector may have exactly the
+same size as its schedule when there is no anchor date.
 
 At every settlement date $t_i^s$, $i=2, \ldots, m$,
 
@@ -36,7 +44,7 @@ where
 \begin{itemize}
   \item $Q$ is the equity notional amount,
   \item $\phi = \pm 1$ distinguishes between long $(+1)$ and short $(-1)$,
-  \item $\tau_i = t^d_{i} - t^d_{i-1}$ is the accrual fraction for the $(i-1)^{\rm th}$ period,
+  \item $\tau_i$ is the day-count accrual fraction between $t^d_{i-1}$ and $t^d_i$ for the $(i-1)^{\rm th}$ period,
   \item $X(t_{i-1}^f)$ denotes the floating rate fixing for the $(i-1)^{\rm th}$ payment,
   \item $\delta = 1$ if a coupon trigger event occurs on $t^d_i$, zero otherwise,
   \item $c$ is the fixed coupon rate,
@@ -201,18 +209,21 @@ The meanings and allowable values of elements in the \lstinline!EquityWorstOfBas
     If left blank or omitted, defaults to a \lstinline!DerivedSchedule! with the
     \lstinline!FloatingPeriodSchedule! set as the base schedule.
   \item \lstinline!FixedDeterminationSchedule! [Optional]: If \lstinline!AccruingFixedCoupons!
-  is \emph{False}, the observation dates on which a fixed trigger event is evaluated, upon
-  which a fixed coupon payout is made. Otherwise, there is no payout. If
-  \lstinline!AccruingFixedCoupons! is \emph{True}, these will be the dates on which fixed
-  coupon amounts are calculated. The coupon amount is scaled by the number of fixed trigger
-  days relative to the total number of days in the period. \\
+  is \emph{False}, the dates on which the fixed coupon trigger is evaluated. A coupon
+  payment is generated only for a determination date that matches a floating period date
+  and has a matching entry in \lstinline!FixedPayDates!. If
+  \lstinline!AccruingFixedCoupons! is \emph{True}, these are the dates to which the
+  fixed accrual observations are assigned, and the coupon amount is scaled by the number
+  of fixed trigger days relative to the total number of days in the period. The schedule
+  may be sparse relative to \lstinline!FloatingPeriodSchedule!. \\
     Allowable values: See section \ref{ss:schedule_data} Schedule Data and Dates/Rules, or
     DerivedSchedule for scripted trades (see the Event data structure in ore/Docs/ScriptedTrade).
     If left blank or omitted, defaults to a \lstinline!DerivedSchedule! with the
     \lstinline!FloatingPeriodSchedule! set as the base schedule.
   \item \lstinline!KnockOutDeterminationSchedule! [Optional]: Dates on which a knock-out
   event is evaluated, after which the instrument is considered to be terminated and no
-  payout is made. \\
+  payout is made. The schedule may be sparse relative to
+  \lstinline!FloatingPeriodSchedule!; only matching dates are evaluated. \\
     Allowable values: See section \ref{ss:schedule_data} Schedule Data and Dates/Rules, or
     DerivedSchedule for scripted trades (see the Event data structure in ore/Docs/ScriptedTrade).
     If left blank or omitted, defaults to a \lstinline!DerivedSchedule! with the
@@ -241,16 +252,18 @@ The meanings and allowable values of elements in the \lstinline!EquityWorstOfBas
   payment, subject to a knock-in event having been triggered. \\
     Allowable values: See \lstinline!Date! in Table \ref{tab:allow_stand_data}. If left blank
     or omitted, this defaults to the last date in the \lstinline!FloatingPayDates! schedule.
-  \item \lstinline!KnockOutLevels!: For each determination date in
-  \lstinline!KnockOutDeterminationSchedule! except for the first date, the barrier level used
-  to determine whether a knock-out trigger event has occurred, resulting in a knock-out (i.e.\
-  contract termination). \\
-    Allowable values: For each knock-out determination date, a \lstinline!KnockOutLevel!
+  \item \lstinline!KnockOutLevels!: Barrier levels corresponding to the dates in
+  \lstinline!KnockOutDeterminationSchedule!. If the schedule includes the initial period
+  date as an anchor, omit the level for that anchor and provide one fewer level. Otherwise,
+  provide one level for every schedule date. \\
+    Allowable values: For each knock-out observation, a \lstinline!KnockOutLevel!
     sub-node with any positive number, as a percentage of the initial prices, expressed in
     decimal form.
   \item \lstinline!FixedTriggerLevels!: For each fixed trigger determination date, the
   barrier level used to determine whether a coupon trigger event has occurred, upon which a
-  fixed coupon is paid out at the corresponding payment date. \\
+  fixed coupon is paid out at the corresponding matching fixed payment date. If the
+  determination schedule includes the initial period date as an anchor, omit the level for
+  that anchor and provide one fewer level. \\
     Allowable values: For each fixed trigger evaluation date, a \lstinline!FixedTriggerLevel!
     sub-node with any positive number, as a percentage of the initial prices expressed in
     decimal form.
@@ -268,7 +281,8 @@ The meanings and allowable values of elements in the \lstinline!EquityWorstOfBas
     \ref{tab:boolean_allowable}. If left blank or omitted, defaults to \emph{False}.
   \item \lstinline!FloatingIndex!: Underlying index of the floating leg. \\
     Allowable values: See ore/Docs/ScriptedTrade (section Data Node / Index). This must
-    be an InterestRate underlying. Overnight indices are not supported.
+    be an InterestRate underlying. Overnight indices, including SOFR, are supported with
+    the overnight-specific parameters described below.
   \item \lstinline!FloatingSpread! [Optional]: Spread on the floating rate. \\
     Allowable values: Any number. If left blank or omitted, defaults to zero.
   \item \lstinline!FloatingDayCountFraction!: The day count fraction for the floating leg

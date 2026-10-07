@@ -221,7 +221,7 @@ QuantExt::RandomVariable NumericLgmRiskParticipationAgreementEngineTLock::comput
 
         result.set(i, multiplier * (arguments_.referenceRate - yield) * dv01 *
                           model()->discountBond(t, t_pay, states[i], discountCurves_[baseCcy_]) /
-                          model()->numeraire(t, states[i], discountCurves_[baseCcy_]));
+                          model()->numeraireRatio(t, states[i], discountCurves_[baseCcy_]));
     }
 
     return result;

@@ -29,24 +29,29 @@
 
 namespace QuantExt {
 using namespace QuantLib;
-
+/// <summary>
+/// 
+/// </summary>
 class VarianceSwapBaseEngine : public QuantExt::VarianceSwap2::engine {
 public:
     VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                            const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot = true,
-                           const bool generateAdditionalResults = true);
+                           const bool generateAdditionalResults = true,
+                           const bool isVariance = true);
 
     void calculate() const override;
 
 protected:
     Real calculateAccruedVariance(const Calendar& jointCal) const;
     virtual Real calculateFutureVariance(const Date& maturity) const = 0;
+    virtual Real calculateConvexityAdjustment(const Real variance) const;
     virtual Real todaysSpot() const = 0;
 
     QuantLib::ext::shared_ptr<Index> index_;
     Handle<YieldTermStructure> discountingTS_;
     bool staticTodaysSpot_;
     bool generateAdditionalResults_;
+    bool isVariance_;
 
     mutable Real cachedTodaysSpot_ = Null<Real>();
 };

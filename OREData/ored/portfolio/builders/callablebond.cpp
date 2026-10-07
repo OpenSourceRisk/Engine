@@ -63,6 +63,8 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
     bool allowModelFallbacks =
         globalParameters_.count("AllowModelFallbacks") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
 
+    Real maxAtmStdDev = parseReal(modelParameter("MaxAtmStdDev", {}, false, "3.0"));
+
     auto floatSpreadMapping = parseFloatSpreadMapping(modelParameter("FloatSpreadMapping", {}, false, "proRata"));
 
     auto data = ext::make_shared<IrLgmData>();
@@ -161,7 +163,7 @@ QuantLib::Handle<QuantExt::LGM> CallableBondLgmEngineBuilder::model(const std::s
         market_, data, configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
         referenceCalibrationGrid, generateAdditionalResults, id, BlackCalibrationHelper::RelativePriceError,
         allowChangingFallbacks, allowModelFallbacks,
-        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")));
+        globalParameters_.count("Calibrate") != 0 && !parseBool(globalParameters_.at("Calibrate")), maxAtmStdDev);
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 
@@ -190,6 +192,8 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
 
     bool allowModelFallbacks =
         globalParameters_.count("AllowModelFallbacks") > 0 && parseBool(globalParameters_.at("AllowModelFallbacks"));
+
+    Real maxAtmStdDev = parseReal(modelParameter("MaxAtmStdDev", {}, false, "3.0"));
 
     auto floatSpreadMapping = parseFloatSpreadMapping(modelParameter("FloatSpreadMapping", {}, false, "proRata"));
 
@@ -317,8 +321,8 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
     //! Vector of COM Schwartz model specifications
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>> comConfigs = {};
     std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>> corr;
-    CorrelationFactor ir = parseCorrelationFactor("IR:" + ccy);
-    CorrelationFactor cr = parseCorrelationFactor("CR:" + creditCurveId);
+    RiskFactor ir = parseRiskFactor("IR:" + ccy);
+    RiskFactor cr = parseRiskFactor("CR:" + creditCurveId);
     //corr[std::make_pair(ir, cr)] = Handle<Quote>(ext::make_shared<SimpleQuote>(0.0));
 
     auto camModelData = ext::make_shared<CrossAssetModelData>(irConfigs, fxConfigs, eqConfigs, infConfigs, crLgmConfigs,
@@ -330,7 +334,7 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
 
     QuantLib::ext::shared_ptr<CrossAssetModelBuilder> calib = QuantLib::ext::make_shared<CrossAssetModelBuilder>(
         market_, camModelData, Market::defaultConfiguration, Market::defaultConfiguration, Market::defaultConfiguration, Market::defaultConfiguration
-    ,Market::defaultConfiguration,Market::defaultConfiguration, false, continueOnCalibrationError, "", id, allowChangingFallbacks, allowModelFallbacks);
+    ,Market::defaultConfiguration,Market::defaultConfiguration, false, continueOnCalibrationError, "", id, allowChangingFallbacks, allowModelFallbacks, maxAtmStdDev);
 
     engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
 

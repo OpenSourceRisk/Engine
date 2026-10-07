@@ -441,9 +441,9 @@ void XvaAnalyticImpl::feedCorrelationToCAM(const std::map<std::pair<RiskFactorKe
                 string asset2 = mapRiskFactorToAssetType(pair2.keytype);
                 // The factor index is always 0: the RiskFactorKey index refers to the tenor pillar,
                 // not the model factor. Multi-factor models (e.g. JY for INF) are not supported here.
-                CorrelationFactor corrFactor1{parseCamAssetType(asset1), pair1.name, 0};
-                CorrelationFactor corrFactor2{parseCamAssetType(asset2), pair2.name, 0};
-                std::pair<CorrelationFactor, CorrelationFactor> correlationKey =
+                RiskFactor corrFactor1{parseCamAssetType(asset1), pair1.name, 0};
+                RiskFactor corrFactor2{parseCamAssetType(asset2), pair2.name, 0};
+                std::pair<RiskFactor, RiskFactor> correlationKey =
                     std::make_pair(corrFactor1, corrFactor2);
                 if (mapInstantaneousCor.count(correlationKey) > 0) {
                     auto& prev = sourceKeys[correlationKey];
@@ -602,7 +602,7 @@ void XvaAnalyticImpl::buildScenarioSimMarket() {
     simMarket_ = QuantLib::ext::make_shared<ScenarioSimMarket>(
         analytic()->market(), analytic()->configurations().simMarketParams, configuration,
         *inputs_->curveConfigs().get(), *analytic()->configurations().todaysMarketParams, inputs_->continueOnError(),
-        false, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), false,
+        false, true, xvaVars->allowPartialScenarios_, inputs_->iborFallbackConfig(), true,
         analytic()->offsetScenario());
 
     if (analytic()->offsetScenario() == nullptr) {

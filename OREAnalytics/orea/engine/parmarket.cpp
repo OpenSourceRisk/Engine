@@ -18,6 +18,7 @@
 
 #include <orea/engine/parmarket.hpp>
 #include <orea/scenario/sensitivityscenariodata.hpp>
+#include <orea/scenario/stressscenariodata.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
 #include <ored/configuration/yieldcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
@@ -45,6 +46,9 @@
 
 #include <algorithm>
 
+namespace ore {
+namespace analytics {
+
 using namespace ore::data;
 using namespace QuantExt;
 using namespace QuantLib;
@@ -52,8 +56,7 @@ using namespace QuantLib;
 using std::set;
 using std::string;
 
-namespace ore {
-namespace analytics {
+using RFKT = RiskFactorKey::KeyType;
 
 namespace {
 
@@ -229,6 +232,21 @@ ext::shared_ptr<InMemoryLoader> buildModifiedLoader(const Date& asof, const InMe
     return modifiedLoader;
 }
 
+// Shared logic to update the `curveKeyToLinkedCurveKeys` map.
+void updateLinkedCurves(RFKT rfType, const string& rfName, const set<LinkedCurveId>& linkedCurves,
+    map<ParMarket::CurveKey, set<ParMarket::CurveKey>>& curveKeyToLinkedCurveKeys) {
+
+    if (linkedCurves.empty())
+        return;
+
+    using CurveKey = ParMarket::CurveKey;
+    CurveKey curveKey{ rfType, rfName };
+    for (const auto& [linkedCurveTypeStr, linkedCurveId] : linkedCurves) {
+        RFKT linkedCurveType = parseRiskFactorKeyType(linkedCurveTypeStr);
+        curveKeyToLinkedCurveKeys[curveKey].insert(CurveKey{ linkedCurveType, linkedCurveId });
+    }
+}
+
 } // namespace
 
 ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
@@ -256,7 +274,6 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
 
     QL_REQUIRE(sensiConfig.directPar(), "ParMarket: the sensitivity configuration needs at least one par curve.");
 
-    using RFKT = RiskFactorKey::KeyType;
     using CSDPData = SensitivityScenarioData::CurveShiftDirectParData;
 
     // Result to be populated.
@@ -272,16 +289,7 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
                 QL_REQUIRE(!parCsd->curveId.empty(), "ParMarket: direct par data configured for (" << type << ", "
                     << name << ") but the curve ID is empty.");
                 curveSetupKeys.insert(CurveSetupKey{ type, name, parCsd->curveId, parCsd->parCurveId });
-
-                if (parCsd->linkedCurves.empty())
-                    continue;
-
-                CurveKey curveKey{ type, name };
-                for (const auto& [linkedCurveTypeStr, linkedCurveId] : parCsd->linkedCurves) {
-                    RFKT linkedCurveType = parseRiskFactorKeyType(linkedCurveTypeStr);
-                    curveKeyToLinkedCurveKeys[curveKey].insert(CurveKey{linkedCurveType, linkedCurveId});
-                }
-
+                updateLinkedCurves(type, name, parCsd->linkedCurves, curveKeyToLinkedCurveKeys);
             }
         }
     };
@@ -291,6 +299,40 @@ ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<C
     addDirectParCurveSetupKeys(sensiConfig.indexCurveShiftData(), RFKT::IndexCurve);
     addDirectParCurveSetupKeys(sensiConfig.yieldCurveShiftData(), RFKT::YieldCurve);
     addDirectParCurveSetupKeys(sensiConfig.dividendYieldShiftData(), RFKT::DividendYield);
+
+    init(curveSetupKeys, curveKeyToLinkedCurveKeys);
+}
+
+ParMarket::ParMarket(ext::shared_ptr<TodaysMarket> baseMarket, ext::shared_ptr<CurveConfigurations> curveConfigs,
+    const StressTestScenarioData& stressConfig)
+    : baseMarket_(std::move(baseMarket)), curveConfigs_(std::move(curveConfigs)),
+      loader_(ext::make_shared<InMemoryLoader>()) {
+
+    QL_REQUIRE(stressConfig.containsParCurves(), "ParMarket: stress test configuration needs at least one par curve.");
+
+    // Result to be populated.
+    set<CurveSetupKey> curveSetupKeys;
+    map<CurveKey, set<CurveKey>> curveKeyToLinkedCurveKeys;
+
+    // Lambda to populate `curveSetupKeys` for different risk factor key types.
+    auto addDirectParCurveSetupKeys = [&curveSetupKeys, &curveKeyToLinkedCurveKeys](
+        const auto& curveShiftData, RFKT type) {
+
+        for (const auto& [name, shiftData] : curveShiftData) {
+            if (shiftData->parData) {
+                const auto& pd = shiftData->parData;
+                curveSetupKeys.insert(CurveSetupKey{ type, name, pd->curveId, pd->parCurveId });
+                updateLinkedCurves(type, name, shiftData->linkedCurves, curveKeyToLinkedCurveKeys);
+            }
+        }
+    };
+
+    // For each stress test case configured in stress testing configuration, add par curve keys.
+    for (const auto& testCase : stressConfig.data()) {
+        addDirectParCurveSetupKeys(testCase.discountCurveShifts, RFKT::DiscountCurve);
+        addDirectParCurveSetupKeys(testCase.indexCurveShifts, RFKT::IndexCurve);
+        addDirectParCurveSetupKeys(testCase.yieldCurveShifts, RFKT::YieldCurve);
+    }
 
     init(curveSetupKeys, curveKeyToLinkedCurveKeys);
 }
@@ -589,7 +631,7 @@ void ParMarket::populateYieldCurveData(const ext::shared_ptr<YieldCurve>& yieldC
         nodeInfo.emplace_back(ycNodeInfo.mainPillarTime, ycNodeInfo.marketDatum);
 
     // Add it to yieldCurveData_, for the given curve key.
-    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo) };
+    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo), yieldCurve->fxSpotInfo(ycSpecName) };
     yieldCurveData_.try_emplace(curveKey, std::move(ycd));
 }
 
@@ -1455,21 +1497,31 @@ void ParMarket::processCrossCcyFixFloatSwaps(const ext::shared_ptr<ore::data::Yi
 
     // Create the FX spot quote for the helper. The quote needs to be number of units of fixed leg currency for 1 unit 
     // of float leg currency. We convert the market quote here if needed.
-    auto fxSpotDetails = getFxSpotForFixFloat(curveCcy, floatCcy, curveId, ccffsSegment->spotRateID(),
-        baseMarket_->asofDate(), *baseMarket_->loader(), *baseMarket_->fxTriangulation());
+    auto fxSpotMd = getFxSpotQuote(ccffsSegment->spotRateID(), baseMarket_->asofDate(),
+        *baseMarket_->loader(), *baseMarket_->fxTriangulation());
+
+    bool floatIsFor = fxSpotMd->unitCcy() == floatCcy && fxSpotMd->ccy() == curveCcy;
+    QL_REQUIRE(floatIsFor || (fxSpotMd->unitCcy() == curveCcy && fxSpotMd->ccy() == floatCcy),
+        "The FX spot market quote " << fxSpotMd->unitCcy() << "/" << fxSpotMd->ccy() << " cannot be used in the "
+        "building of the curve " << curveId << ".");
+
+    Handle<Quote> fxSpotQuote = fxSpotMd->quote();
+    if (!floatIsFor)
+        fxSpotQuote = Handle<Quote>(makeDerivedQuotePtr(fxSpotMd->quote(), [](Real x) { return 1.0 / x; }));
 
     // Get FX convention.
-    auto fxConvention = getFxConvention(fxSpotDetails.forCcy + fxSpotDetails.domCcy);
+    string ccyPair = floatIsFor ? floatCcy + curveCcy : curveCcy + floatCcy;
+    auto fxConvention = getFxConvention(ccyPair);
 
     // Fixed leg currency is this curve's currency.
     Currency fixedCcy = parseCurrency(curveCcy);
 
     if (ccffsConvention->isResettable()) {
         processCrossCcyResettingFixFloatSwaps(ccffsSegment, ccffsConvention, ytsh, curveId, fixedCcy,
-            fxSpotDetails.quote, fxConvention, floatDisc, floatIndex);
+            fxSpotQuote, fxConvention, floatDisc, floatIndex);
     } else {
         processCrossCcyNonResettingFixFloatSwaps(ccffsSegment, ccffsConvention, ytsh, curveId, fixedCcy,
-            fxSpotDetails.quote, fxConvention, floatDisc, floatIndex);
+            fxSpotQuote, fxConvention, floatDisc, floatIndex);
     }
 }
 

@@ -1275,11 +1275,11 @@ BOOST_AUTO_TEST_CASE(testLgm31fMartingaleProperty) {
         for (Size ii = 0; ii < nIr; ++ii) {
             if (ii == 0) {
                 // domestic currency
-                e_eu2[ii](1.0 / d.xmodelExact->numeraire(0, T, path.value[0].back()));
+                e_eu2[ii](1.0 / d.xmodelExact->numeraireRatio(0, T, path.value[0].back()));
             } else {
                 // foreign currencies
                 e_eu2[ii](std::exp(path.value[nIr + (ii - 1)].back()) /
-                          d.xmodelExact->numeraire(0, T, path.value[0].back()));
+                          d.xmodelExact->numeraireRatio(0, T, path.value[0].back()));
             }
         }
     }

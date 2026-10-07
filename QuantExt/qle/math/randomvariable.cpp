@@ -1292,10 +1292,13 @@ std::vector<const RandomVariable*> vec2vecptr(const std::vector<RandomVariable>&
 namespace {
 Matrix getA(const Size m,
             const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-            const std::vector<const RandomVariable*>& regressor, const Filter& filter) {
+            const std::vector<const RandomVariable*>& regressor, const Filter& filter,
+            const RandomVariable& sqrtWeights) {
     Matrix A(m, basisFn.size());
     for (Size j = 0; j < basisFn.size(); ++j) {
         RandomVariable a = basisFn[j](regressor);
+        if (sqrtWeights.initialised())
+            a *= sqrtWeights;
         if (filter.initialised()) {
             a = applyFilter(a, filter, true);
         }
@@ -1311,8 +1314,8 @@ Matrix getA(const Size m,
 Array regressionCoefficients(
     RandomVariable r, std::vector<const RandomVariable*> regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-    const Filter& filter, const RandomVariableRegressionMethod regressionMethod, const std::string& debugLabel,
-    RandomVariableRegressionCache* cache) {
+    const Filter& filter, const RandomVariable& weights, const RandomVariableRegressionMethod regressionMethod,
+    const std::string& debugLabel, RandomVariableRegressionCache* cache) {
 
     for (auto const reg : regressor) {
         QL_REQUIRE(reg->size() == r.size(),
@@ -1336,13 +1339,18 @@ Array regressionCoefficients(
             return Array(basisFn.size(), 0.0);
     }
 
+    RandomVariable sqrtWeights = weights.initialised() ? sqrt(weights) : RandomVariable();
+    if (sqrtWeights.initialised()) {
+        r *= sqrtWeights;
+    }
+
     Array b = static_cast<Array>(r);
 
     if (regressionMethod == RandomVariableRegressionMethod::QR && gpuQrSolveApplicable(r.size())) {
 
         // method is qr and we can apply gpu
 
-        res = gpuQrSolve(getA(r.size(), basisFn, regressor, filter), b);
+        res = gpuQrSolve(getA(r.size(), basisFn, regressor, filter, sqrtWeights), b);
 
     } else {
 
@@ -1352,7 +1360,7 @@ Array regressionCoefficients(
         RandomVariableRegressionCache::Data cachedData;
 
         if (cache) {
-            cacheKey = RandomVariableRegressionCache::Key(regressor, basisFn, filter, regressionMethod);
+            cacheKey = RandomVariableRegressionCache::Key(regressor, basisFn, filter, sqrtWeights, regressionMethod);
             if (cache->has(cacheKey))
                 cachedData = cache->get(cacheKey);
         }
@@ -1362,7 +1370,7 @@ Array regressionCoefficients(
             ext::shared_ptr<Matrix> ATA, q, R;
             ext::shared_ptr<std::vector<QuantLib::Size>> lipvt;
 
-            Matrix A = getA(r.size(), basisFn, regressor, filter);
+            Matrix A = getA(r.size(), basisFn, regressor, filter, sqrtWeights);
             Matrix AT = transpose(A);
 
             if (std::holds_alternative<std::monostate>(cachedData)) {
@@ -1391,7 +1399,7 @@ Array regressionCoefficients(
                 q = ext::make_shared<Matrix>();
                 R = ext::make_shared<Matrix>();
                 lipvt = ext::make_shared<std::vector<Size>>();
-                *lipvt = qrDecomposition(getA(r.size(), basisFn, regressor, filter), *q, *R);
+                *lipvt = qrDecomposition(getA(r.size(), basisFn, regressor, filter, sqrtWeights), *q, *R);
                 if (cache)
                     cache->add(cacheKey, RandomVariableRegressionCache::DataQR{q, R, lipvt});
             } else {
@@ -1405,7 +1413,7 @@ Array regressionCoefficients(
             ext::shared_ptr<QuantLib::SVD> svd;
 
             if (std::holds_alternative<std::monostate>(cachedData)) {
-                svd = ext::make_shared<SVD>(getA(r.size(), basisFn, regressor, filter));
+                svd = ext::make_shared<SVD>(getA(r.size(), basisFn, regressor, filter, sqrtWeights));
                 if (cache)
                     cache->add(cacheKey, RandomVariableRegressionCache::DataSVD{svd});
             } else {
@@ -1472,11 +1480,11 @@ RandomVariable conditionalExpectation(
 RandomVariable conditionalExpectation(
     const RandomVariable& r, const std::vector<const RandomVariable*>& regressor,
     const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-    const Filter& filter, const RandomVariableRegressionMethod regressionMethod,
+    const Filter& filter, const RandomVariable& weights, const RandomVariableRegressionMethod regressionMethod,
     const std::vector<const RandomVariable*>& finalRegressor, RandomVariableRegressionCache* cache) {
     if (r.deterministic())
         return r;
-    auto coeff = regressionCoefficients(r, regressor, basisFn, filter, regressionMethod, std::string(), cache);
+    auto coeff = regressionCoefficients(r, regressor, basisFn, filter, weights, regressionMethod, std::string(), cache);
     return conditionalExpectation(finalRegressor.empty() ? regressor : finalRegressor, basisFn, coeff);
 }
 
@@ -1601,18 +1609,26 @@ multiPathBasisSystem(Size dim, Size order, QuantLib::LsmBasisSystem::PolynomialT
 
 std::size_t hash_value(const RandomVariable& r) {
     std::size_t seed = r.size();
-    boost::hash_combine(seed, r.time());
-    boost::hash_combine(seed, r[0]);
-    if (!r.deterministic())
-        boost::hash_range(seed, r.data(), r.data() + r.size());
+    if (!r.initialised()) {
+        boost::hash_combine(seed, 42);
+    } else {
+        boost::hash_combine(seed, r.time());
+        boost::hash_combine(seed, r[0]);
+        if (!r.deterministic())
+            boost::hash_range(seed, r.data(), r.data() + r.size());
+    }
     return seed;
 }
 
 std::size_t hash_value(const Filter& r) {
     std::size_t seed = r.size();
-    boost::hash_combine(seed, r[0]);
-    if (!r.deterministic())
-        boost::hash_range(seed, r.data(), r.data() + r.size());
+    if (!r.initialised()) {
+        boost::hash_combine(seed, 42);
+    } else {
+        boost::hash_combine(seed, r[0]);
+        if (!r.deterministic())
+            boost::hash_range(seed, r.data(), r.data() + r.size());
+    }
     return seed;
 }
 

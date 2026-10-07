@@ -179,6 +179,12 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::engineImpl(const std::string
             if (mid > today && ((calibrationMaturity - mid) >= 90 || expiries.empty()))
                 expiries.push_back(mid);
         }
+        // In degenerate grids (e.g. a one-day protection window) every interval midpoint
+        // rounds down onto the reference date and is rejected above, leaving expiries empty.
+        // Fall back to the protection end, which is guaranteed > today and <= maturity.
+        if(expiries.size() == 0){
+            expiries.push_back(gridDates.back());
+        }
 
         if (auto indices = getInterestRateIndexFromLegs(qlInstr->underlying()); !indices.empty()) {
             qualifier = IndexNameTranslator::instance().oreName(indices.front()->name());

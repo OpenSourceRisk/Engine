@@ -220,6 +220,22 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
+      <xs:element name="MarketPriceOfRisk" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Lambda" maxOccurs="unbounded" minOccurs="0">
+              <xs:complexType>
+                <xs:simpleContent>
+                  <xs:extension base="xs:double">
+                    <xs:attribute type="xs:string" name="factor" use="required"/>
+                    <xs:attribute type="xs:string" name="index"/>
+                  </xs:extension>
+                </xs:simpleContent>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
     </xs:all>
   </xs:complexType>
 
@@ -1671,6 +1687,7 @@
                       <xs:all>
                         <xs:element type="xs:string" name="Expiries"/>
                         <xs:element type="xs:string" name="Moneyness" maxOccurs="1" minOccurs="0"/>
+                        <xs:element type="xs:boolean" name="AbsoluteMoneyness" maxOccurs="1" minOccurs="0"/>
                       </xs:all>
                       <xs:attribute name="id" type="xs:string" />
                     </xs:complexType>

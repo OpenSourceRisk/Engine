@@ -29,16 +29,20 @@
 namespace QuantExt {
 using namespace QuantLib;
 
+//! We keep the analytical name here to distinguish it from the MC engine
+//! But for volatility swap case, the engine is actually semi-analytical
 class AnalyticalHestonVarianceSwapEngine : public VarianceSwapBaseEngine {
 public:
     AnalyticalHestonVarianceSwapEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                                        const Handle<GenericHestonModel>& model,
                                        const Handle<YieldTermStructure>& discountingTS,
-                                       const bool staticTodaysSpot = true, const bool generateAdditionalResults = true);
+                                       const bool staticTodaysSpot = true, const bool generateAdditionalResults = true,
+                                       const bool isVariance = true);
 
 protected:
     Real calculateFutureVariance(const Date& maturity) const override;
     Real todaysSpot() const override;
+    Real calculateConvexityAdjustment(const Real variance) const override;
 
     Handle<GenericHestonModel> model_;
 };

@@ -86,7 +86,9 @@ public:
         //! allow changing fallbacks under scenarios in lgm sub builders
         const bool allowChangingFallbacksUnderScenarios = false,
         //! allow fallback during model build if market objects are missing (e.g. vol surfaces)
-        const bool allowModelFallbacks = false);
+        const bool allowModelFallbacks = false,
+        //! maximum number of atm std devs a calibration strike may be away from the atm level
+        const Real maxAtmStdDev = 3.0);
 
     //! Default destructor
     ~CrossAssetModelBuilder() {}
@@ -163,6 +165,7 @@ private:
     std::string id_;
     bool allowChangingFallbacksUnderScenarios_;
     bool allowModelFallbacks_;
+    Real maxAtmStdDev_;
 
     // TODO: Move CalibrationErrorType, optimizer and end criteria parameters to data
     QuantLib::ext::shared_ptr<OptimizationMethod> optimizationMethod_;

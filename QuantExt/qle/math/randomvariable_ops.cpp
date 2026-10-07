@@ -94,7 +94,7 @@ RandomVariable randomVariableOpConditionalExpectation(const Size size, const Siz
     } else {
         auto tmp = multiPathBasisSystem(regressor.size(), regressionOrder, polynomType,
                                         trivialRegressorGroups ? std::set<std::set<size_t>>{} : regressorGroups, size);
-        return conditionalExpectation(*args[0], regressor, tmp, !close_enough(*args[1], RandomVariable(size, 0.0)),
+        return conditionalExpectation(*args[0], regressor, tmp, !close_enough(*args[1], RandomVariable(size, 0.0)), {},
                                       RandomVariableRegressionMethod::QR, evaluationRegressor, cache);
     }
 }

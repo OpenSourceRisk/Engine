@@ -133,7 +133,7 @@ void GenericMcIrFxOptionEngine::populatePaths() const {
                 for (Size j = 0; j < nIrState; ++j) {
                     irState[j] = state[j];
                 }
-                numeraire_[counter].set(p, model_->numeraire(0, t0, irState));
+                numeraire_[counter].set(p, model_->numeraireRatio(0, t0, irState));
                 counter++;
             }
             if (k < timeGrid_->size() - 1) {
