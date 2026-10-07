@@ -77,8 +77,10 @@ inline Array getProjectedArray(const Array& source, Size start, Size length) {
 } // namespace
 
 CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const CrossAssetModel> model,
-                                               const std::optional<DayCounter>& gridDayCounter)
-    : StochasticProcess(), model_(std::move(model)), gridDayCounter_(gridDayCounter), cirppCount_(0) {
+                                               const std::optional<DayCounter>& gridDayCounter,
+                                               const bool ignoreMarketPriceOfRisk)
+    : StochasticProcess(), model_(std::move(model)), ignoreMarketPriceOfRisk_(ignoreMarketPriceOfRisk),
+      gridDayCounter_(gridDayCounter), cirppCount_(0) {
 
     /* Determine processing path: We have two paths of processing
 
@@ -207,7 +209,9 @@ void CrossAssetStateProcess::updateSqrtCorrelation() const {
 }
 
 void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
-    if (model_->hasNonZeroMarketPriceOfRisk()) {
+    if (ignoreMarketPriceOfRisk_) {
+        lambda_ = Array(model_->brownians(), 0.0);
+    } else if (model_->hasNonZeroMarketPriceOfRisk()) {
         Matrix inv;
         try {
             inv = inverse(sqrtCorrelation_);

@@ -829,6 +829,7 @@ void CrossAssetModel::initializeMarketPriceOfRisk() {
     }
     hasNonZeroMarketPriceOfRisk_ =
         std::any_of(marketPriceOfRisk_.begin(), marketPriceOfRisk_.end(), [](Real v) { return !close_enough(v, 0.0); });
+    hasNonZeroMarketPriceOfRisk_ = true;
 }
 
 void CrossAssetModel::initializeArguments() {
