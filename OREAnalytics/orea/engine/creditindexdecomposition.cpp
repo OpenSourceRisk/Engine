@@ -44,7 +44,7 @@ void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& tra
     if (cdo) {
         decompose = cdo->useSensitivitySimplification();
         sensitivityDecompositionWeights.clear();
-        sensitivityDecompositionWeights.emplace(cdo->creditCurveIdWithTerm(), cdo->basketConstituents());
+        sensitivityDecompositionWeights = cdo->basketConstituents();
         return;
     }
 

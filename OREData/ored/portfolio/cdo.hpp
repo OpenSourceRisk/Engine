@@ -71,7 +71,7 @@ public:
     bool rebatesAccrual() const { return rebatesAccrual_; }
     const Real& recoveryRate() const { return recoveryRate_; }
     bool useSensitivitySimplification() const { return useSensitivitySimplification_; }
-    const std::map<std::string, Real>& basketConstituents() const { return basketConstituents_; }
+    const std::map<std::string, std::map<std::string, Real>>& basketConstituents() const { return basketConstituents_; }
     //@}
 
     virtual void fromXML(XMLNode* node) override;
@@ -127,7 +127,7 @@ private:
 
     // Need these stored in case we use the simplification and need to recontribute the total sensitivities
     // to the underlyings in the basket.
-    std::map<std::string, double> basketConstituents_;
+    std::map<std::string, std::map<std::string, double>> basketConstituents_;
     bool useSensitivitySimplification_;
     mutable QuantLib::Date indexStartDateHint_;
 };
