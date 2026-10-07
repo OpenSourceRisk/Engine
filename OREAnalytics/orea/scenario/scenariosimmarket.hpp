@@ -227,6 +227,10 @@ protected:
 
 private:
 
+    // Maintain a set of risk factor keys (with index 0) indicating the risk factor type, name pairs that have par 
+    // rates in their market structures.
+    std::set<RiskFactorKey> parRiskFactors_;
+
     // Validate the SSM parameters.
     void validateParameters() const;
 

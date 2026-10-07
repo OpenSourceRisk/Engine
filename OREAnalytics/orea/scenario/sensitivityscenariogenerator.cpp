@@ -3237,14 +3237,16 @@ void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
 
     const Date& asof = baseScenario_->asof();
     bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
-    bool isPar = true;
     auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
     ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
 
     for (Size i = 0; i < quoteNames.size(); ++i) {
 
         // Create a new scenario to be populated below.
-        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
+        // Tempting to use `isPar = true` in `buildScenario` but we want the scenario factory to create the scenario 
+        // and then only set our risk factor type and name to be par.
+        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+        scenario->setPar(rfType, rfName);
 
         // Get the shift type, size and whether we found a valid shift or not.
         auto [shiftType, shiftSize, isValid] = parShiftData.getShift(quoteNames[i], sensitivityTemplate_);
@@ -3280,7 +3282,6 @@ void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
 
     const Date& asof = baseScenario_->asof();
     bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
-    bool isPar = true;
     auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
     ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
 
@@ -3288,7 +3289,8 @@ void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
     for (const auto& [groupName, parDefns] : parShiftData.groupings) {
 
         // Create a new scenario and add shifts in the quotes covered by the group to it.
-        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
+        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+        scenario->setPar(rfType, rfName);
 
         // For each quote, check if it is covered by the current group.
         for (Size i = 0; i < quoteNames.size(); ++i) {
@@ -3359,7 +3361,6 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
 
     // Whether we create an absolute or relative scenario below.
     bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
-    bool isPar = true;
 
     // Lambda to generate all scenarios for one direction.
     auto generateDirection = [&](bool up) {
@@ -3371,7 +3372,8 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
         for (Size i = 0; i < shiftTenors.size(); ++i) {
 
             // Create a new scenario for this shift tenor.
-            auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute, isPar);
+            auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+            scenario->setPar(rfType, rfName);
 
             // Apply shift at tenor point i.
             applyShift(i, shiftSize, up, shiftType, shiftTimes, baseQuoteValues, baseTimes, shiftedQuoteValues, true);
@@ -3414,38 +3416,6 @@ void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generat
 
     if (generateDown)
         generateDirection(false);
-}
-
-DayCounter SensitivityScenarioGenerator::getDayCounter(RiskFactorKey::KeyType rfType, const string& rfName) const {
-
-    try {
-        // We keep the behaviour from the original code that failure to lock simMarket_ is caught, a warning issued and 
-        // ACT/365F is used. This is questionable. Should we just not fail if simMarket_ cannot be locked.
-        auto simMarket = simMarket_.lock();
-        QL_REQUIRE(simMarket, "Internal error: could not lock simMarket. Contact dev.");
-
-        switch (rfType) {
-        case RFType::DiscountCurve:
-            return simMarket->discountCurve(rfName)->dayCounter();
-
-        case RFType::IndexCurve:
-            return simMarket->iborIndex(rfName)->forwardingTermStructure()->dayCounter();
-
-        case RFType::YieldCurve:
-            return simMarket->yieldCurve(rfName)->dayCounter();
-
-        case RFType::DividendYield:
-            return simMarket->equityDividendCurve(rfName)->dayCounter();
-
-        default:
-            return Actual365Fixed();
-        }
-    } catch (const std::exception& e) {
-        WLOG("Day counter lookup in simulation market failed for risk factor name " << rfName << " of type " << rfType
-            << " with error: " << e.what() << ". We continue with the default of A365F.");
-
-        return Actual365Fixed();
-    }
 }
 
 vector<Period> SensitivityScenarioGenerator::getYieldShiftTenors(const CurveShiftData& curveShiftData,

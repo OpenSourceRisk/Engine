@@ -23,6 +23,7 @@
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/sensitivityscenariodata.hpp>
+#include <orea/scenario/stressscenariodata.hpp>
 
 #include <ored/marketdata/clonedloader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
@@ -117,9 +118,7 @@ void MultiThreadedValuationEngine::buildCube(
     const ValuationEngine::ErrorPolicy errorPolicy,
     const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
         cptyCalculators,
-    bool mporStickyDate, bool dryRun,
-    ext::shared_ptr<SensitivityScenarioData> sensitivityData,
-    ext::shared_ptr<CurveConfigurations> parCurveConfigs) {
+    bool mporStickyDate, bool dryRun) {
 
     boost::timer::cpu_timer timer;
 
@@ -287,7 +286,7 @@ void MultiThreadedValuationEngine::buildCube(
 
         auto job = [this, &cpuIds, obsMode, includeTodaysCashFlows, localIncRefDateEvents, dryRun, &calculators,
                     errorPolicy, &cptyCalculators, mporStickyDate, &portfoliosAsString, &scenarioGenerators, &loaders,
-                    &workerPricingStats, &progressIndicator, sensitivityData, parCurveConfigs](int id) -> resultType {
+                    &workerPricingStats, &progressIndicator](int id) -> resultType {
 
             setThreadCpuAffinity(id, cpuIds, "[MULTITHREADING]");
 
@@ -311,12 +310,23 @@ void MultiThreadedValuationEngine::buildCube(
                         today_, todaysMarketParams_, loaders[id], curveConfigs_, true, true, true, referenceData_,
                         false, iborFallbackConfig_, false, handlePseudoCurrenciesTodaysMarket_, useAtParCouponsCurves_);
 
-                // If we have a sensitivity configuration and it contains direct par curves, populate a ParMarket.
+                // Populate a ParMarket if we have a sensitivity or stress test configuration that contains direct par
+                // curves. We check in the setters that we don't have both sensitivity and stress test data at the same
+                // time, so we can just check for both here.
                 ext::shared_ptr<ParMarket> parMarket;
-                if (sensitivityData && sensitivityData->directPar()) {
+
+                // If we have a sensitivity configuration and it contains direct par curves, populate a ParMarket.
+                if (sensitivityData_ && sensitivityData_->directPar()) {
                     // If par curve configs are provided, use them, otherwise use curve configs from the main engine.
-                    const auto& effCurveConfigs = parCurveConfigs ? parCurveConfigs : curveConfigs_;
-                    parMarket = ext::make_shared<ParMarket>(initMarket, effCurveConfigs, *sensitivityData);
+                    const auto& effCurveConfigs = parCurveConfigs_ ? parCurveConfigs_ : curveConfigs_;
+                    parMarket = ext::make_shared<ParMarket>(initMarket, effCurveConfigs, *sensitivityData_);
+                }
+
+                // If we have a stress test configuration and it contains direct par curves, populate a ParMarket.
+                if (stressTestData_ && stressTestData_->containsParCurves()) {
+                    // If par curve configs are provided, use them, otherwise use curve configs from the main engine.
+                    const auto& effCurveConfigs = parCurveConfigs_ ? parCurveConfigs_ : curveConfigs_;
+                    parMarket = ext::make_shared<ParMarket>(initMarket, effCurveConfigs, *stressTestData_);
                 }
 
                 // build sim market

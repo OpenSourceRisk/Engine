@@ -1,0 +1,106 @@
+\subsubsection{Direct Par Stress Analysis}
+
+As outlined in \autoref{sec:sensitivity} in \hyperref[sec:direct-par-sensitivity]{Direct Par Sensitivity Analysis},
+sensitivities to direct par rate shifts can be configured in a sensitivity analysis.
+They are also supported in a stress analysis using the same mechanism.
+The curve types that currently support par rates are \lstinline!DiscountCurve!, \lstinline!IndexCurve! and
+\lstinline!YieldCurve!.
+Usage examples are given under \lstinline!Examples/MarketRiskParRates/Input/Stress! and
+\lstinline!Examples/MarketRiskParRates/Readme.md! provides a detailed explanation for each of the examples.
+
+The usage of par rates for a particular curve is indicated by supplying a \lstinline!ParShift! node in the stress 
+configuration for that curve.
+The non-par nodes for that curve, described in \autoref{sec:stress} above, should not be provided
+if a \lstinline!ParShift! node is provided. If they are provided, they are ignored.
+\autoref{lst:par_stress_config} gives the outline configuration for a curve that is 
+configured with par shifts.
+
+The \lstinline!CurveId! and \lstinline!ParCurveId! nodes have the definitions given to them in
+\autoref{sec:sensitivity} under \hyperref[sec:direct-par-sensitivity]{Direct Par Sensitivity Analysis}.
+The remainder of the configuration is as follows:
+\begin{itemize}
+\item A top level \lstinline!ShiftType! node can be provided to define the shift type for all quotes.
+      This \lstinline!ShiftType! if given is considered a default and can be overridden in \lstinline!Shift! nodes.
+\item Any number of \lstinline!Shift! nodes can be provided in the \lstinline!Shifts! node.
+\item Each \lstinline!Shift! node defines the shift to be applied to a set of quotes in the curve.
+\item Each \lstinline!Shift! node can provide a specific \lstinline!ShiftType!.
+      If none is given, it is taken from the top level \lstinline!ShiftType! node mentioned above.
+      If no specific \lstinline!ShiftType! node is provided and no top level \lstinline!ShiftType! node is provided,
+      the \lstinline!Shift! is invalid and an error will be thrown when parsing the configuration.
+\item If a \lstinline!QuoteRegex! node or \lstinline!Quotes! node is not present in a \lstinline!Shift! node,
+      the \lstinline!Shift! is a ``catch-all'' shift node.
+      In other words, the defined shift applies to all quotes in the curve not overridden by a more specific shift.
+      The more specific shifts are described in the bullet points below.
+\item A \lstinline!QuoteRegex! shift node contains a regular expression, using C++ \lstinline!std::regex! syntax,
+      that is used to match quote names from the curve configuration.
+      The shift defined is then applied to all quotes matching the regular expression.
+      If a ``catch-all'' shift node is provided and a shift node with a \lstinline!QuoteRegex! node matches a quote,
+      the regular expression shift node is used as it is a more specific match.
+      If a quote in the curve is matched by multiple regular expression shift nodes,
+      an error is thrown and the configuration should be corrected.
+\item A shift node can provide a list of exact quote names to match via a \lstinline!Quotes! node.
+      The shift defined is then applied to any quote from the curve that appears in the list.
+      If a ``catch-all'' shift node is provided and a shift node with a \lstinline!Quotes! node matches a quote,
+      the exact quotes shift node is used as it is a more specific match.
+      If a \lstinline!Quotes! shift node and a \lstinline!QuoteRegex! shift node matches a quote,
+      the exact quotes shift node is used as it is a more specific match.
+      If a quote in the curve appears in multiple \lstinline!Quotes! lists in different shift nodes,
+      an error is thrown and the configuration should be corrected.
+\end{itemize}
+
+\begin{longlisting}
+\begin{minted}[fontsize=\scriptsize]{xml}
+<DiscountCurve ccy="...">
+  <ParShift>
+    <!-- Mandatory curve ID from original curve configuration file -->
+    <CurveId>AUD-IN-USD</CurveId>
+    
+    <!-- Optional curve ID from an optional par curve configuration file -->
+    <ParCurveId>AUD-IN-USD</ParCurveId>
+    
+    <!-- Optional default for all Shift nodes -->
+    <!-- May be overridden in each Shift node -->
+    <ShiftType>Absolute|Relative|EqualTo</ShiftType>
+    
+    <Shifts>
+
+      <!-- Catch-all shift type -->
+      <!-- If no QuoteRegex or Quotes, applies to all instruments in the curve -->
+      <Shift>
+        <!-- Optional ShiftType. Taken from top level ShiftType if not provided here. -->
+        <ShiftType>Absolute|Relative|EqualTo</ShiftType>
+        <Shift>0.0010</Shift>
+      </Shift>
+      
+      <!-- Regex shift type -->
+      <!-- QuoteRegex: apply to all matching instruments -->
+      <!-- If there is a catch-all shift provided and regex matches, regex wins. -->
+      <!-- Can have multiple Shift nodes with QuoteRegex as long as they do not overlap. -->
+      <Shift>
+        <!-- Optional ShiftType. Taken from top level ShiftType if not provided here. -->
+        <ShiftType>Absolute|Relative|EqualTo</ShiftType>
+        <QuoteRegex>FXFWD/RATE/AUD/USD/.+</QuoteRegex>
+        <Shift>10</Shift>
+      </Shift>
+      
+      <!-- Exact Quotes shift type -->
+      <!-- Quotes: apply to all quotes listed that are in the curve -->
+      <!-- If there is a catch-all shift provided and exact quote listed, exact quote wins. -->
+      <!-- If there is a regex shift provided that matches and exact quote listed, exact quote wins. -->
+      <!-- Can have multiple Shift nodes with Quotes as long as they do not overlap. -->
+      <Shift>
+        <Quotes>
+          <Quote>CC_BASIS_SWAP/BASIS_SPREAD/USD/1D/AUD/3M/1Y</Quote>
+          <Quote>CC_BASIS_SWAP/BASIS_SPREAD/USD/1D/AUD/3M/2Y</Quote>
+          <Quote>CC_BASIS_SWAP/BASIS_SPREAD/USD/1D/AUD/3M/3Y</Quote>
+        </Quotes>
+        <Shift>0.0010</Shift>
+      </Shift>
+      
+    </Shifts>
+  </ParShift>
+</DiscountCurve>
+\end{minted}
+\caption{Stress configuration with par rates}
+\label{lst:par_stress_config}
+\end{longlisting}
