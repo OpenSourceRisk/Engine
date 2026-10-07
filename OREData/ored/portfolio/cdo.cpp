@@ -144,6 +144,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Get the original total notional using the contractual attachment point and detachment point and the contractual
     // tranche notional. We will calculate the corresponding current amounts below from the basket or reference data.
     QL_REQUIRE(attachmentPoint_ < detachmentPoint_, "Detachment point should be greater than attachment point.");
+    QL_REQUIRE(legData_.notionals().size() > 0,"Missing Notional(s).");
     Real origTrancheNtl = legData_.notionals().front();
     Real origTotalNtl = origTrancheNtl / (detachmentPoint_ - attachmentPoint_);
     Real origEquityNtl = origTotalNtl * attachmentPoint_;
