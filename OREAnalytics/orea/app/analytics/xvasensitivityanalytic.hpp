@@ -80,6 +80,13 @@ struct ParSensiResults {
 
 struct XvaSensitivityVariables : public InputVariables {
     void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+    QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketParams_;
+    QuantLib::ext::shared_ptr<SensitivityScenarioData> sensiScenarioData_;
+    QuantLib::ext::shared_ptr<ore::data::EngineData> pricingEngine_;
+    bool parSensi_ = true;
+    bool outputJacobi_ = false;
+    QuantLib::Real threshold_ = 1e-6;
+    QuantLib::Size sensiOutputPrecision_ = 4;
 };
 
 class XvaSensitivityAnalyticImpl : public Analytic::Impl {
