@@ -752,10 +752,11 @@ void McMultiLegBaseEngine::calculate() const {
                         pathValueRpaFee);
     }
 
-    // weighting if market price of risk is given
+    // weighting if applicable
 
     RandomVariable dqdpt0(calibrationSamples_, 1.0);
-    if (model_->hasNonZeroMarketPriceOfRisk()) {
+    if (model_->hasNonZeroMarketPriceOfRisk() &&
+        marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::WeightedRegression) {
         Size tidx;
         if (auto m = std::max_element(cashflowGenTimes.begin(), cashflowGenTimes.end()); m != cashflowGenTimes.end()) {
             tidx = std::distance(simulationTimes.begin(), simulationTimes.find(*m));
