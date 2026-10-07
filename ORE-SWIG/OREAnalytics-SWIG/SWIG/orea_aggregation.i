@@ -427,6 +427,8 @@ public:
     QuantLib::Real tradeFCA_exAllSP(const std::string& tradeId);
     QuantLib::Real allocatedTradeCVA(const std::string& tradeId);
     QuantLib::Real allocatedTradeDVA(const std::string& tradeId);
+    QuantLib::Real allocatedTradeFBA(const std::string& tradeId);
+    QuantLib::Real allocatedTradeFCA(const std::string& tradeId);
 
     // Netting-set-level XVA scalars
     QuantLib::Real nettingSetCVA(const std::string& nettingSetId);
