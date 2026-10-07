@@ -158,7 +158,7 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
         maturityType_ = "Last Premium Date";
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers  ));
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers));
 
     npvCurrency_ = currency_;
     notionalCurrency_ = currency_;
@@ -182,6 +182,7 @@ void VarSwap::buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& en
     decomposedSwap_->delegatingBuilderTrade_.reset();
     decomposedSwap_->decomposedSwap_.reset();
     decomposedSwap_->decomposedCapFloor_.reset();
+    decomposedSwap_->longShort_ = parsePositionType(longShort_) == Position::Long ? "Long" : "Short";
 
     decomposedCapFloor_ = QuantLib::ext::make_shared<VarSwap>(*this);
     decomposedCapFloor_->reset();
