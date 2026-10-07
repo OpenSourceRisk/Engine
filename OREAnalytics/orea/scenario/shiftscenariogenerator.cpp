@@ -31,6 +31,8 @@ using ore::data::to_string;
 namespace ore {
 namespace analytics {
 
+using RFType = RiskFactorKey::KeyType;
+
 string ShiftScenarioGenerator::ScenarioDescription::keyName(RiskFactorKey key) const {
     string keyName;
     RiskFactorKey::KeyType keyType = key.keytype;
@@ -414,6 +416,38 @@ Real ShiftScenarioGenerator::applyShift(Real baseValue, bool up, ShiftType shift
         return up ? shiftValue : baseValue - (shiftValue - baseValue);
 
     QL_FAIL("ShiftScenarioGenerator: shift type (" << static_cast<int>(shiftType) << ") not recognised.");
+}
+
+DayCounter ShiftScenarioGenerator::getDayCounter(RiskFactorKey::KeyType rfType, const string& rfName) const {
+
+    try {
+        // We keep the behaviour from the original code that failure to lock simMarket_ is caught, a warning issued and 
+        // ACT/365F is used. This is questionable. Should we just not fail if simMarket_ cannot be locked.
+        auto simMarket = simMarket_.lock();
+        QL_REQUIRE(simMarket, "Internal error: could not lock simMarket. Contact dev.");
+
+        switch (rfType) {
+        case RFType::DiscountCurve:
+            return simMarket->discountCurve(rfName)->dayCounter();
+
+        case RFType::IndexCurve:
+            return simMarket->iborIndex(rfName)->forwardingTermStructure()->dayCounter();
+
+        case RFType::YieldCurve:
+            return simMarket->yieldCurve(rfName)->dayCounter();
+
+        case RFType::DividendYield:
+            return simMarket->equityDividendCurve(rfName)->dayCounter();
+
+        default:
+            return Actual365Fixed();
+        }
+    } catch (const std::exception& e) {
+        WLOG("Day counter lookup in simulation market failed for risk factor name " << rfName << " of type " << rfType
+            << " with error: " << e.what() << ". We continue with the default of A365F.");
+
+        return Actual365Fixed();
+    }
 }
 
 ShiftScenarioLoaderGenerator::ShiftScenarioLoaderGenerator(

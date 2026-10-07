@@ -25,11 +25,14 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
+#include <orea/scenario/scenariodatautilities.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
 #include <qle/termstructures/dynamicstype.hpp>
 
 #include <boost/variant.hpp>
+#include <regex>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -47,11 +50,56 @@ using std::vector;
  */
 class StressTestScenarioData : public XMLSerializable {
 public:
+
+    // If neither quoteNames nor quoteRegex is given, the shift is applied to all quotes of the curve.
+    struct ParShift {
+        ParShift(QuantLib::Real shift, QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt)
+            : shift(shift), shiftType(std::move(shiftType)) {}
+        ParShift(std::string quoteRegexStr, QuantLib::Real shift,
+            QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt);
+        ParShift(std::set<std::string> quotes, QuantLib::Real shift,
+            QuantLib::ext::optional<ShiftType> shiftType = QuantLib::ext::nullopt)
+            : quotes(std::move(quotes)), shift(shift), shiftType(std::move(shiftType)) {}
+
+        // Give an explicit list of quote names.
+        std::set<std::string> quotes;
+        // A regex to match quotes.
+        std::string quoteRegexStr;
+        QuantLib::ext::optional<std::regex> quoteRegex;
+        // Shift value.
+        QuantLib::Real shift = 0.0;
+        // An optional shift type, if not given the default from the parent CurveShiftParData is used.
+        QuantLib::ext::optional<ShiftType> shiftType;
+
+        // Check if this ParShift applies to the given quote name.
+        bool appliesToQuote(const std::string& quoteName) const;
+    };
+
+    struct CurveShiftParData {
+        // The curve config ID of the curve in the original market.
+        std::string curveId;
+        // The curve config ID in the new par curve configuration if one is provided.
+        // It is generally the same as `curveId` but there is the flexibility to have a curve ID.
+        std::string parCurveId;
+        // Optional default inherited by ParShift entries.
+        QuantLib::ext::optional<ShiftType> shiftType;
+        // The list of shifts applying to different blocks of par rates in the curve.
+        std::vector<ParShift> shifts;
+
+        // Get the shift details for a given quote name. If no shift is found, return an invalid ShiftDetails.
+        ShiftDetails getShift(const std::string& quoteName) const;
+    };
+
     struct CurveShiftData {
-        ShiftType shiftType;
+        ShiftType shiftType = ShiftType::Absolute;
         bool shiftingZeros = true;
         vector<Real> shifts;
         vector<ScenarioCurvePillar> shiftTenors;
+        // Linked curve concept only currently applies for yield curves with direct par shifts.
+        std::set<LinkedCurveId> linkedCurves;
+        // Optional par shift data for direct par configuration.
+        // If provided, all configuration is taken from it and the other members of this struct are ignored.
+        QuantLib::ext::shared_ptr<CurveShiftParData> parData;
     };
 
     struct SpotShiftData {
@@ -80,13 +128,14 @@ public:
         vector<Real> weights;
         AtmShiftMode mode = AtmShiftMode::Explicit;
     };
-    
+
     struct CapFloorVolShiftData {
         ShiftType shiftType;
         vector<Period> shiftExpiries;
         vector<double> shiftStrikes;
         std::map<Period, vector<Real>> shifts;
     };
+
     struct SwaptionVolShiftData {
         ShiftType shiftType;
         Real parallelShiftSize;
@@ -94,11 +143,12 @@ public:
         vector<Period> shiftTerms;
         map<pair<Period, Period>, Real> shifts;
     };
+
     struct CommodityVolShiftData {
         ShiftType shiftType;
         vector<Period> shiftExpiries;
         vector<Real> shiftMoneyness;
-        vector<Real> shifts; 
+        vector<Real> shifts;
     };
 
     struct IntradayPowerShiftData {
@@ -106,7 +156,6 @@ public:
         vector<Period> shiftTenors;
         vector<Real> shifts;
     };
-
 
     struct StressTestData {
         string label;
@@ -302,14 +351,14 @@ public:
     };
 
     //! Default constructor
-    StressTestScenarioData(){};
+    StressTestScenarioData() {}
 
     //! \name Inspectors
     //@{
     const vector<StressTestData>& data() const { return data_; }
-    const bool useSpreadedTermStructures() const { return useSpreadedTermStructures_; }
-    
-    const bool hasScenarioWithParShifts() const {
+    bool useSpreadedTermStructures() const { return useSpreadedTermStructures_; }
+
+    bool hasScenarioWithParShifts() const {
         for (const auto& scenario : data_) {
             if (scenario.containsParShifts())
                 return true;
@@ -317,7 +366,10 @@ public:
         return false;
     }
 
-    const bool withIrCurveParShifts() const {
+    //! Returns `true` if the test cases have any par curves.
+    bool containsParCurves() const;
+
+    bool withIrCurveParShifts() const {
         for (const auto& scenario : data_) {
             if (scenario.irCurveParShifts)
                 return true;
@@ -325,7 +377,7 @@ public:
         return false;
     }
 
-    const bool withCreditCurveParShifts() const {
+    bool withCreditCurveParShifts() const {
         for (const auto& scenario : data_) {
             if (scenario.creditCurveParShifts)
                 return true;
@@ -333,7 +385,7 @@ public:
         return false;
     }
 
-    const bool withIrCapFloorParShifts() const {
+    bool withIrCapFloorParShifts() const {
         for (const auto& scenario : data_) {
             if (scenario.irCapFloorParShifts)
                 return true;
@@ -344,32 +396,51 @@ public:
 
     //! \name Setters
     //@{
-    void setData(const vector<StressTestData>& data) { data_ = data; }
-    void setData(const StressTestData& data) { data_.push_back(data); }
+    void setData(const vector<StressTestData>& data);
+    void setData(const StressTestData& data);
     void clearData() { data_.clear(); }
     bool& useSpreadedTermStructures() { return useSpreadedTermStructures_; }
     //@}
 
-    //! \name Setters
-    //@{
-    const vector<StressTestData>& getData() const { return data_; }
-    //@}
-    // 
     //! \name Serialisation
     //@{
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(ore::data::XMLDocument& doc) const override;
     //@}
 
-    //! \name Equality Operators
-    //@{
-    // bool operator==(const StressTestScenarioData& rhs);
-    // bool operator!=(const StressTestScenarioData& rhs);
-    //@}
-
 private:
     vector<StressTestData> data_;
     bool useSpreadedTermStructures_ = false;
+
+    // A map from a linked curve to its parent curve e.g. { "IndexCurve", "USD-SOFR" } -> { "DiscountCurve", "USD" }
+    std::map<LinkedCurveId, LinkedCurveId> linkedCurveToParentCurve_;
+
+    // Keep track of the curves for which direct par shifts and non-par shifts have been added. If we have a par shift 
+    // for a curve, all other shifts added for that curve in other test cases need to be par shifts also.
+    std::map<RiskFactorKey::KeyType, std::set<std::string>> parShiftCurves_;
+    std::map<RiskFactorKey::KeyType, std::set<std::string>> nonParShiftCurves_;
+
+    // `containerName` is `DiscountCurves`, `IndexCurves` or `YieldCurves`.
+    // `childName` is `DiscountCurve`, `IndexCurve` or `YieldCurve`.
+    // `keyAttr` is `ccy`, `index` or `name`.
+    // `rfKeyType` is the risk factor key `DiscountCurve`, `IndexCurve` or `YieldCurve`.
+    // shiftDataMap is a reference to the map in a StressTestData instance to be populated.
+    void yieldCurveShiftDataFromXML(ore::data::XMLNode* testCaseNode, const std::string& containerName,
+        const std::string& childName, const std::string& keyAttr,
+        std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
+    QuantLib::ext::shared_ptr<CurveShiftData> yieldCurveZeroShiftDataFromXML(ore::data::XMLNode* curveNode,
+        const std::string& curveType, const std::string& curveName);
+    QuantLib::ext::shared_ptr<CurveShiftData> yieldCurveParShiftDataFromXML(ore::data::XMLNode* curveNode,
+        ore::data::XMLNode* parShiftNode, const std::string& curveType, const std::string& curveName);
+
+    // Validation of stress test data.
+    void validate(const vector<StressTestData>& data);
+    void validate(const StressTestData& data);
+
+    // Populate linked curves when adding new StressTestData.
+    void populateLinkedCurves(const vector<StressTestData>& data);
+    void populateLinkedCurves(const StressTestData& data);
 };
+
 } // namespace analytics
 } // namespace ore

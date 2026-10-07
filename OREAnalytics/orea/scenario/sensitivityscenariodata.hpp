@@ -25,6 +25,7 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
+#include <orea/scenario/scenariodatautilities.hpp>
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
@@ -76,9 +77,7 @@ public:
         virtual ~CurveShiftData() {}
         vector<ScenarioCurvePillar> shiftTenors;
         // Linked curve concept only currently applies for yield curves with direct par shifts.
-        // Linked curve is identified by a pair of strings, first is the curve type and second the curve key.
-        using CurveId = std::pair<std::string, std::string>;
-        std::set<CurveId> linkedCurves;
+        std::set<LinkedCurveId> linkedCurves;
     };
 
     //! Commodity curve shift data. An optional fixing calendar and business day convention allow
@@ -170,12 +169,6 @@ public:
         QuantLib::ext::optional<std::regex> quoteRegex;
         // Optional name for logging and diagnostic purposes.
         QuantLib::ext::optional<std::string> name;
-    };
-
-    struct ShiftDetails {
-        ShiftType type = ShiftType::Absolute;
-        QuantLib::Real value = 0.0;
-        bool valid = false;
     };
 
     struct CurveShiftDirectParData : CurveShiftData {
@@ -433,7 +426,6 @@ protected:
     void volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes = true);
     QuantLib::ext::shared_ptr<CurveShiftDirectParData> curveShiftDataFromXML(XMLNode* parentNode,
         XMLNode* parShiftNode, const std::string& name);
-    void populateLinkedCurves(XMLNode* child, CurveShiftData& data, const std::string& key);
 
     //! toXML helper methods
     //@{
@@ -446,7 +438,7 @@ protected:
     void intradayPowerShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node,
                                      const IntradayPowerShiftData& data) const;
     void volShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const VolShiftData& data) const;
-    void curveShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftDirectParData& data) const;
+    void curveShiftParDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftDirectParData& data) const;
     //@}
 
     map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShiftData_;     // key: ccy
@@ -499,7 +491,7 @@ private:
     XMLNode* parDataToXML(ore::data::XMLDocument& doc, const QuantLib::ext::shared_ptr<CurveShiftData>& csd) const;
 
     // A map from a linked curve to its parent curve e.g. { "IndexCurve", "USD-SOFR" } -> { "DiscountCurve", "USD" }
-    std::map<CurveShiftData::CurveId, CurveShiftData::CurveId> linkedCurveToParentCurve_;
+    std::map<LinkedCurveId, LinkedCurveId> linkedCurveToParentCurve_;
 };
 
 // Utility to extract the set of keys that are used in a sensi config to qualiffy shift specs

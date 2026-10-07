@@ -1,0 +1,1066 @@
+<StressTesting>
+  <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+  <!-- The yield curves have been redefined in terms of CRIF instruments and pillars -->
+  <StressTest id="ad_hoc_test_01">
+    <DiscountCurves>
+      <!-- Bump all instruments in the curve configuration up by 10 bps -->
+      <DiscountCurve ccy="AUD">
+        <ParShift>
+          <CurveId>AUD-IN-USD</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0010</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="BRL">
+        <ParShift>
+          <CurveId>BRL-IN-USD</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.10</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <!-- Most fine grained set-up: set each quote equal to a value. -->
+      <DiscountCurve ccy="EUR">
+        <ParShift>
+          <CurveId>EUR-IN-USD</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>EqualTo</ShiftType>
+          <Shifts>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/2W</Quote>
+              </Quotes>
+              <Shift>0.02221147</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/1M</Quote>
+              </Quotes>
+              <Shift>0.02267058</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/3M</Quote>
+              </Quotes>
+              <Shift>0.0244304</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/6M</Quote>
+              </Quotes>
+              <Shift>0.02577736</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/1Y</Quote>
+              </Quotes>
+              <Shift>0.02730465</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/2Y</Quote>
+              </Quotes>
+              <Shift>0.02791398</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/3Y</Quote>
+              </Quotes>
+              <Shift>0.02872148</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/5Y</Quote>
+              </Quotes>
+              <Shift>0.02926576</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/10Y</Quote>
+              </Quotes>
+              <Shift>0.03098564</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/15Y</Quote>
+              </Quotes>
+              <Shift>0.03327995</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/20Y</Quote>
+              </Quotes>
+              <Shift>0.03424019</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/30Y</Quote>
+              </Quotes>
+              <Shift>0.0345292</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="GBP">
+        <ParShift>
+          <CurveId>GBP-IN-USD</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.0015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="SEK">
+        <ParShift>
+          <CurveId>SEK-IN-USD</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits down by 10 bps -->
+              <QuoteRegex>MM/RATE/SEK/0D/.+</QuoteRegex>
+              <Shift>-0.0010</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS out to 10Y down by 15 bps -->
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/1Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/2Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/3Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/5Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/10Y</Quote>
+              </Quotes>
+              <Shift>-0.0015</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS greater than 10Y down by 20 bps -->
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/15Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/20Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/30Y</Quote>
+              </Quotes>
+              <Shift>-0.0020</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="TRY">
+        <ParShift>
+          <CurveId>TRY-IN-USD</CurveId>
+          <!-- No optional default for all Shift nodes. Must provide one in each shift. -->
+          <!-- ShiftType>Absolute</ShiftType -->
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits by 2% relative -->
+              <ShiftType>Relative</ShiftType>
+              <QuoteRegex>MM/RATE/TRY/0D/.+</QuoteRegex>
+              <Shift>0.02</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS by 5% relative -->
+              <ShiftType>Relative</ShiftType>
+              <QuoteRegex>IR_SWAP/RATE/TRY/2D/1D/.+</QuoteRegex>
+              <Shift>0.05</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="TWD">
+        <ParShift>
+          <CurveId>TWD-IN-USD</CurveId>
+          <!-- Bump all rates by 4% relative. -->
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.04</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="USD">
+        <LinkedCurves>
+          <LinkedCurve type="IndexCurve" identifier="USD-SOFR"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>USD-SOFR</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits up 10 bps -->
+              <Quotes>
+                <Quote>MM/RATE/USD/SOFR/0D/2W</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/1M</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/3M</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/6M</Quote>
+              </Quotes>
+              <Shift>0.0010</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS rates up by 30 bps. -->
+              <QuoteRegex>IR_SWAP/RATE/USD/SOFR/2D/1D/.+</QuoteRegex>
+              <Shift>0.0030</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+    </DiscountCurves>
+    <IndexCurves>
+      <IndexCurve index="AUD-AONIA">
+        <ParShift>
+          <CurveId>AUD-AONIA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="AUD-BBSW-3M">
+        <ParShift>
+          <CurveId>AUD-BBSW-3M</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.05</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <!-- We don't need a AUD-BBSW-6M with 0 shift because the redefined AUD curves are not entangled. -->
+      <IndexCurve index="BRL-CDI">
+        <ParShift>
+          <CurveId>BRL-CDI</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-ESTER">
+        <LinkedCurves>
+          <!-- EUR-EONIA is a fallback index. Link it here to its RFR curve. -->
+          <LinkedCurve type="IndexCurve" identifier="EUR-EONIA"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>EUR-ESTER</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.03</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-1M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-1M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0009</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-3M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-3M</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <QuoteRegex>MM/RATE/EUR/EURIBOR-3M/2D/.+</QuoteRegex>
+              <Shift>0.0015</Shift>
+            </Shift>
+            <Shift>
+              <QuoteRegex>IR_SWAP/RATE/EUR/EURIBOR/2D/3M/.+</QuoteRegex>
+              <Shift>0.0035</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-6M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-6M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0018</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="GBP-BoEBASE">
+        <ParShift>
+          <CurveId>GBP-BoEBASE</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.20</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="GBP-SONIA">
+        <LinkedCurves>
+          <!-- GBP-LIBOR-3M is a fallback index. Link it here to its RFR curve. -->
+          <LinkedCurve type="IndexCurve" identifier="GBP-LIBOR-3M"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>GBP-SONIA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0013</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="SEK-SIOR">
+        <ParShift>
+          <CurveId>SEK-SIOR</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="SEK-STIBOR-3M">
+        <ParShift>
+          <CurveId>SEK-STIBOR-3M</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/SEK/STIBOR/2D/2W</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/1M</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/3M</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/6M</Quote>
+              </Quotes>
+              <Shift>-0.0015</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/1Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/2Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/3Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/5Y</Quote>
+              </Quotes>
+              <Shift>-0.0005</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/10Y</Quote>
+              </Quotes>
+              <Shift>0.0005</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/15Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/20Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/30Y</Quote>
+              </Quotes>
+              <Shift>0.0015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="TRY-TLREF">
+        <ParShift>
+          <CurveId>TRY-TLREF</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.10</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="TWD-TAIBOR-3M">
+        <ParShift>
+          <CurveId>TWD-TAIBOR-3M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.00125</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="USD-SIFMA">
+        <ParShift>
+          <CurveId>USD-SIFMA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+    </IndexCurves>
+    <YieldCurves>
+      <YieldCurve name="__XCCY__-AUD">
+        <ParShift>
+          <CurveId>AUD-IN-USD</CurveId>
+          <ParCurveId>AUD-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-BRL">
+        <ParShift>
+          <CurveId>BRL-IN-USD</CurveId>
+          <ParCurveId>BRL-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-EUR">
+        <ParShift>
+          <CurveId>EUR-IN-USD</CurveId>
+          <ParCurveId>EUR-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0005</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-GBP">
+        <ParShift>
+          <CurveId>GBP-IN-USD</CurveId>
+          <ParCurveId>GBP-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.0005</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-SEK">
+        <ParShift>
+          <CurveId>SEK-IN-USD</CurveId>
+          <ParCurveId>SEK-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-TRY">
+        <ParShift>
+          <CurveId>TRY-IN-USD</CurveId>
+          <ParCurveId>TRY-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-TWD">
+        <ParShift>
+          <CurveId>TWD-IN-USD</CurveId>
+          <ParCurveId>TWD-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0020</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+    </YieldCurves>
+    <FxSpots>
+      <FxSpot ccypair="AUDUSD">
+        <ShiftType>Relative</ShiftType>
+        <ShiftSize>0.020</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDBRL">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>5.27957325</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="EURUSD">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>1.12905</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="GBPUSD">
+        <ShiftType>Absolute</ShiftType>
+        <ShiftSize>-0.023701125</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDSEK">
+        <ShiftType>Relative</ShiftType>
+        <ShiftSize>-0.0225</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDTRY">
+        <ShiftType>Absolute</ShiftType>
+        <ShiftSize>1.43745</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDTWD">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>32.1887</ShiftSize>
+      </FxSpot>
+    </FxSpots>
+  </StressTest>
+  <StressTest id="ad_hoc_test_02">
+    <DiscountCurves>
+      <!-- Bump all instruments in the curve configuration up by 15 bps -->
+      <DiscountCurve ccy="AUD">
+        <ParShift>
+          <CurveId>AUD-IN-USD</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="BRL">
+        <ParShift>
+          <CurveId>BRL-IN-USD</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.05</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <!-- Most fine grained set-up: set each quote equal to a value. -->
+      <DiscountCurve ccy="EUR">
+        <ParShift>
+          <CurveId>EUR-IN-USD</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>EqualTo</ShiftType>
+          <Shifts>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/2W</Quote>
+              </Quotes>
+              <Shift>0.02321147</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/1M</Quote>
+              </Quotes>
+              <Shift>0.02367058</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/3M</Quote>
+              </Quotes>
+              <Shift>0.0254304</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/EUR/0D/6M</Quote>
+              </Quotes>
+              <Shift>0.02677736</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/1Y</Quote>
+              </Quotes>
+              <Shift>0.02830465</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/2Y</Quote>
+              </Quotes>
+              <Shift>0.02891398</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/3Y</Quote>
+              </Quotes>
+              <Shift>0.02972148</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/5Y</Quote>
+              </Quotes>
+              <Shift>0.03026576</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/10Y</Quote>
+              </Quotes>
+              <Shift>0.03198564</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/15Y</Quote>
+              </Quotes>
+              <Shift>0.03427995</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/20Y</Quote>
+              </Quotes>
+              <Shift>0.03524019</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/EUR/2D/1D/30Y</Quote>
+              </Quotes>
+              <Shift>0.0365292</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="GBP">
+        <ParShift>
+          <CurveId>GBP-IN-USD</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.0010</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="SEK">
+        <ParShift>
+          <CurveId>SEK-IN-USD</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits down by 12 bps -->
+              <QuoteRegex>MM/RATE/SEK/0D/.+</QuoteRegex>
+              <Shift>-0.0012</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS out to 10Y down by 20 bps -->
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/1Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/2Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/3Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/5Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/10Y</Quote>
+              </Quotes>
+              <Shift>-0.0020</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS greater than 10Y down by 25 bps -->
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/15Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/20Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/2D/1D/30Y</Quote>
+              </Quotes>
+              <Shift>-0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="TRY">
+        <ParShift>
+          <CurveId>TRY-IN-USD</CurveId>
+          <!-- No optional default for all Shift nodes. Must provide one in each shift. -->
+          <!-- ShiftType>Absolute</ShiftType -->
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits by 4% relative -->
+              <ShiftType>Relative</ShiftType>
+              <QuoteRegex>MM/RATE/TRY/0D/.+</QuoteRegex>
+              <Shift>0.04</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS by 10% relative -->
+              <ShiftType>Relative</ShiftType>
+              <QuoteRegex>IR_SWAP/RATE/TRY/2D/1D/.+</QuoteRegex>
+              <Shift>0.10</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="TWD">
+        <ParShift>
+          <CurveId>TWD-IN-USD</CurveId>
+          <!-- Bump all rates by 8% relative. -->
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.08</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+      <DiscountCurve ccy="USD">
+        <LinkedCurves>
+          <LinkedCurve type="IndexCurve" identifier="USD-SOFR"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>USD-SOFR</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <!-- Bump deposits up 15 bps -->
+              <Quotes>
+                <Quote>MM/RATE/USD/SOFR/0D/2W</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/1M</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/3M</Quote>
+                <Quote>MM/RATE/USD/SOFR/0D/6M</Quote>
+              </Quotes>
+              <Shift>0.0015</Shift>
+            </Shift>
+            <Shift>
+              <!-- Bump OIS rates up by 25 bps. -->
+              <QuoteRegex>IR_SWAP/RATE/USD/SOFR/2D/1D/.+</QuoteRegex>
+              <Shift>0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </DiscountCurve>
+    </DiscountCurves>
+    <IndexCurves>
+      <IndexCurve index="AUD-AONIA">
+        <ParShift>
+          <CurveId>AUD-AONIA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="AUD-BBSW-3M">
+        <ParShift>
+          <CurveId>AUD-BBSW-3M</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.03</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <!-- We don't need a AUD-BBSW-6M with 0 shift because the redefined AUD curves are not entangled. -->
+      <IndexCurve index="BRL-CDI">
+        <ParShift>
+          <CurveId>BRL-CDI</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-ESTER">
+        <LinkedCurves>
+          <!-- EUR-EONIA is a fallback index. Link it here to its RFR curve. -->
+          <LinkedCurve type="IndexCurve" identifier="EUR-EONIA"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>EUR-ESTER</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.06</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-1M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-1M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0018</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-3M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-3M</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <QuoteRegex>MM/RATE/EUR/EURIBOR-3M/2D/.+</QuoteRegex>
+              <Shift>0.0008</Shift>
+            </Shift>
+            <Shift>
+              <QuoteRegex>IR_SWAP/RATE/EUR/EURIBOR/2D/3M/.+</QuoteRegex>
+              <Shift>0.0017</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="EUR-EURIBOR-6M">
+        <ParShift>
+          <CurveId>EUR-EURIBOR-6M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0009</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="GBP-BoEBASE">
+        <ParShift>
+          <CurveId>GBP-BoEBASE</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.10</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="GBP-SONIA">
+        <LinkedCurves>
+          <!-- GBP-LIBOR-3M is a fallback index. Link it here to its RFR curve. -->
+          <LinkedCurve type="IndexCurve" identifier="GBP-LIBOR-3M"/>
+        </LinkedCurves>
+        <ParShift>
+          <CurveId>GBP-SONIA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0007</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="SEK-SIOR">
+        <ParShift>
+          <CurveId>SEK-SIOR</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="SEK-STIBOR-3M">
+        <ParShift>
+          <CurveId>SEK-STIBOR-3M</CurveId>
+          <!-- Optional default for all Shift nodes -->
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Quotes>
+                <Quote>MM/RATE/SEK/STIBOR/2D/2W</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/1M</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/3M</Quote>
+                <Quote>MM/RATE/SEK/STIBOR/2D/6M</Quote>
+              </Quotes>
+              <Shift>-0.0020</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/1Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/2Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/3Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/5Y</Quote>
+              </Quotes>
+              <Shift>-0.0010</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/10Y</Quote>
+              </Quotes>
+              <Shift>0.0010</Shift>
+            </Shift>
+            <Shift>
+              <Quotes>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/15Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/20Y</Quote>
+                <Quote>IR_SWAP/RATE/SEK/STIBOR/2D/3M/30Y</Quote>
+              </Quotes>
+              <Shift>0.0020</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="TRY-TLREF">
+        <ParShift>
+          <CurveId>TRY-TLREF</CurveId>
+          <ShiftType>Relative</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.05</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="TWD-TAIBOR-3M">
+        <ParShift>
+          <CurveId>TWD-TAIBOR-3M</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>-0.0025</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+      <IndexCurve index="USD-SIFMA">
+        <ParShift>
+          <CurveId>USD-SIFMA</CurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.015</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </IndexCurve>
+    </IndexCurves>
+    <YieldCurves>
+      <YieldCurve name="__XCCY__-AUD">
+        <ParShift>
+          <CurveId>AUD-IN-USD</CurveId>
+          <ParCurveId>AUD-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0008</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-BRL">
+        <ParShift>
+          <CurveId>BRL-IN-USD</CurveId>
+          <ParCurveId>BRL-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-EUR">
+        <ParShift>
+          <CurveId>EUR-IN-USD</CurveId>
+          <ParCurveId>EUR-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0010</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-GBP">
+        <ParShift>
+          <CurveId>GBP-IN-USD</CurveId>
+          <ParCurveId>GBP-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0005</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-SEK">
+        <ParShift>
+          <CurveId>SEK-IN-USD</CurveId>
+          <ParCurveId>SEK-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0006</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-TRY">
+        <ParShift>
+          <CurveId>TRY-IN-USD</CurveId>
+          <ParCurveId>TRY-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0012</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+      <YieldCurve name="__XCCY__-TWD">
+        <ParShift>
+          <CurveId>TWD-IN-USD</CurveId>
+          <ParCurveId>TWD-IN-USD-XCCY</ParCurveId>
+          <ShiftType>Absolute</ShiftType>
+          <Shifts>
+            <Shift>
+              <Shift>0.0010</Shift>
+            </Shift>
+          </Shifts>
+        </ParShift>
+      </YieldCurve>
+    </YieldCurves>
+    <FxSpots>
+      <FxSpot ccypair="AUDUSD">
+        <ShiftType>Relative</ShiftType>
+        <ShiftSize>0.015</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDBRL">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>5.4</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="EURUSD">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>1.15</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="GBPUSD">
+        <ShiftType>Absolute</ShiftType>
+        <ShiftSize>-0.03</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDSEK">
+        <ShiftType>Relative</ShiftType>
+        <ShiftSize>-0.0325</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDTRY">
+        <ShiftType>Absolute</ShiftType>
+        <ShiftSize>3.5</ShiftSize>
+      </FxSpot>
+      <FxSpot ccypair="USDTWD">
+        <ShiftType>EqualTo</ShiftType>
+        <ShiftSize>35.25</ShiftSize>
+      </FxSpot>
+    </FxSpots>
+  </StressTest>
+</StressTesting>
