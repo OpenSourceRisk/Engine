@@ -45,6 +45,14 @@ void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<
     inputs->loadParameterXML<ScenarioSimMarketParameters>(simMarketParams_, "xvaSensitivity", vector<string>({"marketConfigFile", "xvaSensiSimMarketParams"}));
     inputs->loadParameterXML<SensitivityScenarioData>(sensiScenarioData_, "xvaSensitivity", vector<string>({"sensitivityConfigFile", "xvaSensiScenarioData"}));
     inputs->loadParameterXML<ore::data::EngineData>(pricingEngine_, "xvaSensitivity", vector<string>({"pricingEnginesFile", "xvaPricingEnginesFile"}));
+
+    // fall back to configs set directly on the inputs, e.g. forwarded from the sacva section
+    if (!simMarketParams_)
+        simMarketParams_ = inputs->xvaSensiSimMarketParams();
+    if (!sensiScenarioData_)
+        sensiScenarioData_ = inputs->xvaSensiScenarioData();
+    if (!pricingEngine_)
+        pricingEngine_ = inputs->xvaSensiPricingEngine();
     
     inputs->loadParameter<bool>(parSensi_, "xvaSensitivity", "parSensitivity", false, parseBool);
     inputs->loadParameter<bool>(outputJacobi_, "xvaSensitivity", "outputJacobi", false, parseBool);
