@@ -26,11 +26,14 @@
 #include <orea/cube/cube_io.hpp>
 #include <orea/engine/parsensitivitycubestream.hpp>
 #include <orea/engine/sensitivitycubestream.hpp>
+#include <orea/engine/zerotoparcube.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/deltascenariofactory.hpp>
+
 #include <orea/scenario/sensitivityscenariogenerator.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 #include <orea/scenario/stressscenariogenerator.hpp>
+#include <ored/portfolio/enginedata.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/report/utilities.hpp>
 #include <ored/utilities/basicparsers.hpp>
@@ -39,7 +42,6 @@ namespace ore {
 namespace analytics {
 
 void XvaSensitivityVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
-
     inputs->loadParameterXML<ScenarioSimMarketParameters>(simMarketParams_, "xvaSensitivity", vector<string>({"marketConfigFile", "xvaSensiSimMarketParams"}));
     inputs->loadParameterXML<SensitivityScenarioData>(sensiScenarioData_, "xvaSensitivity", vector<string>({"sensitivityConfigFile", "xvaSensiScenarioData"}));
     inputs->loadParameterXML<ore::data::EngineData>(pricingEngine_, "xvaSensitivity", vector<string>({"pricingEnginesFile", "xvaPricingEnginesFile"}));
