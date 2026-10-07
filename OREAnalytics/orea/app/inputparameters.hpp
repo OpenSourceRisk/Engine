@@ -670,6 +670,9 @@ public:
     void setStressPricingEngine(const QuantLib::ext::shared_ptr<EngineData>& engineData) {
         stressPricingEngine_ = engineData;
     }
+    void setStressParCurveConfigurations(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& crvConfigs) {
+        stressParCurveConfigurations_ = crvConfigs;
+    }
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
     void setStressPrecision(const Size value) { stressPrecision_ = value; };
@@ -1160,6 +1163,9 @@ public:
         return stressSensitivityScenarioData_;
     }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
+    const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& stressParCurveConfigurations() const {
+        return stressParCurveConfigurations_;
+    }
     Size stressPrecision() const { return stressPrecision_; };
     bool stressGenerateCashflows() const { return stressGenerateCashflows_; }
 
@@ -1407,6 +1413,7 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> stressParCurveConfigurations_;
     Size stressPrecision_ = 2;
     bool xvaStressWriteCubes_ = false;
     bool stressGenerateCashflows_ = false;

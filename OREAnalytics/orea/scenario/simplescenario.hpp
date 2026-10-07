@@ -24,6 +24,7 @@
 #pragma once
 
 #include <orea/scenario/scenario.hpp>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -90,6 +91,9 @@ public:
     //! get data, order is the same as in keys()
     const std::vector<QuantLib::Real>& data() const { return data_; }
 
+    bool isPar(RiskFactorKey::KeyType rfType, const std::string& rfName) const override;
+    void setPar(RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) override;
+
 private:
     QuantLib::ext::shared_ptr<SharedData> sharedData_;
     bool isAbsolute_ = true;
@@ -99,6 +103,11 @@ private:
     QuantLib::Real numeraireRatio_ = 1.0;
     QuantLib::Real logdqdp_ = 0.0;
     std::vector<QuantLib::Real> data_;
+
+    // parOverrides_ contains `RiskFactorKey(keytype, name, 0)` if and only if that risk factor structure has the 
+    // opposite par/non-par interpretation to the scenario-wide default. For example, if isPar_ is false, and we have
+    // par rates for USD discount curve then parOverrides_ should contain `{ DiscountCurve, "USD", 0 }`.
+    std::set<RiskFactorKey> parOverrides_;
 };
 
 } // namespace analytics

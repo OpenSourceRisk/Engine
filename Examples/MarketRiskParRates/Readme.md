@@ -613,3 +613,17 @@ The shifts are then applied on the par rates to generate a shifted set of par ra
 | 20.0274 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050950 | 0.050850 |
 | 25.0329 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050590 | 0.050590 |
 | 30.0384 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.050060 |
+
+## Par Rates in Stress Analysis
+
+The `Input/Stress` directory contains various stress test analysis configurations that demonstrate the use of par rates in stress testing. Each example is described in the sections below where the section name is the example directory name. The corresponding expected output for each of the examples is given in `ExpectedOutput/Stress`. The idea of using par rates from the *main curve configuration* or redefined implied par rates from a separate *par curve configuration* is identical to that described in [Par Rates in Sensitivity Analysis](#par-rates-in-sensitivity-analysis) above. The XML configuration of the par curves is described in the ORE User Guide in the section *Direct Par Stress Analysis*.
+
+### Example: `OriginalCurves`
+
+This example defines two ad-hoc stress test scenarios in the `stress_test.xml` file. All `DiscountCurves` and `IndexCurves` stresses are in terms of par rates. The main point is that this example defines stress scenarios in terms of the par rates configured in the main curve configuration file, `Input/SharedInputs/curveconfig.xml`, i.e. in terms of the *original* curve configuration definitions.
+
+The example `OriginalCurvesMultiThreaded` is the exact same example except that `nThreads` is set to `2` in `ore.xml` to test that the multi-threaded valuation engine works with par rates and produces the same results as the single-threaded valuation engine.
+
+### Example: `RedefinedCurves`
+
+This is the analogue of the `PointwiseRedefined` example for sensitivity analysis. Again, a new parameter `parCurveConfigFile` is provided in the `stress` `Analytic` section of the ORE XML configuration file. This parameter gives the path to the *par curve configuration* file discussed in the section [Par Rates in Sensitivity Analysis](#par-rates-in-sensitivity-analysis) above. This *par curve configuration* file redefines the base curve to be stressed using the existing *original bootstrapped curve* from the *main curve configuration* file. The *par curve configuration* file works as an override. If a curve configuration for a given curve is not provided in this file, the curve configuration is taken from the *main curve configuration* file. The main point in this example is that the shifts defined in the `stress_test.xml` file are in terms of the redefined par rates from the *par curve configuration*. We use the same ISDA SIMM CRIF style redefinition of the curves as is used in the `PointwiseRedefined` example.
