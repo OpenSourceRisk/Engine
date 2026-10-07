@@ -787,6 +787,14 @@ Real PostProcess::allocatedTradeDVA(const string& allocatedTradeId) {
     return allocatedCvaCalculator_->tradeDva(allocatedTradeId);
 }
 
+Real PostProcess::allocatedTradeFBA(const string& allocatedTradeId) {
+    return allocatedCvaCalculator_->tradeFba(allocatedTradeId);
+}
+
+Real PostProcess::allocatedTradeFCA(const string& allocatedTradeId) {
+    return allocatedCvaCalculator_->tradeFca(allocatedTradeId);
+}
+
 Real PostProcess::nettingSetCOLVA(const string& nettingSetId) {
     return nettedExposureCalculator_->colva(nettingSetId);
 }
