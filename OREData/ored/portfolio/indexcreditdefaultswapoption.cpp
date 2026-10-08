@@ -219,8 +219,7 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     constituentIds.reserve(constituents_[creditCurveId].size());
     vector<Real> constituentNtls;
     constituentNtls.reserve(constituents_[creditCurveId].size());
-    auto constituents = constituents_[creditCurveId];
-    for (const auto& kv : constituents) {
+    for (const auto& kv : constituents_[creditCurveId]) {
         constituentIds.push_back(kv.first);
         constituentNtls.push_back(kv.second);
     }

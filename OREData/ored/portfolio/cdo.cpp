@@ -514,7 +514,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             if (indexWeights->count(creditCurve) == 0) {
                 indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                indexWeights->emplace(creditCurve, weight / totalWeight);
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
@@ -525,7 +525,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             if (indexWeights->count(creditCurve) == 0) {
                 indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                indexWeights->emplace(creditCurve, weight / totalWeight);
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
