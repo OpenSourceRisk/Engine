@@ -194,7 +194,7 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Populate the constituents and determine the various notional amounts.
     constituents_.clear();
-    auto [constituentsIt, inserted] = constituents_.try_emplace(entity, map<string, QuantLib::Real>());
+    auto [constituentsIt, inserted] = constituents_.try_emplace(creditCurveId(), map<string, QuantLib::Real>());
     if (swap_.basket().constituents().size() > 1) {
         fromBasket(asof, constituentsIt->second);
     } else {
