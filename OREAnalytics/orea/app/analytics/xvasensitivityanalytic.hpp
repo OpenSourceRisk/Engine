@@ -24,25 +24,32 @@
 
 #include <orea/app/analytic.hpp>
 #include <orea/app/inputvariables.hpp>
-#include <orea/app/analytics/xvaanalytic.hpp>
-#include <orea/scenario/sensitivityscenariogenerator.hpp>
-#include <ored/report/inmemoryreport.hpp>
-#include <orea/engine/parsensitivityanalysis.hpp>
-#include <orea/engine/parsensitivitycubestream.hpp>
-#include <orea/scenario/scenariosimmarket.hpp>
-#include <orea/engine/zerotoparcube.hpp>
+
+namespace ore {
+namespace data {
+class InMemoryLoader;
+class InMemoryReport;
+class EngineData;
+} // namespace data
+} // namespace ore
 
 namespace ore {
 namespace analytics {
 
 class InputParameters;
+class ParSensitivityCubeStream;
+class SensitivityScenarioGenerator;
+class ScenarioSimMarket;
+class ZeroToParCube;
+struct XvaVariables;
+class SensitivityCube;
 
 class XvaResults {
 public:
     enum class Adjustment { CVA, DVA, FBA, FCA };
     XvaResults() {}
 
-    XvaResults(const QuantLib::ext::shared_ptr<InMemoryReport>& xvaReport);
+    XvaResults(const QuantLib::ext::shared_ptr<ore::data::InMemoryReport>& xvaReport);
 
     const std::map<std::string, double>& getTradeXVAs(Adjustment adjustment) {
         return tradeValueAdjustments_[adjustment];
@@ -80,6 +87,14 @@ struct ParSensiResults {
 
 struct XvaSensitivityVariables : public InputVariables {
     void loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) override;
+
+    QuantLib::ext::shared_ptr<ScenarioSimMarketParameters> simMarketParams_;
+    QuantLib::ext::shared_ptr<SensitivityScenarioData> sensiScenarioData_;
+    QuantLib::ext::shared_ptr<ore::data::EngineData> pricingEngine_;
+    bool parSensi_ = true;
+    bool outputJacobi_ = false;
+    QuantLib::Real threshold_ = 1e-6;
+    QuantLib::Size sensiOutputPrecision_ = 4;
 };
 
 class XvaSensitivityAnalyticImpl : public Analytic::Impl {
@@ -124,7 +139,7 @@ private:
     //! Create a report containing all value adjustment values for each scenario
     void createDetailReport(
     const QuantLib::ext::shared_ptr<SensitivityScenarioGenerator>& scenarioGenerator,
-    const std::map<std::string, std::vector<ext::shared_ptr<InMemoryReport>>>& xvaReports);
+    const std::map<std::string, std::vector<QuantLib::ext::shared_ptr<ore::data::InMemoryReport>>>& xvaReports);
 
     QuantLib::ext::shared_ptr<ParSensitivityCubeStream> parCvaSensiCubeStream_;
     QuantLib::ext::shared_ptr<XvaVariables> xvaVariables_;
