@@ -42,6 +42,7 @@
 #include <ored/portfolio/types.hpp>
 #include <ored/portfolio/utilities.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -2703,66 +2704,18 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
             paymentDates[i] = paymentDatesCalendar.adjust(paymentDates[i], paymentDatesConvention);
     }
 
-    // Get the generic bond reference data, notional 1, credit risk as specified in the leg data 
-    BondData bondData(securityFamily, 1.0, creditRisk);
-    bondData.populateFromBondReferenceData(engineFactory->referenceData());
-    DLOG("Bond data for security id " << securityFamily << " loaded");
-    QL_REQUIRE(bondData.coupons().size() == 1,
-           "multiple reference bond legs not covered by the CMB leg");
-    QL_REQUIRE(bondData.coupons().front().schedule().rules().size() == 1,
-           "multiple bond schedule rules not covered by the CMB leg");
-    QL_REQUIRE(bondData.coupons().front().schedule().dates().size() == 0,
-           "dates based bond schedules not covered by the CMB leg");
-
-    // Get bond yield conventions
-    auto ret = InstrumentConventions::instance().conventions()->get(securityFamily, Convention::Type::BondYield);
-    QuantLib::ext::shared_ptr<BondYieldConvention> conv;
-    if (ret.first)
-        conv = QuantLib::ext::dynamic_pointer_cast<BondYieldConvention>(ret.second);
-    else {
-        conv = QuantLib::ext::make_shared<BondYieldConvention>();
-            ALOG("BondYield conventions not found for security " << securityFamily << ", falling back on defaults:"
-             << " compounding=" << conv->compoundingName()
-             << ", priceType=" << conv->priceTypeName()
-             << ", accuracy=" << conv->accuracy() 
-             << ", maxEvaluations=" << conv->maxEvaluations() 
-             << ", guess=" << conv->guess());
-    } 
-
-    Schedule bondSchedule = makeSchedule(bondData.coupons().front().schedule());
-    DayCounter bondDayCounter = parseDayCounter(bondData.coupons().front().dayCounter());
-    Currency bondCurrency = parseCurrency(bondData.currency());
-    Calendar bondCalendar = parseCalendar(bondData.calendar());
-    Size bondSettlementDays = parseInteger(bondData.settlementDays());
-    BusinessDayConvention bondConvention = bondSchedule.businessDayConvention();
-    bool bondEndOfMonth = bondSchedule.endOfMonth();
-    Frequency bondFrequency = bondSchedule.tenor().frequency();
-    
     DayCounter dayCounter = parseDayCounter(data.dayCounter());
 
     // Create a ConstantMaturityBondIndex for each schedule start date
     DLOG("Create Constant Maturity Bond Indices for each period");
+    CMBIndexBuilder cmbIndexBuilder(bondIndexName, engineFactory, creditRisk);
     std::vector<QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex>> bondIndices;
     for (Size i = 0; i < schedule.dates().size() - 1; ++i) {
         // Construct bond with start date = accrual start date and maturity = accrual start date + term
         // or start = accrual end if in arrears. Adjusted for fixing lag, ignoring bond settlement lags for now.
-        Date refDate = cmbData->isInArrears() ? schedule[i+1] : schedule[i];
-        Date start = calendar.advance(refDate, -fixingDays, Days, Preceding); 
-        std::string startDate = to_string(start);
-        std::string endDate = to_string(start + underlyingPeriod);
-        bondData.populateFromBondReferenceData(engineFactory->referenceData(), startDate, endDate);
-        Bond bondTrade(Envelope(), bondData);
-        bondTrade.build(engineFactory);
-        auto bond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(bondTrade.instrument()->qlInstrument());
-        QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex> bondIndex
-            = QuantLib::ext::make_shared<QuantExt::ConstantMaturityBondIndex>(securityFamily, underlyingPeriod,
-                // from bond reference data
-            bondSettlementDays, bondCurrency, bondCalendar, bondDayCounter, bondConvention, bondEndOfMonth,
-            // underlying forward starting bond
-            bond,
-            // yield calculation parameters from conventions, except frequency which is from bond reference data
-            conv->compounding(), bondFrequency, conv->accuracy(), conv->maxEvaluations(), conv->guess(), conv->priceType());
-        bondIndices.push_back(bondIndex);
+        Date refDate = cmbData->isInArrears() ? schedule[i + 1] : schedule[i];
+        Date start = calendar.advance(refDate, -fixingDays, Days, Preceding);
+        bondIndices.push_back(cmbIndexBuilder.bondIndex(start));
     }
     
     // Create a sequence of floating rate coupons linked to those indexes and concatenate them to a leg

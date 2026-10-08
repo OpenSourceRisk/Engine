@@ -100,6 +100,7 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
             bondData_.populateFromBondReferenceData(engineFactoryOverride->referenceData());
             auto underlying = QuantLib::ext::make_shared<ore::data::Bond>(Envelope(), bondData_);
             underlying->build(engineFactoryOverride);
+            requiredFixings_.addData(underlying->requiredFixings());
             bond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(underlying->instrument()->qlInstrument());
 
         } else {
