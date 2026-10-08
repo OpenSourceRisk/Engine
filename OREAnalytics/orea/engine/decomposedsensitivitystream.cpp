@@ -25,6 +25,7 @@
 #include <orea/engine/creditindexdecomposition.hpp>
 #include <ored/utilities/currencyhedgedequityindexdecomposition.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/utilities/marketdata.hpp>
 
 namespace ore {
 namespace analytics {
@@ -165,7 +166,7 @@ DecomposedSensitivityStream::decomposeSurvivalProbability(const SensitivityRecor
     std::vector<SensitivityRecord> results;
     auto decompRecord = record;
     const auto& tradeWeights = defaultRiskDecompositionWeights_.at(record.tradeId);
-    auto indexWeightsIt = tradeWeights.find(record.key_1.name);
+    auto indexWeightsIt = tradeWeights.find(ore::data::prettyPrintInternalCurveName(record.key_1.name));
     if (indexWeightsIt != tradeWeights.end()) {
         for (const auto& [constituent, weight] : indexWeightsIt->second) {
             decompRecord.key_1 = RiskFactorKey(record.key_1.keytype, constituent, record.key_1.index);
