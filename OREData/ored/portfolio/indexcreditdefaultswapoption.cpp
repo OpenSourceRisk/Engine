@@ -191,10 +191,11 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Payer (Receiver) swaption if the leg is paying (receiving).
     auto side = legData.isPayer() ? Protection::Side::Buyer : Protection::Side::Seller;
-
+        
+    auto creditCurveId = this->creditCurveId();
     // Populate the constituents and determine the various notional amounts.
     constituents_.clear();
-    auto [constituentsIt, inserted] = constituents_.try_emplace(creditCurveId(), map<string, QuantLib::Real>());
+    auto [constituentsIt, inserted] = constituents_.try_emplace(creditCurveId, map<string, QuantLib::Real>());
     if (swap_.basket().constituents().size() > 1) {
         fromBasket(asof, constituentsIt->second);
     } else {
@@ -215,10 +216,10 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Transfer to vectors for ctors below
     vector<string> constituentIds;
-    constituentIds.reserve(constituents_.size());
+    constituentIds.reserve(constituents_[creditCurveId].size());
     vector<Real> constituentNtls;
-    constituentNtls.reserve(constituents_.size());
-    auto constituents = constituents_[entity];
+    constituentNtls.reserve(constituents_[creditCurveId].size());
+    auto constituents = constituents_[creditCurveId];
     for (const auto& kv : constituents) {
         constituentIds.push_back(kv.first);
         constituentNtls.push_back(kv.second);
@@ -301,7 +302,6 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     auto ccy = parseCurrency(npvCurrency_);
     std::string overrideCurve = iCdsOptionEngineBuilder->engineParameter("Curve", {}, false, "Underlying");
 
-    auto creditCurveId = this->creditCurveId();
     // warn if that is not possible, except for trades on custom baskets
     if (swap_.basket().constituents().empty() && splitCurveIdWithTenor(creditCurveId).second == 0 * Days) {
         StructuredTradeWarningMessage(id(), tradeType(), "Could not imply Index CDS term.",
