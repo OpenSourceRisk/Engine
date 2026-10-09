@@ -321,8 +321,8 @@ Handle<QuantExt::CrossAssetModel> CallableBondCamEngineBuilder::model(const std:
     //! Vector of COM Schwartz model specifications
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>> comConfigs = {};
     std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>> corr;
-    CorrelationFactor ir = parseCorrelationFactor("IR:" + ccy);
-    CorrelationFactor cr = parseCorrelationFactor("CR:" + creditCurveId);
+    RiskFactor ir = parseRiskFactor("IR:" + ccy);
+    RiskFactor cr = parseRiskFactor("CR:" + creditCurveId);
     //corr[std::make_pair(ir, cr)] = Handle<Quote>(ext::make_shared<SimpleQuote>(0.0));
 
     auto camModelData = ext::make_shared<CrossAssetModelData>(irConfigs, fxConfigs, eqConfigs, infConfigs, crLgmConfigs,

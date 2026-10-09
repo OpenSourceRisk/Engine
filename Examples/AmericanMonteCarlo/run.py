@@ -16,7 +16,8 @@ cases = [
     "run_fx_options.py",
     "run_fx_localvol.py",
     "run_scripted_amc.py",        # scripted trade types AMC
-    "run_fx_baskets.py"           # FX basket trades AMC (requires market data)
+    "run_fx_baskets.py",          # FX basket trades AMC (requires market data)
+    "run_mktpor.py"
 ]
 
 sys.exit(run_scripts(cases))

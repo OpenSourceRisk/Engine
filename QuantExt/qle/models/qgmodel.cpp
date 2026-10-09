@@ -99,9 +99,9 @@ QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
            std::exp(DotProduct(s, C(t, T) * s) + DotProduct(B(t, T), s) + A(t, T));
 }
 
-QuantLib::Real QGModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
-    QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraire() supports BA measure only currently.");
+QuantLib::Real QGModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                       const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
+    QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraireRatio() supports BA measure only currently.");
     return std::exp(x[parametrization_->n() + 1] + integral_a(t)) /
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }

@@ -646,7 +646,8 @@ void ScenarioSimMarket::reset() {
     // reset eval date
     Settings::instance().evaluationDate() = baseScenario_->asof();
     // reset numeraire and label
-    numeraire_ = baseScenario_->getNumeraire();
+    numeraireRatio_ = baseScenario_->getNumeraireRatio();
+    logdqdp_ = baseScenario_->getLogdqdp();
     label_ = baseScenario_->label();
     // delete the sim data cache
     cachedSimData_.clear();
@@ -799,7 +800,8 @@ void ScenarioSimMarket::applyScenario(const QuantLib::ext::shared_ptr<QuantExt::
 
     // set numeraire, label and update date from scenario
 
-    numeraire_ = scenario->getNumeraire();
+    numeraireRatio_ = scenario->getNumeraireRatio();
+    logdqdp_ = scenario->getLogdqdp();
     label_ = scenario->label();
 }
 
@@ -869,7 +871,8 @@ void ScenarioSimMarket::setAsd(Size cacheCounter) {
         asd_->set(asdCache_.rrRawData[cacheCounter][i], currentScenario_->get(asdCache_.rrKeys[i]));
     }
 
-    asd_->set(numeraire_, AggregationScenarioDataType::Numeraire);
+    asd_->set(numeraireRatio_, AggregationScenarioDataType::Numeraire);
+    asd_->set(logdqdp_, AggregationScenarioDataType::Logdqdp);
 }
 
 void ScenarioSimMarket::updateAsd() {
@@ -1222,6 +1225,8 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
                     createFxSpot(rfKeyType, name, simulate, written, bc, fxQuotes);
                 });
                 fx_ = ext::make_shared<FXTriangulation>(fxQuotes);
+                // Call this to link the par yield curves, if any, to FX spot quotes as soon as we have them.
+                linkParCurvesToFx(bc);
                 break;
             }
 
@@ -1253,6 +1258,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
                     // Equity spots and index and yield curves have been added to SSM. Now can create equity index.
                     createEquityIndex(name, simulate, written, bc);
                 });
+                linkParCurvesToFx(rfKeyType, names, bc);
                 break;
 
             case RiskFactorKey::KeyType::SecuritySpread:
@@ -3664,6 +3670,9 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     writeSimData(simDataTmp, absoluteSimDataTmp, rfKeyType, name, { ycSsmTimes });
     simDataWritten = true;
 
+    // Record this risk factor type and name as having par rates.
+    parRiskFactors_.insert(RiskFactorKey{rfKeyType, name});
+
     return ycd.ytsh;
 }
 
@@ -5180,7 +5189,60 @@ void ScenarioSimMarket::buildBaseScenario(const ext::shared_ptr<Market>& initMar
         baseScenarioAbsolute_ = tmpAbs;
     }
 
+    for (const auto& parRiskFactor : parRiskFactors_) {
+        baseScenario_->setPar(parRiskFactor.keytype, parRiskFactor.name);
+        baseScenarioAbsolute_->setPar(parRiskFactor.keytype, parRiskFactor.name);
+    }
+
     LOG("ScenarioSimMarket: finished building base scenario.");
+}
+
+void ScenarioSimMarket::linkParCurvesToFx(const BuildContext& bc) {
+
+    // Only applies if there are par curves in SSM.
+    if (!bc.parMarket)
+        return;
+
+    for (const auto& param : parameters_->parameters()) {
+
+        const RiskFactorKey::KeyType rfKeyType = param.first;
+        const set<string>& names = param.second.second;
+
+        // We leave out `RiskFactorKey::KeyType::DividendYield` here as it is ordered after FXSpot.
+        // We call linkParCurvesToFx method below manually for `RiskFactorKey::KeyType::DividendYield`.
+        switch (rfKeyType) {
+        case RiskFactorKey::KeyType::DiscountCurve:
+        case RiskFactorKey::KeyType::YieldCurve:
+        case RiskFactorKey::KeyType::IndexCurve:
+            linkParCurvesToFx(rfKeyType, names, bc);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void ScenarioSimMarket::linkParCurvesToFx(RiskFactorKey::KeyType rfKeyType, const set<string>& rfNames,
+    const BuildContext& bc) {
+
+    // Only applies if there are par curves in SSM.
+    if (!bc.parMarket)
+        return;
+
+    for (const auto& rfName : rfNames) {
+
+        auto ycDataResult = bc.parMarket->yieldCurveData(rfKeyType, rfName);
+        if (!ycDataResult || ycDataResult->linked)
+            continue;
+
+        // Link any FX spot quotes used in the par yield curve to the SSM FX spot quotes.
+        const auto& ycData = ycDataResult->data.get();
+        for (auto& [fxPair, quote] : ycData.fxSpotInfo) {
+            const auto& [forCcy, domCcy] = fxPair;
+            quote.linkTo(fxSpot(forCcy + domCcy).currentLink());
+        }
+    }
+
 }
 
 } // namespace analytics

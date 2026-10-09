@@ -1,0 +1,25 @@
+<ORE>
+  <Setup>
+    <Parameter name="asofDate">2026-08-17</Parameter>
+    <Parameter name="inputPath">Input</Parameter>
+    <Parameter name="outputPath">Output</Parameter>
+    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="logMask">31</Parameter>
+    <Parameter name="marketDataFile">redefined_curves_market_data.csv</Parameter>
+    <Parameter name="fixingDataFile">../../Input/SharedInputs/fixings.csv</Parameter>
+    <Parameter name="implyTodaysFixings">N</Parameter>
+    <Parameter name="curveConfigFile">par_curve_config.xml</Parameter>
+    <Parameter name="conventionsFile">../../Input/SharedInputs/conventions.xml</Parameter>
+    <Parameter name="marketConfigFile">todaysmarket_stress_redefined.xml</Parameter>
+    <Parameter name="pricingEnginesFile">../../Input/SharedInputs/pricingengine.xml</Parameter>
+    <Parameter name="portfolioFile">../../Input/SharedInputs/portfolio.xml</Parameter>
+    <Parameter name="observationModel">None</Parameter>
+    <Parameter name="baseCurrency">USD</Parameter>
+  </Setup>
+  <Analytics>
+    <Analytic type="npv">
+      <Parameter name="active">Y</Parameter>
+      <Parameter name="baseCurrency">USD</Parameter>
+    </Analytic>
+  </Analytics>
+</ORE>

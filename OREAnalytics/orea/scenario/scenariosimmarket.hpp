@@ -227,6 +227,10 @@ protected:
 
 private:
 
+    // Maintain a set of risk factor keys (with index 0) indicating the risk factor type, name pairs that have par 
+    // rates in their market structures.
+    std::set<RiskFactorKey> parRiskFactors_;
+
     // Validate the SSM parameters.
     void validateParameters() const;
 
@@ -452,6 +456,11 @@ private:
 
     // Build base scenario(s) (absolute and relative) when all structures and quotes have been populated.
     void buildBaseScenario(const QuantLib::ext::shared_ptr<ore::data::Market>& initMarket);
+
+    // Link any par curves to their associated SSM FX quotes.
+    void linkParCurvesToFx(const BuildContext& bc);
+    void linkParCurvesToFx(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::set<std::string>& rfNames,
+        const BuildContext& bc);
 };
 
 } // namespace analytics

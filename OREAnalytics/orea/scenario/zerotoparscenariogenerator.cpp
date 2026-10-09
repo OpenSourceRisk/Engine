@@ -41,8 +41,10 @@ ZeroToParScenarioGenerator::ZeroToParScenarioGenerator(
     // build a base and base par scenario off the zero base scenario, and update with the calculated par rates
     // base scenario must be the minimum of the simulation (hsg baseScenario) and sensitivity configuration
 
-    baseScenario_ = QuantLib::ext::make_shared<SimpleScenario>(bs->asof(), bs->label(), bs->getNumeraire());
-    baseParScenario_ = QuantLib::ext::make_shared<SimpleScenario>(bs->asof(), bs->label(), bs->getNumeraire());
+    baseScenario_ =
+        QuantLib::ext::make_shared<SimpleScenario>(bs->asof(), bs->label(), bs->getNumeraireRatio(), bs->getLogdqdp());
+    baseParScenario_ =
+        QuantLib::ext::make_shared<SimpleScenario>(bs->asof(), bs->label(), bs->getNumeraireRatio(), bs->getLogdqdp());
     baseParScenario_->setPar(true);
     for (auto& k : bs->keys()) {
         auto bv = bs->get(k);
@@ -64,8 +66,7 @@ QuantLib::ext::shared_ptr<Scenario> ZeroToParScenarioGenerator::next(const Date&
     auto zeroScenario = HistoricalScenarioGenerator::next(d);
 
     // create a par scenario to hold the par shifts
-    QuantLib::ext::shared_ptr<Scenario> parScenario =
-        addDifferenceToScenario(baseScenario_, zeroScenario, d, baseScenario_->getNumeraire(), true);
+    QuantLib::ext::shared_ptr<Scenario> parScenario = addDifferenceToScenario(baseScenario_, zeroScenario, d, true);
     parScenario->setPar(true);
     parScenario->label(to_string(d));
 

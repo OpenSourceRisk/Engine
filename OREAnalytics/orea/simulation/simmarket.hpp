@@ -42,7 +42,7 @@ using namespace ore::data;
  */
 class SimMarket : public ore::data::MarketImpl {
 public:
-    explicit SimMarket(const bool handlePseudoCurrencies) : MarketImpl(handlePseudoCurrencies), numeraire_(1.0) {}
+    explicit SimMarket(const bool handlePseudoCurrencies) : MarketImpl(handlePseudoCurrencies), numeraireRatio_(1.0) {}
 
     /*! Generate or retrieve next market scenario, update market, notify termstructures and update fixings.
         Some scenario generators require the date input (e.g. CrossAssetModelScenarioGenerator) */
@@ -70,7 +70,7 @@ public:
     virtual void updateAsd() = 0;
 
     //! Return current numeraire value
-    Real numeraire() { return numeraire_; }
+    Real numeraireRatio() { return numeraireRatio_; }
 
     //! Return current scenario label, if any.
     const std::string& label() { return label_; }
@@ -79,7 +79,8 @@ public:
     virtual void reset() = 0;
 
 protected:
-    Real numeraire_;
+    Real numeraireRatio_ = 1.0;
+    Real logdqdp_ = 0.0;
     std::string label_;
 };
 } // namespace analytics

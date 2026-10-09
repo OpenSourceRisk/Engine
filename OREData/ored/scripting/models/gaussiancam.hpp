@@ -99,6 +99,7 @@ private:
 
     void populatePathValues(const Size nSamples, std::map<Date, std::vector<RandomVariable>>& paths,
                             std::map<Date, std::vector<RandomVariable>>& irStates,
+                            std::map<Date, RandomVariable>& logdqdp,
                             std::map<Date, std::vector<std::pair<RandomVariable, RandomVariable>>>& infStates,
                             const std::vector<Real>& times, const bool isTraining) const;
 
@@ -126,9 +127,12 @@ private:
     mutable std::map<Date, std::vector<std::pair<RandomVariable, RandomVariable>>>
         infStatesTraining_;                               // ditto (training)
     mutable bool inTrainingPhase_ = false;                // are we currently using training paths?
+    mutable std::map<Date, RandomVariable> logdqdp_;      // per sim date logdqdp if relevant
+    mutable std::map<Date, RandomVariable> logdqdpTraining_;        // per sim date logdqdp if relevant
     mutable std::vector<Size> indexPositionInProcess_;    // maps index no to position in state process
     mutable std::vector<Size> infIndexPositionInProcess_; // maps inf index no to position in state process
     mutable std::vector<Size> currencyPositionInProcess_; // maps currency no to position in state process
+    mutable Size logdqdpPositionInProcess_;               // logdqdp position in state process
     mutable std::vector<Size> irIndexPositionInCam_;      // maps ir index no to currency idx in cam
     mutable std::vector<Size> infIndexPositionInCam_;     // maps inf index no to inf idx in cam
     mutable std::vector<Size> currencyPositionInCam_;     // maps currency no to position in cam parametrizations

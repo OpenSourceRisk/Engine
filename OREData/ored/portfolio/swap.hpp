@@ -88,9 +88,9 @@ protected:
     bool isXCCY_ = false;
 
 private:
-    bool isResetting_;
-    Size notionalTakenFromLeg_;
-    
+    bool isResetting_ = false;
+    Size notionalTakenFromLeg_ = 0;
+
     // For fair rate calculation
     mutable std::vector<QuantLib::Handle<QuantLib::YieldTermStructure>> discountCurves_;
     mutable std::vector<QuantLib::Real> fxSpots_;

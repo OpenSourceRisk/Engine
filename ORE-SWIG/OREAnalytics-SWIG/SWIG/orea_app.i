@@ -511,7 +511,7 @@ class OREApp {
     OREApp(const ext::shared_ptr<ore::analytics::Parameters>& params, bool console = false);
 
     OREApp(const ext::shared_ptr<ore::analytics::InputParameters>& inputs, const std::string& logFile = "", Size logLevel = 31,
-           bool console = false, bool clearLog = true);
+           bool console = false, bool clearLog = true, bool bufferLog = false);
 
     void run();
 

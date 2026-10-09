@@ -117,4 +117,10 @@ QuantLib::HestonProcess::Discretization FxHestonModel::disc2ql(const Discretizat
 
 void FxHestonModel::generateArguments() { parametrization_->updateParametrization(); }
 
+Array FxHestonModel::initialValues() const {
+    auto res = FxModel::initialValues();
+    res[1] = parametrization_->v0();
+    return res;
+}
+
 } // namespace QuantExt

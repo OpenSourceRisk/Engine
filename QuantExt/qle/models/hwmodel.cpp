@@ -52,8 +52,8 @@ QuantLib::Real HwModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
            std::exp(-dp - 0.5 * QuantLib::DotProduct(gt, yt * gt));
 }
 
-QuantLib::Real HwModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
+QuantLib::Real HwModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                       const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "HwModel::numeraire() supports BA measure only currently.");
     return std::exp(x[parametrization_->n()]) /
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));

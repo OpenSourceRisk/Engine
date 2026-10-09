@@ -271,7 +271,7 @@ void test_lgm(bool sobol, bool antithetic, bool brownianBridge) {
             if (d == grid.dates().back()) { // in 10 years from today
                 RiskFactorKey key(RiskFactorKey::KeyType::DiscountCurve, "EUR", 8);
                 Real eur10yDiscount = scenario->get(key);
-                Real numeraire = scenario->getNumeraire();
+                Real numeraire = scenario->getNumeraireRatio();
                 eur += eur10yDiscount / numeraire;
                 eur2 += 1.0 / numeraire;
             }
@@ -386,7 +386,7 @@ void test_crossasset(bool sobol, bool antithetic, bool brownianBridge) {
 
                 Real usdeurFX = scenario->get(usdeurKey);
                 Real gbpeurFX = scenario->get(gbpeurKey);
-                Real numeraire = scenario->getNumeraire();
+                Real numeraire = scenario->getNumeraireRatio();
                 Real eur10yDiscount = scenario->get(eurKey);
                 Real gbp10yDiscount = scenario->get(gbpKey);
                 Real usd10yDiscount = scenario->get(usdKey);
@@ -550,7 +550,7 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket) {
             timer.stop();
             updateTime += timer.elapsed().wall * 1e-9;
             if (d == grid->dates().back()) {
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 Real usdeurFX = simMarket->fxRate("USDEUR")->value();
                 Real gbpeurFX = simMarket->fxRate("GBPEUR")->value();
                 Real eurDiscount = simMarket->discountCurve("EUR")->discount(1.0 * horizon);
@@ -700,7 +700,7 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
             updateTime += timer.elapsed().wall * 1e-9;
             // compare a sample of the simulated data with a parallel direct run of the model
             // sim market
-            Real numeraire = simMarket->numeraire();
+            Real numeraire = simMarket->numeraireRatio();
             Real usdeurFX = simMarket->fxRate("USDEUR")->value();
             Real gbpeurFX = simMarket->fxRate("GBPEUR")->value();
             Real eurDiscount = simMarket->discountCurve("EUR")->discount(1.0 * horizon);
@@ -717,7 +717,7 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
             idx++;
             Real t = grid->timeGrid()[idx];
             Real state_eur = path.value[0][idx];
-            Real numeraire_m = model->numeraire(0, t, state_eur);
+            Real numeraire_m = model->numeraireRatio(0, t, state_eur);
             Real usdeurFX_m = std::exp(path.value[3][idx]);
             Real gbpeurFX_m = std::exp(path.value[4][idx]);
             Real eurDiscount_m = model->discountBond(0, t, t + 1.0 * horizon, path.value[0][idx]);
@@ -868,7 +868,7 @@ BOOST_AUTO_TEST_CASE(testVanillaSwapExposure) {
             swap_usd->update();
             timer.stop();
             updateTime += timer.elapsed().wall * 1e-9;
-            Real numeraire = simMarket->numeraire();
+            Real numeraire = simMarket->numeraireRatio();
             Real usdeurFX = simMarket->fxRate("USDEUR")->value();
             // swap
             swap_eur_epe[idx] += std::max(swap_eur->NPV(), 0.0) / numeraire;
@@ -988,7 +988,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposure) {
             // take care of the instrument update ourselves
             fxfwd->update();
             fxOptionSim->update();
-            Real numeraire = simMarket->numeraire();
+            Real numeraire = simMarket->numeraireRatio();
             if (date == grid->dates().back()) {
                 fxfwd_epe += std::max(fxfwd->NPV(), 0.0) / numeraire; // NPV is in EUR already by engine construction
                 fxoption_epe += fxOptionSim->NPV() * 1.3 / numeraire;
@@ -1110,7 +1110,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposureZeroIrVol) {
             // we do not use the valuation engine, so in case updates are disabled we need to
             // take care of the instrument update ourselves
             fxfwd->update();
-            Real numeraire = simMarket->numeraire();
+            Real numeraire = simMarket->numeraireRatio();
             fxfwd_epe[idx++] += std::max(fxfwd->NPV(), 0.0) / numeraire; // NPV is in EUR already by engine construction
         }
     }
@@ -1235,7 +1235,7 @@ BOOST_AUTO_TEST_CASE(testCpiSwapExposure) {
         // we do not use the valuation engine, so in case updates are disabled we need to
         // take care of the instrument update ourselves
         cpiSwap->update();
-        Real numeraire = simMarket->numeraire();
+        Real numeraire = simMarket->numeraireRatio();
         cpiSwap_epe += std::max(cpiSwap->NPV(), 0.0) / numeraire;
     }
     BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w"));
