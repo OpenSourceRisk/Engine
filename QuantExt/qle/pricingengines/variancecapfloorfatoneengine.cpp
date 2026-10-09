@@ -247,7 +247,7 @@ void SemiAnalyticalVarianceCapFloorFatoneEngine::calculate() const {
     }
 
     const bool isCall = hasCap;
-    const Real level = isCall ? arguments_.cap : arguments_.floor;
+    const Real level = (isCall ? arguments_.cap : arguments_.floor) * arguments_.strike;
 
     const Real undiscounted =
         undiscountedOptionValue(level, isCall, accruedIntegratedVariance, tStart, tau, tTotal);
