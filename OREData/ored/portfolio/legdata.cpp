@@ -1677,12 +1677,11 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
 
         // strict notional dates, fixing or reset schedule present
 
-        QL_REQUIRE(!hasCapsFloors, "Ibor leg with strict notional or reset dates, explicit fixing or reset schedule "
-                                   "does not support cap / floors");
-
         std::vector<Date> notionalDatesAsDates;
         std::vector<Date> spreadDatesAsDates;
         std::vector<Date> gearingDatesAsDates;
+        std::vector<Date> capDatesAsDates;
+        std::vector<Date> floorDatesAsDates;
 
         for (auto const& d : data.notionalDates()) {
             if (!d.empty())
@@ -1699,12 +1698,22 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
                 gearingDatesAsDates.push_back(parseDate(d));
         }
 
-        tmpLeg = makeNonStandardIborLeg(index, schedule.dates(), paymentDates, fixingSchedule.dates(),
-                                        resetSchedule.dates(), fixingDays, data.notionals(), notionalDatesAsDates,
-                                        floatData->spreads(), spreadDatesAsDates, floatData->gearings(),
-                                        gearingDatesAsDates, data.strictNotionalDates(), dc, paymentCalendar, paymentConvention,
-                                        boost::apply_visitor(PaymentLagPeriod(), paymentLag), isInArrears);
+        for (auto const& d : floatData->capDates()) {
+            if (!d.empty())
+                capDatesAsDates.push_back(parseDate(d));
+        }
 
+        for (auto const& d : floatData->floorDates()) {
+            if (!d.empty())
+                floorDatesAsDates.push_back(parseDate(d));
+        }
+
+        tmpLeg = makeNonStandardIborLeg(
+            index, schedule.dates(), paymentDates, fixingSchedule.dates(), resetSchedule.dates(), fixingDays,
+            data.notionals(), notionalDatesAsDates, floatData->spreads(), spreadDatesAsDates, floatData->gearings(),
+            gearingDatesAsDates, floatData->caps(), capDatesAsDates, floatData->floors(), floorDatesAsDates,
+            data.strictNotionalDates(), dc, paymentCalendar, paymentConvention,
+            boost::apply_visitor(PaymentLagPeriod(), paymentLag), isInArrears);
     }
 
     if (attachPricer && (hasCapsFloors || isInArrears || !isStandard)) {
