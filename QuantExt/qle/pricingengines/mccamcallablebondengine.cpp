@@ -262,20 +262,17 @@ void McCamCallableBondBaseEngine::calculateModels(
                 QL_REQUIRE(callTimes.size() >= callTimeIdx,
                            "We processing the " << callTimeIdx << " call event, but there should be only "
                                                 << callTimes.size() << " events.");
-                auto callPriceAmount = getCallPriceAmount(callData->priceType, callData->includeAccrual,
-                                                          callData->price, notionalAccrualCalculator_->notional(*t),
-                                                          notionalAccrualCalculator_->accrual(*t));
-
-                auto callAmount = RandomVariable(calibrationSamples_, callPriceAmount) / numeraireAtSimTime;
-                auto callExerciseValue = callAmount - pathValueUndDirty;
+                auto callAmount = RandomVariable(
+                    calibrationSamples_, getCallPriceAmount(callData->priceType, callData->includeAccrual,
+                                                            callData->price, notionalAccrualCalculator_->notional(*t),
+                                                            notionalAccrualCalculator_->accrual(*t)));
+                auto callExerciseValue = callAmount - pathValueUndDirty * numeraireAtSimTime;
 
                 regModelCallExerciseValue[counter] = McRegressionModel(
                     *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                     regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
                     regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
-
-                regModelCallExerciseValue[counter].train(polynomOrder_, polynomType_,
-                                                         callExerciseValue * numeraireAtSimTime, pathValuesRef,
+                regModelCallExerciseValue[counter].train(polynomOrder_, polynomType_, callExerciseValue, pathValuesRef,
                                                          simulationTimes);
 
                 // For t0 pricing we can calculate the exact value of the exercise, in AMC we use the regression model
@@ -291,11 +288,12 @@ void McCamCallableBondBaseEngine::calculateModels(
                 auto continuationValue = regModelContinuationValueCall[counter].apply(stateProcess_->initialValues(),
                                                                                       pathValuesRef, simulationTimes);
 
-                auto exerciseFilter = exerciseValueCall < continuationValue / numeraireAtSimTime;
+                auto exerciseFilter = exerciseValueCall < continuationValue;
                 if (putTimes.empty()) {
                     exerciseFilter = exerciseFilter && exerciseValueCall < zero;
                 }
-                pathValueOption = conditionalResult(exerciseFilter, exerciseValueCall * survivalProb, pathValueOption);
+                pathValueOption = conditionalResult(
+                    exerciseFilter, exerciseValueCall * survivalProb / numeraireAtSimTime, pathValueOption);
                 callTimeIdx++;
             }
 
@@ -304,11 +302,10 @@ void McCamCallableBondBaseEngine::calculateModels(
                 QL_REQUIRE(putTimes.size() >= putTimeIdx, "We processing the "
                                                               << putTimeIdx << " put event, but there should be only "
                                                               << putTimes.size() << " events.");
-                auto putPriceAmount = getCallPriceAmount(putData->priceType, putData->includeAccrual, putData->price,
+                auto putAmount = RandomVariable(calibrationSamples_, getCallPriceAmount(putData->priceType, putData->includeAccrual, putData->price,
                                                          notionalAccrualCalculator_->notional(*t),
-                                                         notionalAccrualCalculator_->accrual(*t));
-                auto putAmount = RandomVariable(calibrationSamples_, putPriceAmount) / numeraireAtSimTime;
-                auto putExerciseValue = putAmount - pathValueUndDirty;
+                                                         notionalAccrualCalculator_->accrual(*t)));
+                auto putExerciseValue = putAmount - pathValueUndDirty * numeraireAtSimTime;
 
                 regModelPutExerciseValue[counter] = McRegressionModel(
                     *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
@@ -316,7 +313,7 @@ void McCamCallableBondBaseEngine::calculateModels(
                     regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
 
                 regModelPutExerciseValue[counter].train(
-                    polynomOrder_, polynomType_, putExerciseValue * numeraireAtSimTime, pathValuesRef, simulationTimes);
+                    polynomOrder_, polynomType_, putExerciseValue, pathValuesRef, simulationTimes);
 
                 auto exerciseValuePut = putAmount - underlyingValue;
 
@@ -334,7 +331,8 @@ void McCamCallableBondBaseEngine::calculateModels(
                 if (callTimes.empty()) {
                     exerciseFilter = exerciseFilter && exerciseValuePut > zero;
                 }
-                pathValueOption = conditionalResult(exerciseFilter, exerciseValuePut * survivalProb, pathValueOption);
+                pathValueOption = conditionalResult(
+                    exerciseFilter, exerciseValuePut * survivalProb / numeraireAtSimTime, pathValueOption);
                 putTimeIdx++;
             }
         }
