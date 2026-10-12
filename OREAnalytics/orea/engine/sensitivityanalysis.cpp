@@ -246,6 +246,9 @@ void SensitivityAnalysis::generateSensitivities() {
             simMarket_->scenarioGenerator() = scenGen;
             auto factory =
                 QuantLib::ext::make_shared<EngineFactory>(ed, simMarket_, configurations, referenceData_, iborFallbackConfig_);
+            if (sensitivityData_->thetaPeriod() != Period()) {
+                fixingManager = QuantLib::ext::make_shared<FixingManager>(asof_, FixingManager::Mode::Projected, factory);
+            }
             pf->reset();
             pf->build(factory, "sensi analysis", true, useAtParCouponsTrades_);
             ValuationEngine engine(asof_, dg, simMarket_, factory->modelBuilders(), recalibrateModels_, fixingManager);
