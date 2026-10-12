@@ -112,8 +112,8 @@ InterpolatedCPIVolatilitySurface<Interpolator2D>::InterpolatedCPIVolatilitySurfa
     const double displacement)
     : CPIVolatilitySurface(settlementDays, cal, bdc, dc, observationLag, index->frequency(),
                            quotedInstrumentsOberserveInterpolated, capFloorStartDate, volType, displacement),
-      optionTenors_(optionTenors), strikes_(strikes), quotes_(quotes), index_(index), interpolator2d_(interpolator2d),
-      extrapolateFlat_(extrapolateFlat) {
+      optionTenors_(optionTenors), strikes_(strikes), quotes_(quotes), index_(index), extrapolateFlat_(extrapolateFlat),
+      interpolator2d_(interpolator2d) {
     for (Size i = 0; i < optionTenors_.size(); ++i) {
         QL_REQUIRE(quotes_[i].size() == strikes_.size(), "quotes row " << i << " length does not match strikes size");
         for (Size j = 0; j < strikes_.size(); ++j)
