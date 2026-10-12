@@ -188,6 +188,9 @@ The engine parameters have the following meaning:
   with collinearity and also reducing the dimnensionality of the regression model.
 \item Interactive: If true an interactive session is started on script execution for debugging purposes; should be false
   except for debugging purposes
+\item Regression.MarketPriceOfRiskMode [Optional]: \verb+NumeraireChange+, \verb+WeightedRegression+,
+  \verb+Unadjusted+ If not given, it defaults to \verb+NumeraireChange+. Only relevant for MC models and if non-zero market
+  price of risk is configured (typically only in the context of amc exposure simulation).
 \item UseAD [Optional]: If true and RunType in the global pricing engine parameters is SensitivityDelta, a first order
   pnl expansion using AD sensitivities is used to compute scenario NPVs. Defaults to false.
 \item UseCG [Optional]: If true a computation graph is used to price trades instead of the runtime interpreter . If
