@@ -69,6 +69,10 @@ public:
     Exercise::Type barrierStyle() const { return barrierStyle_; }
     Real effectiveStrike() const;
     Real accrued(const Date& refDate) const;
+    //! Share of the full-period average whose observations fall after \p refDate
+    Real remainingWeight(const Date& refDate) const;
+    //! (effectiveStrike - accrued) / remainingWeight, on the underlying price scale; Null if nothing remains
+    Real seasonedStrike(const Date& refDate) const;
     //@}
 
 private:
@@ -95,6 +99,7 @@ public:
     Real strikePrice;
     Real accrued;
     Real effectiveStrike;
+    Real seasonedStrike;
     Option::Type type;
     QuantLib::ext::shared_ptr<FxIndex> fxIndex;
     Settlement::Type settlementType;
