@@ -2855,7 +2855,7 @@ void ScenarioSimMarket::createZeroInflationCapFloorVol(RiskFactorKey::KeyType rf
         bool quotedInstsInterpolated = false;
         ssmCpiVol = ext::make_shared<InterpolatedCPIVolatilitySurface<Bilinear>>(expiryTenors, strikes, quotes,
             *ziIndex, quotedInstsInterpolated, initCpiVol->settlementDays(), initCpiVol->calendar(),
-            initCpiVol->businessDayConvention(), initCpiVol->dayCounter(), obsLag, initCpiVolQle->capFloorStartDate(),
+            initCpiVol->businessDayConvention(), initCpiVol->dayCounter(), obsLag, true, initCpiVolQle->capFloorStartDate(),
             Bilinear(), initCpiVolQle->volatilityType(), initCpiVolQle->displacement());
     }
 
