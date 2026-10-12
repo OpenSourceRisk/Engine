@@ -191,12 +191,15 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Payer (Receiver) swaption if the leg is paying (receiving).
     auto side = legData.isPayer() ? Protection::Side::Buyer : Protection::Side::Seller;
-
+        
+    auto creditCurveId = this->creditCurveId();
     // Populate the constituents and determine the various notional amounts.
+    constituents_.clear();
+    auto [constituentsIt, inserted] = constituents_.try_emplace(creditCurveId, map<string, QuantLib::Real>());
     if (swap_.basket().constituents().size() > 1) {
-        fromBasket(asof, constituents_);
+        fromBasket(asof, constituentsIt->second);
     } else {
-        fromReferenceData(asof, constituents_, engineFactory->referenceData());
+        fromReferenceData(asof, constituentsIt->second, engineFactory->referenceData());
     }
 
     // Check if a default trade date might lead to an inaccurate valuation
@@ -213,10 +216,10 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Transfer to vectors for ctors below
     vector<string> constituentIds;
-    constituentIds.reserve(constituents_.size());
+    constituentIds.reserve(constituents_[creditCurveId].size());
     vector<Real> constituentNtls;
-    constituentNtls.reserve(constituents_.size());
-    for (const auto& kv : constituents_) {
+    constituentNtls.reserve(constituents_[creditCurveId].size());
+    for (const auto& kv : constituents_[creditCurveId]) {
         constituentIds.push_back(kv.first);
         constituentNtls.push_back(kv.second);
     }
@@ -298,7 +301,6 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     auto ccy = parseCurrency(npvCurrency_);
     std::string overrideCurve = iCdsOptionEngineBuilder->engineParameter("Curve", {}, false, "Underlying");
 
-    auto creditCurveId = this->creditCurveId();
     // warn if that is not possible, except for trades on custom baskets
     if (swap_.basket().constituents().empty() && splitCurveIdWithTenor(creditCurveId).second == 0 * Days) {
         StructuredTradeWarningMessage(id(), tradeType(), "Could not imply Index CDS term.",
@@ -722,7 +724,7 @@ std::string IndexCreditDefaultSwapOption::creditCurveId() const {
 
 const std::string& IndexCreditDefaultSwapOption::volCurveId() const { return volCurveId_; }
 
-const map<string, Real>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
+const map<string, map<string, Real>>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
 
 } // namespace data
 } // namespace ore

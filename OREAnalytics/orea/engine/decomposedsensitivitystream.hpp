@@ -108,8 +108,8 @@ private:
     //! The underlying sensitivity stream that has been wrapped
     QuantLib::ext::shared_ptr<SensitivityStream> ss_;
     std::string baseCurrency_;
-    //! map of trade ids to the basket consituents with their resp. weights
-    std::map<std::string, std::map<std::string, double>> defaultRiskDecompositionWeights_;
+    //! map of trade ids to the basket consituents with their resp. weights by index curve
+    std::map<std::string, std::map<std::string, std::map<std::string, double>>> defaultRiskDecompositionWeights_;
     //! list of trade id, for which a equity index decomposition should be applied
     std::set<std::string> eqComDecompositionTradeIds_;
     //! list of trade id, for which a commodity index decomposition should be applied
