@@ -124,7 +124,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
                 if (std::find(basketCreditCurves.begin(), basketCreditCurves.end(), creditCurve) ==
                     basketCreditCurves.end()) {
                     DLOG("Adding underlying " << creditCurve << " with notional " << ntl);
-                    constituents_[creditCurve] = ntl;
+                    constituents_[entity][creditCurve] = ntl;
                     basketCreditCurves.push_back(creditCurve);
                     basketNotionals.push_back(ntl);
                     totalNtl += ntl;
@@ -179,7 +179,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
 
             if (!close(0.0, weight) && weight > 0.0) {
                 DLOG("Adding underlying " << name << " with weight " << weight);
-                constituents_[name] = notional_ * weight;
+                constituents_[entity][name] = notional_ * weight;
                 basketCreditCurves.push_back(name);
                 basketNotionals.push_back(notional_ * weight);
                 totalWeight += weight;
