@@ -432,7 +432,7 @@ void McMultiLegBaseEngine::generatePathValues(const std::vector<Real>& simulatio
         }
     }
     if (process == nullptr) {
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(model_->stateProcess())) {
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(stateProcess_)) {
             tmp->resetCache(timeGrid.size() - 1);
             process = tmp;
         }

@@ -209,17 +209,19 @@ void CrossAssetStateProcess::updateSqrtCorrelation() const {
 }
 
 void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
-    if (ignoreMarketPriceOfRisk_) {
-        lambda_ = Array(model_->brownians(), 0.0);
-    } else if (model_->hasNonZeroMarketPriceOfRisk()) {
-        Matrix inv;
-        try {
-            inv = inverse(sqrtCorrelation_);
-        } catch (...) {
-            inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
+    if (model_->hasNonZeroMarketPriceOfRisk()) {
+        if (ignoreMarketPriceOfRisk_) {
+            lambda_ = Array(model_->brownians(), 0.0);
+        } else {
+            Matrix inv;
+            try {
+                inv = inverse(sqrtCorrelation_);
+            } catch (...) {
+                inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
+            }
+            /* market price of risk vector w.r.t. decorrelated brownians */
+            lambda_ = inv * model_->marketPriceOfRisk();
         }
-        /* market price of risk vector w.r.t. decorrelated brownians */
-        lambda_ = inv * model_->marketPriceOfRisk();
     }
 }
 
