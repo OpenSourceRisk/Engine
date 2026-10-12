@@ -30,7 +30,10 @@ public:
     using RegulationParameters = FrtbParameters::RegulationParameters;
 
     // Constructor accepting enum
-    explicit FrtbRiskWeights(const std::string& baseCurrency, RegulationParameters regulationParameters = RegulationParameters::BCBS);
+    //! applyMAR21_44 gates the GIRR sqrt(2) delta adjustment, applyMAR21_88 the FX one
+    explicit FrtbRiskWeights(const std::string& baseCurrency,
+                             RegulationParameters regulationParameters = RegulationParameters::BCBS,
+                             bool applyMAR21_44 = true, bool applyMAR21_88 = true);
 
     double riskWeight(FrtbParameters::CapitalRequirement capReq, FrtbParameters::RiskClass riskClass,
                       const ore::analytics::CrifRecord& record) const;
@@ -42,6 +45,8 @@ public:
 private:
     std::string baseCurrency_;
     RegulationParameters regulationParameters_;
+    bool applyMAR21_44_;
+    bool applyMAR21_88_;
     static const double fxRiskWeight_;
     std::map<FrtbParameters::RiskClass, std::map<std::string, double>> weights_;
 
