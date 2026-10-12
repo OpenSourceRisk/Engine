@@ -439,6 +439,7 @@
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
 #include <ored/utilities/calendarparser.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
