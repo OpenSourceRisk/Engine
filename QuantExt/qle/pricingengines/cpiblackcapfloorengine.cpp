@@ -101,11 +101,11 @@ void CPICapFloorEngine::calculate() const {
             index->zeroInflationTermStructure()->dayCounter(), volatilitySurface_->baseDate(), optionObservationDate);
         strikeZeroRate = pow(optionBaseFixing / surfaceBaseFixing * strike, 1.0 / ttmFromSurfaceBaseDate) - 1.0;
         vol = volatilitySurface_->volatility(optionObservationDate, strikeZeroRate, 0 * Days);
-        vol = std::max(vol, 0.0);
+        QL_REQUIRE(vol >= 0.0, "CPI cap/floor volatility must be non-negative.");
         ttm =
             inflationYearFraction(volatilitySurface_->frequency(), volatilitySurface_->indexIsInterpolated(),
                                   volatilitySurface_->dayCounter(), lastKnownFixingDate, optionObservationDate);
-        stdDev = std::sqrt(ttm * vol * vol);
+        stdDev = std::sqrt(ttm) * vol;
     }
     results_.value = optionPriceImpl(arguments_.type, strike, atmGrowth, stdDev, d);
 
