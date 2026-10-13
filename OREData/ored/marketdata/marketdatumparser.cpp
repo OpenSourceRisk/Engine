@@ -754,7 +754,7 @@ QuantLib::ext::shared_ptr<MarketDatum> parseMarketDatum(const Date& asof, const 
         if (quoteType == MarketDatum::QuoteType::PRICE) {
             return QuantLib::ext::make_shared<BondPriceQuote>(value, asof, datumName, securityID);
         } else if (quoteType == MarketDatum::QuoteType::CONVERSION_FACTOR) {
-            QL_REQUIRE(tokens.size() >= 3, "4 tokens expected in " << datumName);
+            QL_REQUIRE(tokens.size() == 4, "4 tokens expected in " << datumName);
             std::string futureContract = tokens[3];
             return QuantLib::ext::make_shared<BondFutureConversionFactor>(value, asof, datumName, securityID,
                                                                           futureContract);
