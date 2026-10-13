@@ -1333,15 +1333,15 @@ Array regressionCoefficients(
 
     Array res;
 
+    RandomVariable sqrtWeights = weights.initialised() ? sqrt(weights) : RandomVariable();
+    if (sqrtWeights.initialised()) {
+        r *= sqrtWeights;
+    }
+
     if (filter.initialised()) {
         r = applyFilter(r, filter, true);
         if (r.size() == 0)
             return Array(basisFn.size(), 0.0);
-    }
-
-    RandomVariable sqrtWeights = weights.initialised() ? sqrt(weights) : RandomVariable();
-    if (sqrtWeights.initialised()) {
-        r *= sqrtWeights;
     }
 
     Array b = static_cast<Array>(r);

@@ -29,10 +29,13 @@ McRegressionModel::McRegressionModel(const Real observationTime, const std::vect
                                      const McRegressionModel::RegressorModel regressorModel,
                                      const Real regressionVarianceCutoff, const Size regressionMaxSimTimesIr,
                                      const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
-                                     const McRegressionModel::VarGroupMode regressionVarGroupMode)
-    : observationTime_(observationTime), regressionVarianceCutoff_(regressionVarianceCutoff) {
+                                     const McRegressionModel::VarGroupMode regressionVarGroupMode,
+                                     const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode)
+    : observationTime_(observationTime), regressionVarianceCutoff_(regressionVarianceCutoff),
+      marketPriceOfRiskMode_(marketPriceOfRiskMode) {
 
-    // we always include the full model state as of the observation time
+    /* we always include the full model state as of the observation time
+       note: we do _not_ include the log(dqdp) state (if this is present) */
 
     for (Size m = 0; m < model.dimension(); ++m) {
         regressorTimesModelIndices_.insert(std::make_pair(observationTime, m));
@@ -119,18 +122,17 @@ McRegressionModel::McRegressionModel(const Real observationTime, const std::vect
         QL_FAIL("RegressionModelRegressionModel(): unknown regressionVarGroupMode");
     }
 
-    // prepare a weighted regression
-    // for this alternative, we need to comment out the numeraire adjustment under P in mcmultilegbaseengine.hpp
+    // prepare the weighted regression if applicable0
 
-    // if (model.hasNonZeroMarketPriceOfRisk()) {
-    //     weightTime_ = 0.0;
-    //     for (Size i = 0; i < cashflowInfo.size(); ++i) {
-    //         if (!cashflowRelevant(i))
-    //             continue;
-    //         weightTime_ = std::max(weightTime_, cashflowInfo[i].payTime);
-    //     }
-    //     weightProcessIndex_ = model.pIdxDqDp();
-    // }
+    if (marketPriceOfRiskMode_ == MarketPriceOfRiskMode::WeightedRegression && model.hasNonZeroMarketPriceOfRisk()) {
+        for (Size i = 0; i < cashflowInfo.size(); ++i) {
+            if (!cashflowRelevant(i))
+                continue;
+            weightTime_ = std::max(weightTime_, cashflowInfo[i].payTime);
+        }
+        if (weightTime_ > 0.0)
+            weightProcessIndex_ = model.pIdxDqDp();
+    }
 }
 
 void McRegressionModel::train(const Size polynomOrder, const LsmBasisSystem::PolynomialType polynomType,
@@ -177,19 +179,14 @@ void McRegressionModel::train(const Size polynomOrder, const LsmBasisSystem::Pol
 
         basisFns_ = multiPathBasisSystem(regressor.size(), polynomOrder, polynomType, varGroups_, Null<Size>());
 
-        // determine weights (if market price of risk is present)
+        // determine weights (if applicable)
         RandomVariable weights;
-        // if(weightProcessIndex_ != Null<Size>()) {
-        //     auto pt = pathTimes.find(weightTime_);
-        //     QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
-        //                                           << weightTime_ << " in pathTimes.");
-        //     auto pt0 = pathTimes.find(observationTime_);
-        //     QL_REQUIRE(pt0 != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
-        //                                            << observationTime_ << " in pathTimes.");
-        //     // weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_]);
-        //     weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_] -
-        //     *paths[std::distance(pathTimes.begin(), pt0)][weightProcessIndex_]);
-        // }
+        if (weightProcessIndex_ != Null<Size>()) {
+            auto pt = pathTimes.find(weightTime_);
+            QL_REQUIRE(pt != pathTimes.end(), "RegressionModel::train(): internal error, did not find weights time "
+                                                  << weightTime_ << " in pathTimes.");
+            weights = exp(*paths[std::distance(pathTimes.begin(), pt)][weightProcessIndex_]);
+        }
 
         // compute the regression coefficients
 

@@ -66,6 +66,8 @@ public:
 
     Size n() const override { return 1; }
     Size m() const override { return 1; }
+    Size n_aux() const override { return 0;}
+    Size m_aux() const override { return 0;}
 
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override { return stateProcess_; }
 

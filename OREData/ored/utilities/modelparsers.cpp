@@ -483,6 +483,20 @@ QuantExt::McRegressionModel::VarGroupMode parseVarGroupMode(const std::string& s
     }
 }
 
+QuantExt::McRegressionModel::MarketPriceOfRiskMode parseMarketPriceOfRiskMode(const std::string& s) {
+    if (s == "NumeraireChange")
+        return McRegressionModel::MarketPriceOfRiskMode::NumeraireChange;
+    else if (s == "WeightedRegression")
+        return McRegressionModel::MarketPriceOfRiskMode::WeightedRegression;
+    else if (s == "Unadjusted")
+        return McRegressionModel::MarketPriceOfRiskMode::Unadjusted;
+    else {
+        QL_FAIL("MarketPriceOfRiskMode '" << s
+                                          << "' not recognized, expected NumeraireChange, WeightedRegression, "
+                                             "Unadjusted");
+    }
+}
+
 
 SabrParametricVolatility::ModelVariant parseSabrParametricVolatilityModelVariant(const std::string& s) {
     static map<string, SabrParametricVolatility::ModelVariant> m = {
