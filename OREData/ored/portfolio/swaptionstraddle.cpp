@@ -17,6 +17,7 @@
 */
 
 #include <ored/utilities/modelparsers.hpp>
+#include <ored/portfolio/cashflowutils.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/swaptionstraddle.hpp>
 
@@ -41,7 +42,10 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
         newLeg.isPayer() = !ld.isPayer(); //Reverse each legs payer/receiver
         receiverLegData.push_back(newLeg);
     }
-    swaption2_ = QuantLib::ext::make_shared<Swaption>(envelope(), optionData_, receiverLegData);
+    // the premium applies to the whole straddle and is booked on swaption 1 only
+    OptionData optionData2 = optionData_;
+    optionData2.setPremiumData(PremiumData());
+    swaption2_ = QuantLib::ext::make_shared<Swaption>(envelope(), optionData2, receiverLegData);
     // we need to do set the id manually because it otherwise remains blank - it is essential because the engine is stored by id if the option style is Bermudan
     swaption2_->setId(id() + "_2");
     swaption2_->build(engineFactory);
@@ -51,6 +55,7 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     notionalCurrency_ = swaption1_->notionalCurrency();
     npvCurrency_ = swaption1_->notionalCurrency();
     maturityType_ = swaption1_->maturityType();
+    setSensitivityTemplate(swaption1_->sensitivityTemplate());
 
     // Combine both swaptions in a composite instrument
     instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
@@ -121,6 +126,26 @@ SwaptionStraddle::underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDat
         for (const auto& [assetClass, indices] : underlyingIndices) {
             result[assetClass].insert(indices.begin(), indices.end());
         }
+    }
+    return result;
+}
+
+std::vector<TradeCashflowReportData>
+SwaptionStraddle::cashflows(const std::string& baseCurrency, const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+                            const std::string& configuration, const bool includePastCashflows,
+                            const CashflowWindow* window, const CashflowDataMode mode) const {
+    std::vector<TradeCashflowReportData> result;
+    if (swaption1_)
+        result = swaption1_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
+    if (swaption2_) {
+        // offset leg numbers of the second swaption to avoid clashes with the first one
+        Size legNoOffset = 0;
+        for (auto const& d : result)
+            legNoOffset = std::max(legNoOffset, d.legNo + 1);
+        auto cf2 = swaption2_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
+        for (auto& d : cf2)
+            d.legNo += legNoOffset;
+        result.insert(result.end(), cf2.begin(), cf2.end());
     }
     return result;
 }
