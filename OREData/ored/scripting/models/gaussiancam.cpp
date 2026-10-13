@@ -271,7 +271,10 @@ void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::ve
                                      const std::vector<Real>& times, const bool isTraining) const {
     // get state process
 
-    auto process = cam_->stateProcess();
+    auto process = params_.marketPriceOfRiskMode == McRegressionModel::MarketPriceOfRiskMode::Unadjusted &&
+                           cam_->hasNonZeroMarketPriceOfRisk()
+                       ? ext::make_shared<CrossAssetStateProcess>(cam_.currentLink(), cam_->dayCounter(), true)
+                       : cam_->stateProcess();
 
     // set reference date values, if there are no future simulation dates, we are done
 
@@ -632,7 +635,8 @@ RandomVariable GaussianCam::getDiscount(const Size idx, const Date& s, const Dat
 RandomVariable GaussianCam::getNumeraire(const Date& s) const {
     LgmVectorised lgmv(cam_->lgm(currencyPositionInCam_[0])->parametrization());
     auto tmp = lgmv.numeraireRatio(timeFromReference(s), irStates_.at(s)[0], {}, curves_.front());
-    if(cam_->hasNonZeroMarketPriceOfRisk()) {
+    if (cam_->hasNonZeroMarketPriceOfRisk() &&
+        params_.marketPriceOfRiskMode == McRegressionModel::MarketPriceOfRiskMode::NumeraireChange) {
         tmp *= exp(-logdqdp_.at(s));
     }
     return tmp;
@@ -731,13 +735,20 @@ RandomVariable GaussianCam::npv(const RandomVariable& amount, const Date& obsdat
             state = vec2vecptr(transformedState);
         }
 
-        /* train coefficients, note that we compound amount back to obsDate before training, because then
-           under the bank account measure (not supported yet, but for later) we do not need to include an
-           additional state representing the integrated state path from t=0 to obsDate */
+        // weights (if applicable)
+        RandomVariable weights(size(), 1.0);
+        if (params_.marketPriceOfRiskMode == McRegressionModel::MarketPriceOfRiskMode::WeightedRegression) {
+            // instead of using the last simulation date, we could use the last date relevant
+            // for cashflow estimation (especially when doing amc exposure simulation)
+            weights = exp(logdqdp_.at(*effectiveSimulationDates_.rbegin()));
+        }
+
+        /* train coefficients, note that we compound amount back to obsDate before training, in line
+           with the general conventions in (classic) AMC */
         coeff = regressionCoefficients(
             amount * getNumeraire(obsdate), state,
-            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter, {},
-            RandomVariableRegressionMethod::QR);
+            multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
+            weights, RandomVariableRegressionMethod::QR);
         DLOG("GaussianCam::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                  << " (got model state size " << nModelStates << " and " << nAddReg
                                  << " additional regressors, coordinate transform " << coordinateTransform.columns()

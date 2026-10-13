@@ -48,7 +48,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global);
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange);
 
     void calculate() const override;
     const Handle<CrossAssetModel>& model() const { return model_; }

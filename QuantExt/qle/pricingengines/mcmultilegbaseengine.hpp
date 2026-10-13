@@ -49,7 +49,6 @@ namespace QuantExt {
 
 class McMultiLegBaseEngine {
 public:
-    // protected:
     /*! The npv is computed in the model's base currency, discounting curves are taken from the model. simulationDates
         are additional simulation dates. The cross asset model here must be consistent with the multi path that is the
         input to AmcCalculator::simulatePath().
@@ -74,6 +73,8 @@ public:
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
         const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange,
         const bool generateAdditionalResults = false);
 
     //! Destructor
@@ -108,6 +109,7 @@ public:
 
     // data members
     Handle<CrossAssetModel> model_;
+    mutable ext::shared_ptr<StochasticProcess> stateProcess_;
     SequenceType calibrationPathGenerator_, pricingPathGenerator_;
     Size calibrationSamples_, pricingSamples_, calibrationSeed_, pricingSeed_;
     Size polynomOrder_;
@@ -129,6 +131,7 @@ public:
     Size regressionMaxSimTimesFx_;
     Size regressionMaxSimTimesEq_;
     McRegressionModel::VarGroupMode regressionVarGroupMode_;
+    McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode_;
     bool generateAdditionalResults_;
 
     // set from global settings
