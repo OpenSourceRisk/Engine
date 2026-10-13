@@ -22,6 +22,10 @@
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/configuration/conventions.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/xmlutils.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <ql/currencies/all.hpp>
 #include <ql/indexes/iborindex.hpp>
 #include <ql/time/calendars/all.hpp>
@@ -388,6 +392,78 @@ BOOST_AUTO_TEST_CASE(testIborConventionConstructionWithoutTenor) {
 BOOST_AUTO_TEST_CASE(testIborConventionConstruction7D) {
     BOOST_TEST_MESSAGE("Testing Ibor Index convention construction with Tenor");
     testIborIndexConvention("CNY-REPO-7D", "CNY", "A365F", 2, "MF", true, "CNY-REPO-1W");
+}
+
+BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegDefaults) {
+    BOOST_TEST_MESSAGE("Testing BMABasisSwap convention BMA leg defaults");
+    BMABasisSwapConvention noLeg;
+    string xml = "<BMABasisSwap><Id>C</Id><Index>USD-LIBOR-3M</Index><BMAIndex>USD-SIFMA</BMAIndex></BMABasisSwap>";
+    XMLDocument doc;
+    doc.fromXMLString(xml);
+    noLeg.fromXML(doc.getFirstNode("BMABasisSwap"));
+    BOOST_CHECK_EQUAL(noLeg.bmaLegCalendar(), UnitedStates(UnitedStates::GovernmentBond));
+    BOOST_CHECK_EQUAL(noLeg.bmaSettlementDays(), 1);
+    BOOST_CHECK_EQUAL(noLeg.bmaLegDayCounter(), ActualActual(ActualActual::ISDA));
+    BOOST_CHECK_EQUAL(noLeg.bmaPaymentCalendar(), noLeg.bmaLegCalendar());
+    BOOST_CHECK_EQUAL(noLeg.bmaIndex()->fixingCalendar(), UnitedStates(UnitedStates::GovernmentBond));
+
+    XMLDocument out;
+    XMLNode* n = noLeg.toXML(out);
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMALegCalendar"));
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMASettlementDays"));
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMALegDayCounter"));
+}
+
+BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegFields) {
+    BOOST_TEST_MESSAGE("Testing BMABasisSwap convention BMA leg fields, round trip and errors");
+    auto make = [](const string& extra) {
+        string xml = "<BMABasisSwap><Id>C</Id><Index>USD-LIBOR-3M</Index><BMAIndex>USD-SIFMA</BMAIndex>" + extra +
+                     "</BMABasisSwap>";
+        XMLDocument doc;
+        doc.fromXMLString(xml);
+        BMABasisSwapConvention c;
+        c.fromXML(doc.getFirstNode("BMABasisSwap"));
+        return c;
+    };
+    string legs = "<BMALegCalendar>NYB</BMALegCalendar><BMASettlementDays>2</BMASettlementDays>"
+                  "<BMALegDayCounter>Actual/Actual (AFB)</BMALegDayCounter>";
+    auto c = make(legs);
+    BOOST_CHECK_EQUAL(c.bmaLegCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaSettlementDays(), 2);
+    BOOST_CHECK_EQUAL(c.bmaLegDayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(c.bmaPaymentCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->dayCounter(), ActualActual(ActualActual::AFB));
+    auto cloned = c.bmaIndex()->clone(Handle<YieldTermStructure>());
+    BOOST_CHECK_EQUAL(cloned->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(cloned->dayCounter(), ActualActual(ActualActual::AFB));
+    auto w = QuantLib::ext::dynamic_pointer_cast<BMAIndexWrapper>(cloned);
+    BOOST_REQUIRE(w);
+    BOOST_CHECK_EQUAL(w->bma()->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(w->bma()->dayCounter(), ActualActual(ActualActual::AFB));
+
+    auto z = make("<BMASettlementDays>0</BMASettlementDays>");
+    BOOST_CHECK_EQUAL(z.bmaSettlementDays(), 0);
+
+    // explicit payment calendar wins
+    auto p = make(legs + "<BMAPaymentCalendar>TARGET</BMAPaymentCalendar>");
+    BOOST_CHECK_EQUAL(p.bmaPaymentCalendar(), parseCalendar("TARGET"));
+    BOOST_CHECK_EQUAL(p.bmaLegCalendar(), parseCalendar("NYB"));
+
+    // round trip
+    XMLDocument out;
+    XMLNode* n = c.toXML(out);
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMALegCalendar", true), "NYB");
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMASettlementDays", true), "2");
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMALegDayCounter", true), "Actual/Actual (AFB)");
+    BMABasisSwapConvention c2;
+    c2.fromXML(n);
+    BOOST_CHECK_EQUAL(c2.bmaSettlementDays(), 2);
+
+    BOOST_CHECK_THROW(make("<BMALegCalendar>NOTACAL</BMALegCalendar>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMALegDayCounter>NOTADC</BMALegDayCounter>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMASettlementDays>abc</BMASettlementDays>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMASettlementDays>-1</BMASettlementDays>"), std::exception);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -596,6 +596,9 @@ node is shown in Listing \ref{lst:ois_conventions}.
   <Id> </Id>
   <Index> </Index>
   <BMAIndex> </BMAIndex>
+  <BMALegCalendar> </BMALegCalendar>
+  <BMASettlementDays> </BMASettlementDays>
+  <BMALegDayCounter> </BMALegDayCounter>
   <BMAPaymentCalendar> </BMAPaymentCalendar>
   <BMAPaymentConvention> </BMAPaymentConvention>
   <BMAPaymentLag> </BMAPaymentLag>
@@ -616,7 +619,14 @@ The meanings of the various elements in this node are as follows:
 \begin{itemize}
 \item Index: The name of an ibor, term rate or overnight index, e.g. USD-LIBOR-3M, USD-SOFR-3M, USD-SOFR
 \item BMAIndex: The name of a BMA / SIFMA index, e.g. USD-SIFMA
-\item BmaPaymentCalendar [Optional]: The payment calendar of the BMA / SIFMA leg. If not specified, defaults to BMA index fixing calendar.
+\item BMALegCalendar [Optional]: The calendar used to generate the accrual schedule of the BMA / SIFMA leg. If not
+  specified, defaults to the BMA index fixing calendar (US government bond). ORE has no literal NYC calendar; choose the
+  closest supported calendar, e.g. \emph{NYB}; \emph{US-NYSE} is also available but is exchange specific.
+\item BMASettlementDays [Optional]: The number of business days from the as-of date to the swap start. Must be a
+  non-negative integer, $0$ is allowed. If not specified, defaults to the BMA index fixing days.
+\item BMALegDayCounter [Optional]: The accrual day counter of the BMA / SIFMA leg. If not specified, defaults to the BMA
+  index day counter (Actual/Actual (ISDA)).
+\item BmaPaymentCalendar [Optional]: The payment calendar of the BMA / SIFMA leg. If not specified, defaults to the BMA leg calendar.
 \item BmaPaymentConvention [Optional]: The payment convention of the BMA / SIFMA leg. If not specified, defaults to Following.
 \item BmaPaymentLag [Optional]: The payment lag of the BMA / SIFMA leg. If not specified, defaults to $0$.
 \item IndexPaymentCalendar [Optional]: The payment calendar of the reference leg. If not specified, defaults to index fixing calendar.
