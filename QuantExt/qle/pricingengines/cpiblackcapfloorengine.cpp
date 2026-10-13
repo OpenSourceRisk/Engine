@@ -87,6 +87,8 @@ void CPICapFloorEngine::calculate() const {
     Real strikeZeroRate = 0.0;
     Real ttmFromSurfaceBaseDate = 0.0;
     Real surfaceBaseFixing = 0.0;
+    Real ttm = 0.0;
+
     if (requiredFixing > lastKnownFixingDate) {
         // For reading volatility in the current market volatiltiy structure
         // baseFixingSwap(T0) * pow(1 + strikeRate(T0), T-T0) = StrikeIndex = baseFixing(t) * pow(1 + strikeRate(t), T-t),
@@ -99,7 +101,8 @@ void CPICapFloorEngine::calculate() const {
             index->zeroInflationTermStructure()->dayCounter(), volatilitySurface_->baseDate(), optionObservationDate);
         strikeZeroRate = pow(optionBaseFixing / surfaceBaseFixing * strike, 1.0 / ttmFromSurfaceBaseDate) - 1.0;
         vol = volatilitySurface_->volatility(optionObservationDate, strikeZeroRate, 0 * Days);
-        auto ttm =
+        vol = std::max(vol, 0.0);
+        ttm =
             inflationYearFraction(volatilitySurface_->frequency(), volatilitySurface_->indexIsInterpolated(),
                                   volatilitySurface_->dayCounter(), lastKnownFixingDate, optionObservationDate);
         stdDev = std::sqrt(ttm * vol * vol);
