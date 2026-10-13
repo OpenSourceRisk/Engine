@@ -49,6 +49,7 @@ public:
                                      const bool quotedInstrumentsAreInterpolated,
                                      const Natural settlementDays, const Calendar& cal, BusinessDayConvention bdc,
                                      const DayCounter& dc, const Period& observationLag,
+                                     const bool extrapolateFlat = true,
                                      const Date& capFloorStartDate = Date(),
                                      const Interpolator2D& interpolator2d = Interpolator2D(),
                                      const QuantLib::VolatilityType volType = QuantLib::ShiftedLognormal,
@@ -93,6 +94,7 @@ private:
     mutable std::vector<QuantLib::Rate> strikes_;
     mutable std::vector<std::vector<Handle<Quote> > > quotes_;
     QuantLib::ext::shared_ptr<QuantLib::ZeroInflationIndex> index_;
+    bool extrapolateFlat_ = true;
     mutable Matrix volData_;
     mutable QuantLib::Interpolation2D vols_;
     Interpolator2D interpolator2d_;
@@ -102,20 +104,22 @@ private:
 template <class Interpolator2D>
 InterpolatedCPIVolatilitySurface<Interpolator2D>::InterpolatedCPIVolatilitySurface(
     const std::vector<Period>& optionTenors, const std::vector<Real>& strikes,
-    const std::vector<std::vector<Handle<Quote>>> quotes, const QuantLib::ext::shared_ptr<QuantLib::ZeroInflationIndex>& index,
-    const bool quotedInstrumentsOberserveInterpolated, const Natural settlementDays, const Calendar& cal, BusinessDayConvention bdc, const DayCounter& dc,
-    const Period& observationLag, const Date& capFloorStartDate, const Interpolator2D& interpolator2d,
-    const QuantLib::VolatilityType volType, const double displacement)
+    const std::vector<std::vector<Handle<Quote>>> quotes,
+    const QuantLib::ext::shared_ptr<QuantLib::ZeroInflationIndex>& index,
+    const bool quotedInstrumentsOberserveInterpolated, const Natural settlementDays, const Calendar& cal,
+    BusinessDayConvention bdc, const DayCounter& dc, const Period& observationLag, const bool extrapolateFlat,
+    const Date& capFloorStartDate, const Interpolator2D& interpolator2d, const QuantLib::VolatilityType volType,
+    const double displacement)
     : CPIVolatilitySurface(settlementDays, cal, bdc, dc, observationLag, index->frequency(),
-                           quotedInstrumentsOberserveInterpolated,
-                           capFloorStartDate, volType, displacement),
-      optionTenors_(optionTenors), strikes_(strikes), quotes_(quotes), index_(index), interpolator2d_(interpolator2d) {
+                           quotedInstrumentsOberserveInterpolated, capFloorStartDate, volType, displacement),
+      optionTenors_(optionTenors), strikes_(strikes), quotes_(quotes), index_(index), extrapolateFlat_(extrapolateFlat),
+      interpolator2d_(interpolator2d) {
     for (Size i = 0; i < optionTenors_.size(); ++i) {
         QL_REQUIRE(quotes_[i].size() == strikes_.size(), "quotes row " << i << " length does not match strikes size");
         for (Size j = 0; j < strikes_.size(); ++j)
             registerWith(quotes_[i][j]);
     }
-} 
+}
 
 template <class Interpolator2D> void InterpolatedCPIVolatilitySurface<Interpolator2D>::performCalculations() const {
     volData_ = QuantLib::Matrix(strikes_.size(), optionTenors_.size(), QuantLib::Null<QuantLib::Real>());
@@ -153,6 +157,10 @@ template <class Interpolator2D>
 QuantLib::Volatility InterpolatedCPIVolatilitySurface<Interpolator2D>::volatilityImpl(QuantLib::Time length,
                                                                                       QuantLib::Rate strike) const {
     calculate();
+    if (extrapolateFlat_) {
+        length = std::max(optionTimes_.front(), std::min(length, optionTimes_.back()));
+        strike = std::max(strikes_.front(), std::min(strike, strikes_.back()));
+    }
     return vols_(length, strike);
 }
 

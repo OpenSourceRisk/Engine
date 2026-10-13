@@ -60,7 +60,7 @@ public:
         const DayCounter& dayCounter, Natural settleDays, const Calendar& calendar,
         const BusinessDayConvention& businessDayConvention, const string& index, const string& indexCurve,
         const string& yieldTermStructure, const Period& observationLag, const std::string& quoteIndex = "",
-        const std::string& conventions = "");
+        const std::string& conventions = "", const bool extrapolateFlat = true);
 
     //! \name XMLSerializable interface
     //@{
@@ -89,6 +89,7 @@ public:
     const Period& observationLag() const { return observationLag_; }
     const std::string& quoteIndex() const { return quoteIndex_; }
     const std::string& conventions() const { return conventions_; }
+    const bool& extrapolateFlat() const { return extrapolateFlat_; }
     const ReportConfig& reportConfig() const { return reportConfig_; }
     const BootstrapConfig& bootstrapConfig() const { return bootstrapConfig_; }
     //@}
@@ -112,6 +113,7 @@ public:
     Period& observationLag() { return observationLag_; }
     std::string& quoteIndex() { return quoteIndex_; }
     std::string& conventions() { return conventions_; }
+    bool& extrapolateFlat() { return extrapolateFlat_; }
     //@}
 
 private:
@@ -136,6 +138,7 @@ private:
     // Can be different from the index_ string to allow the surface to be configured against another index's quotes.
     std::string quoteIndex_;
     std::string conventions_;
+    bool extrapolateFlat_ = true;
     ReportConfig reportConfig_;
     BootstrapConfig bootstrapConfig_;
 };
