@@ -43,6 +43,7 @@ QuantExt::CrossAssetModel::AssetType parseCamAssetType(const std::string& s);
 std::pair<string, string> parseBoostAny(const QuantLib::ext::any& anyType, QuantLib::Size precision = 8);
 QuantExt::McRegressionModel::RegressorModel parseRegressorModel(const std::string& s);
 QuantExt::McRegressionModel::VarGroupMode parseVarGroupMode(const std::string& s);
+QuantExt::McRegressionModel::MarketPriceOfRiskMode parseMarketPriceOfRiskMode(const std::string& s);
 QuantExt::SabrParametricVolatility::ModelVariant parseSabrParametricVolatilityModelVariant(const std::string& s);
 std::ostream& operator<<(std::ostream& out, QuantExt::SabrParametricVolatility::ModelVariant m);
 QuantExt::SviParametricVolatility::ModelVariant parseSviParametricVolatilityModelVariant(const std::string& s);

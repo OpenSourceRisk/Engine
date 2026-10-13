@@ -6,14 +6,15 @@
     -->
   <Parameters>
     <Discretization>Euler</Discretization>
-    <Grid>243,1M</Grid>
+    <Grid>83,3M</Grid>
     <Calendar>EUR,USD,GBP,CHF</Calendar>
     <Sequence>SobolBrownianBridge</Sequence>
     <Scenario>Simple</Scenario>
     <Seed>42</Seed>
-    <Samples>10000</Samples>
-    <CloseOutLag>2W</CloseOutLag>
-    <MporMode>StickyDate</MporMode>
+    <!-- we need 100k samples here and 500k training samples in the pricing engine config
+         to get convergent results. -->
+    <Samples>100000</Samples>
+    <TimeStepsPerYear>24</TimeStepsPerYear>
     <DayCounter>A365F</DayCounter>
   </Parameters>
   <!--
@@ -60,7 +61,7 @@
           <Strikes/>
         </CalibrationSwaptions>
         <ParameterTransformation>
-          <ShiftHorizon>20.0</ShiftHorizon>
+          <ShiftHorizon>0.0</ShiftHorizon>
           <Scaling>1.0</Scaling>
         </ParameterTransformation>
       </LGM>
@@ -86,7 +87,7 @@
           <Strikes/>
         </CalibrationSwaptions>
         <ParameterTransformation>
-          <ShiftHorizon>20.0</ShiftHorizon>
+          <ShiftHorizon>0.0</ShiftHorizon>
           <Scaling>1.0</Scaling>
         </ParameterTransformation>
       </LGM>
@@ -112,7 +113,7 @@
           <Strikes/>
         </CalibrationSwaptions>
         <ParameterTransformation>
-          <ShiftHorizon>20.0</ShiftHorizon>
+          <ShiftHorizon>0.0</ShiftHorizon>
           <Scaling>1.0</Scaling>
         </ParameterTransformation>
       </LGM>
@@ -164,16 +165,11 @@
       </CrossCcyLGM>
     </ForeignExchangeModels>
     <InstantaneousCorrelations>
-      <Correlation factor1="IR:EUR" factor2="IR:USD">0</Correlation>
-      <Correlation factor1="IR:EUR" factor2="IR:GBP">0</Correlation>
-      <Correlation factor1="IR:USD" factor2="IR:GBP">0</Correlation>
-      <Correlation factor1="IR:EUR" factor2="FX:USDEUR">0</Correlation>
-      <Correlation factor1="IR:EUR" factor2="FX:GBPEUR">0</Correlation>
-      <Correlation factor1="IR:GBP" factor2="FX:USDEUR">0</Correlation>
-      <Correlation factor1="IR:GBP" factor2="FX:GBPEUR">0</Correlation>
-      <Correlation factor1="IR:USD" factor2="FX:USDEUR">0</Correlation>
-      <Correlation factor1="IR:USD" factor2="FX:GBPEUR">0</Correlation>
-      <Correlation factor1="FX:USDEUR" factor2="FX:GBPEUR">0</Correlation>
+      <Correlation factor1="IR:EUR" factor2="IR:USD">0.3</Correlation>
+      <Correlation factor1="IR:EUR" factor2="IR:GBP">0.3</Correlation>
+      <Correlation factor1="IR:USD" factor2="IR:GBP">0.3</Correlation>
+      <Correlation factor1="IR:EUR" factor2="CR:CPTY_A">0.0</Correlation>
+      <Correlation factor1="CR:CPTY_A" factor2="CR:CPTY_B">0.8</Correlation>
       <!-- ... -->
     </InstantaneousCorrelations>
     <MarketPriceOfRisk>

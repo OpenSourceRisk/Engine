@@ -32,14 +32,15 @@ McMultiLegOptionEngine::McMultiLegOptionEngine(
     const bool recalibrateOnStickyCloseOutDates, const bool reevaluateExerciseInStickyRun,
     const Size cfOnCpnMaxSimTimes, const Period& cfOnCpnAddSimTimesCutoff, const Size regressionMaxSimTimesIr,
     const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
-    const McRegressionModel::VarGroupMode regressionVarGroupMode, const bool generateAdditionalResults)
+    const McRegressionModel::VarGroupMode regressionVarGroupMode,
+    const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode, const bool generateAdditionalResults)
     : McMultiLegBaseEngine(model, calibrationPathGenerator, pricingPathGenerator, calibrationSamples, pricingSamples,
                            calibrationSeed, pricingSeed, polynomOrder, polynomType, ordering, directionIntegers,
                            discountCurves, simulationDates, stickyCloseOutDates, externalModelIndices, minObsDate,
                            regressorModel, regressionVarianceCutoff, recalibrateOnStickyCloseOutDates,
                            reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff,
                            regressionMaxSimTimesIr, regressionMaxSimTimesFx, regressionMaxSimTimesEq,
-                           regressionVarGroupMode, generateAdditionalResults) {
+                           regressionVarGroupMode, marketPriceOfRiskMode, generateAdditionalResults) {
     registerWith(model_);
     for (auto& h : discountCurves_) {
         registerWith(h);
@@ -58,7 +59,8 @@ McMultiLegOptionEngine::McMultiLegOptionEngine(
     const bool recalibrateOnStickyCloseOutDates, const bool reevaluateExerciseInStickyRun,
     const Size cfOnCpnMaxSimTimes, const Period& cfOnCpnAddSimTimesCutoff, const Size regressionMaxSimTimesIr,
     const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
-    const McRegressionModel::VarGroupMode regressionVarGroupMode, const bool generateAdditionalResults)
+    const McRegressionModel::VarGroupMode regressionVarGroupMode,
+    const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode, const bool generateAdditionalResults)
     : McMultiLegOptionEngine(Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
                                  std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, *model),
                                  std::vector<QuantLib::ext::shared_ptr<FxBsParametrization>>())),
@@ -68,7 +70,7 @@ McMultiLegOptionEngine::McMultiLegOptionEngine(
                              minimalObsDate, regressorModel, regressionVarianceCutoff, recalibrateOnStickyCloseOutDates,
                              reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff,
                              regressionMaxSimTimesIr, regressionMaxSimTimesFx, regressionMaxSimTimesEq,
-                             regressionVarGroupMode, generateAdditionalResults) {}
+                             regressionVarGroupMode, marketPriceOfRiskMode, generateAdditionalResults) {}
 
 void McMultiLegOptionEngine::calculate() const {
 
