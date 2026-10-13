@@ -231,6 +231,35 @@ interpolated values are updated if not admissiable for the SABR model, i.e.
 SABR parameters for option expiry times / underlying swap lengths that do not lie on the market quotation grid will be
 interpolated linearly (1D case for Cap/Floors) or bilinearly (2D case for swaptions) with flat extrapolation.
 
+\subsection{Sensitivities}
+
+When a (IR swaption, IR cap) volatility surface is given as a SABR surface, the delta and vega sensitivities of trades
+referencing this surface can be computed either a) ignoring the SABR structure and proceeding with the sensitivity
+calculation as it is done for any other parametrization of a volatility surface or b) accounting for the additional
+structure that the SABR model has.
+
+Alternative a) is selected in ORE via the ususal smile dynamic setting ``StickyStrike'', ``StickyMoneyness'' in the
+scenario sim market configuration.
+
+Alternative b) is selected via the smile dynamic setting ``StickySABR''. There is another setting
+``ForwardSmileInteraction'' that is relevant in this case and can be set to ``SABR\_Standard'' or
+``SABR\_PreseveAtmVolatility''.
+
+In case of b) the sensitivity calculation is done under the following assumptions:
+
+\underline{Vega:} To calculate a StickySABR vega we bump an input ATM volatility and recalibrate the SABR parameter
+$\alpha$ to the new value. We leave all other SABR parameters as they are. This updated SABR model is used to return
+volatilities to use under the volatility bump scenario.
+
+\underline{Delta:} To calculate a StickySABR delta we bump input rate curves yielding bumped forward rates entering the
+SABR volatility calculation. If ForwardSmileInteraction is set to SABR\_Standard, the SABR parameters $\alpha$, $\beta$,
+$\nu$ and $\rho$ are left as they are and the bumped forward is used for the volatility calculation under the rate bump
+scenario. This approach corresponds to what is described in \cite{Hagan_2002}. If ForwardSmileInteraction is set to
+SABR\_PreserveAtmVolatility on the other hand, the SABR parameter $\alpha$ is recalibrated to match the (unchanged)
+input ATM volatility to which the SABR model was originally calibrated and then this new $\alpha$ is used with the
+unchanged $\beta$, $\nu$, $\rho$ parameters and the bumped forward to calculate volatilities under the rate bump
+scenario.
+
 \section{Parametrization in ORE}
 
 For details on the parametrization see also the ORE User Guide. This documentation focusses on the link between the
