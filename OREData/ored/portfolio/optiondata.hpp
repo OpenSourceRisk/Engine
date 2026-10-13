@@ -121,6 +121,7 @@ public:
     void setExerciseFeeCurrencies(const vector<string>& exerciseFeeCurrencies) { exerciseFeeCurrencies_ = exerciseFeeCurrencies; }
     void setAutomaticExercise(bool automaticExercise) { automaticExercise_ = automaticExercise; }
     void setPaymentData(const OptionPaymentData& paymentData) { paymentData_ = paymentData; }
+    void setPremiumData(const PremiumData& premiumData) { premiumData_ = premiumData; }
     void setCallPut(const string& callPut) { callPut_ = callPut; }
     void setLongShort(const std::string& longShort) { longShort_ = longShort; }
     void setStyle(const std::string& style) { style_ = style; }
