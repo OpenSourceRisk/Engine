@@ -224,7 +224,6 @@ void McCamCallableBondBaseEngine::calculateModels(
             marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::NumeraireChange) {
             // adjustment for numeraire under P-measure
             numeraireAtSimTime /= exp(pathValues[simTimeIndex][model_->pIdxDqDp()]);
-            std::cout << "mpor training: " << model_->marketPriceOfRisk() << std::endl;
         }
 
         for (Size i = 0; i < cashflowInfo.size(); ++i) {
@@ -327,7 +326,7 @@ void McCamCallableBondBaseEngine::calculateModels(
                 auto continuationValue = regModelContinuationValuePut[counter].apply(stateProcess_->initialValues(),
                                                                                      pathValuesRef, simulationTimes);
 
-                auto exerciseFilter = exerciseValuePut > continuationValue / numeraireAtSimTime;
+                auto exerciseFilter = exerciseValuePut > continuationValue;
                 if (callTimes.empty()) {
                     exerciseFilter = exerciseFilter && exerciseValuePut > zero;
                 }
