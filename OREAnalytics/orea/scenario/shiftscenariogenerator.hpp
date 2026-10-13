@@ -219,6 +219,9 @@ protected:
     std::map<std::string, RiskFactorKey> factorToKey_;
 
     QuantLib::Real applyShift(QuantLib::Real baseValue, bool up, ShiftType shiftType, QuantLib::Real shiftValue) const;
+
+    // Get day counter from simulation market for the given risk factor key and name.
+    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const;
 };
 
 // A simple scenario generator that returns scenarios from a scenario loader

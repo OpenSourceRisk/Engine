@@ -67,6 +67,11 @@ void FrtbVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<ore::analy
         inputs->setFrtbApplyMAR21_44(parseBool(tmp));
 
     tmp = {};
+    inputs->loadParameter<std::string>(tmp, "frtb", "applyMAR21_88");
+    if (!tmp.empty())
+        inputs->setFrtbApplyMAR21_88(parseBool(tmp));
+
+    tmp = {};
     inputs->loadParameter<std::string>(tmp, "frtb", "drcNsVariant");
     if (!tmp.empty())
         inputs->setFrtbDrcNsVariant(static_cast<QuantLib::Size>(parseInteger(tmp)));
@@ -133,7 +138,8 @@ void FrtbAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::In
     }
 
     // Pass the enum to BOTH objects
-    auto riskWeights = QuantLib::ext::make_shared<FrtbRiskWeights>(inputs_->baseCurrency(), regParam);
+    auto riskWeights = QuantLib::ext::make_shared<FrtbRiskWeights>(inputs_->baseCurrency(), regParam, inputs_->frtbApplyMAR21_44(),
+                                                                    inputs_->frtbApplyMAR21_88());
     auto correlationParameter = QuantLib::ext::make_shared<FrtbCorrelationParameters>(regParam);
  
     // Convert SIMM Crif to FRTB CRIF format

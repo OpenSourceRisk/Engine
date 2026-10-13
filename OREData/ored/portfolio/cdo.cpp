@@ -144,6 +144,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Get the original total notional using the contractual attachment point and detachment point and the contractual
     // tranche notional. We will calculate the corresponding current amounts below from the basket or reference data.
     QL_REQUIRE(attachmentPoint_ < detachmentPoint_, "Detachment point should be greater than attachment point.");
+    QL_REQUIRE(legData_.notionals().size() > 0,"Missing Notional(s).");
     Real origTrancheNtl = legData_.notionals().front();
     Real origTotalNtl = origTrancheNtl / (detachmentPoint_ - attachmentPoint_);
     Real origEquityNtl = origTotalNtl * attachmentPoint_;
@@ -471,8 +472,10 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         }
     }
 
+    string indexCurveId = creditCurveIdWithTerm();
     if (cdoEngineBuilder->optimizedSensitivityCalculation()) {
         dpts = buildPerformanceOptimizedDefaultCurves(dpts);
+        indexCurveId = creditCurves[0];
     }
 
     // Create the instruments.
@@ -500,33 +503,32 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // If we use the simplification, we need a list of all credit curves and their weight to the basket
-
+    basketConstituents_.clear();
+    auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
+    auto* indexWeights = &indexWeightsIt->second;
     if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::LossWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
             Real weight = expLoss[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
+            if (indexWeights->count(creditCurve) == 0) {
+                indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = std::accumulate(basketNotionals.begin(), basketNotionals.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
             Real weight = basketNotionals[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
+            if (indexWeights->count(creditCurve) == 0) {
+                indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = 0;
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
@@ -535,12 +537,12 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             Real constituentSurvivalProb = defaultCurve->survivalProbability(maturity_);
             Time t = defaultCurve->timeFromReference(maturity_);
             Real CR01 = t * constituentSurvivalProb * notional;
-            if (basketConstituents_.find(creditCurve) == basketConstituents_.end())
-                basketConstituents_.emplace(creditCurve, CR01);
+            if (indexWeights->find(creditCurve) == indexWeights->end())
+                indexWeights->emplace(creditCurve, CR01);
             totalWeight += CR01;
         }
         // Normalize
-        for (auto& decompWeight : basketConstituents_) {
+        for (auto& decompWeight : *indexWeights) {
             decompWeight.second /= totalWeight;
         }
     }

@@ -65,6 +65,7 @@ namespace ore {
 namespace analytics {
 
 class SensitivityScenarioData;
+class StressTestScenarioData;
 
 class ParMarket {
 public:
@@ -107,6 +108,11 @@ public:
     ParMarket(QuantLib::ext::shared_ptr<ore::data::TodaysMarket> baseMarket,
         QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> curveConfigs,
         const SensitivityScenarioData& sensiConfig);
+
+    //! Constructor taking a stress test configuration.
+    ParMarket(QuantLib::ext::shared_ptr<ore::data::TodaysMarket> baseMarket,
+        QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> curveConfigs,
+        const StressTestScenarioData& stressConfig);
 
     //! Structure containing information on a yield curve node or pillar.
     struct YieldCurveNodeInfo {

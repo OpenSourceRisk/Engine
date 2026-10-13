@@ -198,8 +198,8 @@ void SensitivityAnalysis::generateSensitivities() {
             if (todaysMarket) {
                 parMarket = ext::make_shared<ParMarket>(todaysMarket, parCurveConfigs_, *sensitivityData_);
             } else {
-                WLOG("SensitivitiyAnalysis: the sensitivity configuration data has direct par data but it cannot be used "
-                    "because the base market is not of type TodaysMarket.");
+                WLOG("SensitivitiyAnalysis: the sensitivity configuration data has direct par data but it cannot be "
+                    "used because the base market is not of type TodaysMarket.");
             }
         }
 
@@ -246,6 +246,9 @@ void SensitivityAnalysis::generateSensitivities() {
             simMarket_->scenarioGenerator() = scenGen;
             auto factory =
                 QuantLib::ext::make_shared<EngineFactory>(ed, simMarket_, configurations, referenceData_, iborFallbackConfig_);
+            if (sensitivityData_->thetaPeriod() != Period()) {
+                fixingManager = QuantLib::ext::make_shared<FixingManager>(asof_, FixingManager::Mode::Projected, factory);
+            }
             pf->reset();
             pf->build(factory, "sensi analysis", true, useAtParCouponsTrades_);
             ValuationEngine engine(asof_, dg, simMarket_, factory->modelBuilders(), recalibrateModels_, fixingManager);
@@ -318,14 +321,16 @@ void SensitivityAnalysis::generateSensitivities() {
             for (auto const& i : this->progressIndicators())
                 engine.registerProgressIndicator(i);
 
-            auto baseCcy = simMarketData_->baseCcy();
+            const auto& baseCcy = simMarketData_->baseCcy();
+            engine.setParCurveConfigs(parCurveConfigs_);
+            engine.setSensitivityData(sensitivityData_);
             engine.buildCube(
                 pf,
                 [&baseCcy, this](const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>& p)
                     -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
                     return {QuantLib::ext::make_shared<NPVCalculator>(baseCcy, 0, laxFxConversion_, true)};
                 },
-                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_, sensitivityData_, parCurveConfigs_);
+                ValuationEngine::ErrorPolicy::RemoveAll, {}, true, dryRun_);
             std::vector<QuantLib::ext::shared_ptr<NPVSensiCube>> miniCubes;
             for (auto const& c : engine.outputCubes()) {
                 miniCubes.push_back(QuantLib::ext::dynamic_pointer_cast<NPVSensiCube>(c));
