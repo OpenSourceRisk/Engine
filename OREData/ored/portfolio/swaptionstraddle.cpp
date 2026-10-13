@@ -21,6 +21,8 @@
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/swaptionstraddle.hpp>
 
+#include <algorithm>
+
 namespace ore {
 namespace data {
 
@@ -139,9 +141,8 @@ SwaptionStraddle::cashflows(const std::string& baseCurrency, const QuantLib::ext
         result = swaption1_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
     if (swaption2_) {
         // offset leg numbers of the second swaption to avoid clashes with the first one
-        Size legNoOffset = 0;
-        for (auto const& d : result)
-            legNoOffset = std::max(legNoOffset, d.legNo + 1);
+        Size legNoOffset = result.empty() ? 0 : std::max_element(result.begin(), result.end(),
+                                                      [](const auto& a, const auto& b) { return a.legNo < b.legNo; })->legNo + 1;
         auto cf2 = swaption2_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
         for (auto& d : cf2)
             d.legNo += legNoOffset;
