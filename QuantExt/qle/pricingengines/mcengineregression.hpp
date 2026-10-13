@@ -80,7 +80,7 @@ private:
     LsmBasisSystem::PolynomialType basisType_ = LsmBasisSystem::PolynomialType::Monomial;
     Size basisSystemSizeBound_ = Null<Size>();
     std::set<std::set<Size>> varGroups_ = {};
-    MarketPriceOfRiskMode marketPriceOfRiskMode_;
+    MarketPriceOfRiskMode marketPriceOfRiskMode_ = MarketPriceOfRiskMode::NumeraireChange;
     Size weightProcessIndex_ = Null<Size>();
     Real weightTime_ = 0.0;
 
