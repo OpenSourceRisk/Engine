@@ -17,6 +17,7 @@
 */
 
 #include <ql/exercise.hpp>
+#include <ql/math/comparison.hpp>
 #include <ql/shared_ptr.hpp>
 #include <qle/instruments/commodityapo.hpp>
 
@@ -68,6 +69,24 @@ Real CommodityAveragePriceOption::accrued(const Date& refDate) const {
     return tmp;
 }
 
+Real CommodityAveragePriceOption::remainingWeight(const Date& refDate) const {
+    auto n = flow_->indices().size();
+    QL_REQUIRE(n > 0, "APO remaining weight calculation has a degenerate coupon.");
+    Size remaining = 0;
+    for (const auto& kv : flow_->indices()) {
+        if (refDate < kv.first)
+            ++remaining;
+    }
+    return static_cast<Real>(remaining) / n;
+}
+
+Real CommodityAveragePriceOption::seasonedStrike(const Date& refDate) const {
+    Real w = remainingWeight(refDate);
+    if (close_enough(w, 0.0))
+        return Null<Real>();
+    return (effectiveStrike() - accrued(refDate)) / w;
+}
+
 void CommodityAveragePriceOption::setupArguments(PricingEngine::arguments* args) const {
     Option::setupArguments(args);
 
@@ -82,6 +101,7 @@ void CommodityAveragePriceOption::setupArguments(PricingEngine::arguments* args)
     arguments->strikePrice = strikePrice_;
     arguments->effectiveStrike = effectiveStrike();
     arguments->accrued = accrued(today);
+    arguments->seasonedStrike = seasonedStrike(today);
     arguments->type = type_;
     arguments->settlementType = settlementType_;
     arguments->settlementMethod = settlementMethod_;
@@ -95,7 +115,7 @@ void CommodityAveragePriceOption::setupArguments(PricingEngine::arguments* args)
 }
 
 CommodityAveragePriceOption::arguments::arguments()
-    : quantity(0.0), strikePrice(0.0), effectiveStrike(0.0), type(Option::Call), fxIndex(nullptr),
+    : quantity(0.0), strikePrice(0.0), effectiveStrike(0.0), seasonedStrike(Null<Real>()), type(Option::Call), fxIndex(nullptr),
       settlementType(Settlement::Physical), settlementMethod(Settlement::PhysicalOTC), barrierLevel(Null<Real>()),
       barrierType(Barrier::DownIn), barrierStyle(Exercise::American), strictBarrier(0) {}
 

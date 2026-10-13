@@ -42,7 +42,8 @@ class CrossAssetModel;
 class CrossAssetStateProcess : public StochasticProcess {
 public:
     CrossAssetStateProcess(QuantLib::ext::shared_ptr<const CrossAssetModel> model,
-                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt);
+                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt,
+                           const bool ignoreMarketPriceOfRisk = false);
 
     /*! StochasticProcess interface */
     Size size() const override;
@@ -65,6 +66,7 @@ protected:
     void updateMarketPriceOfRisk() const;
 
     QuantLib::ext::shared_ptr<const CrossAssetModel> model_;
+    bool ignoreMarketPriceOfRisk_;
     // for inflation we need to convert the time grid to dates, if its not given 
     // we assume inflation curve daycounter are equal to the simulation grid daycounter
     mutable std::optional<QuantLib::DayCounter> gridDayCounter_;

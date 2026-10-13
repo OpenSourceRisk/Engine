@@ -25,7 +25,12 @@
 #include <ored/marketdata/market.hpp>
 #include <ored/portfolio/portfolio.hpp>
 
+#include <qle/indexes/bondindex.hpp>
+
 namespace ore {
+namespace data {
+class EngineFactory;
+}
 namespace analytics {
 using namespace QuantLib;
 using ore::data::Market;
@@ -34,7 +39,18 @@ using ore::data::Portfolio;
 namespace detail {
 struct IndexComparator {
     bool operator()(const QuantLib::ext::shared_ptr<Index>& a, const QuantLib::ext::shared_ptr<Index>& b) const {
-        return a->name() < b->name();
+        if (a->name() != b->name())
+            return a->name() < b->name();
+        // A CMB index is built per required date and they all share the same name but carry different
+        // forward-starting bonds, so tie-break on the bond start date to keep them as distinct keys.
+        auto ca = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(a);
+        auto cb = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(b);
+        if (ca && cb) {
+            Date sa = ca->bond() ? ca->bond()->startDate() : Date();
+            Date sb = cb->bond() ? cb->bond()->startDate() : Date();
+            return sa < sb;
+        }
+        return false;
     }
 };
 } // namespace detail
@@ -75,7 +91,8 @@ class FixingManager {
 public:
     enum class Mode { BackwardFlat, Projected };
 
-    explicit FixingManager(Date anchor, Mode mode = Mode::BackwardFlat);
+    explicit FixingManager(Date anchor, Mode mode = Mode::BackwardFlat,
+                           const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory = nullptr);
     virtual ~FixingManager();
 
     //! Initialise the manager with these flows and indices from the given portfolio
@@ -83,6 +100,7 @@ public:
                     const QuantLib::ext::shared_ptr<Market>& market,
                     const std::string& configuration = Market::defaultConfiguration);
 
+    const Date& anchor() const { return anchor_; }
     Mode mode() const { return mode_; }
     const Date& fixingsEnd() const { return fixingsEnd_; }
     void update(const Date& d);
@@ -99,6 +117,7 @@ private:
     // inputs
     Date anchor_;
     Mode mode_;
+    QuantLib::ext::shared_ptr<ore::data::EngineFactory> engineFactory_;
 
     // calculated from inputs
     FixingMap fixingMap_;

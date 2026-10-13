@@ -49,7 +49,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global)
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange)
         : GenericEngine<QuantLib::Swaption::arguments, QuantLib::Swaption::results>(),
           McMultiLegBaseEngine(Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
                                    std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, *model),
@@ -60,7 +62,7 @@ public:
                                minimalObsDate, regressorModel, regressionVarianceCutoff,
                                recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes,
                                cfOnCpnAddSimTimesCutoff, regressionMaxSimTimesIr, regressionMaxSimTimesFx,
-                               regressionMaxSimTimesEq, regressionVarGroupMode) {
+                               regressionMaxSimTimesEq, regressionVarGroupMode, marketPriceOfRiskMode) {
         registerWith(model);
     }
 
@@ -87,7 +89,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global)
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange)
         : GenericEngine<QuantLib::NonstandardSwaption::arguments, QuantLib::NonstandardSwaption::results>(),
           McMultiLegBaseEngine(Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
                                    std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, *model),
@@ -98,7 +102,7 @@ public:
                                minimalObsDate, regressorModel, regressionVarianceCutoff,
                                recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes,
                                cfOnCpnAddSimTimesCutoff, regressionMaxSimTimesIr, regressionMaxSimTimesFx,
-                               regressionMaxSimTimesEq, regressionVarGroupMode) {
+                               regressionMaxSimTimesEq, regressionVarGroupMode, marketPriceOfRiskMode) {
         registerWith(model);
     }
 

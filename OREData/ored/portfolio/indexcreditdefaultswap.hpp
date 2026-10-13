@@ -45,7 +45,7 @@ public:
 
     CreditPortfolioSensitivityDecomposition sensitivityDecomposition() const { return sensitivityDecomposition_; }
     
-    const std::map<std::string, QuantLib::Real>& constituents() const { return constituents_; };
+    const std::map<std::string, std::map<std::string, QuantLib::Real>>& constituents() const { return constituents_; };
 
     const std::map<std::string,QuantLib::ext::any>& additionalData() const override;
 
@@ -53,7 +53,7 @@ private:
     IndexCreditDefaultSwapData swap_;
     BasketData basket_;
     //! map of all the constituents to notionals
-    std::map<std::string, QuantLib::Real> constituents_;
+    std::map<std::string, std::map<std::string, QuantLib::Real>> constituents_;
     CreditPortfolioSensitivityDecomposition sensitivityDecomposition_;
 };
 

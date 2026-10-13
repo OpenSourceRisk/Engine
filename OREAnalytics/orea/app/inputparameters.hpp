@@ -993,6 +993,8 @@ public:
     //! Divide the GIRR Delta Risk Weight by square root of two for some currency
     //! as defined in MAR 21.44
     void setFrtbApplyMAR21_44(bool apply = true) { frtbApplyMAR21_44_ = apply; }
+    //! apply the FX sqrt(2) delta risk weight adjustment as defined in MAR 21.88
+    void setFrtbApplyMAR21_88(bool apply = true) { frtbApplyMAR21_88_ = apply; }
     //! DRC NS calculation variant: 1 = covered bonds use label2 seniority (default), 2 = covered bonds as separate
     //! COVERED tier
     void setFrtbDrcNsVariant(QuantLib::Size variant = 1) { frtbDrcNsVariant_ = variant; }
@@ -1320,6 +1322,7 @@ public:
     bool frtbDrcScDecomposition() const { return frtbDrcScDecomposition_; }
     QuantLib::Size frtbDrcNsVariant() const { return frtbDrcNsVariant_; }
     bool frtbApplyMAR21_44() const { return frtbApplyMAR21_44_; }
+    bool frtbApplyMAR21_88() const { return frtbApplyMAR21_88_; }
     const QuantLib::ext::shared_ptr<ore::analytics::Crif>& frtbCrif() const { return frtbCrif_; }
 
     /*************************************
@@ -1516,6 +1519,7 @@ protected:
     // Frtb Calculation
     QuantLib::ext::shared_ptr<ore::analytics::Crif> frtbCrif_;
     bool frtbApplyMAR21_44_ = true;
+    bool frtbApplyMAR21_88_ = true;
     QuantLib::Size frtbDrcNsVariant_ = 1;
     bool frtbDrcScDecomposition_ = true;
     std::string regulationParameters_ = "BCBS";

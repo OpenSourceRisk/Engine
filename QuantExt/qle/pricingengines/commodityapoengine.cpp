@@ -337,6 +337,10 @@ void CommodityAveragePriceOptionAnalyticalEngine::calculate() const {
     // We should only get this far when the effectiveStrike > 0 but will check anyway
     Real effectiveStrike = arguments_.effectiveStrike - arguments_.accrued;
     QL_REQUIRE(effectiveStrike > 0.0, "calculateSpot: expected effectiveStrike to be positive");
+    // The vol surface is quoted on underlying price strikes, not on the remaining-average scale
+    Real seasonedStrike = arguments_.seasonedStrike;
+    QL_REQUIRE(seasonedStrike != Null<Real>() && seasonedStrike > 0.0,
+               "calculate: expected vol lookup strike to be positive");
 
     // Valuation date
 
@@ -344,7 +348,7 @@ void CommodityAveragePriceOptionAnalyticalEngine::calculate() const {
         arguments_.flow, *volStructure_,
         std::bind(&CommodityAveragePriceOptionAnalyticalEngine::rho, this, std::placeholders::_1,
                   std ::placeholders::_2),
-        effectiveStrike, Date(), modelType_, displacement_);
+        seasonedStrike, Date(), modelType_, displacement_);
 
     if (arguments_.flow->useFuturePrice()) {
         mp["futureVols"] = matchedMoments.futureVols;
@@ -372,6 +376,7 @@ void CommodityAveragePriceOptionAnalyticalEngine::calculate() const {
     // Add more additional results
     // Could be part of a strip so we add the value also.
     mp["effective_strike"] = effectiveStrike;
+    mp["seasoned_strike"] = seasonedStrike;
     mp["forward"] = matchedMoments.forward;
     mp["exp_A_2"] = matchedMoments.EA2;
     mp["tte"] = matchedMoments.timeToExpiry();
@@ -418,8 +423,9 @@ void CommodityAveragePriceOptionMonteCarloEngine::calculateSpot() const {
     // We will only call this method when the effectiveStrike > 0 but will check anyway
     Real effectiveStrike = arguments_.effectiveStrike - arguments_.accrued;
     QL_REQUIRE(effectiveStrike > 0.0, "calculateSpot: expected effectiveStrike to be positive");
-
-    // Precalculate:
+    Real seasonedStrike = arguments_.seasonedStrike;
+    QL_REQUIRE(seasonedStrike != Null<Real>() && seasonedStrike > 0.0,
+               "calculateSpot: expected vol lookup strike to be positive");
     // exp(-1/2 forward variance over dt): \exp \left(-\frac{1}{2} \int_{t_{i-1}}^{t_i} \sigma^2(u) du \right)
     // forward std dev over dt: \exp \left(\sqrt{\int_{t_{i-1}}^{t_i} \sigma^2(u) du} \right)
     // forward ratio: \exp \left(\int_{t_{i-1}}^{t_i} r(u) - r_f(u) \, du \right) = \frac{F(0, t_i)}{F(0, t_{i-1})}
@@ -431,7 +437,7 @@ void CommodityAveragePriceOptionMonteCarloEngine::calculateSpot() const {
     Time t = 0.0;
     for (Size i = 0; i < dt.size(); i++) {
         t += dt[i];
-        expHalfFwdVar[i] = volStructure_->blackForwardVariance(t - dt[i], t, effectiveStrike);
+        expHalfFwdVar[i] = volStructure_->blackForwardVariance(t - dt[i], t, seasonedStrike);
         fwdStdDev[i] = sqrt(expHalfFwdVar[i]);
         expHalfFwdVar[i] = exp(-expHalfFwdVar[i] / 2.0);
         Real fxRate{1.};
@@ -521,13 +527,16 @@ void CommodityAveragePriceOptionMonteCarloEngine::calculateFuture() const {
     // We will only call this method when the effectiveStrike > 0 but will check anyway
     Real effectiveStrike = arguments_.effectiveStrike - arguments_.accrued;
     QL_REQUIRE(effectiveStrike > 0.0, "calculateFuture: expected effectiveStrike to be positive");
+    Real seasonedStrike = arguments_.seasonedStrike;
+    QL_REQUIRE(seasonedStrike != Null<Real>() && seasonedStrike > 0.0,
+               "calculateFuture: expected vol lookup strike to be positive");
 
     // Unique future expiry dates i.e. contracts, their volatilities and the correlation matrix between them
     Matrix sqrtCorr;
     vector<Real> vols;
     vector<Real> prices;
     vector<Size> futureIndex;
-    setupFuture(vols, sqrtCorr, prices, futureIndex, effectiveStrike);
+    setupFuture(vols, sqrtCorr, prices, futureIndex, seasonedStrike);
 
     // Vector of timesteps from today = t_0 out to last pricing date t_n
     // i.e. {t_1 - t_0, t_2 - t_1,..., t_n - t_{n-1}}. Don't need the dates here.

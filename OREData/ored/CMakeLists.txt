@@ -405,6 +405,7 @@ utilities/basicparsers.cpp
 utilities/bondindexbuilder.cpp
 utilities/calendaradjustmentconfig.cpp
 utilities/calendarparser.cpp
+utilities/cmbindexbuilder.cpp
 utilities/conventionparsers.cpp
 utilities/conventionsbasedfutureexpiry.cpp
 utilities/correlationmatrix.cpp
@@ -875,6 +876,7 @@ utilities/bondindexbuilder.hpp
 utilities/basicparsers.hpp
 utilities/calendaradjustmentconfig.hpp
 utilities/calendarparser.hpp
+utilities/cmbindexbuilder.hpp
 utilities/conventionparsers.hpp
 utilities/conventionsbasedfutureexpiry.hpp
 utilities/correlationmatrix.hpp
