@@ -996,9 +996,9 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
 QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> BMABasisSwapConvention::bmaIndex() const {
     auto tmp = QuantLib::ext::dynamic_pointer_cast<QuantExt::BMAIndexWrapper>(parseIborIndex(strBmaIndex_));
     QL_REQUIRE(tmp, "the index string '" << strBmaIndex_ << "' does not represent a BMA / SIFMA index.");
-    if (!strBmaLegCalendar_.empty() || !strBmaLegDayCounter_.empty() || !strBmaSettlementDays_.empty()) {
+    if (!strBmaLegCalendar_.empty() || !strBmaLegDayCounter_.empty()) {
         return QuantLib::ext::make_shared<QuantExt::BMAIndexWrapper>(QuantLib::ext::make_shared<QuantLib::BMAIndex>(
-            tmp->forwardingTermStructure(), bmaLegCalendar_, bmaLegDayCounter_, bmaSettlementDays_));
+            tmp->forwardingTermStructure(), bmaLegCalendar_, bmaLegDayCounter_));
     }
     return tmp;
 }

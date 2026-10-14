@@ -1341,7 +1341,7 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
 
     // attach curves to indices
 
-    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve, conv->bmaLegCalendar(), conv->bmaLegDayCounter(), conv->bmaSettlementDays());
+    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve, conv->bmaLegCalendar(), conv->bmaLegDayCounter());
     index = index->clone(indexCurve);
 
     // create helper (note: 3M and ModifiedFollowing are hardcoded, maybe we want to expose them in conventions later)

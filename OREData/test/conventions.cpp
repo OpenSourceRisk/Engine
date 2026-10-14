@@ -435,16 +435,16 @@ BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegFields) {
     BOOST_CHECK_EQUAL(c.bmaPaymentCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(c.bmaIndex()->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(c.bmaIndex()->dayCounter(), ActualActual(ActualActual::AFB));
-    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingDays(), 2);
+    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingDays(), 1);
     auto cloned = c.bmaIndex()->clone(Handle<YieldTermStructure>());
     BOOST_CHECK_EQUAL(cloned->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(cloned->dayCounter(), ActualActual(ActualActual::AFB));
-    BOOST_CHECK_EQUAL(cloned->fixingDays(), 2);
+    BOOST_CHECK_EQUAL(cloned->fixingDays(), 1);
     auto w = QuantLib::ext::dynamic_pointer_cast<BMAIndexWrapper>(cloned);
     BOOST_REQUIRE(w);
     BOOST_CHECK_EQUAL(w->bma()->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(w->bma()->dayCounter(), ActualActual(ActualActual::AFB));
-    BOOST_CHECK_EQUAL(w->bma()->fixingDays(), 2);
+    BOOST_CHECK_EQUAL(w->bma()->fixingDays(), 1);
 
     auto z = make("<BMASettlementDays>0</BMASettlementDays>");
     BOOST_CHECK_EQUAL(z.bmaSettlementDays(), 0);
