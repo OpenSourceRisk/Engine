@@ -444,6 +444,7 @@ QuantLib::ext::shared_ptr<QuantLib::FraRateHelper> createFraHelper(
 QuantLib::ext::shared_ptr<QuantLib::OvernightIndexFutureRateHelper> createOiFutureHelper(
     const QuantLib::Date& asof,
     const QuantLib::ext::shared_ptr<OIFutureQuote>& quote,
+    const QuantLib::Handle<QuantLib::Quote>& convexityQuote,
     const QuantLib::ext::shared_ptr<FutureConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex,
     YieldCurveSegment::PillarChoice pc);
@@ -451,6 +452,7 @@ QuantLib::ext::shared_ptr<QuantLib::OvernightIndexFutureRateHelper> createOiFutu
 QuantLib::ext::shared_ptr<QuantLib::FuturesRateHelper> createMmFutureHelper(
     const QuantLib::Date& asof,
     const QuantLib::ext::shared_ptr<MMFutureQuote>& quote,
+    const QuantLib::Handle<QuantLib::Quote>& convexityQuote,
     const QuantLib::ext::shared_ptr<FutureConvention>& convention,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::BRLCdiRateHelper> createBrlCdiHelper(
