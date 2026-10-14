@@ -157,7 +157,7 @@ void BondFutureVolStripper::performCalculations() const {
 
         // Strip the volatilities from strike at startPos down (asc parameter set to false) to first strike.
         ext::optional<Volatility> volStartPos;
-        if (startPos > 0) {
+        if (startPos > 0 || (startPos == 0 && prices.size() == 1)) {
             volStartPos = stripVols(prices, startPos, 0, expiries, strikes, vols, solverOptions_.initialGuess,
                 exercise, engine, *volQuote, false);
         }
