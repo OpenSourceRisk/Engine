@@ -2365,6 +2365,7 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
     using FutureDesc = std::tuple<std::string, std::string, std::string, Period>;
     std::map<FutureDesc, ext::shared_ptr<MarketDatum>> futurePrices;
     std::map<FutureDesc, ext::shared_ptr<MarketDatum>> futureConvexityAdjustments;
+    std::vector<FutureDesc> futureDescriptions;
 
     for (const auto& quoteId : futureSegment->quotes()) {
         auto marketQuote = loader_.get(quoteId, asofDate_);
@@ -2380,6 +2381,10 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
                     "OIFutureQuote. contact dev.");
         }
         if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            QL_REQUIRE(std::find(futureDescriptions.begin(), futureDescriptions.end(), desc) ==
+                           futureDescriptions.end(),
+                       "YieldCurve::addFutures(): duplicate future quote " << marketQuote->name());
+            futureDescriptions.push_back(desc);
             futurePrices[desc] = marketQuote;
         } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
             futureConvexityAdjustments[desc] = marketQuote;
@@ -2400,12 +2405,13 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
 
     auto pc = segment->pillarChoice();
 
-    for (const auto& [desc, marketQuote] : futurePrices) {
+    for (const auto& desc : futureDescriptions) {
+
+        auto marketQuote = futurePrices.at(desc);
 
         Handle<Quote> convexityQuote;
         if (futureSegment->includeConvexityAdjustment()) {
             convexityQuote = futureConvexityAdjustments.at(desc)->quote();
-            std::cout << "including convexity quote with value " << convexityQuote->value() << std::endl;
         }
 
         ext::shared_ptr<RateHelper> helper;

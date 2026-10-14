@@ -521,8 +521,8 @@ void SimpleYieldCurveSegment::addConvexityAdjustmentQuotes() {
             for (auto const& [q, mdt] : quotes_) {
                 auto md = parseMarketDatum(Date(), q, 0.0);
                 if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(md)) {
-                    newQuotes.push_back(std::make_pair("FUTURE/COVVEXITY_ADJUSTMENT/" + mm->ccy() + "/" +
-                                                           mm->expiry() + "/" + mm->contract() +
+                    newQuotes.push_back(std::make_pair("MM_FUTURE/CONVEXITY_ADJUSTMENT/" + mm->ccy() + "/" + mm->expiry() +
+                                                           "/" + mm->contract() + "/" +
                                                            ore::data::to_string(mm->tenor()),
                                                        mdt));
                 } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(md)) {
