@@ -189,6 +189,9 @@
       <xs:element type="xs:string" name="Id"/>
       <xs:element type="xs:string" name="Index"/>
       <xs:element type="xs:string" name="BMAIndex"/>
+      <xs:element type="xs:string" name="BMALegCalendar" minOccurs="0"/>
+      <xs:element type="xs:nonNegativeInteger" name="BMASettlementDays" minOccurs="0"/>
+      <xs:element type="dayCounter" name="BMALegDayCounter" minOccurs="0"/>
       <xs:element type="xs:string" name="BMAPaymentCalendar" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="BMAPaymentConvention" minOccurs="0"/>
       <xs:element type="xs:integer" name="BMAPaymentLag" minOccurs="0"/>
