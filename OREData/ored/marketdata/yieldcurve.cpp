@@ -4225,8 +4225,8 @@ ext::shared_ptr<BMASwapRateHelper> createBmaSwapHelper(const ext::shared_ptr<BMA
     const ext::shared_ptr<BMAIndexWrapper>& bmaIndex, const ext::shared_ptr<IborIndex>& iborIndex,
     YieldCurveSegment::PillarChoice pc) {
 
-    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(),     convention->bmaSettlementDays(),
-            convention->bmaLegCalendar(), quote->term(), bmaIndex->businessDayConvention(), convention->bmaLegDayCounter(),
+    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), convention->bmaSettlementDays(),
+        convention->bmaLegCalendar(), quote->term(), bmaIndex->businessDayConvention(), convention->bmaLegDayCounter(),
         bmaIndex->bma(), convention->bmaPaymentCalendar(), convention->bmaPaymentConvention(),
         convention->bmaPaymentLag(), convention->indexSettlementDays(), convention->indexPaymentPeriod(),
         convention->indexConvention(), iborIndex, convention->indexPaymentCalendar(),
