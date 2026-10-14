@@ -2394,7 +2394,7 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             QL_REQUIRE(futureConvexityAdjustments.find(desc) != futureConvexityAdjustments.end(),
                        "YieldCurve::addFutures(): future quote "
                            << q->name()
-                           << " has not corresponding convexity adjustment quote. Will not build the curve.");
+                           << " has no corresponding convexity adjustment quote. Will not build the curve.");
         }
     }
 
