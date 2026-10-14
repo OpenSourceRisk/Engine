@@ -254,6 +254,8 @@ std::vector<Real> SabrParametricVolatility::evaluateSabr(const std::vector<Real>
         break;
     }
     case ModelVariant::FlochKennedy: {
+        QL_FAIL("SabrParametricVolatility::evaluateSabr(): model variant FlochKennedy is disabled because of "
+                "instabilities.");
         result.resize(strikes.size());
         for (Size i = 0; i < strikes.size(); ++i) {
             try {
@@ -269,7 +271,7 @@ std::vector<Real> SabrParametricVolatility::evaluateSabr(const std::vector<Real>
         break;
     }
     default:
-        QL_FAIL("SabrParametricVolatility::preferredOutputQuoteType(): model variant ("
+        QL_FAIL("SabrParametricVolatility::evaluateSabr(): model variant ("
                 << static_cast<int>(modelVariant_) << ") not handled.");
     }
 
