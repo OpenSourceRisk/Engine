@@ -1341,14 +1341,14 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
 
     // attach curves to indices
 
-    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve);
+    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve, conv->bmaLegCalendar(), conv->bmaLegDayCounter(), conv->bmaSettlementDays());
     index = index->clone(indexCurve);
 
     // create helper (note: 3M and ModifiedFollowing are hardcoded, maybe we want to expose them in conventions later)
 
     auto helper = QuantLib::ext::make_shared<BMASwapRateHelper>(
-        Handle<Quote>(), term, bmaIndex->fixingDays(), bmaIndex->fixingCalendar(), 3 * Months, ModifiedFollowing,
-        bmaIndex->dayCounter(), bmaIndex, conv->bmaPaymentCalendar(), conv->bmaPaymentConvention(),
+        Handle<Quote>(), term, conv->bmaSettlementDays(), conv->bmaLegCalendar(), 3 * Months, ModifiedFollowing,
+        conv->bmaLegDayCounter(), bmaIndex, conv->bmaPaymentCalendar(), conv->bmaPaymentConvention(),
         conv->bmaPaymentLag(), conv->indexSettlementDays(), conv->indexPaymentPeriod(), conv->indexConvention(), index,
         conv->indexPaymentCalendar(), conv->indexPaymentConvention(), conv->indexPaymentLag(),
         conv->overnightLockoutDays(), discountCurve);

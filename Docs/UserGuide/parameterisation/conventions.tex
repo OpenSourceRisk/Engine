@@ -620,7 +620,7 @@ The meanings of the various elements in this node are as follows:
 \item Index: The name of an ibor, term rate or overnight index, e.g. USD-LIBOR-3M, USD-SOFR-3M, USD-SOFR
 \item BMAIndex: The name of a BMA / SIFMA index, e.g. USD-SIFMA
 \item BMALegCalendar [Optional]: The calendar used to generate the accrual schedule of the BMA / SIFMA leg. If not specified, defaults to the BMA index fixing calendar (US government bond).
-\item BMASettlementDays [Optional]: The number of business days from the as-of date to the swap start. Must be a non-negative integer, $0$ is allowed. If not specified, defaults to the BMA index fixing days.
+\item BMASettlementDays [Optional]: The number of business days from the as-of date to the swap start. Must be a non-negative integer, $0$ is allowed. If not specified, defaults to the BMA index fixing days ($1$). The value is also used as the fixing days of the BMA index returned by the convention.
 \item BMALegDayCounter [Optional]: The accrual day counter of the BMA / SIFMA leg. If not specified, defaults to the BMA index day counter (Actual/Actual (ISDA)).
 \item BmaPaymentCalendar [Optional]: The payment calendar of the BMA / SIFMA leg. If not specified, defaults to the BMA leg calendar.
 \item BmaPaymentConvention [Optional]: The payment convention of the BMA / SIFMA leg. If not specified, defaults to Following.

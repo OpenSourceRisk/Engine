@@ -406,6 +406,7 @@ BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegDefaults) {
     BOOST_CHECK_EQUAL(noLeg.bmaLegDayCounter(), ActualActual(ActualActual::ISDA));
     BOOST_CHECK_EQUAL(noLeg.bmaPaymentCalendar(), noLeg.bmaLegCalendar());
     BOOST_CHECK_EQUAL(noLeg.bmaIndex()->fixingCalendar(), UnitedStates(UnitedStates::GovernmentBond));
+    BOOST_CHECK_EQUAL(noLeg.bmaIndex()->fixingDays(), 1);
 
     XMLDocument out;
     XMLNode* n = noLeg.toXML(out);
@@ -434,13 +435,16 @@ BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegFields) {
     BOOST_CHECK_EQUAL(c.bmaPaymentCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(c.bmaIndex()->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(c.bmaIndex()->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingDays(), 2);
     auto cloned = c.bmaIndex()->clone(Handle<YieldTermStructure>());
     BOOST_CHECK_EQUAL(cloned->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(cloned->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(cloned->fixingDays(), 2);
     auto w = QuantLib::ext::dynamic_pointer_cast<BMAIndexWrapper>(cloned);
     BOOST_REQUIRE(w);
     BOOST_CHECK_EQUAL(w->bma()->fixingCalendar(), parseCalendar("NYB"));
     BOOST_CHECK_EQUAL(w->bma()->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(w->bma()->fixingDays(), 2);
 
     auto z = make("<BMASettlementDays>0</BMASettlementDays>");
     BOOST_CHECK_EQUAL(z.bmaSettlementDays(), 0);
