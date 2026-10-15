@@ -2409,7 +2409,7 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
 
     for (const auto& desc : futureDescriptions) {
 
-        auto marketQuote = futurePrices.at(desc);
+        auto const& marketQuote = futurePrices.at(desc);
 
         Handle<Quote> convexityQuote;
         if (futureSegment->includeConvexityAdjustment()) {
