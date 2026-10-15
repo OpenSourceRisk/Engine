@@ -238,6 +238,7 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
 
         Date fixStart = start;
         Date fixEnd = end;
+        Size initialCorrection = start == anchor_ ? 1 : 0;
         Date currentFixingDate;
         getStartEndCurrentDate(index, fixStart, fixEnd, currentFixingDate);
 
@@ -268,7 +269,7 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
 
             TimeSeries<Real> history;
             for (auto const& d : dates) {
-                if (d >= fixStart && d < fixEnd) {
+                if (d > fixStart - initialCorrection && d <= fixEnd) {
                     if (index->isValidFixingDate(d)) {
                         history[d] = currentFixing;
                         modifiedFixingHistory_ = true;
