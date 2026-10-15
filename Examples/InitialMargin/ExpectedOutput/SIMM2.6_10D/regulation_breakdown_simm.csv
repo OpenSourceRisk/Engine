@@ -1,4 +1,4 @@
-Portfolio,ProductClass,RiskClass,MarginType,Bucket,SimmSide,Regulation,InitialMargin,Currency,CalculationCurrency
+#Portfolio,ProductClass,RiskClass,MarginType,Bucket,SimmSide,Regulation,InitialMargin,Currency,CalculationCurrency
 CRIF_20201228,RatesFX,InterestRate,Delta,All,Call,"ESA,USPR",811888.163042849,USD,USD
 CRIF_20201228,RatesFX,InterestRate,Delta,USD,Call,"ESA,USPR",811888.163042849,USD,USD
 CRIF_20201228,RatesFX,InterestRate,Vega,All,Call,"ESA,USPR",210187.747722988,USD,USD
