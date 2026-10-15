@@ -116,7 +116,7 @@ void VarianceSwapScripted::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         calendar = parseCalendar(ccy);
 
     vector<string> observationDates;
-    for (Date d = calendar.advance(start, 1 * Days); d <= end; d = calendar.advance(d, 1 * Days))
+    for (Date d = calendar.adjust(start); d <= end; d = calendar.advance(d, 1 * Days))
         observationDates.push_back(to_string(d));
     QL_REQUIRE(observationDates.size() > 1, "VarianceSwapScripted requires at least two observation dates");
     ScheduleData observationSchedule(ScheduleDates("NullCalendar", "Unadjusted", "", observationDates));
