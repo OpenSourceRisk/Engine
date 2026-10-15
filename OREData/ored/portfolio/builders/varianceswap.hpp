@@ -101,5 +101,13 @@ public:
     std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
+class VarSwapDecomposedEngineBuilder : public EngineBuilder {
+public:
+    VarSwapDecomposedEngineBuilder()
+        : EngineBuilder("Decomposition", "DecomposedVarianceSwapEngine",
+                       {"EquityCappedFlooredVarianceSwap", "FxCappedFlooredVarianceSwap",
+                        "CommodityCappedFlooredVarianceSwap"}) {}
+};
+
 } // namespace data
 } // namespace ore
