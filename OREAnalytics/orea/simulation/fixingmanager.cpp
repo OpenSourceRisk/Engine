@@ -260,23 +260,21 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
             return;
         }
 
-        auto l = dates.lower_bound(fixStart);
-        auto h = dates.lower_bound(fixEnd);
+        // Now handle the non-inflation indices
+
+        auto l = dates.upper_bound(fixStart - initialCorrection);
+        auto h = dates.upper_bound(fixEnd);
 
         if (!dates.empty() && l != h) {
 
             Rate currentFixing = getFixing(index, currentFixingDate);
 
             TimeSeries<Real> history;
-            for (auto const& d : dates) {
-                if (d > fixStart - initialCorrection && d <= fixEnd) {
-                    if (index->isValidFixingDate(d)) {
-                        history[d] = currentFixing;
-                        modifiedFixingHistory_ = true;
-                    }
+            for (auto date = l; date != h; date++) {
+                if (index->isValidFixingDate(*date)) {
+                    history[*date] = currentFixing;
+                    modifiedFixingHistory_ = true;
                 }
-                if (d > fixEnd)
-                    break;
             }
             index->addFixings(history, true);
         }
@@ -310,7 +308,7 @@ void FixingManager::applyFixingsProjected(const Date& start, const Date& end) {
 
     std::map<Date, std::set<QuantLib::ext::shared_ptr<Index>, detail::IndexComparator>> dateMap;
 
-    for(auto const& [index, dates] : fixingMap_) {
+    for (auto const& [index, dates] : fixingMap_) {
 
         Date fixStart = start;
         Date fixEnd = end;
@@ -321,15 +319,9 @@ void FixingManager::applyFixingsProjected(const Date& start, const Date& end) {
         auto l = dates.lower_bound(fixStart);
         auto h = dates.lower_bound(fixEnd);
 
-        if (!dates.empty() && l != h) {
-            for (auto const& d : dates) {
-                if (d >= fixStart && d < fixEnd) {
-                    if (index->isValidFixingDate(d)) {
-                        dateMap[d].insert(index);
-                    }
-                }
-                if (d >= fixEnd)
-                    break;
+        for (auto date = l; date != h; ++date) {
+            if (index->isValidFixingDate(*date)) {
+                dateMap[*date].insert(index);
             }
         }
     }
