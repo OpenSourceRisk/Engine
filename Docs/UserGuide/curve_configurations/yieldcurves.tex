@@ -239,13 +239,27 @@ When the node name is \lstinline!Simple!, the \lstinline!Type! node has the valu
 \emph{Future}, \emph{OIS}, \emph{Swap} or \emph{BMA Basis Swap} and the node has the structure shown in Listing
 \ref{lst:simple_segment}. This segment holds quotes for a set of deposit, FRA, Future, OIS or swap instruments
 corresponding to the value in the \lstinline!Type! node. These quotes will be used by the bootstrap algorithm to imply a
-discount factor, or equivalently a zero rate, curve. The difference between this segment and the direct segment is that
+discount factor, or equivalently a zero rate, curve.
+
+One difference between this segment and the direct segment is that
 there is a \lstinline!ProjectionCurve! node. This node allows us to specify the CurveId of another curve to project
 floating rates on the instruments underlying the quotes listed in the \lstinline!Quote! nodes during the bootstrap
 procedure. This is an optional node. If it is left blank or omitted, then the projection curve is assumed to equal the
-curve being bootstrapped i.e.\ the current CurveId. The other difference is that there is an optional
-\lstinline!IncludeConvexityAdjustment! node. This node only applies to segments of type Future and allows to include
-convexity adjustment quotes in the bootstrap. The \lstinline!PillarChoice! node determines the bootstrap pillars that
+curve being bootstrapped i.e.\ the current CurveId.
+
+The other difference is that there is an optional \lstinline!IncludeConvexityAdjustment! node. If not given the flag
+defaults to ``false''. This node only applies to segments of type ``Future'' and allows to include convexity adjustment
+quotes in the bootstrap. The convexity adjustment represents the basis between future and forward rates caused by the
+daily settlement and timing of the final payment. At this point convexity adjustments must be explicitly given in the
+market data feed, i.e., no model implied convexity adjustment is supported. If \lstinline!IncludeConvexityAdjustment! is
+set to true, exactly one convexity adjustment quote must be given for each price quote, otherwise the curve fails to
+build. Note that with non-zero convexity adjustments the curve will not reproduce market future rates. It is rather
+suited to price FRAs or the floating coupons of swaps in this case. If the flag is set to false, convexity adjustment
+quotes are not loaded and the curve will reproduce future rates. Not the scale of future price quotes which is
+e.g. $95.00$ to represent a rate of $5$ percent and of convexity adjustments which is e.g. $0.0001$ to represent $1$
+basispoint.
+
+The \lstinline!PillarChoice! node determines the bootstrap pillars that
 are used (MaturityDate, LastRelevantDate, NoPillar, StartDate, StartDateAndMaturityDate, StartDateAndLastRelevantDate;
 if not given 'LastRelevantDate' is the default value). The \lstinline!DuplicatePillarPolicy! node determines how curve
 instruments within the same segment with identical main pillar dates are handled (KeepLast, KeepFirst, KeepDated,
