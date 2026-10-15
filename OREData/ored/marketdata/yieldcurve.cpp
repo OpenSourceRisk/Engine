@@ -2383,10 +2383,12 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
         if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
             QL_REQUIRE(std::find(futureDescriptions.begin(), futureDescriptions.end(), desc) ==
                            futureDescriptions.end(),
-                       "YieldCurve::addFutures(): duplicate future quote " << marketQuote->name());
+                       "YieldCurve::addFutures(): duplicate future price quote " << marketQuote->name());
             futureDescriptions.push_back(desc);
             futurePrices[desc] = marketQuote;
         } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            QL_REQUIRE(futureConvexityAdjustments.find(desc) == futureConvexityAdjustments.end(),
+                       "YieldCurve::addFutures(): duplicate future convexity adjustment quote " << marketQuote->name());
             futureConvexityAdjustments[desc] = marketQuote;
         } else {
             QL_FAIL("YieldCurve::addFutures(): quote type of future (" << marketQuote->quoteType()

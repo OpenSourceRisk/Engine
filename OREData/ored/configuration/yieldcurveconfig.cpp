@@ -516,24 +516,21 @@ XMLNode* SimpleYieldCurveSegment::toXML(XMLDocument& doc) const {
 
 void SimpleYieldCurveSegment::addConvexityAdjustmentQuotes() {
     std::vector<std::pair<std::string, bool>> newQuotes;
-    if (type() == Type::Future) {
-        if (includeConvexityAdjustment()) {
-            for (auto const& [q, mdt] : quotes_) {
-                auto md = parseMarketDatum(Date(), q, 0.0);
-                if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(md)) {
-                    newQuotes.push_back(std::make_pair("MM_FUTURE/CONVEXITY_ADJUSTMENT/" + mm->ccy() + "/" + mm->expiry() +
-                                                           "/" + mm->contract() + "/" +
-                                                           ore::data::to_string(mm->tenor()),
-                                                       mdt));
-                } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(md)) {
-                    newQuotes.push_back(std::make_pair("OI_FUTURE/CONVEXITY_ADJUSTMENT/" + oi->ccy() + "/" +
-                                                           oi->contractMonth() + "/" + oi->contract() + "/" +
-                                                           ore::data::to_string(oi->tenor()),
-                                                       mdt));
-                }
+    if (type() == Type::Future && includeConvexityAdjustment()) {
+        for (auto const& [q, mdt] : quotes_) {
+            auto md = parseMarketDatum(Date(), q, 0.0);
+            if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(md)) {
+                newQuotes.push_back(std::make_pair("MM_FUTURE/CONVEXITY_ADJUSTMENT/" + mm->ccy() + "/" + mm->expiry() +
+                                                       "/" + mm->contract() + "/" + ore::data::to_string(mm->tenor()),
+                                                   mdt));
+            } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(md)) {
+                newQuotes.push_back(std::make_pair("OI_FUTURE/CONVEXITY_ADJUSTMENT/" + oi->ccy() + "/" +
+                                                       oi->contractMonth() + "/" + oi->contract() + "/" +
+                                                       ore::data::to_string(oi->tenor()),
+                                                   mdt));
             }
-            quotes_.insert(quotes_.end(), newQuotes.begin(), newQuotes.end());
         }
+        quotes_.insert(quotes_.end(), newQuotes.begin(), newQuotes.end());
     }
 }
 
