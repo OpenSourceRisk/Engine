@@ -275,7 +275,7 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
                         modifiedFixingHistory_ = true;
                     }
                 }
-                if (d >= fixEnd)
+                if (d > fixEnd)
                     break;
             }
             index->addFixings(history, true);
