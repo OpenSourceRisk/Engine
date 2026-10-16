@@ -244,6 +244,9 @@ private:
     std::vector<std::vector<RateHelperData>> rateHelperData_;
     std::vector<std::vector<NodeInfo>> nodeInfo_;
 
+    // Indices of curves that need bootstrapping.
+    std::set<QuantLib::Size> bootstrappedCurveIndices_;
+
     // If preserveQuoteLinkage is true, `h_` will contain the original yield term structure handles and they may be 
     // handles to piecewise yield term structures. In this case, we will also store the flattened yield term structures
     // in `flattenedYtshs_`. The key is the index of the yield curve spec name in `curveSpec_` so that we continue to 
@@ -256,7 +259,7 @@ private:
     };
     std::vector<std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>>> fxSpotInfo_;
 
-    void buildBootstrappedCurve(const std::set<std::size_t>& indices);
+    void buildBootstrappedCurve();
 
     void buildDiscountCurve(const std::size_t index);
     void buildZeroCurve(const std::size_t index);
