@@ -16,8 +16,6 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#pragma once
-
 #include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
 
