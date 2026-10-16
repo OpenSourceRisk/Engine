@@ -539,9 +539,6 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     }
 
     // build all curves which do not require a bootstrap, collect indices of curves to be bootstrapped
-
-    std::set<std::size_t> bootstrappedCurveIndices;
-
     for (std::size_t index = 0; index < curveSpec_.size(); ++index) {
         try {
             auto type = curveSegments_[index][0]->type();
@@ -573,7 +570,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                 DLOG("Building BondYieldShiftedCurve " << curveSpec_[index]);
                 buildBondYieldShiftedCurve(index);
             } else {
-                bootstrappedCurveIndices.insert(index);
+                bootstrappedCurveIndices_.insert(index);
             }
         } catch (const std::exception& e) {
             QL_FAIL("yield curve building failed for curve(s) " << boost::join(curveSpecNames, ",") << " on date "
@@ -583,24 +580,21 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     }
 
     // check that we either build a single curve or a set of bootstrapped curves
-
-    QL_REQUIRE(curveSpec_.size() == 1 || bootstrappedCurveIndices.size() == curveSpec_.size(),
-               "yield curve building failed for curve(s) "
-                   << boost::join(curveSpecNames, ",") << " on date " << io::iso_date(asof)
-                   << ": expect exactly one curve or a pure set of bootstrapped curves.");
+    QL_REQUIRE(curveSpec_.size() == 1 || bootstrappedCurveIndices_.size() == curveSpec_.size(),
+        "yield curve building failed for curve(s) " << boost::join(curveSpecNames, ",") << " on date "
+        << io::iso_date(asof) << ": expect exactly one curve or a pure set of bootstrapped curves.");
 
     // build bootstrapped curves
-
-    if (!bootstrappedCurveIndices.empty()) {
+    if (!bootstrappedCurveIndices_.empty()) {
         std::vector<std::string> bootstrapCurveSpecNames;
-        for (auto const index : bootstrappedCurveIndices) {
+        for (Size index : bootstrappedCurveIndices_) {
             bootstrapCurveSpecNames.push_back(curveSpec_[index]->name());
         }
 
         DLOG("Bootstrapping YieldCurves with spec(s) " << boost::join(bootstrapCurveSpecNames, ","));
 
         try {
-            buildBootstrappedCurve(bootstrappedCurveIndices);
+            buildBootstrappedCurve();
         } catch (const std::exception& e) {
             QL_FAIL("yield curve building failed for curve(s) "
                     << boost::join(curveSpecNames, ",") << " on date " << io::iso_date(asof) << " while processing "
@@ -1108,13 +1102,6 @@ QuantLib::ext::shared_ptr<YieldTermStructure>
 YieldCurve::flattenPiecewiseCurve(const std::size_t index, const QuantLib::ext::shared_ptr<YieldTermStructure>& yieldts,
                                   const std::size_t mixedInterpolationSize, const vector<RateHelperData>& instruments,
                                   const std::vector<Date>& curvePillarDates) {
-
-    if (preserveQuoteLinkage_) {
-        if (!extrapolation_[index]) {
-            yieldts->enableExtrapolation(false);
-        }
-        return yieldts;
-    }
 
     // Build fixed zero/discount curve that matches the bootstrapped curve
     // initially, but does NOT react to quote changes: This is a workaround
@@ -1630,7 +1617,7 @@ void YieldCurve::buildDiscountCurve(const std::size_t index) {
     }
 }
 
-void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
+void YieldCurve::buildBootstrappedCurve() {
 
     std::vector<QuantLib::ext::shared_ptr<YieldTermStructure>> yieldTermStructures;
     std::vector<std::vector<QuantLib::Date>> curvePillarDates;
@@ -1642,7 +1629,7 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
 
     vector<RateHelperData> instruments;
 
-    for (auto const index : indices) {
+    for (Size index : bootstrappedCurveIndices_) {
 
         DLOG("Building " << curveSpec_[index]->name());
 
@@ -1891,9 +1878,21 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
     // flatten the piecewise curves
 
     Size i = 0;
-    for (auto const index : indices) {
-        p_[index] = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i], instrumentSets[i],
-                                          curvePillarDates[i]);
+    for (Size index : bootstrappedCurveIndices_) {
+
+        // Need the flattened yield term structure in both branches below.
+        auto flattenedYts = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i],
+            instrumentSets[i], curvePillarDates[i]);
+
+        if (preserveQuoteLinkage_) {
+            p_[index] = yieldTermStructures[i];
+            if (!extrapolation_[index])
+                p_[index]->enableExtrapolation(false);
+            flattenedYtshs_.emplace(index, flattenedYts);
+        } else {
+            p_[index] = flattenedYts;
+        }
+
         populateNodeInfo(index, instrumentSets[i]);
         ++i;
     }
@@ -3849,6 +3848,25 @@ YieldCurve::populateFutureQuotes(const ext::shared_ptr<SimpleYieldCurveSegment>&
 }
 
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
+
+const Handle<YieldTermStructure>& YieldCurve::flattenedHandle(const string& specName) const {
+
+    // If preserveQuoteLinkage_ is false, just return the original handle as it is flattened already.
+    if (!preserveQuoteLinkage_)
+        return handle(specName);
+
+    // If the `specName` is bootstrapped, return the flattened yield term structure handle for it.
+    auto curveIndex = index(specName);
+    if (bootstrappedCurveIndices_.contains(curveIndex)) {
+        auto it = flattenedYtshs_.find(curveIndex);
+        QL_REQUIRE(it != flattenedYtshs_.end(), "YieldCurve: spec name " << specName << " is for a bootstrapped "
+            "term structure but no flattened yield term structure is available for it.");
+        return it->second;
+    }
+
+    // If the `specName` is not bootstrapped, just return the usual handle.
+    return handle(specName);
+}
 
 QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> YieldCurve::calibrationInfo(const std::string& specName) const {
     return calibrationInfo_[index(specName)];
