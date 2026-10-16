@@ -50,8 +50,8 @@ public:
     virtual QuantLib::Size numDates() const = 0;
     virtual QuantLib::Size samples() const = 0;
 
-    //! cashflows are aggregated in buckets (-inf, b0], (b0, b1], ... (b(n-1), b(n)), [b(n), +inf)
-    virtual const std::set<QuantLib::Date>& dates() const = 0;
+    //! Strictly increasing bucket bounds; cashflows are aggregated in (-inf, b0], (b0, b1], ..., (bn, +inf).
+    virtual const std::vector<QuantLib::Date>& dates() const = 0;
 
     //! Get the index of an id
     virtual QuantLib::Size index(const std::string& id) const;

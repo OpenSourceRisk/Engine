@@ -419,7 +419,7 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
     const Date firstDate(1, QuantLib::Jan, 2025);
     const Date secondDate(1, QuantLib::Jan, 2026);
     const std::set<string> ids{"trade-b", "trade-a"};
-    const std::set<Date> dates{firstDate, secondDate};
+    const vector<Date> dates{firstDate, secondDate};
     InMemoryCashflowCube cube(ids, dates, 2);
 
     BOOST_CHECK_EQUAL(cube.numIds(), 2);
@@ -437,6 +437,9 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
     BOOST_CHECK_EQUAL(baseCube.index(firstDate + 1), 1);
     InMemoryCashflowCube noDates(ids, {}, 2);
     BOOST_CHECK_EQUAL(noDates.index(firstDate), 0);
+    BOOST_CHECK(cube.dates() == dates);
+    BOOST_CHECK_THROW(InMemoryCashflowCube(ids, vector<Date>({secondDate, firstDate}), 2), std::exception);
+    BOOST_CHECK_THROW(InMemoryCashflowCube(ids, vector<Date>({firstDate, firstDate}), 2), std::exception);
     BOOST_CHECK(cube.ids() == ids);
     BOOST_CHECK_EQUAL(cube.get(0, 0, 0).size(), 0);
 
@@ -489,7 +492,7 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
 
 BOOST_AUTO_TEST_CASE(testJointCashflowCube) {
     const Date date(1, QuantLib::Jan, 2026);
-    const std::set<Date> dates{date};
+    const vector<Date> dates{date};
     auto cube1 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b", "d"}, dates, 2);
     auto cube2 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "c"}, dates, 2);
     JointCashflowCube joint(cube1, cube2);
@@ -537,11 +540,11 @@ BOOST_AUTO_TEST_CASE(testJointCashflowCube) {
 
 BOOST_AUTO_TEST_CASE(testJointCashflowCubeErrors) {
     const Date date(1, QuantLib::Jan, 2026);
-    const std::set<Date> dates{date};
+    const vector<Date> dates{date};
     auto cube = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a"}, dates, 2);
     auto duplicate = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "b"}, dates, 2);
     auto differentDates =
-        QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, std::set<Date>{date + 1}, 2);
+        QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, vector<Date>{date + 1}, 2);
     auto differentSamples = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, dates, 3);
     const std::vector<QuantLib::ext::shared_ptr<CashflowCube>> noCubes;
     BOOST_CHECK_THROW(JointCashflowCube joint(noCubes), std::exception);
@@ -560,7 +563,7 @@ BOOST_AUTO_TEST_CASE(testJointCashflowCubeErrors) {
 BOOST_AUTO_TEST_CASE(testCashflowCubeFileIO) {
     const Date firstDate(1, QuantLib::Jan, 2025);
     const std::set<string> ids{"trade-b", "trade-a"};
-    for (const auto& dates : {std::set<Date>{firstDate, firstDate + 365}, std::set<Date>{}}) {
+    for (const auto& dates : {vector<Date>{firstDate, firstDate + 365}, vector<Date>{}}) {
         InMemoryCashflowCube cube(ids, dates, 2);
         for (Size j = 0; j <= cube.numDates(); ++j) {
             cube.set({"USD", 0.12345678901234567 * (j + 1)}, 0, j, 0);

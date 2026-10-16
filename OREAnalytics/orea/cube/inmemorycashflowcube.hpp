@@ -40,7 +40,7 @@ public:
     InMemoryCashflowCube(InMemoryCashflowCube&) = delete;
     InMemoryCashflowCube& operator=(InMemoryCashflowCube const&) = delete;
 
-    InMemoryCashflowCube(const std::set<std::string>& ids, const std::set<QuantLib::Date>& dates, QuantLib::Size samples);
+    InMemoryCashflowCube(const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates, QuantLib::Size samples);
 
     ~InMemoryCashflowCube() override;
 
@@ -48,11 +48,7 @@ public:
     QuantLib::Size numDates() const override;
     QuantLib::Size samples() const override;
     const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override;
-    const std::set<QuantLib::Date>& dates() const override;
-
-    using CashflowCube::index;
-
-    QuantLib::Size index(const QuantLib::Date& date) const override;
+    const std::vector<QuantLib::Date>& dates() const override;
 
     const std::set<Flow>& get(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const override;
 
@@ -61,8 +57,7 @@ public:
 private:
     void check(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const;
 
-    std::set<QuantLib::Date> dates_;
-    std::map<QuantLib::Date, QuantLib::Size> dateIdx_;
+    std::vector<QuantLib::Date> dates_;
     QuantLib::Size samples_ = 0;
 
     // date, id, sample

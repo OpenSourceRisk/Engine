@@ -68,7 +68,7 @@ QuantLib::Size JointCashflowCube::samples() const { return cubes_[0]->samples();
 
 const std::map<std::string, QuantLib::Size>& JointCashflowCube::idsAndIndexes() const { return idIdx_; }
 
-const std::set<QuantLib::Date>& JointCashflowCube::dates() const { return cubes_[0]->dates(); }
+const std::vector<QuantLib::Date>& JointCashflowCube::dates() const { return cubes_[0]->dates(); }
 
 const std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>&
 JointCashflowCube::cubeAndId(QuantLib::Size id) const {

@@ -48,7 +48,7 @@ public:
     QuantLib::Size numDates() const override;
     QuantLib::Size samples() const override;
     const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override;
-    const std::set<QuantLib::Date>& dates() const override;
+    const std::vector<QuantLib::Date>& dates() const override;
 
     const std::set<Flow>& get(QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) const override;
     void set(const Flow& value, QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) override;

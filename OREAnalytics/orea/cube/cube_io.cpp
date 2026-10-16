@@ -288,12 +288,11 @@ QuantLib::ext::shared_ptr<CashflowCube> loadCashflowCube(const std::string& file
     const Size samples = readSize("samples");
     readLine();
     getMetaData(line, "dates");
-    std::set<QuantLib::Date> dates;
+    std::vector<QuantLib::Date> dates;
     for (Size i = 0; i < numDates; ++i) {
         readLine();
         QL_REQUIRE(line.substr(0, 2) == "# ", "loadCashflowCube(): invalid date line '" << line << "'");
-        QL_REQUIRE(dates.insert(ore::data::parseDate(line.substr(2))).second,
-                   "loadCashflowCube(): duplicate date");
+        dates.push_back(ore::data::parseDate(line.substr(2)));
     }
     readLine();
     getMetaData(line, "ids");
