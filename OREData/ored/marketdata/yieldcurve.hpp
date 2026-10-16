@@ -209,8 +209,7 @@ private:
         std::string contract;
         Period tenor;
         bool operator<(const FutureKey& k) const {
-            return std::make_tuple(currency, expiry, contract, tenor) <
-                   std::make_tuple(k.currency, k.expiry, k.contract, k.tenor);
+            return std::tie(currency, expiry, contract, tenor) < std::tie(k.currency, k.expiry, k.contract, k.tenor);
         }
     };
 
