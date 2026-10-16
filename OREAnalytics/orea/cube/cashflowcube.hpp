@@ -44,7 +44,8 @@ public:
         mutable double amount; // positive = inflow, negative = outflow; in-place aggregation must preserve sign
     };
 
-    virtual ~CashflowCube() {}
+    CashflowCube() = default;
+    virtual ~CashflowCube() = default;
 
     virtual QuantLib::Size numIds() const = 0;
     virtual QuantLib::Size numDates() const = 0;

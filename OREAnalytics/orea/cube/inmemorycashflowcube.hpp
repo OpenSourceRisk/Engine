@@ -35,20 +35,18 @@
 namespace ore {
 namespace analytics {
 
-using QuantLib::Date;
-using QuantLib::Size;
-
 class InMemoryCashflowCube : public CashflowCube {
 public:
-    InMemoryCashflowCube(const std::set<std::string>& ids, const std::set<Date>& dates, Size samples)
+    InMemoryCashflowCube(InMemoryCashflowCube&) = delete;
+    InMemoryCashflowCube& operator=(InMemoryCashflowCube const&) = delete;
+
+    InMemoryCashflowCube(const std::set<std::string>& ids, const std::set<QuantLib::Date>& dates, QuantLib::Size samples)
         : dates_(dates), samples_(samples), data_(dates_.size() + 1, std::vector<std::set<Flow>*>(ids.size())) {
-        Size pos = 0;
+        QuantLib::Size pos = 0;
         for (const auto& id : ids) {
             idIdx_[id] = pos++;
         }
     }
-
-    InMemoryCashflowCube() = default;
 
     ~InMemoryCashflowCube() {
         for (auto& v : data_)
@@ -57,13 +55,13 @@ public:
                     delete[] p;
     }
 
-    Size numIds() const override { return idIdx_.size(); }
-    Size numDates() const override { return dates_.size(); }
-    Size samples() const override { return samples_; }
-    const std::map<std::string, Size>& idsAndIndexes() const override { return idIdx_; }
+    QuantLib::Size numIds() const override { return idIdx_.size(); }
+    QuantLib::Size numDates() const override { return dates_.size(); }
+    QuantLib::Size samples() const override { return samples_; }
+    const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override { return idIdx_; }
     const std::set<QuantLib::Date>& dates() const override { return dates_; }
 
-    const std::set<Flow>& get(Size i, Size j, Size k) const override {
+    const std::set<Flow>& get(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const override {
         static const std::set<Flow> empty;
         this->check(i, j, k);
         if (data_[j][i] == nullptr)
@@ -72,7 +70,7 @@ public:
             return data_[j][i][k];
     }
 
-    void set(const Flow& value, Size i, Size j, Size k) override {
+    void set(const Flow& value, QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) override {
         this->check(i, j, k);
         if (value.amount == 0.0)
             return;
@@ -88,19 +86,19 @@ public:
     }
 
 private:
-    void check(Size i, Size j, Size k) const {
+    void check(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const {
         QL_REQUIRE(i < numIds(), "Out of bounds on ids (i=" << i << ", numIds=" << numIds() << ")");
         QL_REQUIRE(j < numDates() + 1, "Out of bounds on dates (j=" << j << ", numDates=" << numDates() << ")");
         QL_REQUIRE(k < samples(), "Out of bounds on samples (k=" << k << ", samples=" << samples() << ")");
     }
 
     std::set<QuantLib::Date> dates_;
-    Size samples_ = 0;
+    QuantLib::Size samples_ = 0;
 
     // date, id, sample
     std::vector<std::vector<std::set<Flow>*>> data_;
 
-    std::map<std::string, Size> idIdx_;
+    std::map<std::string, QuantLib::Size> idIdx_;
 };
 
 } // namespace analytics
