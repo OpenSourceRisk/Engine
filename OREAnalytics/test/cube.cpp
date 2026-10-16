@@ -23,6 +23,7 @@
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/cube/jaggedcube.hpp>
+#include <orea/cube/jointcashflowcube.hpp>
 #include <orea/engine/filteredsensitivitystream.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parametricvar.hpp>
@@ -476,6 +477,76 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
     BOOST_CHECK_THROW(cube.set({"USD", 1.0}, cube.numIds(), 0, 0), std::exception);
     BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, cube.numDates() + 1, 0), std::exception);
     BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, 0, cube.samples()), std::exception);
+}
+
+BOOST_AUTO_TEST_CASE(testJointCashflowCube) {
+    const Date date(1, QuantLib::Jan, 2026);
+    const std::set<Date> dates{date};
+    auto cube1 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b", "d"}, dates, 2);
+    auto cube2 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "c"}, dates, 2);
+    JointCashflowCube joint(cube1, cube2);
+    BOOST_CHECK_EQUAL(joint.numIds(), 4);
+    BOOST_CHECK_EQUAL(joint.numDates(), 1);
+    BOOST_CHECK_EQUAL(joint.samples(), 2);
+    BOOST_CHECK(joint.dates() == dates);
+    BOOST_CHECK_EQUAL(joint.index("a"), 0);
+    BOOST_CHECK_EQUAL(joint.index("b"), 1);
+    BOOST_CHECK_EQUAL(joint.index("c"), 2);
+    BOOST_CHECK_EQUAL(joint.index("d"), 3);
+
+    for (const auto& [id, index] : joint.idsAndIndexes()) {
+        const auto& source = (id == "b" || id == "d") ? cube1 : cube2;
+        for (Size j = 0; j <= joint.numDates(); ++j) {
+            for (Size k = 0; k < joint.samples(); ++k) {
+                source->set({"USD", 10.0}, source->index(id), j, k);
+                joint.set({"USD", 5.0}, index, j, k);
+                joint.set({"USD", -3.0}, index, j, k);
+                const auto& flows = joint.get(index, j, k);
+                BOOST_CHECK(&flows == &source->get(source->index(id), j, k));
+                BOOST_REQUIRE_EQUAL(flows.size(), 2);
+                BOOST_CHECK_EQUAL(flows.find({"USD", 1.0})->amount, 15.0);
+                BOOST_CHECK_EQUAL(flows.find({"USD", -1.0})->amount, -3.0);
+            }
+        }
+    }
+    JointCashflowCube subset(cube1, cube2, {"c", "d"});
+    BOOST_CHECK(subset.ids() == (std::set<string>{"c", "d"}));
+    BOOST_CHECK(&subset.get(0, 1, 1) == &cube2->get(cube2->index("c"), 1, 1));
+    BOOST_CHECK(&subset.get(1, 1, 1) == &cube1->get(cube1->index("d"), 1, 1));
+
+    auto cube3 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"e"}, dates, 2);
+    JointCashflowCube three(std::vector<QuantLib::ext::shared_ptr<CashflowCube>>{cube1, cube2, cube3});
+    three.set({"EUR", 7.0}, three.index("e"), three.index(date + 1), 1);
+    BOOST_CHECK_EQUAL(cube3->get(0, 1, 1).begin()->amount, 7.0);
+
+    BOOST_CHECK_THROW(joint.get(joint.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, joint.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(joint.get(0, joint.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, 0, joint.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(joint.get(0, 0, joint.samples()), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, 0, 0, joint.samples()), std::exception);
+}
+
+BOOST_AUTO_TEST_CASE(testJointCashflowCubeErrors) {
+    const Date date(1, QuantLib::Jan, 2026);
+    const std::set<Date> dates{date};
+    auto cube = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a"}, dates, 2);
+    auto duplicate = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "b"}, dates, 2);
+    auto differentDates =
+        QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, std::set<Date>{date + 1}, 2);
+    auto differentSamples = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, dates, 3);
+    const std::vector<QuantLib::ext::shared_ptr<CashflowCube>> noCubes;
+    BOOST_CHECK_THROW(JointCashflowCube joint(noCubes), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(nullptr, cube), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, nullptr), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"a"}), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"missing"}), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentDates), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentSamples), std::exception);
+    JointCashflowCube subset(cube, duplicate, {"b"});
+    BOOST_CHECK_EQUAL(subset.numIds(), 1);
+    BOOST_CHECK_EQUAL(subset.index("b"), 0);
 }
 
 BOOST_AUTO_TEST_CASE(testCashflowCubeFileIO) {

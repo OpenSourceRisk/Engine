@@ -79,6 +79,7 @@ cube/cubeinterpretation.cpp
 cube/cubewriter.cpp
 cube/inmemorycubeopt.cpp
 cube/jaggedcube.cpp
+cube/jointcashflowcube.cpp
 cube/jointnpvcube.cpp
 cube/jointnpvsensicube.cpp
 cube/overlaynpvcube.cpp
@@ -325,6 +326,7 @@ cube/inmemorycube.hpp
 cube/inmemorycashflowcube.hpp
 cube/inmemorycubeopt.hpp
 cube/jaggedcube.hpp
+cube/jointcashflowcube.hpp
 cube/jointnpvcube.hpp
 cube/jointnpvsensicube.hpp
 cube/npvcube.hpp

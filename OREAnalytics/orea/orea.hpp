@@ -92,6 +92,7 @@
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/inmemorycubeopt.hpp>
 #include <orea/cube/jaggedcube.hpp>
+#include <orea/cube/jointcashflowcube.hpp>
 #include <orea/cube/jointnpvcube.hpp>
 #include <orea/cube/jointnpvsensicube.hpp>
 #include <orea/cube/npvcube.hpp>
