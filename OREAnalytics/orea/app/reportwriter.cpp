@@ -538,7 +538,7 @@ void ReportWriter::writeCashflowCube(ore::data::Report& report, const QuantLib::
                     report.add(id)
                         .add(nettingSet)
                         .add(j + 1)
-                        .add(j < cube->dates().size() ? cube->dates()[j] : Date::maxDate())
+                        .add(j < cube->dates().size() ? *std::next(cube->dates().begin(), j) : Date::maxDate())
                         .add(k + 1)
                         .add(flow.ccy)
                         .add(flow.amount);

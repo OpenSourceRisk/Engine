@@ -429,6 +429,14 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
     BOOST_CHECK_EQUAL(cube.index("trade-b"), 1);
     BOOST_CHECK_EQUAL(cube.index(firstDate), 0);
     BOOST_CHECK_EQUAL(cube.index(secondDate), 1);
+    BOOST_CHECK_EQUAL(cube.index(firstDate - 1), 0);
+    BOOST_CHECK_EQUAL(cube.index(firstDate + 1), 1);
+    BOOST_CHECK_EQUAL(cube.index(secondDate - 1), 1);
+    BOOST_CHECK_EQUAL(cube.index(secondDate + 1), 2);
+    const CashflowCube& baseCube = cube;
+    BOOST_CHECK_EQUAL(baseCube.index(firstDate + 1), 1);
+    InMemoryCashflowCube noDates(ids, {}, 2);
+    BOOST_CHECK_EQUAL(noDates.index(firstDate), 0);
     BOOST_CHECK(cube.ids() == ids);
     BOOST_CHECK_EQUAL(cube.get(0, 0, 0).size(), 0);
 

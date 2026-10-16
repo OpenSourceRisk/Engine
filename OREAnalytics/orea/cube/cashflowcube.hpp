@@ -31,7 +31,6 @@
 #include <map>
 #include <set>
 #include <string>
-#include <tuple>
 #include <vector>
 
 namespace ore {
@@ -40,12 +39,12 @@ namespace analytics {
 class CashflowCube {
 public:
     struct Flow {
-        std::string ccy;       // pay currency
-        mutable double amount; // positive = inflow, negative = outflow; in-place aggregation must preserve sign
+        std::string ccy;             // pay currency
+        mutable double amount = 0.0; // positive = inflow, negative = outflow; in-place aggregation must preserve sign
     };
 
-    CashflowCube() = default;
-    virtual ~CashflowCube() = default;
+    CashflowCube();
+    virtual ~CashflowCube();
 
     virtual QuantLib::Size numIds() const = 0;
     virtual QuantLib::Size numDates() const = 0;
@@ -73,30 +72,7 @@ public:
     virtual void set(const Flow& value, QuantLib::Size id, QuantLib::Size date, QuantLib::Size sample) = 0;
 };
 
-// impl
-
-inline bool operator<(const CashflowCube::Flow& a, const CashflowCube::Flow& b) {
-    return std::make_tuple(a.ccy, a.amount < 0.0) < std::make_tuple(b.ccy, b.amount < 0.0);
-}
-
-inline std::set<std::string> CashflowCube::ids() const {
-    std::set<std::string> result;
-    for (const auto& [id, pos] : idsAndIndexes()) {
-        result.insert(id);
-    }
-    return result;
-}
-
-inline QuantLib::Size CashflowCube::index(const std::string& id) const {
-    if (const auto& it = idsAndIndexes().find(id); it != idsAndIndexes().end()) {
-        return it->second;
-    }
-    QL_FAIL("CashflowCube can't find an index for id " << id);
-}
-
-inline QuantLib::Size CashflowCube::index(const QuantLib::Date& date) const {
-    return std::distance(dates().begin(), dates().lower_bound(date));
-}
+bool operator<(const CashflowCube::Flow& a, const CashflowCube::Flow& b);
 
 } // namespace analytics
 } // namespace ore

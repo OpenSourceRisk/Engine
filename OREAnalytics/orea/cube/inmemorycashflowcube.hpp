@@ -40,59 +40,29 @@ public:
     InMemoryCashflowCube(InMemoryCashflowCube&) = delete;
     InMemoryCashflowCube& operator=(InMemoryCashflowCube const&) = delete;
 
-    InMemoryCashflowCube(const std::set<std::string>& ids, const std::set<QuantLib::Date>& dates, QuantLib::Size samples)
-        : dates_(dates), samples_(samples), data_(dates_.size() + 1, std::vector<std::set<Flow>*>(ids.size())) {
-        QuantLib::Size pos = 0;
-        for (const auto& id : ids) {
-            idIdx_[id] = pos++;
-        }
-    }
+    InMemoryCashflowCube(const std::set<std::string>& ids, const std::set<QuantLib::Date>& dates, QuantLib::Size samples);
 
-    ~InMemoryCashflowCube() {
-        for (auto& v : data_)
-            for (auto p : v)
-                if (p)
-                    delete[] p;
-    }
+    ~InMemoryCashflowCube() override;
 
-    QuantLib::Size numIds() const override { return idIdx_.size(); }
-    QuantLib::Size numDates() const override { return dates_.size(); }
-    QuantLib::Size samples() const override { return samples_; }
-    const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override { return idIdx_; }
-    const std::set<QuantLib::Date>& dates() const override { return dates_; }
+    QuantLib::Size numIds() const override;
+    QuantLib::Size numDates() const override;
+    QuantLib::Size samples() const override;
+    const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override;
+    const std::set<QuantLib::Date>& dates() const override;
 
-    const std::set<Flow>& get(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const override {
-        static const std::set<Flow> empty;
-        this->check(i, j, k);
-        if (data_[j][i] == nullptr)
-            return empty;
-        else
-            return data_[j][i][k];
-    }
+    using CashflowCube::index;
 
-    void set(const Flow& value, QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) override {
-        this->check(i, j, k);
-        if (value.amount == 0.0)
-            return;
-        if (data_[j][i] == nullptr) {
-            data_[j][i] = new std::set<Flow>[samples_];
-        }
-        auto& flows = data_[j][i][k];
-        if (auto it = flows.find(value); it != flows.end()) {
-            it->amount += value.amount;
-        } else {
-            flows.insert(value);
-        }
-    }
+    QuantLib::Size index(const QuantLib::Date& date) const override;
+
+    const std::set<Flow>& get(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const override;
+
+    void set(const Flow& value, QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) override;
 
 private:
-    void check(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const {
-        QL_REQUIRE(i < numIds(), "Out of bounds on ids (i=" << i << ", numIds=" << numIds() << ")");
-        QL_REQUIRE(j < numDates() + 1, "Out of bounds on dates (j=" << j << ", numDates=" << numDates() << ")");
-        QL_REQUIRE(k < samples(), "Out of bounds on samples (k=" << k << ", samples=" << samples() << ")");
-    }
+    void check(QuantLib::Size i, QuantLib::Size j, QuantLib::Size k) const;
 
     std::set<QuantLib::Date> dates_;
+    std::map<QuantLib::Date, QuantLib::Size> dateIdx_;
     QuantLib::Size samples_ = 0;
 
     // date, id, sample

@@ -73,10 +73,12 @@ app/reportwriters/scenarioreportwriter.cpp
 app/reportwriters/simmreportwriter.cpp
 app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
+cube/cashflowcube.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
 cube/cubeinterpretation.cpp
 cube/cubewriter.cpp
+cube/inmemorycashflowcube.cpp
 cube/inmemorycubeopt.cpp
 cube/jaggedcube.cpp
 cube/jointcashflowcube.cpp
