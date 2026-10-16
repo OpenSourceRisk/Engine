@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <boost/test/unit_test.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -407,6 +408,70 @@ QuantLib::ext::shared_ptr<Portfolio> buildPortfolio(Size portfolioSize, QuantLib
 BOOST_FIXTURE_TEST_SUITE(OREAnalyticsTestSuite, ore::test::OreaTopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CubeTest)
+
+BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
+    const Date firstDate(1, QuantLib::Jan, 2025);
+    const Date secondDate(1, QuantLib::Jan, 2026);
+    const std::set<string> ids{"trade-b", "trade-a"};
+    const std::set<Date> dates{firstDate, secondDate};
+    InMemoryCashflowCube cube(ids, dates, 2);
+
+    BOOST_CHECK_EQUAL(cube.numIds(), 2);
+    BOOST_CHECK_EQUAL(cube.numDates(), 2);
+    BOOST_CHECK_EQUAL(cube.samples(), 2);
+    BOOST_CHECK_EQUAL(cube.index("trade-a"), 0);
+    BOOST_CHECK_EQUAL(cube.index("trade-b"), 1);
+    BOOST_CHECK_EQUAL(cube.index(firstDate), 0);
+    BOOST_CHECK_EQUAL(cube.index(secondDate), 1);
+    BOOST_CHECK(cube.ids() == ids);
+    BOOST_CHECK_EQUAL(cube.get(0, 0, 0).size(), 0);
+
+    cube.set({"USD", 10.0}, 0, 0, 0);
+    cube.set({"USD", 5.0}, 0, 0, 0);
+    cube.set({"USD", -3.0}, 0, 0, 0);
+    cube.set({"EUR", 2.0}, 0, 0, 0);
+    cube.set({"JPY", 0.0}, 0, 0, 0);
+    cube.set({"GBP", 4.0}, 1, 1, 1);
+
+    const auto& flows = cube.get(0, 0, 0);
+    BOOST_CHECK_EQUAL(flows.size(), 3);
+    const auto positiveUsd = flows.find({"USD", 1.0});
+    BOOST_REQUIRE(positiveUsd != flows.end());
+    BOOST_CHECK_EQUAL(positiveUsd->amount, 15.0);
+    const auto negativeUsd = flows.find({"USD", -1.0});
+    BOOST_REQUIRE(negativeUsd != flows.end());
+    BOOST_CHECK_EQUAL(negativeUsd->amount, -3.0);
+    cube.set({"USD", -4.0}, 0, 0, 0);
+    BOOST_CHECK_EQUAL(negativeUsd->amount, -7.0);
+    BOOST_CHECK_EQUAL(flows.size(), 3);
+    const auto positiveEur = flows.find({"EUR", 1.0});
+    BOOST_REQUIRE(positiveEur != flows.end());
+    BOOST_CHECK_EQUAL(positiveEur->amount, 2.0);
+    const auto& otherFlows = cube.get(1, 1, 1);
+    BOOST_REQUIRE_EQUAL(otherFlows.size(), 1);
+    BOOST_CHECK_EQUAL(otherFlows.begin()->ccy, "GBP");
+    BOOST_CHECK_EQUAL(otherFlows.begin()->amount, 4.0);
+
+    const Size lastBucket = cube.index(secondDate + 1);
+    BOOST_CHECK_EQUAL(lastBucket, cube.numDates());
+    BOOST_CHECK(cube.get(0, lastBucket, 0).empty());
+    cube.set({"CHF", 6.0}, 0, lastBucket, 0);
+    cube.set({"CHF", 2.0}, 0, lastBucket, 0);
+    const auto& lastBucketFlows = cube.get(0, lastBucket, 0);
+    BOOST_REQUIRE_EQUAL(lastBucketFlows.size(), 1);
+    BOOST_CHECK_EQUAL(lastBucketFlows.begin()->ccy, "CHF");
+    BOOST_CHECK_EQUAL(lastBucketFlows.begin()->amount, 8.0);
+    BOOST_CHECK(cube.get(0, lastBucket, 1).empty());
+    BOOST_CHECK(cube.get(0, cube.index(secondDate), 0).empty());
+
+    BOOST_CHECK_THROW(cube.index("missing"), std::exception);
+    BOOST_CHECK_THROW(cube.get(cube.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(cube.get(0, cube.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(cube.get(0, 0, cube.samples()), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, cube.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, cube.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, 0, cube.samples()), std::exception);
+}
 
 BOOST_AUTO_TEST_CASE(testSinglePrecisionInMemoryCube) {
     // trades, dates, samples

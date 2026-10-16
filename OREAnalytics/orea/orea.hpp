@@ -82,11 +82,13 @@
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/app/zerosensitivityloader.hpp>
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/cube_io_utils.hpp>
 #include <orea/cube/cubecsvreader.hpp>
 #include <orea/cube/cubeinterpretation.hpp>
 #include <orea/cube/cubewriter.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/inmemorycubeopt.hpp>
 #include <orea/cube/jaggedcube.hpp>

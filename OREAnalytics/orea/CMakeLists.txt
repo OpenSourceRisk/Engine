@@ -315,12 +315,14 @@ app/structuredanalyticserror.hpp
 app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
 auto_link.hpp
+cube/cashflowcube.hpp
 cube/cube_io.hpp
 cube/cube_io_utils.hpp
 cube/cubecsvreader.hpp
 cube/cubeinterpretation.hpp
 cube/cubewriter.hpp
 cube/inmemorycube.hpp
+cube/inmemorycashflowcube.hpp
 cube/inmemorycubeopt.hpp
 cube/jaggedcube.hpp
 cube/jointnpvcube.hpp
