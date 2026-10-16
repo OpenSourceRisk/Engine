@@ -2367,12 +2367,17 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
     std::function<vector<TradeCashflowReportData>()> cfGenerator;
 
     auto pc = segment->pillarChoice();
-    for (const auto& quoteId : futureSegment->quotes()) {
 
-        // Check that we have a valid quote.
-        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+    for (const auto& [_, quote] : populateFutureQuotes(futureSegment)) {
+        auto const& marketQuote = quote.price;
         if (!marketQuote)
             continue;
+        Handle<Quote> convexityQuote;
+        if (futureSegment->includeConvexityAdjustment()) {
+            QL_REQUIRE(quote.convexityAdjustment,
+                       "YieldCurve::addFutures(): missing convexity adjustment quote for " << marketQuote->name());
+            convexityQuote = quote.convexityAdjustment->quote();
+        }
 
         ext::shared_ptr<RateHelper> helper;
         string helperType;
@@ -2383,7 +2388,8 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             auto futureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote);
             QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'OIFutureQuote'.");
 
-            auto oiFuturehelper = createOiFutureHelper(asofDate_, futureQuote, futureConvention, onIndex, pc);
+            auto oiFuturehelper =
+                createOiFutureHelper(asofDate_, futureQuote, convexityQuote, futureConvention, onIndex, pc);
             if (!oiFuturehelper)
                 continue;
 
@@ -2438,7 +2444,7 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'MMFutureQuote'.");
 
             // Create a MM future helper
-            auto mmFuturehelper = createMmFutureHelper(asofDate_, futureQuote, futureConvention, pc);
+            auto mmFuturehelper = createMmFutureHelper(asofDate_, futureQuote, convexityQuote, futureConvention, pc);
             if (!mmFuturehelper)
                 continue;
 
@@ -3812,6 +3818,41 @@ void YieldCurve::addCrossCcyResettingFixFloatSwaps(const Size index,
     }
 }
 
+YieldCurve::FutureQuoteMap
+YieldCurve::populateFutureQuotes(const ext::shared_ptr<SimpleYieldCurveSegment>& futureSegment) const {
+    FutureQuoteMap result;
+    for (const auto& quoteId : futureSegment->quotes()) {
+        auto marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+        FutureKey key;
+        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
+            key = {mm->ccy(), mm->expiry(), mm->contract(), mm->tenor()};
+        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
+            key = {oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor()};
+        } else {
+            QL_FAIL("YieldCurve::addFutures(): internal error: can not cast future quote to MMFutureQuote or "
+                    "OIFutureQuote. contact dev.");
+        }
+        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.price,
+                       "YieldCurve::populateFutureQuotes(): duplicate future price quote " << marketQuote->name());
+            v.price = marketQuote;
+        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.convexityAdjustment,
+                       "YieldCurve::populateFutureQuotes(): duplicate future convexity adjustment quote "
+                           << marketQuote->name());
+            v.convexityAdjustment = marketQuote;
+        } else {
+            QL_FAIL("YieldCurve::addFutures(): quote type of future (" << marketQuote->quoteType()
+                                                                       << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
+        }
+    }
+    return result;
+}
+
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
 
 const Handle<YieldTermStructure>& YieldCurve::flattenedHandle(const string& specName) const {
@@ -4058,9 +4099,10 @@ ext::shared_ptr<FraRateHelper> createFraHelper(const ext::shared_ptr<MarketDatum
     QL_FAIL("Market quote '" << quote->name() << "' was not of type 'ImmFraQuote' or 'FRAQuote'.");
 }
 
-ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date& asof,
-    const ext::shared_ptr<OIFutureQuote>& quote, const ext::shared_ptr<FutureConvention>& convention,
-    const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
+ext::shared_ptr<OvernightIndexFutureRateHelper>
+createOiFutureHelper(const Date& asof, const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
+                     const ext::shared_ptr<FutureConvention>& convention,
+                     const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
 
     // Check that the tenor of the quote is expressed in months or years.
     // Otherwise, the date calculations below do not make sense.
@@ -4085,11 +4127,13 @@ ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date&
     }
 
     return ext::make_shared<OvernightIndexFutureRateHelper>(quote->quote(), startDate, endDate, onIndex,
-        Handle<Quote>(), convention->overnightIndexFutureNettingType(), pillarChoice(pc));
+        convexityQuote, convention->overnightIndexFutureNettingType(), pillarChoice(pc));
 }
 
 ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const ext::shared_ptr<MMFutureQuote>& quote,
-    const ext::shared_ptr<FutureConvention>& convention, YieldCurveSegment::PillarChoice pc) {
+                                                        const Handle<Quote>& convexityQuote,
+                                                        const ext::shared_ptr<FutureConvention>& convention,
+                                                        YieldCurveSegment::PillarChoice pc) {
 
     // Validate the date generation rule.
     using FCDGR = FutureConvention::DateGenerationRule;
@@ -4126,11 +4170,13 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
 
     if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
         Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
-        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, 0.0, futuresType,
-            effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, convexityQuote, futuresType,
+                                                   effPillarChoice, customPillarDate,
+                                                   allowCustomPillarAfterLatestRelevantDate);
     } else {
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
-            0.0, Futures::Custom, effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+                                                   convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
+                                                   allowCustomPillarAfterLatestRelevantDate);
     }
 }
 
@@ -4241,8 +4287,8 @@ ext::shared_ptr<BMASwapRateHelper> createBmaSwapHelper(const ext::shared_ptr<BMA
     const ext::shared_ptr<BMAIndexWrapper>& bmaIndex, const ext::shared_ptr<IborIndex>& iborIndex,
     YieldCurveSegment::PillarChoice pc) {
 
-    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), bmaIndex->fixingDays(),
-        bmaIndex->fixingCalendar(), quote->term(), bmaIndex->businessDayConvention(), bmaIndex->dayCounter(),
+    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), convention->bmaSettlementDays(),
+        convention->bmaLegCalendar(), quote->term(), bmaIndex->businessDayConvention(), convention->bmaLegDayCounter(),
         bmaIndex->bma(), convention->bmaPaymentCalendar(), convention->bmaPaymentConvention(),
         convention->bmaPaymentLag(), convention->indexSettlementDays(), convention->indexPaymentPeriod(),
         convention->indexConvention(), iborIndex, convention->indexPaymentCalendar(),

@@ -53,7 +53,7 @@ public:
     BMAIndexWrapper(const QuantLib::ext::shared_ptr<QuantLib::BMAIndex>& bma, const Handle<YieldTermStructure>& h)
         : IborIndex(bma->name(), bma->tenor(), bma->fixingDays(), bma->currency(), bma->fixingCalendar(),
                     ModifiedFollowing, false, bma->dayCounter(), h),
-          bma_(new BMAIndex(h)) {}
+          bma_(new BMAIndex(h, bma->fixingCalendar(), bma->dayCounter())) {}
 
     // overwrite all the virtual methods
     std::string name() const override { return bma_->name(); }

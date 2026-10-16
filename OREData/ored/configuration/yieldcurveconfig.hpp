@@ -196,7 +196,7 @@ public:
     SimpleYieldCurveSegment() {}
     //! Detailed constructor
     SimpleYieldCurveSegment(const string& typeID, const string& conventionsID, const vector<string>& quotes,
-                            const string& projectionCurveID = string());
+                            const string& projectionCurveID = string(), const bool includeConvexityAdjustment = false);
     //! Default destructor
     virtual ~SimpleYieldCurveSegment() {}
     //@}
@@ -210,6 +210,7 @@ public:
     //! \name Inspectors
     //@{
     const string& projectionCurveID() const { return projectionCurveID_; }
+    bool includeConvexityAdjustment() const { return includeConvexityAdjustment_; }
     //@}
 
     //! \name Visitability
@@ -218,7 +219,9 @@ public:
     //@}
 
 private:
+    void addConvexityAdjustmentQuotes();
     string projectionCurveID_;
+    bool includeConvexityAdjustment_ = false;
 };
 
 //! Average OIS yield curve segment

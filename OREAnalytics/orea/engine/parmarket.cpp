@@ -825,12 +825,13 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
             auto oiFutureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(md);
             QL_REQUIRE(oiFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is an overnight index so expected an 'OIFutureQuote' while processing futures for " << curveId);
-            helper = createOiFutureHelper(asof, oiFutureQuote, futureConvention, onIndex, pillarChoice);
+            helper = createOiFutureHelper(asof, oiFutureQuote, Handle<Quote>(), futureConvention, onIndex,
+                pillarChoice);
         } else {
             auto mmFutureQuote = ext::dynamic_pointer_cast<MMFutureQuote>(md);
             QL_REQUIRE(mmFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is not an overnight index so expected a 'MMFutureQuote' while processing futures for " << curveId);
-            helper = createMmFutureHelper(asof, mmFutureQuote, futureConvention, pillarChoice);
+            helper = createMmFutureHelper(asof, mmFutureQuote, Handle<Quote>(), futureConvention, pillarChoice);
         }
 
         // Note helper may be null if date implied from future quote is not sensible relative to the `asof` date.

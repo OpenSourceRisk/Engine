@@ -831,6 +831,9 @@ public:
     QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> bmaIndex() const;
     const string& indexName() const { return strIndex_; }
     const string& bmaIndexName() const { return strBmaIndex_; }
+    const Calendar& bmaLegCalendar() const { return bmaLegCalendar_; }
+    Natural bmaSettlementDays() const { return bmaSettlementDays_; }
+    const DayCounter& bmaLegDayCounter() const { return bmaLegDayCounter_; }
     const Calendar& bmaPaymentCalendar() const { return bmaPaymentCalendar_; }
     BusinessDayConvention bmaPaymentConvention() const { return bmaPaymentConvention_; }
     Natural bmaPaymentLag() const { return bmaPaymentLag_; }
@@ -851,6 +854,9 @@ public:
     //@}
 
 private:
+    Calendar bmaLegCalendar_;
+    Natural bmaSettlementDays_;
+    DayCounter bmaLegDayCounter_;
     Calendar bmaPaymentCalendar_;
     BusinessDayConvention bmaPaymentConvention_;
     Natural bmaPaymentLag_;
@@ -865,6 +871,9 @@ private:
     // Strings to store the inputs
     string strIndex_;
     string strBmaIndex_;
+    string strBmaLegCalendar_;
+    string strBmaSettlementDays_;
+    string strBmaLegDayCounter_;
     string strBmaPaymentCalendar_;
     string strBmaPaymentConvention_;
     string strBmaPaymentLag_;
