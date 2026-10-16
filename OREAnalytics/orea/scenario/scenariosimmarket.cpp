@@ -42,7 +42,6 @@
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
-
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
 #include <qle/indexes/inflationindexobserver.hpp>
@@ -73,6 +72,7 @@
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 #include <qle/termstructures/proxyswaptionvolatility.hpp>
+#include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 #include <qle/termstructures/sabrstrippedoptionletadapter.hpp>
 #include <qle/termstructures/spreadedblackvolatilitycurve.hpp>
 #include <qle/termstructures/spreadedblackvolatilitysurfacemoneyness.hpp>
@@ -1591,11 +1591,9 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         index = Handle<IborIndex>(fallbackIndex->originalIndex());
 
     // Clone the index linked to the new SSM yield term structure handle as forwarding term structure.
-    // Note: if `linkedToRfr` is true, ych is still empty and the creation of the fallback index in the if branch below 
-    //       fails due to calls like `originalIndex->forwardingTermStructure()->dayCounter()` in 
-    //       `SpreadedIndexYieldCurve`. So set `ssmIndex` to `index` in this case. It then gets replaced in the if 
-    //        branch below in any case.
-    ext::shared_ptr<IborIndex> ssmIndex = linkedToRfr ? *index : index->clone(ych);
+    // Note: if `linkedToRfr` is true, `ych` is still empty. However, if `linkedToRfr` is true, then 
+    //       `iborFallbackActive` is `true` and we deal with this in the `if (iborFallbackActive)` branch below.
+    ext::shared_ptr<IborIndex> ssmIndex = index->clone(ych);
 
     // Handle Ibor fallback indices.
     if (iborFallbackActive) {
@@ -1609,6 +1607,14 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         auto ssmRfrIndex = ext::dynamic_pointer_cast<OvernightIndex>(*ssmRfrIndexIt->second);
         QL_REQUIRE(ssmRfrIndex, "Could not cast '" << fallbackData.rfrIndex << "' to overnight index when "
             "building the ibor fallback index '" << name << "'");
+
+        // In this case, we don't care about the forwarding term structure of the original index because we have 
+        // iborFallbackActive = true. We just set it to the forwarding term structure of the RFR index. We do this so 
+        // that construction of the fallback index below does not fail due to calls like
+        // `originalIndex->forwardingTermStructure()->dayCounter()`,
+        // `originalIndex->forwardingTermStructure()->maxDate()`, etc. in `SpreadedIndexYieldCurve`.
+        if (linkedToRfr)
+            ssmIndex = ssmIndex->clone(ssmRfrIndex->forwardingTermStructure());
 
         bool useRfr = linkedToRfr || iborFallbackConfig_->useRfrCurveInSimulationMarket();
         if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(ssmIndex))
@@ -3625,6 +3631,11 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
 
     const auto& ycd = ycdResult.data.get();
 
+    // Wrap the yield curve handle to allow for theta if it is specified in an associated sensitivity configuration.
+    auto ycrd = parseYieldCurveRollDown(parameters_->yieldCurveRollDown());
+    Handle<YieldTermStructure> wrappedYtsh(ext::make_shared<RolledDownYieldTermStructure>(
+        ycd.ytsh, ycd.flattenedYtsh, ycrd));
+
     // If this is a linked yield curve, we don't write any quotes for it. The quotes that will be bumped will be 
     // written for the top-level parent curve from ParMarket. We return the yield curve handle and it will be added to
     // the yieldCurves_ container or linked to an IR index and added to iborIndices_ at the call site so that SSM can 
@@ -3637,7 +3648,7 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     // RiskFactorKey's { DiscountCurve, USD, <RiskFactorIndex> }. Bumping these quotes will impact both the USD 
     // discount curve and the USD-SOFR forwarding term structure.
     if (ycdResult.linked)
-        return ycd.ytsh;
+        return wrappedYtsh;
 
     // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
     map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
@@ -3673,7 +3684,7 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     // Record this risk factor type and name as having par rates.
     parRiskFactors_.insert(RiskFactorKey{rfKeyType, name});
 
-    return ycd.ytsh;
+    return wrappedYtsh;
 }
 
 ext::shared_ptr<SwaptionVolatilityStructure> ScenarioSimMarket::createNonSimYieldSwaptionVol(const string& name,

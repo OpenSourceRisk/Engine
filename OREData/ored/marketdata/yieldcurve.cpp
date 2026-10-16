@@ -1109,13 +1109,6 @@ YieldCurve::flattenPiecewiseCurve(const std::size_t index, const QuantLib::ext::
                                   const std::size_t mixedInterpolationSize, const vector<RateHelperData>& instruments,
                                   const std::vector<Date>& curvePillarDates) {
 
-    if (preserveQuoteLinkage_) {
-        if (!extrapolation_[index]) {
-            yieldts->enableExtrapolation(false);
-        }
-        return yieldts;
-    }
-
     // Build fixed zero/discount curve that matches the bootstrapped curve
     // initially, but does NOT react to quote changes: This is a workaround
     // for a QuantLib problem, where a fixed reference date piecewise
@@ -1892,8 +1885,20 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
 
     Size i = 0;
     for (auto const index : indices) {
-        p_[index] = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i], instrumentSets[i],
-                                          curvePillarDates[i]);
+
+        // Need the flattened yield term structure in both branches below.
+        auto flattenedYts = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i],
+            instrumentSets[i], curvePillarDates[i]);
+
+        if (preserveQuoteLinkage_) {
+            p_[index] = yieldTermStructures[i];
+            if (!extrapolation_[index])
+                p_[index]->enableExtrapolation(false);
+            flattenedYtshs_.emplace(index, flattenedYts);
+        } else {
+            p_[index] = flattenedYts;
+        }
+
         populateNodeInfo(index, instrumentSets[i]);
         ++i;
     }
@@ -3849,6 +3854,17 @@ YieldCurve::populateFutureQuotes(const ext::shared_ptr<SimpleYieldCurveSegment>&
 }
 
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
+
+const Handle<YieldTermStructure>& YieldCurve::flattenedHandle(const string& specName) const {
+    if (!preserveQuoteLinkage_) {
+        return handle(specName);
+    } else {
+        auto curveIndex = index(specName);
+        QL_REQUIRE(flattenedYtshs_.contains(curveIndex), "YieldCurve: flattened yield term structure handle not "
+            "available for spec name: " << specName);
+        return flattenedYtshs_.at(curveIndex);
+    }
+}
 
 QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> YieldCurve::calibrationInfo(const std::string& specName) const {
     return calibrationInfo_[index(specName)];
