@@ -56,6 +56,7 @@ namespace analytics {
 
 class SensitivityCube;
 class NPVCube;
+class CashflowCube;
 class HistoricalScenarioLoader;
 class IMScheduleResults;
 class Crif;
@@ -101,6 +102,11 @@ public:
 
     virtual void writeCube(ore::data::Report& report, const QuantLib::ext::shared_ptr<NPVCube>& cube,
                            const std::map<std::string, std::string>& nettingSetMap = std::map<std::string, std::string>());
+
+    //! Write one row per flow, with one-based bucket/sample indices and the bucket's upper date bound.
+    //! The final, unbounded bucket uses nullString() for its date.
+    virtual void writeCashflowCube(ore::data::Report& report, const QuantLib::ext::shared_ptr<CashflowCube>& cube,
+                                   const std::map<std::string, std::string>& nettingSetMap = {});
 
     virtual void writeStockSplitReport(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
                                        const QuantLib::ext::shared_ptr<HistoricalScenarioLoader>& hsloader,
