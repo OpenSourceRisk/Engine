@@ -67,6 +67,11 @@ using std::vector;
 
 namespace {
 
+struct FileCleanup {
+    string filename;
+    ~FileCleanup() { std::filesystem::remove(filename); }
+};
+
 void initCube(NPVCube& cube) {
     // Set every (i,j,k,d) node to be i*1000000 + j + (k/1000000) + d*3
     for (Size i = 0; i < cube.numIds(); ++i) {
@@ -473,6 +478,72 @@ BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
     BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, 0, cube.samples()), std::exception);
 }
 
+BOOST_AUTO_TEST_CASE(testCashflowCubeFileIO) {
+    const Date firstDate(1, QuantLib::Jan, 2025);
+    const std::set<string> ids{"trade-b", "trade-a"};
+    for (const auto& dates : {std::set<Date>{firstDate, firstDate + 365}, std::set<Date>{}}) {
+        InMemoryCashflowCube cube(ids, dates, 2);
+        for (Size j = 0; j <= cube.numDates(); ++j) {
+            cube.set({"USD", 0.12345678901234567 * (j + 1)}, 0, j, 0);
+            cube.set({"USD", -987.6543210987654 * (j + 1)}, 0, j, 0);
+            cube.set({"EUR", 3.0}, 0, j, 0);
+            cube.set({"GBP", 4.0}, 1, j, 1);
+        }
+        for (const string extension : {".csv", ".txt", ".csv.gz"}) {
+            const string filename = unique_path().string() + extension;
+            FileCleanup cleanup{filename};
+            for (unsigned int level : {1u, 9u}) {
+                saveCashflowCube(filename, cube, level);
+                const auto loaded = loadCashflowCube(filename);
+                BOOST_CHECK(loaded->ids() == cube.ids());
+                BOOST_CHECK(loaded->dates() == cube.dates());
+                BOOST_CHECK_EQUAL(loaded->numDates(), cube.numDates());
+                BOOST_CHECK_EQUAL(loaded->samples(), cube.samples());
+                for (const auto& [id, i] : cube.idsAndIndexes()) {
+                    for (Size j = 0; j <= cube.numDates(); ++j) {
+                        for (Size k = 0; k < cube.samples(); ++k) {
+                            const auto& expected = cube.get(i, j, k);
+                            const auto& actual = loaded->get(loaded->index(id), j, k);
+                            BOOST_REQUIRE_EQUAL(actual.size(), expected.size());
+                            for (const auto& flow : expected) {
+                                const auto it = actual.find(flow);
+                                BOOST_REQUIRE(it != actual.end());
+                                BOOST_CHECK_EQUAL(it->amount, flow.amount);
+                            }
+                        }
+                    }
+                }
+            }
+            InMemoryCashflowCube emptyCube(ids, dates, 2);
+            saveCashflowCube(filename, emptyCube);
+            const auto empty = loadCashflowCube(filename);
+            BOOST_CHECK(empty->get(0, empty->numDates(), 0).empty());
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testCashflowCubeFileIOErrors) {
+    const string filename = unique_path().string() + ".csv";
+    FileCleanup cleanup{filename};
+    BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+    InMemoryCashflowCube cube({"trade"}, {}, 1);
+    BOOST_CHECK_THROW(saveCashflowCube(filename + "/cube.csv", cube), std::exception);
+    for (const string record : {"0,0,0,USD,invalid", "1,0,0,USD,1", "0,1,0,USD,1", "0,0,1,USD,1",
+                               "0,0,0USD,1", "0,0,0,USD,1,"}) {
+        saveCashflowCube(filename, cube);
+        {
+            std::ofstream out(filename, std::ios::app);
+            out << record << '\n';
+        }
+        BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+    }
+    {
+        std::ofstream out(filename);
+        out << "# numIds     : 1\n";
+    }
+    BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+}
+
 BOOST_AUTO_TEST_CASE(testSinglePrecisionInMemoryCube) {
     // trades, dates, samples
     std::set<string> ids {string("id")}; // the overlap doesn't matter
@@ -659,10 +730,8 @@ BOOST_AUTO_TEST_CASE(testCubeCompressionLevel) {
     string filename1 = unique_path().string() + ".csv.gz";
     string filename9 = unique_path().string() + ".csv.gz";
 
-    auto cleanup = std::shared_ptr<void>(nullptr, [&](void*) {
-        std::filesystem::remove(filename1);
-        std::filesystem::remove(filename9);
-    });
+    FileCleanup cleanup1{filename1};
+    FileCleanup cleanup9{filename9};
 
     // Save with level 1 (fastest, largest)
     saveCube(filename1, NPVCubeWithMetaData{cube, nullptr, QuantLib::ext::nullopt, QuantLib::ext::nullopt}, 1);
