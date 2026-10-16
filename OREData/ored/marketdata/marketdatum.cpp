@@ -66,6 +66,8 @@ std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type) 
         return out << "RATE_SLNVOL";
     case MarketDatum::QuoteType::BASE_CORRELATION:
         return out << "BASE_CORRELATION";
+    case MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT:
+        return out << "CONVEXITY_ADJUSTMENT";
     case MarketDatum::QuoteType::SHIFT:
         return out << "SHIFT";
     case MarketDatum::QuoteType::TRANSITION_PROBABILITY:
