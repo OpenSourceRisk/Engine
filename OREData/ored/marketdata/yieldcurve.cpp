@@ -2361,59 +2361,17 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
     // Store the cashflow generator function for the future instrument.
     std::function<vector<TradeCashflowReportData>()> cfGenerator;
 
-    // Collect the price and convexity adjustment quotes
-    using FutureDesc = std::tuple<std::string, std::string, std::string, Period>;
-    std::map<FutureDesc, ext::shared_ptr<MarketDatum>> futurePrices;
-    std::map<FutureDesc, ext::shared_ptr<MarketDatum>> futureConvexityAdjustments;
-    std::vector<FutureDesc> futureDescriptions;
-
-    for (const auto& quoteId : futureSegment->quotes()) {
-        auto marketQuote = loader_.get(quoteId, asofDate_);
-        if (!marketQuote)
-            continue;
-        FutureDesc desc;
-        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
-            desc = std::make_tuple(mm->ccy(), mm->expiry(), mm->contract(), mm->tenor());
-        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
-            desc = std::make_tuple(oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor());
-        } else {
-            QL_FAIL("YieldCurve::addFutures(): internal error: can not cast future quote to MMFutureQuote or "
-                    "OIFutureQuote. contact dev.");
-        }
-        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
-            QL_REQUIRE(std::find(futureDescriptions.begin(), futureDescriptions.end(), desc) ==
-                           futureDescriptions.end(),
-                       "YieldCurve::addFutures(): duplicate future price quote " << marketQuote->name());
-            futureDescriptions.push_back(desc);
-            futurePrices[desc] = marketQuote;
-        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
-            QL_REQUIRE(futureConvexityAdjustments.find(desc) == futureConvexityAdjustments.end(),
-                       "YieldCurve::addFutures(): duplicate future convexity adjustment quote " << marketQuote->name());
-            futureConvexityAdjustments[desc] = marketQuote;
-        } else {
-            QL_FAIL("YieldCurve::addFutures(): quote type of future (" << marketQuote->quoteType()
-                                                                       << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
-        }
-    }
-
-    if (futureSegment->includeConvexityAdjustment()) {
-        for (auto const& [desc, q] : futurePrices) {
-            QL_REQUIRE(futureConvexityAdjustments.find(desc) != futureConvexityAdjustments.end(),
-                       "YieldCurve::addFutures(): future quote "
-                           << q->name()
-                           << " has no corresponding convexity adjustment quote. Will not build the curve.");
-        }
-    }
-
     auto pc = segment->pillarChoice();
 
-    for (const auto& desc : futureDescriptions) {
-
-        auto const& marketQuote = futurePrices.at(desc);
-
+    for (const auto& [_, quote] : populateFutureQuotes(futureSegment)) {
+        auto const& marketQuote = quote.price;
+        if (!marketQuote)
+            continue;
         Handle<Quote> convexityQuote;
         if (futureSegment->includeConvexityAdjustment()) {
-            convexityQuote = futureConvexityAdjustments.at(desc)->quote();
+            QL_REQUIRE(quote.convexityAdjustment,
+                       "YieldCurve::addFutures(): missing convexity adjustment quote for " << marketQuote->name());
+            convexityQuote = quote.convexityAdjustment->quote();
         }
 
         ext::shared_ptr<RateHelper> helper;
@@ -3853,6 +3811,41 @@ void YieldCurve::addCrossCcyResettingFixFloatSwaps(const Size index,
         // Add the rate helper data to the instruments vector.
         instruments.push_back(std::move(data));
     }
+}
+
+YieldCurve::FutureQuoteMap
+YieldCurve::populateFutureQuotes(const ext::shared_ptr<SimpleYieldCurveSegment>& futureSegment) const {
+    FutureQuoteMap result;
+    for (const auto& quoteId : futureSegment->quotes()) {
+        auto marketQuote = loader_.get(quoteId, asofDate_);
+        if (!marketQuote)
+            continue;
+        FutureKey key;
+        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
+            key = {mm->ccy(), mm->expiry(), mm->contract(), mm->tenor()};
+        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
+            key = {oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor()};
+        } else {
+            QL_FAIL("YieldCurve::addFutures(): internal error: can not cast future quote to MMFutureQuote or "
+                    "OIFutureQuote. contact dev.");
+        }
+        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.price,
+                       "YieldCurve::populateFutureQuotes(): duplicate future price quote " << marketQuote->name());
+            v.price = marketQuote;
+        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.convexityAdjustment,
+                       "YieldCurve::populateFutureQuotes(): duplicate future convexity adjustment quote "
+                           << marketQuote->name());
+            v.convexityAdjustment = marketQuote;
+        } else {
+            QL_FAIL("YieldCurve::addFutures(): quote type of future (" << marketQuote->quoteType()
+                                                                       << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
+        }
+    }
+    return result;
 }
 
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
