@@ -154,10 +154,11 @@ public:
     const Date& asofDate() const { return asofDate_; }
     const std::vector<Currency>& currencies() const { return currency_; }
     const std::vector<QuantLib::ext::shared_ptr<YieldCurveSpec>>& curveSpecs() const { return curveSpec_; }
-    const Handle<YieldTermStructure>& handle(const std::string& specName = std::string()) const;
+    const Handle<YieldTermStructure>& handle(const std::string& specName = "") const;
     // might return nullptr, if no info was produced for the specified curve
-    QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo>
-    calibrationInfo(const std::string& specName = std::string()) const;
+    QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> calibrationInfo(const std::string& specName = "") const;
+    // If preserveQuoteLinkage is true, this will return the flattened yield term structure handle
+    const Handle<YieldTermStructure>& flattenedHandle(const std::string& specName = "") const;
     //@}
 
     //! \name Par rate analysis support
@@ -225,6 +226,12 @@ private:
     std::vector<QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo>> calibrationInfo_;
     std::vector<std::vector<RateHelperData>> rateHelperData_;
     std::vector<std::vector<NodeInfo>> nodeInfo_;
+
+    // If preserveQuoteLinkage is true, `h_` will contain the original yield term structure handles and they may be 
+    // handles to piecewise yield term structures. In this case, we will also store the flattened yield term structures
+    // in `flattenedYtshs_`. The key is the index of the yield curve spec name in `curveSpec_` so that we continue to 
+    // use the existing access logic in the getters.
+    std::map<QuantLib::Size, Handle<YieldTermStructure>> flattenedYtshs_;
 
     struct FxSpotInfo {
         const FxPair& pair;

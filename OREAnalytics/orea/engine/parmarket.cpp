@@ -631,7 +631,12 @@ void ParMarket::populateYieldCurveData(const ext::shared_ptr<YieldCurve>& yieldC
         nodeInfo.emplace_back(ycNodeInfo.mainPillarTime, ycNodeInfo.marketDatum);
 
     // Add it to yieldCurveData_, for the given curve key.
-    YieldCurveData ycd{ yieldCurve->handle(ycSpecName), std::move(nodeInfo), yieldCurve->fxSpotInfo(ycSpecName) };
+    YieldCurveData ycd{
+        yieldCurve->handle(ycSpecName),
+        std::move(nodeInfo),
+        yieldCurve->fxSpotInfo(ycSpecName),
+        yieldCurve->flattenedHandle(ycSpecName)
+    };
     yieldCurveData_.try_emplace(curveKey, std::move(ycd));
 }
 
