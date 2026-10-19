@@ -324,6 +324,18 @@ void OREApp::analytics() {
             }
         }
 
+        // Write cf cube(s)
+        for (auto a : analyticsManager_->cfCubes()) {
+            for (auto b : a.second) {
+                LOG("write cf cube " << b.first);
+                string reportName = b.first;
+                std::string fileName =
+                    inputs_->resultsPath().string() + "/" + outputs_->outputFileName(reportName, "csv.gz");
+                LOG("write cf cube " << reportName << " to file " << fileName);
+                saveCashflowCube(fileName, *b.second, inputs_->gzipCompressionLevel());
+            }
+        }
+
         // Write market cube(s)
         for (auto a : analyticsManager_->mktCubes()) {
             for (auto b : a.second) {

@@ -550,14 +550,40 @@ BOOST_AUTO_TEST_CASE(testJointCashflowCubeErrors) {
     BOOST_CHECK_THROW(JointCashflowCube joint(noCubes), std::exception);
     BOOST_CHECK_THROW(JointCashflowCube joint(nullptr, cube), std::exception);
     BOOST_CHECK_THROW(JointCashflowCube joint(cube, nullptr), std::exception);
-    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate), std::exception);
-    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"a"}), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {}, true), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"a"}, true), std::exception);
     BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"missing"}), std::exception);
     BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentDates), std::exception);
     BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentSamples), std::exception);
     JointCashflowCube subset(cube, duplicate, {"b"});
     BOOST_CHECK_EQUAL(subset.numIds(), 1);
     BOOST_CHECK_EQUAL(subset.index("b"), 0);
+
+    cube->set({"USD", 10.0}, cube->index("a"), 0, 0);
+    duplicate->set({"USD", 5.0}, duplicate->index("a"), 0, 0);
+    duplicate->set({"USD", -3.0}, duplicate->index("a"), 0, 0);
+    duplicate->set({"EUR", 2.0}, duplicate->index("a"), 0, 0);
+    JointCashflowCube merged(cube, duplicate);
+    const auto& flows = merged.get(merged.index("a"), 0, 0);
+    BOOST_REQUIRE_EQUAL(flows.size(), 3);
+    BOOST_CHECK_EQUAL(flows.find({"USD", 1.0})->amount, 15.0);
+    BOOST_CHECK_EQUAL(flows.find({"USD", -1.0})->amount, -3.0);
+    BOOST_CHECK_EQUAL(flows.find({"EUR", 1.0})->amount, 2.0);
+
+    JointCashflowCube custom(
+        cube, duplicate, {}, false,
+        [](CashflowCube::Flows& accumulated, const CashflowCube::Flows& input) {
+            double total = 0.0;
+            for (const auto& flow : input)
+                total += flow.amount;
+            if (total != 0.0) {
+                if (auto it = accumulated.find({"TOTAL", total}); it != accumulated.end())
+                    it->amount += total;
+                else
+                    accumulated.insert({"TOTAL", total});
+            }
+        });
+    BOOST_CHECK_EQUAL(custom.get(custom.index("a"), 0, 0).begin()->amount, 14.0);
 }
 
 BOOST_AUTO_TEST_CASE(testCashflowCubeFileIO) {

@@ -74,6 +74,7 @@ app/reportwriters/simmreportwriter.cpp
 app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
 cube/cashflowcube.cpp
+engine/cfcalculator.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
 cube/cubeinterpretation.cpp

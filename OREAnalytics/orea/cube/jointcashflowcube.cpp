@@ -23,12 +23,24 @@ namespace analytics {
 
 JointCashflowCube::JointCashflowCube(const QuantLib::ext::shared_ptr<CashflowCube>& cube1,
                                    const QuantLib::ext::shared_ptr<CashflowCube>& cube2,
-                                   const std::set<std::string>& ids)
-    : JointCashflowCube(std::vector<QuantLib::ext::shared_ptr<CashflowCube>>{cube1, cube2}, ids) {}
+                                   const std::set<std::string>& ids, bool requireUniqueIds, Accumulator accumulator)
+    : JointCashflowCube(std::vector<QuantLib::ext::shared_ptr<CashflowCube>>{cube1, cube2}, ids, requireUniqueIds,
+                        std::move(accumulator)) {}
 
 JointCashflowCube::JointCashflowCube(const std::vector<QuantLib::ext::shared_ptr<CashflowCube>>& cubes,
-                                   const std::set<std::string>& ids)
-    : cubes_(cubes) {
+                                   const std::set<std::string>& ids, bool requireUniqueIds, Accumulator accumulator)
+    : cubes_(cubes), accumulator_(std::move(accumulator)) {
+    if (!accumulator_) {
+        accumulator_ = [](Flows& accumulated, const Flows& input) {
+            for (const auto& flow : input) {
+                if (auto it = accumulated.find(flow); it != accumulated.end())
+                    it->amount += flow.amount;
+                else
+                    accumulated.insert(flow);
+            }
+        };
+    }
+
     QL_REQUIRE(!cubes_.empty(), "JointCashflowCube: at least one cube must be given");
     for (QuantLib::Size i = 0; i < cubes_.size(); ++i) {
         QL_REQUIRE(cubes_[i], "JointCashflowCube: null input cube #" << i);
@@ -46,17 +58,17 @@ JointCashflowCube::JointCashflowCube(const std::vector<QuantLib::ext::shared_ptr
         }
     }
     for (const auto& id : allIds) {
-        const QuantLib::Size pos = cubeAndId_.size();
+        std::vector<std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>> sources;
         for (const auto& cube : cubes_) {
             const auto it = cube->idsAndIndexes().find(id);
-            if (it != cube->idsAndIndexes().end()) {
-                QL_REQUIRE(cubeAndId_.size() == pos,
-                           "JointCashflowCube: input cubes have duplicate id '" << id << "'");
-                cubeAndId_.emplace_back(cube, it->second);
-            }
+            if (it != cube->idsAndIndexes().end())
+                sources.emplace_back(cube, it->second);
         }
-        QL_REQUIRE(cubeAndId_.size() > pos, "JointCashflowCube: no input cube for id '" << id << "'");
-        idIdx_[id] = pos;
+        QL_REQUIRE(!sources.empty(), "JointCashflowCube: no input cube for id '" << id << "'");
+        QL_REQUIRE(!requireUniqueIds || sources.size() == 1,
+                   "JointCashflowCube: input cubes have duplicate id '" << id << "'");
+        idIdx_[id] = cubesAndId_.size();
+        cubesAndId_.push_back(std::move(sources));
     }
 }
 
@@ -70,22 +82,30 @@ const std::map<std::string, QuantLib::Size>& JointCashflowCube::idsAndIndexes() 
 
 const std::vector<QuantLib::Date>& JointCashflowCube::dates() const { return cubes_[0]->dates(); }
 
-const std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>&
-JointCashflowCube::cubeAndId(QuantLib::Size id) const {
-    QL_REQUIRE(id < cubeAndId_.size(),
-               "JointCashflowCube: id (" << id << ") out of range, have " << cubeAndId_.size() << " ids");
-    return cubeAndId_[id];
+const std::vector<std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>>&
+JointCashflowCube::cubesAndId(QuantLib::Size id) const {
+    QL_REQUIRE(id < cubesAndId_.size(),
+               "JointCashflowCube: id (" << id << ") out of range, have " << cubesAndId_.size() << " ids");
+    return cubesAndId_[id];
 }
 
-const std::set<CashflowCube::Flow>& JointCashflowCube::get(QuantLib::Size id, QuantLib::Size bucketIndex,
-                                                        QuantLib::Size sample) const {
-    const auto& [cube, index] = cubeAndId(id);
-    return cube->get(index, bucketIndex, sample);
+const CashflowCube::Flows& JointCashflowCube::get(QuantLib::Size id, QuantLib::Size bucketIndex,
+                                                  QuantLib::Size sample) const {
+    const auto& sources = cubesAndId(id);
+    if (sources.size() == 1)
+        return sources.front().first->get(sources.front().second, bucketIndex, sample);
+
+    auto& result = aggregatedFlows_[std::make_tuple(id, bucketIndex, sample)];
+    result.clear();
+    for (const auto& [cube, cubeId] : sources)
+        accumulator_(result, cube->get(cubeId, bucketIndex, sample));
+    return result;
 }
 
 void JointCashflowCube::set(const Flow& value, QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) {
-    const auto& [cube, index] = cubeAndId(id);
-    cube->set(value, index, bucketIndex, sample);
+    for (const auto& [cube, cubeId] : cubesAndId(id))
+        cube->set(value, cubeId, bucketIndex, sample);
+    aggregatedFlows_.erase(std::make_tuple(id, bucketIndex, sample));
 }
 
 } // namespace analytics

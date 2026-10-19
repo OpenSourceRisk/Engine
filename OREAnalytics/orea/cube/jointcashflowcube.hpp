@@ -25,6 +25,8 @@
 
 #include <orea/cube/cashflowcube.hpp>
 
+#include <functional>
+#include <tuple>
 #include <utility>
 
 namespace ore {
@@ -32,17 +34,21 @@ namespace analytics {
 
 class JointCashflowCube : public CashflowCube {
 public:
+    using Accumulator = std::function<void(Flows&, const Flows&)>;
+
     //! Join two cubes, optionally selecting a subset of their ids.
     JointCashflowCube(const QuantLib::ext::shared_ptr<CashflowCube>& cube1,
-                      const QuantLib::ext::shared_ptr<CashflowCube>& cube2, const std::set<std::string>& ids = {});
+                      const QuantLib::ext::shared_ptr<CashflowCube>& cube2, const std::set<std::string>& ids = {},
+                      bool requireUniqueIds = false, Accumulator accumulator = {});
 
     /*! Join one or more cubes with identical dates and sample counts.
         If ids is empty, all input ids are included, in lexicographic order.
-        Otherwise, ids selects the output ids, each of which must occur in exactly one input cube.
-        Reads return the underlying flow set by reference; writes are forwarded to the underlying cube.
+        Otherwise, ids selects the output ids. Duplicate ids are allowed unless requireUniqueIds is true.
+        Reads of duplicate ids are combined using accumulator; writes are forwarded to all matching input cubes.
      */
-    JointCashflowCube(const std::vector<QuantLib::ext::shared_ptr<CashflowCube>>& cubes,
-                      const std::set<std::string>& ids = {});
+    explicit JointCashflowCube(const std::vector<QuantLib::ext::shared_ptr<CashflowCube>>& cubes,
+                               const std::set<std::string>& ids = {}, bool requireUniqueIds = false,
+                               Accumulator accumulator = {});
 
     QuantLib::Size numIds() const override;
     QuantLib::Size numDates() const override;
@@ -50,15 +56,18 @@ public:
     const std::map<std::string, QuantLib::Size>& idsAndIndexes() const override;
     const std::vector<QuantLib::Date>& dates() const override;
 
-    const std::set<Flow>& get(QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) const override;
+    const Flows& get(QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) const override;
     void set(const Flow& value, QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) override;
 
 private:
-    const std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>& cubeAndId(QuantLib::Size id) const;
+    const std::vector<std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>>&
+    cubesAndId(QuantLib::Size id) const;
 
     const std::vector<QuantLib::ext::shared_ptr<CashflowCube>> cubes_;
+    Accumulator accumulator_;
     std::map<std::string, QuantLib::Size> idIdx_;
-    std::vector<std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>> cubeAndId_;
+    std::vector<std::vector<std::pair<QuantLib::ext::shared_ptr<CashflowCube>, QuantLib::Size>>> cubesAndId_;
+    mutable std::map<std::tuple<QuantLib::Size, QuantLib::Size, QuantLib::Size>, Flows> aggregatedFlows_;
 };
 
 } // namespace analytics

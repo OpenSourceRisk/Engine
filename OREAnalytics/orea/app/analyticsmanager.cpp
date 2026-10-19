@@ -220,6 +220,15 @@ Analytic::analytic_npvcubes const AnalyticsManager::npvCubes() {
     return results;
 }
 
+Analytic::analytic_cfcubes const AnalyticsManager::cfCubes() {
+    Analytic::analytic_cfcubes results;
+    for (auto a : analytics_) {
+        auto rs = a.second->cfCubes();
+        results.insert(rs.begin(), rs.end());
+    }
+    return results;
+}
+
 Analytic::analytic_mktcubes const AnalyticsManager::mktCubes() {
     Analytic::analytic_mktcubes results;
     for (auto a : analytics_) {

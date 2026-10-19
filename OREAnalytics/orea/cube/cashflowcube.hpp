@@ -42,6 +42,7 @@ public:
         std::string ccy;             // pay currency
         mutable double amount = 0.0; // positive = inflow, negative = outflow; in-place aggregation must preserve sign
     };
+    using Flows = std::set<Flow>;
 
     CashflowCube();
     virtual ~CashflowCube();
@@ -66,7 +67,7 @@ public:
     std::set<std::string> ids() const;
 
     //! Get cashflows from the cube
-    virtual const std::set<Flow>& get(QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) const = 0;
+    virtual const Flows& get(QuantLib::Size id, QuantLib::Size bucketIndex, QuantLib::Size sample) const = 0;
 
     //! Set a value in the cube,
     virtual void set(const Flow& value, QuantLib::Size id, QuantLib::Size date, QuantLib::Size sample) = 0;

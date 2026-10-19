@@ -39,11 +39,11 @@ namespace analytics {
 
 void ScenarioGeneratorData::clear() {
     grid_ = QuantLib::ext::make_shared<DateGrid>();
+    cfGrid_ = QuantLib::ext::make_shared<DateGrid>();
 }
 
-void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) { 
-    grid_ = grid;
-    
+namespace {
+std::string getGridString(const QuantLib::ext::shared_ptr<DateGrid>& grid) {
     std::ostringstream oss;
     if (grid->tenors().size() == 0) {
         oss << "";
@@ -53,8 +53,29 @@ void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) {
             oss << ", " << grid->tenors()[i];
         }
     }
+    return oss.str();
+}
 
-    gridString_ = oss.str();
+QuantLib::ext::shared_ptr<DateGrid> makeGrid(const std::string& gridString, const Calendar& cal, const DayCounter& dc,
+                                             const std::vector<Period>& gridTenors) {
+    std::vector<std::string> tokens;
+    boost::split(tokens, gridString, boost::is_any_of(","));
+    if (tokens.size() <= 2) {
+        return QuantLib::ext::make_shared<DateGrid>(gridString, cal, dc);
+    } else {
+        return QuantLib::ext::make_shared<DateGrid>(gridTenors, cal, dc);
+    }
+}
+} // namespace
+
+void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) {
+    grid_ = std::move(grid);
+    gridString_ = getGridString(grid_);
+}
+
+void ScenarioGeneratorData::setCfGrid(QuantLib::ext::shared_ptr<DateGrid> cfGrid) {
+    cfGrid_ = std::move(cfGrid);
+    cfGridString_ = getGridString(cfGrid);
 }
 
 void ScenarioGeneratorData::fromXML(XMLNode* root) {
@@ -62,21 +83,17 @@ void ScenarioGeneratorData::fromXML(XMLNode* root) {
     XMLNode* node = XMLUtils::getChildNode(sim, "Parameters");
     XMLUtils::checkNode(node, "Parameters");
 
-    std::string calString = XMLUtils::getChildValue(node, "Calendar", true);
-    Calendar cal = parseCalendar(calString);
-
-    std::string dcString = XMLUtils::getChildValue(node, "DayCounter", false);
-    DayCounter dc = dcString.empty() ? ActualActual(ActualActual::ISDA) : parseDayCounter(dcString);
-
     gridString_ = XMLUtils::getChildValue(node, "Grid", true);
-    std::vector<std::string> tokens;
-    boost::split(tokens, gridString_, boost::is_any_of(","));
-    if (tokens.size() <= 2) {
-        grid_ = QuantLib::ext::make_shared<DateGrid>(gridString_, cal, dc);
-    } else {
-        std::vector<Period> gridTenors = XMLUtils::getChildrenValuesAsPeriods(node, "Grid", true);
-        grid_ = QuantLib::ext::make_shared<DateGrid>(gridTenors, cal, dc);
-    }
+    grid_ = makeGrid(gridString_, parseCalendar(XMLUtils::getChildValue(node, "Calendar", false, "NullCalendar")),
+                     parseDayCounter(XMLUtils::getChildValue(node, "DayCounter", false, "ActActISDA")),
+                     XMLUtils::getChildrenValuesAsPeriods(node, "Grid", false));
+    LOG("ScenarioGeneratorData grid points size = " << grid_->size());
+
+    cfGridString_ = XMLUtils::getChildValue(node, "CashflowGrid", true);
+    cfGrid_ = makeGrid(cfGridString_,
+                       parseCalendar(XMLUtils::getChildValue(node, "CashflowGridCalendar", false, "NullCalendar")),
+                       parseDayCounter(XMLUtils::getChildValue(node, "CashflowGridDayCounter", false, "ActActISDA")),
+                       XMLUtils::getChildrenValuesAsPeriods(node, "CashflowGrid", false));
     LOG("ScenarioGeneratorData grid points size = " << grid_->size());
 
     std::string sequenceTypeString = XMLUtils::getChildValue(node, "Sequence", true);
@@ -147,6 +164,16 @@ XMLNode* ScenarioGeneratorData::toXML(XMLDocument& doc) const {
             XMLUtils::addChild(doc, pNode, "Grid", gridString_);
         } else {
             XMLUtils::addGenericChildAsList(doc, pNode, "Grid", grid_->tenors());
+        }
+    }
+
+    if(cfGrid_) {
+        XMLUtils::addChild(doc, pNode, "CashflowGridCalendar", cfGrid_->calendar().name());
+        XMLUtils::addChild(doc, pNode, "CashflowGridDayCounter", cfGrid_->dayCounter().name());
+        if (!gridString_.empty()) {
+            XMLUtils::addChild(doc, pNode, "CashflowGrid", cfGridString_);
+        } else {
+            XMLUtils::addGenericChildAsList(doc, pNode, "CashflowGrid", cfGrid_->tenors());
         }
     }
 
