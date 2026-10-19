@@ -220,10 +220,10 @@ Analytic::analytic_npvcubes const AnalyticsManager::npvCubes() {
     return results;
 }
 
-Analytic::analytic_cfcubes const AnalyticsManager::cfCubes() {
-    Analytic::analytic_cfcubes results;
+Analytic::analytic_cashflowcubes const AnalyticsManager::cashflowCubes() {
+    Analytic::analytic_cashflowcubes results;
     for (auto a : analytics_) {
-        auto rs = a.second->cfCubes();
+        auto rs = a.second->cashflowCubes();
         results.insert(rs.begin(), rs.end());
     }
     return results;

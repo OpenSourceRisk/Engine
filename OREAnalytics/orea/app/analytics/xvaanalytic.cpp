@@ -142,25 +142,25 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     inputs->loadParameter<string>(exposureObservationModel_, "simulation", "observationModel", false);
 
     inputs->loadParameter<bool>(storeFlowsNpvCube_, "simulation", "storeFlows", false, parseBool);
-    inputs->loadParameter<bool>(storeFlowsCfCube_, "simulation", "storeFlowsCfCube", false, parseBool);
+    inputs->loadParameter<bool>(storeFlowsCashflowCube_, "simulation", "storeFlowsCashflowCube", false, parseBool);
     inputs->loadParameter<bool>(storeExerciseValues_, "simulation", "storeExerciseValues", false, parseBool);
     inputs->loadParameter<bool>(storeSensis_, "simulation", "storeSensis", false, parseBool);
     inputs->loadParameter<bool>(allowPartialScenarios_, "simulation", "allowPartialScenarios", false, parseBool);
     inputs->loadParameter<Size>(storeCreditStateNPVs_, "simulation", "storeCreditStateNPVs", false, parseInteger);
     inputs->loadParameter<bool>(storeSurvivalProbabilities_, "simulation", "storeSurvivalProbabilities", false, parseBool);
-    string writeCube, writeCfCube, writeScenarios;
+    string writeCube, writeCashflowCube, writeScenarios;
     inputs->loadParameter<string>(writeCube, "simulation", "cubeFile", false);
     writeCube_ = !writeCube.empty();
-    inputs->loadParameter<string>(writeCfCube, "simulation", "cfCubeFile", false);
-    writeCfCube_ = !writeCfCube.empty();
+    inputs->loadParameter<string>(writeCashflowCube, "simulation", "cashflowCubeFile", false);
+    writeCashflowCube_ = !writeCashflowCube.empty();
     inputs->loadParameter<string>(writeScenarios, "simulation", "scenariodump", false);
     inputs->loadParameter<vector<QuantExt::RiskFactorKey::KeyType>>(filterRiskKeys_, "simulation", "filterRiskKeys",
                                                                     false, parseListOfRiskFactorKeyValues);
     writeScenarios_ = !writeScenarios.empty();
     if (!writeCube_)
         inputs->loadParameter<bool>(writeCube_, "simulation", "writeCube", false, parseBool);
-    if (!writeCfCube_)
-        inputs->loadParameter<bool>(writeCfCube_, "simulation", "writeCfCube", false, parseBool);
+    if (!writeCashflowCube_)
+        inputs->loadParameter<bool>(writeCashflowCube_, "simulation", "writeCashflowCube", false, parseBool);
     if (!writeScenarios_)
         inputs->loadParameter<bool>(writeScenarios_, "simulation", "writeScenarios", false, parseBool);
     inputs->loadParameter<bool>(xvaCgBumpSensis_, "simulation", "xvaCgBumpSensis", false, parseBool);
@@ -231,9 +231,9 @@ void XvaVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParame
     if (!netCubeOutputFile_.empty())
         netCubeOutput_ = true;
 
-    inputs->loadParameter<bool>(cfCubeOutput_, "xva", "cfCubeOutput", false, parseBool);
-    inputs->loadParameter<string>(cfCubeOutputFile_, pfeOtherAnalytics, "cfCubeOutputFile", false);
-    cfCubeOutput_ = !cfCubeOutputFile_.empty();
+    inputs->loadParameter<bool>(cashflowCubeOutput_, "xva", "cashflowCubeOutput", false, parseBool);
+    inputs->loadParameter<string>(cashflowCubeOutputFile_, pfeOtherAnalytics, "cashflowCubeOutputFile", false);
+    cashflowCubeOutput_ = !cashflowCubeOutputFile_.empty();
 
     inputs->loadParameter<string>(timeAveragedNettedExposureOutputFile_, "xva", "timeAveragedNettedExposureOutputFile", false);
     if (!timeAveragedNettedExposureOutputFile_.empty())
@@ -335,15 +335,15 @@ void XvaVariables::loadCube(const QuantLib::ext::shared_ptr<InputParameters>& in
         }
     }
 
-    bool loadedCfCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<CashflowCube>>(cfCube_, pfeOtherAnalytics, "cfCubeFile");
-    if (!loadedCfCube) {
-        string cfCubeFile;
-        inputs->loadParameter<string>(cfCubeFile, pfeOtherAnalytics, "cfCubeFile", false);
-        if (!cfCubeFile.empty()) {
-            LOG("Load cf cube from file " << cfCubeFile);
-            cfCube_ = ore::analytics::loadCashflowCube((inputs->setupVariables().resultsPath_ / cfCubeFile).generic_string());
-            LOG("CF Cube loading done: ids=" << cfCube_->numIds() << " dates=" << cfCube_->numDates()
-                                             << " samples=" << cfCube_->samples());
+    bool loadedCashflowCube = inputs->loadFromParameters<QuantLib::ext::shared_ptr<CashflowCube>>(cashflowCube_, pfeOtherAnalytics, "cashflowCubeFile");
+    if (!loadedCashflowCube) {
+        string cashflowCubeFile;
+        inputs->loadParameter<string>(cashflowCubeFile, pfeOtherAnalytics, "cashflowCubeFile", false);
+        if (!cashflowCubeFile.empty()) {
+            LOG("Load cashflow cube from file " << cashflowCubeFile);
+            cashflowCube_ = ore::analytics::loadCashflowCube((inputs->setupVariables().resultsPath_ / cashflowCubeFile).generic_string());
+            LOG("Cashflow Cube loading done: ids=" << cashflowCube_->numIds() << " dates=" << cashflowCube_->numDates()
+                                             << " samples=" << cashflowCube_->samples());
         }
     }
 
@@ -742,7 +742,7 @@ void XvaAnalyticImpl::initCube(QuantLib::ext::shared_ptr<NPVCube>& cube, const s
                                                                        samples_, cubeDepth, 0.0f);
 }
 
-void XvaAnalyticImpl::initCfCube(QuantLib::ext::shared_ptr<CashflowCube>& cube, const std::set<std::string>& ids,
+void XvaAnalyticImpl::initCashflowCube(QuantLib::ext::shared_ptr<CashflowCube>& cube, const std::set<std::string>& ids,
                                  const std::vector<Date>& cashflowLadder) {
     cube = QuantLib::ext::make_shared<InMemoryCashflowCube>(ids, cashflowLadder, samples_);
 }
@@ -766,8 +766,8 @@ void XvaAnalyticImpl::initClassicRun(const QuantLib::ext::shared_ptr<Portfolio>&
     if (inputs_->nThreads() == 1) {
         if (portfolio->size() > 0) {
             initCube(cube_, portfolio->ids(), cubeDepth_);
-            if (xvaVars->storeFlowsCfCube_)
-                initCfCube(xvaVars->cfCube_, portfolio->nettingSetIds(),
+            if (xvaVars->storeFlowsCashflowCube_)
+                initCashflowCube(xvaVars->cashflowCube_, portfolio->nettingSetIds(),
                            xvaVars->scenarioGeneratorData_->getCfGrid()->valuationDates());
         }
 
@@ -899,7 +899,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 
     auto cfCalculators = [xvaVars](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&) {
         vector<QuantLib::ext::shared_ptr<CfCalculator>> calculators;
-        if (xvaVars->storeFlowsCfCube_) {
+        if (xvaVars->storeFlowsCashflowCube_) {
             calculators.push_back(QuantLib::ext::make_shared<SimpleCfCalculator>());
         }
         return calculators;
@@ -941,7 +941,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         engine.registerProgressIndicator(progressLog);
         engine.buildCube(portfolio, cube_, calculators(0, portfolio), ValuationEngine::ErrorPolicy::RemoveAll,
                          analytic()->configurations().scenarioGeneratorData->withMporStickyDate(), nettingSetCube_,
-                         cptyCube_, cptyCalculators(), false, nullptr, xvaVars->cfCube_,
+                         cptyCube_, cptyCalculators(), false, nullptr, xvaVars->cashflowCube_,
                          cfCalculators(0, portfolio));
     } else {
 
@@ -959,9 +959,9 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
                 return QuantLib::ext::make_shared<SinglePrecisionInMemoryCube>(asof, ids, dates, samples, cubeDepth_, 0.0);
         };
 
-        auto cfCubeFactory = [&xvaVars](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
+        auto cashflowCubeFactory = [&xvaVars](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
                                         const Size samples) -> QuantLib::ext::shared_ptr<CashflowCube> {
-            return xvaVars->storeFlowsCfCube_ ? QuantLib::ext::make_shared<InMemoryCashflowCube>(ids, dates, samples)
+            return xvaVars->storeFlowsCashflowCube_ ? QuantLib::ext::make_shared<InMemoryCashflowCube>(ids, dates, samples)
                                                : nullptr;
         };
 
@@ -985,7 +985,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
             QuantLib::ext::make_shared<FixingManager>(inputs_->asof(), FixingManager::Mode::BackwardFlat), true,
             "xva-simulation", analytic()->offsetScenario(), inputs_->useAtParCouponsCurves(),
             inputs_->useAtParCouponsTrades(),
-            analytic()->configurations().scenarioGeneratorData->getCfGrid()->valuationDates(), cfCubeFactory);
+            analytic()->configurations().scenarioGeneratorData->getCfGrid()->valuationDates(), cashflowCubeFactory);
 
         engine.setAggregationScenarioData(scenarioData_);
         engine.registerProgressIndicator(progressBar);
@@ -997,8 +997,8 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 
         cube_ = QuantLib::ext::make_shared<JointNPVCube>(engine.outputCubes());
 
-        if (xvaVars->storeFlowsCfCube_) {
-            xvaVars->cfCube_ = QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCfCubes());
+        if (xvaVars->storeFlowsCashflowCube_) {
+            xvaVars->cashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCashflowCubes());
         }
 
         if (xvaVars->storeSurvivalProbabilities_) {
@@ -1626,8 +1626,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     // Return the cubes to serialalize
     if (xvaVars->writeCube_) {
         analytic()->npvCubes()[LABEL]["cube"] = ext::make_shared<NPVCubeWithMetaData>(cube_, xvaVars->scenarioGeneratorData_, xvaVars->storeFlowsNpvCube_, xvaVars->storeCreditStateNPVs_);
-        if (xvaVars->cfCube_)
-            analytic()->cfCubes()[LABEL]["cfcube"] = xvaVars->cfCube_;
+        if (xvaVars->cashflowCube_)
+            analytic()->cashflowCubes()[LABEL]["cashflowcube"] = xvaVars->cashflowCube_;
         analytic()->mktCubes()[LABEL]["scenariodata"] = scenarioData_;
         if (nettingSetCube_)
             analytic()->npvCubes()[LABEL]["nettingsetcube"] = ext::make_shared<NPVCubeWithMetaData>(
@@ -1645,11 +1645,11 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         ReportWriter(inputs_->reportNaString()).writeCube(*report, cube_, nettingSetMap);
         analytic()->addReport(LABEL, "rawcube", report);
     }
-    if (xvaVars->cfCubeOutput_) {
+    if (xvaVars->cashflowCubeOutput_) {
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
         auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-        ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, xvaVars->cfCube_, nettingSetMap);
-        analytic()->addReport(LABEL, "cfcube", report);
+        ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, xvaVars->cashflowCube_, nettingSetMap);
+        analytic()->addReport(LABEL, "cashflowcube", report);
     }
 
     if (runXva_ || runPFE_) {

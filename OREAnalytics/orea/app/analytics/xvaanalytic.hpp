@@ -79,7 +79,7 @@ struct XvaVariables : public InputVariables {
     std::string exposureObservationModel_ = "Disable";
     std::string nettingSetId_;
     bool storeFlowsNpvCube_ = false;
-    bool storeFlowsCfCube_ = false;
+    bool storeFlowsCashflowCube_ = false;
     bool storeExerciseValues_ = false;
     bool storeSensis_ = false;
     bool allowPartialScenarios_ = false;
@@ -88,7 +88,7 @@ struct XvaVariables : public InputVariables {
     Size storeCreditStateNPVs_ = 0;
     bool storeSurvivalProbabilities_ = false;
     bool writeCube_ = false;
-    bool writeCfCube_ = false;
+    bool writeCashflowCube_ = false;
     bool writeScenarios_ = false;
     vector<QuantExt::RiskFactorKey::KeyType> filterRiskKeys_ = {};
     bool generateCorrelations_ = false;
@@ -111,7 +111,7 @@ struct XvaVariables : public InputVariables {
     Real marginalAllocationLimit_ = 1.0;
     // intermediate results of the exposure simulation, before aggregation
     QuantLib::ext::shared_ptr<NPVCube> cube_, nettingSetCube_, cptyCube_;
-    QuantLib::ext::shared_ptr<CashflowCube> cfCube_;
+    QuantLib::ext::shared_ptr<CashflowCube> cashflowCube_;
     QuantLib::ext::shared_ptr<AggregationScenarioData> mktCube_;
     Real simulationBootstrapTolerance_ = 0.0001;
     optional<bool> exposureIncludeTodaysCashFlows_;
@@ -142,9 +142,9 @@ struct XvaVariables : public InputVariables {
     std::string dvaName_ = "";
     bool rawCubeOutput_ = false;
     bool netCubeOutput_ = false;
-    bool cfCubeOutput_ = false;
+    bool cashflowCubeOutput_ = false;
     bool timeAveragedNettedExposureOutput_ = false;
-    std::string rawCubeOutputFile_, netCubeOutputFile_, cfCubeOutputFile_, timeAveragedNettedExposureOutputFile_;
+    std::string rawCubeOutputFile_, netCubeOutputFile_, cashflowCubeOutputFile_, timeAveragedNettedExposureOutputFile_;
     // funding value adjustment details
     std::string borrowingCurve_, lendingCurve_;
     std::string flipViewBorrowingCurvePostfix_ = "_BORROW";
@@ -216,7 +216,7 @@ protected:
 
     void initCubeDepth();
     void initCube(QuantLib::ext::shared_ptr<NPVCube>& cube, const std::set<std::string>& ids, Size cubeDepth);
-    void initCfCube(QuantLib::ext::shared_ptr<CashflowCube>& cfCube, const std::set<std::string>& ids,
+    void initCashflowCube(QuantLib::ext::shared_ptr<CashflowCube>& cashflowCube, const std::set<std::string>& ids,
                     const std::vector<Date>& cashflowLadder);
     std::set<std::string> getNettingSetIds(const QuantLib::ext::shared_ptr<Portfolio>& portfolio) const;
 

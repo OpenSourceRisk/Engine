@@ -175,8 +175,8 @@ private:
 class CashflowReportCalculator : public ValuationCalculator {
 public:
     CashflowReportCalculator(const std::string& baseCcyCode, const bool includePastCashflows,
-                             std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cfCube)
-        : baseCcyCode_(baseCcyCode), includePastCashflows_(includePastCashflows), cfCube_(cfCube) {}
+                             std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cashflowCube)
+        : baseCcyCode_(baseCcyCode), includePastCashflows_(includePastCashflows), cashflowCube_(cashflowCube) {}
 
     void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
@@ -196,7 +196,7 @@ public:
 private:
     std::string baseCcyCode_;
     bool includePastCashflows_;
-    std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cfCube_;
+    std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cashflowCube_;
 };
 
 //! ExerciseCalculator

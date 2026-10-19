@@ -77,7 +77,7 @@ public:
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<NPVCubeWithMetaData>>>
         analytic_npvcubes;
 
-    typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<CashflowCube>>> analytic_cfcubes;
+    typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<CashflowCube>>> analytic_cashflowcubes;
 
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<AggregationScenarioData>>>
         analytic_mktcubes;
@@ -168,7 +168,7 @@ public:
     void releaseMemory();
 
     analytic_npvcubes& npvCubes() { return npvCubes_; };
-    analytic_cfcubes& cfCubes() { return cfCubes_; };
+    analytic_cashflowcubes& cashflowCubes() { return cashflowCubes_; };
     analytic_mktcubes& mktCubes() { return mktCubes_; };
     analytic_stresstests& stressTests() { return stressTests_;}
     QuantLib::ext::shared_ptr<ParSensitivityCubeStream>& parCvaSensiCubeStream() { return parCvaSensiCubeStream_; }
@@ -228,7 +228,7 @@ protected:
 
     analytic_reports reports_;
     analytic_npvcubes npvCubes_;
-    analytic_cfcubes cfCubes_;
+    analytic_cashflowcubes cashflowCubes_;
     analytic_mktcubes mktCubes_;
     analytic_stresstests stressTests_;
     QuantLib::ext::shared_ptr<ParSensitivityCubeStream> parCvaSensiCubeStream_;

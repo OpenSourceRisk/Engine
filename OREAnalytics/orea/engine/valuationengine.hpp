@@ -121,8 +121,8 @@ public:
         //! errors
         Errors* errors = nullptr,
         //! Output cube for cashflows
-        QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCfCube = nullptr,
-        //! Calculators for filling cf cube
+        QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCashflowCube = nullptr,
+        //! Calculators for filling cashflow cube
         std::vector<QuantLib::ext::shared_ptr<CfCalculator>> cfCalculators = {});
 
 private:
@@ -153,7 +153,7 @@ private:
                       const std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>& cptyCalculators,
                       QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube,
                       const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
-                      QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCfCube, Errors* errors,
+                      QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, Errors* errors,
                       Timings& timings);
     void runCalculators(bool isCloseOutDate,
                         const std::map<std::string, QuantLib::ext::shared_ptr<ore::data::Trade>>& trades,
@@ -163,7 +163,7 @@ private:
                         QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
                         QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
                         const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
-                        QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCfCube, const QuantLib::Date& d,
+                        QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, const QuantLib::Date& d,
                         const QuantLib::Size cubeDateIndex, const QuantLib::Size sample, const std::string& label,
                         Errors* errors);
     void runCalculators(bool isCloseOutDate, const std::map<std::string, QuantLib::Size>& counterparties,

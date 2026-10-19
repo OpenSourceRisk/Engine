@@ -938,7 +938,7 @@ OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
     mktCubeFileName_ = params->getString("simulation", "aggregationScenarioDataFileName", false);
     rawCubeFileName_ = params->getString("xva", "rawCubeOutputFile", false);
     netCubeFileName_ = params->getString("xva", "netCubeOutputFile", false);
-    cfCubeFileName_ = params->getString("simulation", "cfCubeFile", false);
+    cashflowCubeFileName_ = params->getString("simulation", "cashflowCubeFile", false);
     timeAveragedNettedExposureFileName_ = params->getString("xva", "timeAveragedNettedExposureOutputFile", false);
     dimEvolutionFileName_ = params->getString("xva", "dimEvolutionFile", false);    
     std::string tmp = params->getString("xva", "dimRegressionFiles", false);
@@ -975,7 +975,7 @@ OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
     fileNameMap_["cashflow"] = cashflowOutputFileName_;
     fileNameMap_["curves"] = curvesOutputFileName_;
     fileNameMap_["cube"] = cubeFileName_;
-    fileNameMap_["cfcube"] = cfCubeFileName_;
+    fileNameMap_["cashflowcube"] = cashflowCubeFileName_;
     fileNameMap_["scenariodata"] = mktCubeFileName_;
     fileNameMap_["scenario"] = !scenarioOutputName_.empty() ? scenarioOutputName_ : scenarioDumpFileName_;
     fileNameMap_["rawcube"] = rawCubeFileName_;

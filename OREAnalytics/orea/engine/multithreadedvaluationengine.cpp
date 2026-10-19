@@ -71,7 +71,7 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
     const bool useAtParCouponsCurves, const bool useAtParCouponsTrades,
     const std::vector<QuantLib::Date>& cfDates,
     const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
-        const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cfCubeFactory)
+        const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory)
     : nThreads_(nThreads), today_(today), dateGrid_(dateGrid), nSamples_(nSamples), loader_(loader),
       scenarioGenerator_(scenarioGenerator), engineData_(engineData), curveConfigs_(curveConfigs),
       todaysMarketParams_(todaysMarketParams), configuration_(configuration), simMarketData_(simMarketData),
@@ -80,7 +80,7 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
       handlePseudoCurrenciesTodaysMarket_(handlePseudoCurrenciesTodaysMarket),
       handlePseudoCurrenciesSimMarket_(handlePseudoCurrenciesSimMarket), recalibrateModels_(recalibrateModels),
       cubeFactory_(cubeFactory), nettingSetCubeFactory_(nettingSetCubeFactory), cptyCubeFactory_(cptyCubeFactory),
-      cfCubeFactory_(cfCubeFactory), cfDates_(cfDates), fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath),
+      cashflowCubeFactory_(cashflowCubeFactory), cfDates_(cfDates), fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath),
       context_(context), offsetScenario_(offSetScenario), useAtParCouponsCurves_(useAtParCouponsCurves),
       useAtParCouponsTrades_(useAtParCouponsTrades) {
 
@@ -108,8 +108,8 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
         cptyCubeFactory_ = [](const QuantLib::Date& asof, const std::set<std::string>& ids,
                               const std::vector<QuantLib::Date>& dates, const Size samples) { return nullptr; };
 
-    if (!cfCubeFactory_)
-        cfCubeFactory_ = [](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
+    if (!cashflowCubeFactory_)
+        cashflowCubeFactory_ = [](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
                             const Size samples) { return nullptr; };
 }
 
@@ -254,13 +254,13 @@ void MultiThreadedValuationEngine::buildCube(
     miniCubes_.clear();
     miniNettingSetCubes_.clear();
     miniCptyCubes_.clear();
-    miniCfCubes_.clear();
+    miniCashflowCubes_.clear();
     for (Size i = 0; i < eff_nThreads; ++i) {
         miniCubes_.push_back(cubeFactory_(today_, portfolios[i]->ids(), dateGrid_->valuationDates(), nSamples_));
         miniNettingSetCubes_.push_back(nettingSetCubeFactory_(today_, dateGrid_->valuationDates(), nSamples_));
         miniCptyCubes_.push_back(
             cptyCubeFactory_(today_, portfolios[i]->counterparties(), dateGrid_->valuationDates(), nSamples_));
-        miniCfCubes_.push_back(cfCubeFactory_(portfolios[i]->nettingSetIds(),
+        miniCashflowCubes_.push_back(cashflowCubeFactory_(portfolios[i]->nettingSetIds(),
                                               cfDates_.empty() ? dateGrid_->valuationDates() : cfDates_, nSamples_));
     }
 
@@ -391,7 +391,7 @@ void MultiThreadedValuationEngine::buildCube(
                                      miniNettingSetCubes_[id], miniCptyCubes_[id],
                                      cptyCalculators ? cptyCalculators()
                                                      : std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>(),
-                                     dryRun, nullptr, miniCfCubes_[id],
+                                     dryRun, nullptr, miniCashflowCubes_[id],
                                      cfCalculators ? cfCalculators(id, portfolio)
                                                    : std::vector<QuantLib::ext::shared_ptr<CfCalculator>>());
 

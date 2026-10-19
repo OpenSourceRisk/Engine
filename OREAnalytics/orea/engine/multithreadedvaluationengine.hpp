@@ -76,7 +76,7 @@ public:
         const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
         const std::vector<QuantLib::Date>& cfDates = {},
         const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
-            const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cfCubeFactory =
+            const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory =
             {});
 
     // can be optionally called to set the agg scen data (which is done in the ssm for single-threaded runs)
@@ -108,9 +108,9 @@ public:
     // result cpty cubes (might be null, if cptyCubeFactory is returning null)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCptyCubes() const { return miniCptyCubes_; }
 
-    // result cf cubes (might be null, if cfCubeFactory is returning null)
-    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> outputCfCubes() const {
-        return miniCfCubes_;
+    // result cashflow cubes (might be null, if cashflowCubeFactory is returning null)
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> outputCashflowCubes() const {
+        return miniCashflowCubes_;
     }
 
     // Set par curve configurations if running sensitivity analysis or stress test with par data.
@@ -163,7 +163,7 @@ private:
         cptyCubeFactory_;
     std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
         const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>
-        cfCubeFactory_;
+        cashflowCubeFactory_;
     std::vector<QuantLib::Date> cfDates_;
     QuantLib::ext::shared_ptr<FixingManager> fixingManager_;
     bool resetAfterEachPath_;
@@ -177,7 +177,7 @@ private:
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniNettingSetCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCptyCubes_;
-    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> miniCfCubes_;
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> miniCashflowCubes_;
 
     // Needed if running sensitivity analysis or stress test and there are par curve configurations.
     QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs_;
