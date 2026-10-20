@@ -193,15 +193,14 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_,
-                option_.premiumData(), isLong ? -1.0 : 1.0, parseCurrency(payoffCurrency_), discountCurve,
-                engineFactory, builder->configuration(MarketContext::pricing));
-
     Handle<Quote> spot = market->fxSpot(fgnCcy.code() + domCcy.code());
     instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
         doubleTouch, isLong, expiryDate, payDate, false, underlying, barrierType, spot, levelLow, levelHigh, 0, domCcy,
         start, fxIndex, cal, payoffAmount_, payoffAmount_, additionalInstruments, additionalMultipliers,
         barrier_.overrideTriggered(), nullptr, nullptr, barrierStrict);
+    instrument_->addPremiums((isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(), isLong ? -1.0 : 1.0,
+                             parseCurrency(payoffCurrency_), discountCurve, engineFactory,
+                             builder->configuration(MarketContext::pricing));
 
     Calendar fixingCal = fxIndex ? fxIndex->fixingCalendar() : cal;
     if (start != Date()) {

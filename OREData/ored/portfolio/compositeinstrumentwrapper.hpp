@@ -51,7 +51,10 @@ using QuantLib::Size;
 class CompositeInstrumentWrapper : public ore::data::InstrumentWrapper {
 public:
     CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers,
-                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date());
+                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
+                               const std::vector<std::string>& npvCurrencies = {},
+                               const std::vector<std::string>& discountCurves = {},
+                               const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers = {});
 
     void initialise(const std::vector<QuantLib::Date>& dates) override;
     void reset() override;
@@ -59,12 +62,21 @@ public:
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override;
     bool isOption() override;
+    std::vector<TradeCashflowReportData> cashflows(
+        const std::string& baseCurrency, const QuantLib::ext::shared_ptr<Market>& market,
+        const std::string& configuration, bool includePastCashflows, const CashflowWindow* window = nullptr,
+        CashflowDataMode mode = CashflowDataMode::Report, const std::string& npvCurrency = {},
+        const std::string& discountCurve = {}) const override;
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers() const { return wrappers_; }
 
 protected:
     bool isOption_;
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers_;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> cashflowWrappers_;
     std::vector<QuantLib::Handle<Quote>> fxRates_;
+    std::vector<std::string> npvCurrencies_, discountCurves_;
+    Size componentAdditionalInstruments_ = 0;
+    Size componentLegs_ = 0;
     Date valuationDate_;
     mutable std::map<std::string, QuantLib::ext::any> additionalResults_;
 };

@@ -131,9 +131,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     maturity_ = leg.back()->date();
     maturityType_ = "Latest Leg Date";
     notionalCurrency_ = legData_.currency();
-    legs_ = {leg};
-    legPayers_ = {legData_.isPayer()};
-    legCurrencies_ = {legData_.currency()};
+    std::vector<LegInfo> legInfo{{leg, legData_.currency(), legData_.isPayer()}};
 
     // Checks for upfront date and upfront fee
     QL_REQUIRE(upfrontDate == Date() || upfrontFee_ != Null<Real>(),
@@ -670,17 +668,17 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         Real upfrontAmount = upfrontFee_ * origTrancheNtl;
         string configuration = cdoEngineBuilder->configuration(MarketContext::pricing);
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        Date lastPremiumDate = addPremiums(insts, mults, 1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, 1.0, insts, mults, legInfo);
+        Date lastPremiumDate = instrument_->addPremiums(1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
                                            side == Protection::Buyer ? -1.0 : 1.0, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, lastPremiumDate);
         if (maturity_ == lastPremiumDate)
             maturityType_ = "Last Premium Date";
 
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, 1.0, insts, mults);
-
     } else {
         // If no upfront payment, the instrument is simply the vanilla instrument.
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
+            vanilla, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     }
 
     additionalData_["originalNotional"] = origTrancheNtl;

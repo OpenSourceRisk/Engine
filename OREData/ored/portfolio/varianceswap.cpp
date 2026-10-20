@@ -155,7 +155,11 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
     vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mult, premium_,
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
+        new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers));
+    maturity_ = endDate;
+    maturityType_ = "End Date";
+    Date lastPremiumDate = instrument_->addPremiums(mult, premium_,
                                        -mult, ccy, discountCurve,
                                        engineFactory, configuration, varSwapBuilder);
     maturity_ = max(maturity_, lastPremiumDate);
@@ -163,12 +167,8 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
         maturityType_ = "Last Premium Date";
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers));
-
     npvCurrency_ = currency_;
     notionalCurrency_ = currency_;
-    maturity_ = endDate;
-    maturityType_ = "End Date";
 
     // add required fixings
     for (Date d = cal_.advance(start_, -1 * Days); d <= endDate; d = cal_.advance(d, 1 * Days)) {
@@ -207,7 +207,11 @@ void VarSwap::buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& en
 
     instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
         std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{decomposedSwap_->instrument(),
-                                                                  decomposedCapFloor_->instrument()});
+                                                                  decomposedCapFloor_->instrument()},
+        std::vector<Handle<Quote>>{}, Date(),
+        std::vector<std::string>{decomposedSwap_->npvCurrency(), decomposedCapFloor_->npvCurrency()},
+        std::vector<std::string>{decomposedSwap_->envelope().additionalField("discount_curve", false, std::string()),
+                                 decomposedCapFloor_->envelope().additionalField("discount_curve", false, std::string())});
     npvCurrency_ = notionalCurrency_ = currency_;
     maturity_ = std::max(decomposedSwap_->maturity(), decomposedCapFloor_->maturity());
     maturityType_ = decomposedSwap_->maturityType();

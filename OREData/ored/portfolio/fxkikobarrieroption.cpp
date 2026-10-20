@@ -235,10 +235,6 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers,
-                (positionType == Position::Long ? 1.0 : -1.0) * boughtAmount_, option_.premiumData(), -bsInd, soldCcy,
-                discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
-
     // we build a knock out option
     QuantLib::ext::shared_ptr<Instrument> barrier =
         QuantLib::ext::make_shared<QuantLib::BarrierOption>(knockOutType, knockOutLevel, 0, payoff, exercise);
@@ -274,11 +270,6 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         iw.push_back(koInstrument);
         fxRates.push_back(fx);
 
-        // the second trade's additional instruments should have the opposite multipliers
-        std::vector<Real> flippedAdditionalMultipliers;
-        for (auto a : additionalMultipliers)
-            flippedAdditionalMultipliers.push_back(-1 * a);
-
         // For an UpIn/UpOut or a DownIn/DownOut the kiko option is replicated as follows:
         // V_kiko(L,U) = V_knockout(L) - V_knockout(U)
         // where L is the knockout level, U is the knockIn level
@@ -296,7 +287,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
                 QuantLib::ext::shared_ptr<InstrumentWrapper>(new SingleBarrierOptionWrapper(
 		    barrier2, positionType == Position::Long ? false : true, expiryDate, expiryDate,
                     settleType == Settlement::Physical ? true : false, vanilla, knockOutType, spot, knockInLevel, 0,
-                    soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, flippedAdditionalMultipliers,
+                    soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
                     std::nullopt, nullptr, nullptr, strictBarrier));
 
             iw.push_back(koInstrument2);
@@ -323,7 +314,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 		    doubleBarrier, positionType == Position::Long ? false : true, expiryDate, expiryDate, 
                     settleType == Settlement::Physical ? true : false, vanilla, DoubleBarrier::Type::KnockOut, spot,
                     std::min(knockInLevel, knockOutLevel), std::max(knockInLevel, knockOutLevel), 0, soldCcy, start,
-                    fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, flippedAdditionalMultipliers,
+                    fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
                     std::nullopt, nullptr, nullptr, strictBarrier));
 
             iw.push_back(dkoInstrument);
@@ -331,6 +322,9 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         }
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, fxRates));
     }
+    instrument_->addPremiums(instrument_->multiplier() * instrument_->multiplier2(), option_.premiumData(), -bsInd,
+                             soldCcy, discountCurve, engineFactory,
+                             fxOptBuilder->configuration(MarketContext::pricing));
 
     if (start != Date() && !fxIndex_.empty()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))

@@ -316,13 +316,13 @@ void CallableBond::build(const ext::shared_ptr<ore::data::EngineFactory>& engine
 
     // set up other trade member variables
 
-    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, multiplier);
+    std::vector<LegInfo> legInfo{
+        {qlUnderlyingBond->cashflows(), data_.bondData().currency(), data_.bondData().isPayer()}};
+    instrument_ = ext::make_shared<VanillaInstrument>(
+        qlInstr, multiplier, std::vector<ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     npvCurrency_ = notionalCurrency_ = data_.bondData().currency();
     maturity_ = qlUnderlyingBond->maturityDate();
     notional_ = qlUnderlyingBond->notional() * data_.bondData().bondNotional();
-    legs_ = {qlUnderlyingBond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {data_.bondData().isPayer()};
 }
 
 BondBuilder::Result CallableBondBuilder::build(const ext::shared_ptr<EngineFactory>& engineFactory,

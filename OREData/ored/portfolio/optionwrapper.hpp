@@ -52,7 +52,8 @@ public:
                   const Real undMultiplier = 1.0,
                   const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
                       std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                  const std::vector<Real>& additionalMultipliers = std::vector<Real>());
+                  const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                  std::vector<LegInfo> legInfo = {});
     //! \name InstrumentWrapper interface
     //@{
     void initialise(const std::vector<QuantLib::Date>& dates) override;
@@ -144,10 +145,11 @@ public:
                           const Real undMultiplier = 1.0,
                           const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
                               std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
+                          const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                          std::vector<LegInfo> legInfo = {})
         : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate), std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
                         std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {}
+                        additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
     bool exercise() const override;
 };
@@ -167,10 +169,11 @@ public:
                           const Real undMultiplier = 1.0,
                           const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
                               std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
+                          const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                          std::vector<LegInfo> legInfo = {})
         : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),  std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
                         std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {}
+                        additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
     bool exercise() const override;
 };
@@ -192,9 +195,10 @@ public:
                           const Real undMultiplier = 1.0,
                           const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
                               std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
+                          const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                          std::vector<LegInfo> legInfo = {})
     : OptionWrapper(inst, isLongOption, exerciseDates, settlementDates, isPhysicalDelivery, undInsts, multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {
+                        additionalInstruments, additionalMultipliers, std::move(legInfo)) {
         QL_REQUIRE(exerciseDates.size() == undInsts.size(),
                    "sizes of exercise date and underlying instrument vectors do not match");
     }

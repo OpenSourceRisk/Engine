@@ -224,7 +224,7 @@ CamSensitivityStorageManager::processSwapSwaption(QuantLib::ext::shared_ptr<ore:
     Real theta = 0.0;
 
     // if the trade has no legs, we are done
-    std::vector<std::string> currencies = trade->legCurrencies();
+    std::vector<std::string> currencies = ore::data::getLegCurrencies(trade->instrument()->legInfo());
     if (currencies.empty())
         return std::make_tuple(delta, gamma, theta);
 

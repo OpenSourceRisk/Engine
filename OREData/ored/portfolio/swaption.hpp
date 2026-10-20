@@ -108,7 +108,8 @@ private:
 
     //! build as a partial Bermudan swaption, i.e. as the basket of Bermudans replicating the notional bounds
     void buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy);
+                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy,
+                              std::vector<LegInfo> legInfo);
 
     //! get the builder for builderType, falling back to builderTypeFallback if it does not handle the instrument
     QuantLib::ext::shared_ptr<SwaptionEngineBuilder>

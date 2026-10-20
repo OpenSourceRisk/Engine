@@ -134,9 +134,9 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     // FIXME this won't work for zero bonds (but their implementation is incomplete anyhow, see bond.cpp)
 
-    legs_ = underlying_->legs();
-    legCurrencies_ = underlying_->legCurrencies();
-    legPayers_ = std::vector<bool>(legs_.size(), false); // always receive (long option view)
+    auto legInfo = underlying_->instrument()->legInfo();
+    for (auto& info : legInfo)
+        info.legPayer = false; // always receive (long option view)
     notional_ = underlying_->notional();
     notionalCurrency_ = npvCurrency_ = underlying_->npvCurrency();
 
@@ -200,11 +200,11 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(),
-                multiplier > 0.0 ? -1.0 : 1.0, currency, discountCurve, engineFactoryOverride,
-                bondOptionBuilder->configuration(MarketContext::pricing));
-
-    instrument_.reset(new VanillaInstrument(bondoption, multiplier, additionalInstruments, additionalMultipliers));
+    instrument_.reset(
+        new VanillaInstrument(bondoption, multiplier, additionalInstruments, additionalMultipliers, std::move(legInfo)));
+    instrument_->addPremiums(multiplier, optionData_.premiumData(), multiplier > 0.0 ? -1.0 : 1.0, currency,
+                             discountCurve, engineFactoryOverride,
+                             bondOptionBuilder->configuration(MarketContext::pricing));
 
     // the required fixings are (at most) those of the underlying
     requiredFixings_ = underlying_->requiredFixings();

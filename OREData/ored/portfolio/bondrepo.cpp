@@ -58,7 +58,7 @@ void BondRepo::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     securityLeg_ = QuantLib::ext::make_shared<ore::data::Bond>(Envelope(), securityLegData_);
     securityLeg_->id() = id() + "_SecurityLeg";
     securityLeg_->build(engineFactory);
-    QL_REQUIRE(!securityLeg_->legs().empty(), "BondRepo::build(): security leg has no cashflows");
+    QL_REQUIRE(!securityLeg_->instrument()->legInfo().empty(), "BondRepo::build(): security leg has no cashflows");
 
     // build cash leg
 
@@ -86,16 +86,13 @@ void BondRepo::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     notional_ = currentNotional(cashLeg_);
 
     // start with the cashleg's legs
-    legs_ = {cashLeg_};
-    legCurrencies_ = {cashLegData_.currency()};
-    legPayers_ = {cashLegData_.isPayer()};
+    std::vector<LegInfo> legInfo{{cashLeg_, cashLegData_.currency(), cashLegData_.isPayer()}};
 
     // add security legs to trade legs (should be 1 leg only, but to be safe we copy all legs in the trade)
-    legs_.insert(legs_.end(), securityLeg_->legs().begin(), securityLeg_->legs().end());
-    legCurrencies_.insert(legCurrencies_.end(), securityLeg_->legCurrencies().begin(),
-                          securityLeg_->legCurrencies().end());
-    std::vector<bool> securityLegPayers(securityLeg_->legs().size(), !cashLegData_.isPayer());
-    legPayers_.insert(legPayers_.end(), securityLegPayers.begin(), securityLegPayers.end());
+    for (auto info : securityLeg_->instrument()->legInfo()) {
+        info.legPayer = !cashLegData_.isPayer();
+        legInfo.push_back(std::move(info));
+    }
 
     QL_REQUIRE(cashLegData_.currency() == securityLeg_->bondData().currency(),
                "BondRepo: cash leg currency (" << cashLegData_.currency() << ") must match security leg currency ("
@@ -107,7 +104,8 @@ void BondRepo::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                                                           std::abs(securityLeg_->instrument()->multiplier()));
 
     qlInstr->setPricingEngine(builder->engine(securityLegData_.incomeCurveId()));
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
+        qlInstr, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
 

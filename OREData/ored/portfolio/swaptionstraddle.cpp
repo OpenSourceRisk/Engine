@@ -61,7 +61,11 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
 
     // Combine both swaptions in a composite instrument
     instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swaption1_->instrument(), swaption2_->instrument()});
+        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swaption1_->instrument(), swaption2_->instrument()},
+        std::vector<Handle<Quote>>{}, Date(),
+        std::vector<std::string>{swaption1_->npvCurrency(), swaption2_->npvCurrency()},
+        std::vector<std::string>{swaption1_->envelope().additionalField("discount_curve", false, std::string()),
+                                 swaption2_->envelope().additionalField("discount_curve", false, std::string())});
 
     requiredFixings_.addData(swaption1_->requiredFixings());
     requiredFixings_.addData(swaption2_->requiredFixings());
@@ -128,25 +132,6 @@ SwaptionStraddle::underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDat
         for (const auto& [assetClass, indices] : underlyingIndices) {
             result[assetClass].insert(indices.begin(), indices.end());
         }
-    }
-    return result;
-}
-
-std::vector<TradeCashflowReportData>
-SwaptionStraddle::cashflows(const std::string& baseCurrency, const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                            const std::string& configuration, const bool includePastCashflows,
-                            const CashflowWindow* window, const CashflowDataMode mode) const {
-    std::vector<TradeCashflowReportData> result;
-    if (swaption1_)
-        result = swaption1_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
-    if (swaption2_) {
-        // offset leg numbers of the second swaption to avoid clashes with the first one
-        Size legNoOffset = result.empty() ? 0 : std::max_element(result.begin(), result.end(),
-                                                      [](const auto& a, const auto& b) { return a.legNo < b.legNo; })->legNo + 1;
-        auto cf2 = swaption2_->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
-        for (auto& d : cf2)
-            d.legNo += legNoOffset;
-        result.insert(result.end(), cf2.begin(), cf2.end());
     }
     return result;
 }

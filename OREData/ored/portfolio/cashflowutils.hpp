@@ -16,8 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file ored/portfolio/trade.hpp
-    \brief base trade data model and serialization
+/*! \file ored/portfolio/cashflowutils.hpp
+    \brief Leg metadata and cashflow projection utilities
     \ingroup portfolio
 */
 
@@ -29,6 +29,11 @@
 #include <ql/handle.hpp>
 #include <ql/cashflow.hpp>
 #include <ql/utilities/null.hpp>
+
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
 
 namespace QuantLib {
 class CashFlow;
@@ -43,6 +48,8 @@ namespace data {
 using QuantLib::Date;
 using QuantLib::Null;
 using QuantLib::Real;
+
+enum class CashflowDataMode { Core, Report };
 
 class Market;
 
@@ -87,6 +94,19 @@ struct TradeCashflowReportData : TradeCashflowData {
     double effectiveFloorVolatility;
     double effectiveCapVolatility;
 };
+
+enum class LegCashflowInclusion { IfNoEngineCashflows, Never, Always };
+
+struct LegInfo {
+    QuantLib::Leg leg;
+    std::string legCurrency;
+    bool legPayer = false;
+    LegCashflowInclusion legCashflowInclusion = LegCashflowInclusion::IfNoEngineCashflows;
+};
+
+std::vector<QuantLib::Leg> getLegs(const std::vector<LegInfo>& legInfo);
+std::vector<std::string> getLegCurrencies(const std::vector<LegInfo>& legInfo);
+std::vector<bool> getLegPayers(const std::vector<LegInfo>& legInfo);
 
 // Populate TradeCashflowReportData based on CashFlow. Note: cashfowNo and legNo will _not_ be populated.
 TradeCashflowReportData getCashflowReportData(

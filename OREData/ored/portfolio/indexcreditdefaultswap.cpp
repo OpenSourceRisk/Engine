@@ -69,8 +69,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
 
     auto configuration = builder->configuration(MarketContext::pricing);
     FixedLegBuilder flb;
-    legs_.resize(1);
-    legs_[0] = flb.buildLeg(swap_.leg(), engineFactory, requiredFixings_, configuration);
+    flb.buildLeg(swap_.leg(), engineFactory, requiredFixings_, configuration);
 
     Schedule schedule = makeSchedule(swap_.leg().schedule());
 
@@ -237,12 +236,8 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     setSensitivityTemplate(*cdsBuilder);
     addProductModelEngine(*cdsBuilder);
 
-    instrument_.reset(new VanillaInstrument(cds));
-
-
-    legs_ = {cds->coupons()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {swap_.leg().isPayer()};
+    std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, swap_.leg().isPayer()}};
+    instrument_.reset(new VanillaInstrument(cds, 1.0, {}, {}, std::move(legInfo)));
 
     if (swap_.protectionStart() != Date())
         additionalData_["startDate"] = to_string(swap_.protectionStart());
@@ -273,8 +268,8 @@ const std::map<std::string, QuantLib::ext::any>& IndexCreditDefaultSwap::additio
 QuantLib::Real IndexCreditDefaultSwap::notional(NotionalType type) const {
     Date asof = Settings::instance().evaluationDate();
     // get the current notional from the premium leg
-    for (Size i = 0; i < legs_[0].size(); ++i) {
-        QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legs_[0][i]);
+    for (const auto& cf : instrument_->legInfo()[0].leg) {
+        QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(cf);
         if (coupon->date() > asof)
             return coupon->nominal();
     }

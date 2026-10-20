@@ -124,15 +124,13 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     cbo->setPricingEngine(cboBuilder->engine(bondbasket_->pool()));
     setSensitivityTemplate(*cboBuilder);
     addProductModelEngine(*cboBuilder);
-    instrument_.reset(new VanillaInstrument(cbo, multiplier_));
+    std::vector<LegInfo> legInfo{{tranches[idx].leg, ccy_, false}};
+    instrument_.reset(new VanillaInstrument(cbo, multiplier_, {}, {}, std::move(legInfo)));
 
     maturity_ = schedule.endDate();
     maturityType_ = "Final Schedule Date";
     npvCurrency_ = ccy_;
     notional_ = investedNotional_;
-    legs_ = vector<QuantLib::Leg>(1, tranches[idx].leg);
-    legCurrencies_ = vector<string>(1, ccy_);
-    legPayers_ = vector<bool>(1, false);
 
     // sensitivity...
     for (const auto& bond : bondBasketData().bonds()) {
@@ -141,7 +139,7 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         cbo->registerWith(bond->instrument()->qlInstrument());
 
         // to capture floater...
-        Leg bondleg = bond->legs().front();
+        Leg bondleg = bond->instrument()->legInfo().front().leg;
         for (auto const& c : bondleg)
             cbo->registerWith(c);
     }

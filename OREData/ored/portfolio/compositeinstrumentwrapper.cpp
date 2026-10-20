@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
+#include <ql/instrument.hpp>
 #include <ql/quote.hpp>
 #include <ql/settings.hpp>
 
@@ -27,11 +28,19 @@ using QuantLib::Settings;
 
 CompositeInstrumentWrapper::CompositeInstrumentWrapper(
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers, const std::vector<Handle<Quote>>& fxRates,
-    const Date& valuationDate)
-    : InstrumentWrapper(), wrappers_(wrappers), fxRates_(fxRates), valuationDate_(valuationDate) {
+    const Date& valuationDate, const std::vector<std::string>& npvCurrencies,
+    const std::vector<std::string>& discountCurves,
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers)
+    : InstrumentWrapper(), wrappers_(wrappers),
+      cashflowWrappers_(cashflowWrappers.empty() ? wrappers : cashflowWrappers),
+      fxRates_(fxRates), npvCurrencies_(npvCurrencies),
+      discountCurves_(discountCurves), valuationDate_(valuationDate) {
 
     QL_REQUIRE(wrappers.size() > 0, "no instrument wrappers provided");
+    QL_REQUIRE(cashflowWrappers_.size() == wrappers_.size(), "unexpected number of cashflow wrappers");
     QL_REQUIRE(fxRates_.empty() || fxRates_.size() == wrappers_.size(), "unexpected number of fxRates provided");
+    QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(), "unexpected number of NPV currencies");
+    QL_REQUIRE(discountCurves_.empty() || discountCurves_.size() == wrappers_.size(), "unexpected number of discount curves");
 
     for (const auto& w : wrappers_) {
         auto tmp = w->additionalInstruments();
@@ -39,6 +48,48 @@ CompositeInstrumentWrapper::CompositeInstrumentWrapper(
         additionalInstruments_.insert(additionalInstruments_.end(), tmp.begin(), tmp.end());
         additionalMultipliers_.insert(additionalMultipliers_.end(), tmp2.begin(), tmp2.end());
     }
+    for (const auto& w : cashflowWrappers_)
+        legInfo_.insert(legInfo_.end(), w->legInfo().begin(), w->legInfo().end());
+    componentAdditionalInstruments_ = additionalInstruments_.size();
+    componentLegs_ = legInfo_.size();
+}
+
+std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
+    const std::string& baseCurrency, const QuantLib::ext::shared_ptr<Market>& market,
+    const std::string& configuration, bool includePastCashflows, const CashflowWindow* window,
+    CashflowDataMode mode, const std::string& npvCurrency, const std::string& discountCurve) const {
+    std::vector<TradeCashflowReportData> result;
+    Size offset = 0;
+    for (Size i = 0; i < wrappers_.size(); ++i) {
+        auto flows = cashflowWrappers_[i]->cashflows(
+            baseCurrency, market, configuration, includePastCashflows, window, mode,
+            npvCurrencies_.empty() ? npvCurrency : npvCurrencies_[i],
+            discountCurves_.empty() ? discountCurve : discountCurves_[i]);
+        Size nextOffset = offset;
+        if (mode == CashflowDataMode::Report) {
+            for (auto& flow : flows) {
+                flow.legNo += offset;
+                nextOffset = std::max(nextOffset, flow.legNo + 1);
+            }
+        }
+        offset = nextOffset;
+        result.insert(result.end(), flows.begin(), flows.end());
+    }
+    if (additionalInstruments_.size() > componentAdditionalInstruments_ || legInfo_.size() > componentLegs_) {
+        VanillaInstrument ownCashflows(
+            nullptr, multiplier() * multiplier2(),
+            {additionalInstruments_.begin() + componentAdditionalInstruments_, additionalInstruments_.end()},
+            {additionalMultipliers_.begin() + componentAdditionalInstruments_, additionalMultipliers_.end()},
+            {legInfo_.begin() + componentLegs_, legInfo_.end()});
+        auto flows = ownCashflows.cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode,
+                                            npvCurrency, discountCurve);
+        if (mode == CashflowDataMode::Report) {
+            for (auto& flow : flows)
+                flow.legNo += offset;
+        }
+        result.insert(result.end(), flows.begin(), flows.end());
+    }
+    return result;
 }
 
 void CompositeInstrumentWrapper::initialise(const std::vector<QuantLib::Date>& dates) {
@@ -61,6 +112,8 @@ QuantLib::Real CompositeInstrumentWrapper::NPV() const {
     for (Size i = 0; i < wrappers_.size(); i++) {
         npv += wrappers_[i]->NPV() * (fxRates_.empty() ? 1.0 : fxRates_[i]->value());
     }
+    for (Size i = componentAdditionalInstruments_; i < additionalInstruments_.size(); ++i)
+        npv += getTimedNPV(additionalInstruments_[i]) * additionalMultipliers_[i];
     for (auto& w : wrappers_) {
         numberOfPricings_ += w->getNumberOfPricings();
         cumulativePricingTime_ += w->getCumulativePricingTime();
@@ -89,6 +142,8 @@ void CompositeInstrumentWrapper::updateQlInstruments() {
     for (auto& w : wrappers_) {
         w->updateQlInstruments();
     }
+    for (Size i = componentAdditionalInstruments_; i < additionalInstruments_.size(); ++i)
+        additionalInstruments_[i]->deepUpdate();
 }
 
 bool CompositeInstrumentWrapper::isOption() {

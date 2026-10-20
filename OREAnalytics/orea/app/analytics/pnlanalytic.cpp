@@ -180,7 +180,10 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     for (auto const& [tradeId, trade] : trades) {
         try {
             tradeCashflowsT0[tradeId] =
-                trade->cashflows(effectiveResultCurrency, analytic()->market(), marketConfig, inputs_->includePastCashflows());
+                trade->instrument()->cashflows(
+                    effectiveResultCurrency, analytic()->market(), marketConfig, inputs_->includePastCashflows(),
+                    nullptr, CashflowDataMode::Report, trade->npvCurrency(),
+                    trade->envelope().additionalField("discount_curve", false));
         } catch (std::exception& e) {
             ore::data::StructuredTradeErrorMessage(trade->id(), trade->tradeType(), "Error during cashflow report generation", e.what()).log();
         }

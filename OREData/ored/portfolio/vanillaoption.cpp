@@ -532,15 +532,6 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
     // Get any premiums that need to be added to the wrapper.
     vector<ext::shared_ptr<Instrument>> additionalInstruments;
     vector<Real> additionalMultipliers;
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, mainMultiplier, option_.premiumData(),
-                    -longShortIndicator, npvCurrency, discountCurve, engineFactory, configuration, builder);
-
-    // Update maturity if necessary.
-    maturity_ = std::max(maturity_, lastPremiumDate);
-    if (maturity_ == lastPremiumDate)
-        maturityType_ = "Last Premium Date";
-
     bool isLong = positionType == Position::Long;
     if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
         auto exerciseValue = cashSettlementExerciseInstrument
@@ -560,6 +551,11 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
         instrument_ = ext::make_shared<VanillaInstrument>(
             mainInstrument, mainMultiplier, additionalInstruments, additionalMultipliers);
     }
+    Date lastPremiumDate = instrument_->addPremiums(mainMultiplier, option_.premiumData(), -longShortIndicator,
+                                                    npvCurrency, discountCurve, engineFactory, configuration, builder);
+    maturity_ = std::max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
 }
 
 } // namespace data

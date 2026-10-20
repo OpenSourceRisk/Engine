@@ -16,8 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file ored/portfolio/trade.hpp
-    \brief base trade data model and serialization
+/*! \file ored/portfolio/cashflowutils.cpp
+    \brief Leg metadata and cashflow projection utilities
     \ingroup portfolio
 */
 
@@ -53,6 +53,30 @@ namespace data {
 
 using namespace QuantLib;
 using namespace QuantExt;
+
+std::vector<Leg> getLegs(const std::vector<LegInfo>& legInfo) {
+    std::vector<Leg> result;
+    result.reserve(legInfo.size());
+    for (const auto& info : legInfo)
+        result.push_back(info.leg);
+    return result;
+}
+
+std::vector<std::string> getLegCurrencies(const std::vector<LegInfo>& legInfo) {
+    std::vector<std::string> result;
+    result.reserve(legInfo.size());
+    for (const auto& info : legInfo)
+        result.push_back(info.legCurrency);
+    return result;
+}
+
+std::vector<bool> getLegPayers(const std::vector<LegInfo>& legInfo) {
+    std::vector<bool> result;
+    result.reserve(legInfo.size());
+    for (const auto& info : legInfo)
+        result.push_back(info.legPayer);
+    return result;
+}
 
 CashflowWindow::CashflowWindow(const Date& startDate, const Date& endDate)
     : startDate(startDate), endDate(endDate) {

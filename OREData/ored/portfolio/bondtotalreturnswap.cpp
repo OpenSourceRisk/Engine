@@ -317,9 +317,6 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
 
     // cashflows will be generated as additional results in the pricing engine
 
-    legs_ = {};
-    legCurrencies_ = {};
-    legPayers_ = {};
 
     // add required bond and fx fixings for return calculation
     addToRequiredFixings(bondTRS->returnLeg(), QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings_));

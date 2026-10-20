@@ -87,10 +87,6 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     std::vector<ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     std::string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, longshort, option_.premiumData(), -longshort, ccy,
-                    discountCurve, engineFactory, config);
-
     if (fixDate > today) {
         // European exercise — use the payment date so that the engine discounts to the
         // payment date (consistent with the RangeAccrual BGM pricer which uses
@@ -117,6 +113,8 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         instrument_ = ext::make_shared<VanillaInstrument>(settlement, longshort, additionalInstruments, additionalMultipliers);
     }
 
+    Date lastPremiumDate = instrument_->addPremiums(
+        longshort, option_.premiumData(), -longshort, ccy, discountCurve, engineFactory, config);
     npvCurrency_ = payoffCurrency_;
     notional_ = payoffAmount_;
     notionalCurrency_ = payoffCurrency_;

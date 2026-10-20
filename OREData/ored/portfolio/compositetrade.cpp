@@ -41,9 +41,6 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
     npvCurrency_ = currency_;
     fxRates_.clear();
     fxRatesNotional_.clear();
-    legs_.clear();
-    legPayers_.clear();
-    legCurrencies_.clear();
 
     populateFromReferenceData(engineFactory->referenceData());
 
@@ -51,6 +48,8 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
     fxRatesNotional_.resize(trades_.size(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)));
 
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> componentWrappers;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> cashflowWrappers;
+    std::vector<std::string> npvCurrencies, discountCurves;
 
     for (Size i = 0; i < trades_.size(); i++) {
         const auto& trade = trades_[i];
@@ -78,6 +77,7 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
             fxRatesNotional_[i] = engineFactory->market()->fxRate(trade->notionalCurrency() + npvCurrency_);
 
         QuantLib::ext::shared_ptr<InstrumentWrapper> instrumentWrapper = trade->instrument();
+        cashflowWrappers.push_back(instrumentWrapper);
 
         if (indexQuantity_ != Null<Real>()) {
             // Override the multiplier with indexQuantity_, accounting for option long/short direction
@@ -87,21 +87,20 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
             }
             componentWrappers.push_back(QuantLib::ext::make_shared<VanillaInstrument>(
                 instrumentWrapper->qlInstrument(), effectiveMultiplier, instrumentWrapper->additionalInstruments(),
-                instrumentWrapper->additionalMultipliers()));
+                instrumentWrapper->additionalMultipliers(), instrumentWrapper->legInfo()));
         } else {
             componentWrappers.push_back(instrumentWrapper);
         }
 
-        // For cashflows
-        legs_.insert(legs_.end(), trade->legs().begin(), trade->legs().end());
-        legPayers_.insert(legPayers_.end(), trade->legPayers().begin(), trade->legPayers().end());
-        legCurrencies_.insert(legCurrencies_.end(), trade->legCurrencies().begin(), trade->legCurrencies().end());
+        npvCurrencies.push_back(trade->npvCurrency());
+        discountCurves.push_back(trade->envelope().additionalField("discount_curve", false, std::string()));
 
         maturity_ = std::max(maturity_, trade->maturity());
         if (maturity_ == trade->maturity())
             maturityType_ = trade->id() + "Maturity";
     }
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(componentWrappers, fxRates_);
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(componentWrappers, fxRates_, Date(),
+                                                                        npvCurrencies, discountCurves, cashflowWrappers);
 
     notionalCurrency_ = npvCurrency_;
 
@@ -342,21 +341,6 @@ bool CompositeTrade::isExpired(const Date& d) const {
     }
     // if we get here all the trades are expired and so is the composite
     return true;
-}
-
-std::vector<TradeCashflowReportData> CompositeTrade::cashflows(const std::string& baseCurrency,
-    const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-    const std::string& configuration,
-    const bool includePastCashflows,
-    const CashflowWindow* window,
-    const CashflowDataMode mode) const {
-    std::vector<TradeCashflowReportData> cashflows;
-    for (const auto& t : trades_) {
-		auto tradeCashflows =
-            t->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
-		cashflows.insert(cashflows.end(), tradeCashflows.begin(), tradeCashflows.end());
-	}
-    return cashflows;
 }
 
 } // namespace data

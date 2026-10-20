@@ -166,12 +166,11 @@ void EquityEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFa
     std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
     std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, quantity_ * bsInd, option_.premiumData(), -bsInd, ccy,
-                    discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
-
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
         new VanillaInstrument(qlInstrument, quantity_ * bsInd, additionalInstruments, additionalMultipliers));
+    Date lastPremiumDate =
+        instrument_->addPremiums(quantity_ * bsInd, option_.premiumData(), -bsInd, ccy,
+                    discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
 
     npvCurrency_ = ccy.code(); 
     notional_ = strike_.value() * quantity_; 

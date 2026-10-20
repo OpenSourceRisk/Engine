@@ -194,9 +194,6 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
                       "by the party being long in the forward contract.");
 
     // cashflows will be generated as additional results in the pricing engine
-    legs_ = {};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {firstLegIsPayer};
     maturity_ = bond->cashflows().back()->date();
     maturityType_ = "Bond Cashflow Date";
     notional_ = currentNotional(bond->cashflows()) * bondNotional;

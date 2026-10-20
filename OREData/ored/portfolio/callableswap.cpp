@@ -43,19 +43,11 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     swap_.addProductModelEngine(swaption_.productModelEngine());
 
     instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(), swaption_.instrument()});
-
-    legs_ = swap_.legs();
-    legCurrencies_ = swap_.legCurrencies();
-    legPayers_ = swap_.legPayers();
-    if (swaption_.isExercised()) {
-        legs_.insert(legs_.end(), swaption_.legs().begin(), swaption_.legs().end());
-        legCurrencies_.insert(legCurrencies_.end(), swaption_.legCurrencies().begin(), swaption_.legCurrencies().end());
-        bool isShort = parsePositionType(swaption_.optionData().longShort()) == QuantLib::Position::Short;
-        for (auto const& p : swaption_.legPayers()) {
-            legPayers_.push_back(isShort ? !p : p);
-        }
-    }
+        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(), swaption_.instrument()},
+        std::vector<Handle<Quote>>{}, Date(),
+        std::vector<std::string>{swap_.npvCurrency(), swaption_.npvCurrency()},
+        std::vector<std::string>{swap_.envelope().additionalField("discount_curve", false, std::string()),
+                                 swaption_.envelope().additionalField("discount_curve", false, std::string())});
 
     npvCurrency_ = swap_.npvCurrency();
     notional_ = swap_.notional();

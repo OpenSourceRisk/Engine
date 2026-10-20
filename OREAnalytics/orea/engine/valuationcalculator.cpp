@@ -67,8 +67,10 @@ void NPVCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Siz
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
             CashflowWindow window(d0, date);
             flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window,
-                                         CashflowDataMode::Core),
+                        trade->instrument()->cashflows(
+                            baseCcyCode_, simMarket, Market::defaultConfiguration, true, &window,
+                            CashflowDataMode::Core, trade->npvCurrency(),
+                            trade->envelope().additionalField("discount_curve", false)),
                         simMarket, Market::defaultConfiguration, baseCcyCode_) /
                     simMarket->numeraireRatio();
         }
@@ -136,7 +138,9 @@ void NpvCubeCashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>
 
     try {
         if (!isOption || (isExercised && isPhysical)) {
-            auto cashflows = trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false);
+            auto cashflows = trade->instrument()->cashflows(
+                baseCcyCode_, simMarket, Market::defaultConfiguration, false, nullptr, CashflowDataMode::Report,
+                trade->npvCurrency(), trade->envelope().additionalField("discount_curve", false));
             for (const auto& cf : cashflows) {
                 // Take flows in (t, t+1]
                 if (startDate < cf.payDate && cf.payDate <= endDate) {
@@ -194,8 +198,10 @@ void NPVCalculatorFXT0::calculate(const QuantLib::ext::shared_ptr<Trade>& trade,
             Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
             CashflowWindow window(d0, date);
             flows = getAggregateTradeFlows(
-                        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window,
-                                         CashflowDataMode::Core),
+                        trade->instrument()->cashflows(
+                            baseCcyCode_, simMarket, Market::defaultConfiguration, false, &window,
+                            CashflowDataMode::Core, trade->npvCurrency(),
+                            trade->envelope().additionalField("discount_curve", false)),
                         t0Market_, Market::defaultConfiguration, baseCcyCode_) /
                     simMarket->numeraireRatio();
         }
@@ -229,7 +235,9 @@ void CashflowReportCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>&
     QL_REQUIRE(dateIndex == 0, "CashflowReportCalculator::calculate(): date ("
                                    << dateIndex << ") not allowed for this calculator. Expected 0.");
     cashflowCube_[tradeIndex][sample + 1] =
-        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_);
+        trade->instrument()->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_,
+                                      nullptr, CashflowDataMode::Report, trade->npvCurrency(),
+                                      trade->envelope().additionalField("discount_curve", false));
 }
 
 void CashflowReportCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
@@ -237,7 +245,9 @@ void CashflowReportCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade
                                            QuantLib::ext::shared_ptr<NPVCube>& outputCube,
                                            QuantLib::ext::shared_ptr<NPVCube>& outputCubeNettingSet) {
     cashflowCube_[tradeIndex][0] =
-        trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_);
+        trade->instrument()->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_,
+                                      nullptr, CashflowDataMode::Report, trade->npvCurrency(),
+                                      trade->envelope().additionalField("discount_curve", false));
 }
 
 } // namespace analytics

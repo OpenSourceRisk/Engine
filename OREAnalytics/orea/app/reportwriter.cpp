@@ -253,9 +253,9 @@ void ReportWriter::writeAdditionalResultsReport(Report& report, QuantLib::ext::s
 
             // add coupon additional results
 
-            for (Size i = 0; i < trade->legs().size(); ++i) {
-                for (Size j = 0; j < trade->legs()[i].size(); ++j) {
-                    auto const& c = trade->legs()[i][j];
+            for (Size i = 0; i < trade->instrument()->legInfo().size(); ++i) {
+                for (Size j = 0; j < trade->instrument()->legInfo()[i].leg.size(); ++j) {
+                    auto const& c = trade->instrument()->legInfo()[i].leg[j];
                     try {
                         for (auto const& kv : c->additionalResults()) {
                             addAnyResults(report, tradeId,

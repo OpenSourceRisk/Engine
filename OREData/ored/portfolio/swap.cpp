@@ -65,11 +65,10 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     string ccy_str = currency.code();
 
     Size numLegs = legData_.size();
-    legPayers_ = vector<bool>(numLegs);
+    std::vector<LegInfo> legInfo(numLegs);
     std::vector<QuantLib::Currency> currencies(numLegs);
     std::vector<QuantLib::Currency> currenciesWithIndexing;
     std::set<std::string> eqNames;
-    legs_.resize(numLegs);
 
     isXCCY_ = false;
     isResetting_ = false;
@@ -136,27 +135,28 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     auto configuration = builder->configuration(MarketContext::pricing);
 
     for (Size i = 0; i < numLegs; ++i) {
-        legPayers_[i] = legData_[i].isPayer();
+        legInfo[i].legPayer = legData_[i].isPayer();
+        legInfo[i].legCurrency = currencies[i].code();
         auto legBuilder = engineFactory->legBuilder(legData_[i].legType());
         std::set<std::tuple<std::set<std::string>, std::string, std::string>> productModelEngines;
-        legs_[i] = legBuilder->buildLeg(legData_[i], engineFactory, requiredFixings_, configuration, Null<Date>(),
+        legInfo[i].leg = legBuilder->buildLeg(legData_[i], engineFactory, requiredFixings_, configuration, Null<Date>(),
                                         useXbsCurves, true, &productModelEngines);
         addProductModelEngine(productModelEngines);
         DLOG("Swap::build(): currency[" << i << "] = " << currencies[i]);
 
         // add notional leg, if applicable
-        auto leg = buildNotionalLeg(legData_[i], legs_[i], requiredFixings_, engineFactory->market(), configuration);
+        auto leg = buildNotionalLeg(legData_[i], legInfo[i].leg, requiredFixings_, engineFactory->market(), configuration);
         applyIndexing(leg, legData_[i], engineFactory, requiredFixings_, Null<Date>(), useXbsCurves);
         if (!leg.empty()) {
-            legs_.push_back(leg);
-            legPayers_.push_back(legPayers_[i]);
+            legInfo.push_back({leg, legInfo[i].legCurrency, legInfo[i].legPayer});
             currencies.push_back(currencies[i]);
         }
     } // for legs
 
     if (isXCCY_) {
         QuantLib::ext::shared_ptr<QuantExt::CurrencySwap> swap(
-            new QuantExt::CurrencySwap(legs_, legPayers_, currencies, settlement_ == "Physical", isResetting_));
+            new QuantExt::CurrencySwap(getLegs(legInfo), getLegPayers(legInfo), currencies,
+                                      settlement_ == "Physical", isResetting_));
         QuantLib::ext::shared_ptr<CrossCurrencySwapEngineBuilderBase> swapBuilder =
             QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(builder);
         QL_REQUIRE(swapBuilder,
@@ -166,7 +166,7 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         setSensitivityTemplate(*swapBuilder);
         addProductModelEngine(*swapBuilder);
         // take the first legs currency as the npv currency (arbitrary choice)
-        instrument_.reset(new VanillaInstrument(swap));
+        instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, legInfo));
     } else {
         QuantLib::ext::shared_ptr<SwapEngineBuilderBase> swapBuilder =
             QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builder);
@@ -175,26 +175,21 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         if(swapBuilder->optimizedInstrument()) {
             auto market = builder->market();
             auto config = builder->configuration(MarketContext::pricing);
-            swap = QuantLib::ext::make_shared<SwapOptimized>(legs_, legPayers_,
+            swap = QuantLib::ext::make_shared<SwapOptimized>(getLegs(legInfo), getLegPayers(legInfo),
                                                              market->discountCurve(npvCcy.code(), config));
         } else {
-            swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
+            swap = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), getLegPayers(legInfo));
             swap->setPricingEngine(swapBuilder->engine(npvCcy, envelope().additionalField("discount_curve", false),
                                                        envelope().additionalField("security_spread", false), eqNames));
         }
         setSensitivityTemplate(*swapBuilder);
         addProductModelEngine(*swapBuilder);
-        instrument_.reset(new VanillaInstrument(swap));
+        instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, legInfo));
     }
-
-    // set Leg Currencies
-    legCurrencies_ = vector<string>(currencies.size());
-    for (Size i = 0; i < currencies.size(); i++)
-        legCurrencies_[i] = currencies[i].code();
 
     // set start and maturity dates
     Date startDate;
-    std::tie(startDate, maturity_, maturityType_) = getSwapStartMaturity(legs_);
+    std::tie(startDate, maturity_, maturityType_) = getSwapStartMaturity(getLegs(legInfo));
     additionalData_["startDate"] = to_string(startDate);
 
     // Store discount curves and FX spots for fair rate calculation
@@ -255,6 +250,8 @@ void Swap::setIsdaTaxonomyFields() {
 }
 
 const std::map<std::string,QuantLib::ext::any>& Swap::additionalData() const {
+    const auto legs = instrument_ ? getLegs(instrument_->legInfo()) : std::vector<Leg>{};
+    const auto legPayers = instrument_ ? getLegPayers(instrument_->legInfo()) : std::vector<bool>{};
     Size numLegs = legData_.size();
     // use the build time as of date to determine current notionals
     QuantLib::ext::shared_ptr<QuantLib::Swap> swap = QuantLib::ext::dynamic_pointer_cast<QuantLib::Swap>(instrument_->qlInstrument());
@@ -295,11 +292,11 @@ const std::map<std::string,QuantLib::ext::any>& Swap::additionalData() const {
     }
 
     // Compute fair rate using the new utility function
-    if (!legs_.empty() && !discountCurves_.empty() && discountCurves_.size() == numLegs) {
+    if (!legs.empty() && !discountCurves_.empty() && discountCurves_.size() == numLegs) {
         try {
             auto [atmForward, spreadCorrection] = QuantExt::fairRate(
-                std::vector<Leg>(legs_.begin(), legs_.begin() + numLegs),
-                std::vector<bool>(legPayers_.begin(), legPayers_.begin() + numLegs),
+                std::vector<Leg>(legs.begin(), legs.begin() + numLegs),
+                std::vector<bool>(legPayers.begin(), legPayers.begin() + numLegs),
                 discountCurves_,
                 fxSpots_);
             additionalData_["atmForward"] = atmForward;
@@ -318,8 +315,8 @@ QuantLib::Real Swap::notional(NotionalType type) const {
     } catch (const std::exception& e) {
         DLOG("swap engine does not provide current notional: " << e.what() << ", using fallback");
         // Try getting current notional from coupons
-        if (notionalTakenFromLeg_ < legs_.size()) {
-            Real n = currentNotional(legs_[notionalTakenFromLeg_]);
+        if (instrument_ && notionalTakenFromLeg_ < instrument_->legInfo().size()) {
+            Real n = currentNotional(instrument_->legInfo()[notionalTakenFromLeg_].leg);
             if (fabs(n) > QL_EPSILON) {
                 return n;
             }

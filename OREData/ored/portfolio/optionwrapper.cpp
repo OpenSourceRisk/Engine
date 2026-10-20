@@ -38,8 +38,8 @@ OptionWrapper::OptionWrapper(const QuantLib::ext::shared_ptr<Instrument>& inst, 
                              const std::vector<QuantLib::ext::shared_ptr<Instrument>>& undInst, const Real multiplier,
                              const Real undMultiplier,
                              const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
-                             const std::vector<Real>& additionalMultipliers)
-    : InstrumentWrapper(inst, multiplier, additionalInstruments, additionalMultipliers), isLong_(isLongOption),
+                             const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
+    : InstrumentWrapper(inst, multiplier, additionalInstruments, additionalMultipliers, std::move(legInfo)), isLong_(isLongOption),
       isPhysicalDelivery_(isPhysicalDelivery), contractExerciseDates_(exerciseDate),
       effectiveExerciseDates_(exerciseDate), settlementDates_(settlementDate), underlyingInstruments_(undInst),
       activeUnderlyingInstrument_(undInst.at(0)), multiplier2_(isLong_ ? 1.0 : -1.0), undMultiplier_(undMultiplier),

@@ -131,8 +131,8 @@ void EquitySwap::setIsdaTaxonomyFields() {
 
 QuantLib::Real EquitySwap::notional(NotionalType type) const {
     Date asof = Settings::instance().evaluationDate();
-    if (legs_.size() > equityLegIndex_) {
-        for (auto const& c : legs_[equityLegIndex_]) {
+    if (instrument_ && instrument_->legInfo().size() > equityLegIndex_) {
+        for (auto const& c : instrument_->legInfo()[equityLegIndex_].leg) {
             if (auto cpn = QuantLib::ext::dynamic_pointer_cast<QuantExt::EquityCoupon>(c)) {
                 if (c->date() > asof)
                     return cpn->nominal();
@@ -145,8 +145,8 @@ QuantLib::Real EquitySwap::notional(NotionalType type) const {
 
 std::string EquitySwap::notionalCurrency() const {
     // try to get the notional ccy from the additional results of the instrument
-    if (legCurrencies_.size() > equityLegIndex_)
-        return legCurrencies_[equityLegIndex_];
+    if (instrument_ && instrument_->legInfo().size() > equityLegIndex_)
+        return instrument_->legInfo()[equityLegIndex_].legCurrency;
     else
         return Swap::notionalCurrency();
 }
