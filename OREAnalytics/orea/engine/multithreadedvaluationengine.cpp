@@ -126,8 +126,8 @@ void MultiThreadedValuationEngine::buildCube(
     const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
         cptyCalculators,
     bool mporStickyDate, bool dryRun,
-    const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CfCalculator>>(
-        const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cfCalculators) {
+    const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCalculator>>(
+        const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cashflowCalculators) {
 
     boost::timer::cpu_timer timer;
 
@@ -297,7 +297,7 @@ void MultiThreadedValuationEngine::buildCube(
     for (Size i = 0; i < eff_nThreads; ++i) {
 
         auto job = [this, &cpuIds, obsMode, includeTodaysCashFlows, localIncRefDateEvents, dryRun, &calculators,
-                    errorPolicy, &cptyCalculators, &cfCalculators, mporStickyDate, &portfoliosAsString,
+                    errorPolicy, &cptyCalculators, &cashflowCalculators, mporStickyDate, &portfoliosAsString,
                     &scenarioGenerators, &loaders, &workerPricingStats, &progressIndicator](int id) -> resultType {
 
             setThreadCpuAffinity(id, cpuIds, "[MULTITHREADING]");
@@ -392,8 +392,8 @@ void MultiThreadedValuationEngine::buildCube(
                                      cptyCalculators ? cptyCalculators()
                                                      : std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>(),
                                      dryRun, nullptr, miniCashflowCubes_[id],
-                                     cfCalculators ? cfCalculators(id, portfolio)
-                                                   : std::vector<QuantLib::ext::shared_ptr<CfCalculator>>());
+                                     cashflowCalculators ? cashflowCalculators(id, portfolio)
+                                                         : std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>());
 
                 // set pricing stats for val engine run
 

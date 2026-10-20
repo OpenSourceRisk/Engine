@@ -16,8 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-/*! \file engine/cfcalculator.hpp
-    \brief The cube cf calculator interface
+/*! \file engine/cashflowcalculator.hpp
+    \brief The cube cashflow calculator interface
     \ingroup simulation
 */
 
@@ -38,10 +38,10 @@ using QuantLib::Date;
 using QuantLib::Real;
 using QuantLib::Size;
 
-//! CfCalculator interface
-class CfCalculator {
+//! CashflowCalculator interface
+class CashflowCalculator {
 public:
-    virtual ~CfCalculator() = default;
+    virtual ~CashflowCalculator() = default;
 
     virtual void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                            const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
@@ -49,10 +49,10 @@ public:
                            Size sample) = 0;
 };
 
-//! SimpleCfCalculator
-class SimpleCfCalculator : public CfCalculator {
+//! SimpleCashflowCalculator
+class SimpleCashflowCalculator : public CashflowCalculator {
 public:
-    SimpleCfCalculator() = default;
+    SimpleCashflowCalculator() = default;
 
     void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,

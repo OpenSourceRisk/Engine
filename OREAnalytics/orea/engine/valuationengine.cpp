@@ -21,7 +21,7 @@
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/valuationcalculator.hpp>
 #include <orea/engine/valuationengine.hpp>
-#include <orea/engine/cfcalculator.hpp>
+#include <orea/engine/cashflowcalculator.hpp>
 #include <orea/simulation/simmarket.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 
@@ -82,7 +82,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                                 QuantLib::ext::shared_ptr<analytics::NPVCube> outputCptyCube,
                                 vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>> cptyCalculators, bool dryRun,
                                 Errors* errors, QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCashflowCube,
-                                vector<QuantLib::ext::shared_ptr<CfCalculator>> cfCalculators) {
+                                vector<QuantLib::ext::shared_ptr<CashflowCalculator>> cashflowCalculators) {
 
     struct SimMarketResetter {
         ~SimMarketResetter() {
@@ -226,13 +226,13 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                 Date closeOutDate = dg_->closeOutDateFromValuationDate(valueDate);
                 populateCube(valueDate, cubeDateIndex, sample, true, false, scenarioUpdated, trades, optionWrappers,
                              errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                             outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cfCalculators,
+                             outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cashflowCalculators,
                              outputCashflowCube, errors, timings);
                 if (closeOutDate != Date()) {
                     populateCube(closeOutDate, cubeDateIndex, sample, false, mporStickyDate, scenarioUpdated, trades,
                                  optionWrappers, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators,
                                  outputCube, outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube,
-                                 cfCalculators, outputCashflowCube, errors, timings);
+                                 cashflowCalculators, outputCashflowCube, errors, timings);
                 }
             }
         } else {
@@ -251,7 +251,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                         populateCube(d, valueDateIndex, sample, false, mporStickyDate, scenarioUpdated, trades,
                                      optionWrappers, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators,
                                      outputCube, outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube,
-                                     cfCalculators, outputCashflowCube, errors, timings);
+                                     cashflowCalculators, outputCashflowCube, errors, timings);
                         scenarioUpdated = true;
                     }
                 }
@@ -262,7 +262,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                         closeOutDateToValueDateIndex[closeOutDate].push_back(cubeDateIndex);
                     populateCube(d, cubeDateIndex, sample, true, false, scenarioUpdated, trades, optionWrappers,
                                  errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                                 outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cfCalculators,
+                                 outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cashflowCalculators,
                                  outputCashflowCube, errors, timings);
                     scenarioUpdated = true;
                 }
@@ -354,7 +354,7 @@ void ValuationEngine::runCalculators(bool isCloseOutDate,
                                      const std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>>& calculators,
                                      QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
                                      QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
-                                     const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
+                                     const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
                                      QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube,
                                      const Date& d,
                                      const Size cubeDateIndex, const Size sample, const string& label,
@@ -378,7 +378,7 @@ void ValuationEngine::runCalculators(bool isCloseOutDate,
             for (auto& calc : calculators)
                 calc->calculate(trade, j, simMarket_, outputCube, outputCubeNettingSet, d, cubeDateIndex, sample,
                                 isCloseOutDate);
-            for (auto& calc : cfCalculators)
+            for (auto& calc : cashflowCalculators)
                 calc->calculate(trade, j, simMarket_, outputCashflowCube, d,
                                 cubeDateIndex == 0 ? simMarket_->asofDate() : outputCube->dates()[cubeDateIndex - 1],
                                 sample);
@@ -429,7 +429,7 @@ void ValuationEngine::populateCube(
     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet, const std::map<string, Size>& counterparties,
     const vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>& cptyCalculators,
     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube,
-    const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
+    const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
     QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, Errors* errors, Timings& timings) {
 
     QL_REQUIRE(cubeDateIndex >= 0, "first date should be a valuation date");
@@ -491,7 +491,7 @@ void ValuationEngine::populateCube(
         tradeExercisable(false, optionWrappers);
 
     runCalculators(!isValueDate, trades, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                   outputCubeNettingSet, cfCalculators, outputCashflowCube, d, cubeDateIndex, sample, simMarket_->label(),
+                   outputCubeNettingSet, cashflowCalculators, outputCashflowCube, d, cubeDateIndex, sample, simMarket_->label(),
                    errors);
 
     if (isStickyDate && !isValueDate)

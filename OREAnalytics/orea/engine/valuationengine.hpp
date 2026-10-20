@@ -50,7 +50,7 @@ class NPVCube;
 class CashflowCube;
 class CounterpartyCalculator;
 class ValuationCalculator;
-class CfCalculator;
+class CashflowCalculator;
 class SimMarket;
 
 using std::set;
@@ -123,7 +123,7 @@ public:
         //! Output cube for cashflows
         QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCashflowCube = nullptr,
         //! Calculators for filling cashflow cube
-        std::vector<QuantLib::ext::shared_ptr<CfCalculator>> cfCalculators = {});
+        std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>> cashflowCalculators = {});
 
 private:
     void recalibrateModels();
@@ -152,7 +152,7 @@ private:
                       const std::map<std::string, size_t>& counterparties,
                       const std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>& cptyCalculators,
                       QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube,
-                      const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
+                      const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
                       QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, Errors* errors,
                       Timings& timings);
     void runCalculators(bool isCloseOutDate,
@@ -162,7 +162,7 @@ private:
                         const std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>>& calculators,
                         QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
                         QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
-                        const std::vector<QuantLib::ext::shared_ptr<CfCalculator>>& cfCalculators,
+                        const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
                         QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, const QuantLib::Date& d,
                         const QuantLib::Size cubeDateIndex, const QuantLib::Size sample, const std::string& label,
                         Errors* errors);

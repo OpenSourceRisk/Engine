@@ -99,15 +99,15 @@ protected:
     std::vector<Size> tradeCcyIndex_;
 };
 
-//! CashflowCalculator
+//! NpvCubeCashflowCalculator
 /*! Calculates the cashflow, converted to base ccy, from t to t+1, this interval is defined by the provided dategrid
  *  The interval is (t, t+1], i.e. we exclude todays flows and include flows that fall exactly on t+1.
  *  For t0 we do nothing (and so the cube will have a 0 value)
  */
-class CashflowCalculator : public ValuationCalculator {
+class NpvCubeCashflowCalculator : public ValuationCalculator {
 public:
     //! Constructor takes the base ccy, date grid and index of cube to write to.
-    CashflowCalculator(const std::string& baseCcyCode, const Date& t0Date, const QuantLib::ext::shared_ptr<DateGrid>& dateGrid,
+    NpvCubeCashflowCalculator(const std::string& baseCcyCode, const Date& t0Date, const QuantLib::ext::shared_ptr<DateGrid>& dateGrid,
                        Size index)
         : baseCcyCode_(baseCcyCode), t0Date_(t0Date), dateGrid_(dateGrid), index_(index) {}
 

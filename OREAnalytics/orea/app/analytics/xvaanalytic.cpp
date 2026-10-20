@@ -46,7 +46,7 @@
 #include <orea/cube/sparsenpvcube.hpp>
 #include <orea/engine/amcvaluationengine.hpp>
 #include <orea/engine/cptycalculator.hpp>
-#include <orea/engine/cfcalculator.hpp>
+#include <orea/engine/cashflowcalculator.hpp>
 #include <orea/engine/mporcalculator.hpp>
 #include <orea/engine/multistatenpvcalculator.hpp>
 #include <orea/engine/multithreadedvaluationengine.hpp>
@@ -878,7 +878,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         } else
             calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(xvaVars->exposureBaseCurrency_));
         if (xvaVars->storeFlowsNpvCube_)
-            calculators.push_back(QuantLib::ext::make_shared<CashflowCalculator>(
+            calculators.push_back(QuantLib::ext::make_shared<NpvCubeCashflowCalculator>(
                 xvaVars->exposureBaseCurrency_, inputs_->asof(), grid_, cubeInterpreter_->mporFlowsIndex()));
 	    // Ensure that the NPV calculator is executed before the exercise calculator
         if (xvaVars->storeExerciseValues_)
@@ -897,10 +897,10 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         return calculators;
     };
 
-    auto cfCalculators = [xvaVars](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&) {
-        vector<QuantLib::ext::shared_ptr<CfCalculator>> calculators;
+    auto cashflowCalculators = [xvaVars](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&) {
+        vector<QuantLib::ext::shared_ptr<CashflowCalculator>> calculators;
         if (xvaVars->storeFlowsCashflowCube_) {
-            calculators.push_back(QuantLib::ext::make_shared<SimpleCfCalculator>());
+            calculators.push_back(QuantLib::ext::make_shared<SimpleCashflowCalculator>());
         }
         return calculators;
     };
@@ -941,7 +941,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         engine.registerProgressIndicator(progressLog);
         engine.buildCube(portfolio, cube_, calculators(0, portfolio), ValuationEngine::ErrorPolicy::RemoveAll,
                          analytic()->configurations().scenarioGeneratorData->withMporStickyDate(), nettingSetCube_,
-                         cptyCube_, cptyCalculators(), false, nullptr, cashflowCube_, cfCalculators(0, portfolio));
+                         cptyCube_, cptyCalculators(), false, nullptr, cashflowCube_, cashflowCalculators(0, portfolio));
     } else {
 
         // multi-threaded engine run
@@ -993,7 +993,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
 
         engine.buildCube(portfolio, calculators, ValuationEngine::ErrorPolicy::RemoveAll, cptyCalculators,
                          analytic()->configurations().scenarioGeneratorData->withMporStickyDate(), false,
-                         cfCalculators);
+                         cashflowCalculators);
 
         cube_ = QuantLib::ext::make_shared<JointNPVCube>(engine.outputCubes(), portfolio->ids());
 

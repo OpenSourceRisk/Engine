@@ -16,7 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <orea/engine/cfcalculator.hpp>
+#include <orea/engine/cashflowcalculator.hpp>
 
 #include <ored/marketdata/market.hpp>
 #include <ored/portfolio/cashflowutils.hpp>
@@ -27,7 +27,7 @@
 namespace ore {
 namespace analytics {
 
-void SimpleCfCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
+void SimpleCashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
                                    QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date,
                                    const Date& datePrev, Size sample) {

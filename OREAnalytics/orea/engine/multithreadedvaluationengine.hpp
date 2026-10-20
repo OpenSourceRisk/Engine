@@ -92,8 +92,8 @@ public:
               const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
                   cptyCalculators = {},
               bool mporStickyDate = true, bool dryRun = false,
-              const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CfCalculator>>(
-                  const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cfCalculators = {});
+              const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCalculator>>(
+                  const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cashflowCalculators = {});
 
     // result output cubes (mini-cubes, one per thread)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCubes() const { return miniCubes_; }
