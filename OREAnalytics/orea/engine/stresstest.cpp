@@ -335,7 +335,6 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
             const string& label = scenarios[j]->label();
             TLOG("Adding stress test result for trade '" << tradeId << "' and scenario #" << j << " '" << label << "'");
-<<<<<<< HEAD
 
             // Scenario calculation failed, so skip this sample.
             if (errors.samples.contains({tradeIndex, j}))
