@@ -27,6 +27,8 @@
 namespace ore {
 namespace analytics {
 
+static const std::string TOTAL_BUCKET = "Total";
+
 FrtbCalculator::FrtbCalculator(const QuantLib::ext::shared_ptr<FrtbRiskWeights>& riskWeights,
                                const QuantLib::ext::shared_ptr<FrtbCorrelationParameters>& correlations,
                                FrtbParameters::RegulationParameters regulationParameters,
@@ -114,7 +116,7 @@ FrtbSensiBasedCapitalResults FrtbCalculator::sensiBasedCapital(const BucketedCri
         maxCapital = std::max(maxCapital, total.second);
     }
     results[{FrtbParameters::CorrelationScenario::TOTAL, FrtbParameters::RiskClass::TOTAL,
-             FrtbParameters::CapitalRequirement::TOTAL, "Total"}] = maxCapital;
+             FrtbParameters::CapitalRequirement::TOTAL, TOTAL_BUCKET}] = maxCapital;
 
     return FrtbSensiBasedCapitalResults(results);
 }
@@ -131,7 +133,7 @@ FrtbRraoCapitalResults FrtbCalculator::rraoBasedCapital(const BucketedCrifRecord
         }
     }
     rraoResults[{FrtbParameters::CorrelationScenario::TOTAL, FrtbParameters::RiskClass::TOTAL,
-             FrtbParameters::CapitalRequirement::RRAO, "Total"}] = rraoCapital;
+             FrtbParameters::CapitalRequirement::RRAO, TOTAL_BUCKET}] = rraoCapital;
 
     return FrtbRraoCapitalResults(rraoResults);
 }
@@ -409,7 +411,7 @@ FrtbCalculator::crossBucket(const std::map<BucketKey, FrtbCalculator::IntraBucke
                 }
                 total = isCurvature ? std::max(total, 0.0) : total;
                 total = std::sqrt(total);
-                results[{scenario, riskClass, capitalReq, "Total"}] = total;
+                results[{scenario, riskClass, capitalReq, TOTAL_BUCKET}] = total;
             }
         }
     }
@@ -421,8 +423,8 @@ FrtbCalculator::sensiBasedCapitalByCapitalRequirement(const std::map<BucketKey, 
                                                       FrtbParameters::CorrelationScenario scenario) const {
     std::map<BucketKey, double> results;
     for (auto [key, capital] : crossBucketResults) {
-        if (key.bucket == "Total" && key.scenario == scenario) {
-            results[{scenario, FrtbParameters::RiskClass::TOTAL, key.capitalRequirement, "Total"}] += capital;
+        if (key.bucket == TOTAL_BUCKET && key.scenario == scenario) {
+            results[{scenario, FrtbParameters::RiskClass::TOTAL, key.capitalRequirement, TOTAL_BUCKET}] += capital;
         }
     }
     return results;
@@ -433,11 +435,11 @@ FrtbCalculator::sensiBasedCapitalByScenario(const std::map<BucketKey, double>& c
                                             FrtbParameters::CorrelationScenario scenario) const {
     double result = 0.0;
     for (auto [key, capital] : capitalReqResults) {
-        if (key.riskClass == FrtbParameters::RiskClass::TOTAL && key.bucket == "Total" && key.scenario == scenario) {
+        if (key.riskClass == FrtbParameters::RiskClass::TOTAL && key.bucket == TOTAL_BUCKET && key.scenario == scenario) {
             result += capital;
         }
     }
-    BucketKey key = {scenario, FrtbParameters::RiskClass::TOTAL, FrtbParameters::CapitalRequirement::TOTAL, "Total"};
+    BucketKey key = {scenario, FrtbParameters::RiskClass::TOTAL, FrtbParameters::CapitalRequirement::TOTAL, TOTAL_BUCKET};
     return std::make_pair(key, result);
 }
 
@@ -471,7 +473,7 @@ void FrtbRraoCapitalResults::writeReport(QuantLib::ext::shared_ptr<ore::data::Re
         reportFrtbRrao->add(ore::data::to_string(key.scenario))
             .add(ore::data::to_string(key.capitalRequirement))
             .add(ore::data::to_string(key.riskClass))
-            .add("Total")
+            .add(TOTAL_BUCKET)
             .add(capital);
     }
     reportFrtbRrao->end();
