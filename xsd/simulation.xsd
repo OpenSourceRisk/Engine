@@ -15,8 +15,11 @@
   <xs:complexType name="parameters">
     <xs:all>
       <xs:element type="xs:string" name="Grid"/>
-      <xs:element type="xs:string" name="Calendar"/>
+      <xs:element type="xs:string" name="Calendar" minOccurs="0"/>
       <xs:element type="dayCounter" name="DayCounter" minOccurs="0"/>
+      <xs:element type="xs:string" name="CashflowGrid" minOccurs="0"/>
+      <xs:element type="xs:string" name="CashflowGridCalendar" minOccurs="0"/>
+      <xs:element type="dayCounter" name="CashflowGridDayCounter" minOccurs="0"/>
       <!-- can be multiple so we don't use calendar type -->
       <xs:element type="sequenceType" name="Sequence"/>
       <!-- does not exist anymore, keep for schema backwards compatibility -->

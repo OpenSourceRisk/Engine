@@ -1547,6 +1547,7 @@ private:
     std::string mktCubeFileName_;
     std::string rawCubeFileName_;
     std::string netCubeFileName_;
+    std::string cashflowCubeFileName_;
     std::string dimEvolutionFileName_;
     std::vector<std::string> dimRegressionFileNames_;
     std::string sensitivityFileName_;

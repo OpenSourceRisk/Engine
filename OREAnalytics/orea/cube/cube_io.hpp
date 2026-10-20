@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/scenario/aggregationscenariodata.hpp>
 #include <orea/scenario/scenariogeneratordata.hpp>
@@ -34,8 +35,6 @@ namespace analytics {
     to ensure that the cube interpretation is consistent with the cube that we load from disk. The meta data overwrites
     the config in ore.xml / simulation.xml. All meta data is optional, i.e. if not given in the cube file, the original
     config will be used. */
-
-
 class NPVCubeWithMetaData  {
 public:
     NPVCubeWithMetaData() {}
@@ -68,6 +67,10 @@ private:
 
 QuantLib::ext::shared_ptr<NPVCubeWithMetaData> loadCube(const std::string& filename);
 void saveCube(const std::string& filename, const NPVCubeWithMetaData& cube, unsigned int gzipCompressionLevel = 6);
+
+//! Load / save cashflows, including the bucket after the last date. Compression follows the filename extension.
+QuantLib::ext::shared_ptr<CashflowCube> loadCashflowCube(const std::string& filename);
+void saveCashflowCube(const std::string& filename, const CashflowCube& cube, unsigned int gzipCompressionLevel = 6);
 
 QuantLib::ext::shared_ptr<AggregationScenarioData> loadAggregationScenarioData(const std::string& filename);
 void saveAggregationScenarioData(const std::string& filename, const AggregationScenarioData& cube,

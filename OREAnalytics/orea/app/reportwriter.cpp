@@ -27,6 +27,7 @@
 #include <orea/scenario/historicalscenariogenerator.hpp>
 #include <orea/cube/sensitivitycube.hpp>
 #include <orea/cube/npvcube.hpp>
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/simmresults.hpp>
 #include <orea/simm/crif.hpp>
@@ -502,7 +503,7 @@ void ReportWriter::writeCube(ore::data::Report& report, const QuantLib::ext::sha
                         .add(nettingSetIds[i])
                         .add(j + 1)
                         .add(dateStrings[j])
-                        .add(k+1)
+                        .add(k + 1)
                         .add(l)
                         .add(cube->get(i, j, k, l));
                 }
@@ -513,6 +514,40 @@ void ReportWriter::writeCube(ore::data::Report& report, const QuantLib::ext::sha
     report.end();
 
     LOG("Cube report written");
+}
+
+void ReportWriter::writeCashflowCube(ore::data::Report& report, const QuantLib::ext::shared_ptr<CashflowCube>& cube,
+                                    const std::map<std::string, std::string>& nettingSetMap) {
+    LOG("Writing cashflow cube report");
+
+    report.addColumn("Id", string())
+        .addColumn("NettingSet", string())
+        .addColumn("DateIndex", Size())
+        .addColumn("Date", Date())
+        .addColumn("Sample", Size())
+        .addColumn("Currency", string())
+        .addColumn("Amount", double(), 4);
+
+    for (const auto& [id, index] : cube->idsAndIndexes()) {
+        const auto it = nettingSetMap.find(id);
+        const string nettingSet = it == nettingSetMap.end() ? "" : it->second;
+        for (Size j = 0; j <= cube->numDates(); ++j) {
+            for (Size k = 0; k < cube->samples(); ++k) {
+                for (const auto& flow : cube->get(index, j, k)) {
+                    report.next();
+                    report.add(id)
+                        .add(nettingSet)
+                        .add(j + 1)
+                        .add(j < cube->dates().size() ? *std::next(cube->dates().begin(), j) : Date::maxDate())
+                        .add(k + 1)
+                        .add(flow.ccy)
+                        .add(flow.amount);
+                }
+            }
+        }
+    }
+    report.end();
+    LOG("Cashflow cube report written");
 }
 
 void ReportWriter::writeModelCalibrationReport(ore::data::Report& report, const ext::shared_ptr<Portfolio>& portfolio) {
