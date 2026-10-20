@@ -52,13 +52,13 @@ using namespace QuantExt;
 class ScenarioGeneratorData : public XMLSerializable {
 public:
     ScenarioGeneratorData()
-        : grid_(QuantLib::ext::make_shared<DateGrid>()), cfGrid_(QuantLib::ext::make_shared<DateGrid>()),
+        : grid_(QuantLib::ext::make_shared<DateGrid>()), cashflowGrid_(QuantLib::ext::make_shared<DateGrid>()),
           sequenceType_(SobolBrownianBridge), seed_(0), samples_(0), ordering_(SobolBrownianGenerator::Steps),
           directionIntegers_(SobolRsg::JoeKuoD7), withCloseOutLag_(false), withMporStickyDate_(false),
           timeStepsPerYear_(Null<Size>()) {}
 
     //! Constructor
-    ScenarioGeneratorData(QuantLib::ext::shared_ptr<DateGrid> dateGrid, QuantLib::ext::shared_ptr<DateGrid> cfGrid,
+    ScenarioGeneratorData(QuantLib::ext::shared_ptr<DateGrid> dateGrid, QuantLib::ext::shared_ptr<DateGrid> cashflowGrid,
                           SequenceType sequenceType, long seed, Size samples,
                           SobolBrownianGenerator::Ordering ordering = SobolBrownianGenerator::Steps,
                           SobolRsg::DirectionIntegers directionIntegers = SobolRsg::JoeKuoD7,
@@ -67,8 +67,8 @@ public:
         : sequenceType_(sequenceType), seed_(seed), samples_(samples), ordering_(ordering),
           directionIntegers_(directionIntegers), withCloseOutLag_(false), withMporStickyDate_(false),
           timeStepsPerYear_(timeStepsPerYear) {
-        setGrid(dateGrid);
-        setCfGrid(cfGrid);
+        setGrid(std::move(dateGrid));
+        setCashflowGrid(std::move(cashflowGrid));
     }
 
     void clear();
@@ -82,7 +82,7 @@ public:
     //! \name Inspectors
     //@{
     QuantLib::ext::shared_ptr<DateGrid> getGrid() const { return grid_; }
-    QuantLib::ext::shared_ptr<DateGrid> getCfGrid() const { return cfGrid_; }
+    QuantLib::ext::shared_ptr<DateGrid> getCashflowGrid() const { return cashflowGrid_; }
     SequenceType sequenceType() const { return sequenceType_; }
     long seed() const { return seed_; }
     Size samples() const { return samples_; }
@@ -97,7 +97,7 @@ public:
     //! \name Setters
     //@{
     void setGrid(QuantLib::ext::shared_ptr<DateGrid> grid);
-    void setCfGrid(QuantLib::ext::shared_ptr<DateGrid> cfGrid);
+    void setCashflowGrid(QuantLib::ext::shared_ptr<DateGrid> cashflowGrid);
     SequenceType& sequenceType() { return sequenceType_; }
     long& seed() { return seed_; }
     Size& samples() { return samples_; }
@@ -109,7 +109,7 @@ public:
     Size& timeStepsPerYear() { return timeStepsPerYear_; }
     //@}
 private:
-    QuantLib::ext::shared_ptr<DateGrid> grid_, cfGrid_;
+    QuantLib::ext::shared_ptr<DateGrid> grid_, cashflowGrid_;
     SequenceType sequenceType_;
     long seed_;
     Size samples_;
@@ -119,7 +119,7 @@ private:
     bool withMporStickyDate_;
     Size timeStepsPerYear_;
     Period closeOutLag_;
-    string gridString_, cfGridString_;
+    string gridString_, cashflowGridString_;
 };
 
 } // namespace analytics
