@@ -168,7 +168,7 @@ XMLNode* ScenarioGeneratorData::toXML(XMLDocument& doc) const {
     if(cashflowGrid_) {
         XMLUtils::addChild(doc, pNode, "CashflowGridCalendar", cashflowGrid_->calendar().name());
         XMLUtils::addChild(doc, pNode, "CashflowGridDayCounter", cashflowGrid_->dayCounter().name());
-        if (!gridString_.empty()) {
+        if (!cashflowGridString_.empty()) {
             XMLUtils::addChild(doc, pNode, "CashflowGrid", cashflowGridString_);
         } else {
             XMLUtils::addGenericChildAsList(doc, pNode, "CashflowGrid", cashflowGrid_->tenors());

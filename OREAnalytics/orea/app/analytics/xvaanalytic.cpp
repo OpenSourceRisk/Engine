@@ -995,10 +995,11 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
                          analytic()->configurations().scenarioGeneratorData->withMporStickyDate(), false,
                          cfCalculators);
 
-        cube_ = QuantLib::ext::make_shared<JointNPVCube>(engine.outputCubes());
+        cube_ = QuantLib::ext::make_shared<JointNPVCube>(engine.outputCubes(), portfolio->ids());
 
         if (xvaVars->storeFlowsCashflowCube_) {
-            cashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCashflowCubes());
+            cashflowCube_ =
+                QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCashflowCubes(), portfolio->nettingSetIds());
         }
 
         if (xvaVars->storeSurvivalProbabilities_) {
@@ -1650,7 +1651,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     if (xvaVars->cashflowCubeOutput_) {
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
         auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
-        ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, xvaVars->cashflowCube_, nettingSetMap);
+        ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, cashflowCube_, nettingSetMap);
         analytic()->addReport(LABEL, "cashflowcube", report);
     }
 

@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <orea/cube/npvcube.hpp>
 #include <orea/cube/cashflowcube.hpp>
 #include <orea/simulation/simmarket.hpp>
 
@@ -46,19 +45,8 @@ public:
 
     virtual void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                            const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
-                           QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date, Size dateIndex,
+                           QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date, const Date& datePrev,
                            Size sample) = 0;
-
-    virtual void calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
-                             const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
-                             QuantLib::ext::shared_ptr<CashflowCube>& outputCube) = 0;
-
-    // called once before the valuation engine run
-    virtual void init(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-                      const QuantLib::ext::shared_ptr<SimMarket>& simMarket) = 0;
-
-    // called after each scenario update before the calculators are run
-    virtual void initScenario() = 0;
 };
 
 //! SimpleCfCalculator
@@ -68,16 +56,8 @@ public:
 
     void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
-                   QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date, Size dateIndex,
+                   QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date, const Date& datePrev,
                    Size sample) override;
-
-    void calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
-                     const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
-                     QuantLib::ext::shared_ptr<CashflowCube>& outputCube) override;
-
-    void init(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-              const QuantLib::ext::shared_ptr<SimMarket>& simMarket) override;
-    void initScenario() override;
 };
 
 } // namespace analytics

@@ -27,20 +27,12 @@
 namespace ore {
 namespace analytics {
 
-void SimpleCfCalculator::init(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-                              const QuantLib::ext::shared_ptr<SimMarket>& simMarket) {
-    DLOG("init CfCalculator");
-}
-
-void SimpleCfCalculator::initScenario() {}
-
 void SimpleCfCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
                                    QuantLib::ext::shared_ptr<CashflowCube>& outputCube, const Date& date,
-                                   Size dateIndex, Size sample) {
+                                   const Date& datePrev, Size sample) {
 
-    Date d0 = dateIndex == 0 ? simMarket->asofDate() : outputCube->dates()[dateIndex - 1];
-    CashflowWindow window(d0, date);
+    CashflowWindow window(datePrev, date);
 
     for (const auto& cashflow :
          trade->cashflows(std::string(), simMarket, Market::defaultConfiguration, true, &window,
@@ -50,10 +42,6 @@ void SimpleCfCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade
                         sample);
     }
 }
-
-void SimpleCfCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
-                                     const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
-                                     QuantLib::ext::shared_ptr<CashflowCube>& outputCube) {}
 
 } // namespace analytics
 } // namespace ore

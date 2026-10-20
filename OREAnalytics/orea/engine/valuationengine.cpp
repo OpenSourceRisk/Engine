@@ -131,10 +131,6 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
         c->init(portfolio, simMarket_);
         c->initScenario();
     }
-    for (auto const& c : cfCalculators) {
-        c->init(portfolio, simMarket_);
-        c->initScenario();
-    }
 
     // Loop is Samples, Dates, Trades
     const auto& dates = dg_->dates();
@@ -173,8 +169,6 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
         try {
             for (auto& calc : calculators)
                 calc->calculateT0(trade, i, simMarket_, outputCube, outputCubeNettingSet);
-            for (auto& calc : cfCalculators)
-                calc->calculateT0(trade, i, simMarket_, outputCashflowCube);
         } catch (const std::exception& e) {
             string expMsg = string("T0 valuation error: ") + e.what();
             StructuredTradeErrorMessage(tradeId, trade->tradeType(), "ScenarioValuation", expMsg.c_str()).log();
@@ -385,7 +379,9 @@ void ValuationEngine::runCalculators(bool isCloseOutDate,
                 calc->calculate(trade, j, simMarket_, outputCube, outputCubeNettingSet, d, cubeDateIndex, sample,
                                 isCloseOutDate);
             for (auto& calc : cfCalculators)
-                calc->calculate(trade, j, simMarket_, outputCashflowCube, d, cubeDateIndex, sample);
+                calc->calculate(trade, j, simMarket_, outputCashflowCube, d,
+                                cubeDateIndex == 0 ? simMarket_->asofDate() : outputCube->dates()[cubeDateIndex - 1],
+                                sample);
         } catch (const std::exception& e) {
             string expMsg = "date = " + ore::data::to_string(io::iso_date(d)) +
                             ", sample = " + ore::data::to_string(sample) + ", label = " + label + ": " + e.what();

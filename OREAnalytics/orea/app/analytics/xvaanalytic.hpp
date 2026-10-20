@@ -218,7 +218,6 @@ protected:
     void initCube(QuantLib::ext::shared_ptr<NPVCube>& cube, const std::set<std::string>& ids, Size cubeDepth);
     void initCashflowCube(QuantLib::ext::shared_ptr<CashflowCube>& cashflowCube, const std::set<std::string>& ids,
                     const std::vector<Date>& cashflowLadder);
-    std::set<std::string> getNettingSetIds(const QuantLib::ext::shared_ptr<Portfolio>& portfolio) const;
 
     void initClassicRun(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
     void buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
