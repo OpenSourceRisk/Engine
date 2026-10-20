@@ -59,7 +59,7 @@ const bm<FrtbParameters::RiskClass> riskClassMap =
     (FrtbParameters::RiskClass::RRAO_1_PERCENT, "RRAO_1_PERCENT")
     (FrtbParameters::RiskClass::RRAO_01_PERCENT, "RRAO_01_PERCENT")
     (FrtbParameters::RiskClass::Empty, "")
-    (FrtbParameters::RiskClass::ALL, "ALL");
+    (FrtbParameters::RiskClass::TOTAL, "Total");
 
 const bm<FrtbParameters::CapitalRequirement> capitalRequirementMap =
     boost::assign::list_of<bm<FrtbParameters::CapitalRequirement>::value_type>
@@ -69,7 +69,7 @@ const bm<FrtbParameters::CapitalRequirement> capitalRequirementMap =
     (FrtbParameters::CapitalRequirement::DRC, "DRC")
     (FrtbParameters::CapitalRequirement::RRAO, "RRAO")
     (FrtbParameters::CapitalRequirement::Empty, "")
-    (FrtbParameters::CapitalRequirement::ALL, "ALL");
+    (FrtbParameters::CapitalRequirement::TOTAL, "Total");
 
 typedef std::pair<FrtbParameters::RiskClass, FrtbParameters::CapitalRequirement> RiskClassCapRequirmentPair;
 
@@ -142,8 +142,8 @@ ostream& operator<<(std::ostream& os, const ore::analytics::FrtbParameters::Corr
         return os << "High";
     } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::Empty) {
         return os << "";
-    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::ALL) {
-        return os << "MAX";
+    } else if (scenario == ore::analytics::FrtbParameters::CorrelationScenario::TOTAL) {
+        return os << "Maximum";
     } else {
         QL_FAIL("Do not recognise FrtbCorrelationScenario " << static_cast<int>(scenario));
     }
@@ -738,7 +738,8 @@ ore::analytics::FrtbParameters::CorrelationScenario parseFrtbCorrelationScenario
         {"High", ore::analytics::FrtbParameters::CorrelationScenario::High},
         {"Low", ore::analytics::FrtbParameters::CorrelationScenario::Low},
         {"Medium", ore::analytics::FrtbParameters::CorrelationScenario::Medium},
-        {"ALL", ore::analytics::FrtbParameters::CorrelationScenario::ALL}};
+        {"Total", ore::analytics::FrtbParameters::CorrelationScenario::TOTAL},
+        {"Maximum", ore::analytics::FrtbParameters::CorrelationScenario::TOTAL}};
 
     auto it = m.find(s);
     if (it != m.end()) {
