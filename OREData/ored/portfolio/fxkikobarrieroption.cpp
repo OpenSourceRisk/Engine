@@ -232,8 +232,6 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     Position::Type positionType = parsePositionType(option_.longShort());
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     // we build a knock out option
     QuantLib::ext::shared_ptr<Instrument> barrier =
@@ -252,7 +250,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         QuantLib::ext::shared_ptr<InstrumentWrapper>(new SingleBarrierOptionWrapper(
 	    barrier, positionType == Position::Long ? true : false, expiryDate, expiryDate, 
             settleType == Settlement::Physical ? true : false, vanilla, knockOutType, spot, knockOutLevel, 0, soldCcy,
-            start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
+            start, fxIndex, cal, boughtAmount_, boughtAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             std::nullopt, nullptr, nullptr, strictBarrier));
 
     // if the trade is knocked in this is all we price
@@ -287,7 +285,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
                 QuantLib::ext::shared_ptr<InstrumentWrapper>(new SingleBarrierOptionWrapper(
 		    barrier2, positionType == Position::Long ? false : true, expiryDate, expiryDate,
                     settleType == Settlement::Physical ? true : false, vanilla, knockOutType, spot, knockInLevel, 0,
-                    soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
+                    soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
                     std::nullopt, nullptr, nullptr, strictBarrier));
 
             iw.push_back(koInstrument2);
@@ -314,7 +312,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 		    doubleBarrier, positionType == Position::Long ? false : true, expiryDate, expiryDate, 
                     settleType == Settlement::Physical ? true : false, vanilla, DoubleBarrier::Type::KnockOut, spot,
                     std::min(knockInLevel, knockOutLevel), std::max(knockInLevel, knockOutLevel), 0, soldCcy, start,
-                    fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
+                    fxIndex, cal, boughtAmount_, boughtAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
                     std::nullopt, nullptr, nullptr, strictBarrier));
 
             iw.push_back(dkoInstrument);

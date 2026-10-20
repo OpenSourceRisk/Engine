@@ -87,11 +87,9 @@ void EquityDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(vanilla, mult*quantity_, additionalInstruments, additionalMultipliers));
+        new VanillaInstrument(vanilla, mult*quantity_));
     Date lastPremiumDate =
         instrument_->addPremiums(mult * quantity_, option_.premiumData(), -bsInd, ccy,
                     discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));

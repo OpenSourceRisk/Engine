@@ -139,14 +139,12 @@ void CommodityDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     Position::Type positionType = parsePositionType(optionData_.longShort());
     Real bsIndicator = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real multiplier = payoff_ * bsIndicator / strikeSpread;
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     // FIXME: Do we need to retrieve the engine builder's configuration
     string configuration = Market::defaultConfiguration; 
     Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(composite, multiplier, additionalInstruments, additionalMultipliers));
+        new VanillaInstrument(composite, multiplier));
     Date lastPremiumDate =
         instrument_->addPremiums(multiplier, optionData_.premiumData(), -bsIndicator,
                     ccy, discountCurve, engineFactory, configuration);

@@ -404,10 +404,9 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             addProductModelEngine(*builder);
         }
 
-        std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-        std::vector<Real> additionalMultipliers;
         instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
-                                                                   additionalInstruments, additionalMultipliers,
+                                                                   std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+                                                                   std::vector<Real>{},
                                                                    std::move(legInfo));
         Date lastPremiumDate = instrument_->addPremiums(
             positionType_ == Position::Long ? 1.0 : -1.0,
@@ -581,13 +580,11 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     auto underlyingSwaps = buildUnderlyingSwaps(swapEngine, exerciseBuilder_->noticeDates(), isXccy);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
     instrument_ = QuantLib::ext::make_shared<BermudanOptionWrapper>(
         swaption, positionType_ == Position::Long ? true : false, exerciseBuilder_->noticeDates(),
         exerciseBuilder_->settlementDates(), settlementType_ == Settlement::Physical ? true : false, underlyingSwaps,
-        1.0, 1.0, additionalInstruments, additionalMultipliers, std::move(legInfo));
+        1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     Date lastPremiumDate = instrument_->addPremiums(
         multiplier, optionData_.premiumData(), -multiplier, parseCurrency(npvCurrency_), discountCurve, engineFactory,
         swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
@@ -623,10 +620,9 @@ void Swaption::buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineF
     swap->setPricingEngine(builder->engine(parseCurrency(npvCurrency_),
                                            envelope().additionalField("discount_curve", false),
                                            envelope().additionalField("security_spread", false), {}));
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
-                                                               additionalInstruments, additionalMultipliers,
+                                                               std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+                                                               std::vector<Real>{},
                                                                std::move(legInfo));
     Date lastPremiumDate = instrument_->addPremiums(
         positionType_ == Position::Long ? 1.0 : -1.0,
@@ -821,11 +817,10 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
         qlInstr->add(basket[i]);
     }
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, multiplier, additionalInstruments,
-                                                                additionalMultipliers, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
+        qlInstr, multiplier, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+        std::move(legInfo));
     Date lastPremiumDate = instrument_->addPremiums(
         multiplier, optionData_.premiumData(), -multiplier, parseCurrency(npvCurrency_), discountCurve, engineFactory,
         swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);

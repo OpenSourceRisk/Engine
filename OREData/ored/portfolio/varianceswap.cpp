@@ -152,11 +152,9 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
 
     Real mult = (longShort == QuantLib::Position::Long ? 1.0 : -1.0);
 
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, string());
     instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
-        new ore::data::VanillaInstrument(varSwap, mult, additionalInstruments, additionalMultipliers));
+        new ore::data::VanillaInstrument(varSwap, mult));
     maturity_ = endDate;
     maturityType_ = "End Date";
     Date lastPremiumDate = instrument_->addPremiums(mult, premium_,

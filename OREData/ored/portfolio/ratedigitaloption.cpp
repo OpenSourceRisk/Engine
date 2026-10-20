@@ -84,8 +84,6 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     Position::Type positionType = parsePositionType(option_.longShort());
     Real longshort = (positionType == Position::Long ? 1.0 : -1.0);
 
-    std::vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     std::string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     if (fixDate > today) {
         // European exercise — use the payment date so that the engine discounts to the
@@ -94,7 +92,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         ext::shared_ptr<Exercise> exercise = ext::make_shared<EuropeanExercise>(payDate);
         ext::shared_ptr<VanillaOption> vanilla = ext::make_shared<VanillaOption>(payoff, exercise);
         vanilla->setPricingEngine(rateDigitalBuilder->engine(index_, strike_, fixDate, payDate));
-        instrument_ = ext::make_shared<VanillaInstrument>(vanilla, longshort, additionalInstruments, additionalMultipliers);
+        instrument_ = ext::make_shared<VanillaInstrument>(vanilla, longshort);
     } else {
         // The payoff is realised and settles as a deterministic cashflow on the payment date. 
         // Price it as a swap, consistent with Swaption/FxTouchOption which price
@@ -110,7 +108,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         auto swapBuilder = ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
         QL_REQUIRE(swapBuilder, "RateDigitalOption: could not cast builder to SwapEngineBuilderBase");
         settlement->setPricingEngine(swapBuilder->engine(ccy, discountCurve, std::string(), {}));
-        instrument_ = ext::make_shared<VanillaInstrument>(settlement, longshort, additionalInstruments, additionalMultipliers);
+        instrument_ = ext::make_shared<VanillaInstrument>(settlement, longshort);
     }
 
     Date lastPremiumDate = instrument_->addPremiums(

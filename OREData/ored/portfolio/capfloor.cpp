@@ -540,11 +540,9 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     // add premiums
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qlInstrument, multiplier, additionalInstruments, additionalMultipliers, legInfo);
+        qlInstrument, multiplier, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     Date lastPremiumDate =
         instrument_->addPremiums(multiplier, premiumData_, -multiplier,
                     parseCurrency(legData_.currency()), discountCurve, engineFactory,

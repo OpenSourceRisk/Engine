@@ -530,26 +530,22 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
     Real mainMultiplier = quantity_ * longShortIndicator;
 
     // Get any premiums that need to be added to the wrapper.
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     bool isLong = positionType == Position::Long;
     if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
         auto exerciseValue = cashSettlementExerciseInstrument
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
         instrument_ = ext::make_shared<EuropeanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0,
-            additionalInstruments, additionalMultipliers);
+            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0);
     } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
         auto exerciseValue = cashSettlementExerciseInstrument
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
         instrument_ = ext::make_shared<AmericanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0,
-            additionalInstruments, additionalMultipliers);
+            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0);
     } else {
         instrument_ = ext::make_shared<VanillaInstrument>(
-            mainInstrument, mainMultiplier, additionalInstruments, additionalMultipliers);
+            mainInstrument, mainMultiplier);
     }
     Date lastPremiumDate = instrument_->addPremiums(mainMultiplier, option_.premiumData(), -longShortIndicator,
                                                     npvCurrency, discountCurve, engineFactory, configuration, builder);

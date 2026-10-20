@@ -196,12 +196,10 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = quantity_ * bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     maturity_ = expiryDate;
     maturityType_ = "Expiry Date";
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(asian, mult, additionalInstruments, additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(asian, mult);
     Date lastPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                        positionType == QuantLib::Position::Long ? -1.0 : 1.0, payCcy, discountCurve,
                                        engineFactory, configuration, asianOptionBuilder);

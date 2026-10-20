@@ -292,8 +292,6 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
 
     // Include premium if enough information is provided
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string marketConfig = cdsOptionEngineBuilder->configuration(MarketContext::pricing);
 
     // Instrument wrapper depends on the settlement type.
@@ -305,12 +303,12 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
         Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
         instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(cdsOption, indicatorLongShort,
-            additionalInstruments, additionalMultipliers, legInfo);
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
         instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(cdsOption, isLong, exerciseDate, exerciseDate, 
-            isPhysical, cds, 1.0, 1.0, additionalInstruments, additionalMultipliers, legInfo);
+            isPhysical, cds, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
     addPremium(engineFactory, ccy, marketConfig);
 
@@ -343,8 +341,6 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
     // The front-end protection payment is the main instrument after default.
     string marketConfig = Market::defaultConfiguration;
     auto ccy = parseCurrency(notionalCurrency_);
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     auto qlInst = QuantLib::ext::make_shared<QuantExt::Payment>(amount, ccy, paymentDate);
     auto builder = QuantLib::ext::dynamic_pointer_cast<PaymentEngineBuilder>(engineFactory->builder("Payment"));
@@ -360,7 +356,7 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
 
     // Instrument wrapper.
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, indicatorLongShort,
-        additionalInstruments, additionalMultipliers, std::move(legInfo));
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     Date lastPremiumDate = addPremium(engineFactory, ccy, marketConfig);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)

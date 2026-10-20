@@ -399,11 +399,9 @@ void FxEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactor
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = boughtAmount_ * bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(qlInstrument, mult, additionalInstruments, additionalMultipliers));
+        new VanillaInstrument(qlInstrument, mult));
     instrument_->addPremiums(mult, option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory,
                              fxOptBuilder->configuration(MarketContext::pricing));
 

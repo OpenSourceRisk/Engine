@@ -355,8 +355,6 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
 
     // Include premium if enough information is provided
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string configuration = iCdsOptionEngineBuilder->configuration(MarketContext::pricing);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     // Instrument wrapper depends on the settlement type.
@@ -365,13 +363,14 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     // the expiry date with no assumptions on an (automatic) exercise. Therefore we build a vanilla
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
-        instrument_ = ext::make_shared<VanillaInstrument>(option, indicatorLongShort, additionalInstruments,
-                                                            additionalMultipliers, legInfo);
+        instrument_ = ext::make_shared<VanillaInstrument>(
+            option, indicatorLongShort, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+            legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
         instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, isLong, exerciseDate, exerciseDate, isPhysical,
-            cds, 1.0, 1.0, additionalInstruments, additionalMultipliers, legInfo);
+            cds, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
     Date lastPremiumDate = instrument_->addPremiums(indicatorLongShort, option_.premiumData(), -indicatorLongShort,
                                                     ccy, discountCurve, engineFactory, configuration);

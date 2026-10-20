@@ -186,11 +186,10 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
             Real mult = bsInd;
 
-            std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-            std::vector<Real> additionalMultipliers;
             string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlinstr, mult, additionalInstruments,
-                                                                        additionalMultipliers, std::move(legInfo));
+            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
+                qlinstr, mult, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+                std::move(legInfo));
             maturity_ = std::max(maturity_, instrument_->addPremiums(
                 mult, option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory, configuration));
             notionalCurrency_ = npvCurrency_ = soldCcy.code();

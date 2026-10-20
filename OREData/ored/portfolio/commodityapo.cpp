@@ -415,11 +415,9 @@ void CommodityAveragePriceOption::buildApo(const QuantLib::ext::shared_ptr<Engin
     Real multiplier = positionType == Position::Long ? 1.0 : -1.0;
 
     // Take care of fees
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     // Populate instrument wrapper
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(apo, multiplier, additionalInstruments, additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(apo, multiplier);
     instrument_->addPremiums(multiplier, optionData_.premiumData(), positionType == Position::Long ? -1.0 : 1.0,
                              ccy, discountCurve, engineFactory, engineBuilder->configuration(MarketContext::pricing));
 }

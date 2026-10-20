@@ -195,8 +195,6 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     // If premium data is provided
     // 1) build the fee trade and pass it to the instrument wrapper for pricing
     // 2) add fee payment as additional trade leg for cash flow reporting
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Settlement::Type settleType = parseSettlementType(option_.settlement());
 
@@ -204,7 +202,7 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     instrument_ = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
         barrier, positionType == Position::Long ? true : false, expiryDate, expiryDate,
         settleType == Settlement::Physical ? true : false, vanilla, barrierType, spot, level, rebate, soldCcy, start,
-        fxIndex, cal, 1, 1, additionalInstruments, additionalMultipliers, barrier_.overrideTriggered(), fxIndexLows,
+        fxIndex, cal, 1, 1, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(), fxIndexLows,
         fxIndexHighs, strictBarrier);
     instrument_->addPremiums(positionType == Position::Long ? 1.0 : -1.0, option_.premiumData(), -bsInd, soldCcy,
                              discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));

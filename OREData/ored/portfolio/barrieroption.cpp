@@ -105,8 +105,6 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // QL does not have an FXBarrierOption, so we add a barrier option and a vanilla option here and wrap
     // it in a composite to get the notional in.
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Settlement::Type settleType = parseSettlementType(option_.settlement());
     Position::Type positionType = parsePositionType(option_.longShort());
 
@@ -169,14 +167,14 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
             barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
             settleType == Settlement::Physical ? true : false, vanilla, boost::get<Barrier::Type>(barrierType), spot,
             barrier_.levels()[0].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
-            tradeMultiplier(), additionalInstruments, additionalMultipliers, barrier_.overrideTriggered(),
+            tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
             getLowIndex(), getHighIndex(), strictBarrier);
     } else {
         instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
             barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
             settleType == Settlement::Physical ? true : false, vanilla, boost::get<DoubleBarrier::Type>(barrierType),
             spot, barrier_.levels()[0].value(), barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_,
-            index, calendar_, tradeMultiplier(), tradeMultiplier(), additionalInstruments, additionalMultipliers,
+            index, calendar_, tradeMultiplier(), tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             barrier_.overrideTriggered(), getLowIndex(), getHighIndex(), strictBarrier);
     }
     instrument_ = instWrapper;
