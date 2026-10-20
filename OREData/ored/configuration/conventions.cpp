@@ -896,8 +896,16 @@ void BMABasisSwapConvention::build() {
     auto index = parseIborIndex(strIndex_);
     auto bmaIndex = parseIborIndex(strBmaIndex_);
     bool isOis = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndex>(index) != nullptr;
-    bmaPaymentCalendar_ =
-        strBmaPaymentCalendar_.empty() ? bmaIndex->fixingCalendar() : parseCalendar(strBmaPaymentCalendar_);
+    bmaLegCalendar_ = strBmaLegCalendar_.empty() ? bmaIndex->fixingCalendar() : parseCalendar(strBmaLegCalendar_);
+    if (strBmaSettlementDays_.empty()) {
+        bmaSettlementDays_ = bmaIndex->fixingDays();
+    } else {
+        Integer days = parseInteger(strBmaSettlementDays_);
+        QL_REQUIRE(days >= 0, "BMASettlementDays must be non-negative, got " << days);
+        bmaSettlementDays_ = days;
+    }
+    bmaLegDayCounter_ = strBmaLegDayCounter_.empty() ? bmaIndex->dayCounter() : parseDayCounter(strBmaLegDayCounter_);
+    bmaPaymentCalendar_ = strBmaPaymentCalendar_.empty() ? bmaLegCalendar_ : parseCalendar(strBmaPaymentCalendar_);
     bmaPaymentConvention_ =
         strBmaPaymentConvention_.empty() ? Following : parseBusinessDayConvention(strBmaPaymentConvention_);
     bmaPaymentLag_ = strBmaPaymentLag_.empty() ? 0 : parseInteger(strBmaPaymentLag_);
@@ -930,6 +938,9 @@ void BMABasisSwapConvention::fromXML(XMLNode* node) {
 
     strBmaIndex_ = XMLUtils::getChildValue(node, "BMAIndex", true);
 
+    strBmaLegCalendar_ = XMLUtils::getChildValue(node, "BMALegCalendar", false);
+    strBmaSettlementDays_ = XMLUtils::getChildValue(node, "BMASettlementDays", false);
+    strBmaLegDayCounter_ = XMLUtils::getChildValue(node, "BMALegDayCounter", false);
     strBmaPaymentCalendar_ = XMLUtils::getChildValue(node, "BMAPaymentCalendar", false);
     strBmaPaymentConvention_ = XMLUtils::getChildValue(node, "BMAPaymentConvention", false);
     strBmaPaymentLag_ = XMLUtils::getChildValue(node, "BMAPaymentLag", false);
@@ -954,6 +965,12 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "BMAIndex", strBmaIndex_);
 
+    if (!strBmaLegCalendar_.empty())
+        XMLUtils::addChild(doc, node, "BMALegCalendar", strBmaLegCalendar_);
+    if (!strBmaSettlementDays_.empty())
+        XMLUtils::addChild(doc, node, "BMASettlementDays", strBmaSettlementDays_);
+    if (!strBmaLegDayCounter_.empty())
+        XMLUtils::addChild(doc, node, "BMALegDayCounter", strBmaLegDayCounter_);
     if (!strBmaPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentCalendar", strBmaPaymentCalendar_);
     if (!strBmaPaymentConvention_.empty())
@@ -979,6 +996,10 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
 QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> BMABasisSwapConvention::bmaIndex() const {
     auto tmp = QuantLib::ext::dynamic_pointer_cast<QuantExt::BMAIndexWrapper>(parseIborIndex(strBmaIndex_));
     QL_REQUIRE(tmp, "the index string '" << strBmaIndex_ << "' does not represent a BMA / SIFMA index.");
+    if (!strBmaLegCalendar_.empty() || !strBmaLegDayCounter_.empty()) {
+        return QuantLib::ext::make_shared<QuantExt::BMAIndexWrapper>(QuantLib::ext::make_shared<QuantLib::BMAIndex>(
+            tmp->forwardingTermStructure(), bmaLegCalendar_, bmaLegDayCounter_));
+    }
     return tmp;
 }
 

@@ -485,6 +485,7 @@
       <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:float" name="Cap" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:float" name="Floor" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="premiumData" name="Premiums" minOccurs="0"></xs:element>
     </xs:all>
   </xs:complexType>
 

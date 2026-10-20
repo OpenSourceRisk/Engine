@@ -51,7 +51,7 @@ Real NumericLgmFlexiSwapEngineBase::underlyingValue(const Real x, const Real t, 
     if (fixIndex != Null<Size>()) {
         if (!QuantLib::close_enough(fixedNominal[fixIndex], 0.0))
             val = om * fixedCoupons[fixIndex] / fixedNominal[fixIndex] *
-                  model()->reducedDiscountBond(t, fixPayTime, x, discountCurve_);
+                  model()->reducedDiscountBond(t, fixPayTime, x, Null<Real>(), discountCurve_);
     }
     if (fltIndex != Null<Size>()) {
         iborModelCurve_->move(d, x);
@@ -61,7 +61,7 @@ Real NumericLgmFlexiSwapEngineBase::underlyingValue(const Real x, const Real t, 
         if (flooredRate[fltIndex] != Null<Real>())
             fixing = std::max(fixing, flooredRate[fltIndex]);
         val += -om * fixing * floatingAccrualTimes[fltIndex] *
-               model()->reducedDiscountBond(t, fltPayTime, x, discountCurve_);
+               model()->reducedDiscountBond(t, fltPayTime, x, Null<Real>(), discountCurve_);
     }
     return val;
 } // NumericLgmFlexiSwapEngineBase::underlyingValue()

@@ -1,0 +1,29 @@
+<ORE>
+  <Setup>
+    <Parameter name="asofDate">2026-08-17</Parameter>
+    <Parameter name="inputPath">Input</Parameter>
+    <Parameter name="outputPath">Output/Stress/OriginalCurvesMultiThreaded</Parameter>
+    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="logMask">31</Parameter>
+    <Parameter name="marketDataFile">SharedInputs/marketdata.csv</Parameter>
+    <Parameter name="fixingDataFile">SharedInputs/fixings.csv</Parameter>
+    <Parameter name="implyTodaysFixings">N</Parameter>
+    <Parameter name="curveConfigFile">SharedInputs/curveconfig.xml</Parameter>
+    <Parameter name="conventionsFile">SharedInputs/conventions.xml</Parameter>
+    <Parameter name="marketConfigFile">SharedInputs/todaysmarket.xml</Parameter>
+    <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
+    <Parameter name="portfolioFile">SharedInputs/portfolio.xml</Parameter>
+    <Parameter name="observationModel">None</Parameter>
+    <Parameter name="baseCurrency">USD</Parameter>
+    <Parameter name="nThreads">2</Parameter>
+  </Setup>
+  <Analytics>
+    <Analytic type="stress">
+      <Parameter name="active">Y</Parameter>
+      <Parameter name="precision">6</Parameter>
+      <Parameter name="marketConfigFile">SharedInputs/simulation_par_stress.xml</Parameter>
+      <Parameter name="stressConfigFile">Stress/OriginalCurvesMultiThreaded/stress_test.xml</Parameter>
+      <Parameter name="outputThreshold">0.0001</Parameter>
+    </Analytic>
+  </Analytics>
+</ORE>

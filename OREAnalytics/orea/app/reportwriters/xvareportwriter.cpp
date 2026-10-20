@@ -366,6 +366,8 @@ void XvaReportWriter::writeXVA(ore::data::Report& report, const string& allocati
         .addColumn("CollateralFloor", double(), precision)
         .addColumn("AllocatedCVA", double(), precision)
         .addColumn("AllocatedDVA", double(), precision)
+        .addColumn("AllocatedFBA", double(), precision)
+        .addColumn("AllocatedFCA", double(), precision)
         .addColumn("AllocationMethod", string())
         .addColumn("BaselEPE", double(), precision)
         .addColumn("BaselEEPE", double(), precision);
@@ -393,6 +395,8 @@ void XvaReportWriter::writeXVA(ore::data::Report& report, const string& allocati
                 .add(postProcess->nettingSetCollateralFloor(n))
                 .add(postProcess->nettingSetCVA(n))
                 .add(postProcess->nettingSetDVA(n))
+                .add(postProcess->nettingSetFBA(n))
+                .add(postProcess->nettingSetFCA(n))
                 .add(allocationMethod)
                 .add(postProcess->netEPE_B(n))
                 .add(postProcess->netEEPE_B(n));
@@ -429,6 +433,8 @@ void XvaReportWriter::writeXVA(ore::data::Report& report, const string& allocati
                     .add(Null<Real>())
                     .add(postProcess->allocatedTradeCVA(tid))
                     .add(postProcess->allocatedTradeDVA(tid))
+                    .add(postProcess->allocatedTradeFBA(tid))
+                    .add(postProcess->allocatedTradeFCA(tid))
                     .add(allocationMethod)
                     .add(postProcess->tradeEPE_B(tid))
                     .add(postProcess->tradeEEPE_B(tid));

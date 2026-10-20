@@ -40,10 +40,12 @@ FxHestonModel::FxHestonModel(const QuantLib::ext::shared_ptr<FxHestonParametriza
         arguments_[i] = parametrization_->parameter(i);
 }
 
-double FxHestonModel::volatility(const Time t, const Array& s) const {
-    QL_REQUIRE(s.size() == 2, "FxHestonModel::volatility(" << t << "," << s << "): state array of size 2 required.");
-    return s[1] > 0.0 ? std::sqrt(s[1])
-                      : (disc_ == FxHestonModel::Discretization::Reflection ? Real(-std::sqrt(s[1])) : 0.0);
+Matrix FxHestonModel::diffusion(const Time t, const Array& s) const {
+    Matrix res(2, 2);
+    res(0, 0) = s[1] > 0.0 ? std::sqrt(s[1])
+                           : (disc_ == FxHestonModel::Discretization::Reflection ? Real(-std::sqrt(s[1])) : 0.0);
+    res(1, 1) = parametrization_->sigma(t) * res(0, 0);
+    return res;
 }
 
 Array FxHestonModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
@@ -116,5 +118,15 @@ QuantLib::HestonProcess::Discretization FxHestonModel::disc2ql(const Discretizat
 }
 
 void FxHestonModel::generateArguments() { parametrization_->updateParametrization(); }
+
+Array FxHestonModel::initialValues() const {
+    auto res = FxModel::initialValues();
+    res[1] = parametrization_->v0();
+    return res;
+}
+
+QuantLib::ext::shared_ptr<StochasticProcess> FxHestonModel::stateProcess() const {
+    QL_FAIL("FxHestonModel::stateProcess() not yet implemented");
+}
 
 } // namespace QuantExt

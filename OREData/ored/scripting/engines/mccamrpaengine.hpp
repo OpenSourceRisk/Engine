@@ -59,7 +59,9 @@ public:
                    const QuantLib::Size regressionMaxSimTimesIr = 0, const QuantLib::Size regressionMaxSimTimesFx = 0,
                    const QuantLib::Size regressionMaxSimTimesEq = 0,
                    const QuantExt::McRegressionModel::VarGroupMode regressionVarGroupMode =
-                       QuantExt::McRegressionModel::VarGroupMode::Global);
+                       QuantExt::McRegressionModel::VarGroupMode::Global,
+                   const QuantExt::McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+                       QuantExt::McRegressionModel::MarketPriceOfRiskMode::NumeraireChange);
 
     void calculate() const override;
     const QuantLib::Handle<QuantExt::CrossAssetModel>& model() const { return model_; }

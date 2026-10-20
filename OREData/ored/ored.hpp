@@ -439,6 +439,7 @@
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
 #include <ored/utilities/calendarparser.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
@@ -460,9 +461,11 @@
 #include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
+#include <ored/utilities/marketpriceofrisk.hpp>
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/progressbar.hpp>
+#include <ored/utilities/riskfactorbasedbuilder.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 #include <ored/utilities/strike.hpp>

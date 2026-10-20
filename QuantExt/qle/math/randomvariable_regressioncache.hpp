@@ -44,7 +44,7 @@ public:
         Key() = default;
         Key(const std::vector<const RandomVariable*>& regressor,
             const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-            const Filter& filter, const RandomVariableRegressionMethod regressionMethod);
+            const Filter& filter, const RandomVariable& weights, const RandomVariableRegressionMethod regressionMethod);
         std::size_t operator()() const;
 
     private:

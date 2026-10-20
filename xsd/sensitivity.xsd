@@ -252,26 +252,6 @@
     </xs:simpleContent>
   </xs:complexType>
 
-  <xs:simpleType name="linkedCurveType">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="DiscountCurve"/>
-      <xs:enumeration value="IndexCurve"/>
-      <xs:enumeration value="YieldCurve"/>
-      <xs:enumeration value="DividendYieldCurve"/>
-    </xs:restriction>
-  </xs:simpleType>
-
-  <xs:complexType name="linkedCurve">
-    <xs:attribute name="type" type="linkedCurveType" use="required"/>
-    <xs:attribute name="identifier" type="xs:string" use="required"/>
-  </xs:complexType>
-
-  <xs:complexType name="linkedCurves">
-    <xs:sequence>
-      <xs:element name="LinkedCurve" type="linkedCurve" minOccurs="1" maxOccurs="unbounded"/>
-    </xs:sequence>
-  </xs:complexType>
-
   <xs:complexType name="parShift">
     <xs:sequence>
       <xs:element name="CurveId" type="xs:string"/>
@@ -304,7 +284,7 @@
       <xs:element name="ShiftType" type="shiftTypeEntry" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="ShiftSize" type="shiftSizeEntry" minOccurs="0" maxOccurs="unbounded"/>
       <xs:choice>
-        <xs:element  name="QuoteRegex" type="xs:string"/>
+        <xs:element name="QuoteRegex" type="xs:string"/>
         <xs:element name="Quotes" type="parShiftQuotes"/>
       </xs:choice>
     </xs:sequence>

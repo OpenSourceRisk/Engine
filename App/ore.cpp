@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
         po::notify(vm);
         unrecognized = po::collect_unrecognized(parsed.options, po::include_positional);
     } catch (const std::exception& e) {
-        cout << "error parsing command line: " << e.what() << endl << endl << desc << endl;
+        cerr << "error parsing command line: " << e.what() << endl << endl << desc << endl;
         return -1;
     }
 
@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
                 value = unrecognized[++i];
             }
             if (key.empty()) {
-                cout << "error parsing command line: empty option name" << endl << endl << desc << endl;
+                cerr << "error parsing command line: empty option name" << endl << endl << desc << endl;
                 return -1;
             }
             setupOverrides[key] = value;
@@ -135,7 +135,7 @@ int main(int argc, char** argv) {
             // A single bare token is treated as the input file (backward compatible positional form).
             inputFile = token;
         } else {
-            cout << "error parsing command line: unexpected argument '" << token << "'" << endl << endl
+            cerr << "error parsing command line: unexpected argument '" << token << "'" << endl << endl
                  << desc << endl;
             return -1;
         }
@@ -165,7 +165,7 @@ int main(int argc, char** argv) {
         ore.run();
         return 0;
     } catch (const exception& e) {
-        cout << endl << "an error occurred: " << e.what() << endl;
+        cerr << endl << "an error occurred: " << e.what() << endl;
         return -1;
     }
 }

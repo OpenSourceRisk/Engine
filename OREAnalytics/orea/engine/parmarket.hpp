@@ -65,6 +65,7 @@ namespace ore {
 namespace analytics {
 
 class SensitivityScenarioData;
+class StressTestScenarioData;
 
 class ParMarket {
 public:
@@ -108,6 +109,11 @@ public:
         QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> curveConfigs,
         const SensitivityScenarioData& sensiConfig);
 
+    //! Constructor taking a stress test configuration.
+    ParMarket(QuantLib::ext::shared_ptr<ore::data::TodaysMarket> baseMarket,
+        QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> curveConfigs,
+        const StressTestScenarioData& stressConfig);
+
     //! Structure containing information on a yield curve node or pillar.
     struct YieldCurveNodeInfo {
         QuantLib::Time mainPillarTime;
@@ -125,6 +131,8 @@ public:
         //! This member is `mutable` so that the relinkable quote handles can be relinked later in `ScenarioSimMarket` 
         //! while `YieldCurveData` remains const. Callers should not otherwise modify this map.
         mutable std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>> fxSpotInfo;
+        //! The underlying "flattened" QuantLib yield term structure handle.
+        QuantLib::Handle<QuantLib::YieldTermStructure> flattenedYtsh;
     };
 
     //! Struct to hold the result of querying ParMarket for yield curve data.

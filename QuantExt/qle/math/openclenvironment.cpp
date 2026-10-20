@@ -1220,7 +1220,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
                                                 multiPathBasisSystem(trainRegressor.size(), settings_.regressionOrder,
                                                                      QuantLib::LsmBasisSystem::Monomial, {},
                                                                      regressand.size()),
-                                                filter, RandomVariableRegressionMethod::QR, evalRegressor);
+                                                filter, {}, RandomVariableRegressionMethod::QR, evalRegressor);
                 }
 
                 // overwrite the value

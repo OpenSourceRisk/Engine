@@ -694,7 +694,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
                         "OvernightIndex");
             }
             auto tmp = rate * RandomVariable(gridSize(), floatingMultipliers[i][k]) *
-                       lgm.reducedDiscountBond(eventTimes[i], payTimes[i][k], states,
+                       lgm.reducedDiscountBond(eventTimes[i], payTimes[i][k], states, {},
                                                discountCurves_[arguments_.underlyingCcys[0]]);
             getRv(underlyingPv, floatingCouponsLatestRelevantCallEventIndex[i][k], gridSize()) += tmp;
         }
@@ -734,7 +734,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
                                 nakedOption[t][k]);
                         }
                         trappedCouponPv += rate * RandomVariable(gridSize(), floatingMultipliers[t][k]) *
-                                           lgm.reducedDiscountBond(eventTimes[i], payTimes[t][k], states,
+                                           lgm.reducedDiscountBond(eventTimes[i], payTimes[t][k], states, {},
                                                                    discountCurves_[arguments_.underlyingCcys[0]]);
                     }
                 }
@@ -770,7 +770,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
                                 nakedOption[t][k]);
                         }
                         trappedCouponPvCall += rate * RandomVariable(gridSize(), floatingMultipliers[t][k]) *
-                                               lgm.reducedDiscountBond(eventTimes[i], payTimes[t][k], states,
+                                               lgm.reducedDiscountBond(eventTimes[i], payTimes[t][k], states, {},
                                                                        discountCurves_[arguments_.underlyingCcys[0]]);
                     }
                 }
@@ -781,7 +781,7 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
             Real rt = discountCurves_[baseCcy_]->timeFromReference(callRebatePayDates[callDateIndex[i]]);
             auto callRebateValue =
                 RandomVariable(gridSize(), callRebates[callDateIndex[i]]) *
-                lgm.reducedDiscountBond(eventTimes[i], rt, states, discountCurves_[arguments_.underlyingCcys[0]]);
+                lgm.reducedDiscountBond(eventTimes[i], rt, states, {}, discountCurves_[arguments_.underlyingCcys[0]]);
             RandomVariable callMultiplier(gridSize(), arguments_.exerciseIsLong ? 1.0 : -1.0);
             RandomVariable nakedOptionMultiplier(gridSize(), arguments_.nakedOption ? 1.0 : -1.0);
 
@@ -803,8 +803,9 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
             }
 
             if (arguments_.premium[j]->date() > eventDates[i]) {
-                swaptionPv += RandomVariable(gridSize(), premiumAmount) /
-                             lgm.numeraire(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
+                swaptionPv +=
+                    RandomVariable(gridSize(), premiumAmount) /
+                    lgm.numeraireRatio(eventTimes[i], states, {}, discountCurves_[arguments_.underlyingCcys[0]]);
             }
         }
         
@@ -828,8 +829,9 @@ Real NumericLgmRiskParticipationAgreementEngine::protectionLegNpv() const {
         // loop over fixed coupons with payment == eventDate and add them to the underlying pv
 
         for (Size k = 0; k < fixedCoupons[i].size(); ++k) {
-            RandomVariable tmp = RandomVariable(gridSize(), fixedCoupons[i][k]) /
-                                 lgm.numeraire(eventTimes[i], states, discountCurves_[arguments_.underlyingCcys[0]]);
+            RandomVariable tmp =
+                RandomVariable(gridSize(), fixedCoupons[i][k]) /
+                lgm.numeraireRatio(eventTimes[i], states, {}, discountCurves_[arguments_.underlyingCcys[0]]);
             getRv(underlyingPv, fixedCouponsLatestRelevantCallEventIndex[i][k], gridSize()) += tmp;
         }
 

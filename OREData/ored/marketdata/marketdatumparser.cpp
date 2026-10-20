@@ -113,6 +113,7 @@ MarketDatum::QuoteType parseQuoteType(const string& s) {
         {"RATE_NVOL", MarketDatum::QuoteType::RATE_NVOL},
         {"RATE_SLNVOL", MarketDatum::QuoteType::RATE_SLNVOL},
         {"BASE_CORRELATION", MarketDatum::QuoteType::BASE_CORRELATION},
+        {"CONVEXITY_ADJUSTMENT", MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT},
         {"SHIFT", MarketDatum::QuoteType::SHIFT},
         {"TRANSITION_PROBABILITY", MarketDatum::QuoteType::TRANSITION_PROBABILITY},
         {"CONVERSION_FACTOR", MarketDatum::QuoteType::CONVERSION_FACTOR},
@@ -754,7 +755,7 @@ QuantLib::ext::shared_ptr<MarketDatum> parseMarketDatum(const Date& asof, const 
         if (quoteType == MarketDatum::QuoteType::PRICE) {
             return QuantLib::ext::make_shared<BondPriceQuote>(value, asof, datumName, securityID);
         } else if (quoteType == MarketDatum::QuoteType::CONVERSION_FACTOR) {
-            QL_REQUIRE(tokens.size() >= 3, "4 tokens expected in " << datumName);
+            QL_REQUIRE(tokens.size() == 4, "4 tokens expected in " << datumName);
             std::string futureContract = tokens[3];
             return QuantLib::ext::make_shared<BondFutureConversionFactor>(value, asof, datumName, securityID,
                                                                           futureContract);

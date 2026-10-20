@@ -649,13 +649,9 @@
           {
             "names": [
               "MaturityTime",
-              "NPV_Base",
-              "NPV_Scenario",
-              "NPV_Diff",
               "NPV(Base)_Base",
               "NPV(Base)_Scenario",
               "NPV(Base)_Diff",
-              "Notional",
               "Notional(Base)"
             ],
             "abs_tol": 0.01,

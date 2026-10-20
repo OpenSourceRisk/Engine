@@ -147,6 +147,7 @@ public:
         RATE_NVOL,
         RATE_SLNVOL,
         BASE_CORRELATION,
+        CONVEXITY_ADJUSTMENT,
         SHIFT,
         TRANSITION_PROBABILITY,
         CONVERSION_FACTOR,

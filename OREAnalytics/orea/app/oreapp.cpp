@@ -72,18 +72,23 @@ namespace ore {
 namespace analytics {
 
 //! Constructor that uses ORE parameters and input data from files
-OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console, const std::filesystem::path& logRootPath)
+OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console,
+               const std::filesystem::path& logRootPath)
     : params_(params), inputs_(nullptr), console_(console), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
 
 //! Constructor that assumes we have already assembled input parameters via API
 OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
-               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+               bool console, bool clearLog, bool bufferLog, const std::filesystem::path& logRootPath)
     : params_(nullptr), inputs_(inputs), logFile_(logFile), logMask_(logLevel), console_(console), clearLog_(clearLog),
-      logRootPath_(logRootPath) {
+      bufferLog_(bufferLog || logFile.empty()), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
+
+OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
+               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+    : OREApp(inputs, logFile, logLevel, console, clearLog, false, logRootPath) {}
 
 std::set<std::string> OREApp::getAnalyticTypes() {
     QL_REQUIRE(analyticsManager_, "analyticsManager_ not set yet, call analytics first");
@@ -620,7 +625,10 @@ void OREApp::setupLog(Size mask, const std::string& path, const std::string& fil
     }
     QL_REQUIRE(std::filesystem::is_directory(p), "output path '" << path << "' is not a directory.");
 
-    Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    if (!file.empty())
+        Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    if (bufferLog_)
+        Log::instance().registerLogger(QuantLib::ext::make_shared<BufferLogger>(mask));
     std::filesystem::path oreRootPath =
         logRootPath.empty() ? std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path()
                             : logRootPath;
@@ -795,7 +803,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setSensiPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for sensitivity analysis, using global");
+            LOG("Pricing engine data not found for sensitivity analysis, using global");
             // FIXME
             setSensiPricingEngine(pricingEngine());
         }
@@ -820,27 +828,7 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "")
             setSensiOutputPrecision(parseInteger(tmp));
 
-        // If a par curve configuration is provided, use it as an override to the base curve configurations.
-        const auto& baseCurveConfigs = curveConfig();
-
-        // Try to load the par curve configuration overrides.
-        ext::shared_ptr<CurveConfigurations> parCurveConfigOverrides;
-        loadParameterXML<CurveConfigurations>(parCurveConfigOverrides, "sensitivity", "parCurveConfigFile", false,
-            setupVariables_.refDataManager_, setupVariables_.iborFallbackConfig_);
-
-        if (parCurveConfigOverrides) {
-            LOG("Sensitivity par curve configurations provided in 'parCurveConfigFile'.");
-            // Make a copy of the base curve configurations to use for par sensitivities.
-            auto parCurveConfig = ext::make_shared<CurveConfigurations>(*baseCurveConfigs);
-            // Replace the override on the copy with the par curve configuration overrides.
-            // If the base configuration already had an override, any required entries from it
-            // must also be present in parCurveConfigOverrides, either as a copy or a true par override.
-            parCurveConfig->setCurveConfigOverride(parCurveConfigOverrides);
-            setSensiParCurveConfigurations(parCurveConfig);
-        } else {
-            LOG("Sensitivity par curve configurations not provided in 'parCurveConfigFile', using global");
-            setSensiParCurveConfigurations(baseCurveConfigs);
-        }
+        loadParCurveConfigurations("sensitivity", &InputParameters::setSensiParCurveConfigurations);
     }
 
     /************
@@ -903,7 +891,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setStressPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for stress testing, using global");
+            LOG("Pricing engine data not found for stress testing, using global");
         }
 
         tmp = params_->getString("stress", "outputThreshold", false);
@@ -916,7 +904,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load sensitivity scenario data from file: " << file);
             setStressSensitivityScenarioDataFromFile(file);
         } else {
-            WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
+            LOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
         tmp = params_->getString("stress", "precision", false);
@@ -927,6 +915,8 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "") {
             setStressGenerateCashflows(parseBool(tmp));
         }
+
+        loadParCurveConfigurations("stress", &InputParameters::setStressParCurveConfigurations);
     }
 
     /****************
@@ -961,7 +951,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setParStressPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for stress testing, using global");
+            LOG("Pricing engine data not found for stress testing, using global");
         }
 
         tmp = params_->getString("parStressConversion", "sensitivityConfigFile", false);
@@ -1006,7 +996,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setZeroToParShiftPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for Zero to par shift conversion, using global");
+            LOG("Pricing engine data not found for Zero to par shift conversion, using global");
         }
 
         tmp = params_->getString("zeroToParShift", "sensitivityConfigFile", false);
@@ -1633,7 +1623,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setParConversionPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for par conversion, using global");
+            LOG("Pricing engine data not found for par conversion, using global");
         }
 
         tmp = params_->getString("zeroToParSensiConversion", "outputThreshold", false);
@@ -1725,6 +1715,31 @@ void OREAppInputParameters::loadParameters() {
         LOG("analytic: " << a);
 
     LOG("buildInputParameters done");
+}
+
+void OREAppInputParameters::loadParCurveConfigurations(const string& analytic, CurveConfigSetter setter) {
+
+    // If a par curve configuration is provided, use it as an override to the base curve configurations.
+    const auto& baseCurveConfigs = curveConfig();
+
+    // Try to load the par curve configuration overrides.
+    ext::shared_ptr<CurveConfigurations> parCurveConfigOverrides;
+    loadParameterXML<CurveConfigurations>(parCurveConfigOverrides, analytic, "parCurveConfigFile", false,
+        setupVariables_.refDataManager_, setupVariables_.iborFallbackConfig_);
+
+    if (parCurveConfigOverrides) {
+        LOG("Using the " << analytic << " par curve configurations provided in 'parCurveConfigFile'.");
+        // Make a copy of the base curve configurations to use for par sensitivities.
+        auto parCurveConfig = ext::make_shared<CurveConfigurations>(*baseCurveConfigs);
+        // Replace the override on the copy with the par curve configuration overrides.
+        // If the base configuration already had an override, any required entries from it
+        // must also be present in parCurveConfigOverrides, either as a copy or a true par override.
+        parCurveConfig->setCurveConfigOverride(parCurveConfigOverrides);
+        (this->*setter)(parCurveConfig);
+    } else {
+        LOG("The " << analytic << " par curve configurations are not provided in 'parCurveConfigFile', using global");
+        (this->*setter)(baseCurveConfigs);
+    }
 }
 
 } // namespace analytics

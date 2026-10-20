@@ -42,7 +42,8 @@ class CrossAssetModel;
 class CrossAssetStateProcess : public StochasticProcess {
 public:
     CrossAssetStateProcess(QuantLib::ext::shared_ptr<const CrossAssetModel> model,
-                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt);
+                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt,
+                           const bool ignoreMarketPriceOfRisk = false);
 
     /*! StochasticProcess interface */
     Size size() const override;
@@ -62,8 +63,10 @@ protected:
     virtual Matrix diffusionOnCorrelatedBrownians(Time t, const Array& x) const;
     virtual Matrix diffusionOnCorrelatedBrowniansImpl(Time t, const Array& x) const;
     void updateSqrtCorrelation() const;
+    void updateMarketPriceOfRisk() const;
 
     QuantLib::ext::shared_ptr<const CrossAssetModel> model_;
+    bool ignoreMarketPriceOfRisk_;
     // for inflation we need to convert the time grid to dates, if its not given 
     // we assume inflation curve daycounter are equal to the simulation grid daycounter
     mutable std::optional<QuantLib::DayCounter> gridDayCounter_;
@@ -71,6 +74,8 @@ protected:
     Size cirppCount_;
 
     mutable Matrix sqrtCorrelation_;
+
+    mutable Array lambda_;
 
     bool useLegacyPath_;
 
@@ -106,7 +111,7 @@ protected:
         mutable std::vector<Matrix> cache_v_, cache_d_;
     }; // ExactDiscretization
 
-    bool cacheApplicable_ = true;
+    bool cacheApplicableGlobalLegacyPath_ = true;
     mutable bool cacheNotReady_m_ = true;
     mutable bool cacheNotReady_d_ = true;
     mutable Size timeStepsToCache_m_ = 0;

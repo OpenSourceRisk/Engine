@@ -92,6 +92,8 @@ buildMcEngine(const CamOrLgmModel& model, const std::vector<Handle<YieldTermStru
         parseInteger(builder->engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(builder->engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
         parseVarGroupMode(builder->engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(
+            builder->engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")),
         generateAdditionalResults);
 }
 

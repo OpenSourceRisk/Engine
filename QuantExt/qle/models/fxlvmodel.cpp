@@ -31,7 +31,9 @@ FxLvModel::FxLvModel(const QuantLib::ext::shared_ptr<FxLvParametrization>& param
     QL_REQUIRE(parametrization != nullptr, "FxLvModel: parametrization is null");
 }
 
-double FxLvModel::volatility(const Time t, const Array& s) const { return parametrization_->sigma(t, s[0]); }
+Matrix FxLvModel::diffusion(const Time t, const Array& s) const {
+    return Matrix(1, 1, parametrization_->sigma(t, s[0]));
+}
 
 Array FxLvModel::marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                               const Real r_for, const bool enforceEuler) const {
@@ -64,6 +66,10 @@ Array FxLvModel::marginalStep(const Time t0, const Array& x0, const Time dt, con
     } else {
         QL_FAIL("FxLvModel::marginalStep(): discretization " << static_cast<int>(effDisc) << " not handled.");
     }
+}
+
+QuantLib::ext::shared_ptr<StochasticProcess> FxLvModel::stateProcess() const {
+    QL_FAIL("FxLvModel::stateProcess() not yet implemented.");
 }
 
 } // namespace QuantExt

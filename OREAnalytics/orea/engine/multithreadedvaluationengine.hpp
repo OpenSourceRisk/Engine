@@ -88,10 +88,7 @@ public:
               const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
                   cptyCalculators = {},
               bool mporStickyDate = true,
-              bool dryRun = false,
-              // Needed only if running sensitivity analysis with direct par data.
-              QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData = nullptr,
-              QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs = nullptr);
+              bool dryRun = false);
 
     // result output cubes (mini-cubes, one per thread)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCubes() const { return miniCubes_; }
@@ -105,6 +102,25 @@ public:
 
     // result cpty cubes (might be null, if cptyCubeFactory is returning null)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCptyCubes() const { return miniCptyCubes_; }
+
+    // Set par curve configurations if running sensitivity analysis or stress test with par data.
+    void setParCurveConfigs(QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs) {
+        parCurveConfigs_ = std::move(parCurveConfigs);
+    }
+
+    // Set sensitivity data if running sensitivity analysis with par data.
+    void setSensitivityData(QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData) {
+        QL_REQUIRE(!stressTestData_, "MultiThreadedValuationEngine: cannot set sensitivity data "
+            "when stress test data is already set.");
+        sensitivityData_ = std::move(sensitivityData);
+    }
+
+    // Set stress test data if running stress test with par data.
+    void setStressTestData(QuantLib::ext::shared_ptr<StressTestScenarioData> stressTestData) {
+        QL_REQUIRE(!sensitivityData_, "MultiThreadedValuationEngine: cannot set stress test data "
+            "when sensitivity data is already set.");
+        stressTestData_ = std::move(stressTestData);
+    }
 
 private:
     QuantLib::Size nThreads_;
@@ -147,6 +163,15 @@ private:
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniNettingSetCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCptyCubes_;
+
+    // Needed if running sensitivity analysis or stress test and there are par curve configurations.
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs_;
+
+    // Needed if running sensitivity analysis with par data.
+    QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
+
+    // Needed if running stress test with par data.
+    QuantLib::ext::shared_ptr<StressTestScenarioData> stressTestData_;
 };
 
 } // namespace analytics
