@@ -35,6 +35,7 @@
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_8_2506)
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_8_2512)
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_9_2512)
+%shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_9_2606)
 %shared_ptr(ore::analytics::SimmBucketMapper)
 %shared_ptr(ore::analytics::SimmBucketMapperBase)
 %shared_ptr(ore::analytics::SimmCalculator)
@@ -402,6 +403,27 @@ class SimmConfiguration_ISDA_V2_9_2512 : public SimmConfigurationBase {
   }
 };
 
+class SimmConfiguration_ISDA_V2_9_2606 : public SimmConfigurationBase {
+  public:
+    SimmConfiguration_ISDA_V2_9_2606(const ext::shared_ptr<SimmBucketMapper>& simmBucketMapper,
+                                const QuantLib::Size& mporDays = 10,
+                                const std::string& name = "SIMM ISDA 2.9+2606 (05 December 2026)",
+                                const std::string version = "2.9+2606");
+  %extend {
+    SimmConfiguration_ISDA_V2_9_2606() {
+      auto mapper = QuantLib::ext::make_shared<ore::analytics::SimmBucketMapperBase>();
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2606(mapper);
+    }
+    SimmConfiguration_ISDA_V2_9_2606(const ext::shared_ptr<ore::analytics::SimmBucketMapperBase>& simmBucketMapper,
+                  const QuantLib::Size& mporDays = 10,
+                  const std::string& name = "SIMM ISDA 2.9+2606 (05 December 2026)",
+                  const std::string version = "2.9+2606") {
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2606(
+        QuantLib::ext::static_pointer_cast<ore::analytics::SimmBucketMapper>(simmBucketMapper), mporDays, name, version);
+    }
+  }
+};
+
 %extend Crif {
     std::vector<ore::analytics::CrifRecord> records() const {
         std::vector<ore::analytics::CrifRecord> result;
@@ -454,6 +476,17 @@ class SimmConfiguration_ISDA_V2_9_2512 : public SimmConfigurationBase {
             eol, delim, quoteChar, escapeChar, nullString);
     }
     void setCsvLoaderConfig(const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2512>& configuration,
+                            const std::vector<std::set<std::string>>& additionalHeaders = {}, bool updateMapper = false,
+                            bool aggregateTrades = true, bool allowUseCounterpartyTrade = true, char eol = '\n',
+                            char delim = '\t', char quoteChar = '\0', char escapeChar = '\\',
+                            const std::string& nullString = "#N/A") {
+        $self->setCsvLoaderConfig(
+            QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(configuration),
+            additionalHeaders, updateMapper, aggregateTrades, allowUseCounterpartyTrade,
+            eol, delim, quoteChar, escapeChar, nullString);
+    }
+
+    void setCsvLoaderConfig(const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2606>& configuration,
                             const std::vector<std::set<std::string>>& additionalHeaders = {}, bool updateMapper = false,
                             bool aggregateTrades = true, bool allowUseCounterpartyTrade = true, char eol = '\n',
                             char delim = '\t', char quoteChar = '\0', char escapeChar = '\\',
@@ -629,6 +662,11 @@ class SimmCalculator {
         }
         SimmCalculator(const ext::shared_ptr<ore::analytics::Crif>& crif,
              const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2512>& simmConfiguration) {
+      return new ore::analytics::SimmCalculator(
+        crif, QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(simmConfiguration));
+        }
+        SimmCalculator(const ext::shared_ptr<ore::analytics::Crif>& crif,
+             const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2606>& simmConfiguration) {
       return new ore::analytics::SimmCalculator(
         crif, QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(simmConfiguration));
         }
