@@ -767,8 +767,8 @@ void XvaAnalyticImpl::initClassicRun(const QuantLib::ext::shared_ptr<Portfolio>&
         if (portfolio->size() > 0) {
             initCube(cube_, portfolio->ids(), cubeDepth_);
             if (xvaVars->storeFlowsCashflowCube_)
-                initCashflowCube(xvaVars->cashflowCube_, portfolio->nettingSetIds(),
-                           xvaVars->scenarioGeneratorData_->getCfGrid()->valuationDates());
+                initCashflowCube(cashflowCube_, portfolio->nettingSetIds(),
+                                 xvaVars->scenarioGeneratorData_->getCashflowGrid()->valuationDates());
         }
 
         // not required by any calculators in ore at the moment
@@ -941,8 +941,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         engine.registerProgressIndicator(progressLog);
         engine.buildCube(portfolio, cube_, calculators(0, portfolio), ValuationEngine::ErrorPolicy::RemoveAll,
                          analytic()->configurations().scenarioGeneratorData->withMporStickyDate(), nettingSetCube_,
-                         cptyCube_, cptyCalculators(), false, nullptr, xvaVars->cashflowCube_,
-                         cfCalculators(0, portfolio));
+                         cptyCube_, cptyCalculators(), false, nullptr, cashflowCube_, cfCalculators(0, portfolio));
     } else {
 
         // multi-threaded engine run
@@ -985,7 +984,8 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
             QuantLib::ext::make_shared<FixingManager>(inputs_->asof(), FixingManager::Mode::BackwardFlat), true,
             "xva-simulation", analytic()->offsetScenario(), inputs_->useAtParCouponsCurves(),
             inputs_->useAtParCouponsTrades(),
-            analytic()->configurations().scenarioGeneratorData->getCfGrid()->valuationDates(), cashflowCubeFactory);
+            analytic()->configurations().scenarioGeneratorData->getCashflowGrid()->valuationDates(),
+            cashflowCubeFactory);
 
         engine.setAggregationScenarioData(scenarioData_);
         engine.registerProgressIndicator(progressBar);
@@ -998,7 +998,7 @@ void XvaAnalyticImpl::buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio
         cube_ = QuantLib::ext::make_shared<JointNPVCube>(engine.outputCubes());
 
         if (xvaVars->storeFlowsCashflowCube_) {
-            xvaVars->cashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCashflowCubes());
+            cashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(engine.outputCashflowCubes());
         }
 
         if (xvaVars->storeSurvivalProbabilities_) {
@@ -1613,6 +1613,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         cube_ = xvaVars->cube_;
         QL_REQUIRE(xvaVars->mktCube_, "XVA without EXPOSURE requires a market cube as input");
         scenarioData_ = xvaVars->mktCube_;
+        if (xvaVars->cashflowCube_)
+            cashflowCube_ = xvaVars->cashflowCube_;
         if (xvaVars->nettingSetCube_)
             nettingSetCube_ = xvaVars->nettingSetCube_;
         if (xvaVars->cptyCube_)
@@ -1626,8 +1628,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     // Return the cubes to serialalize
     if (xvaVars->writeCube_) {
         analytic()->npvCubes()[LABEL]["cube"] = ext::make_shared<NPVCubeWithMetaData>(cube_, xvaVars->scenarioGeneratorData_, xvaVars->storeFlowsNpvCube_, xvaVars->storeCreditStateNPVs_);
-        if (xvaVars->cashflowCube_)
-            analytic()->cashflowCubes()[LABEL]["cashflowcube"] = xvaVars->cashflowCube_;
+        if (cashflowCube_)
+            analytic()->cashflowCubes()[LABEL]["cashflowcube"] = cashflowCube_;
         analytic()->mktCubes()[LABEL]["scenariodata"] = scenarioData_;
         if (nettingSetCube_)
             analytic()->npvCubes()[LABEL]["nettingsetcube"] = ext::make_shared<NPVCubeWithMetaData>(
