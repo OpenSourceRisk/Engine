@@ -590,7 +590,8 @@ public:
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               vector<ext::shared_ptr<Instrument>>(),
-                          const vector<Real>& additionalMultipliers = vector<Real>());
+                          const vector<Real>& additionalMultipliers = vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
     bool exercise() const override;
 };
 
@@ -603,7 +604,8 @@ public:
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               vector<ext::shared_ptr<Instrument>>(),
-                          const vector<Real>& additionalMultipliers = vector<Real>());
+                          const vector<Real>& additionalMultipliers = vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
     bool exercise() const override;
 };
 
@@ -618,7 +620,8 @@ public:
                           const Real undMultiplier = 1.0,
                           const std::vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               std::vector<ext::shared_ptr<Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>());
+                          const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
     bool exercise() const override;
 };
 
@@ -629,7 +632,8 @@ public:
     VanillaInstrument(const ext::shared_ptr<Instrument>& inst, const Real multiplier = 1.0,
                       const std::vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                           std::vector<ext::shared_ptr<Instrument>>(),
-                      const std::vector<Real>& additionalMultipliers = std::vector<Real>());
+                      const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                      std::vector<ore::data::LegInfo> legInfo = {});
 };
 
 // ore/OREData/ored/portfolio/optiondata.hpp
@@ -646,7 +650,10 @@ public:
 class CompositeInstrumentWrapper : public InstrumentWrapper {
 public:
     CompositeInstrumentWrapper(const std::vector<ext::shared_ptr<InstrumentWrapper>>& wrappers,
-                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date());
+                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
+                               const std::vector<std::string>& npvCurrencies = {},
+                               const std::vector<std::string>& discountCurves = {},
+                               const std::vector<ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers = {});
 };
 
 // ore/OREData/ored/portfolio/bondposition.hpp
