@@ -34,7 +34,7 @@ struct FrtbParameters {
         CRR2
     };
 
-    enum class CorrelationScenario { Empty, Low, Medium, High, ALL };
+    enum class CorrelationScenario { Empty, Low, Medium, High, TOTAL };
     enum class RiskClass {
         Empty,
         GIRR,
@@ -49,9 +49,9 @@ struct FrtbParameters {
         DRCSecCTP,
         RRAO_1_PERCENT,
         RRAO_01_PERCENT,
-        ALL
+        TOTAL
     };
-    enum class CapitalRequirement { Empty, Delta, Curvature, Vega, DRC, RRAO, ALL };
+    enum class CapitalRequirement { Empty, Delta, Curvature, Vega, DRC, RRAO, TOTAL };
 
     static const std::vector<CorrelationScenario> requiredScenarios;
     static const std::vector<RiskClass> riskClasses;
