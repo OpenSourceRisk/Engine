@@ -212,6 +212,13 @@ map<string, string> Portfolio::nettingSetMap() const {
     return nettingSetMap;
 }
 
+std::set<std::string> Portfolio::nettingSetIds() const {
+    std::set<std::string> nettingSetIds;
+    for (const auto& [tradeId, trade] : trades_)
+        nettingSetIds.insert(trade->envelope().nettingSetId());
+    return nettingSetIds;
+}
+
 std::set<std::string> Portfolio::counterparties() const {
     set<string> counterparties;
     for (const auto& t : trades_)

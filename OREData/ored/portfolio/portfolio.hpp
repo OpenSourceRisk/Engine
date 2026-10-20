@@ -106,6 +106,9 @@ public:
     //! Build a map from trade Ids to NettingSet
     std::map<std::string, std::string> nettingSetMap() const;
 
+    //! Build a set of all netting set ids
+    std::set<std::string> nettingSetIds() const;
+
     //! Build a set of all counterparties in the portfolio
     std::set<std::string> counterparties() const;
 
