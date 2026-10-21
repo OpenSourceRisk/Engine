@@ -147,7 +147,10 @@ public:
         //! market object to look up external discount curves
         const Market* market = nullptr,
         //! use at par coupons
-        const bool useAtParCoupons = true);
+        const bool useAtParCoupons = true,
+        //! Always start piecewise bootstrap from the piecewise yield curve's initial values.
+        //! This is used by ParMarket when creating yield curves from par rates for sensitivity analysis.
+        bool bootstrapAlwaysInitial = false);
 
     //! \name Inspectors
     //@{
@@ -292,6 +295,7 @@ private:
     const Market* market_;
     std::string marketConfiguration_;
     bool useAtParCoupons_;
+    bool bootstrapAlwaysInitial_;
 
     map<string, QuantLib::RelinkableHandle<YieldTermStructure>> requiredYieldCurveHandles_;
     map<string, QuantLib::RelinkableHandle<ZeroInflationIndex>> requiredInflationCurveHandles_;
