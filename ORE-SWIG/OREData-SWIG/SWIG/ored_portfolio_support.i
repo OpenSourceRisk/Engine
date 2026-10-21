@@ -653,7 +653,7 @@ public:
                                const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
                                const std::vector<std::string>& npvCurrencies = {},
                                const std::vector<std::string>& discountCurves = {},
-                               const std::vector<ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers = {});
+                               const std::vector<bool>& includeWrapperCashflows = {});
 };
 
 // ore/OREData/ored/portfolio/bondposition.hpp
