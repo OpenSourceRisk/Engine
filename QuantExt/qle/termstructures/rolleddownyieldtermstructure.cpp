@@ -39,6 +39,12 @@ Date RolledDownYieldTermStructure::maxDate() const {
         return flattenedYtsh_->maxDate();
 }
 
+void RolledDownYieldTermStructure::deepUpdate() {
+    fullYtsh_->update();
+    flattenedYtsh_->update();
+    update();
+}
+
 DiscountFactor RolledDownYieldTermStructure::discountImpl(Time t) const {
 
     if (referenceDate() == fullYtsh_->referenceDate())
