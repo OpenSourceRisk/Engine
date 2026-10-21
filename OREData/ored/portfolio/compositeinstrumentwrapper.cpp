@@ -36,9 +36,9 @@ CompositeInstrumentWrapper::CompositeInstrumentWrapper(const std::vector<QuantLi
           includeWrapperCashflows.empty() ? std::vector<bool>(wrappers.size(), true) : includeWrapperCashflows),
       valuationDate_(valuationDate) {
 
-    QL_REQUIRE(wrappers.size() > 0, "no instrument wrappers provided");
-    QL_REQUIRE(includeWrapperCashflows.size() == wrappers.size(),
-        "wrappers (" << wrappers.size() << ") must match includeWrapperCashflows (" << includeWrapperCashflows.size()
+    QL_REQUIRE(wrappers_.size() > 0, "no instrument wrappers provided");
+    QL_REQUIRE(includeWrapperCashflows_.size() == wrappers_.size(),
+        "wrappers (" << wrappers_.size() << ") must match includeWrapperCashflows (" << includeWrapperCashflows_.size()
                      << ")");
     QL_REQUIRE(fxRates_.empty() || fxRates_.size() == wrappers_.size(), "unexpected number of fxRates provided");
     QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(),
