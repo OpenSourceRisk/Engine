@@ -649,11 +649,12 @@ public:
 
 class CompositeInstrumentWrapper : public InstrumentWrapper {
 public:
+    using CashflowModifier = std::function<void(std::vector<TradeCashflowReportData>&, CashflowDataMode)>;
     CompositeInstrumentWrapper(const std::vector<ext::shared_ptr<InstrumentWrapper>>& wrappers,
                                const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
                                const std::vector<std::string>& npvCurrencies = {},
                                const std::vector<std::string>& discountCurves = {},
-                               const std::vector<bool>& includeWrapperCashflows = {});
+                               const std::vector<CashflowModifier>& cashflowModifier = {});
 };
 
 // ore/OREData/ored/portfolio/bondposition.hpp
