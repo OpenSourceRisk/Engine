@@ -57,6 +57,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     } else {
         ALOG("Credit index reference data missing for entity " << entity << ", isdaSubProduct left blank");
     }
+
     // skip the transaction level mapping for now
     additionalData_["isdaTransaction"] = string("");  
 
@@ -69,11 +70,13 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
 
     auto configuration = builder->configuration(MarketContext::pricing);
     FixedLegBuilder flb;
-    flb.buildLeg(swap_.leg(), engineFactory, requiredFixings_, configuration);
+    auto fixedLeg = flb.buildLeg(swap_.leg(), engineFactory, requiredFixings_, configuration);
+
+    // will be overwritten with the final instrument below, this is just to enable notional() here already
+    instrument_.reset(new VanillaInstrument(nullptr, 1.0, {}, {},
+        std::vector<LegInfo>{{fixedLeg, swap_.leg().currency(), swap_.leg().isPayer()}}));
 
     Schedule schedule = makeSchedule(swap_.leg().schedule());
-
-    
 
     if (schedule.hasRule() && (schedule.rule() == DateGeneration::CDS2015 || schedule.rule() == DateGeneration::CDS)) {
         Date protectionStart = swap_.protectionStart();
