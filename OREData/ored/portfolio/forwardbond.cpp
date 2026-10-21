@@ -219,7 +219,8 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
 
     setSensitivityTemplate(*fwdBondBuilder);
     addProductModelEngine(*fwdBondBuilder);
-    instrument_.reset(new VanillaInstrument(fwdBond, 1.0));
+    instrument_.reset(new VanillaInstrument(fwdBond, 1.0, {}, {},
+        std::vector<LegInfo>(1, {QuantLib::Leg(), npvCurrency_, firstLegIsPayer, LegCashflowInclusion::Never})));
 
     additionalData_["currentNotional"] = currentNotional(bond->cashflows()) * bondNotional;
     additionalData_["originalNotional"] = originalNotional(bond->cashflows()) * bondNotional;
