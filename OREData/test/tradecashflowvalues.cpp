@@ -327,23 +327,6 @@ BOOST_AUTO_TEST_CASE(testCompositeIncludesOwnAndComponentPremiumsOnce) {
     BOOST_CHECK_NE(report[0].legNo, report[1].legNo);
 }
 
-BOOST_AUTO_TEST_CASE(testCompositePreservesSeparateCashflowSources) {
-    const Date start(1, Jan, 2026);
-    const Date end(3, Jan, 2026);
-    std::vector<LegInfo> legInfo{{{QuantLib::ext::make_shared<SimpleCashFlow>(3.0, end)}, "EUR", false}};
-    auto instrument = QuantLib::ext::make_shared<TestInstrument>(std::vector<CashFlowResults>{}, 1.0);
-    auto source = QuantLib::ext::make_shared<VanillaInstrument>(
-        instrument, 2.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
-    auto pricing = QuantLib::ext::make_shared<VanillaInstrument>(instrument, 10.0);
-    CompositeInstrumentWrapper composite({pricing}, {}, Date(), {"EUR"}, {}, {source});
-    BOOST_CHECK_EQUAL(composite.NPV(), 10.0);
-    BOOST_REQUIRE_EQUAL(composite.legInfo().size(), 1);
-    const CashflowWindow window(start, end);
-    const auto values = composite.cashflows("", nullptr, "", true, &window, CashflowDataMode::Core);
-    BOOST_REQUIRE_EQUAL(values.size(), 1);
-    BOOST_CHECK_EQUAL(values.front().amount, 6.0);
-}
-
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE_END()

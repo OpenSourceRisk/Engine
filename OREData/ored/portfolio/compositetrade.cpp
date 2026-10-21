@@ -48,7 +48,6 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
     fxRatesNotional_.resize(trades_.size(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)));
 
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> componentWrappers;
-    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> cashflowWrappers;
     std::vector<std::string> npvCurrencies, discountCurves;
 
     for (Size i = 0; i < trades_.size(); i++) {
@@ -77,7 +76,6 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
             fxRatesNotional_[i] = engineFactory->market()->fxRate(trade->notionalCurrency() + npvCurrency_);
 
         QuantLib::ext::shared_ptr<InstrumentWrapper> instrumentWrapper = trade->instrument();
-        cashflowWrappers.push_back(instrumentWrapper);
 
         if (indexQuantity_ != Null<Real>()) {
             // Override the multiplier with indexQuantity_, accounting for option long/short direction
@@ -100,7 +98,7 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
             maturityType_ = trade->id() + "Maturity";
     }
     instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(componentWrappers, fxRates_, Date(),
-                                                                        npvCurrencies, discountCurves, cashflowWrappers);
+        npvCurrencies, discountCurves);
 
     notionalCurrency_ = npvCurrency_;
 

@@ -42,12 +42,13 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     setSensitivityTemplate(swaption_.sensitivityTemplate());
     swap_.addProductModelEngine(swaption_.productModelEngine());
 
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(), swaption_.instrument()},
-        std::vector<Handle<Quote>>{}, Date(),
-        std::vector<std::string>{swap_.npvCurrency(), swaption_.npvCurrency()},
+    instrument_ = QuantLib::ext::make_shared<
+        CompositeInstrumentWrapper>(std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(),
+                                        swaption_.instrument()},
+        std::vector<Handle<Quote>>{}, Date(), std::vector<std::string>{swap_.npvCurrency(), swaption_.npvCurrency()},
         std::vector<std::string>{swap_.envelope().additionalField("discount_curve", false, std::string()),
-                                 swaption_.envelope().additionalField("discount_curve", false, std::string())});
+            swaption_.envelope().additionalField("discount_curve", false, std::string())},
+        std::vector<bool>{true, false});
 
     npvCurrency_ = swap_.npvCurrency();
     notional_ = swap_.notional();

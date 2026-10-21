@@ -49,6 +49,13 @@ using QuantLib::Date;
 using QuantLib::Null;
 using QuantLib::Real;
 
+/*! - "Report" generates cashflows suitable for the cashflow report, i.e., for informational purposes.
+    - "Core" generates actually paid cashflows suitable for internal calculations.
+    Example: A swaption will produce the underlying cashflows in mode "Report". In mode "Core",
+    no cashflows will be produced unless the swaption is exercised, in which case the cash settlement
+    payment or the physical underlyhing flows will be produced.
+    Furhtermore, "Core" will only populate the fields in TradeCashflowData below, while "Report" will
+    populate the fields in TradeCashflowReportData. */
 enum class CashflowDataMode { Core, Report };
 
 class Market;
@@ -130,7 +137,7 @@ std::vector<TradeCashflowReportData> getCashflowReportData(
         swaptionVol,
     const std::function<
         QuantLib::ext::shared_ptr<QuantLib::OptionletVolatilityStructure>(const std::string& qualifier)>& optionletVol,
-    const std::vector<std::string>& overwriteFlowType = {}, const std::vector<Real>& overwriteNotional = {}, 
+    const std::vector<std::string>& overwriteFlowType = {}, const std::vector<Real>& overwriteNotional = {},
     const std::vector<QuantLib::ext::shared_ptr<QuantLib::YieldTermStructure>>& discountCurvesBaseCcy = {});
 
 // Populate vector<TradeCashflowReportData> based on additional results map
