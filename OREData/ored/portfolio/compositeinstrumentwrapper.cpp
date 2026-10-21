@@ -29,17 +29,13 @@ using QuantLib::Settings;
 CompositeInstrumentWrapper::CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>&
                                                            wrappers,
     const std::vector<Handle<Quote>>& fxRates, const Date& valuationDate, const std::vector<std::string>& npvCurrencies,
-    const std::vector<std::string>& discountCurves, const std::vector<bool>& includeWrapperCashflows)
+    const std::vector<std::string>& discountCurves, const std::vector<CashflowModifier>& cashflowModifier)
     : InstrumentWrapper(), wrappers_(wrappers), fxRates_(fxRates), npvCurrencies_(npvCurrencies),
-      discountCurves_(discountCurves),
-      includeWrapperCashflows_(
-          includeWrapperCashflows.empty() ? std::vector<bool>(wrappers.size(), true) : includeWrapperCashflows),
-      valuationDate_(valuationDate) {
+      discountCurves_(discountCurves), cashflowModifier_(cashflowModifier), valuationDate_(valuationDate) {
 
     QL_REQUIRE(wrappers_.size() > 0, "no instrument wrappers provided");
-    QL_REQUIRE(includeWrapperCashflows_.size() == wrappers_.size(),
-        "wrappers (" << wrappers_.size() << ") must match includeWrapperCashflows (" << includeWrapperCashflows_.size()
-                     << ")");
+    QL_REQUIRE(cashflowModifier_.empty() || cashflowModifier_.size() == wrappers_.size(),
+        "wrappers (" << wrappers_.size() << ") must match cashflowModifiers (" << cashflowModifier_.size() << ")");
     QL_REQUIRE(fxRates_.empty() || fxRates_.size() == wrappers_.size(), "unexpected number of fxRates provided");
     QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(),
         "unexpected number of NPV currencies");
@@ -64,11 +60,13 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
     std::vector<TradeCashflowReportData> result;
     Size offset = 0;
     for (Size i = 0; i < wrappers_.size(); ++i) {
-        if (!includeWrapperCashflows_[i] || mode == CashflowDataMode::Core)
-            continue;
         auto flows = wrappers_[i]->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode,
             npvCurrencies_.empty() ? npvCurrency : npvCurrencies_[i],
             discountCurves_.empty() ? discountCurve : discountCurves_[i]);
+        // apply modifier
+        if (!cashflowModifier_.empty())
+            cashflowModifier_[i](flows, mode);
+        // update legNo in result
         Size nextOffset = offset;
         if (mode == CashflowDataMode::Report) {
             for (auto& flow : flows) {
@@ -77,6 +75,7 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
             }
         }
         offset = nextOffset;
+        // insert into results
         result.insert(result.end(), flows.begin(), flows.end());
     }
     // addPremium() adds to additionalInstruments and legInfo, we need to add the cashflows from those
@@ -158,6 +157,10 @@ bool CompositeInstrumentWrapper::isOption() {
         }
     }
     return false;
+}
+
+CompositeInstrumentWrapper::CashflowModifier CompositeInstrumentWrapper::identityCashflowModifier() {
+    return [](std::vector<TradeCashflowReportData>& d, CashflowDataMode) { return; };
 }
 
 } // namespace data

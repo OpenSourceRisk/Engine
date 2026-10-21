@@ -25,6 +25,8 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <functional>
+
 namespace ore {
 namespace data {
 
@@ -42,13 +44,31 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     setSensitivityTemplate(swaption_.sensitivityTemplate());
     swap_.addProductModelEngine(swaption_.productModelEngine());
 
+    bool isShort = parsePositionType(swaption_.optionData().longShort()) == QuantLib::Position::Short;
+    bool isExercised = swaption_.isExercised();
+
+    // If swaption is exercised, include its annihilating flows for reporting.
+    // For mode core, always include swaption flows.
+    std::vector<CompositeInstrumentWrapper::CashflowModifier> cashflowModifier;
+    cashflowModifier.push_back(CompositeInstrumentWrapper::identityCashflowModifier());
+    cashflowModifier.push_back([isShort,isExercised](std::vector<TradeCashflowReportData>& d, CashflowDataMode mode) {
+        if (isExercised) {
+            if (isShort)
+                for (auto& c : d) {
+                    c.amount = -c.amount;
+                }
+        } else if (mode == CashflowDataMode::Report) {
+            d.clear();
+        }
+    });
+
     instrument_ = QuantLib::ext::make_shared<
         CompositeInstrumentWrapper>(std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(),
                                         swaption_.instrument()},
         std::vector<Handle<Quote>>{}, Date(), std::vector<std::string>{swap_.npvCurrency(), swaption_.npvCurrency()},
         std::vector<std::string>{swap_.envelope().additionalField("discount_curve", false, std::string()),
             swaption_.envelope().additionalField("discount_curve", false, std::string())},
-        std::vector<bool>{true, false});
+        cashflowModifier);
 
     npvCurrency_ = swap_.npvCurrency();
     notional_ = swap_.notional();
