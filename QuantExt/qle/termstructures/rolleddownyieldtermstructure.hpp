@@ -56,7 +56,7 @@ public:
 
     //! \name Observer interface
     //@{
-    void deepUpdate()override;
+    void deepUpdate() override;
     //@}
 
 private:
