@@ -424,12 +424,13 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                        const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
                        const bool preserveQuoteLinkage, const bool buildCalibrationInfo, const Market* market,
-                       const bool useAtParCoupons)
+                       const bool useAtParCoupons, bool bootstrapAlwaysInitial)
     : asofDate_(asof), curveSpec_(curveSpec), loader_(loader), requiredYieldCurves_(requiredYieldCurves),
       requiredDefaultCurves_(requiredDefaultCurves), requiredInflationCurves_(requiredInflationCurves),
       fxTriangulation_(fxTriangulation), referenceData_(referenceData),
       iborFallbackConfig_(iborFallbackConfig), preserveQuoteLinkage_(preserveQuoteLinkage),
-      buildCalibrationInfo_(buildCalibrationInfo), market_(market), useAtParCoupons_(useAtParCoupons) {
+      buildCalibrationInfo_(buildCalibrationInfo), market_(market), useAtParCoupons_(useAtParCoupons),
+      bootstrapAlwaysInitial_(bootstrapAlwaysInitial) {
 
     /* after the curve build is done we have to destroy temp piecewise curves to avoid performance problems in xva
        simulations - this is also why we flatten the piecewise curves (see flattenPiecewiseCurve()) */
@@ -725,7 +726,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             auto tmp = QuantLib::ext::make_shared<my_curve_1>(                                                         \
                 asofDate_, rh, zeroDayCounter_[index], INTINSTANCE,                                                    \
                 my_curve_1::bootstrap_type(accuracy, globalAccuracy, dontThrow, maxAttempts, maxFactor, minFactor,     \
-                                           dontThrowSteps),                                                            \
+                                           dontThrowSteps, bootstrapAlwaysInitial_),                                   \
                 extrapolation, excludeT0FromInterpolation_[index]);                                                    \
             yieldts = tmp;                                                                                             \
         }                                                                                                              \
