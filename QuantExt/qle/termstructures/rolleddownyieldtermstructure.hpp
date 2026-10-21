@@ -54,6 +54,11 @@ public:
     QuantLib::Date maxDate() const override;
     //@}
 
+    //! \name Observer interface
+    //@{
+    void deepUpdate()override;
+    //@}
+
 private:
     //! \name YieldTermStructure implementation
     //@{
