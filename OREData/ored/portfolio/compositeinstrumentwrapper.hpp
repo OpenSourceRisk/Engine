@@ -46,15 +46,15 @@ using QuantLib::Size;
 //! Composite Instrument Wrapper
 /*! A Composite Instrument Wrapper will return the sum npv for all wrappers passed in.
     Notice that qlInstrument() will return a nullptr.
+    By default cashflows from all wrappers are included, but this can be filtered.
     \ingroup tradedata
 */
 class CompositeInstrumentWrapper : public ore::data::InstrumentWrapper {
 public:
     CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers,
-                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
-                               const std::vector<std::string>& npvCurrencies = {},
-                               const std::vector<std::string>& discountCurves = {},
-                               const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers = {});
+        const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
+        const std::vector<std::string>& npvCurrencies = {}, const std::vector<std::string>& discountCurves = {},
+        const std::vector<bool>& includeWrapperCashflows = {});
 
     void initialise(const std::vector<QuantLib::Date>& dates) override;
     void reset() override;
@@ -72,9 +72,9 @@ public:
 protected:
     bool isOption_;
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers_;
-    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> cashflowWrappers_;
     std::vector<QuantLib::Handle<Quote>> fxRates_;
     std::vector<std::string> npvCurrencies_, discountCurves_;
+    std::vector<bool> includeWrapperCashflows_;
     Size componentAdditionalInstruments_ = 0;
     Size componentLegs_ = 0;
     Date valuationDate_;

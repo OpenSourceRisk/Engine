@@ -26,30 +26,33 @@ namespace data {
 
 using QuantLib::Settings;
 
-CompositeInstrumentWrapper::CompositeInstrumentWrapper(
-    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers, const std::vector<Handle<Quote>>& fxRates,
-    const Date& valuationDate, const std::vector<std::string>& npvCurrencies,
-    const std::vector<std::string>& discountCurves,
-    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& cashflowWrappers)
-    : InstrumentWrapper(), wrappers_(wrappers),
-      cashflowWrappers_(cashflowWrappers.empty() ? wrappers : cashflowWrappers),
-      fxRates_(fxRates), npvCurrencies_(npvCurrencies),
-      discountCurves_(discountCurves), valuationDate_(valuationDate) {
+CompositeInstrumentWrapper::CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>&
+                                                           wrappers,
+    const std::vector<Handle<Quote>>& fxRates, const Date& valuationDate, const std::vector<std::string>& npvCurrencies,
+    const std::vector<std::string>& discountCurves, const std::vector<bool>& includeWrapperCashflows)
+    : InstrumentWrapper(), wrappers_(wrappers), fxRates_(fxRates), npvCurrencies_(npvCurrencies),
+      discountCurves_(discountCurves),
+      includeWrapperCashflows_(
+          includeWrapperCashflows.empty() ? std::vector<bool>(wrappers.size(), true) : includeWrapperCashflows),
+      valuationDate_(valuationDate) {
 
     QL_REQUIRE(wrappers.size() > 0, "no instrument wrappers provided");
-    QL_REQUIRE(cashflowWrappers_.size() == wrappers_.size(), "unexpected number of cashflow wrappers");
+    QL_REQUIRE(includeWrapperCashflows.size() == wrappers.size(),
+        "wrappers (" << wrappers.size() << ") must match includeWrapperCashflows (" << includeWrapperCashflows.size()
+                     << ")");
     QL_REQUIRE(fxRates_.empty() || fxRates_.size() == wrappers_.size(), "unexpected number of fxRates provided");
-    QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(), "unexpected number of NPV currencies");
-    QL_REQUIRE(discountCurves_.empty() || discountCurves_.size() == wrappers_.size(), "unexpected number of discount curves");
+    QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(),
+        "unexpected number of NPV currencies");
+    QL_REQUIRE(discountCurves_.empty() || discountCurves_.size() == wrappers_.size(),
+        "unexpected number of discount curves");
 
     for (const auto& w : wrappers_) {
         auto tmp = w->additionalInstruments();
         auto tmp2 = w->additionalMultipliers();
         additionalInstruments_.insert(additionalInstruments_.end(), tmp.begin(), tmp.end());
         additionalMultipliers_.insert(additionalMultipliers_.end(), tmp2.begin(), tmp2.end());
-    }
-    for (const auto& w : cashflowWrappers_)
         legInfo_.insert(legInfo_.end(), w->legInfo().begin(), w->legInfo().end());
+    }
     componentAdditionalInstruments_ = additionalInstruments_.size();
     componentLegs_ = legInfo_.size();
 }
@@ -61,8 +64,9 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
     std::vector<TradeCashflowReportData> result;
     Size offset = 0;
     for (Size i = 0; i < wrappers_.size(); ++i) {
-        auto flows = cashflowWrappers_[i]->cashflows(
-            baseCurrency, market, configuration, includePastCashflows, window, mode,
+        if (!includeWrapperCashflows_[i] || mode == CashflowDataMode::Core)
+            continue;
+        auto flows = wrappers_[i]->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode,
             npvCurrencies_.empty() ? npvCurrency : npvCurrencies_[i],
             discountCurves_.empty() ? discountCurve : discountCurves_[i]);
         Size nextOffset = offset;
@@ -75,6 +79,7 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
         offset = nextOffset;
         result.insert(result.end(), flows.begin(), flows.end());
     }
+    // addPremium() adds to additionalInstruments and legInfo, we need to add the cashflows from those
     if (additionalInstruments_.size() > componentAdditionalInstruments_ || legInfo_.size() > componentLegs_) {
         VanillaInstrument ownCashflows(
             nullptr, multiplier() * multiplier2(),
