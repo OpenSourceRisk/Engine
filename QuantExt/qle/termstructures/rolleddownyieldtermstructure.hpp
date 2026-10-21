@@ -59,6 +59,16 @@ public:
     void deepUpdate() override;
     //@}
 
+    //! \name Inspectors
+    //@{
+    const QuantLib::Handle<QuantLib::YieldTermStructure>& fullYtsh() const {
+        return fullYtsh_;
+    }
+    const QuantLib::Handle<QuantLib::YieldTermStructure>& flattenedYtsh() const {
+        return flattenedYtsh_;
+    }
+    //@}
+
 private:
     //! \name YieldTermStructure implementation
     //@{
