@@ -123,7 +123,7 @@ bool populateReportDataFromAdditionalResults(
     const bool includePastCashflows, const CashflowWindow* window = nullptr,
     const bool includeOptionalData = true);
 
-// get the aggregated trade flows paid in [d0, d1], converted to baseCurrency using the given market and market configuration
+// get the aggregated trade flows paid in (d0, d1], converted to baseCurrency using the given market and market configuration
 Real getAggregateTradeFlows(const Date& d0, const Date& d1,
                             const std::vector<ore::data::TradeCashflowReportData>& cashflows,
                             const QuantLib::ext::shared_ptr<ore::data::Market>& market,

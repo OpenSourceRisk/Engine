@@ -352,11 +352,13 @@ as well as American Monte Carlo (AMC), see below. The setup in \ref{lst:ore_simu
     <Parameter name="pricingEnginesFile">../../Input/pricingengine.xml</Parameter>
     <Parameter name="baseCurrency">EUR</Parameter>
     <Parameter name="cubeFile">cube.csv.gz</Parameter>
+    <Parameter name="cashflowCubeFile">cashflowcube.csv.gz</Parameter>
     <Parameter name="nettingSetCubeFile">nettingSetCube.csv.gz</Parameter>
     <Parameter name="scenariodump">scenariodump.csv</Parameter>
     <Parameter name="filterRiskKeys">DiscountCurve</Parameter>
     <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter>
     <Parameter name="storeFlows">Y</Parameter>
+    <Parameter name="storeFlowsCashflowCube">Y</Parameter>
     <Parameter name="cptyCubeFile">cptyCube.csv.gz</Parameter>
     <Parameter name="storeSurvivalProbabilities">Y</Parameter>
     <Parameter name="storeCreditStateNPVs">8</Parameter>
@@ -378,10 +380,16 @@ The aggregationScenarioData file name, if provided here, causes ORE to write fur
 FX rates and index fixings, which might be needed in the XVA postprocessor for Variation Margin calculations) to a zipped csv.
 The selection is specified in the simulation config file, see AggregationScenarioDataCurrencies, AggregationScenarioDataIndices),
 see also section \ref{sec:sim_market}.
+
 Key `store flows' (Y or N) controls whether cumulative cash flows between simulation dates are stored in the (hyper-)
-cube for post processing in the context of some Dynamic Initial Margin and Variation Margin models. And finally, the
-key `store survival probabilities' (Y or N) controls whether survival probabilities on simulation dates are stored in the
+cube for post processing in the context of some Dynamic Initial Margin and Variation Margin models.
+
+Key `store flows cashflow cube` (Y or N) controls whether cashflows are stored in the cashflow cube, bucketed per cf grid and aggregated per currency, in- and outflow and netting set.
+This is the more accurate form of storing cash flows and might replace the previous legacy method of storing cash flows at some point.
+
+Key `store survival probabilities' (Y or N) controls whether survival probabilities on simulation dates are stored in the
 cube for post processing in the context of Dynamic Credit XVA calculation.
+
 Key 'cubeNpvOverlay' is optional and defaults to false. If true, all raw npv cube entries are corrected by the
 difference of the T0 npv from the pricing analytic and the T0 npv from the simulation npv.
 
@@ -594,13 +602,13 @@ The parameters have the following interpretation:
 
 The XVA analytic section offers CVA, DVA, FVA and COLVA calculations which can be selected/deselected here
 individually. All XVA calculations depend on a previously generated NPV cube (see above) which is referenced here via
-the {\tt cubeFile} parameter. This means one can re-run the XVA analytics without regenerating the cube each time. The
-XVA reports depend in particular on the settings in the {\tt csaFile} which determines CSA details such as margining
-frequency, collateral thresholds, minimum transfer amounts, margin period of risk. By splitting the processing into
-pre-processing (cube generation) and post-processing (aggregation and XVA analysis) it is possible to vary these CSA
-details and analyse their impact on XVAs quickly without re-generating the NPV cube. The cube file is usually a
-compressed csv file (using gzip compression, with file ending .csv.gz), except when the file extension is set explicitly
-to txt or csv in which case an uncompressed version of the file is written to disk.
+the {\tt cubeFile} parameter (resp. {\tt cashflowCubeFile} for the cashflow cube). This means one can re-run the XVA analytics
+without regenerating the cube each time. The XVA reports depend in particular on the settings in the {\tt csaFile} which
+determines CSA details such as margining frequency, collateral thresholds, minimum transfer amounts, margin period of
+risk. By splitting the processing into pre-processing (cube generation) and post-processing (aggregation and XVA
+analysis) it is possible to vary these CSA details and analyse their impact on XVAs quickly without re-generating the
+NPV cube. The cube file is usually a compressed csv file (using gzip compression, with file ending .csv.gz), except when
+the file extension is set explicitly to txt or csv in which case an uncompressed version of the file is written to disk.
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -610,6 +618,7 @@ to txt or csv in which case an uncompressed version of the file is written to di
     <Parameter name="active">Y</Parameter>
     <Parameter name="csaFile">netting.xml</Parameter>
     <Parameter name="cubeFile">cube.csv.gz</Parameter>
+    <Parameter name="cashflowCubeFile">cashflowcube.csv.gz</Parameter>
     <Parameter name="useDoublePrecisionCubes">false</Parameter>
     <Parameter name="nettingSetCubeFile">nettingSetCube.csv.gz</Parameter>
     <Parameter name="cptyCubeFile">cptyCube.csv.gz</Parameter>
@@ -657,6 +666,7 @@ to txt or csv in which case an uncompressed version of the file is written to di
     <Parameter name="dimOutputGridPoints">0</Parameter>
     <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
     <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+    <Parameter name="cashflowCubeOutputFile">cashflowcube.csv</Parameter>
     <Parameter name="fullInitialCollateralisation">true</Parameter>
     <Parameter name="flipViewXVA">N</Parameter>
     <Parameter name="flipViewBorrowingCurvePostfix">_BORROW</Parameter>
@@ -692,6 +702,7 @@ The PFE analytic type is the same as the XVA analytic, however it only returns r
     <Parameter name="exerciseNextBreak">N</Parameter>
     <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
     <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+    <Parameter name="cashflowCubeOutputFile">cashflowcube.csv</Parameter>
   </Analytic>
 </Analytics>
 \end{minted}
@@ -815,6 +826,8 @@ through time
 sample), leave empty to skip generation of this file.
 \item {\tt netCubeOutputFile:} File name for the aggregated NPV cube in human readable csv file format (per netting set,
 date, sample) {\em after} taking collateral into account. Leave empty to skip generation of this file.
+\item {\tt cashflowCubeOutputFile:} File name for the cashflow cube in human readable csv file format, leave empty to skip
+  generation of this file.
 \item {\tt fullInitialCollateralisation:} If set to {\tt true}, then for every netting set, the collateral balance at $t=0$ will be set to the NPV of the setting set. The resulting effect is that EPE, ENE and PFE are all zero at $t=0$. If set to {\tt false} (default value), then the collateral balance at $t=0$ will be set to zero.
 \item {\tt flipViewXVA:} If set to {\tt Y}, the perspective in XVA calculations is switched to the cpty view, the npvs and the netting sets being reverted during calculation. In order to get the lending/borrowing curve, the calculation assumes these curves being set up with the cptyname + the postfix given in the next two settings.
 \item {\tt flipViewBorrowingCurvePostfix:} postfix for the borrowing curve, the calculation assumes this is curves being set up with cptyname + postfix given.

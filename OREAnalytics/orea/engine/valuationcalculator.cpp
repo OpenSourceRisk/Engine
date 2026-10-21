@@ -104,7 +104,7 @@ Real ExerciseCalculator::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Tr
     return exerciseValue * fx / numeraire;
 }
 
-void CashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
+void NpvCubeCashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
                                    QuantLib::ext::shared_ptr<NPVCube>& outputCube,
                                    QuantLib::ext::shared_ptr<NPVCube>& outputCubeNettingSet, const Date& date, Size dateIndex,
@@ -228,7 +228,7 @@ void CashflowReportCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>&
                                          Size dateIndex, Size sample, bool isCloseOut) {
     QL_REQUIRE(dateIndex == 0, "CashflowReportCalculator::calculate(): date ("
                                    << dateIndex << ") not allowed for this calculator. Expected 0.");
-    cfCube_[tradeIndex][sample + 1] =
+    cashflowCube_[tradeIndex][sample + 1] =
         trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_);
 }
 
@@ -236,7 +236,7 @@ void CashflowReportCalculator::calculateT0(const QuantLib::ext::shared_ptr<Trade
                                            const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
                                            QuantLib::ext::shared_ptr<NPVCube>& outputCube,
                                            QuantLib::ext::shared_ptr<NPVCube>& outputCubeNettingSet) {
-    cfCube_[tradeIndex][0] =
+    cashflowCube_[tradeIndex][0] =
         trade->cashflows(baseCcyCode_, simMarket, Market::defaultConfiguration, includePastCashflows_);
 }
 

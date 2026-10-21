@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
@@ -88,7 +88,7 @@ jobs:
         #CIBW_BUILD: cp311-macosx_arm64
         CIBW_ARCHS_MACOS: arm64
         MACOSX_DEPLOYMENT_TARGET: "15.0"
-        CIBW_ENVIRONMENT: MACOSX_DEPLOYMENT_TARGET=15.0
+        CIBW_ENVIRONMENT: MACOSX_DEPLOYMENT_TARGET=15.0 LDFLAGS="-Wl,-headerpad_max_install_names" CXXFLAGS="-std=c++20 -g0 -O3 -mmacosx-version-min=15.0"
         CXXFLAGS: -std=c++20 -g0 -O3 -mmacosx-version-min=15.0
         CIBW_BUILD_VERBOSITY: 2
         CIBW_REPAIR_WHEEL_COMMAND_MACOS: >

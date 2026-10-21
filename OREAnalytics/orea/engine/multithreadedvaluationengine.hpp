@@ -73,7 +73,11 @@ public:
         const QuantLib::ext::shared_ptr<FixingManager>& fixingManager = nullptr, const bool resetAfterEachPath = true,
         const std::string& context = "unspecified",
         const QuantLib::ext::shared_ptr<ore::analytics::Scenario>& offSetScenario = nullptr,
-        const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true);
+        const bool useAtParCouponsCurves = true, const bool useAtParCouponsTrades = true,
+        const std::vector<QuantLib::Date>& cfDates = {},
+        const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
+            const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory =
+            {});
 
     // can be optionally called to set the agg scen data (which is done in the ssm for single-threaded runs)
     void setAggregationScenarioData(const QuantLib::ext::shared_ptr<AggregationScenarioData>& aggregationScenarioData);
@@ -87,8 +91,9 @@ public:
               const ValuationEngine::ErrorPolicy errorPolicy = ValuationEngine::ErrorPolicy::RemoveAll,
               const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
                   cptyCalculators = {},
-              bool mporStickyDate = true,
-              bool dryRun = false);
+              bool mporStickyDate = true, bool dryRun = false,
+              const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCalculator>>(
+                  const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cashflowCalculators = {});
 
     // result output cubes (mini-cubes, one per thread)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCubes() const { return miniCubes_; }
@@ -102,6 +107,11 @@ public:
 
     // result cpty cubes (might be null, if cptyCubeFactory is returning null)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCptyCubes() const { return miniCptyCubes_; }
+
+    // result cashflow cubes (might be null, if cashflowCubeFactory is returning null)
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> outputCashflowCubes() const {
+        return miniCashflowCubes_;
+    }
 
     // Set par curve configurations if running sensitivity analysis or stress test with par data.
     void setParCurveConfigs(QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs) {
@@ -151,6 +161,10 @@ private:
     std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(const QuantLib::Date&, const std::set<std::string>&,
                                                              const std::vector<QuantLib::Date>&, const QuantLib::Size)>
         cptyCubeFactory_;
+    std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
+        const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>
+        cashflowCubeFactory_;
+    std::vector<QuantLib::Date> cfDates_;
     QuantLib::ext::shared_ptr<FixingManager> fixingManager_;
     bool resetAfterEachPath_;
     std::string context_;
@@ -163,6 +177,7 @@ private:
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniNettingSetCubes_;
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCptyCubes_;
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> miniCashflowCubes_;
 
     // Needed if running sensitivity analysis or stress test and there are par curve configurations.
     QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> parCurveConfigs_;

@@ -47,8 +47,10 @@ namespace ore {
 namespace analytics {
 
 class NPVCube;
+class CashflowCube;
 class CounterpartyCalculator;
 class ValuationCalculator;
+class CashflowCalculator;
 class SimMarket;
 
 using std::set;
@@ -117,8 +119,12 @@ public:
         //! Limit samples to one and fill the rest of the cube with random values
         bool dryRun = false,
         //! errors
-        Errors* errors = nullptr);
-        
+        Errors* errors = nullptr,
+        //! Output cube for cashflows
+        QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCashflowCube = nullptr,
+        //! Calculators for filling cashflow cube
+        std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>> cashflowCalculators = {});
+
 private:
     void recalibrateModels();
 
@@ -145,14 +151,19 @@ private:
                       QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
                       const std::map<std::string, size_t>& counterparties,
                       const std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>& cptyCalculators,
-                      QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube, Errors* errors, Timings& timings);
+                      QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube,
+                      const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
+                      QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, Errors* errors,
+                      Timings& timings);
     void runCalculators(bool isCloseOutDate,
                         const std::map<std::string, QuantLib::ext::shared_ptr<ore::data::Trade>>& trades,
                         const ErrorPolicy errorPolicy, std::vector<bool>& tradeHasT0Error,
                         std::vector<bool>& tradeHasSampleError,
                         const std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>>& calculators,
                         QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
-                        QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet, const QuantLib::Date& d,
+                        QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
+                        const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
+                        QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, const QuantLib::Date& d,
                         const QuantLib::Size cubeDateIndex, const QuantLib::Size sample, const std::string& label,
                         Errors* errors);
     void runCalculators(bool isCloseOutDate, const std::map<std::string, QuantLib::Size>& counterparties,

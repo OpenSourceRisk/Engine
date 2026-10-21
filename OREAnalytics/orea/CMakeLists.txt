@@ -73,12 +73,16 @@ app/reportwriters/scenarioreportwriter.cpp
 app/reportwriters/simmreportwriter.cpp
 app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
+cube/cashflowcube.cpp
+engine/cashflowcalculator.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
 cube/cubeinterpretation.cpp
 cube/cubewriter.cpp
+cube/inmemorycashflowcube.cpp
 cube/inmemorycubeopt.cpp
 cube/jaggedcube.cpp
+cube/jointcashflowcube.cpp
 cube/jointnpvcube.cpp
 cube/jointnpvsensicube.cpp
 cube/overlaynpvcube.cpp
@@ -210,6 +214,7 @@ simm/simmconcentrationisdav2_7_2412.cpp
 simm/simmconcentrationisdav2_8_2506.cpp
 simm/simmconcentrationisdav2_8_2512.cpp
 simm/simmconcentrationisdav2_9_2512.cpp
+simm/simmconcentrationisdav2_9_2606.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -229,6 +234,7 @@ simm/simmconfigurationisdav2_7_2412.cpp
 simm/simmconfigurationisdav2_8_2506.cpp
 simm/simmconfigurationisdav2_8_2512.cpp
 simm/simmconfigurationisdav2_9_2512.cpp
+simm/simmconfigurationisdav2_9_2606.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -315,14 +321,17 @@ app/structuredanalyticserror.hpp
 app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
 auto_link.hpp
+cube/cashflowcube.hpp
 cube/cube_io.hpp
 cube/cube_io_utils.hpp
 cube/cubecsvreader.hpp
 cube/cubeinterpretation.hpp
 cube/cubewriter.hpp
 cube/inmemorycube.hpp
+cube/inmemorycashflowcube.hpp
 cube/inmemorycubeopt.hpp
 cube/jaggedcube.hpp
+cube/jointcashflowcube.hpp
 cube/jointnpvcube.hpp
 cube/jointnpvsensicube.hpp
 cube/npvcube.hpp
@@ -465,6 +474,7 @@ simm/simmconcentrationisdav2_7_2412.hpp
 simm/simmconcentrationisdav2_8_2506.hpp
 simm/simmconcentrationisdav2_8_2512.hpp
 simm/simmconcentrationisdav2_9_2512.hpp
+simm/simmconcentrationisdav2_9_2606.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -484,6 +494,7 @@ simm/simmconfigurationisdav2_7_2412.hpp
 simm/simmconfigurationisdav2_8_2506.hpp
 simm/simmconfigurationisdav2_8_2512.hpp
 simm/simmconfigurationisdav2_9_2512.hpp
+simm/simmconfigurationisdav2_9_2606.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp
