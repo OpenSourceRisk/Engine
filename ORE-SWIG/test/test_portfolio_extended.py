@@ -62,12 +62,11 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         self.assertAlmostEqual(flows[0].amount, -25.0)
 
         composite = ore.CompositeInstrumentWrapper(
-            ore.InstrumentWrapperVector([ore.VanillaInstrument(None)]),
+            ore.InstrumentWrapperVector([wrapper]),
             [],
             ore.Date(),
             ["EUR"],
             [""],
-            ore.InstrumentWrapperVector([wrapper]),
         )
         composite_flows = composite.cashflows(
             "EUR", None, "", True, window, ore.CashflowDataMode_Core
