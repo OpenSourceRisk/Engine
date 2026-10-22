@@ -4,7 +4,7 @@
  All rights reserved.
 """
 
-import os, sys, math, codecs, shutil, platform
+import os, sys, math, codecs, shutil, platform, glob
 if sys.version_info < (3,10):
     from distutils.cmd import Command
     from distutils.command.build_ext import build_ext
@@ -311,6 +311,12 @@ class my_build_ext(build_ext):
 
 datafiles  = []
 
+# Copy ORE schemas into the ore_schemas package so they ship inside the wheel
+xsd_src_dir = os.path.join('..', 'xsd')
+xsd_pkg_dir = 'ore_schemas'
+for xsd_file in glob.glob(os.path.join(xsd_src_dir, '*.xsd')):
+    shutil.copy2(xsd_file, xsd_pkg_dir)
+
 classifiers = [
     'Development Status :: 5 - Production/Stable',
     'Environment :: Console',
@@ -342,6 +348,8 @@ framework for quantitative finance.
                                      encoding='utf8').read(),
       classifiers      = classifiers,
       py_modules       = ['__init__','ORE'],
+      packages         = ['ore_schemas'],
+      package_data     = {'ore_schemas': ['*.xsd']},
       ext_modules      = [Extension("_ORE",
                                     ["oreanalytics_wrap.cpp"])
                          ],
