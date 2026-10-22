@@ -67,6 +67,7 @@
     <Index name="SEK-STIBOR-3M">Yield/SEK/SEK-STIBOR-3M</Index>
     <Index name="TRY-TLREF">Yield/TRY/TRY-TLREF</Index>
     <Index name="TWD-TAIBOR-3M">Yield/TWD/TWD-TAIBOR-3M</Index>
+    <Index name="USD-FedFunds">Yield/USD/USD-FedFunds</Index>
     <Index name="USD-SIFMA">Yield/USD/USD-SIFMA</Index>
     <Index name="USD-SOFR">Yield/USD/USD-SOFR</Index>
   </IndexForwardingCurves>
