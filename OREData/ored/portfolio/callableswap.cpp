@@ -44,20 +44,14 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     setSensitivityTemplate(swaption_.sensitivityTemplate());
     swap_.addProductModelEngine(swaption_.productModelEngine());
 
-    bool isShort = parsePositionType(swaption_.optionData().longShort()) == QuantLib::Position::Short;
     bool isExercised = swaption_.isExercised();
 
     // If swaption is exercised, include its annihilating flows for reporting.
     // For mode core, always include swaption flows.
     std::vector<CompositeInstrumentWrapper::CashflowModifier> cashflowModifier;
     cashflowModifier.push_back(CompositeInstrumentWrapper::identityCashflowModifier());
-    cashflowModifier.push_back([isShort,isExercised](std::vector<TradeCashflowReportData>& d, CashflowDataMode mode) {
-        if (isExercised) {
-            if (isShort)
-                for (auto& c : d) {
-                    c.amount = -c.amount;
-                }
-        } else if (mode == CashflowDataMode::Report) {
+    cashflowModifier.push_back([isExercised](std::vector<TradeCashflowReportData>& d, CashflowDataMode mode) {
+        if (!isExercised && mode == CashflowDataMode::Report) {
             d.clear();
         }
     });
