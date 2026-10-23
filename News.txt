@@ -17,6 +17,7 @@ Analytics:
 - support calibration of LGM Credit calibration for exposure simulation
 - configurable window to exclude cashflows from npv
 - support P measure in exposure simulation
+- support FRTB-SBM aggregation
 
 Instrument Coverage and Pricing:
 
