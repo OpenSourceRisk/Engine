@@ -32,6 +32,7 @@ Instrument Coverage and Pricing:
 Market Data:
 
 - support convexity adjustments in future segments of rate curve configuration
+- improve representation of FX settlement conventions
 
 Interfaces and Reports:
 
