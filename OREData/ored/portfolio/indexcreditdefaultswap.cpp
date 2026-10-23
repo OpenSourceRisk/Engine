@@ -269,8 +269,9 @@ const std::map<std::string, QuantLib::ext::any>& IndexCreditDefaultSwap::additio
     return additionalData_;
 }
 
-
 QuantLib::Real IndexCreditDefaultSwap::notional(NotionalType type) const {
+    if (!instrument_ || instrument_->legInfo().empty())
+        return Null<Real>();
     Date asof = Settings::instance().evaluationDate();
     // get the current notional from the premium leg
     for (const auto& cf : instrument_->legInfo()[0].leg) {
