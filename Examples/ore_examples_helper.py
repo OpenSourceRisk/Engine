@@ -39,7 +39,7 @@ def get_list_of_new_examples():
             "MarketRisk",
             "MarketRiskParRates",
             "MinimalSetup",
-            "ORE-API",
+            # "ORE-API",
             "ORE-Python",
             "Performance",
             "Products",
