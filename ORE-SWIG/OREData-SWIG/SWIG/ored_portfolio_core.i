@@ -23,6 +23,8 @@
 %include ored_xmlutils.i
 
 %{
+#include <memory>
+
 typedef ore::data::Portfolio Portfolio;
 typedef ore::data::Envelope Envelope;
 typedef ore::data::MarketContext MarketContext;
@@ -94,8 +96,14 @@ std::vector<T> VECTOR_SWIG_TO_ORE(const std::vector<ext::shared_ptr<T>>& v) {
     Py_ssize_t sz = PySequence_Size($input);
     for (Py_ssize_t i = 0; i < sz; ++i) {
         PyObject* item = PySequence_GetItem($input, i);
+        if (!item)
+            SWIG_fail;
         void* eptr = 0;
-        int eres = SWIG_ConvertPtr(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0);
+        int own = 0;
+        int eres = SWIG_ConvertPtrAndOwn(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0, &own);
+        // A derived-to-base shared_ptr conversion can allocate a temporary shared_ptr.
+        std::unique_ptr<ext::shared_ptr<CppType>> converted(
+            (own & SWIG_CAST_NEW_MEMORY) ? static_cast<ext::shared_ptr<CppType>*>(eptr) : nullptr);
         Py_DECREF(item);
         if (!SWIG_IsOK(eres) || !eptr) {
             PyErr_Format(PyExc_TypeError, "Element %zd of sequence is not a " #CppType " instance", i);
@@ -123,8 +131,13 @@ std::vector<T> VECTOR_SWIG_TO_ORE(const std::vector<ext::shared_ptr<T>>& v) {
     Py_ssize_t sz = PySequence_Size($input);
     for (Py_ssize_t i = 0; i < sz; ++i) {
         PyObject* item = PySequence_GetItem($input, i);
+        if (!item)
+            SWIG_fail;
         void* eptr = 0;
-        int eres = SWIG_ConvertPtr(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0);
+        int own = 0;
+        int eres = SWIG_ConvertPtrAndOwn(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0, &own);
+        std::unique_ptr<ext::shared_ptr<CppType>> converted(
+            (own & SWIG_CAST_NEW_MEMORY) ? static_cast<ext::shared_ptr<CppType>*>(eptr) : nullptr);
         Py_DECREF(item);
         if (!SWIG_IsOK(eres) || !eptr) {
             PyErr_Format(PyExc_TypeError, "Element %zd of sequence is not a " #CppType " instance", i);

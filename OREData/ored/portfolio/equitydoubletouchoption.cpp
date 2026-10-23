@@ -139,8 +139,11 @@ void EquityDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactor
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Handle<Quote> spot = market->equitySpot(assetName);
+    auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(
+        underlying, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+        std::vector<LegInfo>{{{}, payoffCurrency_, true}, {leg, payoffCurrency_, false}});
     instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-        doubleTouch, isLong, expiryDate, expiryDate, false, underlying, barrierType, spot, levelLow, levelHigh, 0, ccy,
+        doubleTouch, isLong, expiryDate, expiryDate, false, underlyingWrapper, barrierType, spot, levelLow, levelHigh, 0, ccy,
         start, eqIndex, cal, payoffAmount_, payoffAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
         barrier_.overrideTriggered(), nullptr, nullptr, strictBarrier);
     Date lastPremiumDate = instrument_->addPremiums(

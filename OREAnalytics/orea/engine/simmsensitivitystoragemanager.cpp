@@ -317,7 +317,7 @@ void SimmSensitivityStorageManager::processSwapSwaption(Array& delta, vector<Arr
             if (wrapper) { // option wrapper (i.e. we have a swaption)
                 if (wrapper->isExercised()) {
                     if (wrapper->isPhysicalDelivery()) {
-                        qlInstr = wrapper->activeUnderlyingInstrument();
+                        qlInstr = wrapper->activeUnderlyingInstrument()->qlInstrument();
                         tradeMultiplier = wrapper->underlyingMultiplier() * (wrapper->isLong() ? 1.0 : -1.0);
                         hasThetaVega = false;
                     } else {

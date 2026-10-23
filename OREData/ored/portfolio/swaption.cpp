@@ -872,18 +872,19 @@ Swaption::buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFac
     return swaptions;
 }
 
-std::vector<QuantLib::ext::shared_ptr<Instrument>>
+std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>
 Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& swapEngine,
                                const std::vector<Date>& exerciseDates, const bool isXccy) {
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> swaps;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> swaps;
 
     for (Size i = 0; i < exerciseDates.size(); ++i) {
 
-        std::vector<Leg> legs = getLegs(underlying_->instrument()->legInfo());
-        std::vector<bool> payer = getLegPayers(underlying_->instrument()->legInfo());
+        auto legInfo = underlying_->instrument()->legInfo();
+        std::vector<Leg> legs = getLegs(legInfo);
+        std::vector<bool> payer = getLegPayers(legInfo);
         std::vector<Currency> ccys =
-            parseVectorOfValues<Currency>(getLegCurrencies(underlying_->instrument()->legInfo()), parseCurrency);
+            parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency);
 
         for (Size j = 0; j < legs.size(); ++j) {
             Date ed = exerciseDates[i];
@@ -898,6 +899,7 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
             if (it != legs[j].begin())
                 --it;
             legs[j].erase(legs[j].begin(), it);
+            legInfo[j].leg = legs[j];
         }
 
         QuantLib::ext::shared_ptr<Instrument> newSwap;
@@ -912,7 +914,9 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
             newSwap->setPricingEngine(swapEngine);
         }
 
-        swaps.push_back(newSwap);
+        swaps.push_back(QuantLib::ext::make_shared<VanillaInstrument>(
+            newSwap, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+            std::move(legInfo)));
 
         for (auto const& l : legs) {
             if (l.empty()) {

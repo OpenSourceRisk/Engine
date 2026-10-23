@@ -133,9 +133,9 @@ def main():
 
     # ore/OREData/ored/portfolio/optionwrapper.hpp
 
-    ql.EuropeanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, bond0)
-    ql.AmericanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, bond0)
-    ql.BermudanOptionWrapper(bond0, False, [qlEvalDate], [qlEndDate], False, [bond0])
+    ql.EuropeanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, ql.VanillaInstrument(bond0))
+    ql.AmericanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, ql.VanillaInstrument(bond0))
+    ql.BermudanOptionWrapper(bond0, False, [qlEvalDate], [qlEndDate], False, [ql.VanillaInstrument(bond0)])
 
     # ore/OREData/ored/portfolio/basketoption.hpp
 

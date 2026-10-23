@@ -45,7 +45,7 @@ public:
                   const std::vector<QuantLib::Date>& exerciseDate,
 		  const std::vector<QuantLib::Date>& settlementDate,
 		  const bool isPhysicalDelivery,
-                  const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& undInst,
+                  const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInst,
                   // multiplier as seen from the option holder
                   const Real multiplier = 1.0,
                   // undMultiplier w.r.t. underlying as seen from the option holder
@@ -63,21 +63,21 @@ public:
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override {
         for (QuantLib::Size i = 0; i < underlyingInstruments_.size(); ++i)
-            underlyingInstruments_[i]->update();
+            underlyingInstruments_[i]->updateQlInstruments();
         InstrumentWrapper::updateQlInstruments();
     }
     bool isOption() override { return true; }
     //@}
 
-    //! return the underlying instruments
-    const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& underlyingInstruments() const {
+    //! return the underlying wrappers, including their cashflow leg information
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& underlyingInstruments() const {
         return underlyingInstruments_;
     }
 
     /*! return the active underlying instrument
         Pass true if you trigger a calculation on the returned instrument and want to record
         the timing for that calculation. If in doubt whether a calculation is triggered, pass false. */
-    const QuantLib::ext::shared_ptr<QuantLib::Instrument>& activeUnderlyingInstrument(const bool calculate = false) const {
+    const QuantLib::ext::shared_ptr<InstrumentWrapper>& activeUnderlyingInstrument(const bool calculate = false) const {
         if (calculate && activeUnderlyingInstrument_ != nullptr) {
             getTimedNPV(activeUnderlyingInstrument_);
         }
@@ -115,8 +115,8 @@ protected:
     std::vector<QuantLib::Date> contractExerciseDates_;
     std::vector<QuantLib::Date> effectiveExerciseDates_;
     std::vector<QuantLib::Date> settlementDates_;
-    std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>> underlyingInstruments_;
-    mutable QuantLib::ext::shared_ptr<QuantLib::Instrument> activeUnderlyingInstrument_;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> underlyingInstruments_;
+    mutable QuantLib::ext::shared_ptr<InstrumentWrapper> activeUnderlyingInstrument_;
     mutable Real multiplier2_;
     Real undMultiplier_;
     mutable bool exercised_;
@@ -138,7 +138,7 @@ public:
                           const QuantLib::Date& exerciseDate,
 			  const QuantLib::Date& settlementDate,
 			  const bool isPhysicalDelivery,
-                          const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
+                          const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
                           // multiplier as seen from the option holder
                           const Real multiplier = 1.0,
                           // undMultiplier w.r.t. underlying as seen from the option holder
@@ -148,7 +148,7 @@ public:
                           const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
                           std::vector<LegInfo> legInfo = {})
         : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate), std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
+                        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
                         additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
     bool exercise() const override;
@@ -162,7 +162,7 @@ class AmericanOptionWrapper : public OptionWrapper {
 public:
     AmericanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
                           const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-                          const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
+                          const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
                           // multiplier as seen from the option holder
                           const Real multiplier = 1.0,
                           // undMultiplier w.r.t. underlying as seen from the option holder
@@ -172,7 +172,7 @@ public:
                           const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
                           std::vector<LegInfo> legInfo = {})
         : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),  std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
+                        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
                         additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
     bool exercise() const override;
@@ -188,7 +188,7 @@ public:
                           const std::vector<QuantLib::Date>& exerciseDates,
 			  const std::vector<QuantLib::Date>& settlementDates,
 			  const bool isPhysicalDelivery,
-                          const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& undInsts,
+                          const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInsts,
                           // multiplier as seen from the option holder
                           const Real multiplier = 1.0,
                           // undMultiplier w.r.t. underlying as seen from the option holder
@@ -208,7 +208,7 @@ public:
 private:
     /*! Check if European engine can be used */
     bool convertToEuropean() const;
-    QuantLib::ext::shared_ptr<QuantLib::Instrument> getUnderlying() const;
+    QuantLib::ext::shared_ptr<InstrumentWrapper> getUnderlying() const;
 };
 } // namespace data
 } // namespace ore

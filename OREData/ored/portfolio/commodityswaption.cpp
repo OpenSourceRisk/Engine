@@ -108,7 +108,8 @@ void CommoditySwaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swaption, multiplier);
     } else {
         instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(swaption, positionType == Position::Long, exDate, exDate,
-                                                                settleType == Settlement::Physical, swap);
+                                                                settleType == Settlement::Physical,
+                                                                commoditySwap_->instrument());
     }
     // use underlying maturity independent of settlement type, following ISDA GRID/AANA guidance
     maturity_ = swap->maturityDate();

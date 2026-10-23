@@ -577,7 +577,11 @@ public:
 
 // ore/OREData/ored/portfolio/optionwrapper.hpp
 
-class OptionWrapper : public InstrumentWrapper {};
+class OptionWrapper : public InstrumentWrapper {
+public:
+    const std::vector<ext::shared_ptr<InstrumentWrapper>>& underlyingInstruments() const;
+    const ext::shared_ptr<InstrumentWrapper>& activeUnderlyingInstrument(const bool calculate = false) const;
+};
 
 class EuropeanOptionWrapper : public OptionWrapper {
 public:
@@ -585,7 +589,7 @@ public:
                           const Date& exerciseDate,
                           const Date& settlementDate,
                           const bool isPhysicalDelivery,
-                          const ext::shared_ptr<Instrument>& undInst,
+                          const ext::shared_ptr<InstrumentWrapper>& undInst,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
@@ -595,11 +599,11 @@ public:
     bool exercise() const override;
 };
 
-class AmericanOptionWrapper /*: public OptionWrapper*/ {
+class AmericanOptionWrapper : public OptionWrapper {
 public:
     AmericanOptionWrapper(const ext::shared_ptr<Instrument>& inst, const bool isLongOption,
                           const Date& exerciseDate, const Date& settlementDate, const bool isPhysicalDelivery,
-                          const ext::shared_ptr<Instrument>& undInst,
+                          const ext::shared_ptr<InstrumentWrapper>& undInst,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
@@ -615,7 +619,7 @@ public:
                           const std::vector<Date>& exerciseDates,
                           const std::vector<Date>& settlementDates,
                           const bool isPhysicalDelivery,
-                          const std::vector<ext::shared_ptr<Instrument>>& undInsts,
+                          const std::vector<ext::shared_ptr<InstrumentWrapper>>& undInsts,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const std::vector<ext::shared_ptr<Instrument>>& additionalInstruments =

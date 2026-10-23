@@ -66,7 +66,7 @@ Real BarrierOptionWrapper::NPV() const {
 
         // Handling the edge case where barrier = strike, is KO, and underlying is only ITM when inside KO barrier.
         // NPV should then be zero, but the pricing engine might not necessarily be pricing it as zero at the boundary.
-        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_);
+        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_->qlInstrument());
         if (vanillaOption) {
             auto payoff = QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(vanillaOption->payoff());
             if (payoff && strikeAtBarrier(payoff->strike()) && 
@@ -88,7 +88,7 @@ const std::map<std::string, QuantLib::ext::any>& BarrierOptionWrapper::additiona
         else
             return emptyMap;
     } else {
-        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_);
+        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_->qlInstrument());
         if (vanillaOption) {
             auto payoff = QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(vanillaOption->payoff());
             if (payoff && strikeAtBarrier(payoff->strike()) && 

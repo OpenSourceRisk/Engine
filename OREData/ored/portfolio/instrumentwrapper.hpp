@@ -151,6 +151,7 @@ protected:
 
     // all NPV calls to be logged in the timings should go through this method
     Real getTimedNPV(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& instr) const;
+    Real getTimedNPV(const QuantLib::ext::shared_ptr<InstrumentWrapper>& instr) const;
 
     mutable std::size_t numberOfPricings_ = 0;
     mutable unsigned long long cumulativePricingTime_ = 0;

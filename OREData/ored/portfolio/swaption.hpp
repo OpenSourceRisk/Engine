@@ -94,7 +94,7 @@ private:
     NotionalBoundSchedules lowerNotionalBounds_;
 
     //! build underlying swaps for exposure simulation
-    std::vector<QuantLib::ext::shared_ptr<Instrument>>
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>
     buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>&, const std::vector<Date>&, const bool isXccy);
 
     //! build underlying swaps for calibation under delta-gamma-adjusted method

@@ -75,6 +75,36 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         self.assertAlmostEqual(composite_flows[0].amount, -25.0)
         self.assertEqual(composite_flows[0].currency, "EUR")
 
+    def test_option_wrapper_underlying_cashflows(self):
+        start = ore.Date(1, 6, 2030)
+        end = ore.Date(15, 6, 2030)
+        leg = ore.LegInfo()
+        leg.leg = ore.Leg([ore.SimpleCashFlow(12.5, end)])
+        leg.legCurrency = "EUR"
+        leg.legPayer = True
+        underlying = ore.VanillaInstrument(None, 2.0, [], [], [leg])
+        wrappers = [
+            ore.EuropeanOptionWrapper(None, True, start, start, True, underlying),
+            ore.AmericanOptionWrapper(None, True, start, start, True, underlying),
+            ore.BermudanOptionWrapper(None, True, [start], [start], True, [underlying]),
+        ]
+        del underlying
+        for wrapper in wrappers:
+            self.assertEqual(len(wrapper.underlyingInstruments()), 1)
+            active = wrapper.activeUnderlyingInstrument()
+            self.assertEqual(active.legInfo()[0].legCurrency, "EUR")
+            flows = active.cashflows(
+                "", None, "", True, ore.CashflowWindow(start, end),
+                ore.CashflowDataMode_Core, "EUR", ""
+            )
+            self.assertEqual(len(flows), 1)
+            self.assertAlmostEqual(flows[0].amount, -25.0)
+            self.assertEqual(flows[0].payDate, end)
+            self.assertEqual(flows[0].currency, "EUR")
+
+        with self.assertRaises(TypeError):
+            ore.BermudanOptionWrapper(None, True, [start], [start], True, [object()])
+
     def _assert_roundtrip(self, instance, factory, expected_fragments=None):
         """Round-trip an XML-serializable object and return the clone."""
         xml = instance.toXMLString()

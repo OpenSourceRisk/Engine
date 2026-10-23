@@ -570,7 +570,8 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
         tmpUnd = underlyingNs;
     else
         tmpUnd = underlying;
-    std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>> undInst(exerciseDates.size(), tmpUnd);
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> undInst(
+        exerciseDates.size(), QuantLib::ext::make_shared<VanillaInstrument>(tmpUnd));
 
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<BermudanExercise>(exerciseDates);
     QuantLib::ext::shared_ptr<Instrument> swaption;

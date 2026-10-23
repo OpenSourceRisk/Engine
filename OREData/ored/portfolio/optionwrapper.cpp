@@ -35,7 +35,7 @@ namespace data {
 OptionWrapper::OptionWrapper(const QuantLib::ext::shared_ptr<Instrument>& inst, const bool isLongOption,
                              const std::vector<Date>& exerciseDate, const std::vector<Date>& settlementDate,
                              const bool isPhysicalDelivery,
-                             const std::vector<QuantLib::ext::shared_ptr<Instrument>>& undInst, const Real multiplier,
+                             const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInst, const Real multiplier,
                              const Real undMultiplier,
                              const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
                              const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
@@ -56,6 +56,8 @@ OptionWrapper::OptionWrapper(const QuantLib::ext::shared_ptr<Instrument>& inst, 
 }
 
 void OptionWrapper::initialise(const vector<Date>& dateGrid) {
+    for (const auto& underlying : underlyingInstruments_)
+        underlying->initialise(dateGrid);
     // set "effective" exercise dates which get used to determine exercise during cube valuation
     // this is necessary since there is no guarantee that actual exercise dates are included in
     // the valuation date grid
@@ -76,6 +78,9 @@ void OptionWrapper::initialise(const vector<Date>& dateGrid) {
 }
 
 void OptionWrapper::reset() {
+    for (const auto& underlying : underlyingInstruments_)
+        underlying->reset();
+    activeUnderlyingInstrument_ = underlyingInstruments_.front();
     exercised_ = false;
     exerciseDate_ = Date();
     settlementDate_ = Date();

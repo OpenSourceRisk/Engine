@@ -239,9 +239,12 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
         Handle<Quote> spot = market->fxRate(fgnCcy.code() + domCcy.code());
+        auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(
+            underlying, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+            std::vector<LegInfo>{{{}, domCcy.code(), true}, {leg, domCcy.code(), false}});
 
         auto barrierOptionWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
-            barrier, isLong, expiryDate, payDate, false, underlying, barrierType, spot, level, rebate, domCcy, start,
+            barrier, isLong, expiryDate, payDate, false, underlyingWrapper, barrierType, spot, level, rebate, domCcy, start,
             fxIndex, cal, payoffAmount_, payoffAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             overrideTriggered, fxIndexLows, fxIndexHighs, strictBarrier);
         Date lastPremiumDate = barrierOptionWrapper->addPremiums(

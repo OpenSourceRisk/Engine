@@ -536,13 +536,15 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
         instrument_ = ext::make_shared<EuropeanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0);
+            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue), quantity_, 1.0);
     } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
         auto exerciseValue = cashSettlementExerciseInstrument
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
         instrument_ = ext::make_shared<AmericanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0);
+            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue), quantity_, 1.0);
     } else {
         instrument_ = ext::make_shared<VanillaInstrument>(
             mainInstrument, mainMultiplier);

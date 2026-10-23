@@ -100,6 +100,16 @@ Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<QuantLib::In
     return tmp;
 }
 
+Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<InstrumentWrapper>& instr) const {
+    if (instr == nullptr)
+        return 0.0;
+    Real npv = instr->NPV();
+    numberOfPricings_ += instr->getNumberOfPricings();
+    cumulativePricingTime_ += instr->getCumulativePricingTime();
+    instr->resetPricingStats();
+    return npv;
+}
+
 Date InstrumentWrapper::addPremiums(
     const Real tradeMultiplier, const PremiumData& premiumData, const Real premiumMultiplier,
     const Currency& tradeCurrency, const string& discountCurve,

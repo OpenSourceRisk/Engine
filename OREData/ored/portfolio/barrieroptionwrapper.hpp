@@ -45,7 +45,7 @@ class BarrierOptionWrapper : public OptionWrapper {
 public:
     BarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
                          const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate,
-                         const bool isPhysicalDelivery, const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
+                         const bool isPhysicalDelivery, const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
                          Barrier::Type barrierType, Handle<Quote> spot, Real rebate, const QuantLib::Currency ccy,
                          const QuantLib::Date& startDate, const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                          const QuantLib::Calendar& calendar,
@@ -62,7 +62,7 @@ public:
                          std::vector<LegInfo> legInfo = {})
         : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
                         std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier,
+                        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier,
                         undMultiplier, additionalInstruments, additionalMultipliers, std::move(legInfo)),
           spot_(spot), barrierType_(barrierType), rebate_(rebate), ccy_(ccy), startDate_(startDate), index_(index),
           overrideTriggered_(overrideTriggered), indexLows_(indexLows), indexHighs_(indexHighs), strictBarrier_(strictBarrier) {
@@ -95,7 +95,7 @@ public:
     SingleBarrierOptionWrapper(
         const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
         Real barrier, Real rebate, const QuantLib::Currency ccy, const QuantLib::Date& startDate,
         const QuantLib::ext::shared_ptr<QuantLib::Index>& index, const QuantLib::Calendar& calendar,
         // multiplier as seen from the option holder
@@ -129,7 +129,7 @@ public:
     DoubleBarrierOptionWrapper(
         const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst, DoubleBarrier::Type barrierType,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, DoubleBarrier::Type barrierType,
         Handle<Quote> spot, Real barrierLow, Real barrierHigh, Real rebate, const QuantLib::Currency ccy,
         const QuantLib::Date& startDate, const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
         const QuantLib::Calendar& calendar,
