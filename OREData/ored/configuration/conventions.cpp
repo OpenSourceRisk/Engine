@@ -117,6 +117,7 @@ void InstrumentConventions::setConventions(
 
 void InstrumentConventions::clear() const {
     boost::unique_lock<boost::shared_mutex> lock(mutex_);
+    conventions_.clear();
     conventions_[Date()] = QuantLib::ext::make_shared<ore::data::Conventions>();
 }
 
