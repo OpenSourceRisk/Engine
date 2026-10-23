@@ -102,13 +102,13 @@ Real OptionWrapper::NPV() const {
         return addNpv + getTimedNPV(instrument_) * multiplier();
     } else {
         if (isPhysicalDelivery_) {
-            return addNpv + getTimedNPV(activeUnderlyingInstrument_);
+            return addNpv + getTimedNPV(activeUnderlyingInstrument_) * (isLong() ? 1.0 : -1.0);
         } else {
             if (detail::simple_event(exerciseSettlementDate_)
                     .hasOccurred(today, Settings::instance().includeTodaysCashFlows()))
                 return 0.0;
             else
-                return exerciseValue_ + addNpv;
+                return exerciseValue_ * (isLong() ? 1.0 : -1.0) + addNpv;
         }
     }
 }
