@@ -123,12 +123,14 @@ BOOST_DATA_TEST_CASE(testDerivedSchedules,
         }
     }
 
+    std::sort(xmlFilenamesNoExt.begin(), xmlFilenamesNoExt.end());
+
     // Read in the collection of ScheduleData objects from file.
     vector<pair<ScheduleData, Schedule>> vecScheduleData;
     for (const auto& xmlFilenameNoExt : xmlFilenamesNoExt) {
         string filename = testInputDir.string() + "/" + xmlFilenameNoExt + ".xml";
         ScheduleData scheduleData;
-        scheduleData.fromFile(TEST_INPUT_FILE(filename));
+        scheduleData.fromFile(filename);
         BOOST_CHECK_EQUAL(scheduleData.name(), xmlFilenameNoExt);
         vecScheduleData.push_back({scheduleData, Schedule()});
     }
