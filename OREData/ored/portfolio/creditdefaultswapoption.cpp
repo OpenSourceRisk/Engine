@@ -355,9 +355,9 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
 
     maturity_ = paymentDate;
     maturityType_ = "Payment Date";
-    std::vector<LegInfo> legInfo{
-        {{QuantLib::ext::make_shared<TypedCashFlow>(amount, qlInst->cashFlow()->date(), TypedCashFlow::Type::Premium)},
-         notionalCurrency_, false, LegCashflowInclusion::Always}};
+    std::vector<LegInfo> legInfo{{{QuantLib::ext::make_shared<TypedCashFlow>(amount / indicatorLongShort,
+                                      qlInst->cashFlow()->date(), TypedCashFlow::Type::Premium)},
+        notionalCurrency_, false, LegCashflowInclusion::Always}};
 
     // Instrument wrapper.
     instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
