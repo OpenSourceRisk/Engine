@@ -33,13 +33,14 @@ Market Data:
 
 - support convexity adjustments in future segments of rate curve configuration
 
-
 Interfaces and Reports:
 
 - Support Linux ARM Python Wheels
 - Allow python callers to inspect full ORE log
 
 Misc:
+
+- na
 
 
 Changes for the 17th ORE release:
