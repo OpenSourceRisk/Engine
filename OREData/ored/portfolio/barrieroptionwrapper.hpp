@@ -71,11 +71,11 @@ public:
         reset();
     }
 
+    QuantLib::Real NPV() const override;
+
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
-    //virtual bool checkBarrier(Real, bool) const = 0;
 
 protected:
-    QuantLib::Real NPV() const override;
     Handle<Quote> spot_;
     Barrier::Type barrierType_;
     Real rebate_;
@@ -116,13 +116,12 @@ public:
               strictBarrier, std::move(legInfo)),
           barrier_(barrier) {}
 
-    bool exercise() const override;
-
 protected:
-    Real barrier_;    
+    bool exercise() const override;
     bool strikeAtBarrier(Real strike) const override;
     bool checkBarrier(Real spot) const;
-    
+
+    Real barrier_;
 };
 
 class DoubleBarrierOptionWrapper : public BarrierOptionWrapper {
@@ -155,14 +154,14 @@ public:
                    "Invalid barrier type " << barrierType << ". Only KnockOut and KnockIn are supported.");
         QL_REQUIRE(barrierLow < barrierHigh, "barrierLow has to be less than barrierHigh");
     }
-    bool exercise() const override;
 
 protected:
-    Real barrierLow_;
-    Real barrierHigh_;
+    bool exercise() const override;
     bool strikeAtBarrier(Real strike) const override;
     bool checkBarrier(Real spotLow, Real spotHigh, int strictBarrier) const;
 
+    Real barrierLow_;
+    Real barrierHigh_;
 };
 
 } // namespace data

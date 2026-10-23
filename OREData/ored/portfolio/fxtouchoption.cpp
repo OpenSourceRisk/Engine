@@ -277,19 +277,22 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // Check if the barrier has been triggered already. If payoff-at-hit, and barrier was touched in the past, then
     // create instrument again, with expiry date and pay date corresponding to that past barrier exercise date
     if (auto rt = engineFactory->engineData()->globalParameters().find("RunType");
-        rt != engineFactory->engineData()->globalParameters().end() && rt->second != "PortfolioAnalyser" &&
-        barrierOptionWrapper->exercise()) {
-        QL_REQUIRE(barrierOptionWrapper->exerciseDate() != Date(), "Option is exercised but exercise date was not defined");
-        expiryDate = barrierOptionWrapper->exerciseDate();
-        additionalData_["exerciseDate"] = expiryDate;
+        rt != engineFactory->engineData()->globalParameters().end() && rt->second != "PortfolioAnalyser") {
+        barrierOptionWrapper->NPV(); // trigger exercise()
+        if (barrierOptionWrapper->exercised()) {
+            QL_REQUIRE(barrierOptionWrapper->exerciseDate() != Date(),
+                "Option is exercised but exercise date was not defined");
+            expiryDate = barrierOptionWrapper->exerciseDate();
+            additionalData_["exerciseDate"] = expiryDate;
 
-        maturityTriggerDate_ = expiryDate;
-        maturityPayoffTiming_ = payoffAtExpiry ? "expiry" : "touch/exercise";
+            maturityTriggerDate_ = expiryDate;
+            maturityPayoffTiming_ = payoffAtExpiry ? "expiry" : "touch/exercise";
 
-        if (!payoffAtExpiry && type_ == "One-Touch") {
-            payDate = payCalendar.advance(expiryDate, payLag, Days, payConvention);
-            barrierOptionWrapper = buildBarrierOptionWrapperInstr(expiryDate, payDate);
-            additionalData_["settlementDate"] = payDate;
+            if (!payoffAtExpiry && type_ == "One-Touch") {
+                payDate = payCalendar.advance(expiryDate, payLag, Days, payConvention);
+                barrierOptionWrapper = buildBarrierOptionWrapperInstr(expiryDate, payDate);
+                additionalData_["settlementDate"] = payDate;
+            }
         }
     }
 

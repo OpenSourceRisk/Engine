@@ -73,8 +73,6 @@ QuantLib::ext::shared_ptr<QuantLib::Instrument> InstrumentWrapper::qlInstrument(
 
 Real InstrumentWrapper::multiplier() const { return multiplier_; }
 
-Real InstrumentWrapper::multiplier2() const { return 1.0; }
-
 const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& InstrumentWrapper::additionalInstruments() const {
     return additionalInstruments_;
 }
@@ -191,14 +189,12 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
     if (includeOptionalData && !discountCurve_.empty())
         specificDiscountCurve = indexOrYieldCurve(market, discountCurve_, configuration);
 
-    Real multiplier = this->multiplier() * multiplier2();
-
     // add cashflows from (ql-) additional results in instrument and additional instruments
 
     std::map<Size, Size> cashflowNumber;
 
     bool haveEngineCashflows = populateReportDataFromAdditionalResults(result, cashflowNumber, additionalResults(),
-        multiplier, baseCurrency, npvCurrency_, market, specificDiscountCurve, configuration, includePastCashflows,
+        multiplier(), baseCurrency, npvCurrency_, market, specificDiscountCurve, configuration, includePastCashflows,
         window, includeOptionalData);
 
     for (std::size_t i = 0; i < additionalInstruments_.size(); ++i) {
@@ -257,11 +253,11 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
                 QL_REQUIRE(!ccy.empty(), "InstrumentWrapper::cashflows(): could not resolve cashflow currency");
                 result.emplace_back();
                 result.back().payDate = ptrFlow->date();
-                result.back().amount = (payer ? -1.0 : 1.0) * ptrFlow->amount() * multiplier;
+                result.back().amount = (payer ? -1.0 : 1.0) * ptrFlow->amount() * multiplier();
                 result.back().currency = ccy;
             } else {
                 result.push_back(getCashflowReportData(
-                    ptrFlow, payer, multiplier, baseCurrency, ccy, asof, *discountCurve, fxRateLocalBase,
+                    ptrFlow, payer, multiplier(), baseCurrency, ccy, asof, *discountCurve, fxRateLocalBase,
                     [&market, &configuration](const std::string qualifier) {
                         return *market->swaptionVol(qualifier, configuration);
                     },
@@ -285,7 +281,7 @@ VanillaInstrument::VanillaInstrument(const QuantLib::ext::shared_ptr<QuantLib::I
           std::move(legInfo)) {}
 
 QuantLib::Real VanillaInstrument::NPV() const {
-    return getTimedNPV(instrument_) * multiplier_ + additionalInstrumentsNPV();
+    return getTimedNPV(instrument_) * multiplier() + additionalInstrumentsNPV();
 }
 
 const std::map<std::string, QuantLib::ext::any>& VanillaInstrument::additionalResults() const {

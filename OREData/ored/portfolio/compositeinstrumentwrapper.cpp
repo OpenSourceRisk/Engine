@@ -73,7 +73,7 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(const
     }
     // addPremium() adds to additionalInstruments and legInfo, we need to add the cashflows from those
     if (additionalInstruments_.size() > componentAdditionalInstruments_ || legInfo_.size() > componentLegs_) {
-        VanillaInstrument ownCashflows(nullptr, npvCurrency_, discountCurve_, multiplier() * multiplier2(),
+        VanillaInstrument ownCashflows(nullptr, npvCurrency_, discountCurve_, multiplier(),
             {additionalInstruments_.begin() + componentAdditionalInstruments_, additionalInstruments_.end()},
             {additionalMultipliers_.begin() + componentAdditionalInstruments_, additionalMultipliers_.end()},
             {legInfo_.begin() + componentLegs_, legInfo_.end()});
@@ -125,8 +125,7 @@ const std::map<std::string, QuantLib::ext::any>& CompositeInstrumentWrapper::add
         for (auto const& r : cmpResults) {
             additionalResults_[r.first + postFix] = r.second;
         }
-        additionalResults_["__multiplier" + postFix] =
-            wrappers_[i]->multiplier() * wrappers_[i]->multiplier2();
+        additionalResults_["__multiplier" + postFix] = wrappers_[i]->multiplier();
         additionalResults_["__fx_conversion" + postFix] = fxRates_.empty() ? 1.0 : fxRates_[i]->value();
         additionalResults_["__npv" + postFix] = wrappers_[i]->NPV();
     }

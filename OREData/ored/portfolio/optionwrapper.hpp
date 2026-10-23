@@ -57,7 +57,6 @@ public:
     void initialise(const std::vector<QuantLib::Date>& dates) override;
     void reset() override;
     QuantLib::Real NPV() const override;
-    Real multiplier2() const override { return multiplier2_; }
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override {
         for (QuantLib::Size i = 0; i < underlyingInstruments_.size(); ++i)
@@ -91,11 +90,8 @@ public:
     //! return true for physical delivery, false for cash settlement
     bool isPhysicalDelivery() const { return isPhysicalDelivery_; }
 
-    //! the underlying multiplier
+    //! the underlying multiplier, this does not contain a sign from being the option long or short
     Real underlyingMultiplier() const { return undMultiplier_; }
-
-    //! the (actual) date the option was exercised
-    const QuantLib::Date& exerciseDate() const { return exerciseDate_; }
 
     //! disable exercise decisions
     void enableExercise() { exercisable_ = true; }
@@ -103,28 +99,35 @@ public:
     //! enable exercise decisions
     void disableExercise() { exercisable_ = false; }
 
+    //! can be null or filled with potential exercise value even if not exercised
+    Real exerciseValue() const { return exerciseValue_; }
+
+    //! is the option exercised?
+    bool exercised() const { return exercised_; }
+
+    //! the exercise date, if exercised
+    const QuantLib::Date& exerciseDate() const { return exerciseDate_; }
+
+    //! the exercise settlement date, if exercised
+    const QuantLib::Date& exerciseSettlementDate() const { return exerciseSettlementDate_; }
+
+protected:
     virtual bool exercise() const = 0;
 
-    Real cachedExerciseValue() const { return cachedExerciseValue_; }
-  
-protected:
-    bool isLong_;
-    bool isPhysicalDelivery_;
+    bool isLong_ = true;
+    bool isPhysicalDelivery_ = true;
     std::vector<QuantLib::Date> contractExerciseDates_;
     std::vector<QuantLib::Date> effectiveExerciseDates_;
     std::vector<QuantLib::Date> settlementDates_;
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> underlyingInstruments_;
     mutable QuantLib::ext::shared_ptr<InstrumentWrapper> activeUnderlyingInstrument_;
-    mutable Real multiplier2_;
-    Real undMultiplier_;
-    mutable bool exercised_;
-    bool exercisable_;
+    Real undMultiplier_ = 1.0;
+    mutable bool exercised_ = false;
+    bool exercisable_ = true;
     QuantLib::Date initialisationDate_;
     mutable QuantLib::Date exerciseDate_;
-    mutable QuantLib::Date settlementDate_;
-    mutable Real cachedNpv_;
-    mutable Real cachedExerciseValue_ = QuantLib::Null<Real>();
-    mutable std::map<std::string, QuantLib::ext::any> exerciseAdditionalResults_;
+    mutable QuantLib::Date exerciseSettlementDate_;
+    mutable Real exerciseValue_ = QuantLib::Null<Real>();
 };
 
 //! European Option Wrapper
@@ -148,6 +151,7 @@ public:
               std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
               additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
+protected:
     bool exercise() const override;
 };
 
@@ -173,6 +177,7 @@ public:
               std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
               additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
+protected:
     bool exercise() const override;
 };
 
@@ -200,6 +205,7 @@ public:
                    "sizes of exercise date and underlying instrument vectors do not match");
     }
 
+protected:
     bool exercise() const override;
 
 private:

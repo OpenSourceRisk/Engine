@@ -597,7 +597,6 @@ public:
                               vector<ext::shared_ptr<Instrument>>(),
                           const vector<Real>& additionalMultipliers = vector<Real>(),
                           std::vector<ore::data::LegInfo> legInfo = {});
-    bool exercise() const override;
 };
 
 class AmericanOptionWrapper : public OptionWrapper {
@@ -612,7 +611,6 @@ public:
                               vector<ext::shared_ptr<Instrument>>(),
                           const vector<Real>& additionalMultipliers = vector<Real>(),
                           std::vector<ore::data::LegInfo> legInfo = {});
-    bool exercise() const override;
 };
 
 class BermudanOptionWrapper : public OptionWrapper {
@@ -629,7 +627,6 @@ public:
                               std::vector<ext::shared_ptr<Instrument>>(),
                           const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
                           std::vector<ore::data::LegInfo> legInfo = {});
-    bool exercise() const override;
 };
 
 // ore/OREData/ored/portfolio/instrumentwrapper.hpp

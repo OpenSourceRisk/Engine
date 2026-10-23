@@ -95,8 +95,8 @@ Real ExerciseCalculator::npv(Size tradeIndex, const QuantLib::ext::shared_ptr<Tr
     Date today = Settings::instance().evaluationDate();
     if (optionWrapper->exerciseDate() != today)
         return QuantLib::Null<Real>();
-      
-    Real exerciseValue = optionWrapper->cachedExerciseValue();
+
+    Real exerciseValue = optionWrapper->exerciseValue();
     Real fx = fxRates_[tradeCcyIndex_[tradeIndex]];
     Real numeraire = simMarket->numeraireRatio();
 

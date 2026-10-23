@@ -302,7 +302,6 @@ class InstrumentWrapper {
     QuantLib::Real NPV() const;
     ext::shared_ptr<QuantLib::Instrument> qlInstrument(const bool calculate = false) const;
     Real multiplier() const;
-    Real multiplier2() const;
     const std::vector<ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments() const;
     const std::vector<Real>& additionalMultipliers() const;
     const std::string& npvCurrency() const;

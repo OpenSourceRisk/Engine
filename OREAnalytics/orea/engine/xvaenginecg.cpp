@@ -390,7 +390,7 @@ void XvaEngineCG::buildCgPartB() {
                 // store main ql instrument and its multipliers in provisional qlInstruments container
 
                 std::set<std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Real>> qlInstruments{
-                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier() * wrapper->multiplier2())};
+                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier())};
 
                 // extract fees resp. store non-fees as al instruments to be processed in qlInstruments container
 

@@ -326,9 +326,8 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, npvCurrency_,
             envelope().additionalField("discount_curve", false), fxRates));
     }
-    instrument_->addPremiums(instrument_->multiplier() * instrument_->multiplier2(), option_.premiumData(), -bsInd,
-                             soldCcy, discountCurve, engineFactory,
-                             fxOptBuilder->configuration(MarketContext::pricing));
+    instrument_->addPremiums(instrument_->multiplier(), option_.premiumData(), -bsInd, soldCcy, discountCurve,
+        engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
 
     if (start != Date() && !fxIndex_.empty()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))

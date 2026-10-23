@@ -95,15 +95,13 @@ public:
         the timing for that calculation. If in doubt whether a calculation is triggered, pass false. */
     QuantLib::ext::shared_ptr<QuantLib::Instrument> qlInstrument(const bool calculate = false) const;
 
-    /*! The multiplier */
+    /*! The multiplier, for options this includes the sign from being long / short */
     Real multiplier() const;
+
     const std::string& npvCurrency() const { return npvCurrency_; }
     const std::string& discountCurve() const { return discountCurve_; }
     //! Keep reporting metadata consistent when a position's NPV currency conversion changes.
     void setNpvCurrency(const std::string& npvCurrency) { npvCurrency_ = npvCurrency; }
-
-    /*! multiplier to be applied on top of multiplier(), e.g. -1 for short options  */
-    virtual Real multiplier2() const;
 
     /*! additional instruments */
     const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments() const;
