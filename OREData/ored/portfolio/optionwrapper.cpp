@@ -102,7 +102,7 @@ Real OptionWrapper::NPV() const {
         return addNpv + getTimedNPV(instrument_) * multiplier();
     } else {
         if (isPhysicalDelivery_) {
-            return addNpv + getTimedNPV(activeUnderlyingInstrument_) * (isLong() ? 1.0 : -1.0);
+            return addNpv + getTimedNPV(activeUnderlyingInstrument_) * (isLong() ? 1.0 : -1.0) * underlyingMultiplier();
         } else {
             if (detail::simple_event(exerciseSettlementDate_)
                     .hasOccurred(today, Settings::instance().includeTodaysCashFlows()))
