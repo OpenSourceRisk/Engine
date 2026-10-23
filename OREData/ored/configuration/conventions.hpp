@@ -37,6 +37,7 @@
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+#include <atomic>
 
 namespace QuantLib {
 class IborIndex;
@@ -201,10 +202,10 @@ private:
 
     mutable std::map<QuantLib::Date, QuantLib::ext::shared_ptr<ore::data::Conventions>> conventions_;
     mutable boost::shared_mutex mutex_;
-    mutable std::size_t numberOfEmittedWarnings_ = 0;
+    mutable std::atomic<std::size_t> numberOfEmittedWarnings_{0};
 
 public:
-    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions(QuantLib::Date d = QuantLib::Date()) const;
+    QuantLib::ext::shared_ptr<ore::data::Conventions> conventions(QuantLib::Date d = QuantLib::Date()) const;
     void setConventions(const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions,
                         QuantLib::Date d = QuantLib::Date()) const;
     void clear() const;

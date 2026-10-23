@@ -82,7 +82,7 @@ namespace data {
 
 Convention::Convention(const string& id, Type type) : type_(type), id_(id) {}
 
-const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::conventions(QuantLib::Date d) const {
+QuantLib::ext::shared_ptr<ore::data::Conventions> InstrumentConventions::conventions(QuantLib::Date d) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
     QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     Date dt = d == Date() ? Settings::instance().evaluationDate() : d;
@@ -91,15 +91,19 @@ const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::
         return it->second;
     QL_REQUIRE(it != conventions_.begin(), "InstrumentConventions: Could not find conventions for " << dt);
     --it;
+
     constexpr std::size_t max_num_warnings = 10;
-    // If we have set one single global convention (without date) there is no reason to assume that there are date specific conventions
+    // If we have set one single global convention (without date) there is no reason to assume that there are date 
+    // specific conventions
     if (!(conventions_.size() == 1 && it->first == Date())) {
-        if (numberOfEmittedWarnings_ < max_num_warnings) {
-            ++numberOfEmittedWarnings_;
-            WLOG("InstrumentConventions: Could not find conventions for "
-                << dt << ", using conventions from " << it->first
-                << (numberOfEmittedWarnings_ == max_num_warnings ? " (no more warnings of this type will be emitted)"
-                                                                : ""));
+        size_t n = numberOfEmittedWarnings_.load();
+        while (n < max_num_warnings) {
+            if (numberOfEmittedWarnings_.compare_exchange_strong(n, n + 1)) {
+                WLOG("InstrumentConventions: Could not find conventions for " << dt
+                    << ", using conventions from " << it->first
+                    << (n + 1 == max_num_warnings ? " (no more warnings of this type will be emitted)" : ""));
+                break;
+            }
         }
     }
     return it->second;
