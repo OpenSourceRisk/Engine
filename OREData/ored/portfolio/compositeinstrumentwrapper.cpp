@@ -28,19 +28,15 @@ using QuantLib::Settings;
 
 CompositeInstrumentWrapper::CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>&
                                                            wrappers,
-    const std::vector<Handle<Quote>>& fxRates, const Date& valuationDate, const std::vector<std::string>& npvCurrencies,
-    const std::vector<std::string>& discountCurves, const std::vector<CashflowModifier>& cashflowModifier)
-    : InstrumentWrapper(), wrappers_(wrappers), fxRates_(fxRates), npvCurrencies_(npvCurrencies),
-      discountCurves_(discountCurves), cashflowModifier_(cashflowModifier), valuationDate_(valuationDate) {
+    const std::string& npvCurrency, const std::string& discountCurve, const std::vector<Handle<Quote>>& fxRates,
+    const Date& valuationDate, const std::vector<CashflowModifier>& cashflowModifier)
+    : InstrumentWrapper(nullptr, npvCurrency, discountCurve), wrappers_(wrappers), fxRates_(fxRates),
+      cashflowModifier_(cashflowModifier), valuationDate_(valuationDate) {
 
     QL_REQUIRE(wrappers_.size() > 0, "no instrument wrappers provided");
     QL_REQUIRE(cashflowModifier_.empty() || cashflowModifier_.size() == wrappers_.size(),
         "wrappers (" << wrappers_.size() << ") must match cashflowModifiers (" << cashflowModifier_.size() << ")");
     QL_REQUIRE(fxRates_.empty() || fxRates_.size() == wrappers_.size(), "unexpected number of fxRates provided");
-    QL_REQUIRE(npvCurrencies_.empty() || npvCurrencies_.size() == wrappers_.size(),
-        "unexpected number of NPV currencies");
-    QL_REQUIRE(discountCurves_.empty() || discountCurves_.size() == wrappers_.size(),
-        "unexpected number of discount curves");
 
     for (const auto& w : wrappers_) {
         auto tmp = w->additionalInstruments();
@@ -53,16 +49,13 @@ CompositeInstrumentWrapper::CompositeInstrumentWrapper(const std::vector<QuantLi
     componentLegs_ = legInfo_.size();
 }
 
-std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
-    const std::string& baseCurrency, const QuantLib::ext::shared_ptr<Market>& market,
-    const std::string& configuration, bool includePastCashflows, const CashflowWindow* window,
-    CashflowDataMode mode, const std::string& npvCurrency, const std::string& discountCurve) const {
+std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(const std::string& baseCurrency,
+    const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration, bool includePastCashflows,
+    const CashflowWindow* window, CashflowDataMode mode) const {
     std::vector<TradeCashflowReportData> result;
     Size offset = 0;
     for (Size i = 0; i < wrappers_.size(); ++i) {
-        auto flows = wrappers_[i]->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode,
-            npvCurrencies_.empty() ? npvCurrency : npvCurrencies_[i],
-            discountCurves_.empty() ? discountCurve : discountCurves_[i]);
+        auto flows = wrappers_[i]->cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
         // apply modifier
         if (!cashflowModifier_.empty())
             cashflowModifier_[i](flows, mode);
@@ -80,13 +73,11 @@ std::vector<TradeCashflowReportData> CompositeInstrumentWrapper::cashflows(
     }
     // addPremium() adds to additionalInstruments and legInfo, we need to add the cashflows from those
     if (additionalInstruments_.size() > componentAdditionalInstruments_ || legInfo_.size() > componentLegs_) {
-        VanillaInstrument ownCashflows(
-            nullptr, multiplier() * multiplier2(),
+        VanillaInstrument ownCashflows(nullptr, npvCurrency_, discountCurve_, multiplier() * multiplier2(),
             {additionalInstruments_.begin() + componentAdditionalInstruments_, additionalInstruments_.end()},
             {additionalMultipliers_.begin() + componentAdditionalInstruments_, additionalMultipliers_.end()},
             {legInfo_.begin() + componentLegs_, legInfo_.end()});
-        auto flows = ownCashflows.cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode,
-                                            npvCurrency, discountCurve);
+        auto flows = ownCashflows.cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
         if (mode == CashflowDataMode::Report) {
             for (auto& flow : flows)
                 flow.legNo += offset;

@@ -38,7 +38,8 @@ FailedTrade::FailedTrade(const Envelope& env)
     : Trade("Failed", env) {}
 
 void FailedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>&) {
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(QuantLib::ext::make_shared<NullInstrument>());
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(QuantLib::ext::make_shared<NullInstrument>(), "USD",
+        envelope().additionalField("discount_curve", false));
     notional_ = 0.0;
     notionalCurrency_ = npvCurrency_ = "USD";
     maturity_ = Date::maxDate();

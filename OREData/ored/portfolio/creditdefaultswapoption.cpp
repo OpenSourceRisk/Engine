@@ -302,15 +302,18 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
         Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(cdsOption, indicatorLongShort,
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(cdsOption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), indicatorLongShort,
             std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
-        auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(
-            cds, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
-        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(cdsOption, isLong, exerciseDate, exerciseDate, 
-            isPhysical, underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(cds, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(cdsOption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, exerciseDate, exerciseDate, isPhysical,
+            underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
     addPremium(engineFactory, ccy, marketConfig);
 
@@ -357,7 +360,8 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
          notionalCurrency_, false, LegCashflowInclusion::Always}};
 
     // Instrument wrapper.
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, indicatorLongShort,
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), indicatorLongShort,
         std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     Date lastPremiumDate = addPremium(engineFactory, ccy, marketConfig);
     maturity_ = std::max(maturity_, lastPremiumDate);

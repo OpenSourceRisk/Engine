@@ -48,7 +48,6 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
     fxRatesNotional_.resize(trades_.size(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)));
 
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> componentWrappers;
-    std::vector<std::string> npvCurrencies, discountCurves;
 
     for (Size i = 0; i < trades_.size(); i++) {
         const auto& trade = trades_[i];
@@ -83,22 +82,20 @@ void CompositeTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engin
             if (auto optionWrapper = QuantLib::ext::dynamic_pointer_cast<ore::data::OptionWrapper>(instrumentWrapper)) {
                 effectiveMultiplier *= optionWrapper->isLong() ? 1.0 : -1.0;
             }
-            componentWrappers.push_back(QuantLib::ext::make_shared<VanillaInstrument>(
-                instrumentWrapper->qlInstrument(), effectiveMultiplier, instrumentWrapper->additionalInstruments(),
-                instrumentWrapper->additionalMultipliers(), instrumentWrapper->legInfo()));
+            componentWrappers.push_back(QuantLib::ext::make_shared<VanillaInstrument>(instrumentWrapper->qlInstrument(),
+                instrumentWrapper->npvCurrency(), instrumentWrapper->discountCurve(), effectiveMultiplier,
+                instrumentWrapper->additionalInstruments(), instrumentWrapper->additionalMultipliers(),
+                instrumentWrapper->legInfo()));
         } else {
             componentWrappers.push_back(instrumentWrapper);
         }
-
-        npvCurrencies.push_back(trade->npvCurrency());
-        discountCurves.push_back(trade->envelope().additionalField("discount_curve", false, std::string()));
 
         maturity_ = std::max(maturity_, trade->maturity());
         if (maturity_ == trade->maturity())
             maturityType_ = trade->id() + "Maturity";
     }
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(componentWrappers, fxRates_, Date(),
-        npvCurrencies, discountCurves);
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(componentWrappers, npvCurrency_,
+        envelope().additionalField("discount_curve", false), fxRates_, Date());
 
     notionalCurrency_ = npvCurrency_;
 

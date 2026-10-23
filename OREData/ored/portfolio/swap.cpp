@@ -166,7 +166,8 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         setSensitivityTemplate(*swapBuilder);
         addProductModelEngine(*swapBuilder);
         // take the first legs currency as the npv currency (arbitrary choice)
-        instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, legInfo));
+        instrument_.reset(new VanillaInstrument(swap, npvCurrency_, envelope().additionalField("discount_curve", false),
+            1.0, {}, {}, legInfo));
     } else {
         QuantLib::ext::shared_ptr<SwapEngineBuilderBase> swapBuilder =
             QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builder);
@@ -184,7 +185,8 @@ void Swap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
         }
         setSensitivityTemplate(*swapBuilder);
         addProductModelEngine(*swapBuilder);
-        instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, legInfo));
+        instrument_.reset(new VanillaInstrument(swap, npvCurrency_, envelope().additionalField("discount_curve", false),
+            1.0, {}, {}, legInfo));
     }
 
     // set start and maturity dates

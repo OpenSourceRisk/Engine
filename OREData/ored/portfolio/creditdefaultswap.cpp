@@ -170,7 +170,8 @@ void CreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     addProductModelEngine(*cdsBuilder);
 
     std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
-    instrument_.reset(new VanillaInstrument(cds, 1.0, {}, {}, std::move(legInfo)));
+    instrument_.reset(new VanillaInstrument(cds, npvCurrency_, envelope().additionalField("discount_curve", false), 1.0,
+        {}, {}, std::move(legInfo)));
 
     if (swap_.protectionStart() != Date())
         additionalData_["startDate"] = to_string(swap_.protectionStart());

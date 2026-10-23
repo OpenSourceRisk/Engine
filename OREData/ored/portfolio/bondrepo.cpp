@@ -104,8 +104,9 @@ void BondRepo::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                                                           std::abs(securityLeg_->instrument()->multiplier()));
 
     qlInstr->setPricingEngine(builder->engine(securityLegData_.incomeCurveId()));
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qlInstr, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
 

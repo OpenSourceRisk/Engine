@@ -120,7 +120,8 @@ void EquityOutperformanceOption::build(const QuantLib::ext::shared_ptr<EngineFac
     Real mult = bsInd;
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(inst, mult));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(inst, currency_, envelope().additionalField("discount_curve", false), mult));
     Date lastPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                        -bsInd, ccy, discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
 

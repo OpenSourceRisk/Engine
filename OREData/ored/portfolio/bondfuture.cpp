@@ -89,8 +89,9 @@ void BondFuture::build(const ext::shared_ptr<EngineFactory>& engineFactory)
     setSensitivityTemplate(*bfEngineBuilder);
     addProductModelEngine(*bfEngineBuilder);
     std::vector<LegInfo> legInfo{{indexResults.ctdBuilderResult.bond->cashflows(), bondFutureData.currency, isLong}};
-    instrument_ = ext::make_shared<VanillaInstrument>(
-        instr, 1.0, std::vector<ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = ext::make_shared<VanillaInstrument>(instr, bondFutureData.currency,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     maturity_ = indexResults.futureSettle;
     maturityType_ = "Contract settled";

@@ -401,7 +401,7 @@ void FxEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactor
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(qlInstrument, mult));
+        new VanillaInstrument(qlInstrument, soldCurrency_, envelope().additionalField("discount_curve", false), mult));
     instrument_->addPremiums(mult, option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory,
                              fxOptBuilder->configuration(MarketContext::pricing));
 

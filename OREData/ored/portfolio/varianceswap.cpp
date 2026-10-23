@@ -153,8 +153,8 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
     Real mult = (longShort == QuantLib::Position::Long ? 1.0 : -1.0);
 
     string discountCurve = envelope().additionalField("discount_curve", false, string());
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
-        new ore::data::VanillaInstrument(varSwap, mult));
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap,
+        currency_, envelope().additionalField("discount_curve", false), mult));
     maturity_ = endDate;
     maturityType_ = "End Date";
     Date lastPremiumDate = instrument_->addPremiums(mult, premium_,
@@ -203,13 +203,10 @@ void VarSwap::buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& en
     decomposedSwap_->build(engineFactory);
     decomposedCapFloor_->build(engineFactory);
 
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{decomposedSwap_->instrument(),
-                                                                  decomposedCapFloor_->instrument()},
-        std::vector<Handle<Quote>>{}, Date(),
-        std::vector<std::string>{decomposedSwap_->npvCurrency(), decomposedCapFloor_->npvCurrency()},
-        std::vector<std::string>{decomposedSwap_->envelope().additionalField("discount_curve", false, std::string()),
-                                 decomposedCapFloor_->envelope().additionalField("discount_curve", false, std::string())});
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers{decomposedSwap_->instrument(),
+        decomposedCapFloor_->instrument()};
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(wrappers, currency_,
+        envelope().additionalField("discount_curve", false));
     npvCurrency_ = notionalCurrency_ = currency_;
     maturity_ = std::max(decomposedSwap_->maturity(), decomposedCapFloor_->maturity());
     maturityType_ = decomposedSwap_->maturityType();

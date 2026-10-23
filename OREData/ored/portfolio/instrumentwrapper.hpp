@@ -58,8 +58,8 @@ class PremiumData;
 */
 class InstrumentWrapper {
 public:
-    InstrumentWrapper() = default;
-    InstrumentWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const Real multiplier = 1.0,
+    InstrumentWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const Real multiplier = 1.0,
         const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {});
@@ -97,6 +97,10 @@ public:
 
     /*! The multiplier */
     Real multiplier() const;
+    const std::string& npvCurrency() const { return npvCurrency_; }
+    const std::string& discountCurve() const { return discountCurve_; }
+    //! Keep reporting metadata consistent when a position's NPV currency conversion changes.
+    void setNpvCurrency(const std::string& npvCurrency) { npvCurrency_ = npvCurrency; }
 
     /*! multiplier to be applied on top of multiplier(), e.g. -1 for short options  */
     virtual Real multiplier2() const;
@@ -121,16 +125,12 @@ public:
     const std::vector<LegInfo>& legInfo() const { return legInfo_; }
     void setLegInfo(std::vector<LegInfo> legInfo) { legInfo_ = std::move(legInfo); }
 
-    /*! Project instrument cashflows. The optional NPV currency resolves engine results without a currency;
-        discountCurve overrides the market discount curve for reporting. */
+    /*! Project instrument cashflows using the wrapper's NPV currency to resolve engine results without a
+        currency and its discount curve override for reporting. */
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
-                                                           const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                                                           const std::string& configuration,
-                                                           const bool includePastCashflows,
-                                                           const CashflowWindow* window = nullptr,
-                                                           const CashflowDataMode mode = CashflowDataMode::Report,
-                                                           const std::string& npvCurrency = {},
-                                                           const std::string& discountCurve = {}) const;
+        const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+        const bool includePastCashflows, const CashflowWindow* window = nullptr,
+        const CashflowDataMode mode = CashflowDataMode::Report) const;
 
     // Utility to add premiums such that they are taken into account in pricing and cash flow projection.
     // For example, an option premium flow is not covered by the underlying option instrument in
@@ -144,6 +144,7 @@ public:
 
 protected:
     QuantLib::ext::shared_ptr<QuantLib::Instrument> instrument_;
+    std::string npvCurrency_, discountCurve_;
     Real multiplier_ = 1.0;
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>> additionalInstruments_;
     std::vector<Real> additionalMultipliers_;
@@ -166,11 +167,11 @@ protected:
 */
 class VanillaInstrument : public InstrumentWrapper {
 public:
-    VanillaInstrument(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const Real multiplier = 1.0,
-                      const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                          std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                      const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
-                      std::vector<LegInfo> legInfo = {});
+    VanillaInstrument(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const Real multiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {});
 
     void initialise(const std::vector<QuantLib::Date>&) override{};
     void reset() override {}

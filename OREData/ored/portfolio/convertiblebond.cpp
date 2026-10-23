@@ -622,9 +622,9 @@ void ConvertibleBond::build(const QuantLib::ext::shared_ptr<ore::data::EngineFac
 
     std::vector<LegInfo> legInfo{
         {qlUnderlyingBond->cashflows(), data_.bondData().currency(), data_.bondData().isPayer()}};
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qlConvertible, multiplier, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
-        std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlConvertible, data_.bondData().currency(),
+        envelope().additionalField("discount_curve", false), multiplier,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     npvCurrency_ = notionalCurrency_ = data_.bondData().currency();
     maturity_ = qlUnderlyingBond->maturityDate();
     maturityType_ = "Underlying Bond's Maturity Date";

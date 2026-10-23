@@ -347,8 +347,9 @@ void CommodityOptionStrip::buildAPOs(const Leg& leg, const QuantLib::ext::shared
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     std::vector<LegInfo> legInfo{{leg, npvCurrency_, false, LegCashflowInclusion::Never}};
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qlInst, qlInstMult, additionalInstruments, additionalMultipliers, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), qlInstMult, additionalInstruments, additionalMultipliers,
+        std::move(legInfo));
     Date lastPremiumDate = instrument_->addPremiums(qlInstMult, premiumData_, 1.0,
                                        parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));
@@ -471,8 +472,9 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     std::vector<LegInfo> legInfo{{leg, npvCurrency_, false, LegCashflowInclusion::Never}};
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qlInst, qlInstMult, additionalInstruments, additionalMultipliers, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), qlInstMult, additionalInstruments, additionalMultipliers,
+        std::move(legInfo));
     Date lastPremiumDate = instrument_->addPremiums(qlInstMult, premiumData_, 1.0,
                                        parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));

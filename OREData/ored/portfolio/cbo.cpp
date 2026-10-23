@@ -125,7 +125,8 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     setSensitivityTemplate(*cboBuilder);
     addProductModelEngine(*cboBuilder);
     std::vector<LegInfo> legInfo{{tranches[idx].leg, ccy_, false}};
-    instrument_.reset(new VanillaInstrument(cbo, multiplier_, {}, {}, std::move(legInfo)));
+    instrument_.reset(new VanillaInstrument(cbo, ccy_, envelope().additionalField("discount_curve", false), multiplier_,
+        {}, {}, std::move(legInfo)));
 
     maturity_ = schedule.endDate();
     maturityType_ = "Final Schedule Date";

@@ -36,11 +36,13 @@ using namespace QuantLib;
 using namespace QuantExt;
 using std::string;
 
-InstrumentWrapper::InstrumentWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const Real multiplier,
-                                     const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
-                                     const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
-    : instrument_(inst), multiplier_(multiplier), additionalInstruments_(additionalInstruments),
-      additionalMultipliers_(additionalMultipliers), legInfo_(std::move(legInfo)) {
+InstrumentWrapper::InstrumentWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+    const std::string& npvCurrency, const std::string& discountCurve, const Real multiplier,
+    const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
+    const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
+    : instrument_(inst), npvCurrency_(npvCurrency), discountCurve_(discountCurve), multiplier_(multiplier),
+      additionalInstruments_(additionalInstruments), additionalMultipliers_(additionalMultipliers),
+      legInfo_(std::move(legInfo)) {
     QL_REQUIRE(additionalInstruments_.size() == additionalMultipliers_.size(),
                "vector size mismatch, instruments (" << additionalInstruments_.size() << ") vs multipliers ("
                                                      << additionalMultipliers_.size() << ")");
@@ -177,8 +179,7 @@ Date InstrumentWrapper::addPremiums(
 
 std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::string& baseCurrency,
     const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
-    const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode,
-    const std::string& npvCurrency, const std::string& discountCurveName) const {
+    const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode) const {
     std::vector<TradeCashflowReportData> result;
     const bool includeOptionalData = mode == CashflowDataMode::Report;
 
@@ -187,8 +188,8 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
     Date asof = Settings::instance().evaluationDate();
 
     Handle<YieldTermStructure> specificDiscountCurve;
-    if (includeOptionalData && !discountCurveName.empty())
-        specificDiscountCurve = indexOrYieldCurve(market, discountCurveName, configuration);
+    if (includeOptionalData && !discountCurve_.empty())
+        specificDiscountCurve = indexOrYieldCurve(market, discountCurve_, configuration);
 
     Real multiplier = this->multiplier() * multiplier2();
 
@@ -196,16 +197,15 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
 
     std::map<Size, Size> cashflowNumber;
 
-    bool haveEngineCashflows = populateReportDataFromAdditionalResults(
-        result, cashflowNumber, additionalResults(), multiplier, baseCurrency, npvCurrency, market,
-        specificDiscountCurve, configuration, includePastCashflows, window, includeOptionalData);
+    bool haveEngineCashflows = populateReportDataFromAdditionalResults(result, cashflowNumber, additionalResults(),
+        multiplier, baseCurrency, npvCurrency_, market, specificDiscountCurve, configuration, includePastCashflows,
+        window, includeOptionalData);
 
     for (std::size_t i = 0; i < additionalInstruments_.size(); ++i) {
-        haveEngineCashflows =
-            populateReportDataFromAdditionalResults(
-                result, cashflowNumber, additionalInstruments_[i]->additionalResults(),
-                additionalMultipliers_[i], baseCurrency, npvCurrency, market, specificDiscountCurve,
-                configuration, includePastCashflows, window, includeOptionalData) ||
+        haveEngineCashflows = populateReportDataFromAdditionalResults(result, cashflowNumber,
+                                  additionalInstruments_[i]->additionalResults(), additionalMultipliers_[i],
+                                  baseCurrency, npvCurrency_, market, specificDiscountCurve, configuration,
+                                  includePastCashflows, window, includeOptionalData) ||
             haveEngineCashflows;
     }
 
@@ -241,10 +241,10 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
             discountCurve =
                 specificDiscountCurve.empty() ? market->discountCurve(ccy, configuration) : specificDiscountCurve;
             baseDiscountCurve = market->discountCurve(baseCurrency, configuration);
-            fxRateLocalBase = npvCurrency.empty()
-                                  ? market->fxRate(ccy + baseCurrency, configuration)->value()
-                                  : market->fxRate(npvCurrency + baseCurrency, configuration)->value() *
-                                        market->fxRate(ccy + npvCurrency, configuration)->value();
+            fxRateLocalBase = npvCurrency_.empty()
+                ? market->fxRate(ccy + baseCurrency, configuration)->value()
+                : market->fxRate(npvCurrency_ + baseCurrency, configuration)->value() *
+                    market->fxRate(ccy + npvCurrency_, configuration)->value();
         }
 
         for (size_t j = 0; j < leg.size(); j++) {
@@ -277,10 +277,12 @@ std::vector<TradeCashflowReportData> InstrumentWrapper::cashflows(const std::str
     return result;
 }
 
-VanillaInstrument::VanillaInstrument(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const Real multiplier,
-                                     const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
-                                     const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
-    : InstrumentWrapper(inst, multiplier, additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
+VanillaInstrument::VanillaInstrument(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+    const std::string& npvCurrency, const std::string& discountCurve, const Real multiplier,
+    const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
+    const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
+    : InstrumentWrapper(inst, npvCurrency, discountCurve, multiplier, additionalInstruments, additionalMultipliers,
+          std::move(legInfo)) {}
 
 QuantLib::Real VanillaInstrument::NPV() const {
     return getTimedNPV(instrument_) * multiplier_ + additionalInstrumentsNPV();

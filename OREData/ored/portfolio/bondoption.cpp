@@ -199,8 +199,8 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_.reset(
-        new VanillaInstrument(bondoption, multiplier, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
-                              std::vector<Real>{}, std::move(legInfo)));
+        new VanillaInstrument(bondoption, npvCurrency_, envelope().additionalField("discount_curve", false), multiplier,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo)));
     instrument_->addPremiums(multiplier, optionData_.premiumData(), multiplier > 0.0 ? -1.0 : 1.0, currency,
                              discountCurve, engineFactoryOverride,
                              bondOptionBuilder->configuration(MarketContext::pricing));

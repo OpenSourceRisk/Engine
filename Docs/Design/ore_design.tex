@@ -589,6 +589,11 @@ The {\tt Trade} class provides access to the underlying QuantLib/QuantExt instru
 \item European and Bermudan Swaption
 \end{itemize}
 
+Each instrument wrapper receives its NPV currency and discount curve override in its constructor.
+The {\tt cashflows()} method uses this stored metadata rather than accepting currency and curve arguments.
+A {\tt CompositeInstrumentWrapper} also receives global metadata, used for its own premiums, but delegates
+component cashflows to the component wrappers so that each retains its own NPV currency and discount curve.
+
 The product coverage has then grown significantly to about 100 types over five quaterly releases, with Quaternion/Acadia contributing the bulk of formerly proprietary code to ORE. As of release 11:
 \begin{itemize}
       \item CompositeTrade

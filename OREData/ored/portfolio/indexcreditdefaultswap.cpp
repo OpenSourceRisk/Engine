@@ -73,8 +73,9 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     auto fixedLeg = flb.buildLeg(swap_.leg(), engineFactory, requiredFixings_, configuration);
 
     // will be overwritten with the final instrument below, this is just to enable notional() here already
-    instrument_.reset(new VanillaInstrument(nullptr, 1.0, {}, {},
-        std::vector<LegInfo>{{fixedLeg, swap_.leg().currency(), swap_.leg().isPayer()}}));
+    instrument_.reset(
+        new VanillaInstrument(nullptr, swap_.leg().currency(), envelope().additionalField("discount_curve", false), 1.0,
+            {}, {}, std::vector<LegInfo>{{fixedLeg, swap_.leg().currency(), swap_.leg().isPayer()}}));
 
     Schedule schedule = makeSchedule(swap_.leg().schedule());
 
@@ -240,7 +241,8 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     addProductModelEngine(*cdsBuilder);
 
     std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, swap_.leg().isPayer()}};
-    instrument_.reset(new VanillaInstrument(cds, 1.0, {}, {}, std::move(legInfo)));
+    instrument_.reset(new VanillaInstrument(cds, swap_.leg().currency(),
+        envelope().additionalField("discount_curve", false), 1.0, {}, {}, std::move(legInfo)));
 
     if (swap_.protectionStart() != Date())
         additionalData_["startDate"] = to_string(swap_.protectionStart());

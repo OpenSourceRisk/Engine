@@ -247,8 +247,9 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
         positionType == Position::Type::Long ? qlInstr->add(basket[i]) : qlInstr->subtract(basket[i]);
     }
 
-    instrument_ = ext::make_shared<VanillaInstrument>(
-        qlInstr, 1.0, std::vector<ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     // log replication basket details
 

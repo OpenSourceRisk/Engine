@@ -155,7 +155,7 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     Real mult = bsInd;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(vanilla, mult));
+        new VanillaInstrument(vanilla, npvCurrency_, envelope().additionalField("discount_curve", false), mult));
     instrument_->addPremiums(mult, option_.premiumData(), -bsInd, domCcy, discountCurve, engineFactory,
                              fxOptBuilder->configuration(MarketContext::pricing));
 }

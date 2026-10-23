@@ -309,7 +309,8 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     bondTRS->setPricingEngine(trsBondBuilder->engine(fundingLegData_.currency()));
     setSensitivityTemplate(*trsBondBuilder);
     addProductModelEngine(*trsBondBuilder);
-    instrument_.reset(new VanillaInstrument(bondTRS));
+    instrument_.reset(
+        new VanillaInstrument(bondTRS, npvCurrency_, envelope().additionalField("discount_curve", false)));
     // maturity_ = std::max(valuationDates.back(), paymentDates.back());
     maturity_ = bondIndex->bond()->maturityDate();
     maturityType_ = "Bond Maturity Date";

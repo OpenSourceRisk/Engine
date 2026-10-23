@@ -60,12 +60,10 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     setSensitivityTemplate(swaption1_->sensitivityTemplate());
 
     // Combine both swaptions in a composite instrument
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swaption1_->instrument(), swaption2_->instrument()},
-        std::vector<Handle<Quote>>{}, Date(),
-        std::vector<std::string>{swaption1_->npvCurrency(), swaption2_->npvCurrency()},
-        std::vector<std::string>{swaption1_->envelope().additionalField("discount_curve", false, std::string()),
-                                 swaption2_->envelope().additionalField("discount_curve", false, std::string())});
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers{swaption1_->instrument(),
+        swaption2_->instrument()};
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(wrappers, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     requiredFixings_.addData(swaption1_->requiredFixings());
     requiredFixings_.addData(swaption2_->requiredFixings());

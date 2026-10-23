@@ -72,7 +72,8 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     notionalCurrency_ = "";   // is handled by override of notionalCurrency()
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, 1.0);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0);
     Date latestPremiumDate = instrument_->addPremiums(1.0, premiumData,
                                          premiumMultiplier, CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_), discountCurve,
                                          engineFactory, builder->configuration(MarketContext::pricing));

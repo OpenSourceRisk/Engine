@@ -164,8 +164,8 @@ void EquityEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFa
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(qlInstrument, quantity_ * bsInd));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(qlInstrument, ccy.code(),
+        envelope().additionalField("discount_curve", false), quantity_ * bsInd));
     Date lastPremiumDate =
         instrument_->addPremiums(quantity_ * bsInd, option_.premiumData(), -bsInd, ccy,
                     discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));

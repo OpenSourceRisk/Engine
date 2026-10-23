@@ -309,7 +309,8 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     setSensitivityTemplate(*bondBuilder);
     addProductModelEngine(*bondBuilder);
     std::vector<LegInfo> legInfo{{bond->cashflows(), bondData_.currency(), bondData_.isPayer()}};
-    instrument_.reset(new VanillaInstrument(bond, mult, {}, {}, std::move(legInfo)));
+    instrument_.reset(new VanillaInstrument(bond, bondData_.currency(),
+        envelope().additionalField("discount_curve", false), mult, {}, {}, std::move(legInfo)));
 
     npvCurrency_ = bondData_.currency();
     maturity_ = bond->cashflows().back()->date();

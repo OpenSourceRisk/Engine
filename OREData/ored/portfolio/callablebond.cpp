@@ -318,8 +318,9 @@ void CallableBond::build(const ext::shared_ptr<ore::data::EngineFactory>& engine
 
     std::vector<LegInfo> legInfo{
         {qlUnderlyingBond->cashflows(), data_.bondData().currency(), data_.bondData().isPayer()}};
-    instrument_ = ext::make_shared<VanillaInstrument>(
-        qlInstr, multiplier, std::vector<ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, data_.bondData().currency(),
+        envelope().additionalField("discount_curve", false), multiplier, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     npvCurrency_ = notionalCurrency_ = data_.bondData().currency();
     maturity_ = qlUnderlyingBond->maturityDate();
     notional_ = qlUnderlyingBond->notional() * data_.bondData().bondNotional();

@@ -21,7 +21,9 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         leg.legPayer = True
         leg.legCashflowInclusion = ore.LegCashflowInclusion_Always
 
-        wrapper = ore.VanillaInstrument(None, 2.0, [], [], [leg])
+        wrapper = ore.VanillaInstrument(None, "EUR", "", 2.0, [], [], [leg])
+        self.assertEqual(wrapper.npvCurrency(), "EUR")
+        self.assertEqual(wrapper.discountCurve(), "")
         self.assertEqual(len(wrapper.legInfo()), 1)
         wrapped_leg = wrapper.legInfo()[0]
         self.assertEqual(wrapped_leg.legCurrency, "EUR")
@@ -30,7 +32,7 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         self.assertEqual(len(wrapper.additionalInstruments()), 0)
         self.assertEqual(len(wrapper.additionalMultipliers()), 0)
 
-        replacement = ore.VanillaInstrument(None)
+        replacement = ore.VanillaInstrument(None, "EUR", "")
         self.assertEqual(len(replacement.legInfo()), 0)
         replacement.setLegInfo(ore.LegInfoVector([leg]))
         self.assertTrue(replacement.legInfo()[0].legPayer)
@@ -48,13 +50,12 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         ])
         leg.legCurrency = "EUR"
         leg.legPayer = True
-        wrapper = ore.VanillaInstrument(None, 2.0, [], [], [leg])
+        wrapper = ore.VanillaInstrument(None, "EUR", "", 2.0, [], [], [leg])
         window = ore.CashflowWindow(start, end)
         self.assertFalse(window.contains(start))
         self.assertTrue(window.contains(end))
         flows = wrapper.cashflows(
-            "EUR", None, "", True, window, ore.CashflowDataMode_Core, "EUR", ""
-        )
+            "EUR", None, "", True, window, ore.CashflowDataMode_Core)
         self.assertEqual(len(flows), 1)
         self.assertIsInstance(flows[0], ore.TradeCashflowReportData)
         self.assertEqual(flows[0].payDate, end)
@@ -62,11 +63,9 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         self.assertAlmostEqual(flows[0].amount, -25.0)
 
         composite = ore.CompositeInstrumentWrapper(
-            ore.InstrumentWrapperVector([wrapper]),
+            ore.InstrumentWrapperVector([wrapper]), "USD", "unused-global-curve",
             [],
             ore.Date(),
-            ["EUR"],
-            [""],
         )
         composite_flows = composite.cashflows(
             "EUR", None, "", True, window, ore.CashflowDataMode_Core
@@ -74,6 +73,8 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         self.assertEqual(len(composite_flows), 1)
         self.assertAlmostEqual(composite_flows[0].amount, -25.0)
         self.assertEqual(composite_flows[0].currency, "EUR")
+        self.assertEqual(composite.npvCurrency(), "USD")
+        self.assertEqual(composite.discountCurve(), "unused-global-curve")
 
     def test_option_wrapper_underlying_cashflows(self):
         start = ore.Date(1, 6, 2030)
@@ -82,11 +83,11 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
         leg.leg = ore.Leg([ore.SimpleCashFlow(12.5, end)])
         leg.legCurrency = "EUR"
         leg.legPayer = True
-        underlying = ore.VanillaInstrument(None, 2.0, [], [], [leg])
+        underlying = ore.VanillaInstrument(None, "EUR", "", 2.0, [], [], [leg])
         wrappers = [
-            ore.EuropeanOptionWrapper(None, True, start, start, True, underlying),
-            ore.AmericanOptionWrapper(None, True, start, start, True, underlying),
-            ore.BermudanOptionWrapper(None, True, [start], [start], True, [underlying]),
+            ore.EuropeanOptionWrapper(None, "EUR", "", True, start, start, True, underlying),
+            ore.AmericanOptionWrapper(None, "EUR", "", True, start, start, True, underlying),
+            ore.BermudanOptionWrapper(None, "EUR", "", True, [start], [start], True, [underlying]),
         ]
         del underlying
         for wrapper in wrappers:
@@ -95,15 +96,14 @@ class ExtendedPortfolioBindingsTest(unittest.TestCase):
             self.assertEqual(active.legInfo()[0].legCurrency, "EUR")
             flows = active.cashflows(
                 "", None, "", True, ore.CashflowWindow(start, end),
-                ore.CashflowDataMode_Core, "EUR", ""
-            )
+                ore.CashflowDataMode_Core)
             self.assertEqual(len(flows), 1)
             self.assertAlmostEqual(flows[0].amount, -25.0)
             self.assertEqual(flows[0].payDate, end)
             self.assertEqual(flows[0].currency, "EUR")
 
         with self.assertRaises(TypeError):
-            ore.BermudanOptionWrapper(None, True, [start], [start], True, [object()])
+            ore.BermudanOptionWrapper(None, "EUR", "", True, [start], [start], True, [object()])
 
     def _assert_roundtrip(self, instance, factory, expected_fragments=None):
         """Round-trip an XML-serializable object and return the clone."""

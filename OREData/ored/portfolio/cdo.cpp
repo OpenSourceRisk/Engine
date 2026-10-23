@@ -668,7 +668,8 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         Real upfrontAmount = upfrontFee_ * origTrancheNtl;
         string configuration = cdoEngineBuilder->configuration(MarketContext::pricing);
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, 1.0, insts, mults, legInfo);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0, insts, mults, legInfo);
         Date lastPremiumDate = instrument_->addPremiums(1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
                                            side == Protection::Buyer ? -1.0 : 1.0, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, lastPremiumDate);
@@ -677,8 +678,9 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
 
     } else {
         // If no upfront payment, the instrument is simply the vanilla instrument.
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-            vanilla, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     }
 
     additionalData_["originalNotional"] = origTrancheNtl;

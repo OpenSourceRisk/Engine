@@ -43,29 +43,30 @@ using namespace QuantLib;
  */
 class BarrierOptionWrapper : public OptionWrapper {
 public:
-    BarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate,
-                         const bool isPhysicalDelivery, const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
-                         Barrier::Type barrierType, Handle<Quote> spot, Real rebate, const QuantLib::Currency ccy,
-                         const QuantLib::Date& startDate, const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
-                         const QuantLib::Calendar& calendar,
-                         // multiplier as seen from the option holder
-                         const Real multiplier = 1.0,
-                         // undMultiplier w.r.t. underlying as seen from the option holder
-                         const Real undMultiplier = 1.0,
-                         const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
-                         const std::optional<bool>& overrideTriggered = std::nullopt,
-                         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
-                         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
-                         std::vector<LegInfo> legInfo = {})
-        : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
-                        std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier,
-                        undMultiplier, additionalInstruments, additionalMultipliers, std::move(legInfo)),
+    BarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const QuantLib::Date& exerciseDate,
+        const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
+        Real rebate, const QuantLib::Currency ccy, const QuantLib::Date& startDate,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& index, const QuantLib::Calendar& calendar,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+        const std::optional<bool>& overrideTriggered = std::nullopt,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
+        std::vector<LegInfo> legInfo = {})
+        : OptionWrapper(inst, npvCurrency, discountCurve, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
+              std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
+              std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
+              additionalInstruments, additionalMultipliers, std::move(legInfo)),
           spot_(spot), barrierType_(barrierType), rebate_(rebate), ccy_(ccy), startDate_(startDate), index_(index),
-          overrideTriggered_(overrideTriggered), indexLows_(indexLows), indexHighs_(indexHighs), strictBarrier_(strictBarrier) {
+          overrideTriggered_(overrideTriggered), indexLows_(indexLows), indexHighs_(indexHighs),
+          strictBarrier_(strictBarrier) {
         calendar_ = index ? index->fixingCalendar() : calendar;
         reset();
     }
@@ -92,8 +93,8 @@ protected:
 
 class SingleBarrierOptionWrapper : public BarrierOptionWrapper {
 public:
-    SingleBarrierOptionWrapper(
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
+    SingleBarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+        const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
         const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
         Real barrier, Real rebate, const QuantLib::Currency ccy, const QuantLib::Date& startDate,
@@ -106,13 +107,13 @@ public:
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
         const std::optional<bool>& overrideTriggered = std::nullopt,
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
         std::vector<LegInfo> legInfo = {})
-        : BarrierOptionWrapper(inst, isLongOption, exerciseDate, settlementDate, isPhysicalDelivery, undInst,
-                               barrierType, spot, rebate, ccy, startDate, index, calendar, multiplier, undMultiplier,
-                               additionalInstruments, additionalMultipliers, overrideTriggered, indexLows, indexHighs, strictBarrier,
-                               std::move(legInfo)),
+        : BarrierOptionWrapper(inst, npvCurrency, discountCurve, isLongOption, exerciseDate, settlementDate,
+              isPhysicalDelivery, undInst, barrierType, spot, rebate, ccy, startDate, index, calendar, multiplier,
+              undMultiplier, additionalInstruments, additionalMultipliers, overrideTriggered, indexLows, indexHighs,
+              strictBarrier, std::move(legInfo)),
           barrier_(barrier) {}
 
     bool exercise() const override;
@@ -126,8 +127,8 @@ protected:
 
 class DoubleBarrierOptionWrapper : public BarrierOptionWrapper {
 public:
-    DoubleBarrierOptionWrapper(
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
+    DoubleBarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+        const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
         const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, DoubleBarrier::Type barrierType,
         Handle<Quote> spot, Real barrierLow, Real barrierHigh, Real rebate, const QuantLib::Currency ccy,
@@ -141,11 +142,11 @@ public:
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
         const std::optional<bool>& overrideTriggered = std::nullopt,
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
         std::vector<LegInfo> legInfo = {})
-        : BarrierOptionWrapper(
-              inst, isLongOption, exerciseDate, settlementDate, isPhysicalDelivery, undInst,
+        : BarrierOptionWrapper(inst, npvCurrency, discountCurve, isLongOption, exerciseDate, settlementDate,
+              isPhysicalDelivery, undInst,
               (barrierType == DoubleBarrier::Type::KnockOut ? Barrier::Type::UpOut : Barrier::Type::UpIn), spot, rebate,
               ccy, startDate, index, calendar, multiplier, undMultiplier, additionalInstruments, additionalMultipliers,
               overrideTriggered, indexLows, indexHighs, strictBarrier, std::move(legInfo)),

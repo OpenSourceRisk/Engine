@@ -210,8 +210,9 @@ void BalanceGuaranteedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>
     // FIXME this won't work for exposure, currently not supported
     std::vector<LegInfo> legInfo{{fixLeg, ccy_str, swap_[fixedLegIndex].isPayer()},
                                  {fltLeg, ccy_str, swap_[floatingLegIndex].isPayer()}};
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        bgSwap, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(bgSwap, ccy_str,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     npvCurrency_ = ccy_str;
     notional_ = std::max(currentNotional(fixLeg), currentNotional(fltLeg));

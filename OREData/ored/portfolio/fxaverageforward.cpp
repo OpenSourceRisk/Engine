@@ -75,8 +75,9 @@ void FxAverageForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     swap->setPricingEngine(swapBuilder->engine(payCcy, std::string(), std::string(), {}));
     setSensitivityTemplate(*swapBuilder);
     addProductModelEngine(*swapBuilder);
-    instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, std::move(legInfo)));
-    
+    instrument_.reset(new VanillaInstrument(swap, settlementCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, {}, {}, std::move(legInfo)));
+
     npvCurrency_ = settlementCurrency_;
     notional_ = settlementNotional_;
     notionalCurrency_ = settlementCurrency_;

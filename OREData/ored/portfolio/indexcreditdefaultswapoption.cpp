@@ -363,15 +363,17 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     // the expiry date with no assumptions on an (automatic) exercise. Therefore we build a vanilla
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
-        instrument_ = ext::make_shared<VanillaInstrument>(
-            option, indicatorLongShort, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
-            legInfo);
+        instrument_ = ext::make_shared<VanillaInstrument>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), indicatorLongShort,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
-        auto underlying = ext::make_shared<VanillaInstrument>(
-            cds, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
-        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, isLong, exerciseDate, exerciseDate, isPhysical,
+        auto underlying = ext::make_shared<VanillaInstrument>(cds, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, exerciseDate, exerciseDate, isPhysical,
             underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
     Date lastPremiumDate = instrument_->addPremiums(indicatorLongShort, option_.premiumData(), -indicatorLongShort,

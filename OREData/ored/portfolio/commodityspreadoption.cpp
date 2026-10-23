@@ -394,8 +394,9 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
     // Add premium
     auto configuration = engineBuilder->configuration(MarketContext::pricing);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        firstInstrument, firstMultiplier, additionalInstruments, additionalMultipliers, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(firstInstrument, npvCurrency_,
+        envelope().additionalField("discount_curve", false), firstMultiplier, additionalInstruments,
+        additionalMultipliers, std::move(legInfo));
     Date lastPremiumDate =
         instrument_->addPremiums(firstMultiplier, optionData_.premiumData(), -bsInd,
                     ccy, discountCurve, engineFactory, configuration);

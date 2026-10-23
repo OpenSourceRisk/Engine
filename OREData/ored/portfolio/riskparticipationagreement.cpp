@@ -201,8 +201,9 @@ void RiskParticipationAgreement::buildWithSwapUnderlying(const QuantLib::ext::sh
         legInfo.push_back({underlyingLegs[i], underlyingCcys[i], underlyingPayer[i]});
     for (Size i = 0; i < protectionFeeLegs.size(); ++i)
         legInfo.push_back({protectionFeeLegs[i], protectionCcys[i], protectionPayer[i]});
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qleInstr, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     maturity_ = qleInstr->maturity();
     maturityType_ = "Protection End Date or Fee Payment Date";
 
@@ -293,8 +294,9 @@ void RiskParticipationAgreement::buildWithTlockUnderlying(const QuantLib::ext::s
     std::vector<LegInfo> legInfo{{bond->cashflows(), npvCurrency_, payer}};
     for (Size i = 0; i < protectionFeeLegs.size(); ++i)
         legInfo.push_back({protectionFeeLegs[i], protectionCcys[i], protectionPayer[i]});
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        qleInstr, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     maturity_ = qleInstr->maturity();
     maturityType_ = "Protection End Date or Fee Payment Date";
 

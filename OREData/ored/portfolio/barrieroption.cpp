@@ -162,20 +162,23 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
     QuantLib::ext::shared_ptr<QuantLib::Index> index = getIndex();
     const QuantLib::Handle<QuantLib::Quote>& spot = spotQuote();
-    auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(vanilla);
+    auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
     if (barrier_.levels().size() < 2) {
-        instWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
-            barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
-            settleType == Settlement::Physical ? true : false, underlying, boost::get<Barrier::Type>(barrierType), spot,
-            barrier_.levels()[0].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
-            tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
+        instWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(barrier, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
+            expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
+            boost::get<Barrier::Type>(barrierType), spot, barrier_.levels()[0].value(), rebate, tradeCurrency(),
+            startDate_, index, calendar_, tradeMultiplier(), tradeMultiplier(),
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
             getLowIndex(), getHighIndex(), strictBarrier);
     } else {
-        instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-            barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
-            settleType == Settlement::Physical ? true : false, underlying, boost::get<DoubleBarrier::Type>(barrierType),
-            spot, barrier_.levels()[0].value(), barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_,
-            index, calendar_, tradeMultiplier(), tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+        instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(barrier, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
+            expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
+            boost::get<DoubleBarrier::Type>(barrierType), spot, barrier_.levels()[0].value(),
+            barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
+            tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             barrier_.overrideTriggered(), getLowIndex(), getHighIndex(), strictBarrier);
     }
     instrument_ = instWrapper;

@@ -47,9 +47,8 @@ public:
     TestTrade(const Date& payDate, Real amount) : Trade("TestTrade") {
         id() = "TestTrade";
         npvCurrency_ = "USD";
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-            QuantLib::ext::make_shared<TestInstrument>(), 1.0,
-            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(QuantLib::ext::make_shared<TestInstrument>(),
+            npvCurrency_, "", 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             std::vector<LegInfo>{{{QuantLib::ext::make_shared<SimpleCashFlow>(amount, payDate)}, "USD", false}});
     }
 

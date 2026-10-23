@@ -92,7 +92,8 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         ext::shared_ptr<Exercise> exercise = ext::make_shared<EuropeanExercise>(payDate);
         ext::shared_ptr<VanillaOption> vanilla = ext::make_shared<VanillaOption>(payoff, exercise);
         vanilla->setPricingEngine(rateDigitalBuilder->engine(index_, strike_, fixDate, payDate));
-        instrument_ = ext::make_shared<VanillaInstrument>(vanilla, longshort);
+        instrument_ = ext::make_shared<VanillaInstrument>(vanilla, payoffCurrency_,
+            envelope().additionalField("discount_curve", false), longshort);
     } else {
         // The payoff is realised and settles as a deterministic cashflow on the payment date. 
         // Price it as a swap, consistent with Swaption/FxTouchOption which price
@@ -108,7 +109,8 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
         auto swapBuilder = ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
         QL_REQUIRE(swapBuilder, "RateDigitalOption: could not cast builder to SwapEngineBuilderBase");
         settlement->setPricingEngine(swapBuilder->engine(ccy, discountCurve, std::string(), {}));
-        instrument_ = ext::make_shared<VanillaInstrument>(settlement, longshort);
+        instrument_ = ext::make_shared<VanillaInstrument>(settlement, payoffCurrency_,
+            envelope().additionalField("discount_curve", false), longshort);
     }
 
     Date lastPremiumDate = instrument_->addPremiums(

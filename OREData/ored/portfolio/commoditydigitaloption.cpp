@@ -144,7 +144,7 @@ void CommodityDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(composite, multiplier));
+        new VanillaInstrument(composite, currency_, envelope().additionalField("discount_curve", false), multiplier));
     Date lastPremiumDate =
         instrument_->addPremiums(multiplier, optionData_.premiumData(), -bsIndicator,
                     ccy, discountCurve, engineFactory, configuration);

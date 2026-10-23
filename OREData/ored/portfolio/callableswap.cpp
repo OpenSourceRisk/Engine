@@ -59,9 +59,7 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     instrument_ = QuantLib::ext::make_shared<
         CompositeInstrumentWrapper>(std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(),
                                         swaption_.instrument()},
-        std::vector<Handle<Quote>>{}, Date(), std::vector<std::string>{swap_.npvCurrency(), swaption_.npvCurrency()},
-        std::vector<std::string>{swap_.envelope().additionalField("discount_curve", false, std::string()),
-            swaption_.envelope().additionalField("discount_curve", false, std::string())},
+        swap_.npvCurrency(), envelope().additionalField("discount_curve", false), std::vector<Handle<Quote>>{}, Date(),
         cashflowModifier);
 
     npvCurrency_ = swap_.npvCurrency();

@@ -305,14 +305,16 @@ class InstrumentWrapper {
     Real multiplier2() const;
     const std::vector<ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments() const;
     const std::vector<Real>& additionalMultipliers() const;
+    const std::string& npvCurrency() const;
+    const std::string& discountCurve() const;
+    void setNpvCurrency(const std::string& npvCurrency);
     const std::vector<ore::data::LegInfo>& legInfo() const;
     void setLegInfo(std::vector<ore::data::LegInfo> legInfo);
     std::vector<ore::data::TradeCashflowReportData> cashflows(
         const std::string& baseCurrency, const ext::shared_ptr<ore::data::Market>& market,
         const std::string& configuration, const bool includePastCashflows,
         const ore::data::CashflowWindow* window = nullptr,
-        const ore::data::CashflowDataMode mode = ore::data::CashflowDataMode::Report,
-        const std::string& npvCurrency = {}, const std::string& discountCurve = {}) const;
+        const ore::data::CashflowDataMode mode = ore::data::CashflowDataMode::Report) const;
     Date addPremiums(const Real tradeMultiplier, const ore::data::PremiumData& premiumData,
                      const Real premiumMultiplier, const QuantLib::Currency& tradeCurrency,
                      const std::string& discountCurve, const ext::shared_ptr<ore::data::EngineFactory>& factory,

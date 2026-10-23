@@ -171,7 +171,8 @@ void EquityOptionPosition::build(const QuantLib::ext::shared_ptr<ore::data::Engi
     auto qlInstr =
         QuantLib::ext::make_shared<EquityOptionPositionInstrumentWrapper>(data_.quantity(), options_, positions_, weights_, fxConversion_);
     qlInstr->setPricingEngine(QuantLib::ext::make_shared<EquityOptionPositionInstrumentWrapperEngine>());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     // no sensible way to set these members
     maturity_ = Date::maxDate();
@@ -183,6 +184,7 @@ void EquityOptionPosition::build(const QuantLib::ext::shared_ptr<ore::data::Engi
 
 void EquityOptionPosition::setNpvCurrencyConversion(const std::string& ccy, const Handle<Quote>& conversion) {
     npvCurrency_ = ccy;
+    instrument_->setNpvCurrency(ccy);
     QuantLib::ext::static_pointer_cast<EquityOptionPositionInstrumentWrapper>(instrument_->qlInstrument())
         ->setNpvCurrencyConversion(conversion);
 }

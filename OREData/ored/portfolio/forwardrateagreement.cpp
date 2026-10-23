@@ -77,7 +77,8 @@ void ForwardRateAgreement::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         npvCcy, envelope().additionalField("discount_curve", false, std::string()), std::string(), {}));
     setSensitivityTemplate(*swapBuilder);
     addProductModelEngine(*swapBuilder);
-    instrument_.reset(new VanillaInstrument(swap, 1.0, {}, {}, std::move(legInfo)));
+    instrument_.reset(new VanillaInstrument(swap, npvCurrency_, envelope().additionalField("discount_curve", false),
+        1.0, {}, {}, std::move(legInfo)));
     maturity_ = endDate;
     maturityType_ = "End Date";
 }

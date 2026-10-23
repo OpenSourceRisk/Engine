@@ -54,8 +54,8 @@ class CompositeInstrumentWrapper : public ore::data::InstrumentWrapper {
 public:
     using CashflowModifier = std::function<void(std::vector<TradeCashflowReportData>&, CashflowDataMode)>;
     CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers,
+        const std::string& npvCurrency, const std::string& discountCurve,
         const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
-        const std::vector<std::string>& npvCurrencies = {}, const std::vector<std::string>& discountCurves = {},
         const std::vector<CashflowModifier>& cashflowModifier = {});
 
     static CashflowModifier identityCashflowModifier();
@@ -66,18 +66,15 @@ public:
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override;
     bool isOption() override;
-    std::vector<TradeCashflowReportData> cashflows(
-        const std::string& baseCurrency, const QuantLib::ext::shared_ptr<Market>& market,
-        const std::string& configuration, bool includePastCashflows, const CashflowWindow* window = nullptr,
-        CashflowDataMode mode = CashflowDataMode::Report, const std::string& npvCurrency = {},
-        const std::string& discountCurve = {}) const override;
+    std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
+        const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration, bool includePastCashflows,
+        const CashflowWindow* window = nullptr, CashflowDataMode mode = CashflowDataMode::Report) const override;
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers() const { return wrappers_; }
 
 protected:
     bool isOption_;
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers_;
     std::vector<QuantLib::Handle<Quote>> fxRates_;
-    std::vector<std::string> npvCurrencies_, discountCurves_;
     std::vector<CashflowModifier> cashflowModifier_;
     Size componentAdditionalInstruments_ = 0;
     Size componentLegs_ = 0;

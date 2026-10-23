@@ -211,8 +211,9 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     swap->setPricingEngine(engine);
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(
-        swap, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 }
 
 const std::map<std::string,QuantLib::ext::any>& CommoditySwap::additionalData() const {

@@ -78,7 +78,8 @@ void FxSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory
         QuantLib::ext::shared_ptr<CompositeInstrument> composite(new CompositeInstrument());
         composite->add(instNear_, -1.0);
         composite->add(instFar_, 1.0);
-        instrument_.reset(new VanillaInstrument(composite));
+        instrument_.reset(
+            new VanillaInstrument(composite, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     } catch (std::exception&) {
         instrument_.reset();

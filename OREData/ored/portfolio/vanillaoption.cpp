@@ -535,19 +535,19 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
         auto exerciseValue = cashSettlementExerciseInstrument
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
-        instrument_ = ext::make_shared<EuropeanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false,
-            ext::make_shared<VanillaInstrument>(exerciseValue), quantity_, 1.0);
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_, 1.0);
     } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
         auto exerciseValue = cashSettlementExerciseInstrument
             ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
             : mainInstrument;
-        instrument_ = ext::make_shared<AmericanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false,
-            ext::make_shared<VanillaInstrument>(exerciseValue), quantity_, 1.0);
+        instrument_ = ext::make_shared<AmericanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_, 1.0);
     } else {
-        instrument_ = ext::make_shared<VanillaInstrument>(
-            mainInstrument, mainMultiplier);
+        instrument_ = ext::make_shared<VanillaInstrument>(mainInstrument, npvCurrency.code(), discountCurve,
+            mainMultiplier);
     }
     Date lastPremiumDate = instrument_->addPremiums(mainMultiplier, option_.premiumData(), -longShortIndicator,
                                                     npvCurrency, discountCurve, engineFactory, configuration, builder);

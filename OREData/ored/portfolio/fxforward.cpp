@@ -173,7 +173,8 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
                                                                      payDate, payCcy, fixingDate, fxIndex);
     }
 
-    instrument_.reset(new VanillaInstrument(instrument));
+    instrument_.reset(
+        new VanillaInstrument(instrument, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     if (!fxBuilder->optimizedInstrument()) {
         // set pricing engine

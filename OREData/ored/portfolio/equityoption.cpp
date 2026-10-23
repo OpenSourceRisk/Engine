@@ -166,7 +166,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
 
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
         instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-            new VanillaInstrument(vanilla, mult));
+            new VanillaInstrument(vanilla, npvCurrency_, envelope().additionalField("discount_curve", false), mult));
         Date latestPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                              -bsInd, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, latestPremiumDate);

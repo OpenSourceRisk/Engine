@@ -192,13 +192,14 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
     Handle<Quote> spot = market->fxSpot(fgnCcy.code() + domCcy.code());
-    auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(
-        underlying, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
-        std::vector<LegInfo>{{{}, payoffCurrency_, true}, {leg, payoffCurrency_, false}});
-    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-        doubleTouch, isLong, expiryDate, payDate, false, underlyingWrapper, barrierType, spot, levelLow, levelHigh, 0, domCcy,
-        start, fxIndex, cal, payoffAmount_, payoffAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
-        barrier_.overrideTriggered(), nullptr, nullptr, barrierStrict);
+    auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(underlying, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::vector<LegInfo>{{{}, payoffCurrency_, true}, {leg, payoffCurrency_, false}});
+    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(doubleTouch, npvCurrency_,
+        envelope().additionalField("discount_curve", false), isLong, expiryDate, payDate, false, underlyingWrapper,
+        barrierType, spot, levelLow, levelHigh, 0, domCcy, start, fxIndex, cal, payoffAmount_, payoffAmount_,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
+        nullptr, nullptr, barrierStrict);
     instrument_->addPremiums((isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(), isLong ? -1.0 : 1.0,
                              parseCurrency(payoffCurrency_), discountCurve, engineFactory,
                              builder->configuration(MarketContext::pricing));
