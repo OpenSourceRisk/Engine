@@ -125,8 +125,7 @@ public:
     const std::vector<LegInfo>& legInfo() const { return legInfo_; }
     void setLegInfo(std::vector<LegInfo> legInfo) { legInfo_ = std::move(legInfo); }
 
-    /*! Project instrument cashflows using the wrapper's NPV currency to resolve engine results without a
-        currency and its discount curve override for reporting. */
+    /*! See CashflowDataMode documentation for the contracts of this method() */
     virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
         const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
         const bool includePastCashflows, const CashflowWindow* window = nullptr,

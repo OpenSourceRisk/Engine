@@ -67,7 +67,7 @@ public:
     bool isOption() override { return true; }
     //@}
 
-    //! return the underlying wrappers, including their cashflow leg information
+    //! return the underlying wrappers
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& underlyingInstruments() const {
         return underlyingInstruments_;
     }

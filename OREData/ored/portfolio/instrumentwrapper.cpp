@@ -156,7 +156,7 @@ Date InstrumentWrapper::addPremiums(
         QL_REQUIRE(builder, "Internal error: could not cast builder to PaymentEngineBuilder.");
         fee->setPricingEngine(builder->engine(payCurrency, tradeCurrency, discountCurve));
 
-        // Leg cashflows are scaled by the wrapper multiplier when projected.
+        // Leg cashflows are scaled by the wrapper multiplier
         Leg premiumLeg;
         if (premiumCurrency != payCurrency) {
             Date fxFixingDate = fixingDate ? *fixingDate : fxIndex->fixingDate(fee->cashFlow()->date());
