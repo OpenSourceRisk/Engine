@@ -550,6 +550,8 @@ void ParMarket::buildYieldCurves() {
     auto fxTriangulation = baseMarket_->fxTriangulation();
     bool preserveQuoteLinkage = true;
     bool buildCalibrationInfo = false;
+    bool useAtParCoupons = true;
+    bool bootstrapAlwaysInitial = true;
     auto iborFallbackConfig = baseMarket_->iborFallbackConfig();
     const map<string, ext::shared_ptr<DefaultCurve>> emptyDefaultCurves;
     const map<string, ext::shared_ptr<InflationCurve>> emptyInflationCurves;
@@ -569,7 +571,7 @@ void ParMarket::buildYieldCurves() {
         // Create the yield curve.
         auto yieldCurve = ext::make_shared<YieldCurve>(asof, ycspecs, *curveConfigs_, *loader_, requiredYieldCurves_,
             emptyDefaultCurves, emptyInflationCurves, *fxTriangulation, nullptr, iborFallbackConfig,
-            preserveQuoteLinkage, buildCalibrationInfo, helperMarket.get());
+            preserveQuoteLinkage, buildCalibrationInfo, helperMarket.get(), useAtParCoupons, bootstrapAlwaysInitial);
 
         for (Size i = 0; i < ycspecs.size(); ++i) {
 

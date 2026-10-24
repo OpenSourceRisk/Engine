@@ -80,6 +80,7 @@
     <!-- Index name="TRY-TRLIBOR-3M">Yield/TRY/TRY-TRLIBOR-3M</Index -->
     <Index name="TWD-TAIBOR-3M">Yield/TWD/TWD-TAIBOR-3M</Index>
     <!-- Index name="USD-LIBOR-3M">Yield/USD/USD-LIBOR-3M</Index -->
+    <Index name="USD-FedFunds">Yield/USD/USD-FedFunds</Index>
     <Index name="USD-SIFMA">Yield/USD/USD-SIFMA</Index>
     <Index name="USD-SOFR">Yield/USD/USD-SOFR</Index>
   </IndexForwardingCurves>

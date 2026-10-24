@@ -17,12 +17,15 @@
 */
 
 #include <qle/termstructures/spreadeddiscountcurve.hpp>
+#include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 
 #include <ql/math/interpolations/loginterpolation.hpp>
 
 #include <ql/time/calendars/nullcalendar.hpp>
 
 namespace QuantExt {
+
+using namespace QuantLib;
 
 SpreadedDiscountCurve::SpreadedDiscountCurve(const Handle<YieldTermStructure>& referenceCurve,
                                              const std::vector<Time>& times, const std::vector<Handle<Quote>>& quotes,
@@ -116,9 +119,32 @@ DiscountFactor SpreadedDiscountCurve::getDiscount(Time t, bool includeSpread) co
     for (Size j = 0; j < bases_.size(); ++j) {
         if (bases_[j].empty())
             continue;
-        auto c = QuantLib::ext::dynamic_pointer_cast<SpreadedDiscountCurve>(*bases_[j]);
-        QL_REQUIRE(c, "SpreadedDiscountCurve::getDiscount(): only SpreadedDiscountCurve is allowed as base curve.");
-        df *= std::pow(c->discount(t) / c->discountWithoutSpread(t), multiplier_[j]);
+
+        // If we have a spreaded discount curve.
+        if (auto c = ext::dynamic_pointer_cast<SpreadedDiscountCurve>(*bases_[j])) {
+            df *= std::pow(c->discount(t) / c->discountWithoutSpread(t), multiplier_[j]);
+            continue;
+        }
+
+        // If we have a rolled down yield term structure.
+        // This is solely to support curve algebra during sensitivity analysis where a target curve may be a curve
+        // built from par rates and hence is wrapped in a RolledDownYieldTermStructure. In the absence of bumps,
+        // `fullYtsh` and `flattenedYtsh` are identical. With par quote bumps, `fullYtsh` will react whereas
+        // `flattenedYtsh` will not. The code below is not appropriate if quotes are bumped and at the same time the
+        // reference date is moved forward. However, I don't believe this is a use case i.e. we either bump quotes on
+        // the current reference date or we move the reference date forward without bumping quotes to calculate theta.
+        if (auto c = ext::dynamic_pointer_cast<RolledDownYieldTermStructure>(*bases_[j])) {
+            const auto& fullYtsh = c->fullYtsh();
+            const auto& flattenedYtsh = c->flattenedYtsh();
+            if (referenceDate() == fullYtsh->referenceDate()) {
+                df *= std::pow(fullYtsh->discount(t) / flattenedYtsh->discount(t), multiplier_[j]);
+            }
+            continue;
+        }
+
+        // Base curve is not supported.
+        QL_FAIL("SpreadedDiscountCurve::getDiscount(): only SpreadedDiscountCurve and RolledDownYieldTermStructure "
+            "are allowed as base curves.");
     }
 
     return df;

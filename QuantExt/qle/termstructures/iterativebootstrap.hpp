@@ -92,11 +92,16 @@ public:
         \param minFactor      Factor for min value retry on each iteration if there is a failure.
         \param dontThrowSteps If \p dontThrow is \c true, this gives the number of steps to use when searching
                               for a fallback curve pillar value that gives the minimum bootstrap helper error.
+        \param alwaysInitial  If \p alwaysInitial is \c true, every call to calculate() starts from the same point.
+                              In particular, even if `validCurve_` is \c true and there are values from a prior call 
+                              to `calculate()`, they are ignored. This is important for example when par rates are used
+                              in sensitivity analysis and you want to avoid noise due to starting the boostrap with
+                              different initial values in different scenarios.
     */
     IterativeBootstrap(QuantLib::Real accuracy = QuantLib::Null<QuantLib::Real>(),
                        QuantLib::Real globalAccuracy = QuantLib::Null<QuantLib::Real>(), bool dontThrow = false,
                        QuantLib::Size maxAttempts = 1, QuantLib::Real maxFactor = 2.0, QuantLib::Real minFactor = 2.0,
-                       QuantLib::Size dontThrowSteps = 10);
+                       QuantLib::Size dontThrowSteps = 10, bool alwaysInitial = false);
 
     void setup(Curve* ts);
     void calculate() const;
@@ -119,15 +124,18 @@ private:
     QuantLib::Real maxFactor_;
     QuantLib::Real minFactor_;
     QuantLib::Size dontThrowSteps_;
+    bool alwaysInitial_;
 };
 
 template <class Curve>
 IterativeBootstrap<Curve>::IterativeBootstrap(QuantLib::Real accuracy, QuantLib::Real globalAccuracy, bool dontThrow,
                                               QuantLib::Size maxAttempts, QuantLib::Real maxFactor,
-                                              QuantLib::Real minFactor, QuantLib::Size dontThrowSteps)
+                                              QuantLib::Real minFactor, QuantLib::Size dontThrowSteps,
+                                              bool alwaysInitial)
     : ts_(0), n_(0), initialized_(false), validCurve_(false), loopRequired_(Interpolator::global),
       firstAliveHelper_(0), alive_(0), accuracy_(accuracy), globalAccuracy_(globalAccuracy), dontThrow_(dontThrow),
-      maxAttempts_(maxAttempts), maxFactor_(maxFactor), minFactor_(minFactor), dontThrowSteps_(dontThrowSteps) {}
+      maxAttempts_(maxAttempts), maxFactor_(maxFactor), minFactor_(minFactor), dontThrowSteps_(dontThrowSteps),
+      alwaysInitial_(alwaysInitial) {}
 
 template <class Curve> void IterativeBootstrap<Curve>::setup(Curve* ts) {
     ts_ = ts;
@@ -244,6 +252,12 @@ template <class Curve> void IterativeBootstrap<Curve>::calculate() const {
 
     // there might be a valid curve state to use as guess
     bool validData = validCurve_;
+
+    // If it was requested, we ignore any valid curve state and start from the initial value.
+    if (alwaysInitial_ && validData) {
+        validData = false;
+        ts_->data_ = std::vector<QuantLib::Real>(alive_ + 1, Traits::initialValue(ts_));
+    }
 
     for (QuantLib::Size iteration = 0;; ++iteration) {
         previousData_ = ts_->data_;

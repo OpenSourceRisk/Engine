@@ -46,6 +46,7 @@
       <Index>SEK-STIBOR-3M</Index>
       <Index>TRY-TLREF</Index>
       <Index>TWD-TAIBOR-3M</Index>
+      <Index>USD-FedFunds</Index>
       <Index>USD-SIFMA</Index>
       <Index>USD-SOFR</Index>
     </Indices>
@@ -76,5 +77,16 @@
     <AggregationScenarioDataCreditStates>
       <NumberOfFactors>0</NumberOfFactors>
     </AggregationScenarioDataCreditStates>
+    <CurveAlgebra>
+      <Curve>
+        <Key>IndexCurve/USD-FedFunds</Key>
+        <Operation>
+          <Type>Spreaded</Type>
+          <Arguments>
+            <Argument>IndexCurve/USD-SOFR</Argument>
+          </Arguments>
+        </Operation>
+      </Curve>
+    </CurveAlgebra>
   </Market>
 </Simulation>
