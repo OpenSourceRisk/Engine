@@ -4075,10 +4075,10 @@ ext::shared_ptr<FraRateHelper> createFraHelper(const ext::shared_ptr<MarketDatum
     QL_FAIL("Market quote '" << quote->name() << "' was not of type 'ImmFraQuote' or 'FRAQuote'.");
 }
 
-ext::shared_ptr<OvernightIndexFutureRateHelper>
-createOiFutureHelper(const Date& asof, const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
-                     const ext::shared_ptr<FutureConvention>& convention,
-                     const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
+ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date& asof,
+    const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
+    const ext::shared_ptr<FutureConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Check that the tenor of the quote is expressed in months or years.
     // Otherwise, the date calculations below do not make sense.
@@ -4107,9 +4107,8 @@ createOiFutureHelper(const Date& asof, const ext::shared_ptr<OIFutureQuote>& quo
 }
 
 ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const ext::shared_ptr<MMFutureQuote>& quote,
-                                                        const Handle<Quote>& convexityQuote,
-                                                        const ext::shared_ptr<FutureConvention>& convention,
-                                                        YieldCurveSegment::PillarChoice pc) {
+    const Handle<Quote>& convexityQuote, const ext::shared_ptr<FutureConvention>& convention,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Validate the date generation rule.
     using FCDGR = FutureConvention::DateGenerationRule;
@@ -4147,12 +4146,11 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
     if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
         Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, convexityQuote, futuresType,
-                                                   effPillarChoice, customPillarDate,
-                                                   allowCustomPillarAfterLatestRelevantDate);
+            effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
     } else {
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
-                                                   convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
-                                                   allowCustomPillarAfterLatestRelevantDate);
+            convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
+            allowCustomPillarAfterLatestRelevantDate);
     }
 }
 

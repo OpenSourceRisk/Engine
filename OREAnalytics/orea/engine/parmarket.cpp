@@ -820,6 +820,8 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
 
         // Future market datum.
         const auto& futureMd = quote.price;
+        if (!futureMd)
+            continue;
 
         // If convexity adjustment is requested, get the convexity quote and also add it to ParMarket's loader.
         Handle<Quote> convexityQuote;
