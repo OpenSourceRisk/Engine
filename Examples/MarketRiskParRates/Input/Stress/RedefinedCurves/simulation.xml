@@ -11,6 +11,14 @@
       <Currency>TWD</Currency>
       <Currency>USD</Currency>
     </Currencies>
+    <YieldCurves>
+      <Configuration curve="">
+        <Tenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Tenors>
+        <Interpolation>LogLinear</Interpolation>
+        <Extrapolation>FlatZero</Extrapolation>
+        <RollDown>ForwardForward</RollDown>
+      </Configuration>
+    </YieldCurves>
     <FxRates>
       <CurrencyPairs>
         <CurrencyPair>AUDUSD</CurrencyPair>
@@ -38,6 +46,7 @@
       <Index>SEK-STIBOR-3M</Index>
       <Index>TRY-TLREF</Index>
       <Index>TWD-TAIBOR-3M</Index>
+      <Index>USD-FedFunds</Index>
       <Index>USD-SIFMA</Index>
       <Index>USD-SOFR</Index>
     </Indices>
