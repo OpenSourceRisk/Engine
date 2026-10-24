@@ -126,6 +126,8 @@ BOOST_DATA_TEST_CASE(testDerivedSchedules,
     // directory_iterator order is unspecified, so sort to match the order of the expected output
     std::sort(xmlFilenamesNoExt.begin(), xmlFilenamesNoExt.end());
 
+    std::sort(xmlFilenamesNoExt.begin(), xmlFilenamesNoExt.end());
+
     // Read in the collection of ScheduleData objects from file.
     vector<pair<ScheduleData, Schedule>> vecScheduleData;
     for (const auto& xmlFilenameNoExt : xmlFilenamesNoExt) {

@@ -892,7 +892,8 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     wrapper->setPricingEngine(
         QuantLib::ext::make_shared<TRSWrapperAccrualEngine>(additionalCashflowCurrencyDiscountCurve));
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper, fundingCurrency,
+        envelope().additionalField("discount_curve", false));
 
     // if the first valuation date is > today, we potentially need fixings for fx conversion as of "today"
 

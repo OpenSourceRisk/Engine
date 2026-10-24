@@ -543,7 +543,7 @@ Real SMRC::getLegAverageNotional(const QuantLib::ext::shared_ptr<Trade>& trade, 
             Real currentPrice = Null<Real>();
             Real totalQuantity = 0.0;
             Real countTimes = 0.0;
-            for (const auto& flow : commoditySwap->legs()[legIdx]) {
+            for (const auto& flow : commoditySwap->instrument()->legInfo()[legIdx].leg) {
                 if (flow->hasOccurred(today))
                     continue;
 

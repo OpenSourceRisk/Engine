@@ -308,7 +308,9 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
                                                bondData_.referenceCurveId(), bondData_.incomeCurveId()));
     setSensitivityTemplate(*bondBuilder);
     addProductModelEngine(*bondBuilder);
-    instrument_.reset(new VanillaInstrument(bond, mult));
+    std::vector<LegInfo> legInfo{{bond->cashflows(), bondData_.currency(), bondData_.isPayer()}};
+    instrument_.reset(new VanillaInstrument(bond, bondData_.currency(),
+        envelope().additionalField("discount_curve", false), mult, {}, {}, std::move(legInfo)));
 
     npvCurrency_ = bondData_.currency();
     maturity_ = bond->cashflows().back()->date();
@@ -317,11 +319,6 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     notionalCurrency_ = bondData_.currency();
 
     issuer_ = bondData_.issuerId();
-
-    // Add legs (only 1)
-    legs_ = {bond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {bondData_.isPayer()};
 
     DLOG("Bond::build() finished for trade " << id());
 }

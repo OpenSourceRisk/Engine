@@ -173,7 +173,8 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
                                                                      payDate, payCcy, fixingDate, fxIndex);
     }
 
-    instrument_.reset(new VanillaInstrument(instrument));
+    instrument_.reset(
+        new VanillaInstrument(instrument, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     if (!fxBuilder->optimizedInstrument()) {
         // set pricing engine
@@ -185,10 +186,8 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     addProductModelEngine(*fxBuilder);
 
     // Set up Legs
-    legs_ = {{QuantLib::ext::make_shared<SimpleCashFlow>(boughtAmount_, payDate)},
-             {QuantLib::ext::make_shared<SimpleCashFlow>(soldAmount_, payDate)}};
-    legCurrencies_ = {boughtCurrency_, soldCurrency_};
-    legPayers_ = {false, true};
+    instrument_->setLegInfo({{{QuantLib::ext::make_shared<SimpleCashFlow>(boughtAmount_, payDate)}, boughtCurrency_, false},
+                             {{QuantLib::ext::make_shared<SimpleCashFlow>(soldAmount_, payDate)}, soldCurrency_, true}});
 }
     
 QuantLib::Real FxForward::notional(NotionalType type) const {

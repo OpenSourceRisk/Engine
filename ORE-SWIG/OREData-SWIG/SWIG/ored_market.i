@@ -23,6 +23,7 @@
 %include <std_map.i>
 %include ored_conventions.i
 
+%shared_ptr(ore::data::Market)
 %shared_ptr(ore::data::MarketImpl)
 %shared_ptr(ore::data::TodaysMarket)
 %shared_ptr(ore::data::TodaysMarketCalibrationInfo)
@@ -65,8 +66,12 @@ enum class MarketObject {
     BondFutureVol = 22
 };
 
-// Market class passed around as pointer, no construction
-class MarketImpl {
+class Market {
+  private:
+    Market();
+};
+
+class MarketImpl : public Market {
   public:
     MarketImpl(const bool handlePseudoCurrencies);
     QuantLib::Date asofDate() const;

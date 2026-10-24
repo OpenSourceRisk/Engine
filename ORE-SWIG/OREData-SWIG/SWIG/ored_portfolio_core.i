@@ -23,6 +23,8 @@
 %include ored_xmlutils.i
 
 %{
+#include <memory>
+
 typedef ore::data::Portfolio Portfolio;
 typedef ore::data::Envelope Envelope;
 typedef ore::data::MarketContext MarketContext;
@@ -36,6 +38,8 @@ typedef ore::data::IborFallbackConfig IborFallbackConfig;
 typedef ore::data::Trade Trade;
 typedef ore::data::TradeFactory TradeFactory;
 typedef ore::data::InstrumentWrapper InstrumentWrapper;
+typedef ore::data::LegInfo LegInfo;
+typedef ore::data::TradeCashflowReportData TradeCashflowReportData;
 typedef ore::data::NettingSetDetails NettingSetDetails;
 %}
 
@@ -92,8 +96,14 @@ std::vector<T> VECTOR_SWIG_TO_ORE(const std::vector<ext::shared_ptr<T>>& v) {
     Py_ssize_t sz = PySequence_Size($input);
     for (Py_ssize_t i = 0; i < sz; ++i) {
         PyObject* item = PySequence_GetItem($input, i);
+        if (!item)
+            SWIG_fail;
         void* eptr = 0;
-        int eres = SWIG_ConvertPtr(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0);
+        int own = 0;
+        int eres = SWIG_ConvertPtrAndOwn(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0, &own);
+        // A derived-to-base shared_ptr conversion can allocate a temporary shared_ptr.
+        std::unique_ptr<ext::shared_ptr<CppType>> converted(
+            (own & SWIG_CAST_NEW_MEMORY) ? static_cast<ext::shared_ptr<CppType>*>(eptr) : nullptr);
         Py_DECREF(item);
         if (!SWIG_IsOK(eres) || !eptr) {
             PyErr_Format(PyExc_TypeError, "Element %zd of sequence is not a " #CppType " instance", i);
@@ -121,8 +131,13 @@ std::vector<T> VECTOR_SWIG_TO_ORE(const std::vector<ext::shared_ptr<T>>& v) {
     Py_ssize_t sz = PySequence_Size($input);
     for (Py_ssize_t i = 0; i < sz; ++i) {
         PyObject* item = PySequence_GetItem($input, i);
+        if (!item)
+            SWIG_fail;
         void* eptr = 0;
-        int eres = SWIG_ConvertPtr(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0);
+        int own = 0;
+        int eres = SWIG_ConvertPtrAndOwn(item, &eptr, $descriptor(ext::shared_ptr<CppType> *), 0, &own);
+        std::unique_ptr<ext::shared_ptr<CppType>> converted(
+            (own & SWIG_CAST_NEW_MEMORY) ? static_cast<ext::shared_ptr<CppType>*>(eptr) : nullptr);
         Py_DECREF(item);
         if (!SWIG_IsOK(eres) || !eptr) {
             PyErr_Format(PyExc_TypeError, "Element %zd of sequence is not a " #CppType " instance", i);
@@ -221,12 +236,89 @@ public:
     bool hasNettingSetDetails() const;
 };
 
+enum class CashflowDataMode { Core, Report };
+enum class LegCashflowInclusion { IfNoEngineCashflows, Never, Always };
+
+struct LegInfo {
+    Leg leg;
+    std::string legCurrency;
+    bool legPayer = false;
+    LegCashflowInclusion legCashflowInclusion = LegCashflowInclusion::IfNoEngineCashflows;
+};
+
+struct CashflowWindow {
+    CashflowWindow(const QuantLib::Date& startDate, const QuantLib::Date& endDate);
+    bool contains(const QuantLib::Date& payDate) const;
+    QuantLib::Date startDate;
+    QuantLib::Date endDate;
+};
+
+struct TradeCashflowData {
+    QuantLib::Date payDate;
+    QuantLib::Real amount;
+    std::string currency;
+};
+
+struct TradeCashflowReportData : TradeCashflowData {
+    QuantLib::Size cashflowNo;
+    QuantLib::Size legNo;
+    std::string flowType;
+    double baseAmount;
+    double coupon;
+    double accrual;
+    QuantLib::Date accrualStartDate;
+    QuantLib::Date accrualEndDate;
+    double accruedAmount;
+    QuantLib::Date fixingDate;
+    double fixingValue;
+    double notional;
+    double discountFactor;
+    double discountFactorBase;
+    double presentValue;
+    double fxRateLocalBase;
+    double presentValueBase;
+    std::string baseCurrency;
+    double floorStrike;
+    double capStrike;
+    double floorVolatility;
+    double capVolatility;
+    double effectiveFloorVolatility;
+    double effectiveCapVolatility;
+};
+
+} // namespace data
+} // namespace ore
+
+%template(LegInfoVector) std::vector<ore::data::LegInfo>;
+%template(TradeCashflowReportDataVector) std::vector<ore::data::TradeCashflowReportData>;
+
+namespace ore {
+namespace data {
+
 class InstrumentWrapper {
   private:
     InstrumentWrapper();
   public:
     QuantLib::Real NPV() const;
-    ext::shared_ptr<QuantLib::Instrument> qlInstrument() const;
+    ext::shared_ptr<QuantLib::Instrument> qlInstrument(const bool calculate = false) const;
+    Real multiplier() const;
+    const std::vector<ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments() const;
+    const std::vector<Real>& additionalMultipliers() const;
+    const std::string& npvCurrency() const;
+    const std::string& discountCurve() const;
+    void setNpvCurrency(const std::string& npvCurrency);
+    const std::vector<ore::data::LegInfo>& legInfo() const;
+    void setLegInfo(std::vector<ore::data::LegInfo> legInfo);
+    std::vector<ore::data::TradeCashflowReportData> cashflows(
+        const std::string& baseCurrency, const ext::shared_ptr<ore::data::Market>& market,
+        const std::string& configuration, const bool includePastCashflows,
+        const ore::data::CashflowWindow* window = nullptr,
+        const ore::data::CashflowDataMode mode = ore::data::CashflowDataMode::Report) const;
+    Date addPremiums(const Real tradeMultiplier, const ore::data::PremiumData& premiumData,
+                     const Real premiumMultiplier, const QuantLib::Currency& tradeCurrency,
+                     const std::string& discountCurve, const ext::shared_ptr<ore::data::EngineFactory>& factory,
+                     const std::string& configuration,
+                     const ext::shared_ptr<ore::data::EngineBuilder>& originatingBuilder = nullptr);
 };
 
 class Trade : public XMLSerializable {
@@ -238,7 +330,7 @@ class Trade : public XMLSerializable {
     void setId(const std::string& id);
     const std::string& tradeType();
     const ext::shared_ptr<ore::data::InstrumentWrapper>& instrument();
-    std::vector<std::vector<ext::shared_ptr<QuantLib::CashFlow>>> legs();
+    const std::string& npvCurrency() const;
     const ore::data::Envelope& envelope() const;
     const QuantLib::Date& maturity();
     QuantLib::Real notional(NotionalType type = NotionalType::Default);

@@ -37,7 +37,7 @@ void CashPosition::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine)
     QuantLib::ext::shared_ptr<Instrument> inst =
         QuantLib::ext::make_shared<QuantExt::CashPosition>(amountMajor);
 
-    instrument_.reset(new VanillaInstrument(inst));
+    instrument_.reset(new VanillaInstrument(inst, ccy.code(), envelope().additionalField("discount_curve", false)));
     npvCurrency_ = ccy.code();
 
     maturity_ = Date::maxDate();

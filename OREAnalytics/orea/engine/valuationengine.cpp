@@ -178,7 +178,8 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
         }
 
         if (om == ObservationMode::Mode::Unregister) {
-            for (const Leg& leg : trade->legs()) {
+            for (const auto& info : trade->instrument()->legInfo()) {
+                const Leg& leg = info.leg;
                 for (Size n = 0; n < leg.size(); n++) {
                     QuantLib::ext::shared_ptr<FloatingRateCoupon> frc =
                         QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(leg[n]);

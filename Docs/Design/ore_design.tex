@@ -565,9 +565,6 @@ const Envelope& envelope() const { return envelope_; }
 const set<string>& portfolioIds() const { return envelope().portfolioIds(); }
 const TradeActions& tradeActions() const { return tradeActions_; }
 const ext::shared_ptr<InstrumentWrapper>& instrument() { return instrument_; }
-const std::vector<QuantLib::Leg>& legs() { return legs_; }
-const std::vector<string>& legCurrencies() { return legCurrencies_; }
-const std::vector<bool>& legPayers() { return legPayers_; }
 const string& npvCurrency() { return npvCurrency_; }
 const Date& maturity() { return maturity_; }
 //@}
@@ -578,7 +575,7 @@ const Date& maturity() { return maturity_; }
 \label{1st:trade}
 \end{listing}
 
-The {\tt Trade} class provides access to the underlying QuantLib/QuantExt instrument and further trade information that is meaningful across all kinds of products. There is a range of concrete classes derived from {\tt Trade} that perform the actual load and build process, see folder {\tt OREData/ored/portfolio}. The list of ORE trade types up to release 6 in July 2021 was
+The {\tt Trade} class provides access to the underlying QuantLib/QuantExt instrument and further trade information that is meaningful across all kinds of products. Leg data is owned by its {\tt InstrumentWrapper}, which exposes a {\tt std::vector<LegInfo>} via {\tt legInfo()}. Each entry holds a leg, its currency, payer flag and cashflow inclusion policy. Cashflow projection and premium insertion are also provided by the wrapper through {\tt cashflows()} and {\tt addPremiums()}. Option wrappers hold their exercise-into instruments as {\tt InstrumentWrapper}s as well. The {\tt underlyingInstruments()} and {\tt activeUnderlyingInstrument()} inspectors expose these wrappers for cashflow projection; use {\tt qlInstrument()} on an underlying wrapper to access its QuantLib/QuantExt instrument. Builders supply the corresponding underlying leg information, including the exercise-specific swap legs for swaptions. There is a range of concrete classes derived from {\tt Trade} that perform the actual load and build process, see folder {\tt OREData/ored/portfolio}. The list of ORE trade types up to release 6 in July 2021 was
 \begin{itemize}
 \item Bond
 \item Cap/Floor
@@ -591,6 +588,11 @@ The {\tt Trade} class provides access to the underlying QuantLib/QuantExt instru
 \item Swap
 \item European and Bermudan Swaption
 \end{itemize}
+
+Each instrument wrapper receives its NPV currency and discount curve override in its constructor.
+The {\tt cashflows()} method uses this stored metadata rather than accepting currency and curve arguments.
+A {\tt CompositeInstrumentWrapper} also receives global metadata, used for its own premiums, but delegates
+component cashflows to the component wrappers so that each retains its own NPV currency and discount curve.
 
 The product coverage has then grown significantly to about 100 types over five quaterly releases, with Quaternion/Acadia contributing the bulk of formerly proprietary code to ORE. As of release 11:
 \begin{itemize}

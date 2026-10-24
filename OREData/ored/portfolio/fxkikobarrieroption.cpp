@@ -232,13 +232,7 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     Position::Type positionType = parsePositionType(option_.longShort());
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers,
-                (positionType == Position::Long ? 1.0 : -1.0) * boughtAmount_, option_.premiumData(), -bsInd, soldCcy,
-                discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
-
     // we build a knock out option
     QuantLib::ext::shared_ptr<Instrument> barrier =
         QuantLib::ext::make_shared<QuantLib::BarrierOption>(knockOutType, knockOutLevel, 0, payoff, exercise);
@@ -251,13 +245,16 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     setSensitivityTemplate(*fxBarrierOptBuilder);
     addProductModelEngine(*fxBarrierOptBuilder);
     Settlement::Type settleType = parseSettlementType(option_.settlement());
+    auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
-    QuantLib::ext::shared_ptr<InstrumentWrapper> koInstrument =
-        QuantLib::ext::shared_ptr<InstrumentWrapper>(new SingleBarrierOptionWrapper(
-	    barrier, positionType == Position::Long ? true : false, expiryDate, expiryDate, 
-            settleType == Settlement::Physical ? true : false, vanilla, knockOutType, spot, knockOutLevel, 0, soldCcy,
-            start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, additionalMultipliers,
-            std::nullopt, nullptr, nullptr, strictBarrier));
+    QuantLib::ext::shared_ptr<InstrumentWrapper> koInstrument = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new SingleBarrierOptionWrapper(barrier, npvCurrency_, envelope().additionalField("discount_curve", false),
+            positionType == Position::Long ? true : false, expiryDate, expiryDate,
+            settleType == Settlement::Physical ? true : false, underlying, knockOutType, spot, knockOutLevel, 0,
+            soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::nullopt, nullptr, nullptr,
+            strictBarrier));
 
     // if the trade is knocked in this is all we price
     if (knockedIn || knockedOut) {
@@ -274,11 +271,6 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         iw.push_back(koInstrument);
         fxRates.push_back(fx);
 
-        // the second trade's additional instruments should have the opposite multipliers
-        std::vector<Real> flippedAdditionalMultipliers;
-        for (auto a : additionalMultipliers)
-            flippedAdditionalMultipliers.push_back(-1 * a);
-
         // For an UpIn/UpOut or a DownIn/DownOut the kiko option is replicated as follows:
         // V_kiko(L,U) = V_knockout(L) - V_knockout(U)
         // where L is the knockout level, U is the knockIn level
@@ -292,12 +284,13 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
             barrier2->setPricingEngine(fxBarrierOptBuilder->engine(boughtCcy, soldCcy, expiryDate, expiryDate));
             setSensitivityTemplate(*fxBarrierOptBuilder);
             addProductModelEngine(*fxBarrierOptBuilder);
-            QuantLib::ext::shared_ptr<InstrumentWrapper> koInstrument2 =
-                QuantLib::ext::shared_ptr<InstrumentWrapper>(new SingleBarrierOptionWrapper(
-		    barrier2, positionType == Position::Long ? false : true, expiryDate, expiryDate,
-                    settleType == Settlement::Physical ? true : false, vanilla, knockOutType, spot, knockInLevel, 0,
-                    soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, flippedAdditionalMultipliers,
-                    std::nullopt, nullptr, nullptr, strictBarrier));
+            QuantLib::ext::shared_ptr<InstrumentWrapper> koInstrument2 = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+                new SingleBarrierOptionWrapper(barrier2, npvCurrency_,
+                    envelope().additionalField("discount_curve", false), positionType == Position::Long ? false : true,
+                    expiryDate, expiryDate, settleType == Settlement::Physical ? true : false, underlying, knockOutType,
+                    spot, knockInLevel, 0, soldCcy, start, fxIndex, cal, boughtAmount_, boughtAmount_,
+                    std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::nullopt, nullptr,
+                    nullptr, strictBarrier));
 
             iw.push_back(koInstrument2);
             fxRates.push_back(fx);
@@ -318,19 +311,23 @@ void FxKIKOBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
             doubleBarrier->setPricingEngine(fxDoubleBarrierOptBuilder->engine(boughtCcy, soldCcy, expiryDate));
             setSensitivityTemplate(*fxDoubleBarrierOptBuilder);
             addProductModelEngine(*fxDoubleBarrierOptBuilder);
-            QuantLib::ext::shared_ptr<InstrumentWrapper> dkoInstrument =
-                QuantLib::ext::shared_ptr<InstrumentWrapper>(new DoubleBarrierOptionWrapper(
-		    doubleBarrier, positionType == Position::Long ? false : true, expiryDate, expiryDate, 
-                    settleType == Settlement::Physical ? true : false, vanilla, DoubleBarrier::Type::KnockOut, spot,
-                    std::min(knockInLevel, knockOutLevel), std::max(knockInLevel, knockOutLevel), 0, soldCcy, start,
-                    fxIndex, cal, boughtAmount_, boughtAmount_, additionalInstruments, flippedAdditionalMultipliers,
+            QuantLib::ext::shared_ptr<InstrumentWrapper> dkoInstrument = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+                new DoubleBarrierOptionWrapper(doubleBarrier, npvCurrency_,
+                    envelope().additionalField("discount_curve", false), positionType == Position::Long ? false : true,
+                    expiryDate, expiryDate, settleType == Settlement::Physical ? true : false, underlying,
+                    DoubleBarrier::Type::KnockOut, spot, std::min(knockInLevel, knockOutLevel),
+                    std::max(knockInLevel, knockOutLevel), 0, soldCcy, start, fxIndex, cal, boughtAmount_,
+                    boughtAmount_, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
                     std::nullopt, nullptr, nullptr, strictBarrier));
 
             iw.push_back(dkoInstrument);
             fxRates.push_back(fx);
         }
-        instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, fxRates));
+        instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new CompositeInstrumentWrapper(iw, npvCurrency_,
+            envelope().additionalField("discount_curve", false), fxRates));
     }
+    instrument_->addPremiums(instrument_->multiplier(), option_.premiumData(), -bsInd, soldCcy, discountCurve,
+        engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
 
     if (start != Date() && !fxIndex_.empty()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days))

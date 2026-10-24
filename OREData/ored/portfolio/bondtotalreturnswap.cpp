@@ -309,7 +309,8 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     bondTRS->setPricingEngine(trsBondBuilder->engine(fundingLegData_.currency()));
     setSensitivityTemplate(*trsBondBuilder);
     addProductModelEngine(*trsBondBuilder);
-    instrument_.reset(new VanillaInstrument(bondTRS));
+    instrument_.reset(
+        new VanillaInstrument(bondTRS, npvCurrency_, envelope().additionalField("discount_curve", false)));
     // maturity_ = std::max(valuationDates.back(), paymentDates.back());
     maturity_ = bondIndex->bond()->maturityDate();
     maturityType_ = "Bond Maturity Date";
@@ -317,9 +318,6 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
 
     // cashflows will be generated as additional results in the pricing engine
 
-    legs_ = {};
-    legCurrencies_ = {};
-    legPayers_ = {};
 
     // add required bond and fx fixings for return calculation
     addToRequiredFixings(bondTRS->returnLeg(), QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings_));
