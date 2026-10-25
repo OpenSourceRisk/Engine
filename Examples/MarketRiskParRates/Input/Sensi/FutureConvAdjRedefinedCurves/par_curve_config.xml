@@ -1,0 +1,166 @@
+<CurveConfiguration>
+  <YieldCurves>
+    <YieldCurve>
+      <CurveId>USD-SOFR-FUT-CONV-ADJ</CurveId>
+      <CurveDescription/>
+      <Currency>USD</Currency>
+      <DiscountCurve>USD-SOFR-FUT-CONV-ADJ</DiscountCurve>
+      <Segments>
+        <Simple>
+          <Type>Deposit</Type>
+          <Quotes>
+            <Quote>MM/RATE/USD/SOFR/0D/1D</Quote>
+          </Quotes>
+          <Conventions>USD-ON-SOFR-DEPOSIT</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+          <ProjectionCurve>USD-SOFR-FUT-CONV-ADJ</ProjectionCurve>
+        </Simple>
+        <Simple>
+          <Type>Future</Type>
+          <Quotes>
+            <Quote>OI_FUTURE/PRICE/USD/2026-05/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2026-07/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2026-09/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2026-11/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2027-01/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2027-03/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2027-06/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2027-09/XCME:SRA/3M</Quote>
+            <Quote>OI_FUTURE/PRICE/USD/2028-03/XCME:SRA/3M</Quote>
+          </Quotes>
+          <IncludeConvexityAdjustment>true</IncludeConvexityAdjustment>
+          <Conventions>USD-SOFR-3M-FUTURES</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+        </Simple>
+        <Simple>
+          <Type>OIS</Type>
+          <Quotes>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/2Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/3Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/4Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/5Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/6Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/7Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/8Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/9Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/10Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/12Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/15Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/20Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/25Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/30Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/40Y</Quote>
+            <Quote optional="true">IR_SWAP/RATE/USD/SOFR/0D/1D/50Y</Quote>
+          </Quotes>
+          <Conventions>USD-SOFR-OIS</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+        </Simple>
+      </Segments>
+      <InterpolationVariable>Discount</InterpolationVariable>
+      <InterpolationMethod>LogLinear</InterpolationMethod>
+      <MixedInterpolationCutoff>1</MixedInterpolationCutoff>
+      <YieldCurveDayCounter>A365</YieldCurveDayCounter>
+      <Tolerance>0.0000000000010000</Tolerance>
+      <Extrapolation>true</Extrapolation>
+      <ExtrapolationMethod>ContinuousForward</ExtrapolationMethod>
+      <ExcludeT0FromInterpolation>false</ExcludeT0FromInterpolation>
+      <BootstrapConfig>
+        <Accuracy>0.0000000000010000</Accuracy>
+        <GlobalAccuracy>0.0000000000010000</GlobalAccuracy>
+        <DontThrow>false</DontThrow>
+        <MaxAttempts>5</MaxAttempts>
+        <MaxFactor>2</MaxFactor>
+        <MinFactor>2</MinFactor>
+        <DontThrowSteps>10</DontThrowSteps>
+        <Global>false</Global>
+        <SmoothnessLambda>0.0000000000000000</SmoothnessLambda>
+      </BootstrapConfig>
+      <Report/>
+    </YieldCurve>
+    <YieldCurve>
+      <CurveId>EUR-EURIBOR-3M-FUT-CONV-ADJ</CurveId>
+      <CurveDescription>EUR EURIBOR 3M Index Curve</CurveDescription>
+      <Currency>EUR</Currency>
+      <DiscountCurve>EUR-ESTER</DiscountCurve>
+      <Segments>
+        <Simple>
+          <Type>Deposit</Type>
+          <Quotes>
+            <Quote>MM/RATE/EUR/2D/3M</Quote>
+          </Quotes>
+          <Conventions>EUR-DEPOSIT</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+        </Simple>
+        <Simple>
+          <Type>Future</Type>
+          <Quotes>
+            <Quote>MM_FUTURE/PRICE/EUR/2026-10/XICE:FEI/3M</Quote>
+            <Quote>MM_FUTURE/PRICE/EUR/2026-12/XICE:FEI/3M</Quote>
+            <Quote>MM_FUTURE/PRICE/EUR/2027-03/XICE:FEI/3M</Quote>
+            <Quote>MM_FUTURE/PRICE/EUR/2027-09/XICE:FEI/3M</Quote>
+          </Quotes>
+          <IncludeConvexityAdjustment>true</IncludeConvexityAdjustment>
+          <Conventions>EURIBOR-3M-FUTURES</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+        </Simple>
+        <Simple>
+          <Type>Swap</Type>
+          <Quotes>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/2Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/3Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/4Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/5Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/6Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/7Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/8Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/9Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/10Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/12Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/15Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/20Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/25Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/30Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/40Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/50Y</Quote>
+            <Quote>IR_SWAP/RATE/EUR/2D/3M/60Y</Quote>
+          </Quotes>
+          <Conventions>EUR-EURIBOR-3M-SWAP</Conventions>
+          <PillarChoice>LastRelevantDate</PillarChoice>
+          <Priority>0</Priority>
+          <MinDistance>1</MinDistance>
+          <ProjectionCurve>EUR-EURIBOR-3M-FUT-CONV-ADJ</ProjectionCurve>
+        </Simple>
+      </Segments>
+      <InterpolationVariable>Discount</InterpolationVariable>
+      <InterpolationMethod>LogLinear</InterpolationMethod>
+      <MixedInterpolationCutoff>1</MixedInterpolationCutoff>
+      <YieldCurveDayCounter>A365</YieldCurveDayCounter>
+      <Tolerance>0.0000000000010000</Tolerance>
+      <Extrapolation>true</Extrapolation>
+      <ExtrapolationMethod>ContinuousForward</ExtrapolationMethod>
+      <ExcludeT0FromInterpolation>false</ExcludeT0FromInterpolation>
+      <BootstrapConfig>
+        <Accuracy>0.0000000000010000</Accuracy>
+        <GlobalAccuracy>0.0000000000010000</GlobalAccuracy>
+        <DontThrow>false</DontThrow>
+        <MaxAttempts>5</MaxAttempts>
+        <MaxFactor>2</MaxFactor>
+        <MinFactor>2</MinFactor>
+        <DontThrowSteps>10</DontThrowSteps>
+        <Global>false</Global>
+        <SmoothnessLambda>0.0000000000000000</SmoothnessLambda>
+      </BootstrapConfig>
+      <Report/>
+    </YieldCurve>
+  </YieldCurves>
+</CurveConfiguration>

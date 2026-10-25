@@ -1,0 +1,28 @@
+<ORE>
+  <Setup>
+    <Parameter name="asofDate">2026-08-17</Parameter>
+    <Parameter name="inputPath">Input</Parameter>
+    <Parameter name="outputPath">Output/Sensi/FutureConvAdjOriginalCurves</Parameter>
+    <Parameter name="logFile">log.txt</Parameter>
+    <Parameter name="logMask">31</Parameter>
+    <Parameter name="marketDataFile">SharedInputs/marketdata.csv</Parameter>
+    <Parameter name="fixingDataFile">SharedInputs/fixings.csv</Parameter>
+    <Parameter name="implyTodaysFixings">N</Parameter>
+    <Parameter name="curveConfigFile">SharedInputs/curveconfig.xml</Parameter>
+    <Parameter name="conventionsFile">SharedInputs/conventions.xml</Parameter>
+    <Parameter name="marketConfigFile">Sensi/FutureConvAdjOriginalCurves/todaysmarket.xml</Parameter>
+    <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
+    <Parameter name="portfolioFile">Sensi/FutureConvAdjOriginalCurves/portfolio.xml</Parameter>
+    <Parameter name="observationModel">None</Parameter>
+    <Parameter name="baseCurrency">USD</Parameter>
+  </Setup>
+  <Analytics>
+    <Analytic type="sensitivity">
+      <Parameter name="active">Y</Parameter>
+      <Parameter name="marketConfigFile">Sensi/FutureConvAdjOriginalCurves/simulation.xml</Parameter>
+      <Parameter name="sensitivityConfigFile">Sensi/FutureConvAdjOriginalCurves/sensitivity.xml</Parameter>
+      <Parameter name="outputPrecision">6</Parameter>
+      <Parameter name="outputSensitivityThreshold">0.0001</Parameter>
+    </Analytic>
+  </Analytics>
+</ORE>
