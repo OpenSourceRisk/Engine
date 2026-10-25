@@ -24,21 +24,35 @@ Array IrQGStateProcess::initialValues() const { return Array(size(), 0.0); }
 
 Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
-    // todo cache
+    Matrix gamma(parametrization_->n() + 1, parametrization_->n() + 1);
+    if (!gammaCache_.ready()) {
+        gamma = parametrization_->gamma(t);
+        gammaCache_.add(gamma, t);
+    } else {
+        gamma = gammaCache_.get(t);
+    }
 
-    bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
+    Array kappa(parametrization_->n() + 1);
+    if (!kappaCache_.ready()) {
+        kappa = parametrization_->kappa(t);
+        kappaCache_.add(kappa, t);
+    } else {
+        kappa = kappaCache_.get(t);
+    }
 
     Array result(size());
 
+    bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
+
     Array x(s.begin(), std::next(s.begin(), parametrization_->n() + 1));
-    Array drift_x = -parametrization_->kappa(t) * x;
+    Array drift_x = -kappa * x;
 
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
 
     if (ba) {
-        result[parametrization_->n() + 1] =
-            std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()), 0.0) +
-            DotProduct(x, parametrization_->gamma(t) * x);
+        result[parametrization_->n() + 1] = std::accumulate(s.begin(), std::next(s.begin(), parametrization_->n()),
+                                                0.0) +
+            DotProduct(x, gamma * x);
     }
 
     return result;
@@ -46,16 +60,23 @@ Array IrQGStateProcess::drift(Time t, const Array& s) const {
 
 Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
 
-    // todo cache
-
     Matrix result(size(), factors(), 0.0);
 
-    auto sigma = parametrization_->sigma(t);
+    if (!diffusionCache_.ready()) {
 
-    for (Size i = 0; i < parametrization_->n() + 1; ++i) {
-        for (Size j = 0; j < parametrization_->m() + 1; ++j) {
-            result(i, j) = sigma(j, i);
+        auto sigma = parametrization_->sigma(t);
+
+        for (Size i = 0; i < parametrization_->n() + 1; ++i) {
+            for (Size j = 0; j < parametrization_->m() + 1; ++j) {
+                result(i, j) = sigma(j, i);
+            }
         }
+
+        diffusionCache_.add(result, t);
+
+    } else {
+
+        result = diffusionCache_.get(t);
     }
 
     // note: the rest of the diffusion rows (if present for the aux state) is zero
@@ -64,11 +85,9 @@ Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
 }
 
 void IrQGStateProcess::resetCache(const Size timeSteps) const {
-    cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
-    timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
-    timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
-    cache_drift_.clear();
-    cache_diffusion_.clear();
+    kappaCache_ = PathIndependentCache<Array>(timeSteps);
+    gammaCache_ = PathIndependentCache<Matrix>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
     parametrization_->updateParametrization();
 }
 
