@@ -67,11 +67,16 @@ Matrix IrQGStateProcess::diffusion(Time t, const Array& s) const {
         auto sigma = parametrization_->sigma(t);
 
         for (Size i = 0; i < parametrization_->n() + 1; ++i) {
-            for (Size j = 0; j < parametrization_->m() + 1; ++j) {
+            for (Size j = 0; j < res.columns(); ++j) {
                 result(i, j) = sigma(j, i);
             }
         }
-
+        // note: the rest of the diffusion rows (if present for the aux state) is zero
+        for (Size i = parametrization_->n(); i < size(); ++i) {
+            for (Size j = 0; j < res.columns(); ++j) {
+                res(i, j) = 0.0;
+            }
+        }
         diffusionCache_.add(result, t);
 
     } else {

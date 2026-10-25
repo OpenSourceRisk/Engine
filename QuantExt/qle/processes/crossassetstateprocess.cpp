@@ -179,14 +179,7 @@ void CrossAssetStateProcess::resetCache(const Size timeSteps) const {
     updateMarketPriceOfRisk();
 
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->irModel(i)->stateProcess()))
-            p->resetCache(timeSteps);
-        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fBaStateProcess>(model_->irModel(i)->stateProcess()))
-            p->resetCache(timeSteps);
-        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwStateProcess>(model_->irModel(i)->stateProcess()))
-            p->resetCache(timeSteps);
-        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGStateProcess>(model_->irModel(i)->stateProcess()))
-            p->resetCache(timeSteps);
+        model_->irModel(i)->stateProcess()->resetCache(timeSteps);
     }
 
     if (!cacheApplicableGlobalLegacyPath_)

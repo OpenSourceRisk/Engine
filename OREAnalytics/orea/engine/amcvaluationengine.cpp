@@ -185,9 +185,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 
         auto process = model->stateProcess();
         Size nStates = process->size();
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-            tmp->resetCache(sgd->getGrid()->timeGrid().size() - 1);
-        }
+        process->resetCache(sgd->getGrid()->timeGrid().size() - 1);
 
         // set up buffers for path data
 

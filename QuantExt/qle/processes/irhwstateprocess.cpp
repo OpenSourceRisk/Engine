@@ -67,6 +67,11 @@ Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
             }
         }
         // note: the rest of the diffusion rows (if present for the aux state) is zero
+        for (Size i = parametrization_->n(); i < size(); ++i) {
+            for (Size j = 0; j < res.columns(); ++j) {
+                res(i, j) = 0.0;
+            }
+        }
         diffusionCache_.add(res, t);
     } else {
         res = diffusionCache_.get(t);
