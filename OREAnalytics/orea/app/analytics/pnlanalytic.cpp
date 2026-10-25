@@ -179,8 +179,8 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     std::map<std::string, std::vector<ore::data::TradeCashflowReportData>> tradeCashflowsT0;
     for (auto const& [tradeId, trade] : trades) {
         try {
-            tradeCashflowsT0[tradeId] =
-                trade->cashflows(effectiveResultCurrency, analytic()->market(), marketConfig, inputs_->includePastCashflows());
+            tradeCashflowsT0[tradeId] = trade->instrument()->cashflows(effectiveResultCurrency, analytic()->market(),
+                marketConfig, inputs_->includePastCashflows(), nullptr, CashflowDataMode::Report);
         } catch (std::exception& e) {
             ore::data::StructuredTradeErrorMessage(trade->id(), trade->tradeType(), "Error during cashflow report generation", e.what()).log();
         }

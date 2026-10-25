@@ -143,7 +143,8 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
     QL_REQUIRE(eqBuilder, "EquityAutoDeltaHedgedOption: no engine builder found for trade " << id());
     instrument->setPricingEngine(eqBuilder->engine(assetName, ccy));
 
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(instrument));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(instrument, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     setSensitivityTemplate(*eqBuilder);
 }

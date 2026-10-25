@@ -44,14 +44,21 @@ using QuantLib::Real;
 using QuantLib::Size;
 
 //! Composite Instrument Wrapper
-/*! A Composite Instrument Wrapper will return the sum npv for all wrappers passed in.
-    Notice that qlInstrument() will return a nullptr.
+/*! - A Composite Instrument Wrapper will return the sum npv for all wrappers passed in.
+    - Notice that qlInstrument() will return a nullptr.
+    - By default cashflows from all wrappers are included in their original form. A modifier
+      can be specified per wrapper though.
     \ingroup tradedata
 */
 class CompositeInstrumentWrapper : public ore::data::InstrumentWrapper {
 public:
+    using CashflowModifier = std::function<void(std::vector<TradeCashflowReportData>&, CashflowDataMode)>;
     CompositeInstrumentWrapper(const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers,
-                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date());
+        const std::string& npvCurrency, const std::string& discountCurve,
+        const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
+        const std::vector<CashflowModifier>& cashflowModifier = {});
+
+    static CashflowModifier identityCashflowModifier();
 
     void initialise(const std::vector<QuantLib::Date>& dates) override;
     void reset() override;
@@ -59,12 +66,18 @@ public:
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override;
     bool isOption() override;
+    std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
+        const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration, bool includePastCashflows,
+        const CashflowWindow* window = nullptr, CashflowDataMode mode = CashflowDataMode::Report) const override;
     const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& wrappers() const { return wrappers_; }
 
 protected:
     bool isOption_;
     std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers_;
     std::vector<QuantLib::Handle<Quote>> fxRates_;
+    std::vector<CashflowModifier> cashflowModifier_;
+    Size componentAdditionalInstruments_ = 0;
+    Size componentLegs_ = 0;
     Date valuationDate_;
     mutable std::map<std::string, QuantLib::ext::any> additionalResults_;
 };
