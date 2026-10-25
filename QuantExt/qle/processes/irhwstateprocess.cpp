@@ -60,7 +60,7 @@ Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
 
     Matrix res(size(), factors());
 
-    if (diffusionCache_.ready()) {
+    if (!diffusionCache_.ready()) {
         for (Size i = 0; i < parametrization_->n(); ++i) {
             for (Size j = 0; j < res.columns(); ++j) {
                 res(i, j) = parametrization_->sigma_x(t)(j, i);
