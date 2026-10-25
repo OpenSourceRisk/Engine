@@ -828,7 +828,7 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
         if (inclConvexityAdj) {
             QL_REQUIRE(quote.convexityAdjustment, "ParMarket: missing convexity quote for " << futureMd->name());
             convexityQuote = quote.convexityAdjustment->quote();
-            loader_->add(quote.convexityAdjustment);
+            loader_->add(quote.convexityAdjustment->clone());
         }
 
         // Create a rate helper.
