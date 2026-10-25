@@ -105,7 +105,8 @@ void CliquetOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     setSensitivityTemplate(*cliquetOptionBuilder);
     addProductModelEngine(*cliquetOptionBuilder);
 
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(cliquet));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(cliquet, currency_, envelope().additionalField("discount_curve", false)));
 
     npvCurrency_ = currency_;
     maturity_ = expiryDate;

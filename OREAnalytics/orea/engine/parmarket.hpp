@@ -54,6 +54,7 @@ class FXForwardQuote;
 class FXSpotQuote;
 class InMemoryLoader;
 class MarketDatum;
+class SimpleYieldCurveSegment;
 class TodaysMarket;
 class YieldCurve;
 class YieldCurveConfig;
@@ -340,6 +341,10 @@ private:
     // base market for currency `discCurveCcy`, from the `inccy` configuration.
     QuantLib::Handle<QuantLib::YieldTermStructure> getDiscountCurve(const std::string& discCurveId,
         const std::string& discCurveCcy, const QuantLib::ext::shared_ptr<ore::data::YieldCurveSpec>& parentYcs);
+
+    // Get future quotes and convexity adjustment quotes.
+    std::vector<QuantLib::ext::shared_ptr<ore::data::MarketDatum>> getFutureQuotes(
+        const QuantLib::ext::shared_ptr<ore::data::SimpleYieldCurveSegment>& futureSegment);
 };
 
 std::ostream& operator<<(std::ostream& os, const ParMarket::CurveSetupKey& k);

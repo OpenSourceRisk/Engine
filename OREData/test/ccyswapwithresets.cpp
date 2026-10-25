@@ -245,7 +245,7 @@ BOOST_AUTO_TEST_CASE(testCcySwapWithResetsPrice) {
 
     // check if sum(XNL) on resetting leg is zero
     Real sumXNL = 0;
-    const vector<Leg>& legs = swap2->legs();
+    const vector<Leg>& legs = ore::data::getLegs(swap2->instrument()->legInfo());
     for (Size i = 3; i < legs.size(); i++) {
         const QuantLib::Leg& leg = legs[i];
         for (Size j = 0; j < leg.size(); j++) {
@@ -362,7 +362,7 @@ BOOST_AUTO_TEST_CASE(testCcySwapWithResetsStartDatePrice) {
 
     // check if sum(XNL) on resetting leg is zero
     Real sumXNL = 0;
-    const vector<Leg>& legs = swap2->legs();
+    const vector<Leg>& legs = ore::data::getLegs(swap2->instrument()->legInfo());
     for (Size i = 3; i < legs.size(); i++) {
         const QuantLib::Leg& leg = legs[i];
         for (Size j = 0; j < leg.size(); j++) {

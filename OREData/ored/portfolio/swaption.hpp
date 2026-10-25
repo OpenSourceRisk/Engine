@@ -94,7 +94,7 @@ private:
     NotionalBoundSchedules lowerNotionalBounds_;
 
     //! build underlying swaps for exposure simulation
-    std::vector<QuantLib::ext::shared_ptr<Instrument>>
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>
     buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>&, const std::vector<Date>&, const bool isXccy);
 
     //! build underlying swaps for calibation under delta-gamma-adjusted method
@@ -108,7 +108,8 @@ private:
 
     //! build as a partial Bermudan swaption, i.e. as the basket of Bermudans replicating the notional bounds
     void buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy);
+                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy,
+                              std::vector<LegInfo> legInfo);
 
     //! get the builder for builderType, falling back to builderTypeFallback if it does not handle the instrument
     QuantLib::ext::shared_ptr<SwaptionEngineBuilder>

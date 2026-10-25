@@ -34,9 +34,8 @@ void SimpleCashflowCalculator::calculate(const QuantLib::ext::shared_ptr<Trade>&
 
     CashflowWindow window(datePrev, date);
 
-    for (const auto& cashflow :
-         trade->cashflows(std::string(), simMarket, Market::defaultConfiguration, true, &window,
-                          CashflowDataMode::Core)) {
+    for (const auto& cashflow : trade->instrument()->cashflows(std::string(), simMarket, Market::defaultConfiguration,
+             true, &window, CashflowDataMode::Core)) {
         outputCube->set(CashflowCube::Flow(cashflow.currency, cashflow.amount),
                         outputCube->index(trade->envelope().nettingSetId()), outputCube->index(cashflow.payDate),
                         sample);
