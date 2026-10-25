@@ -3,7 +3,7 @@
     <DiscountCurve ccy="EUR">
       <ShiftScheme>Forward</ShiftScheme>
       <ParShift>
-        <CurveId>EUR-IN-USD</CurveId>
+        <CurveId>EUR-IN-USD-FUT-CONV-ADJ</CurveId>
         <Groupings>
           <Grouping>
             <Definitions>
@@ -28,7 +28,7 @@
         <LinkedCurve type="IndexCurve" identifier="USD-SOFR"/>
       </LinkedCurves>
       <ParShift>
-        <CurveId>USD-SOFR</CurveId>
+        <CurveId>USD-SOFR-FUT-CONV-ADJ</CurveId>
         <Groupings>
           <Grouping>
             <Definitions>
@@ -69,7 +69,7 @@
     <IndexCurve index="EUR-EURIBOR-3M">
       <ShiftScheme>Forward</ShiftScheme>
       <ParShift>
-        <CurveId>EUR-EURIBOR-3M</CurveId>
+        <CurveId>EUR-EURIBOR-3M-FUT-CONV-ADJ</CurveId>
         <Groupings>
           <Grouping>
             <Definitions>

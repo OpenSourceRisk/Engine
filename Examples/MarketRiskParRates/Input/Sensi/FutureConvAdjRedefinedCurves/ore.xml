@@ -8,7 +8,7 @@
     <Parameter name="marketDataFile">SharedInputs/marketdata.csv</Parameter>
     <Parameter name="fixingDataFile">SharedInputs/fixings.csv</Parameter>
     <Parameter name="implyTodaysFixings">N</Parameter>
-    <Parameter name="curveConfigFile">SharedInputs/curveconfig_conv_adj.xml</Parameter>
+    <Parameter name="curveConfigFile">SharedInputs/curveconfig.xml</Parameter>
     <Parameter name="conventionsFile">SharedInputs/conventions.xml</Parameter>
     <Parameter name="marketConfigFile">Sensi/FutureConvAdjRedefinedCurves/todaysmarket.xml</Parameter>
     <Parameter name="pricingEnginesFile">SharedInputs/pricingengine.xml</Parameter>
