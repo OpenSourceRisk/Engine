@@ -43,29 +43,6 @@ using QuantExt::CashSettledEuropeanOption;
 namespace ore {
 namespace data {
 
-namespace {
-
-class CashSettlementExerciseValue : public Instrument {
-public:
-    explicit CashSettlementExerciseValue(const ext::shared_ptr<Instrument>& settlementInstrument)
-        : settlementInstrument_(settlementInstrument) {
-        registerWith(settlementInstrument_);
-    }
-
-    bool isExpired() const override { return false; }
-
-protected:
-    void performCalculations() const override {
-        settlementInstrument_->recalculate();
-        NPV_ = settlementInstrument_->NPV();
-    }
-
-private:
-    ext::shared_ptr<Instrument> settlementInstrument_;
-};
-
-} // namespace
-
 void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
     setNotionalAndCurrencies();
 
@@ -517,17 +494,13 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
     // Get any premiums that need to be added to the wrapper.
     bool isLong = positionType == Position::Long;
     if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
-        auto exerciseValue = cashSettlementExerciseInstrument
-            ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
-            : mainInstrument;
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
         instrument_ = ext::make_shared<EuropeanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
             expiryDate_, cashSettlementPaymentDate, false,
             ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
             quantity_);
     } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
-        auto exerciseValue = cashSettlementExerciseInstrument
-            ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
-            : mainInstrument;
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
         instrument_ = ext::make_shared<AmericanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
             expiryDate_, cashSettlementPaymentDate, false,
             ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
