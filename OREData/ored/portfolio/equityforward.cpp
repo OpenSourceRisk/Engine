@@ -129,8 +129,9 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         eqName(), equityCcy, longShort, quantity_, maturity, strike, paymentDate, ccy, fxIndex, fixingDate);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(inst));
-    
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(inst, npvCurrency_, envelope().additionalField("discount_curve", false)));
+
     // Pricing engine
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder(tradeType_);
     auto eqFwdBuilder = QuantLib::ext::dynamic_pointer_cast<EquityForwardEngineBuilderBase>(builder);

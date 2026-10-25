@@ -2361,16 +2361,24 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
     // Store the cashflow generator function for the future instrument.
     std::function<vector<TradeCashflowReportData>()> cfGenerator;
 
-    auto pc = segment->pillarChoice();
+    // Collect the future price and convexity quotes.
+    vector<ext::shared_ptr<MarketDatum>> quotes;
+    for (const auto& quoteId : futureSegment->quotes()) {
+        if (auto marketQuote = loader_.get(quoteId, asofDate_))
+            quotes.push_back(marketQuote);
+    }
 
-    for (const auto& [_, quote] : populateFutureQuotes(futureSegment)) {
+    auto pc = segment->pillarChoice();
+    for (const auto& [_, quote] : organiseFutureQuotes(quotes)) {
+
         auto const& marketQuote = quote.price;
         if (!marketQuote)
             continue;
+
         Handle<Quote> convexityQuote;
         if (futureSegment->includeConvexityAdjustment()) {
-            QL_REQUIRE(quote.convexityAdjustment,
-                       "YieldCurve::addFutures(): missing convexity adjustment quote for " << marketQuote->name());
+            QL_REQUIRE(quote.convexityAdjustment, "YieldCurve::addFutures(): missing convexity adjustment quote for "
+                << marketQuote->name());
             convexityQuote = quote.convexityAdjustment->quote();
         }
 
@@ -2383,8 +2391,8 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             auto futureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote);
             QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'OIFutureQuote'.");
 
-            auto oiFuturehelper =
-                createOiFutureHelper(asofDate_, futureQuote, convexityQuote, futureConvention, onIndex, pc);
+            auto oiFuturehelper = createOiFutureHelper(asofDate_, futureQuote, convexityQuote,
+                futureConvention, onIndex, pc);
             if (!oiFuturehelper)
                 continue;
 
@@ -3813,41 +3821,6 @@ void YieldCurve::addCrossCcyResettingFixFloatSwaps(const Size index,
     }
 }
 
-YieldCurve::FutureQuoteMap
-YieldCurve::populateFutureQuotes(const ext::shared_ptr<SimpleYieldCurveSegment>& futureSegment) const {
-    FutureQuoteMap result;
-    for (const auto& quoteId : futureSegment->quotes()) {
-        auto marketQuote = loader_.get(quoteId, asofDate_);
-        if (!marketQuote)
-            continue;
-        FutureKey key;
-        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
-            key = {mm->ccy(), mm->expiry(), mm->contract(), mm->tenor()};
-        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
-            key = {oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor()};
-        } else {
-            QL_FAIL("YieldCurve::addFutures(): internal error: can not cast future quote to MMFutureQuote or "
-                    "OIFutureQuote. contact dev.");
-        }
-        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
-            auto& v = result[key];
-            QL_REQUIRE(!v.price,
-                       "YieldCurve::populateFutureQuotes(): duplicate future price quote " << marketQuote->name());
-            v.price = marketQuote;
-        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
-            auto& v = result[key];
-            QL_REQUIRE(!v.convexityAdjustment,
-                       "YieldCurve::populateFutureQuotes(): duplicate future convexity adjustment quote "
-                           << marketQuote->name());
-            v.convexityAdjustment = marketQuote;
-        } else {
-            QL_FAIL("YieldCurve::addFutures(): quote type of future (" << marketQuote->quoteType()
-                                                                       << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
-        }
-    }
-    return result;
-}
-
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
 
 const Handle<YieldTermStructure>& YieldCurve::flattenedHandle(const string& specName) const {
@@ -4102,10 +4075,10 @@ ext::shared_ptr<FraRateHelper> createFraHelper(const ext::shared_ptr<MarketDatum
     QL_FAIL("Market quote '" << quote->name() << "' was not of type 'ImmFraQuote' or 'FRAQuote'.");
 }
 
-ext::shared_ptr<OvernightIndexFutureRateHelper>
-createOiFutureHelper(const Date& asof, const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
-                     const ext::shared_ptr<FutureConvention>& convention,
-                     const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
+ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date& asof,
+    const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
+    const ext::shared_ptr<FutureConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Check that the tenor of the quote is expressed in months or years.
     // Otherwise, the date calculations below do not make sense.
@@ -4134,9 +4107,8 @@ createOiFutureHelper(const Date& asof, const ext::shared_ptr<OIFutureQuote>& quo
 }
 
 ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const ext::shared_ptr<MMFutureQuote>& quote,
-                                                        const Handle<Quote>& convexityQuote,
-                                                        const ext::shared_ptr<FutureConvention>& convention,
-                                                        YieldCurveSegment::PillarChoice pc) {
+    const Handle<Quote>& convexityQuote, const ext::shared_ptr<FutureConvention>& convention,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Validate the date generation rule.
     using FCDGR = FutureConvention::DateGenerationRule;
@@ -4174,12 +4146,11 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
     if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
         Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, convexityQuote, futuresType,
-                                                   effPillarChoice, customPillarDate,
-                                                   allowCustomPillarAfterLatestRelevantDate);
+            effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
     } else {
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
-                                                   convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
-                                                   allowCustomPillarAfterLatestRelevantDate);
+            convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
+            allowCustomPillarAfterLatestRelevantDate);
     }
 }
 
@@ -4482,6 +4453,40 @@ Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c) {
     } else {
         QL_FAIL("pillarChoice: yield curve pillar choice (" << static_cast<int>(c) << ") not handled.");
     }
+}
+
+FutureQuoteMap organiseFutureQuotes(const vector<ext::shared_ptr<MarketDatum>>& quotes) {
+
+    FutureQuoteMap result;
+
+    for (const auto& marketQuote : quotes) {
+
+        FutureKey key;
+        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
+            key = {mm->ccy(), mm->expiry(), mm->contract(), mm->tenor()};
+        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
+            key = {oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor()};
+        } else {
+            QL_FAIL("organiseFutureQuotes: internal error: can not cast future quote to "
+                "MMFutureQuote or OIFutureQuote. contact dev.");
+        }
+
+        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.price, "organiseFutureQuotes: duplicate future price quote " << marketQuote->name());
+            v.price = marketQuote;
+        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.convexityAdjustment, "organiseFutureQuotes: duplicate future convexity adjustment quote "
+                << marketQuote->name());
+            v.convexityAdjustment = marketQuote;
+        } else {
+            QL_FAIL("organiseFutureQuotes: quote type of future (" << marketQuote->quoteType()
+                << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
+        }
+    }
+
+    return result;
 }
 
 } // namespace data

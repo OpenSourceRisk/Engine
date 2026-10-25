@@ -564,7 +564,7 @@ Another example is partitioning the quotes into tenor groups as shown below in t
 
 #### Gridded
 
-Another feature shown in the `Mixed` example is the use of an exogenous tenor structure similar to that used for zero rates. We use the concrete example below for `AUD-AONIA` to demonstrate the configuration. The `ShiftTenors` node is provided to indicate that we want this gridded approach. The *par implied curve* is generated for `AUD-AONIA` as explained above in previous examples. It has its own set of pillar dates and corresponding pillar times along with par rate quotes at these times. The single shift in the `ShiftSize` node is applied at each tenor in the `ShiftTenors` node to give a sensitivity for each such tenor. The application of the shift for a given shift tenor induces a shift on the surrounding par rates. The bump mechanism is the same as that applied for zero rates i.e. flat at the edges and linear between shift tenors. We provide tables below to explain the shift mechanism in more detail.
+Another feature shown in the `Mixed` example is the use of an exogenous tenor structure similar to that used for zero rates. We use the concrete example below for `AUD-AONIA` to demonstrate the configuration. The `ShiftTenors` node is provided to indicate that we want this gridded approach. The *par implied curve* is generated for `AUD-AONIA` as explained above in previous examples. It has its own set of pillar dates and corresponding pillar times along with par rate quotes at these times. The single shift in the `ShiftSize` node is applied at each tenor in the `ShiftTenors` node to give a sensitivity for each such tenor. The application of the shift for a given shift tenor induces a shift on the surrounding par rates. The bump mechanism is the same as that applied for zero rates i.e. flat at the edges and linear between shift tenors.
 
 ```xml
 <IndexCurve index="AUD-AONIA">
@@ -578,41 +578,9 @@ Another feature shown in the `Mixed` example is the use of an exogenous tenor st
 </IndexCurve>
 ```
 
-The valuation date in the example is 17 Aug 2026. The shift tenors and corresponding times are given in the following table. The times are generated using `A365F` day count between valuation date and valuation date plus shift tenor.
+### Example: `FutureConvAdj...Curves`
 
-| **tenor** | 2W      | 1M      | 3M      | 6M      | 1Y      | 2Y      | 3Y      | 5Y      | 10Y      | 15Y      | 20Y      | 30Y      |
-| --------- | ------- | ------- | ------- | ------- | ------- | ------- | ------- | ------- | -------- | -------- | -------- | -------- |
-| **time**  | 0.03836 | 0.08493 | 0.25205 | 0.50411 | 1.00000 | 2.00274 | 3.00274 | 5.00274 | 10.00822 | 15.01096 | 20.01370 | 30.02192 |
-
-The shifts are then applied on the par rates to generate a shifted set of par rates for each tenor. The `base` column below gives the par rates for the `AUD-AONIA` curve and `times` gives the pillar times. The columns `2W`, `1M`, ..., `30Y` give the shifted par rates for that tenor resulting from applying a 1bp shift at the corresponding shift time.
-
-| times   | base     | 2W       | 1M       | 3M       | 6M       | 1Y       | 2Y       | 3Y       | 5Y       | 10Y      | 15Y      | 20Y      | 30Y      |
-| ------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
-| 0.0027  | 0.043500 | 0.043600 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 | 0.043500 |
-| 0.0301  | 0.043530 | 0.043630 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 | 0.043530 |
-| 0.1014  | 0.043590 | 0.043590 | 0.043680 | 0.043600 | 0.043590 | 0.043590 | 0.043590 | 0.043590 | 0.043590 | 0.043590 | 0.043590 | 0.043590 | 0.043590 |
-| 0.1781  | 0.043780 | 0.043780 | 0.043824 | 0.043836 | 0.043780 | 0.043780 | 0.043780 | 0.043780 | 0.043780 | 0.043780 | 0.043780 | 0.043780 | 0.043780 |
-| 0.2685  | 0.044070 | 0.044070 | 0.044070 | 0.044163 | 0.044077 | 0.044070 | 0.044070 | 0.044070 | 0.044070 | 0.044070 | 0.044070 | 0.044070 | 0.044070 |
-| 0.3507  | 0.044390 | 0.044390 | 0.044390 | 0.044451 | 0.044429 | 0.044390 | 0.044390 | 0.044390 | 0.044390 | 0.044390 | 0.044390 | 0.044390 | 0.044390 |
-| 0.4301  | 0.044670 | 0.044670 | 0.044670 | 0.044699 | 0.044741 | 0.044670 | 0.044670 | 0.044670 | 0.044670 | 0.044670 | 0.044670 | 0.044670 | 0.044670 |
-| 0.5205  | 0.044900 | 0.044900 | 0.044900 | 0.044900 | 0.044997 | 0.044903 | 0.044900 | 0.044900 | 0.044900 | 0.044900 | 0.044900 | 0.044900 | 0.044900 |
-| 0.7589  | 0.045460 | 0.045460 | 0.045460 | 0.045460 | 0.045509 | 0.045511 | 0.045460 | 0.045460 | 0.045460 | 0.045460 | 0.045460 | 0.045460 | 0.045460 |
-| 1.0164  | 0.045800 | 0.045800 | 0.045800 | 0.045800 | 0.045800 | 0.045898 | 0.045802 | 0.045800 | 0.045800 | 0.045800 | 0.045800 | 0.045800 | 0.045800 |
-| 1.5205  | 0.045510 | 0.045510 | 0.045510 | 0.045510 | 0.045510 | 0.045558 | 0.045562 | 0.045510 | 0.045510 | 0.045510 | 0.045510 | 0.045510 | 0.045510 |
-| 2.0192  | 0.045480 | 0.045480 | 0.045480 | 0.045480 | 0.045480 | 0.045480 | 0.045578 | 0.045482 | 0.045480 | 0.045480 | 0.045480 | 0.045480 | 0.045480 |
-| 3.0164  | 0.045260 | 0.045260 | 0.045260 | 0.045260 | 0.045260 | 0.045260 | 0.045260 | 0.045359 | 0.045261 | 0.045260 | 0.045260 | 0.045260 | 0.045260 |
-| 4.0137  | 0.045410 | 0.045410 | 0.045410 | 0.045410 | 0.045410 | 0.045410 | 0.045410 | 0.045459 | 0.045461 | 0.045410 | 0.045410 | 0.045410 | 0.045410 |
-| 5.0137  | 0.045790 | 0.045790 | 0.045790 | 0.045790 | 0.045790 | 0.045790 | 0.045790 | 0.045790 | 0.045890 | 0.045790 | 0.045790 | 0.045790 | 0.045790 |
-| 6.0219  | 0.046340 | 0.046340 | 0.046340 | 0.046340 | 0.046340 | 0.046340 | 0.046340 | 0.046340 | 0.046420 | 0.046360 | 0.046340 | 0.046340 | 0.046340 |
-| 7.0219  | 0.046940 | 0.046940 | 0.046940 | 0.046940 | 0.046940 | 0.046940 | 0.046940 | 0.046940 | 0.047000 | 0.046980 | 0.046940 | 0.046940 | 0.046940 |
-| 8.0219  | 0.047580 | 0.047580 | 0.047580 | 0.047580 | 0.047580 | 0.047580 | 0.047580 | 0.047580 | 0.047620 | 0.047640 | 0.047580 | 0.047580 | 0.047580 |
-| 9.0192  | 0.048180 | 0.048180 | 0.048180 | 0.048180 | 0.048180 | 0.048180 | 0.048180 | 0.048180 | 0.048200 | 0.048260 | 0.048180 | 0.048180 | 0.048180 |
-| 10.0192 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048700 | 0.048800 | 0.048700 | 0.048700 | 0.048700 |
-| 12.0247 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049550 | 0.049610 | 0.049590 | 0.049550 | 0.049550 |
-| 15.0219 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050440 | 0.050540 | 0.050440 | 0.050440 |
-| 20.0274 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050850 | 0.050950 | 0.050850 |
-| 25.0329 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050540 | 0.050590 | 0.050590 |
-| 30.0384 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.049960 | 0.050060 |
+The examples `FutureConvAdjOriginalCurves` and `FutureConvAdjRedefinedCurves` show that `Future` segments in yield curve configurations can have `IncludeConvexityAdjustment` set to `true` and that the implied par future quotes take these convexity adjustments into account. In particular, in the output `sensitivity_config.csv` file, the implied future prices in the `BaseValue` column match the input future prices in the `marketdata.csv` file. This works when using the original curve configurations from the *main curve configuration* as shown in `FutureConvAdjOriginalCurves` or when using redefined curve configurations from a separate *par curve configuration* as shown in `FutureConvAdjRedefinedCurves`. Note that when `IncludeConvexityAdjustment` is set to `true`, the convexity adjustment quote associated with the configured future price quote must be present in the `marketdata.csv` file. In particular, the set-up does not imply a convexity adjustment because it can't in theory and hence it does not allow for shifts of the convexity adjustment quotes. The convexity adjustment quotes are taken from the market data file and are fixed.
 
 ## Par Rates in Stress Analysis
 

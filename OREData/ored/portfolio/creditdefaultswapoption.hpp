@@ -122,9 +122,7 @@ private:
 
     //! Add the premium payment
     Date addPremium(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const QuantLib::Currency& tradeCurrency,
-                    const std::string& marketConfig,
-                    std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
-                    std::vector<QuantLib::Real>& additionalMultipliers);
+                    const std::string& marketConfig);
 };
 
 }

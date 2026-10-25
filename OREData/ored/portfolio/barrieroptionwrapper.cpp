@@ -55,18 +55,18 @@ Real BarrierOptionWrapper::NPV() const {
     if (exercised_) {
         Real npv;
         if (barrierType_ == Barrier::DownOut || barrierType_ == Barrier::UpOut)
-            npv = (today == exerciseDate_) ? multiplier2() * rebate_ * undMultiplier_ : 0.0;
+            npv = (today == exerciseDate_) ? (isLong() ? 1.0 : -1.0) * rebate_ * underlyingMultiplier() : 0.0;
         else
-            npv = multiplier2() * getTimedNPV(activeUnderlyingInstrument_) * undMultiplier_;
-        
+            npv = (isLong() ? 1.0 : -1.0) * getTimedNPV(activeUnderlyingInstrument_) * underlyingMultiplier();
+
         return npv + addNPV;
     } else {
         // if not exercised we just return the original option's NPV
-        Real npv = multiplier2() * getTimedNPV(instrument_) * multiplier_;
+        Real npv = getTimedNPV(instrument_) * multiplier();
 
         // Handling the edge case where barrier = strike, is KO, and underlying is only ITM when inside KO barrier.
         // NPV should then be zero, but the pricing engine might not necessarily be pricing it as zero at the boundary.
-        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_);
+        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_->qlInstrument());
         if (vanillaOption) {
             auto payoff = QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(vanillaOption->payoff());
             if (payoff && strikeAtBarrier(payoff->strike()) && 
@@ -88,7 +88,7 @@ const std::map<std::string, QuantLib::ext::any>& BarrierOptionWrapper::additiona
         else
             return emptyMap;
     } else {
-        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_);
+        auto vanillaOption = QuantLib::ext::dynamic_pointer_cast<VanillaOption>(activeUnderlyingInstrument_->qlInstrument());
         if (vanillaOption) {
             auto payoff = QuantLib::ext::dynamic_pointer_cast<StrikedTypePayoff>(vanillaOption->payoff());
             if (payoff && strikeAtBarrier(payoff->strike()) && 

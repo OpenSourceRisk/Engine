@@ -119,13 +119,12 @@ void EquityOutperformanceOption::build(const QuantLib::ext::shared_ptr<EngineFac
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(),
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(inst, currency_, envelope().additionalField("discount_curve", false), mult));
+    Date lastPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                        -bsInd, ccy, discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
 
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(inst, mult, additionalInstruments, additionalMultipliers));
     npvCurrency_ = currency_;
     maturity_ = std::max(lastPremiumDate, std::max(maturity_, valuationDate));
     maturityType_ = maturity_ == lastPremiumDate ? "Last Premium Date"
