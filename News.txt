@@ -7,7 +7,7 @@ ORE v18 contains a breaking change regarding the premium input for swaption stra
 
 Analytics:
 
-- introduce par curves in scenario simimulation market for sensitivity calculation and stress testing
+- introduce par curves in scenario simulation market for sensitivity calculation and stress testing
 - add support for SIMM 2.9+2606
 - add AllocatedFBA,FCA to xva report
 - add quadratic Gaussian model for exposure simulation
@@ -21,7 +21,7 @@ Analytics:
 
 Instrument Coverage and Pricing:
 
-- swaption straddle to be constrcuted with full premium for the whole straddle (breaking change, ore expected
+- swaption straddle to be constructed with full premium for the whole straddle (breaking change, ore expected
   the halved premium before)
 - swaption straddle is now generating flows in the cashflow report
 - support cap / floor in non-standard ibor legs
