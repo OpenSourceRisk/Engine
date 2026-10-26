@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/lexical_cast.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <boost/numeric/ublas/operation.hpp>
@@ -30,6 +31,7 @@
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/marketdata/inflationcurve.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -1178,7 +1180,10 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
             QL_FAIL("ParSensitivityInstrumentBuilder::makeIrFuture(): OIS Future with expiry "
                     << term << " has already expired (expiry date: " << immDate << ", asof: " << asof << ")");
         }
-        auto helper = QuantLib::ext::make_shared<MoneyMarketFuture>(index, immDate, Handle<Quote>());
+        Date maturityDate = getMmFutureEndDate(index, immDate, term.month(), term.year(),
+                                               futureConvention->mmFutureRateHelperEndDate(),
+                                               futureConvention->dateGenerationRule());
+        auto helper = QuantLib::ext::make_shared<MoneyMarketFuture>(index, immDate, maturityDate, Handle<Quote>());
 
         return {helper, helper->maturityDate()};
     }
@@ -1336,14 +1341,14 @@ std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Date> ParSensitivityI
 
     // attach curves to indices
 
-    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve);
+    bmaIndex = QuantLib::ext::make_shared<BMAIndex>(bmaIndexCurve, conv->bmaLegCalendar(), conv->bmaLegDayCounter());
     index = index->clone(indexCurve);
 
     // create helper (note: 3M and ModifiedFollowing are hardcoded, maybe we want to expose them in conventions later)
 
     auto helper = QuantLib::ext::make_shared<BMASwapRateHelper>(
-        Handle<Quote>(), term, bmaIndex->fixingDays(), bmaIndex->fixingCalendar(), 3 * Months, ModifiedFollowing,
-        bmaIndex->dayCounter(), bmaIndex, conv->bmaPaymentCalendar(), conv->bmaPaymentConvention(),
+        Handle<Quote>(), term, conv->bmaSettlementDays(), conv->bmaLegCalendar(), 3 * Months, ModifiedFollowing,
+        conv->bmaLegDayCounter(), bmaIndex, conv->bmaPaymentCalendar(), conv->bmaPaymentConvention(),
         conv->bmaPaymentLag(), conv->indexSettlementDays(), conv->indexPaymentPeriod(), conv->indexConvention(), index,
         conv->indexPaymentCalendar(), conv->indexPaymentConvention(), conv->indexPaymentLag(),
         conv->overnightLockoutDays(), discountCurve);

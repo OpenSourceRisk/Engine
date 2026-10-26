@@ -18,7 +18,9 @@
 
 #include <ored/portfolio/builders/forwardbond.hpp>
 #include <qle/termstructures/creditcurve.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/log.hpp>
 
 #include <qle/pricingengines/mclgmfwdbondengine.hpp>
@@ -135,7 +137,8 @@ QuantLib::ext::shared_ptr<PricingEngine> CamAmcFwdBondEngineBuilder::buildMcEngi
         parseInteger(engineParameter("Regression.MaxSimTimesIR", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
-        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")));
+        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")));
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>

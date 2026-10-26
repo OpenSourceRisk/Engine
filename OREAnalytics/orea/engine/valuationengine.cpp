@@ -21,6 +21,7 @@
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/valuationcalculator.hpp>
 #include <orea/engine/valuationengine.hpp>
+#include <orea/engine/cashflowcalculator.hpp>
 #include <orea/simulation/simmarket.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
 
@@ -30,7 +31,6 @@
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/progressbar.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/osutils.hpp>
@@ -81,7 +81,8 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                                 QuantLib::ext::shared_ptr<analytics::NPVCube> outputCubeNettingSet,
                                 QuantLib::ext::shared_ptr<analytics::NPVCube> outputCptyCube,
                                 vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>> cptyCalculators, bool dryRun,
-                                Errors* errors) {
+                                Errors* errors, QuantLib::ext::shared_ptr<analytics::CashflowCube> outputCashflowCube,
+                                vector<QuantLib::ext::shared_ptr<CashflowCalculator>> cashflowCalculators) {
 
     struct SimMarketResetter {
         ~SimMarketResetter() {
@@ -177,7 +178,8 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
         }
 
         if (om == ObservationMode::Mode::Unregister) {
-            for (const Leg& leg : trade->legs()) {
+            for (const auto& info : trade->instrument()->legInfo()) {
+                const Leg& leg = info.leg;
                 for (Size n = 0; n < leg.size(); n++) {
                     QuantLib::ext::shared_ptr<FloatingRateCoupon> frc =
                         QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(leg[n]);
@@ -225,12 +227,13 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                 Date closeOutDate = dg_->closeOutDateFromValuationDate(valueDate);
                 populateCube(valueDate, cubeDateIndex, sample, true, false, scenarioUpdated, trades, optionWrappers,
                              errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                             outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, errors, timings);
+                             outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cashflowCalculators,
+                             outputCashflowCube, errors, timings);
                 if (closeOutDate != Date()) {
                     populateCube(closeOutDate, cubeDateIndex, sample, false, mporStickyDate, scenarioUpdated, trades,
                                  optionWrappers, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators,
                                  outputCube, outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube,
-                                 errors, timings);
+                                 cashflowCalculators, outputCashflowCube, errors, timings);
                 }
             }
         } else {
@@ -249,7 +252,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                         populateCube(d, valueDateIndex, sample, false, mporStickyDate, scenarioUpdated, trades,
                                      optionWrappers, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators,
                                      outputCube, outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube,
-                                     errors, timings);
+                                     cashflowCalculators, outputCashflowCube, errors, timings);
                         scenarioUpdated = true;
                     }
                 }
@@ -260,8 +263,8 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                         closeOutDateToValueDateIndex[closeOutDate].push_back(cubeDateIndex);
                     populateCube(d, cubeDateIndex, sample, true, false, scenarioUpdated, trades, optionWrappers,
                                  errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                                 outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, errors,
-                                 timings);
+                                 outputCubeNettingSet, counterparties, cptyCalculators, outputCptyCube, cashflowCalculators,
+                                 outputCashflowCube, errors, timings);
                     scenarioUpdated = true;
                 }
             }
@@ -316,12 +319,19 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
     LOG("  Pricing         : " << static_cast<double>(timings.pricingTime) * 1E-3 << " mus");
     LOG("  Fixing          : " << static_cast<double>(timings.fixingTime) * 1E-3 << " mus");
     LOG("  Calibration     : " << static_cast<double>(timings.calibrationTime) * 1E-3 << " mus");
-    LOG("  Residual        : " << static_cast<double>(timings.loopTime - timings.updateDateTime -
-                                                      timings.updateScenarioTime - timings.refreshTime -
-                                                      timings.asdTime - timings.pricingTime - timings.fixingTime -
-                                                      timings.calibrationTime) *
-                                      1E-3
-                               << " mus");
+
+    // Convert to double before subtracting so that a negative residual, which
+    // would indicate inconsistent timing accounting, does not underflow.
+    double residual =
+        static_cast<double>(timings.loopTime) -
+        static_cast<double>(timings.updateDateTime) -
+        static_cast<double>(timings.updateScenarioTime) -
+        static_cast<double>(timings.refreshTime) -
+        static_cast<double>(timings.asdTime) -
+        static_cast<double>(timings.pricingTime) -
+        static_cast<double>(timings.fixingTime) -
+        static_cast<double>(timings.calibrationTime);
+    LOG("  Residual        : " << residual * 1E-3 << " mus");
 
     // for trades with errors set output cube values to zero depending on chosen error policy
     i = 0;
@@ -344,7 +354,10 @@ void ValuationEngine::runCalculators(bool isCloseOutDate,
                                      std::vector<bool>& tradeHasSampleError,
                                      const std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>>& calculators,
                                      QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
-                                     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet, const Date& d,
+                                     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet,
+                                     const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
+                                     QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube,
+                                     const Date& d,
                                      const Size cubeDateIndex, const Size sample, const string& label,
                                      Errors* errors) {
     ObservationMode::Mode om = ObservationMode::instance().mode();
@@ -366,6 +379,10 @@ void ValuationEngine::runCalculators(bool isCloseOutDate,
             for (auto& calc : calculators)
                 calc->calculate(trade, j, simMarket_, outputCube, outputCubeNettingSet, d, cubeDateIndex, sample,
                                 isCloseOutDate);
+            for (auto& calc : cashflowCalculators)
+                calc->calculate(trade, j, simMarket_, outputCashflowCube, d,
+                                cubeDateIndex == 0 ? simMarket_->asofDate() : outputCube->dates()[cubeDateIndex - 1],
+                                sample);
         } catch (const std::exception& e) {
             string expMsg = "date = " + ore::data::to_string(io::iso_date(d)) +
                             ", sample = " + ore::data::to_string(sample) + ", label = " + label + ": " + e.what();
@@ -412,7 +429,9 @@ void ValuationEngine::populateCube(
     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCube,
     QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCubeNettingSet, const std::map<string, Size>& counterparties,
     const vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>& cptyCalculators,
-    QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube, Errors* errors, Timings& timings) {
+    QuantLib::ext::shared_ptr<analytics::NPVCube>& outputCptyCube,
+    const std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>& cashflowCalculators,
+    QuantLib::ext::shared_ptr<analytics::CashflowCube>& outputCashflowCube, Errors* errors, Timings& timings) {
 
     QL_REQUIRE(cubeDateIndex >= 0, "first date should be a valuation date");
 
@@ -473,7 +492,8 @@ void ValuationEngine::populateCube(
         tradeExercisable(false, optionWrappers);
 
     runCalculators(!isValueDate, trades, errorPolicy, tradeHasT0Error, tradeHasSampleError, calculators, outputCube,
-                   outputCubeNettingSet, d, cubeDateIndex, sample, simMarket_->label(), errors);
+                   outputCubeNettingSet, cashflowCalculators, outputCashflowCube, d, cubeDateIndex, sample, simMarket_->label(),
+                   errors);
 
     if (isStickyDate && !isValueDate)
         tradeExercisable(true, optionWrappers);

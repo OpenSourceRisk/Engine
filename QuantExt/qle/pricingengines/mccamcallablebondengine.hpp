@@ -68,7 +68,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global);
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange);
 
     //! Destructor
     virtual ~McCamCallableBondBaseEngine() {}
@@ -147,6 +149,7 @@ public:
     mutable ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator> notionalAccrualCalculator_;
     // data members
     Handle<CrossAssetModel> model_;
+    mutable ext::shared_ptr<StochasticProcess> stateProcess_;
     SequenceType calibrationPathGenerator_, pricingPathGenerator_;
     Size calibrationSamples_, pricingSamples_, calibrationSeed_, pricingSeed_;
     Size polynomOrder_;
@@ -178,6 +181,7 @@ public:
     Size regressionMaxSimTimesFx_;
     Size regressionMaxSimTimesEq_;
     McRegressionModel::VarGroupMode regressionVarGroupMode_;
+    McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode_;
 
     // set from global settings
     mutable bool includeTodaysCashflows_;
@@ -259,7 +263,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global)
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange)
         : McCamCallableBondEngine(
               Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
                   std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, model),
@@ -270,7 +276,7 @@ public:
               generateAdditionalResults, simulationDates, stickyCloseOutDates, externalModelIndices, minimalObsDate,
               regressorModel, regressionVarianceCutoff, recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun,
               cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff, regressionMaxSimTimesIr, regressionMaxSimTimesFx,
-              regressionMaxSimTimesEq, regressionVarGroupMode) {};
+              regressionMaxSimTimesEq, regressionVarGroupMode, marketPriceOfRiskMode) {};
 
     McCamCallableBondEngine(
         const Handle<CrossAssetModel>& model, const SequenceType calibrationPathGenerator,
@@ -293,7 +299,9 @@ public:
         const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
-        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global)
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange)
         : McCamCallableBondBaseEngine(model, calibrationPathGenerator, pricingPathGenerator, calibrationSamples,
                                       pricingSamples, calibrationSeed, pricingSeed, polynomOrder, polynomType, ordering,
                                       directionIntegers, referenceCurve, discountingSpread, creditCurve, incomeCurve,
@@ -302,7 +310,8 @@ public:
                                       externalModelIndices, minimalObsDate, regressorModel, regressionVarianceCutoff,
                                       recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun,
                                       cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff, regressionMaxSimTimesIr,
-                                      regressionMaxSimTimesFx, regressionMaxSimTimesEq, regressionVarGroupMode) {
+                                      regressionMaxSimTimesFx, regressionMaxSimTimesEq, regressionVarGroupMode,
+                                      marketPriceOfRiskMode) {
         registerWith(model);
         registerWith(referenceCurve);
         registerWith(discountingSpread);

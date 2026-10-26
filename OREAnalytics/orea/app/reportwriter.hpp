@@ -56,6 +56,7 @@ namespace analytics {
 
 class SensitivityCube;
 class NPVCube;
+class CashflowCube;
 class HistoricalScenarioLoader;
 class IMScheduleResults;
 class Crif;
@@ -76,6 +77,7 @@ public:
       
     virtual void writeScenarioReport(ore::data::Report& report,
                                      const std::vector<QuantLib::ext::shared_ptr<SensitivityCube>>& sensitivityCubes,
+                                     const std::string& baseCurrency,
                                      QuantLib::Real outputThreshold = 0.0);
 
     virtual void writeAdditionalResultsReport(ore::data::Report& report,
@@ -100,6 +102,9 @@ public:
 
     virtual void writeCube(ore::data::Report& report, const QuantLib::ext::shared_ptr<NPVCube>& cube,
                            const std::map<std::string, std::string>& nettingSetMap = std::map<std::string, std::string>());
+
+    virtual void writeCashflowCube(ore::data::Report& report, const QuantLib::ext::shared_ptr<CashflowCube>& cube,
+                                   const std::map<std::string, std::string>& nettingSetMap = {});
 
     virtual void writeStockSplitReport(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
                                        const QuantLib::ext::shared_ptr<HistoricalScenarioLoader>& hsloader,

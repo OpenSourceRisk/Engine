@@ -220,7 +220,7 @@ struct CommonVars {
 };
 
 void outputCoupons(QuantLib::ext::shared_ptr<ore::data::Swap> cmsSwap) {
-    Leg leg = cmsSwap->legs().at(0);
+    Leg leg = cmsSwap->instrument()->legInfo().at(0).leg;
     for (auto cf : leg) {
         QuantLib::ext::shared_ptr<FloatingRateCoupon> frc = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(cf);
         if (frc) {
@@ -322,9 +322,9 @@ BOOST_AUTO_TEST_CASE(testDigitalCMSSpreadCoupon) {
         cmsSwap1->build(engineFactory);
         cmsSwap2->build(engineFactory);
 
-        Leg leg = cmsDigitalSwapPut->legs().at(0);
-        Leg leg1 = cmsSwap1->legs().at(0);
-        Leg leg2 = cmsSwap2->legs().at(0);
+        Leg leg = cmsDigitalSwapPut->instrument()->legInfo().at(0).leg;
+        Leg leg1 = cmsSwap1->instrument()->legInfo().at(0).leg;
+        Leg leg2 = cmsSwap2->instrument()->legInfo().at(0).leg;
 
         for (Size i = 0; i < leg.size(); i++) {
             QuantLib::ext::shared_ptr<DigitalCoupon> dc = QuantLib::ext::dynamic_pointer_cast<DigitalCoupon>(leg[i]);
@@ -350,9 +350,9 @@ BOOST_AUTO_TEST_CASE(testDigitalCMSSpreadCoupon) {
         cmsSwap1->build(engineFactory);
         cmsSwap2->build(engineFactory);
 
-        Leg leg = cmsDigitalSwapCall->legs().at(0);
-        Leg leg1 = cmsSwap1->legs().at(0);
-        Leg leg2 = cmsSwap2->legs().at(0);
+        Leg leg = cmsDigitalSwapCall->instrument()->legInfo().at(0).leg;
+        Leg leg1 = cmsSwap1->instrument()->legInfo().at(0).leg;
+        Leg leg2 = cmsSwap2->instrument()->legInfo().at(0).leg;
 
         for (Size i = 0; i < leg.size(); i++) {
             QuantLib::ext::shared_ptr<DigitalCoupon> dc = QuantLib::ext::dynamic_pointer_cast<DigitalCoupon>(leg[i]);
@@ -380,11 +380,11 @@ BOOST_AUTO_TEST_CASE(testDigitalCMSSpreadCoupon) {
         cmsSwap3->build(engineFactory);
         cmsSwap4->build(engineFactory);
 
-        Leg leg = cmsDigitalSwapPut->legs().at(0);
-        Leg leg1 = cmsSwap1->legs().at(0);
-        Leg leg2 = cmsSwap2->legs().at(0);
-        Leg leg3 = cmsSwap3->legs().at(0);
-        Leg leg4 = cmsSwap4->legs().at(0);
+        Leg leg = cmsDigitalSwapPut->instrument()->legInfo().at(0).leg;
+        Leg leg1 = cmsSwap1->instrument()->legInfo().at(0).leg;
+        Leg leg2 = cmsSwap2->instrument()->legInfo().at(0).leg;
+        Leg leg3 = cmsSwap3->instrument()->legInfo().at(0).leg;
+        Leg leg4 = cmsSwap4->instrument()->legInfo().at(0).leg;
 
         for (Size i = 0; i < leg.size(); i++) {
             QuantLib::ext::shared_ptr<DigitalCoupon> dc = QuantLib::ext::dynamic_pointer_cast<DigitalCoupon>(leg[i]);
@@ -417,11 +417,11 @@ BOOST_AUTO_TEST_CASE(testDigitalCMSSpreadCoupon) {
         cmsSwap3->build(engineFactory);
         cmsSwap4->build(engineFactory);
 
-        Leg leg = cmsDigitalSwapCall->legs().at(0);
-        Leg leg1 = cmsSwap1->legs().at(0);
-        Leg leg2 = cmsSwap2->legs().at(0);
-        Leg leg3 = cmsSwap3->legs().at(0);
-        Leg leg4 = cmsSwap4->legs().at(0);
+        Leg leg = cmsDigitalSwapCall->instrument()->legInfo().at(0).leg;
+        Leg leg1 = cmsSwap1->instrument()->legInfo().at(0).leg;
+        Leg leg2 = cmsSwap2->instrument()->legInfo().at(0).leg;
+        Leg leg3 = cmsSwap3->instrument()->legInfo().at(0).leg;
+        Leg leg4 = cmsSwap4->instrument()->legInfo().at(0).leg;
 
         for (Size i = 0; i < leg.size(); i++) {
             QuantLib::ext::shared_ptr<DigitalCoupon> dc = QuantLib::ext::dynamic_pointer_cast<DigitalCoupon>(leg[i]);

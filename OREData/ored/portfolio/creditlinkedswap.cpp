@@ -21,6 +21,7 @@
     \ingroup portfolio
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/creditlinkedswap.hpp>
 
 #include <ored/portfolio/builders/creditlinkedswap.hpp>
@@ -128,6 +129,7 @@ void CreditLinkedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     // checks, set npv currency (= single currency allowed in all legs)
 
     npvCurrency_.clear();
+    std::vector<LegInfo> legInfo;
     for (auto const& l : independentPayments_) {
         QL_REQUIRE(npvCurrency_ == "" || l.currency() == npvCurrency_,
                    "CreditLinkedSwap: all leg currencies must be the same, found " << npvCurrency_ << " and "
@@ -146,45 +148,46 @@ void CreditLinkedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     std::vector<QuantExt::CreditLinkedSwap::LegType> legTypes;
     for (auto const& l : independentPayments_) {
         auto legBuilder = engineFactory->legBuilder(l.legType());
-        legs_.push_back(legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration));
-        legPayers_.push_back(l.isPayer());
+        legInfo.push_back({legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration),
+                           npvCurrency_, l.isPayer()});
         legTypes.push_back(QuantExt::CreditLinkedSwap::LegType::IndependentPayments);
     }
     for (auto const& l : contingentPayments_) {
         auto legBuilder = engineFactory->legBuilder(l.legType());
-        legs_.push_back(legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration));
-        legPayers_.push_back(l.isPayer());
+        legInfo.push_back({legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration),
+                           npvCurrency_, l.isPayer()});
         legTypes.push_back(QuantExt::CreditLinkedSwap::LegType::ContingentPayments);
     }
     for (auto const& l : defaultPayments_) {
         auto legBuilder = engineFactory->legBuilder(l.legType());
-        legs_.push_back(legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration));
-        legPayers_.push_back(l.isPayer());
+        legInfo.push_back({legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration),
+                           npvCurrency_, l.isPayer()});
         legTypes.push_back(QuantExt::CreditLinkedSwap::LegType::DefaultPayments);
     }
     for (auto const& l : recoveryPayments_) {
         auto legBuilder = engineFactory->legBuilder(l.legType());
-        legs_.push_back(legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration));
-        for(const auto& cf : legs_.back())
+        legInfo.push_back({legBuilder->buildLeg(l, engineFactory, requiredFixings_, configuration),
+                           npvCurrency_, l.isPayer()});
+        for(const auto& cf : legInfo.back().leg)
             DLOG("  Recovery payment cashflow date: " << cf->date() << ", amount: " << cf->amount());
-        legPayers_.push_back(l.isPayer());
         legTypes.push_back(QuantExt::CreditLinkedSwap::LegType::RecoveryPayments);
     }
 
     // build ql instrument
 
     auto qlInstr =
-        QuantLib::ext::make_shared<QuantExt::CreditLinkedSwap>(legs_, legPayers_, legTypes, settlesAccrual_, fixedRecoveryRate_,
+        QuantLib::ext::make_shared<QuantExt::CreditLinkedSwap>(getLegs(legInfo), getLegPayers(legInfo), legTypes, settlesAccrual_, fixedRecoveryRate_,
                                                        defaultPaymentTime_, parseCurrency(npvCurrency_));
 
     // wrap instrument
 
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     // set trade members
 
     notionalCurrency_ = npvCurrency_;
-    legCurrencies_ = std::vector<std::string>(legs_.size(), npvCurrency_);
     maturity_ = qlInstr->maturity();
     maturityType_ = "CreditLinkedSwap's Latest Leg Date";
 
@@ -206,8 +209,10 @@ void CreditLinkedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
 
 QuantLib::Real CreditLinkedSwap::notional(NotionalType type) const {
     Real notional = 0.0;
-    for (auto const& l : legs_)
-        notional = std::max(notional, currentNotional(l));
+    if (instrument_) {
+        for (auto const& info : instrument_->legInfo())
+            notional = std::max(notional, currentNotional(info.leg));
+    }
     return notional;
 }
 

@@ -811,6 +811,13 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="mmFutureDate">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="IndexMaturity"/>
+      <xs:enumeration value="NextFutureDate"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="dayOfMonth">
     <xs:restriction base="xs:integer">
       <xs:minInclusive value="1"/>
@@ -879,8 +886,8 @@
             <xs:element type="businessDayConvention" name="EndOfMonthConvention" minOccurs="0"/>
             <xs:element type="date" name="FirstDate" minOccurs="0"/>
             <xs:element type="date" name="LastDate" minOccurs="0"/>
-            <xs:element type="xs:boolean" name="RemoveFirstDate" minOccurs="0"/>
-            <xs:element type="xs:boolean" name="RemoveLastDate" minOccurs="0"/>
+            <xs:element type="bool" name="RemoveFirstDate" minOccurs="0"/>
+            <xs:element type="bool" name="RemoveLastDate" minOccurs="0"/>
           </xs:all>
         </xs:complexType>
       </xs:element>
@@ -979,8 +986,8 @@
       <xs:element type="xs:string" name="Shift" minOccurs="0"/>
       <xs:element type="calendar" name="Calendar" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="Convention" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="RemoveFirstDate" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="RemoveLastDate" minOccurs="0"/>
+      <xs:element type="bool" name="RemoveFirstDate" minOccurs="0"/>
+      <xs:element type="bool" name="RemoveLastDate" minOccurs="0"/>
       <xs:element type="dateDeltaUnit" name="ShiftUnit" minOccurs="0"/>
       <xs:element type="dateDeltaAnchor" name="ShiftAnchor" minOccurs="0"/>
     </xs:all>
@@ -1042,5 +1049,25 @@
       <xs:enumeration value="Ceiling"/>
     </xs:restriction>
   </xs:simpleType>
+
+  <xs:simpleType name="linkedCurveType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="DiscountCurve"/>
+      <xs:enumeration value="IndexCurve"/>
+      <xs:enumeration value="YieldCurve"/>
+      <xs:enumeration value="DividendYieldCurve"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="linkedCurve">
+    <xs:attribute name="type" type="linkedCurveType" use="required"/>
+    <xs:attribute name="identifier" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="linkedCurves">
+    <xs:sequence>
+      <xs:element name="LinkedCurve" type="linkedCurve" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
 
 </xs:schema>

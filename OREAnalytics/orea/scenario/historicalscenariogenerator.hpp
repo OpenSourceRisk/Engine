@@ -137,7 +137,9 @@ public:
     */
     QuantLib::ext::shared_ptr<Scenario> next(const QuantLib::Date& d) override;
 
-    QuantLib::ext::shared_ptr<Scenario> nextKey(const Date& d, const RiskFactorKey& key, QuantLib::ext::shared_ptr<Scenario>& scen);
+    //! Per-key worker; the caller supplies the scenario pair and sets the label and calculation details size once.
+    void nextKey(const Date& d, const RiskFactorKey& key, QuantLib::ext::shared_ptr<Scenario>& scen,
+                 const QuantLib::ext::shared_ptr<Scenario>& s1, const QuantLib::ext::shared_ptr<Scenario>& s2);
 
     //! Return the calculation details of the last generated scenario */
     const std::vector<HistoricalScenarioCalculationDetails>& lastHistoricalScenarioCalculationDetails() const;

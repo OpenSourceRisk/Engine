@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <boost/test/unit_test.hpp>
 #include <boost/timer/timer.hpp>
 #include <orea/app/inputparameters.hpp>
@@ -257,8 +258,8 @@ QuantLib::Handle<CrossAssetModel> buildCrossAssetModel(QuantLib::ext::shared_ptr
                                                      sigmaTimes, sigmaValues, optionExpiries, optionStrikes));
 
     map<CorrelationKey, Handle<Quote>> corr;
-    CorrelationFactor f_1{ CrossAssetModel::AssetType::IR, "EUR", 0 };
-    CorrelationFactor f_2{ CrossAssetModel::AssetType::IR, "USD", 0 };
+    RiskFactor f_1{ CrossAssetModel::AssetType::IR, "EUR", 0 };
+    RiskFactor f_2{ CrossAssetModel::AssetType::IR, "USD", 0 };
     corr[make_pair(f_1, f_2)] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.6));
 
     QuantLib::ext::shared_ptr<CrossAssetModelData> config(QuantLib::ext::make_shared<CrossAssetModelData>(irConfigs, fxConfigs, corr));

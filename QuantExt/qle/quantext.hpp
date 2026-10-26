@@ -506,7 +506,6 @@
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 #include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
-#include <qle/pricingengines/volatilityfromvarianceswapengine.hpp>
 #include <qle/processes/commodityschwartznfstateprocess.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
 #include <qle/processes/crcirppstateprocess.hpp>
@@ -638,6 +637,7 @@
 #include <qle/termstructures/probabilitytraits.hpp>
 #include <qle/termstructures/proxyoptionletvolatility.hpp>
 #include <qle/termstructures/proxyswaptionvolatility.hpp>
+#include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 #include <qle/termstructures/sabrparametricvolatility.hpp>
 #include <qle/termstructures/sabrstrippedoptionletadapter.hpp>
 #include <qle/termstructures/scenario.hpp>

@@ -27,9 +27,19 @@ using namespace QuantLib;
     MoneyMarketFuture::MoneyMarketFuture(QuantLib::ext::shared_ptr<QuantLib::IborIndex> index,
                                                const QuantLib::Date& valueDate,
                                                QuantLib::Handle<QuantLib::Quote> convexityAdjustment)
-    : index_(std::move(index)), valueDate_(valueDate), convexityAdjustment_(std::move(convexityAdjustment)) {
+    : MoneyMarketFuture(std::move(index), valueDate, Date(), std::move(convexityAdjustment)) {}
+
+    MoneyMarketFuture::MoneyMarketFuture(QuantLib::ext::shared_ptr<QuantLib::IborIndex> index,
+                                               const QuantLib::Date& valueDate,
+                                               const QuantLib::Date& maturityDate,
+                                               QuantLib::Handle<QuantLib::Quote> convexityAdjustment)
+    : index_(std::move(index)), valueDate_(valueDate), maturityDate_(maturityDate),
+      convexityAdjustment_(std::move(convexityAdjustment)) {
         QL_REQUIRE(index_, "null index");
-        maturityDate_ = index_->maturityDate(valueDate_);
+        if (maturityDate_ == Date())
+            maturityDate_ = index_->maturityDate(valueDate_);
+        else
+            QL_REQUIRE(maturityDate_ > valueDate_, "maturity date must be greater than value date");
         registerWith(index_);
         registerWith(convexityAdjustment_);
         registerWith(QuantLib::Settings::instance().evaluationDate());

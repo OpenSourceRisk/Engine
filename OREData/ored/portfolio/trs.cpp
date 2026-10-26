@@ -16,6 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 #include <ored/portfolio/trswrapper.hpp>
@@ -690,7 +695,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     if (initialPrice != Null<Real>()) {
         DLOG("initial price is given as " << initialPrice << " " << initialPriceCurrency);
-        initialPrice = convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
+        initialPrice = CurrencyParser::instance().convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
         DLOG("initial price after conversion to major ccy " << initialPrice);
     } else {
         DLOG("no initial price is given");
@@ -872,7 +877,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     auto wrapper = QuantLib::ext::make_shared<TRSWrapper>(
         underlying_, underlyingIndex, underlyingMultiplier, includeUnderlyingCashflowsInReturn, initialPrice,
-        portfolioInitialPrice, portfolioId_, parseCurrencyWithMinors(initialPriceCurrency), parsedAssetCurrencies,
+        portfolioInitialPrice, portfolioId_, CurrencyParser::instance().parseCurrencyWithMinors(initialPriceCurrency), parsedAssetCurrencies,
         parseCurrency(returnData_.currency()), valuationDates, paymentDates, fundingLegs, fundingNotionalTypes,
         parseCurrency(fundingCurrency), fundingData_.fundingResetGracePeriod(), returnData_.payer(), fundingLegPayer,
         additionalCashflowLeg, additionalCashflowLegPayer, parseCurrency(additionalCashflowLegCurrency), fxIndexAsset,
@@ -887,7 +892,8 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     wrapper->setPricingEngine(
         QuantLib::ext::make_shared<TRSWrapperAccrualEngine>(additionalCashflowCurrencyDiscountCurve));
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper, fundingCurrency,
+        envelope().additionalField("discount_curve", false));
 
     // if the first valuation date is > today, we potentially need fixings for fx conversion as of "today"
 

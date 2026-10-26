@@ -19,7 +19,6 @@
 #include <orea/scenario/historicalscenarioreturn.hpp>
 #include <boost/algorithm/string/find.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/termstructures/scenario.hpp>
 

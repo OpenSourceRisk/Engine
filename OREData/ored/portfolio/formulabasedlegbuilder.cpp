@@ -16,10 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/formulabasedlegbuilder.hpp>
 
 #include <ored/portfolio/formulabasedindexbuilder.hpp>
 #include <ored/portfolio/formulabasedlegdata.hpp>
+
+#include <ql/cashflows/floatingratecoupon.hpp>
+
 namespace ore {
 namespace data {
 

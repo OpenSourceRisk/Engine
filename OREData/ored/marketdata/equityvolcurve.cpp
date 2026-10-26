@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <boost/algorithm/string/join.hpp>
 #include <boost/range/adaptor/indexed.hpp>
@@ -29,7 +30,9 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/wildcard.hpp>
 #include <ql/math/interpolations/loginterpolation.hpp>
@@ -242,7 +245,7 @@ void EquityVolCurve::buildVolatility(const Date& asof, const EquityVolatilityCur
         "EquityOptionQuote name '" << q->name() << "' <> ConstantVolatilityConfig quote '" << cvc.quote() << "'");
     TLOG("Found the constant volatility quote " << q->name());
     // convert quote from minor to major currency if needed
-    Real quoteValue = convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
+    Real quoteValue = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
 
     DLOG("Creating BlackConstantVol structure");
     vol_ = QuantLib::ext::make_shared<BlackConstantVol>(asof, calendar_, quoteValue, dayCounter_);
@@ -294,7 +297,7 @@ void EquityVolCurve::buildVolatility(const Date& asof, const EquityVolatilityCur
                                                                  << " provided by equity volatility config "
                                                                  << vc.curveID());
                 // convert quote from minor to major currency if needed
-                curveData[expiryDate] = convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
+                curveData[expiryDate] = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
 
                 TLOG("Added quote " << q->name() << ": (" << io::iso_date(expiryDate) << "," << fixed
                                     << setprecision(9) << q->quote()->value() << ")");
@@ -339,7 +342,7 @@ void EquityVolCurve::buildVolatility(const Date& asof, const EquityVolatilityCur
                                                                  << " provided by equity volatility config "
                                                                  << vc.curveID());
                 // convert quote from minor to major currency if needed
-                curveData[expiryDate] = convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
+                curveData[expiryDate] = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), q->quote()->value());
 
                 TLOG("Added quote " << q->name() << ": (" << io::iso_date(expiryDate) << "," << fixed
                                     << setprecision(9) << q->quote()->value() << ")");
@@ -480,8 +483,8 @@ void EquityVolCurve::buildVolatility(const Date& asof, EquityVolatilityCurveConf
             // get values and strikes, convert from minor to major currency if needed
             Real quoteValue = q->quote()->value();
             if (vssc.quoteType() == MarketDatum::QuoteType::PRICE)
-                quoteValue = convertMinorToMajorCurrency(q->ccy(), quoteValue);
-            Real strikeValue = convertMinorToMajorCurrency(q->ccy(), absoluteStrike->strike());
+                quoteValue = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), quoteValue);
+            Real strikeValue = CurrencyParser::instance().convertMinorToMajorCurrency(q->ccy(), absoluteStrike->strike());
 
             if (q->isCall()) {
                 callStrikes.push_back(strikeValue);

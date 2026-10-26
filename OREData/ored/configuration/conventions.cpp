@@ -22,12 +22,17 @@
     \ingroup
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/tokenizer.hpp>
 
 #include <ored/configuration/conventions.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -77,7 +82,7 @@ namespace data {
 
 Convention::Convention(const string& id, Type type) : type_(type), id_(id) {}
 
-const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::conventions(QuantLib::Date d) const {
+QuantLib::ext::shared_ptr<ore::data::Conventions> InstrumentConventions::conventions(QuantLib::Date d) const {
     boost::shared_lock<boost::shared_mutex> lock(mutex_);
     QL_REQUIRE(!conventions_.empty(), "InstrumentConventions: No conventions provided.");
     Date dt = d == Date() ? Settings::instance().evaluationDate() : d;
@@ -86,15 +91,19 @@ const QuantLib::ext::shared_ptr<ore::data::Conventions>& InstrumentConventions::
         return it->second;
     QL_REQUIRE(it != conventions_.begin(), "InstrumentConventions: Could not find conventions for " << dt);
     --it;
+
     constexpr std::size_t max_num_warnings = 10;
-    // If we have set one single global convention (without date) there is no reason to assume that there are date specific conventions
+    // If we have set one single global convention (without date) there is no reason to assume that there are date 
+    // specific conventions
     if (!(conventions_.size() == 1 && it->first == Date())) {
-        if (numberOfEmittedWarnings_ < max_num_warnings) {
-            ++numberOfEmittedWarnings_;
-            WLOG("InstrumentConventions: Could not find conventions for "
-                << dt << ", using conventions from " << it->first
-                << (numberOfEmittedWarnings_ == max_num_warnings ? " (no more warnings of this type will be emitted)"
-                                                                : ""));
+        size_t n = numberOfEmittedWarnings_.load();
+        while (n < max_num_warnings) {
+            if (numberOfEmittedWarnings_.compare_exchange_strong(n, n + 1)) {
+                WLOG("InstrumentConventions: Could not find conventions for " << dt
+                    << ", using conventions from " << it->first
+                    << (n + 1 == max_num_warnings ? " (no more warnings of this type will be emitted)" : ""));
+                break;
+            }
         }
     }
     return it->second;
@@ -108,6 +117,7 @@ void InstrumentConventions::setConventions(
 
 void InstrumentConventions::clear() const {
     boost::unique_lock<boost::shared_mutex> lock(mutex_);
+    conventions_.clear();
     conventions_[Date()] = QuantLib::ext::make_shared<ore::data::Conventions>();
 }
 
@@ -244,10 +254,13 @@ FutureConvention::FutureConvention(const string& id, const string& index)
 FutureConvention::FutureConvention(const string& id, const string& index,
                                    const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
                                    const DateGenerationRule dateGenerationRule, const string& calendar,
-                                   const string& strOvernightIndexTenor)
+                                   const string& strOvernightIndexTenor,
+                                   const MmFutureDate mmFutureRateHelperEndDate,
+                                   const MmFutureDate mmFuturePillarDate)
     : Convention(id, Type::Future), strIndex_(index), strCalendar_(calendar),
       strOvernightIndexTenor_(strOvernightIndexTenor),
-      overnightIndexFutureNettingType_(overnightIndexFutureNettingType), dateGenerationRule_(dateGenerationRule) {
+      overnightIndexFutureNettingType_(overnightIndexFutureNettingType), dateGenerationRule_(dateGenerationRule),
+      mmFutureRateHelperEndDate_(mmFutureRateHelperEndDate), mmFuturePillarDate_(mmFuturePillarDate) {
     build();
 }
 
@@ -272,6 +285,13 @@ void FutureConvention::fromXML(XMLNode* node) {
     string dateGenerationStr = XMLUtils::getChildValue(node, "DateGenerationRule", false);
     dateGenerationRule_ =
         dateGenerationStr.empty() ? DateGenerationRule::IMM : parseFutureDateGenerationRule(dateGenerationStr);
+    string mmFutureRateHelperEndDateStr = XMLUtils::getChildValue(node, "MmFutureRateHelperEndDate", false);
+    mmFutureRateHelperEndDate_ = mmFutureRateHelperEndDateStr.empty()
+                                     ? MmFutureDate::IndexMaturity
+                                     : parseMmFutureDate(mmFutureRateHelperEndDateStr);
+    string mmFuturePillarDateStr = XMLUtils::getChildValue(node, "MmFuturePillarDate", false);
+    mmFuturePillarDate_ =
+        mmFuturePillarDateStr.empty() ? MmFutureDate::IndexMaturity : parseMmFutureDate(mmFuturePillarDateStr);
     strCalendar_ = XMLUtils::getChildValue(node, "Calendar", false);
     strOvernightIndexTenor_ = XMLUtils::getChildValue(node, "OvernightIndexTenor", false);
     build();
@@ -284,6 +304,8 @@ XMLNode* FutureConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "OvernightIndexFutureNettingType", ore::data::to_string(overnightIndexFutureNettingType_));
     XMLUtils::addChild(doc, node, "DateGenerationRule", ore::data::to_string(dateGenerationRule_));
+    XMLUtils::addChild(doc, node, "MmFutureRateHelperEndDate", ore::data::to_string(mmFutureRateHelperEndDate_));
+    XMLUtils::addChild(doc, node, "MmFuturePillarDate", ore::data::to_string(mmFuturePillarDate_));
     if (!strCalendar_.empty())
         XMLUtils::addChild(doc, node, "Calendar", strCalendar_);
     if (!strOvernightIndexTenor_.empty())
@@ -879,8 +901,16 @@ void BMABasisSwapConvention::build() {
     auto index = parseIborIndex(strIndex_);
     auto bmaIndex = parseIborIndex(strBmaIndex_);
     bool isOis = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndex>(index) != nullptr;
-    bmaPaymentCalendar_ =
-        strBmaPaymentCalendar_.empty() ? bmaIndex->fixingCalendar() : parseCalendar(strBmaPaymentCalendar_);
+    bmaLegCalendar_ = strBmaLegCalendar_.empty() ? bmaIndex->fixingCalendar() : parseCalendar(strBmaLegCalendar_);
+    if (strBmaSettlementDays_.empty()) {
+        bmaSettlementDays_ = bmaIndex->fixingDays();
+    } else {
+        Integer days = parseInteger(strBmaSettlementDays_);
+        QL_REQUIRE(days >= 0, "BMASettlementDays must be non-negative, got " << days);
+        bmaSettlementDays_ = days;
+    }
+    bmaLegDayCounter_ = strBmaLegDayCounter_.empty() ? bmaIndex->dayCounter() : parseDayCounter(strBmaLegDayCounter_);
+    bmaPaymentCalendar_ = strBmaPaymentCalendar_.empty() ? bmaLegCalendar_ : parseCalendar(strBmaPaymentCalendar_);
     bmaPaymentConvention_ =
         strBmaPaymentConvention_.empty() ? Following : parseBusinessDayConvention(strBmaPaymentConvention_);
     bmaPaymentLag_ = strBmaPaymentLag_.empty() ? 0 : parseInteger(strBmaPaymentLag_);
@@ -913,6 +943,9 @@ void BMABasisSwapConvention::fromXML(XMLNode* node) {
 
     strBmaIndex_ = XMLUtils::getChildValue(node, "BMAIndex", true);
 
+    strBmaLegCalendar_ = XMLUtils::getChildValue(node, "BMALegCalendar", false);
+    strBmaSettlementDays_ = XMLUtils::getChildValue(node, "BMASettlementDays", false);
+    strBmaLegDayCounter_ = XMLUtils::getChildValue(node, "BMALegDayCounter", false);
     strBmaPaymentCalendar_ = XMLUtils::getChildValue(node, "BMAPaymentCalendar", false);
     strBmaPaymentConvention_ = XMLUtils::getChildValue(node, "BMAPaymentConvention", false);
     strBmaPaymentLag_ = XMLUtils::getChildValue(node, "BMAPaymentLag", false);
@@ -937,6 +970,12 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, node, "Index", strIndex_);
     XMLUtils::addChild(doc, node, "BMAIndex", strBmaIndex_);
 
+    if (!strBmaLegCalendar_.empty())
+        XMLUtils::addChild(doc, node, "BMALegCalendar", strBmaLegCalendar_);
+    if (!strBmaSettlementDays_.empty())
+        XMLUtils::addChild(doc, node, "BMASettlementDays", strBmaSettlementDays_);
+    if (!strBmaLegDayCounter_.empty())
+        XMLUtils::addChild(doc, node, "BMALegDayCounter", strBmaLegDayCounter_);
     if (!strBmaPaymentCalendar_.empty())
         XMLUtils::addChild(doc, node, "BMAPaymentCalendar", strBmaPaymentCalendar_);
     if (!strBmaPaymentConvention_.empty())
@@ -962,6 +1001,10 @@ XMLNode* BMABasisSwapConvention::toXML(XMLDocument& doc) const {
 QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> BMABasisSwapConvention::bmaIndex() const {
     auto tmp = QuantLib::ext::dynamic_pointer_cast<QuantExt::BMAIndexWrapper>(parseIborIndex(strBmaIndex_));
     QL_REQUIRE(tmp, "the index string '" << strBmaIndex_ << "' does not represent a BMA / SIFMA index.");
+    if (!strBmaLegCalendar_.empty() || !strBmaLegDayCounter_.empty()) {
+        return QuantLib::ext::make_shared<QuantExt::BMAIndexWrapper>(QuantLib::ext::make_shared<QuantLib::BMAIndex>(
+            tmp->forwardingTermStructure(), bmaLegCalendar_, bmaLegDayCounter_));
+    }
     return tmp;
 }
 
@@ -1385,14 +1428,15 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
     const string& fixedConvention, const string& fixedDayCounter, const string& index, const string& eom,
     const std::string& strIsResettable, const std::string& strFloatIndexIsResettable, const string& strIncludeSpread,
     const string& strLookback, const string& strFixingDays, const string& strRateCutoff,
-    const string& strIsAveraged, const string& strObservationShift)
+    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor)
     : Convention(id, Type::CrossCcyFixFloat), strSettlementDays_(settlementDays),
       strSettlementCalendar_(settlementCalendar), strSettlementConvention_(settlementConvention),
       strFixedCurrency_(fixedCurrency), strFixedFrequency_(fixedFrequency), strFixedConvention_(fixedConvention),
       strFixedDayCounter_(fixedDayCounter), strIndex_(index), strEom_(eom), strIsResettable_(strIsResettable),
       strFloatIndexIsResettable_(strFloatIndexIsResettable), strIncludeSpread_(strIncludeSpread),
       strLookback_(strLookback), strFixingDays_(strFixingDays), strRateCutoff_(strRateCutoff),
-      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift) {
+      strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift),
+      strFloatTenor_(std::move(strFloatTenor)) {
 
     build();
 }
@@ -1421,6 +1465,8 @@ void CrossCcyFixFloatSwapConvention::build() {
         isAveraged_ = parseBool(strIsAveraged_);
     if (!strObservationShift_.empty())
         observationShift_ = parseBool(strObservationShift_);
+    if (!strFloatTenor_.empty())
+        floatTenor_ = parsePeriod(strFloatTenor_);
 }
 
 void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
@@ -1450,6 +1496,8 @@ void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
     strRateCutoff_ = XMLUtils::getChildValue(node, "RateCutoff", false);
     strIsAveraged_ = XMLUtils::getChildValue(node, "IsAveraged", false);
     strObservationShift_ = XMLUtils::getChildValue(node, "ObservationShift", false);
+
+    strFloatTenor_ = XMLUtils::getChildValue(node, "FloatTenor", false);
 
     build();
 }
@@ -1485,6 +1533,9 @@ XMLNode* CrossCcyFixFloatSwapConvention::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "IsAveraged", strIsAveraged_);
     if (!strObservationShift_.empty())
         XMLUtils::addChild(doc, node, "ObservationShift", strObservationShift_);
+
+    if (!strFloatTenor_.empty())
+        XMLUtils::addChild(doc, node, "FloatTenor", strFloatTenor_);
 
     return node;
 }

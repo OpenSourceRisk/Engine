@@ -73,9 +73,9 @@ std::vector<Real> MultiStateNPVCalculator::multiStateNpv(Size tradeIndex, const 
         }
         for (auto& n : stateNpv) {
             if (!close_enough(n, 0.0)) {
-                n *= trade->instrument()->multiplier() * trade->instrument()->multiplier2();
+                n *= trade->instrument()->multiplier();
                 Real fx = fxRates_[tradeCcyIndex_[tradeIndex]];
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 n *= fx / numeraire;
             }
         }

@@ -648,9 +648,11 @@
         "column_settings": [
           {
             "names": [
-              "Base NPV",
-              "Scenario NPV",
-              "Sensitivity"
+              "MaturityTime",
+              "NPV(Base)_Base",
+              "NPV(Base)_Scenario",
+              "NPV(Base)_Diff",
+              "Notional(Base)"
             ],
             "abs_tol": 0.01,
             "rel_tol": 1e-12
@@ -1215,7 +1217,8 @@
           "Base NPV",
           "ShiftSize_1",
           "Scenario NPV",
-          "Difference"
+          "Difference",
+          "Base Currency"
         ],
         "drop_rows": {
           "cols": [
@@ -1233,6 +1236,13 @@
             ],
             "abs_tol": 0.05,
             "rel_tol": 0.0001
+          },
+          {
+            "names": [
+              "Base Currency"
+            ],
+            "abs_tol": null,
+            "rel_tol": null
           }
         ]
       },
@@ -1245,7 +1255,8 @@
         "use_cols": [
           "Base NPV",
           "Scenario NPV",
-          "Difference"
+          "Difference",
+          "Base Currency"
         ],
         "optional_cols": [
           "ShiftSize_1",
@@ -1263,6 +1274,13 @@
             ],
             "abs_tol": 0.03,
             "rel_tol": 1e-09
+          },
+          {
+            "names": [
+              "Base Currency"
+            ],
+            "abs_tol": null,
+            "rel_tol": null
           }
         ]
       },

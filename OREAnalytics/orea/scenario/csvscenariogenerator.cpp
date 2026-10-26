@@ -16,76 +16,36 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <boost/algorithm/string.hpp>
-#include <fstream>
-#include <string>
-
 #include <orea/scenario/csvscenariogenerator.hpp>
-#include <ored/utilities/parsers.hpp>
-#include <ored/utilities/to_string.hpp>
+#include <orea/scenario/scenarioreader.hpp>
 
-using ore::data::to_string;
-using namespace ore::data;
+#include <ored/utilities/csvfilereader.hpp>
+
 using QuantLib::Size;
 
 namespace ore {
 namespace analytics {
 
 CSVScenarioGenerator::CSVScenarioGenerator(const std::string& filename,
-                                           const QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory, const char sep)
-    : sep_(sep), filename_(filename), scenarioFactory_(scenarioFactory) {
-    file_.open(filename_.c_str());
-    QL_REQUIRE(file_.is_open(), "error opening file " << filename_);
-    readKeys();
+                                           const QuantLib::ext::shared_ptr<ScenarioFactory> scenarioFactory,
+                                           const char sep)
+    : filename_(filename), scenarioFactory_(scenarioFactory), sep_(sep) {
+    init();
 }
 
-void CSVScenarioGenerator::readKeys() {
-    QL_REQUIRE(!file_.eof(), "error reading file: No header found in scenariofile" << filename_);
-    string line;
-    getline(file_, line);
-    boost::trim(line);
-    string strsep(1, sep_);
-    vector<string> tokens;
-    boost::split(tokens, line, boost::is_any_of(strsep), boost::token_compress_on);
-    QL_REQUIRE(tokens.size() > 3, "No RiskFactorKeys found in " << filename_);
-    keys_.resize(tokens.size() - 3);
-    for (Size i = 3; i < tokens.size(); i++) {
-        keys_[i - 3] = QuantExt::parseRiskFactorKey(tokens[i]);
-    }
-}
 QuantLib::ext::shared_ptr<Scenario> CSVScenarioGenerator::next(const Date& d) {
-    // Read in the next line
-    QL_REQUIRE(!file_.eof(), "unexpected end of scenario file " << filename_);
-    string line;
-    getline(file_, line);
-
-    // Split line into tokens
-    vector<string> tokens;
-    boost::trim(line);
-    string strsep(1, sep_);
-    boost::split(tokens, line, boost::is_any_of(strsep), boost::token_compress_on);
-
-    // Check that dates match
-    QL_REQUIRE(to_string(d) == tokens[0], "Incompatible date " << tokens[0] << " in " << filename_);
-
-    // Build scenario
-    const QuantLib::ext::shared_ptr<Scenario> scenario = scenarioFactory_->buildScenario(d, true);
-
-    // Fill scenario with RiskFactorKeys
-    QL_REQUIRE(keys_.size() == tokens.size() - 3, "Erroneus line in " << filename_);
-    for (Size i = 3; i < tokens.size(); i++) {
-        scenario->add(keys_[i - 3], parseReal(tokens[i]));
-    }
-
-    return scenario;
+    QL_REQUIRE(scenarioCsvReader_->next(), "unexpected end of scenario file " << filename_);
+    auto s = scenarioCsvReader_->scenario();
+    QL_REQUIRE(s->asof() == d, "Incompatible date " << s->asof() << " in " << filename_);
+    return s;
 }
 
-void CSVScenarioGenerator::reset() {
-    file_.seekg(std::ios::beg);
-    string dummy;
-    getline(file_, dummy);
+void CSVScenarioGenerator::reset() { init(); }
+
+void CSVScenarioGenerator::init() {
+    scenarioCsvReader_ = QuantLib::ext::make_shared<ScenarioCSVReader>(
+        QuantLib::ext::make_shared<ore::data::CSVFileReader>(filename_, true, std::string(1, sep_)), scenarioFactory_);
 }
 
-CSVScenarioGenerator::~CSVScenarioGenerator() { file_.close(); }
 } // namespace analytics
 } // namespace ore

@@ -21,7 +21,10 @@
 \ingroup tradedata
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <ored/portfolio/pairwisevarianceswap.hpp>
 #include <qle/instruments/pairwisevarianceswap.hpp>
@@ -87,7 +90,9 @@ void PairwiseVarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFac
     addProductModelEngine(*pairwiseVarSwapBuilder);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(pairwiseVarSwap));
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
+        new ore::data::VanillaInstrument(pairwiseVarSwap, currency_,
+            envelope().additionalField("discount_curve", false)));
 
     npvCurrency_ = currency_;
     notionalCurrency_ = currency_;

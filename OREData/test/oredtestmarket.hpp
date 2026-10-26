@@ -18,7 +18,6 @@
 
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <ql/termstructures/credit/flathazardrate.hpp>
 #include <ql/termstructures/credit/piecewisedefaultcurve.hpp>

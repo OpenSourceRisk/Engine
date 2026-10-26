@@ -20,6 +20,7 @@
     \ingroup utilities
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/calendarparser.hpp>
 
 #include <ql/settings.hpp>

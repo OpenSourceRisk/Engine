@@ -133,9 +133,9 @@ def main():
 
     # ore/OREData/ored/portfolio/optionwrapper.hpp
 
-    ql.EuropeanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, bond0)
-    ql.AmericanOptionWrapper(bond0, False, qlEvalDate, qlEndDate, False, bond0)
-    ql.BermudanOptionWrapper(bond0, False, [qlEvalDate], [qlEndDate], False, [bond0])
+    ql.EuropeanOptionWrapper(bond0, "EUR", "", False, qlEvalDate, qlEndDate, False, ql.VanillaInstrument(bond0, "EUR", ""))
+    ql.AmericanOptionWrapper(bond0, "EUR", "", False, qlEvalDate, qlEndDate, False, ql.VanillaInstrument(bond0, "EUR", ""))
+    ql.BermudanOptionWrapper(bond0, "EUR", "", False, [qlEvalDate], [qlEndDate], False, [ql.VanillaInstrument(bond0, "EUR", "")])
 
     # ore/OREData/ored/portfolio/basketoption.hpp
 
@@ -193,7 +193,7 @@ def main():
     ql.BondPositionData(0., [ql.BondUnderlying()])
     ql.BondPosition()
     ql.BondPosition(env0, ql.BondPositionData())
-    bond_pos_inst_wrap0 = ql.BondPositionInstrumentWrapper(0., [bond0], [0.], [0.])
+    bond_pos_inst_wrap0 = ql.BondPositionInstrumentWrapper(0., "EUR", "", [bond0], [0.], [0.])
 
     # ore/OREData/ored/portfolio/bondrepo.hpp
 
@@ -346,7 +346,7 @@ def main():
 
     # ore/OREData/ored/portfolio/compositeinstrumentwrapper.hpp
 
-    ql.CompositeInstrumentWrapper([bond_pos_inst_wrap0])
+    ql.CompositeInstrumentWrapper([bond_pos_inst_wrap0], "EUR", "")
 
     # ore/OREData/ored/portfolio/compositetrade.hpp
 
@@ -811,7 +811,7 @@ def main():
 
     # ore/OREData/ored/portfolio/instrumentwrapper.hpp
 
-    ql.VanillaInstrument(bond0)
+    ql.VanillaInstrument(bond0, "EUR", "")
 
     # ore/OREData/ored/portfolio/knockoutswap.hpp
 

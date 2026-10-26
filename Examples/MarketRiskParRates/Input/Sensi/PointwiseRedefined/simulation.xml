@@ -1,0 +1,122 @@
+<Simulation>
+  <Market>
+    <BaseCurrency>USD</BaseCurrency>
+    <Currencies>
+      <Currency>AUD</Currency>
+      <Currency>BRL</Currency>
+      <Currency>EUR</Currency>
+      <Currency>GBP</Currency>
+      <Currency>SEK</Currency>
+      <Currency>TRY</Currency>
+      <Currency>TWD</Currency>
+      <Currency>USD</Currency>
+    </Currencies>
+    <YieldCurves>
+      <Configuration curve="">
+        <Tenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Tenors>
+        <Interpolation>LogLinear</Interpolation>
+        <Extrapolation>FlatZero</Extrapolation>
+        <RollDown>ForwardForward</RollDown>
+      </Configuration>
+    </YieldCurves>
+    <FxRates>
+      <CurrencyPairs>
+        <CurrencyPair>AUDUSD</CurrencyPair>
+        <CurrencyPair>BRLUSD</CurrencyPair>
+        <CurrencyPair>EURUSD</CurrencyPair>
+        <CurrencyPair>GBPUSD</CurrencyPair>
+        <CurrencyPair>SEKUSD</CurrencyPair>
+        <CurrencyPair>TRYUSD</CurrencyPair>
+        <CurrencyPair>TWDUSD</CurrencyPair>
+      </CurrencyPairs>
+    </FxRates>
+    <Indices>
+      <Index>AUD-AONIA</Index>
+      <Index>AUD-BBSW-3M</Index>
+      <Index>BRL-CDI</Index>
+      <Index>EUR-EONIA</Index>
+      <Index>EUR-ESTER</Index>
+      <Index>EUR-EURIBOR-1M</Index>
+      <Index>EUR-EURIBOR-3M</Index>
+      <Index>EUR-EURIBOR-6M</Index>
+      <Index>GBP-BoEBASE</Index>
+      <Index>GBP-LIBOR-3M</Index>
+      <Index>GBP-SONIA</Index>
+      <Index>SEK-SIOR</Index>
+      <Index>SEK-STIBOR-3M</Index>
+      <Index>TRY-TLREF</Index>
+      <Index>TWD-TAIBOR-3M</Index>
+      <Index>USD-FedFunds</Index>
+      <Index>USD-SIFMA</Index>
+      <Index>USD-SOFR</Index>
+    </Indices>
+    <FxVolatilities>
+      <Simulate>true</Simulate>
+      <ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
+      <CurrencyPairs>
+        <CurrencyPair>AUDUSD</CurrencyPair>
+        <CurrencyPair>EURAUD</CurrencyPair>
+        <CurrencyPair>EURUSD</CurrencyPair>
+      </CurrencyPairs>
+      <Expiries ccyPair="AUDUSD">2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Expiries>
+      <Expiries ccyPair="EURAUD">2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Expiries>
+      <Expiries ccyPair="EURUSD">2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</Expiries>
+      <Surface>
+        <StandardDeviations ccyPair="AUDUSD">-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</StandardDeviations>
+        <StandardDeviations ccyPair="EURAUD">-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</StandardDeviations>
+        <StandardDeviations ccyPair="EURUSD">-7, -6, -5, -4, -3, -2, -1, -0.5, -0.25, -0.10, -0.05, 0.00, 0.05, 0.10, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7</StandardDeviations>
+      </Surface>
+      <SmileDynamics key="">StickyStrike</SmileDynamics>
+      <SmileDynamics key="AUDUSD">StickyStrike</SmileDynamics>
+      <SmileDynamics key="EURAUD">StickyStrike</SmileDynamics>
+      <SmileDynamics key="EURUSD">StickyStrike</SmileDynamics>
+    </FxVolatilities>
+    <BenchmarkCurves>
+      <BenchmarkCurve>
+        <Currency>AUD</Currency>
+        <Name>__XCCY__-AUD</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>BRL</Currency>
+        <Name>__XCCY__-BRL</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>EUR</Currency>
+        <Name>__XCCY__-EUR</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>GBP</Currency>
+        <Name>__XCCY__-GBP</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>SEK</Currency>
+        <Name>__XCCY__-SEK</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>TRY</Currency>
+        <Name>__XCCY__-TRY</Name>
+      </BenchmarkCurve>
+      <BenchmarkCurve>
+        <Currency>TWD</Currency>
+        <Name>__XCCY__-TWD</Name>
+      </BenchmarkCurve>
+    </BenchmarkCurves>
+    <CreditStates>
+      <NumberOfFactors>0</NumberOfFactors>
+    </CreditStates>
+    <AggregationScenarioDataCreditStates>
+      <NumberOfFactors>0</NumberOfFactors>
+    </AggregationScenarioDataCreditStates>
+    <CurveAlgebra>
+      <Curve>
+        <Key>IndexCurve/USD-FedFunds</Key>
+        <Operation>
+          <Type>Spreaded</Type>
+          <Arguments>
+            <Argument>IndexCurve/USD-SOFR</Argument>
+          </Arguments>
+        </Operation>
+      </Curve>
+    </CurveAlgebra>
+  </Market>
+</Simulation>

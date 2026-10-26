@@ -16,10 +16,14 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -110,11 +114,10 @@ void CommodityAveragePriceOption::build(const QuantLib::ext::shared_ptr<EngineFa
         buildApo(engineFactory, leg, exDate, builder);
     }
 
-    // Add leg to legs_ so that fixings method can work.
-    legs_.push_back(leg);
-    legPayers_.push_back(false);
-    legCurrencies_.push_back(currency_);
-    legCashflowInclusion_[legs_.size() - 1] = Trade::LegCashflowInclusion::Never;
+    // Retain the averaging leg for fixings, but not cashflow reporting.
+    auto legInfo = instrument_->legInfo();
+    legInfo.push_back({leg, currency_, false, LegCashflowInclusion::Never});
+    instrument_->setLegInfo(std::move(legInfo));
 }
 
 std::map<AssetClass, std::set<std::string>> CommodityAveragePriceOption::underlyingIndices(
@@ -412,15 +415,12 @@ void CommodityAveragePriceOption::buildApo(const QuantLib::ext::shared_ptr<Engin
     Real multiplier = positionType == Position::Long ? 1.0 : -1.0;
 
     // Take care of fees
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(),
-                positionType == Position::Long ? -1.0 : 1.0, ccy, discountCurve, engineFactory,
-                engineBuilder->configuration(MarketContext::pricing));
-
     // Populate instrument wrapper
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(apo, multiplier, additionalInstruments, additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(apo, npvCurrency_,
+        envelope().additionalField("discount_curve", false), multiplier);
+    instrument_->addPremiums(multiplier, optionData_.premiumData(), positionType == Position::Long ? -1.0 : 1.0,
+                             ccy, discountCurve, engineFactory, engineBuilder->configuration(MarketContext::pricing));
 }
 
 } // namespace data

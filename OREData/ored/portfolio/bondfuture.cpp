@@ -17,6 +17,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/bondfuture.hpp>
 #include <ored/portfolio/bondutils.hpp>
@@ -85,15 +88,15 @@ void BondFuture::build(const ext::shared_ptr<EngineFactory>& engineFactory)
 
     setSensitivityTemplate(*bfEngineBuilder);
     addProductModelEngine(*bfEngineBuilder);
-    instrument_ = ext::make_shared<VanillaInstrument>(instr, 1.0);
+    std::vector<LegInfo> legInfo{{indexResults.ctdBuilderResult.bond->cashflows(), bondFutureData.currency, isLong}};
+    instrument_ = ext::make_shared<VanillaInstrument>(instr, bondFutureData.currency,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     maturity_ = indexResults.futureSettle;
     maturityType_ = "Contract settled";
     npvCurrency_ = bondFutureData.currency;
     notional_ = contractNotional_;
-    legs_ = vector<Leg>(1, indexResults.ctdBuilderResult.bond->cashflows());
-    legCurrencies_ = vector<string>(1, bondFutureData.currency);
-    legPayers_ = vector<bool>(1, isLong);
 }
 
 void BondFuture::fromXML(XMLNode* node)

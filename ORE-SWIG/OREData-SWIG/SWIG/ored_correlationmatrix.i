@@ -22,19 +22,19 @@
 %{
 #include <ored/model/crossassetmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/quotes/simplequote.hpp>
 
 #include <sstream>
 
-typedef ore::data::CorrelationFactor CorrelationFactor;
+typedef ore::data::RiskFactor RiskFactor;
 typedef ore::data::CorrelationKey CorrelationKey;
 typedef ore::data::CorrelationMatrixBuilder CorrelationMatrixBuilder;
 typedef ore::data::InstantaneousCorrelations InstantaneousCorrelations;
 
-static ore::data::CorrelationFactor oreplusMakeCorrelationFactor(
+static ore::data::RiskFactor oreplusMakeRiskFactor(
     const std::string& type, const std::string& name, QuantLib::Size index = 0) {
-    ore::data::CorrelationFactor factor;
+    ore::data::RiskFactor factor;
     factor.type = ore::data::parseCamAssetType(type);
     factor.name = name;
     factor.index = index;
@@ -58,12 +58,12 @@ static ore::data::CorrelationMatrixBuilder oreplusCorrelationBuilderFromMap(
 %include ored_xmlutils.i
 
 %shared_ptr(ore::data::InstantaneousCorrelations)
-%template(CorrelationFactorVector) std::vector<ore::data::CorrelationFactor>;
+%template(RiskFactorVector) std::vector<ore::data::RiskFactor>;
 
 namespace ore {
 namespace data {
 
-struct CorrelationFactor {
+struct RiskFactor {
     QuantExt::CrossAssetModel::AssetType type;
     std::string name;
     QuantLib::Size index;
@@ -76,32 +76,32 @@ public:
     void addCorrelation(const std::string& factor1, const std::string& factor2, QuantLib::Real correlation);
     void addCorrelation(const std::string& factor1, const std::string& factor2,
                         const QuantLib::Handle<QuantLib::Quote>& correlation);
-    void addCorrelation(const CorrelationFactor& f_1, const CorrelationFactor& f_2, QuantLib::Real correlation);
-    void addCorrelation(const CorrelationFactor& f_1, const CorrelationFactor& f_2,
+    void addCorrelation(const RiskFactor& f_1, const RiskFactor& f_2, QuantLib::Real correlation);
+    void addCorrelation(const RiskFactor& f_1, const RiskFactor& f_2,
                         const QuantLib::Handle<QuantLib::Quote>& correlation);
     QuantLib::Handle<QuantLib::Quote> lookup(const std::string& f1, const std::string& f2);
-    QuantLib::Handle<QuantLib::Quote> getCorrelation(const CorrelationFactor& f_1,
-                                                     const CorrelationFactor& f_2) const;
+    QuantLib::Handle<QuantLib::Quote> getCorrelation(const RiskFactor& f_1,
+                                                     const RiskFactor& f_2) const;
     const std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>>& correlations();
 
     %extend {
         void addCorrelationValue(const std::string& type1, const std::string& name1, QuantLib::Size index1,
                                  const std::string& type2, const std::string& name2, QuantLib::Size index2,
                                  QuantLib::Real correlation) {
-            self->addCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                 oreplusMakeCorrelationFactor(type2, name2, index2), correlation);
+            self->addCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                 oreplusMakeRiskFactor(type2, name2, index2), correlation);
         }
 
-        QuantLib::Real correlationValue(const ore::data::CorrelationFactor& factor1,
-                                        const ore::data::CorrelationFactor& factor2) const {
+        QuantLib::Real correlationValue(const ore::data::RiskFactor& factor1,
+                                        const ore::data::RiskFactor& factor2) const {
             return self->getCorrelation(factor1, factor2)->value();
         }
 
         QuantLib::Real correlationValue(const std::string& type1, const std::string& name1,
                                         QuantLib::Size index1, const std::string& type2,
                                         const std::string& name2, QuantLib::Size index2) const {
-            return self->getCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                        oreplusMakeCorrelationFactor(type2, name2, index2))
+            return self->getCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                        oreplusMakeRiskFactor(type2, name2, index2))
                 ->value();
         }
     }
@@ -124,8 +124,8 @@ public:
             return new ore::data::InstantaneousCorrelations(builder.correlations());
         }
 
-        void setCorrelation(const ore::data::CorrelationFactor& factor1,
-                            const ore::data::CorrelationFactor& factor2,
+        void setCorrelation(const ore::data::RiskFactor& factor1,
+                            const ore::data::RiskFactor& factor2,
                             QuantLib::Real correlation) {
             ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
             builder.addCorrelation(factor1, factor2, correlation);
@@ -136,13 +136,13 @@ public:
                                  const std::string& type2, const std::string& name2, QuantLib::Size index2,
                                  QuantLib::Real correlation) {
             ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
-            builder.addCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                   oreplusMakeCorrelationFactor(type2, name2, index2), correlation);
+            builder.addCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                   oreplusMakeRiskFactor(type2, name2, index2), correlation);
             self->correlations(builder.correlations());
         }
 
-        QuantLib::Real correlationValue(const ore::data::CorrelationFactor& factor1,
-                                        const ore::data::CorrelationFactor& factor2) const {
+        QuantLib::Real correlationValue(const ore::data::RiskFactor& factor1,
+                                        const ore::data::RiskFactor& factor2) const {
             ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
             return builder.getCorrelation(factor1, factor2)->value();
         }
@@ -151,8 +151,8 @@ public:
                                         QuantLib::Size index1, const std::string& type2,
                                         const std::string& name2, QuantLib::Size index2) const {
             ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
-            return builder.getCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                          oreplusMakeCorrelationFactor(type2, name2, index2))
+            return builder.getCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                          oreplusMakeRiskFactor(type2, name2, index2))
                 ->value();
         }
     }
@@ -161,9 +161,9 @@ public:
 } // namespace data
 } // namespace ore
 
-%extend ore::data::CorrelationFactor {
-    CorrelationFactor(const std::string& type, const std::string& name, QuantLib::Size index = 0) {
-        return new ore::data::CorrelationFactor(oreplusMakeCorrelationFactor(type, name, index));
+%extend ore::data::RiskFactor {
+    RiskFactor(const std::string& type, const std::string& name, QuantLib::Size index = 0) {
+        return new ore::data::RiskFactor(oreplusMakeRiskFactor(type, name, index));
     }
 
     std::string typeName() const {

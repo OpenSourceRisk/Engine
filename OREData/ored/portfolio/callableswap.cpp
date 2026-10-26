@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/callableswap.hpp>
 
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
@@ -23,6 +24,8 @@
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
+
+#include <functional>
 
 namespace ore {
 namespace data {
@@ -41,20 +44,23 @@ void CallableSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     setSensitivityTemplate(swaption_.sensitivityTemplate());
     swap_.addProductModelEngine(swaption_.productModelEngine());
 
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(), swaption_.instrument()});
+    bool isExercised = swaption_.isExercised();
 
-    legs_ = swap_.legs();
-    legCurrencies_ = swap_.legCurrencies();
-    legPayers_ = swap_.legPayers();
-    if (swaption_.isExercised()) {
-        legs_.insert(legs_.end(), swaption_.legs().begin(), swaption_.legs().end());
-        legCurrencies_.insert(legCurrencies_.end(), swaption_.legCurrencies().begin(), swaption_.legCurrencies().end());
-        bool isShort = parsePositionType(swaption_.optionData().longShort()) == QuantLib::Position::Short;
-        for (auto const& p : swaption_.legPayers()) {
-            legPayers_.push_back(isShort ? !p : p);
+    // If swaption is exercised, include its annihilating flows for reporting.
+    // For mode core, always include swaption flows.
+    std::vector<CompositeInstrumentWrapper::CashflowModifier> cashflowModifier;
+    cashflowModifier.push_back(CompositeInstrumentWrapper::identityCashflowModifier());
+    cashflowModifier.push_back([isExercised](std::vector<TradeCashflowReportData>& d, CashflowDataMode mode) {
+        if (!isExercised && mode == CashflowDataMode::Report) {
+            d.clear();
         }
-    }
+    });
+
+    instrument_ = QuantLib::ext::make_shared<
+        CompositeInstrumentWrapper>(std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swap_.instrument(),
+                                        swaption_.instrument()},
+        swap_.npvCurrency(), envelope().additionalField("discount_curve", false), std::vector<Handle<Quote>>{}, Date(),
+        cashflowModifier);
 
     npvCurrency_ = swap_.npvCurrency();
     notional_ = swap_.notional();

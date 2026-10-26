@@ -18,11 +18,8 @@
 
 #include <boost/algorithm/string/split.hpp>
 #include <orea/scenario/scenario.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/errors.hpp>
 #include <vector>
-
-using namespace ore::data;
 
 namespace ore {
 namespace analytics {

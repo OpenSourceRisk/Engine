@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondtotalreturnswap.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
@@ -28,7 +29,10 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/indexes/bondindex.hpp>
 #include <qle/instruments/bondtotalreturnswap.hpp>
@@ -305,7 +309,8 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     bondTRS->setPricingEngine(trsBondBuilder->engine(fundingLegData_.currency()));
     setSensitivityTemplate(*trsBondBuilder);
     addProductModelEngine(*trsBondBuilder);
-    instrument_.reset(new VanillaInstrument(bondTRS));
+    instrument_.reset(
+        new VanillaInstrument(bondTRS, npvCurrency_, envelope().additionalField("discount_curve", false)));
     // maturity_ = std::max(valuationDates.back(), paymentDates.back());
     maturity_ = bondIndex->bond()->maturityDate();
     maturityType_ = "Bond Maturity Date";
@@ -313,9 +318,6 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
 
     // cashflows will be generated as additional results in the pricing engine
 
-    legs_ = {};
-    legCurrencies_ = {};
-    legPayers_ = {};
 
     // add required bond and fx fixings for return calculation
     addToRequiredFixings(bondTRS->returnLeg(), QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings_));

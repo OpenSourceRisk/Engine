@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/sensitivitystoragemanager.hpp>
 
 #include <orea/app/structuredanalyticserror.hpp>
@@ -23,7 +24,6 @@
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/portfolio/fxoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <qle/instruments/currencyswap.hpp>
 
@@ -224,7 +224,7 @@ CamSensitivityStorageManager::processSwapSwaption(QuantLib::ext::shared_ptr<ore:
     Real theta = 0.0;
 
     // if the trade has no legs, we are done
-    std::vector<std::string> currencies = trade->legCurrencies();
+    std::vector<std::string> currencies = ore::data::getLegCurrencies(trade->instrument()->legInfo());
     if (currencies.empty())
         return std::make_tuple(delta, gamma, theta);
 
@@ -246,7 +246,7 @@ CamSensitivityStorageManager::processSwapSwaption(QuantLib::ext::shared_ptr<ore:
             if (wrapper) { // option wrapper (i.e. we have a swaption)
                 if (wrapper->isExercised()) {
                     if (wrapper->isPhysicalDelivery()) {
-                        qlInstr = wrapper->activeUnderlyingInstrument();
+                        qlInstr = wrapper->activeUnderlyingInstrument()->qlInstrument();
                         tradeMultiplier = wrapper->underlyingMultiplier() * (wrapper->isLong() ? 1.0 : -1.0);
                         hasThetaVega = false;
                     } else {

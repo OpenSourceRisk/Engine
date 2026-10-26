@@ -46,7 +46,8 @@ enum class AggregationScenarioDataType : unsigned int {
     CreditState = 3,
     SurvivalWeight = 4,
     RecoveryRate = 5,
-    Generic = 6
+    Generic = 6,
+    Logdqdp = 7
 };
 
 //! Container for storing simulated market data

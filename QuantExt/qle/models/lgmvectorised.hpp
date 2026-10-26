@@ -26,6 +26,7 @@
 #include <qle/cashflows/subperiodscoupon.hpp>
 #include <qle/math/randomvariable.hpp>
 #include <qle/models/irlgm1fparametrization.hpp>
+#include <qle/models/irmodel.hpp>
 
 #include <ql/indexes/bmaindex.hpp>
 #include <ql/indexes/iborindex.hpp>
@@ -38,18 +39,22 @@ using namespace QuantLib;
 class LgmVectorised {
 public:
     LgmVectorised() = default;
-    LgmVectorised(const QuantLib::ext::shared_ptr<IrLgm1fParametrization>& p) : p_(p) {}
+    LgmVectorised(const QuantLib::ext::shared_ptr<IrLgm1fParametrization>& p,
+                  const IrModel::Measure measure = IrModel::Measure::LGM,
+                  const QuantLib::ext::shared_ptr<Integrator>& integrator =
+                      QuantLib::ext::make_shared<SimpsonIntegral>(1.0E-8, 16))
+        : p_(p), measure_(measure), integrator_(integrator) {}
 
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> parametrization() const { return p_; }
 
-    RandomVariable numeraire(const Time t, const RandomVariable& x,
-                             const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
+    RandomVariable numeraireRatio(const Time t, const RandomVariable& x, const RandomVariable& y,
+                                  const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     RandomVariable discountBond(const Time t, const Time T, const RandomVariable& x,
                                 const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     RandomVariable
-    reducedDiscountBond(const Time t, const Time T, const RandomVariable& x,
+    reducedDiscountBond(const Time t, const Time T, const RandomVariable& x, const RandomVariable& y,
                         const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     RandomVariable discountBondOption(Option::Type type, const Real K, const Time t, const Time S, const Time T,
@@ -138,7 +143,13 @@ public:
                                     const Real fixedRate = Null<Real>()) const;
 
 private:
+    /* picks reducedDiscountBond() or discountBond() dependent on measure, apply this only for
+       ratios of discount bonds with equal observation time, so that N(t) cancels out! */
+    RandomVariable fastestDiscountBondVariant(const Time t, const Time T, const RandomVariable& x,
+                                              const Handle<YieldTermStructure>& discountCurve) const;
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> p_;
+    IrModel::Measure measure_ = IrModel::Measure::LGM;
+    QuantLib::ext::shared_ptr<Integrator> integrator_;
 };
 
 } // namespace QuantExt

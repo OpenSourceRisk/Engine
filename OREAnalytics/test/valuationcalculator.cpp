@@ -47,10 +47,9 @@ public:
     TestTrade(const Date& payDate, Real amount) : Trade("TestTrade") {
         id() = "TestTrade";
         npvCurrency_ = "USD";
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(QuantLib::ext::make_shared<TestInstrument>());
-        legs_ = {{QuantLib::ext::make_shared<SimpleCashFlow>(amount, payDate)}};
-        legPayers_ = {false};
-        legCurrencies_ = {"USD"};
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(QuantLib::ext::make_shared<TestInstrument>(),
+            npvCurrency_, "", 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+            std::vector<LegInfo>{{{QuantLib::ext::make_shared<SimpleCashFlow>(amount, payDate)}, "USD", false}});
     }
 
     void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override {}
@@ -58,9 +57,9 @@ public:
 
 class TestSimMarket : public SimMarket {
 public:
-    TestSimMarket(const Date& asof, Real numeraire) : SimMarket(false) {
+    TestSimMarket(const Date& asof, Real numeraireRatio) : SimMarket(false) {
         asof_ = asof;
-        numeraire_ = numeraire;
+        numeraireRatio_ = numeraireRatio;
     }
 
     void preUpdate() override {}

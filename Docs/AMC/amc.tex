@@ -119,6 +119,7 @@ na & 19 September 2024 & Peter Caspers & add parameters RecalibrateOnStickyClose
 na & 23 June 2025 & Alex Chow & add parameters CashflowGeneration.OnCpnMaxSimTimes,
   CashflowGeneration.OnCpnAddSimTimesCutoff, Regression.MaxSimTimesIR, Regression.MaxSimTimesFX,
   Regression.MaxSimTimesEQ, Regression.VarGroupMode\\
+na & 7 October 2026 & Peter Caspers & add parameter Regression.MarketPriceOfRiskMode\\
 \hline
 \end{supertabular}
 \end{center}
@@ -350,6 +351,8 @@ engine types. The engine parameters are the same for all products:
     \item \verb+Global+: All regressors are assigned to a sinlge var group
     \item \verb+Trivial+: Every regressor is assigned to a group that consists of a single element
   \end{itemize}
+\item \verb+Regression.MarketPriceOfRiskMode+ [optional]: \verb+NumeraireChange+, \verb+WeightedRegression+,
+  \verb+Unadjusted+ If not given, it defaults to \verb+NumeraireChange+.
 \end{enumerate}
 
 \begin{table}[hbt]

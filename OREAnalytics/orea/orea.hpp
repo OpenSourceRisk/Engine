@@ -33,6 +33,7 @@
 #include <orea/app/analytics/calibrationanalytic.hpp>
 #include <orea/app/analytics/correlationanalytic.hpp>
 #include <orea/app/analytics/crifanalytic.hpp>
+#include <orea/app/analytics/frtbanalytic.hpp>
 #include <orea/app/analytics/imscheduleanalytic.hpp>
 #include <orea/app/analytics/parconversionanalytic.hpp>
 #include <orea/app/analytics/parscenarioanalytic.hpp>
@@ -81,14 +82,17 @@
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/app/zerosensitivityloader.hpp>
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/cube_io_utils.hpp>
 #include <orea/cube/cubecsvreader.hpp>
 #include <orea/cube/cubeinterpretation.hpp>
 #include <orea/cube/cubewriter.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/inmemorycubeopt.hpp>
 #include <orea/cube/jaggedcube.hpp>
+#include <orea/cube/jointcashflowcube.hpp>
 #include <orea/cube/jointnpvcube.hpp>
 #include <orea/cube/jointnpvsensicube.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -120,6 +124,7 @@
 #include <orea/engine/npvrecord.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parametricvar.hpp>
+#include <orea/engine/parmarket.hpp>
 #include <orea/engine/parsensitivityanalysis.hpp>
 #include <orea/engine/parsensitivitycubestream.hpp>
 #include <orea/engine/parsensitivityinstrumentbuilder.hpp>
@@ -156,6 +161,10 @@
 #include <orea/engine/xvaenginecg.hpp>
 #include <orea/engine/zerotoparcube.hpp>
 #include <orea/engine/zerotoparshift.hpp>
+#include <orea/frtb/frtbcalculator.hpp>
+#include <orea/frtb/frtbdrc.hpp>
+#include <orea/frtb/frtbparameters.hpp>
+#include <orea/frtb/frtbriskweights.hpp>
 #include <orea/scenario/aggregationscenariodata.hpp>
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
@@ -172,6 +181,7 @@
 #include <orea/scenario/lgmscenariogenerator.hpp>
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
+#include <orea/scenario/scenariodatautilities.hpp>
 #include <orea/scenario/scenariofactory.hpp>
 #include <orea/scenario/scenariofilereader.hpp>
 #include <orea/scenario/scenariofilter.hpp>
@@ -225,6 +235,7 @@
 #include <orea/simm/simmconcentrationisdav2_8_2506.hpp>
 #include <orea/simm/simmconcentrationisdav2_8_2512.hpp>
 #include <orea/simm/simmconcentrationisdav2_9_2512.hpp>
+#include <orea/simm/simmconcentrationisdav2_9_2606.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 #include <orea/simm/simmconfigurationbase.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
@@ -244,6 +255,7 @@
 #include <orea/simm/simmconfigurationisdav2_8_2506.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2512.hpp>
 #include <orea/simm/simmconfigurationisdav2_9_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2606.hpp>
 #include <orea/simm/simmnamemapper.hpp>
 #include <orea/simm/simmresults.hpp>
 #include <orea/simm/simmtradedata.hpp>

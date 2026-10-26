@@ -27,7 +27,6 @@
 
 #include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/scenario.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
 #include <ql/optional.hpp>
@@ -97,6 +96,8 @@ public:
     const map<string, string>& yieldCurveCurrencies() const { return yieldCurveCurrencies_; }
     const vector<Period>& yieldCurveTenors(const string& key) const;
     bool hasYieldCurveTenors(const string& key) const { return yieldCurveTenors_.count(key) > 0; }
+    QuantLib::ext::optional<std::reference_wrapper<const std::vector<QuantLib::Period>>> findYieldCurveTenors(
+        const std::string& key) const;
     vector<string> indices() const { return paramsLookup(RiskFactorKey::KeyType::IndexCurve); }
     const map<string, string>& swapIndices() const { return swapIndices_; }
     const string& interpolation() const { return interpolation_; }
@@ -249,6 +250,7 @@ public:
     // Commodity volatility data getters
     bool commodityVolSimulate() const { return paramsSimulate(RiskFactorKey::KeyType::CommodityVolatility); }
     bool simulateCommodityVolATMOnly() const { return commodityVolSimulateATMOnly_; }
+    bool commodityVolUseAbsoluteMoneyness(const std::string& commodityName) const;
     const std::string& commodityVolDecayMode() const { return commodityVolDecayMode_; }
     std::vector<std::string> commodityVolNames() const {
         return paramsLookup(RiskFactorKey::KeyType::CommodityVolatility);
@@ -439,6 +441,7 @@ public:
     // Commodity volatility data setters
     void setCommodityVolSimulate(bool simulate);
     void setSimulateCommodityVolATMOnly(bool simulateATMOnly) { commodityVolSimulateATMOnly_ = simulateATMOnly; }
+    void setCommodityVolUseAbsoluteMoneyness(const string& key, bool useAbsoluteMoneyness);
     std::string& commodityVolDecayMode() { return commodityVolDecayMode_; }
     void setCommodityVolNames(vector<string> names);
     std::vector<QuantLib::Period>& commodityVolExpiries(const std::string& commodityName) {
@@ -590,6 +593,7 @@ private:
 
     // Commodity volatility data
     bool commodityVolSimulateATMOnly_ = false;
+    std::map<std::string, bool> commodityVolUseAbsoluteMoneyness_;
     std::string commodityVolDecayMode_;
     std::map<std::string, std::vector<QuantLib::Period>> commodityVolExpiries_;
     std::map<std::string, std::vector<QuantLib::Real>> commodityVolMoneyness_;

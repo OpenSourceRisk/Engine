@@ -33,6 +33,9 @@ class MoneyMarketFuture : public QuantLib::Instrument {
 public:
     MoneyMarketFuture(QuantLib::ext::shared_ptr<QuantLib::IborIndex> index, const QuantLib::Date& valueDate,
                       QuantLib::Handle<QuantLib::Quote> convexityAdjustment = QuantLib::Handle<QuantLib::Quote>());
+    MoneyMarketFuture(QuantLib::ext::shared_ptr<QuantLib::IborIndex> index, const QuantLib::Date& valueDate,
+                      const QuantLib::Date& maturityDate,
+                      QuantLib::Handle<QuantLib::Quote> convexityAdjustment = QuantLib::Handle<QuantLib::Quote>());
 
     QuantLib::Real convexityAdjustment() const;
     bool isExpired() const override;

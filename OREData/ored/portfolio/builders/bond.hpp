@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/enginefactory.hpp>

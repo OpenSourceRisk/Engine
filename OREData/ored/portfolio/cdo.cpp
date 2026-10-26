@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/cdo.hpp>
@@ -32,7 +33,9 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -128,9 +131,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     maturity_ = leg.back()->date();
     maturityType_ = "Latest Leg Date";
     notionalCurrency_ = legData_.currency();
-    legs_ = {leg};
-    legPayers_ = {legData_.isPayer()};
-    legCurrencies_ = {legData_.currency()};
+    std::vector<LegInfo> legInfo{{leg, legData_.currency(), legData_.isPayer()}};
 
     // Checks for upfront date and upfront fee
     QL_REQUIRE(upfrontDate == Date() || upfrontFee_ != Null<Real>(),
@@ -141,6 +142,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Get the original total notional using the contractual attachment point and detachment point and the contractual
     // tranche notional. We will calculate the corresponding current amounts below from the basket or reference data.
     QL_REQUIRE(attachmentPoint_ < detachmentPoint_, "Detachment point should be greater than attachment point.");
+    QL_REQUIRE(legData_.notionals().size() > 0,"Missing Notional(s).");
     Real origTrancheNtl = legData_.notionals().front();
     Real origTotalNtl = origTrancheNtl / (detachmentPoint_ - attachmentPoint_);
     Real origEquityNtl = origTotalNtl * attachmentPoint_;
@@ -468,8 +470,10 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         }
     }
 
+    string indexCurveId = creditCurveIdWithTerm();
     if (cdoEngineBuilder->optimizedSensitivityCalculation()) {
         dpts = buildPerformanceOptimizedDefaultCurves(dpts);
+        indexCurveId = creditCurves[0];
     }
 
     // Create the instruments.
@@ -497,33 +501,32 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // If we use the simplification, we need a list of all credit curves and their weight to the basket
-
+    basketConstituents_.clear();
+    auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
+    auto* indexWeights = &indexWeightsIt->second;
     if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::LossWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
             Real weight = expLoss[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
+            if (indexWeights->count(creditCurve) == 0) {
+                indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = std::accumulate(basketNotionals.begin(), basketNotionals.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
             Real weight = basketNotionals[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
+            if (indexWeights->count(creditCurve) == 0) {
+                indexWeights->emplace(creditCurve, weight / totalWeight);
             } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
+                (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
     } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
-        basketConstituents_.clear();
         Real totalWeight = 0;
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
@@ -532,12 +535,12 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             Real constituentSurvivalProb = defaultCurve->survivalProbability(maturity_);
             Time t = defaultCurve->timeFromReference(maturity_);
             Real CR01 = t * constituentSurvivalProb * notional;
-            if (basketConstituents_.find(creditCurve) == basketConstituents_.end())
-                basketConstituents_.emplace(creditCurve, CR01);
+            if (indexWeights->find(creditCurve) == indexWeights->end())
+                indexWeights->emplace(creditCurve, CR01);
             totalWeight += CR01;
         }
         // Normalize
-        for (auto& decompWeight : basketConstituents_) {
+        for (auto& decompWeight : *indexWeights) {
             decompWeight.second /= totalWeight;
         }
     }
@@ -665,17 +668,19 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         Real upfrontAmount = upfrontFee_ * origTrancheNtl;
         string configuration = cdoEngineBuilder->configuration(MarketContext::pricing);
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        Date lastPremiumDate = addPremiums(insts, mults, 1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0, insts, mults, legInfo);
+        Date lastPremiumDate = instrument_->addPremiums(1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
                                            side == Protection::Buyer ? -1.0 : 1.0, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, lastPremiumDate);
         if (maturity_ == lastPremiumDate)
             maturityType_ = "Last Premium Date";
 
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, 1.0, insts, mults);
-
     } else {
         // If no upfront payment, the instrument is simply the vanilla instrument.
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     }
 
     additionalData_["originalNotional"] = origTrancheNtl;

@@ -63,12 +63,15 @@ public:
     Size n_aux() const override { return 0; }
     Size m_aux() const override { return 0; }
 
-    double volatility(const Time t, const Array& s) const override;
+    Array initialValues() const override;
+    QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override;
+    Matrix diffusion(const Time t, const Array& s) const override;
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw, const Real r_dom,
                        const Real r_for, const bool enforceEuler = false) const override;
 
     const QuantLib::ext::shared_ptr<FxHestonParametrization>& parametrization() const { return parametrization_; }
+
 
 private:
     void generateArguments() override;

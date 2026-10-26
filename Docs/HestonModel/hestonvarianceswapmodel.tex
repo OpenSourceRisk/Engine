@@ -1,0 +1,1021 @@
+\documentclass{amsart}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\theoremstyle{plain}
+\newtheorem{acknowledgement}{Acknowledgement}
+\newtheorem{algorithm}{Algorithm}
+\newtheorem{axiom}{Axiom}
+\newtheorem{case}{Case}
+\newtheorem{claim}{Claim}
+\newtheorem{conclusion}{Conclusion}
+\newtheorem{condition}{Condition}
+\newtheorem{conjecture}{Conjecture}
+\newtheorem{corollary}{Corollary}
+\newtheorem{criterion}{Criterion}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+\newtheorem{exercise}{Exercise}
+\newtheorem{lemma}{Lemma}
+\newtheorem{notation}{Notation}
+\newtheorem{problem}{Problem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newtheorem{solution}{Solution}
+\newtheorem{summary}{Summary}
+\numberwithin{equation}{section}
+
+\lstset{language=C++,basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  breaklines=true,breakatwhitespace=true,tabsize=4}
+\hypersetup{hidelinks,pdftitle={Heston variance and volatility swap model}}
+\allowdisplaybreaks[1]
+
+%--------------------------------------------------------
+
+\begin{document}
+
+\title[Heston variance and volatility swaps]{Heston variance and volatility swap model}
+\date{28 September 2026}
+
+\begin{abstract}
+Specification of the Heston model with constant parameters for variance and volatility swaps. We develop analytical
+variance pricing and the semi-analytical volatility convexity adjustment used by a unified Heston pricing engine,
+including accrued and forward-starting extensions and numerical evaluation of the square-root payoff.
+\end{abstract}
+\maketitle
+
+\tableofcontents
+
+\section{Heston Variance Model}\label{sec:heston_model}
+
+\subsection{Model dynamics}
+
+We follow the stochastic variance specification of \cite{Heston_1993}. Under the pricing measure, the underlying
+asset price $S(t)$ and its instantaneous variance $v(t)$ satisfy
+
+\begin{eqnarray}
+  \frac{dS(t)}{S(t)} &=& (r(t)-d(t))dt + \sqrt{v(t)}\,dW_S(t),\label{heston_asset}\\
+  dv(t) &=& \kappa(\theta-v(t))dt + \sigma\sqrt{v(t)}\,dW_v(t),\label{heston_variance}\\
+  d\langle W_S,W_v\rangle_t &=& \rho\,dt.\label{heston_correlation}
+\end{eqnarray}
+
+Here $r(t)$ is the interest rate, $d(t)$ is the dividend yield or the appropriate carry yield, $v_0=v(0)$ is today's
+instantaneous variance, $\theta$ is the long-run variance, $\kappa$ is the mean-reversion speed and $\sigma$ is the
+volatility of the variance process. Time $0$ denotes the valuation date, not necessarily the contractual start date.
+The variance process is the square-root diffusion of \cite{CIR_1985}.
+
+We assume constant $v_0\geq0$, $\theta\geq0$, $\kappa\geq0$ and $\sigma\geq0$. The transform formulas below are first
+written for $\sigma>0$. If $\sigma=0$, the diffusion term in \eqref{heston_variance} vanishes and the variance path is
+deterministic,
+
+\begin{equation}\label{deterministic_variance_path}
+  v(t)=\theta+(v_0-\theta)e^{-\kappa t},
+\end{equation}
+
+with the continuous limit $v(t)=v_0$ when $\kappa=0$. In this case the fair variance is obtained by integrating
+\eqref{deterministic_variance_path} over the relevant observation window, and the fair volatility is simply the square
+root of that deterministic realised variance. The CIR Laplace-transform formulas involving
+$p=2\kappa\theta/\sigma^2$ are therefore not used in the $\sigma=0$ case.
+
+The Feller condition $2\kappa\theta\geq\sigma^2$ is sufficient for the zero boundary to be inaccessible from
+$v_0>0$, but is not required for the nonnegative CIR process or the Laplace-transform method. Discounting is deterministic
+in this specification. Parameters are pricing-measure parameters, not historical estimates unless a separate calibration
+justifies their use.
+
+For continuously sampled returns, the quadratic variation of the log asset price is
+
+\begin{equation}\label{quadratic_variation}
+  [\log S]_{a,b}=\int_a^b v(t)dt.
+\end{equation}
+
+Consequently the pricing problem reduces to the variance process. With its parameters held fixed, the continuously
+sampled variance and volatility swap prices do not depend explicitly on $S(0)$, $\rho$ or the asset carry. This does
+not imply that a recalibration to a changed option smile leaves the prices unchanged.
+
+\subsection{Observation period and annualisation}\label{sec:observation_period}
+
+Let $d_0$, $d_s$ and $d_m$ denote the valuation date, observation start date and maturity date. We work before maturity,
+$d_0<d_m$, with $d_s<d_m$. Let $\tau_{\rm dc}(d_a,d_b)$ be the year fraction used for model time. Define
+
+\begin{equation}\label{time_definitions}
+\begin{split}
+  t_M &= \tau_{\rm dc}(d_0,d_m),\\
+  s &= \begin{cases}
+      \tau_{\rm dc}(d_0,d_s),&d_s>d_0,\\
+      0,&d_s\leq d_0,
+    \end{cases}\\
+  \tau &= \tau_{\rm dc}(\max(d_0,d_s),d_m).
+\end{split}
+\end{equation}
+
+Thus $s$ is the waiting time before future observations begin, and $\tau$ is the length of the future observation
+window. The time convention must be consistent with that used to calibrate the Heston parameters. The implemented engine
+uses Actual/Actual (ISDA). With this additive time convention, $s+\tau=t_M$.
+
+Let $I_{\rm acc}\geq0$ be the known accrued contribution in integrated-variance units, with $I_{\rm acc}=0$ for a
+spot-starting or forward-starting trade. The future contribution and total annualised realised variance are
+
+\begin{equation}\label{realised_variance}
+  I_{\rm fut}=\int_s^{s+\tau}v(t)dt,
+  \qquad V=\frac{I_{\rm acc}+I_{\rm fut}}{T_{\rm tot}}.
+\end{equation}
+
+Here $T_{\rm tot}>0$ is the \emph{payoff annualisation denominator}. Under the continuous-time convention used for the volatility-swap calculation in the implemented engine,
+$T_{\rm tot}=\tau_{\rm dc}(d_s,d_m)$. It is not the time from today to maturity for a forward-starting trade.
+The same year-fraction convention is used for the volatility-swap payoff annualisation.
+
+The three cases are therefore
+
+\begin{equation}\label{three_cases}
+\begin{array}{c|c|c|c}
+\text{Trade state}&s&\tau&I_{\rm acc}\\ \hline
+\text{Starts today}&0&t_M&0\\
+\text{Already started}&0&t_M&\text{known}\\
+\text{Forward starting}&\tau_{\rm dc}(d_0,d_s)&\tau_{\rm dc}(d_s,d_m)&0
+\end{array}
+\end{equation}
+
+The distinction between $T_{\rm tot}$ and $\tau$ is important: the former scales the payoff; the latter determines how
+long stochastic variance contributes to that payoff.
+
+\subsection{Scope and implementation basis}\label{sec:scope}
+
+We describe the mathematical basis of the unified
+\texttt{AnalyticalHeston\allowbreak VarianceSwap\allowbreak Engine}. The class name is retained to distinguish it
+from the Monte Carlo implementation, but the same engine supports both variance and volatility swaps.
+
+For a variance swap, the engine supplies the analytical Heston expectation through the common variance-swap base
+engine. For a volatility swap, it uses the same fair-variance calculation and evaluates a semi-analytical convexity
+adjustment from the integrated-variance Laplace transform. The volatility-swap calculation covers accrued,
+spot-starting and forward-starting cases, including the CIR transition to a random future starting variance.
+
+The analytical formulas are exact for the stated constant-parameter CIR model and continuously integrated future
+variance. Using a time integral for a contractual sum of sampled squared returns is a modelling approximation.
+Jumps, caps and floors, corridor conditions, stochastic discounting and quanto measure changes are outside this
+specification.
+
+\section{Analytical Variance Swap Pricer}\label{sec:analytical_variance}
+
+\subsection{Expected integrated variance}\label{sec:expected_integrated_variance}
+
+Taking expectations in \eqref{heston_variance}, the mean $m(t)=E[v(t)]$ satisfies
+
+\begin{equation}\label{mean_ode}
+  m'(t)=\kappa(\theta-m(t)),\qquad m(0)=v_0.
+\end{equation}
+
+Solving this ordinary differential equation gives
+
+\begin{equation}\label{variance_mean}
+  m(t)=\theta+(v_0-\theta)e^{-\kappa t}.
+\end{equation}
+
+It is useful to define
+
+\begin{equation}\label{psi_definition}
+  \Psi_\kappa(t)=
+  \begin{cases}
+    (1-e^{-\kappa t})/\kappa,&\kappa>0,\\
+    t,&\kappa=0.
+  \end{cases}
+\end{equation}
+
+The expected integrated variance between today and time $t$ is then
+
+\begin{equation}\label{integrated_mean}
+  M(t):=E\left[\int_0^t v(u)du\right]
+       =\theta t+(v_0-\theta)\Psi_\kappa(t).
+\end{equation}
+
+For a spot-starting observation window of length $t$, the fair annualised variance is
+
+\begin{equation}\label{spot_fair_variance}
+  \overline v(t)=\frac{M(t)}{t}
+  =\theta+(v_0-\theta)\frac{1-e^{-\kappa t}}{\kappa t},
+  \qquad \kappa>0.
+\end{equation}
+
+For $\kappa=0$, $\overline v(t)=v_0$. The continuous extension at $t=0$ is also $v_0$. This is the formula implemented
+by \texttt{calculateFutureVariance(maturity)}. It requires $v_0$, the initial variance, rather than the underlying
+spot $S(0)$. Notice that neither $\sigma$ nor $\rho$ appears in \eqref{spot_fair_variance}.
+
+\subsection{Accrued and forward-starting variance swaps}\label{sec:forward_mean}
+
+By integrating \eqref{variance_mean} over the future observation window, we obtain
+
+\begin{equation}\label{future_integrated_mean}
+\begin{split}
+  E[I_{\rm fut}]
+   &=\int_s^{s+\tau}\left[\theta+(v_0-\theta)e^{-\kappa u}\right]du\\
+   &=\theta\tau+(v_0-\theta)e^{-\kappa s}\Psi_\kappa(\tau).
+\end{split}
+\end{equation}
+
+The fair variance for the unified payoff \eqref{realised_variance} is therefore
+
+\begin{equation}\label{total_fair_variance}
+  K_{\rm var}^{\rm fair}=E[V]
+  =\frac{I_{\rm acc}+\theta\tau
+     +(v_0-\theta)e^{-\kappa s}\Psi_\kappa(\tau)}{T_{\rm tot}}.
+\end{equation}
+
+For an already-started trade, $s=0$ and $\tau=t_M$, so this reduces to
+
+\begin{equation}\label{accrued_fair_variance}
+  E[V]=\frac{I_{\rm acc}+M(t_M)}{T_{\rm tot}}.
+\end{equation}
+
+For a forward-starting trade under the continuous-time annualisation convention, $I_{\rm acc}=0$ and
+$T_{\rm tot}=\tau$, giving
+
+\begin{equation}\label{forward_fair_variance}
+  E[V]=\theta+(v_0-\theta)e^{-\kappa s}
+                  \frac{1-e^{-\kappa\tau}}{\kappa\tau}.
+\end{equation}
+
+The factor $e^{-\kappa s}$ evolves the expected variance from today to the future start date. Variance accumulated
+during the waiting interval $[0,s]$ does not itself enter the payoff.
+
+The existing future-variance helper can be retained because
+
+\begin{equation}\label{mean_difference}
+  E[I_{\rm fut}]=M(s+\tau)-M(s).
+\end{equation}
+
+In the forward case, evaluate \texttt{calculateFutureVariance} at maturity and at the start date, multiply each result
+by its time from today, and subtract. This is an identity for \emph{expectations}, not a factorisation of Laplace
+transforms. The direct expression \eqref{future_integrated_mean} is numerically preferable when two large integrated
+means would otherwise be subtracted to obtain a short forward window.
+
+\subsection{Aggregation in the analytical engine}\label{sec:analytical_engine_aggregation}
+
+For a variance swap, the Heston engine supplies the analytical expectation
+\eqref{spot_fair_variance} to the common variance-swap base engine. The implemented base engine performs the trade-state
+aggregation with business-day counts. For a forward-starting trade, let $n_{0s}$, $n_{0m}$ and $n_{sm}$ denote the
+business-day counts from today to start, today to maturity, and start to maturity using the endpoint conventions in the
+code. The returned variance is
+
+\begin{equation}\label{base_forward_variance}
+  V_{\rm base}^{\rm fwd}
+  =\frac{\overline v(t_M)n_{0m}-\overline v(t_s)n_{0s}}{n_{sm}},
+\end{equation}
+
+where $t_s$ and $t_M$ inside $\overline v$ are still Actual/Actual (ISDA) model times. For an already-started trade,
+the base engine uses
+
+\begin{equation}\label{base_accrued_weighting}
+  V_{\rm base}^{\rm accrued}
+  =\frac{v_{\rm acc}n_{\rm acc}+\overline v(t_M)n_{\rm fut}}{n_{\rm tot}}.
+\end{equation}
+
+Thus the variance-swap path in the engine combines the continuous-time Heston expectation with business-day weighting in the
+base engine. Equations~\eqref{total_fair_variance} and \eqref{forward_fair_variance} are the corresponding pure
+continuous-time model formulas; \eqref{base_forward_variance} and \eqref{base_accrued_weighting} describe the implemented
+engine aggregation.
+
+\subsection{Variance swap payoff and notional conventions}\label{sec:payoffs}
+
+Let $\omega=1$ for a long position and $\omega=-1$ for a short position. Write $K_{\rm var}$ for the strike in decimal
+variance units, and $N_{\rm var}$ for a notional expressed in currency per \emph{variance point}, where one variance
+point corresponds to $10^{-4}$ decimal variance. Assuming payment at maturity, the payoff and present value are
+
+\begin{eqnarray}
+  \Pi_{\rm var} &=& \omega\,10^4N_{\rm var}(V-K_{\rm var}),\label{variance_payoff}\\
+  \mathrm{NPV}_{\rm var} &=& \omega\,P(0,t_M)\,10^4N_{\rm var}
+           (E[V]-K_{\rm var}).\label{variance_npv}
+\end{eqnarray}
+
+These equations specify the units explicitly; a base engine using a decimal-variance notional absorbs the factor
+$10^4$ into that notional. The contract and base-engine conversion must be checked before identifying either convention
+with \texttt{arguments\_.notional}.
+
+\section{Volatility Swap Pricing and Convexity Adjustment}\label{sec:volatility_pricer}
+
+\subsection{Square-root payoff and Laplace representation}\label{sec:sqrt_laplace}
+
+A volatility swap requires $E[\sqrt V]$, not $\sqrt{E[V]}$. Since the square-root function is concave,
+
+\begin{equation}\label{jensen_bound}
+  0\leq E[\sqrt V]\leq\sqrt{E[V]}.
+\end{equation}
+
+For the implemented volatility-swap path, define the convexity adjustment by
+\begin{equation}\label{volatility_convexity_adjustment}
+  C_{\rm vol}=E[\sqrt V]-\sqrt{E[V]}\leq0.
+\end{equation}
+The analytical variance-swap formula alone does not determine $C_{\rm vol}$. We use the Laplace-transform approach
+discussed in \cite{Brockhaus_Long_2000}, rather than a finite-order Taylor approximation.
+
+For a nonnegative realised variance, define
+
+\begin{equation}\label{laplace_V}
+  L(\lambda)=E[e^{-\lambda V}],\qquad \lambda\geq0.
+\end{equation}
+
+The square-root expectation has the representation
+
+\begin{equation}\label{sqrt_integral_lambda}
+  E[\sqrt V]=\frac{1}{2\sqrt\pi}
+     \int_0^\infty\frac{1-L(\lambda)}{\lambda^{3/2}}d\lambda.
+\end{equation}
+
+This integral representation is given in \cite{Brockhaus_Long_2000} immediately after their equation (14), where it is
+used to obtain the exact volatility-swap value from the Laplace transform of realised variance. The transform is
+available in closed form under CIR; the remaining one-dimensional integral is evaluated numerically. Hence the volatility-swap calculation within the unified engine is semi-analytical.
+
+\subsection{Volatility swap payoff and present value}\label{sec:volatility_payoff}
+
+Let $\omega=1$ for a long position and $\omega=-1$ for a short position. Let $K_{\rm vol}$ denote the volatility strike
+in decimal volatility units and let $N_{\rm vol}$ denote the volatility notional, expressed in currency per volatility
+percentage point. The realised volatility over the contractual observation period is $\sqrt V$, where $V$ is the
+annualised realised variance defined in \eqref{realised_variance}. Assuming payment at maturity, the payoff is
+
+\begin{equation}\label{volatility_payoff}
+  \Pi_{\rm vol}=\omega\,100N_{\rm vol}\left(\sqrt V-K_{\rm vol}\right).
+\end{equation}
+
+Taking expectation under the pricing measure and discounting to the valuation date gives
+
+\begin{equation}\label{volatility_npv}
+  \mathrm{NPV}_{\rm vol}
+  =\omega\,P(0,t_M)\,100N_{\rm vol}
+   \left(E[\sqrt V]-K_{\rm vol}\right).
+\end{equation}
+
+For a volatility swap, the implemented Heston engine evaluates $E[\sqrt V]$ directly and does not approximate the fair
+volatility by $\sqrt{E[V]}$. Equivalently, it computes the adjustment in
+\eqref{volatility_convexity_adjustment} through \texttt{calculateConvexityAdjustment}, which returns
+$E[\sqrt V]-\sqrt{E[V]}$. In the implementation,
+
+\begin{equation}\label{volatility_code_mapping}
+  K_{\rm vol}=\sqrt{\texttt{arguments\_.strike}},\qquad
+  N_{\rm vol}=\texttt{arguments\_.notional},
+\end{equation}
+
+and $P(0,t_M)$ is the discount factor to the maturity date. The fair volatility used in
+\eqref{volatility_npv} is obtained from the Laplace-transform integral developed below.
+
+\subsection{Integrated CIR transform}\label{sec:cir_integral_transform}
+
+The derivation in this subsection uses the CIR square-root diffusion of \cite{CIR_1985} together with the
+Feynman--Kac equation. The resulting exponential-affine transform is the integrated-variance transform used by
+\cite{Brockhaus_Long_2000}, equation (14), after mapping their volatility notation to the variance process used here.
+We include the intermediate steps because the affine result is central to the volatility-swap pricer.
+
+We first keep the Laplace argument of integrated variance separate from the argument of annualised variance. For a
+known starting variance $x$, define
+
+\begin{equation}\label{F_definition}
+  F(q,\tau;x)=E_x\left[\exp\left(-q\int_0^\tau v(u)du\right)\right].
+\end{equation}
+
+Equation~\eqref{F_definition} is directly of Feynman--Kac form. For a one-dimensional diffusion
+
+\[
+  dX(t)=\mu(X(t))dt+a(X(t))dW(t)
+\]
+
+and a function
+
+\[
+  u(\tau,x)=E_x\left[\exp\left(-\int_0^\tau c(X(u))du\right)\psi(X(\tau))\right],
+\]
+
+Feynman--Kac gives
+
+\[
+  \frac{\partial u}{\partial\tau}=\mathcal Lu-c(x)u,
+  \qquad u(0,x)=\psi(x),
+\]
+
+where
+
+\[
+  \mathcal L f(x)=\mu(x)f_x(x)+\tfrac12a(x)^2f_{xx}(x)
+\]
+
+is the \emph{infinitesimal generator} of the diffusion. In the present case the diffusion is the CIR variance process
+$v$, so $\mu(x)=\kappa(\theta-x)$ and $a(x)=\sigma\sqrt{x}$. Thus the ``CIR generator'' means simply the
+infinitesimal generator of $v$:
+
+\begin{equation}\label{cir_generator}
+  \mathcal L f(x)=\kappa(\theta-x)f_x(x)+\tfrac12\sigma^2x f_{xx}(x).
+\end{equation}
+
+For \eqref{F_definition}, the Feynman--Kac ingredients are read off directly. The terminal function is
+$\psi(x)=1$, since there is no factor multiplying the exponential at time $\tau$, and the running potential is
+$c(x)=qx$. Over an infinitesimal step $[u,u+du]$ the running integral contributes the factor
+
+\[
+  \exp[-q\,v(u)\,du]
+  =
+  1-q\,v(u)\,du+o(du).
+\]
+
+Substituting
+
+\[
+  \mu(x)=\kappa(\theta-x),\qquad
+  a(x)=\sigma\sqrt{x},\qquad
+  c(x)=qx
+\]
+
+into the general Feynman--Kac equation
+
+\[
+  \frac{\partial u}{\partial\tau}
+  =
+  \mathcal Lu-c(x)u,
+  \qquad
+  u(0,x)=\psi(x),
+\]
+
+and using $\mathcal L$ from \eqref{cir_generator}, together with $\psi\equiv1$ so that
+$F(q,0;x)=1$, gives
+
+\begin{equation}\label{integral_pde}
+  \frac{\partial F}{\partial\tau}=\mathcal LF-qxF,
+  \qquad F(q,0;x)=1.
+\end{equation}
+
+The term $-qxF$ is often called the \emph{killing} or \emph{potential} term. It is present precisely because
+\eqref{F_definition} contains the running integral of $v$. Since the CIR dynamics are time homogeneous, the same
+calculation applies to any interval of length $\tau$. In particular, conditional on the variance at a future start date
+$s$,
+
+\[
+ E\left[\left.\exp\left(-q\int_s^{s+\tau}v(u)du\right)\right|\mathcal F_s\right]
+ =F(q,\tau;v(s)).
+\]
+
+To solve it, use the exponential-affine ansatz
+
+\[
+  F(q,\tau;x)=\exp\bigl(a(q,\tau)-b(q,\tau)x\bigr).
+\]
+
+Its derivatives are
+
+\[
+  F_\tau=(a_\tau-b_\tau x)F,\qquad
+  F_x=-bF,\qquad F_{xx}=b^2F.
+\]
+
+Substituting these expressions into \eqref{integral_pde} and dividing by $F$ gives
+
+\[
+  a_\tau-b_\tau x
+  =-\kappa\theta b
+   +\left(\kappa b+\tfrac12\sigma^2b^2-q\right)x.
+\]
+
+Since this identity holds for every starting level $x$, the constant term and the coefficient of $x$ must agree
+separately. This yields
+
+\begin{equation}\label{integral_riccati}
+\begin{split}
+  \frac{\partial b}{\partial\tau}
+    &=q-\kappa b-\tfrac12\sigma^2b^2,\qquad b(q,0)=0,\\
+  \frac{\partial a}{\partial\tau}
+    &=-\kappa\theta b,\qquad a(q,0)=0.
+\end{split}
+\end{equation}
+
+The first equation is a Riccati equation. Define
+
+\[
+  \phi=\sqrt{\kappa^2+2q\sigma^2},\qquad
+  b_+=\frac{\phi-\kappa}{\sigma^2},\qquad
+  b_-=-\frac{\phi+\kappa}{\sigma^2}.
+\]
+
+Then
+
+\[
+  b_\tau=-\frac{\sigma^2}{2}(b-b_+)(b-b_-).
+\]
+
+For fixed $q$, this is an ordinary differential equation in $\tau$. Separating the $b$ and $\tau$ variables gives
+
+\[
+  \frac{db}{(b_+-b)(b-b_-)}=\frac{\sigma^2}{2}\,d\tau.
+\]
+
+Using partial fractions,
+
+\[
+  \frac{1}{(b_+-b)(b-b_-)}
+  =\frac{1}{b_+-b_-}\left(\frac{1}{b_+-b}+\frac{1}{b-b_-}\right).
+\]
+
+We integrate from $0$ to $\tau$. The initial condition $b(q,0)=0$ fixes the integration constant directly:
+
+\[
+  \frac{1}{b_+-b_-}
+  \left[
+    \log\left(\frac{b-b_-}{b_+-b}\right)
+    -\log\left(\frac{-b_-}{b_+}\right)
+  \right]
+  =\frac{\sigma^2}{2}\tau.
+\]
+
+Since $b_+-b_-=2\phi/\sigma^2$, exponentiation yields
+
+\[
+  \frac{b-b_-}{b_+-b}
+  =\frac{-b_-}{b_+}e^{\phi\tau}.
+\]
+
+Solving this last equation for $b$ and substituting the definitions of $b_+$ and $b_-$ gives
+
+\[
+  b(q,\tau)
+  =\frac{2q(e^{\phi\tau}-1)}
+         {(\kappa+\phi)(e^{\phi\tau}-1)+2\phi}.
+\]
+
+It is convenient to write this as $b=qB$. Once $b$ is known, the second equation in
+\eqref{integral_riccati} can be integrated directly:
+
+\[
+  a(q,\tau)=-\kappa\theta\int_0^\tau b(q,s)\,ds.
+\]
+
+Using the expression above for $b$ gives
+
+\[
+  \int_0^\tau b(q,s)\,ds
+  =\frac{2}{\sigma^2}\left[
+      \log\left(\frac{\mathcal D(q,\tau)}{2\phi}\right)
+      -\frac{\kappa+\phi}{2}\tau
+    \right],
+\]
+
+so that $a=\log A$ with the $A$ defined below. We therefore write
+
+\begin{equation}\label{phi_p}
+  \phi(q)=\sqrt{\kappa^2+2q\sigma^2},\qquad
+  p=\frac{2\kappa\theta}{\sigma^2},
+\end{equation}
+
+and define
+
+\begin{eqnarray}
+  \mathcal D(q,\tau)
+    &=&(\kappa+\phi)(e^{\phi\tau}-1)+2\phi,\label{D_positive}\\
+  B(q,\tau)
+    &=&\frac{2(e^{\phi\tau}-1)}{\mathcal D(q,\tau)},\label{B_definition}\\
+  A(q,\tau)
+    &=&\left[\frac{2\phi e^{(\kappa+\phi)\tau/2}}
+                       {\mathcal D(q,\tau)}\right]^p.\label{A_definition}
+\end{eqnarray}
+
+The transform is
+
+\begin{equation}\label{integrated_transform}
+  F(q,\tau;x)=A(q,\tau)\exp[-qB(q,\tau)x].
+\end{equation}
+
+Thus $a=\log A$ and $b=qB$. In this notation $B$ has \emph{no explicit multiplier $q$ or $1/T_{\rm tot}$}. Its dependence
+on $q$ is through $\phi$. The complete coefficient multiplying the starting variance in the exponent is $b=qB$.
+
+\subsection{Annualisation of the Laplace transform}\label{sec:transform_normalisation}
+
+For a spot-starting trade with $I_{\rm acc}=0$ and $T_{\rm tot}=\tau$, the payoff is $V=I_{\rm fut}/\tau$. Therefore
+
+\begin{equation}\label{normalisation_identity}
+  L(\lambda)=E[e^{-\lambda I_{\rm fut}/\tau}]
+            =F(\lambda/\tau,\tau;v_0).
+\end{equation}
+
+More generally, the required integrated-variance argument is
+
+\begin{equation}\label{q_definition}
+  q=\frac{\lambda}{T_{\rm tot}}.
+\end{equation}
+
+This scaling is a consequence of the payoff definition, not an additional model assumption. It must be applied both
+inside $\phi(q)$ and to the coefficient $qB$ in the exponential. In particular, it is not correct to scale only the
+terminal factor while leaving $\phi$ evaluated at the unscaled argument.
+
+
+
+As an independent check, $-\partial_qF(0,\tau;v_0)=M(\tau)$, whereas
+$-L'(0)=M(\tau)/\tau$ for a spot-starting trade. The latter agrees with the annualised mean in
+\eqref{spot_fair_variance}. Using the unscaled integrated-variance transform in \eqref{sqrt_integral_lambda} instead
+would give $E[\sqrt{I_{\rm fut}}]$, which must subsequently be divided by $\sqrt\tau$.
+
+\subsection{Partially accrued volatility swaps}\label{sec:accrued_transform}
+
+For an already-started swap, $s=0$. Since $I_{\rm acc}$ is known at the valuation date, it factors out of the expectation:
+
+\begin{equation}\label{accrued_transform}
+\begin{split}
+  L(\lambda)
+   &=E\left[\exp\left(-q(I_{\rm acc}+I_{\rm fut})\right)\right]\\
+   &=e^{-qI_{\rm acc}}A(q,\tau)e^{-qB(q,\tau)v_0}.
+\end{split}
+\end{equation}
+
+The accrued contribution and the future-state contribution are additive in the log transform:
+
+\begin{equation}\label{accrued_log_transform}
+  \log L(\lambda)=-qI_{\rm acc}+\log A(q,\tau)-qB(q,\tau)v_0.
+\end{equation}
+
+They must not be multiplied together inside an exponent. Accrued volatility and expected future volatility must not
+be averaged separately either: the square root is applied to the \emph{total} realised variance inside the expectation.
+
+\section{Forward Starting Extension}\label{sec:forward_extension}
+
+\subsection{Conditioning at the future start date}\label{sec:forward_conditioning}
+
+For a forward-starting trade, $s>0$, $I_{\rm acc}=0$ and, under continuous-time annualisation, $T_{\rm tot}=\tau$.
+At time $0$ the variance $v(s)$ at the future observation start is random. Applying the tower property and the Markov
+property to \eqref{integrated_transform} gives
+
+\begin{equation}\label{tower_property}
+\begin{split}
+ L(\lambda)
+  &=E\left[E\left[\left.
+       e^{-q\int_s^{s+\tau}v(u)du}\right|\mathcal F_s\right]\right]\\
+  &=E\left[A(q,\tau)e^{-b(q,\tau)v(s)}\right]\\
+  &=A(q,\tau)E\left[e^{-b(q,\tau)v(s)}\right].
+\end{split}
+\end{equation}
+
+The first conditional expectation in \eqref{tower_property} is therefore exactly the Feynman--Kac problem already
+solved in Section~\ref{sec:cir_integral_transform}, now applied over the shifted interval $[s,s+\tau]$ and conditional
+on $v(s)$. This gives the affine quantity $A(q,\tau)e^{-b(q,\tau)v(s)}$. Section~\ref{sec:level_transform} does not
+replace that calculation; it evaluates the remaining outer expectation over the random starting level $v(s)$.
+
+The integrated-variance calculation uses the window length $\tau$, not $s+\tau$. The waiting interval $[0,s]$ changes
+the distribution of the starting level but contributes no observations to the payoff.
+
+Replacing $v(s)$ by $E[v(s)]$ would not perform the final expectation in \eqref{tower_property}. Indeed, for $b\geq0$,
+$E[e^{-bv(s)}]\geq e^{-bE[v(s)]}$ by Jensen's inequality. The mean starting variance alone is therefore insufficient
+for the volatility swap, even though it suffices for its expected variance.
+
+\subsection{CIR level transform}\label{sec:level_transform}
+
+For a fixed $b\geq0$, define the terminal-level transform
+
+\begin{equation}\label{G_definition}
+  G(s,x;b)=E_x[e^{-bv(s)}].
+\end{equation}
+
+Although \eqref{G_definition} contains no running integral, it is still a special case of the same Feynman--Kac
+template used for \eqref{F_definition}. Writing the trivial identity
+
+\[
+  G(s,x;b)=E_x\!\left[
+    \exp\!\left(-\int_0^s 0\cdot v(u)\,du\right)e^{-b v(s)}
+  \right],
+\]
+
+we recognise the general form
+
+\[
+  u(s,x)=E_x\!\left[
+    \exp\!\left(-\int_0^s c(v(u))\,du\right)\psi(v(s))
+  \right]
+\]
+
+with running potential $c(x)\equiv0$ and terminal function $\psi(x)=e^{-bx}$. Substituting $c\equiv0$ into the
+Feynman--Kac equation
+
+\[
+  \frac{\partial u}{\partial s}=\mathcal Lu-c(x)u
+\]
+
+removes the potential term $-c(x)u$ entirely, leaving the Kolmogorov backward equation
+
+\begin{equation}\label{level_pde}
+  \frac{\partial G}{\partial s}=\mathcal LG,\qquad G(0,x;b)=e^{-bx}.
+\end{equation}
+
+The absence of a running integral in \eqref{G_definition} is therefore not a departure from Feynman--Kac; it is the
+zero-potential special case of the same representation. During the waiting interval we only evolve the variance level
+from $v(0)=x$ to the random value $v(s)$; no realised variance is accumulated for the payoff over that interval.
+
+The initial condition follows directly from a zero waiting time:
+$G(0,x;b)=E_x[e^{-bv(0)}]=e^{-bx}$. Equivalently, for a small time step $\Delta s$, the Markov property gives
+
+\[
+  G(s+\Delta s,x;b)
+   =E_x[G(s,v(\Delta s);b)]
+   =G(s,x;b)+\Delta s\,\mathcal LG(s,x;b)+o(\Delta s),
+\]
+
+which yields \eqref{level_pde} after division by $\Delta s$ and taking $\Delta s\to0$. In contrast to
+\eqref{integral_pde}, there is no extra factor $\exp[-qv(0)\Delta s]$ in this short-time argument, so no term of the
+form $-qxG$ appears. The waiting period influences the payoff only through the distribution of the terminal level
+$v(s)$.
+
+Write
+
+\[
+  G(s,x;b)=\exp[-\alpha(s)-\beta(s)x].
+\]
+
+Then
+
+\[
+  G_s=(-\alpha'-\beta' x)G,\qquad
+  G_x=-\beta G,\qquad G_{xx}=\beta^2G.
+\]
+
+Substitution into \eqref{level_pde}, followed by division by $G$, gives
+
+\[
+  -\alpha'-\beta' x
+  =-\kappa\theta\beta
+    +\left(\kappa\beta+\tfrac12\sigma^2\beta^2\right)x.
+\]
+
+Matching the constant and $x$ terms gives
+
+\begin{equation}\label{level_riccati}
+\begin{aligned}
+  \beta'(s)&=-\kappa\beta(s)-\tfrac12\sigma^2\beta(s)^2,
+                       &\beta(0)&=b,\\
+  \alpha'(s)&=\kappa\theta\beta(s),&\alpha(0)&=0.
+\end{aligned}
+\end{equation}
+
+The equation for $\beta$ is simpler than the integrated-variance Riccati equation because there is no running $q$
+term. For $b>0$, set $z=1/\beta$. Then
+
+\[
+  z'=-\frac{\beta'}{\beta^2}
+     =\kappa z+\frac{\sigma^2}{2}.
+\]
+
+This is a linear ODE. Multiplying by $e^{-\kappa s}$ and integrating from $0$ to $s$ yields
+
+\[
+  e^{-\kappa s}z(s)-z(0)
+  =\frac{\sigma^2}{2}\int_0^s e^{-\kappa u}\,du
+  =\frac{\sigma^2}{2}\Psi_\kappa(s).
+\]
+
+Since $z(0)=1/b$, inversion gives
+
+\begin{equation}\label{level_beta}
+  \beta(s)=\frac{b e^{-\kappa s}}{1+b h(s)},
+  \qquad h(s)=\frac{\sigma^2}{2}\Psi_\kappa(s).
+\end{equation}
+
+For $b=0$ this expression extends continuously to zero. Define
+
+\begin{equation}\label{H_definition}
+  H=1+b h(s).
+\end{equation}
+
+To obtain $\alpha$, note from \eqref{level_beta} that
+
+\[
+  \beta(s)=\frac{b e^{-\kappa s}}{H(s)},
+  \qquad
+  H'(s)=\frac{b\sigma^2}{2}e^{-\kappa s}.
+\]
+
+Therefore
+
+\[
+  \alpha'(s)=\kappa\theta\beta(s)
+  =\frac{2\kappa\theta}{\sigma^2}\frac{H'(s)}{H(s)}
+  =p\,\frac{H'(s)}{H(s)}.
+\]
+
+Using $H(0)=1$ and $\alpha(0)=0$ gives
+
+\begin{equation}\label{level_alpha}
+  \alpha(s)=p\log H.
+\end{equation}
+
+The exact level transform is therefore
+
+\begin{equation}\label{level_transform}
+  G(s,v_0;b)=H^{-p}
+       \exp\left[-\frac{b e^{-\kappa s}v_0}{H}\right].
+\end{equation}
+
+For $\kappa=0$, $h(s)=\sigma^2s/2$ and $p=0$; \eqref{level_transform} remains meaningful by continuity. The factor
+$H^{-p}$ reflects the mean-reverting drift input, while the other factor carries the dependence on today's state.
+Both together describe the CIR transition; neither can generally be discarded.
+
+\subsection{Combined transform and unified formula}\label{sec:combined_transform}
+
+Combining \eqref{tower_property} and \eqref{level_transform}, we obtain
+
+\begin{equation}\label{forward_laplace}
+  L(\lambda)=A(q,\tau)H(\lambda)^{-p}
+       \exp\left[-\frac{b(q,\tau)e^{-\kappa s}v_0}{H(\lambda)}\right],
+\end{equation}
+
+where $q=\lambda/T_{\rm tot}$, $b=qB(q,\tau)$ and $H(\lambda)=1+b h(s)$. Including the deterministic accrued term yields
+the unified expression used by the implemented pricer:
+
+\begin{equation}\label{unified_log_laplace}
+\begin{split}
+ \log L(\lambda)={}&-qI_{\rm acc}+\log A(q,\tau)\\
+                  &-p\log(1+b h(s))
+                   -\frac{b e^{-\kappa s}v_0}{1+b h(s)}.
+\end{split}
+\end{equation}
+
+When $s=0$, $h(s)=0$ and $e^{-\kappa s}=1$, so \eqref{unified_log_laplace} becomes
+\eqref{accrued_log_transform}. Setting $I_{\rm acc}=0$ as well recovers the spot-starting case.
+
+There is no need for an additional numerical integral over the distribution of $v(s)$. The CIR level transform
+performs that expectation analytically, leaving only the same square-root integral \eqref{sqrt_integral_lambda}.
+In particular, the forward transform is not obtained by dividing transforms for $[0,s+\tau]$ and $[0,s]$: their
+integrated variances are not independent.
+
+\section{Numerical Implementation}\label{sec:numerical_implementation}
+
+\subsection{Stable evaluation of the affine transform}\label{sec:stable_transform}
+
+Direct evaluation of $e^{\phi\tau}$ in \eqref{D_positive} can overflow at large Laplace arguments even when $A$ and $B$
+remain finite. Multiplying the numerator and denominator of each ratio by $e^{-\phi\tau}$ gives
+
+\begin{equation}\label{D_scaled}
+  \widetilde{\mathcal D}
+   =(\kappa+\phi)(1-e^{-\phi\tau})+2\phi e^{-\phi\tau}
+   =e^{-\phi\tau}\mathcal D.
+\end{equation}
+
+The equivalent stable expressions are
+
+\begin{equation}\label{scaled_AB}
+\begin{split}
+  B(q,\tau)&=\frac{2(1-e^{-\phi\tau})}{\widetilde{\mathcal D}},\\
+  \log A(q,\tau)&=p\left[\log(2\phi)-\log\widetilde{\mathcal D}
+                            -\tfrac12(\phi-\kappa)\tau\right].
+\end{split}
+\end{equation}
+
+Only nonpositive exponential arguments remain. Underflow of $e^{-\phi\tau}$ to zero is harmless in these scaled
+ratios. In contrast, computing an exponentially small base and then taking its logarithm can lose a finite $\log A$;
+$\log A$ should be evaluated from its logarithmic expression directly.
+
+For small $\phi\tau$, calculate $1-e^{-\phi\tau}$ as
+$-\operatorname{expm1}(-\phi\tau)$. The implemented engine further avoids cancellation in $\phi-\kappa$ by defining
+
+\begin{equation}\label{delta_phi}
+  \Delta\phi:=\phi-\kappa=\frac{2q\sigma^2}{\phi+\kappa},
+\end{equation}
+
+and then sets
+
+\begin{equation}\label{logA_log1p}
+\begin{split}
+  x&=-\frac{\Delta\phi}{2\phi}(1-e^{-\phi\tau}),\\
+  \widetilde{\mathcal D}&=2\phi(1+x),\\
+  \log A&=p\left[-\operatorname{log1p}(x)-\tfrac12\Delta\phi\tau\right].
+\end{split}
+\end{equation}
+
+This is the form used by the implemented \texttt{logLaplace} calculation. Since $x$ is close to zero when $q$ is small,
+\texttt{log1p} evaluates the logarithm without subtracting nearly equal floating-point numbers. These rearrangements
+are numerical refinements of the same transform, not changes to the model.
+
+For the forward-start correction, evaluate
+
+\begin{equation}\label{stable_level_log}
+  \log G=-p\operatorname{log1p}(b h(s))
+       -\frac{b e^{-\kappa s}v_0}{1+b h(s)}.
+\end{equation}
+
+Here $h(s)=\sigma^2\Psi_\kappa(s)/2$ can be computed before the quadrature begins. The notation
+\texttt{cInv} in the implemented engine denotes $h(s)$, not a discount factor.
+
+\subsection{Removing the endpoint singularity}\label{sec:change_of_variable}
+
+The original integrand in \eqref{sqrt_integral_lambda} is integrable but unbounded near zero. Since
+
+\begin{equation}\label{laplace_expansion}
+  L(\lambda)=1-\lambda E[V]+\tfrac12\lambda^2E[V^2]+O(\lambda^3),
+\end{equation}
+
+it behaves as $E[V]/\sqrt\lambda$. Substitute $\lambda=u^2$, so that $d\lambda=2u\,du$. Then
+
+\begin{equation}\label{sqrt_integral_u}
+  E[\sqrt V]=\frac{1}{\sqrt\pi}\int_0^\infty g(u)du,
+  \qquad g(u)=\frac{1-L(u^2)}{u^2}.
+\end{equation}
+
+The transformed integrand has a finite limit:
+
+\begin{equation}\label{g_limit}
+  g(u)=E[V]-\tfrac12u^2E[V^2]+O(u^4),\qquad g(0)=E[V].
+\end{equation}
+
+For numerical evaluation, the numerator is computed as
+
+\begin{equation}\label{expm1_integrand}
+  1-L(u^2)=-\operatorname{expm1}(\log L(u^2)).
+\end{equation}
+
+This avoids subtracting two numbers close to one, provided that $\log L$ itself has been calculated accurately. The
+mean in \eqref{g_limit} must be the total mean from \eqref{total_fair_variance}, including the correct forward window.
+A mean computed over $[0,t_M]$ would be wrong for a forward-starting payoff.
+
+The implemented engine uses the structure
+
+\begin{lstlisting}
+auto g = [&](Real u) -> Real {
+    if (u < 1.0e-6)
+        return EVtotal;
+    return -std::expm1(logLaplace(u * u)) / (u * u);
+};
+\end{lstlisting}
+
+The threshold $10^{-6}$ is an implementation choice, not part of the mathematical identity. Its adequacy should be tested
+together with the small-argument transform implementation.
+
+\subsection{Upper cutoff and the tail approximation}\label{sec:tail}
+
+The numerical integral is evaluated only up to a finite upper cutoff $U$. The exact tail is
+
+\begin{equation}\label{tail_exact}
+  \int_U^\infty g(u)du
+    =\frac1U-\int_U^\infty\frac{L(u^2)}{u^2}du.
+\end{equation}
+
+If $V>0$ almost surely, then $L(u^2)\to0$ and the leading asymptotic tail is $1/U$. Since $L$ is nonnegative and
+nonincreasing,
+
+\begin{equation}\label{tail_bound}
+  0\leq\frac1U-\int_U^\infty g(u)du
+       \leq\frac{L(U^2)}{U}.
+\end{equation}
+
+After the overall factor $1/\sqrt\pi$ in \eqref{sqrt_integral_u}, the upward bias in decimal volatility units caused
+by replacing the exact remaining tail by $1/U$ is bounded by
+
+\begin{equation}\label{tail_vol_bound}
+  0\leq\epsilon_{\rm tail}^{\rm vol}
+       \leq\frac{L(U^2)}{U\sqrt\pi}.
+\end{equation}
+
+The implemented engine uses this bound to select the integration cutoff adaptively. It starts from $U=200$ and doubles
+the cutoff while the bound in \eqref{tail_vol_bound} exceeds the target tolerance $10^{-8}$, subject to the configured
+upper cutoff check. The implementation is
+
+\begin{lstlisting}
+const Real tailVolTol = 1.0e-8; // target tail bias in decimal volatility units
+const Real UmaxCap = 1.0e4;     // hard ceiling to bound work
+Real Umax = 200.0;
+Real Ltail = std::exp(logLaplace(Umax * Umax));
+while (Ltail / (Umax * std::sqrt(M_PI)) > tailVolTol && Umax < UmaxCap) {
+    Umax *= 2.0;
+    Ltail = std::exp(logLaplace(Umax * Umax));
+}
+
+GaussLobattoIntegral integrator(10000, 1.0e-8);
+const Real integral = integrator(g, 1.0e-12, Umax) + 1.0 / Umax;
+const Real fairVolatility = integral / std::sqrt(M_PI);
+
+// Derived diagnostic: upper bound on the tail-approximation bias actually incurred at the chosen U.
+const Real tailVolBound = Ltail / (Umax * std::sqrt(M_PI));
+\end{lstlisting}
+
+Thus $U_{\max}$ is no longer a fixed modelling or numerical constant. It is enlarged only when the transform has not
+decayed sufficiently for the $1/U_{\max}$ asymptotic tail approximation to meet the requested tail-bias tolerance.
+The quantity \texttt{tailVolBound} is a diagnostic upper bound on the bias from the tail approximation itself; it is
+not a bound on total numerical error. In particular, finite-interval quadrature error, floating-point error in the
+Laplace transform, and the small-$u$ approximation are separate numerical effects.
+
+The lower cutoff $\varepsilon=10^{-12}$ also omits an area approximately equal to $\varepsilon E[V]$. The
+Gauss--Lobatto tolerance controls the finite-interval quadrature only and should therefore be distinguished from the
+adaptive upper-tail criterion.
+
+\begin{thebibliography}{3}
+
+\bibitem{Heston_1993}
+Heston, S. L. (1993): A Closed-Form Solution for Options with Stochastic Volatility with Applications to Bond and Currency
+Options. \emph{The Review of Financial Studies}, 6(2), 327--343.
+\href{https://doi.org/10.1093/rfs/6.2.327}{doi:10.1093/rfs/6.2.327}.
+
+\bibitem{CIR_1985}
+Cox, J. C., Ingersoll, J. E., Jr., and Ross, S. A. (1985): A Theory of the Term Structure of Interest Rates.
+\emph{Econometrica}, 53(2), 385--407.
+\href{https://doi.org/10.2307/1911242}{doi:10.2307/1911242}.
+
+\bibitem{Brockhaus_Long_2000}
+Brockhaus, O., and Long, D. (2000): Volatility swaps made simple. \emph{Risk}, January, 92--95.
+See equations (9), (12), (14) and the subsequent square-root integral representation.
+\href{https://www.risk.net/infrastructure/1530370/volatility-swaps-made-simple}{Publisher article page}.
+
+\end{thebibliography}
+
+\end{document}

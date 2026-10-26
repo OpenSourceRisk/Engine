@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
@@ -26,7 +27,9 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/instruments/fxforward.hpp>
 #include <qle/termstructures/blackdeltautilities.hpp>
 #include <ql/errors.hpp>
@@ -156,19 +159,17 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             Currency boughtCcy = parseCurrency(assetName_);
             Currency soldCcy = parseCurrency(currency_);
             ext::shared_ptr<QuantLib::Instrument> qlinstr;
+            std::vector<LegInfo> legInfo;
             if (option_.exerciseData()) {
                 QL_REQUIRE(option_.exerciseData()->date() <= expiryDate_,
                            "Trade build error, exercise after option expiry is not allowed");
                 // option is exercised
-                legs_ = {{ext::make_shared<SimpleCashFlow>(quantity_, paymentDate)},
-                         {ext::make_shared<SimpleCashFlow>(soldAmount(), paymentDate)}};
-                legCurrencies_ = {assetName_, currency_};
-                legPayers_ = {false, true};
+                legInfo = {{{ext::make_shared<SimpleCashFlow>(quantity_, paymentDate)}, assetName_, false},
+                           {{ext::make_shared<SimpleCashFlow>(soldAmount(), paymentDate)}, currency_, true}};
                 qlinstr = ext::make_shared<QuantExt::FxForward>(quantity_, boughtCcy, soldAmount(), soldCcy,
                                                                 paymentDate, false, true);
             } else {
                 // option not exercised
-                legs_ = {};
                 qlinstr = ext::make_shared<QuantExt::FxForward>(0.0, boughtCcy, 0.0, soldCcy, paymentDate, false, true);
             }
 
@@ -185,14 +186,12 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
             Real mult = bsInd;
 
-            std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-            std::vector<Real> additionalMultipliers;
             string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-            maturity_ =
-                std::max(maturity_, addPremiums(additionalInstruments, additionalMultipliers, mult,
-                                                option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory, configuration));
-            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlinstr, mult, additionalInstruments,
-                                                                        additionalMultipliers);
+            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlinstr, soldCcy.code(),
+                envelope().additionalField("discount_curve", false), mult,
+                std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+            maturity_ = std::max(maturity_, instrument_->addPremiums(
+                mult, option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory, configuration));
             notionalCurrency_ = npvCurrency_ = soldCcy.code();
             notional_ = soldAmount();
             setSensitivityTemplate(*builder);

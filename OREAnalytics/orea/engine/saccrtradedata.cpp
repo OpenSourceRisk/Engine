@@ -3,6 +3,10 @@
  All rights reserved.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <regex>
 #include <boost/algorithm/string/case_conv.hpp>
@@ -185,8 +189,6 @@ using ore::data::LegData;
 using ore::data::NettingSetDefinition;
 using ore::data::OptionData;
 using ore::data::parseBarrierType;
-using ore::data::parseCurrency;
-using ore::data::parseCurrencyWithMinors;
 using ore::data::parseDate;
 using ore::data::parseDoubleBarrierType;
 using ore::data::parseIndex;
@@ -1028,7 +1030,8 @@ vector<Contribution> SaccrTradeData::Impl::calculateContributions() const {
     Date startDate = Date::maxDate();
     Date endDate = Date::minDate();
 
-    for (const auto& l : trade_->legs()) {
+    for (const auto& info : trade_->instrument()->legInfo()) {
+        const auto& l = info.leg;
         if (!l.empty()) {
             startDate = std::min(startDate, l.front()->date());
             endDate = std::max(endDate, l.back()->date());
@@ -1183,11 +1186,11 @@ void SaccrTradeData::Impl::addHedgingData(vector<Contribution>& contributions) c
             string ccy;
             if (c.underlyingData.oreAssetClass == OREAssetClass::IR) {
                 try {
-                    ccy = parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
+                    ccy = ore::data::parseCurrency(c.underlyingData.qualifier.substr(0, 3)).code();
                 } catch (...) {
                     try {
                         Size n = c.underlyingData.qualifier.size();
-                        ccy = parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
+                        ccy = ore::data::parseCurrency(c.underlyingData.qualifier.substr(n - 3, n)).code();
                     } catch (...) {
                         QL_FAIL(name() << "::addHedgingData() Could not get currency from IR index '"
                                        << c.underlyingData.qualifier << "'");
@@ -1196,7 +1199,7 @@ void SaccrTradeData::Impl::addHedgingData(vector<Contribution>& contributions) c
             }
             if (c.underlyingData.oreAssetClass == OREAssetClass::INF && ccy.empty()) {
                 // TODO: May not always be right, but good enough for most INF based products
-                ccy = trade_->legCurrencies().front();
+                ccy = trade_->instrument()->legInfo().front().legCurrency;
             }
 
             string hedgingSet = ccy;
@@ -1546,7 +1549,7 @@ tuple<Real, string, optional<Real>> SaccrTradeData::Impl::getLegAverageNotional(
                                                                                 const ore::data::LegType& legType) const {
     Real avgNotional = 0.0;
     Real countTimes = 0.0;
-    const Leg& leg = trade_->legs()[legIdx];
+    const Leg& leg = trade_->instrument()->legInfo()[legIdx].leg;
     bool useCurrentPrice = legType == ore::data::LegType::CommodityFloating || legType == ore::data::LegType::Equity;
     Real avgWeightedQuantity = 0.0;
     const QuantLib::Date& today = QuantLib::Settings::instance().evaluationDate();
@@ -1630,7 +1633,7 @@ tuple<Real, string, optional<Real>> SaccrTradeData::Impl::getLegAverageNotional(
     if (useCurrentPrice)
         avgCurrentPrice = avgNotional / avgWeightedQuantity;
 
-    return make_tuple(avgNotional, trade_->legCurrencies()[legIdx], avgCurrentPrice);
+    return make_tuple(avgNotional, trade_->instrument()->legInfo()[legIdx].legCurrency, avgCurrentPrice);
 }
 
 string SaccrTradeData::Impl::getBucket(const Contribution& contribution) const {
@@ -1730,7 +1733,7 @@ vector<Contribution> CommoditySpreadOptionSaccrImpl::calculateImplContributions(
     auto commSpreadOption = QuantLib::ext::dynamic_pointer_cast<ore::data::CommoditySpreadOption>(trade_);
 
     vector<Contribution> contributions;
-    for (Size i = 0; i < commSpreadOption->legs().size(); i++) {
+    for (Size i = 0; i < commSpreadOption->instrument()->legInfo().size(); i++) {
         auto legType = commSpreadOption->csoData().legData()[i].legType();
 
         // Get CommodityFloating leg underlying name
@@ -1739,7 +1742,7 @@ vector<Contribution> CommoditySpreadOptionSaccrImpl::calculateImplContributions(
         string legUnderlyingName = commLeg->name();
         auto underlyingData = getUnderlyingData(legUnderlyingName, OREAssetClass::COM);
 
-        Real delta = commSpreadOption->legPayers().at(i) ? -1.0 : 1.0;
+        Real delta = commSpreadOption->instrument()->legInfo().at(i).legPayer ? -1.0 : 1.0;
 
         const auto& [legNotional, legCurrency, legCurrentPrice] = getLegAverageNotional(i, legType);
 
@@ -1930,7 +1933,7 @@ vector<Contribution> CashPositionSaccrImpl::calculateImplContributions() const {
 
     vector<Contribution> contributions;
     auto underlyingData =
-        getUnderlyingData(parseCurrencyWithMinors(cashPosition->currency()).code(), OREAssetClass::IR);
+        getUnderlyingData(ore::data::CurrencyParser::instance().parseCurrencyWithMinors(cashPosition->currency()).code(), OREAssetClass::IR);
     Contribution contrib(underlyingData, trade_->npvCurrency(), 0.0, delta);
     contributions.push_back(contrib);
 
@@ -1994,7 +1997,7 @@ set<string> BondRepoSaccrImpl::getTradeTypes() const { return {"BondRepo"}; }
 vector<Contribution> BondRepoSaccrImpl::calculateImplContributions() const {
     auto bondRepo = dynamic_pointer_cast<ore::data::BondRepo>(trade_);
     auto underlyingData = getUnderlyingData(bondRepo->bondData().securityId(), OREAssetClass::CR);
-    Real delta = bondRepo->legPayers()[0] ? -1 : 1;
+    Real delta = bondRepo->instrument()->legInfo()[0].legPayer ? -1 : 1;
     Contribution contrib(underlyingData, bondRepo->notionalCurrency(), bondRepo->notional(), delta, false, false);
     const auto& today = QuantLib::Settings::instance().evaluationDate();
     contrib.startDate = 0.0;

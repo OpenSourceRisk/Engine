@@ -68,7 +68,7 @@ inline Real Gaussian1dCrossAssetAdaptor::numeraireImpl(const Time t, const Real 
                                                        const Handle<YieldTermStructure>& yts) const {
     Real d = yts.empty() ? 1.0 : x_->parametrization()->termStructure()->discount(t) / yts->discount(t);
     Real x = y * std::sqrt(x_->parametrization()->zeta(t));
-    return d * x_->numeraire(t, x);
+    return d * x_->numeraireRatio(t, x);
 }
 
 inline Real Gaussian1dCrossAssetAdaptor::zerobondImpl(const Time T, const Time t, const Real y,

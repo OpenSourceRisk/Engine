@@ -30,7 +30,8 @@
 #include <ored/configuration/currencyconfig.hpp>
 #include <ored/configuration/baseltrafficlightconfig.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <orea/simm/crif.hpp>
@@ -937,6 +938,7 @@ OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
     mktCubeFileName_ = params->getString("simulation", "aggregationScenarioDataFileName", false);
     rawCubeFileName_ = params->getString("xva", "rawCubeOutputFile", false);
     netCubeFileName_ = params->getString("xva", "netCubeOutputFile", false);
+    cashflowCubeFileName_ = params->getString("simulation", "cashflowCubeFile", false);
     timeAveragedNettedExposureFileName_ = params->getString("xva", "timeAveragedNettedExposureOutputFile", false);
     dimEvolutionFileName_ = params->getString("xva", "dimEvolutionFile", false);    
     std::string tmp = params->getString("xva", "dimRegressionFiles", false);
@@ -973,6 +975,7 @@ OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
     fileNameMap_["cashflow"] = cashflowOutputFileName_;
     fileNameMap_["curves"] = curvesOutputFileName_;
     fileNameMap_["cube"] = cubeFileName_;
+    fileNameMap_["cashflowcube"] = cashflowCubeFileName_;
     fileNameMap_["scenariodata"] = mktCubeFileName_;
     fileNameMap_["scenario"] = !scenarioOutputName_.empty() ? scenarioOutputName_ : scenarioDumpFileName_;
     fileNameMap_["rawcube"] = rawCubeFileName_;

@@ -21,12 +21,15 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/instruments/vanillaoption.hpp>
 #include <ql/instruments/quantovanillaoption.hpp>
 #include <qle/instruments/vanillaforwardoption.hpp>
@@ -40,44 +43,6 @@ using QuantExt::CashSettledEuropeanOption;
 namespace ore {
 namespace data {
 
-namespace {
-
-class CashSettlementExerciseValue : public Instrument {
-public:
-    explicit CashSettlementExerciseValue(const ext::shared_ptr<Instrument>& settlementInstrument)
-        : settlementInstrument_(settlementInstrument) {
-        registerWith(settlementInstrument_);
-    }
-
-    bool isExpired() const override { return false; }
-
-protected:
-    void performCalculations() const override {
-        settlementInstrument_->recalculate();
-        NPV_ = settlementInstrument_->NPV();
-        additionalResults_ = settlementInstrument_->additionalResults();
-        auto cashflows = additionalResults_.find("cashFlowResults");
-        bool hasCashflowResult = false;
-        if (cashflows != additionalResults_.end()) {
-            const auto& results =
-                ext::any_cast<const std::vector<QuantExt::CashFlowResults>&>(cashflows->second);
-            if (!results.empty()) {
-                NPV_ = results.front().amount;
-                hasCashflowResult = true;
-            }
-        }
-        if (!hasCashflowResult && close(NPV_, 0.0)) {
-            WLOG("CashSettlementExerciseValue: settlement instrument returned zero NPV without an exercise "
-                 "cashflow result.");
-        }
-    }
-
-private:
-    ext::shared_ptr<Instrument> settlementInstrument_;
-};
-
-} // namespace
-
 void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory) {
     setNotionalAndCurrencies();
 
@@ -85,7 +50,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 
     // If underlying currency is empty, then set to payment currency by default.
     // If non-empty, then check if the currencies are different for a Quanto payoff
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     Currency underlyingCurrency = underlyingCurrency_.empty() ? ccy : underlyingCurrency_;
     bool sameCcy = underlyingCurrency == ccy;
     
@@ -122,7 +87,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
     string configuration = Market::defaultConfiguration;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
 
-    Currency npvCurrency = parseCurrencyWithMinors(npvCurrency_);
+    Currency npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_);
     std::optional<Currency> cashSettlementCurrency;
     Date cashSettlementPaymentDate;
     QuantLib::ext::shared_ptr<Instrument> cashSettlementExerciseInstrument;
@@ -457,7 +422,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 }
 
 void VanillaOptionTrade::setNotionalAndCurrencies() {
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     npvCurrency_ = ccy.code();
     // Cash settled option with settlementdata
     Settlement::Type settlementType = parseSettlementType(option_.settlement());
@@ -527,36 +492,28 @@ void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>&
     Real mainMultiplier = quantity_ * longShortIndicator;
 
     // Get any premiums that need to be added to the wrapper.
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, mainMultiplier, option_.premiumData(),
-                    -longShortIndicator, npvCurrency, discountCurve, engineFactory, configuration, builder);
-
-    // Update maturity if necessary.
+    bool isLong = positionType == Position::Long;
+    if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
+            quantity_);
+    } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
+        instrument_ = ext::make_shared<AmericanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
+            quantity_);
+    } else {
+        instrument_ = ext::make_shared<VanillaInstrument>(mainInstrument, npvCurrency.code(), discountCurve,
+            mainMultiplier);
+    }
+    Date lastPremiumDate = instrument_->addPremiums(mainMultiplier, option_.premiumData(), -longShortIndicator,
+                                                    npvCurrency, discountCurve, engineFactory, configuration, builder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
-
-    bool isLong = positionType == Position::Long;
-    if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
-        auto exerciseValue = cashSettlementExerciseInstrument
-            ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
-            : mainInstrument;
-        instrument_ = ext::make_shared<EuropeanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0,
-            additionalInstruments, additionalMultipliers);
-    } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
-        auto exerciseValue = cashSettlementExerciseInstrument
-            ? ext::make_shared<CashSettlementExerciseValue>(cashSettlementExerciseInstrument)
-            : mainInstrument;
-        instrument_ = ext::make_shared<AmericanOptionWrapper>(
-            mainInstrument, isLong, expiryDate_, cashSettlementPaymentDate, false, exerciseValue, quantity_, 1.0,
-            additionalInstruments, additionalMultipliers);
-    } else {
-        instrument_ = ext::make_shared<VanillaInstrument>(
-            mainInstrument, mainMultiplier, additionalInstruments, additionalMultipliers);
-    }
 }
 
 } // namespace data

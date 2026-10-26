@@ -14,6 +14,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/fxdigitalbarrieroption.hpp>
@@ -22,7 +23,8 @@
 #include <ored/portfolio/fxdigitalbarrieroption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ql/errors.hpp>
@@ -193,21 +195,20 @@ void FxDigitalBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory
     // If premium data is provided
     // 1) build the fee trade and pass it to the instrument wrapper for pricing
     // 2) add fee payment as additional trade leg for cash flow reporting
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, positionType == Position::Long ? 1.0 : -1.0,
-                option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory,
-                fxOptBuilder->configuration(MarketContext::pricing));
-
     Settlement::Type settleType = parseSettlementType(option_.settlement());
 
     Handle<Quote> spot = market->fxSpot(boughtCcy.code() + soldCcy.code());
-    instrument_ = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
-        barrier, positionType == Position::Long ? true : false, expiryDate, expiryDate,
-        settleType == Settlement::Physical ? true : false, vanilla, barrierType, spot, level, rebate, soldCcy, start,
-        fxIndex, cal, 1, 1, additionalInstruments, additionalMultipliers, barrier_.overrideTriggered(), fxIndexLows,
-        fxIndexHighs, strictBarrier);
+    instrument_ = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(barrier, npvCurrency_,
+        envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false, expiryDate,
+        expiryDate, settleType == Settlement::Physical ? true : false,
+        QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false)),
+        barrierType, spot, level, rebate, soldCcy, start, fxIndex, cal, 1, 1,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
+        fxIndexLows, fxIndexHighs, strictBarrier);
+    instrument_->addPremiums(positionType == Position::Long ? 1.0 : -1.0, option_.premiumData(), -bsInd, soldCcy,
+                             discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
 
     if (start != Date()) {
         for (Date d = start; d <= expiryDate; d = cal.advance(d, 1 * Days)) {

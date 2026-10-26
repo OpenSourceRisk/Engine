@@ -24,7 +24,9 @@
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -487,13 +489,19 @@ void DirectYieldCurveSegment::accept(AcyclicVisitor& v) {
 }
 
 SimpleYieldCurveSegment::SimpleYieldCurveSegment(const string& typeID, const string& conventionsID,
-                                                 const vector<string>& quotes, const string& projectionCurveID)
-    : YieldCurveSegment(typeID, conventionsID, quotes), projectionCurveID_(projectionCurveID) {}
+                                                 const vector<string>& quotes, const string& projectionCurveID,
+                                                 const bool includeConvexityAdjustment)
+    : YieldCurveSegment(typeID, conventionsID, quotes), projectionCurveID_(projectionCurveID),
+      includeConvexityAdjustment_(includeConvexityAdjustment) {
+    addConvexityAdjustmentQuotes();
+}
 
 void SimpleYieldCurveSegment::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Simple");
     YieldCurveSegment::fromXML(node);
     projectionCurveID_ = XMLUtils::getChildValue(node, "ProjectionCurve", false);
+    includeConvexityAdjustment_ = XMLUtils::getChildValueAsBool(node, "IncludeConvexityAdjustment", false, false);
+    addConvexityAdjustmentQuotes();
 }
 
 XMLNode* SimpleYieldCurveSegment::toXML(XMLDocument& doc) const {
@@ -501,7 +509,28 @@ XMLNode* SimpleYieldCurveSegment::toXML(XMLDocument& doc) const {
     XMLUtils::setNodeName(doc, node, "Simple");
     if (!projectionCurveID_.empty())
         XMLUtils::addChild(doc, node, "ProjectionCurve", projectionCurveID_);
+    if(includeConvexityAdjustment_)
+        XMLUtils::addChild(doc, node, "IncludeConvexityAdjustment", includeConvexityAdjustment_);
     return node;
+}
+
+void SimpleYieldCurveSegment::addConvexityAdjustmentQuotes() {
+    std::vector<std::pair<std::string, bool>> newQuotes;
+    if (type() == Type::Future && includeConvexityAdjustment()) {
+        for (auto const& [q, mdt] : quotes_) {
+            auto md = parseMarketDatum(Date(), q, 0.0);
+            if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(md)) {
+                auto quoteName = "MM_FUTURE/CONVEXITY_ADJUSTMENT/" + mm->ccy() + "/" + mm->expiry() + "/" +
+                    mm->contract() + "/" + ore::data::to_string(mm->tenor());
+                newQuotes.emplace_back(std::move(quoteName), mdt);
+            } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(md)) {
+                auto quoteName = "OI_FUTURE/CONVEXITY_ADJUSTMENT/" + oi->ccy() + "/" + oi->contractMonth() + "/" +
+                    oi->contract() + "/" + ore::data::to_string(oi->tenor());
+                newQuotes.emplace_back(std::move(quoteName), mdt);
+            }
+        }
+        quotes_.insert(quotes_.end(), newQuotes.begin(), newQuotes.end());
+    }
 }
 
 void SimpleYieldCurveSegment::accept(AcyclicVisitor& v) {

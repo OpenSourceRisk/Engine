@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/rangeaccrualleg.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/indexparser.hpp>

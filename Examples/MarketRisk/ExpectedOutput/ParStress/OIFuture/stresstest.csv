@@ -1,2 +1,2 @@
-#TradeId,ScenarioLabel,Base NPV,Scenario NPV,Sensitivity
-Trade1,Future_100bps_up,-1072413.268829,-886550.432422,185862.836407
+#TradeId,ScenarioLabel,TradeType,Maturity,MaturityTime,NPV(Base)_Base,NPV(Base)_Scenario,NPV(Base)_Diff,BaseCurrency,Notional(Base),NettingSetId,Counterparty
+Trade1,Future_100bps_up,Swap,2026-08-10,0.49589,-1072413.269,-886550.4324,185862.8364,USD,100000000,,DUMMY_CPTY

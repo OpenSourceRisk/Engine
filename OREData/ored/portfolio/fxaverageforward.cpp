@@ -16,12 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxaverageforward.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
@@ -60,22 +61,23 @@ void FxAverageForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
 
     // Set up Legs
     inverted_ = parseFxIndex(fxIndex_)->targetCurrency() != payCcy;
-    legs_ = {{QuantLib::ext::make_shared<SimpleCashFlow>(settlementNotional_, payDate)},
-             {QuantLib::ext::make_shared<QuantExt::AverageFXLinkedCashFlow>(payDate, observationSchedule.dates(),
-                                                                    referenceNotional_, fxIndex, inverted_)}};
-    legCurrencies_ = {settlementCurrency_, settlementCurrency_};
-    legPayers_ = {fixedPayer_, !fixedPayer_};
+    std::vector<LegInfo> legInfo{
+        {{QuantLib::ext::make_shared<SimpleCashFlow>(settlementNotional_, payDate)}, settlementCurrency_, fixedPayer_},
+        {{QuantLib::ext::make_shared<QuantExt::AverageFXLinkedCashFlow>(
+             payDate, observationSchedule.dates(), referenceNotional_, fxIndex, inverted_)},
+         settlementCurrency_, !fixedPayer_}};
 
     // Set up instrument and engine
-    QuantLib::ext::shared_ptr<QuantLib::Swap> swap(new QuantLib::Swap(legs_, legPayers_));
+    QuantLib::ext::shared_ptr<QuantLib::Swap> swap(new QuantLib::Swap(getLegs(legInfo), getLegPayers(legInfo)));
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder("Swap");
     QuantLib::ext::shared_ptr<SwapEngineBuilderBase> swapBuilder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builder);
     QL_REQUIRE(swapBuilder, "No Builder found for Swap " << id());
     swap->setPricingEngine(swapBuilder->engine(payCcy, std::string(), std::string(), {}));
     setSensitivityTemplate(*swapBuilder);
     addProductModelEngine(*swapBuilder);
-    instrument_.reset(new VanillaInstrument(swap));
-    
+    instrument_.reset(new VanillaInstrument(swap, settlementCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, {}, {}, std::move(legInfo)));
+
     npvCurrency_ = settlementCurrency_;
     notional_ = settlementNotional_;
     notionalCurrency_ = settlementCurrency_;
@@ -91,8 +93,9 @@ const std::map<std::string, QuantLib::ext::any>& FxAverageForward::additionalDat
     additionalData_["settlementCurrency"] = settlementCurrency_;
     additionalData_["referenceCurrency"] = referenceCurrency_;
     additionalData_["referenceNotional"] = referenceNotional_;
-    if (legs_.size() == 2 && !legs_[1].empty()) {
-        auto avg = QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageFXLinkedCashFlow>(legs_[1].front());
+    if (instrument_ && instrument_->legInfo().size() == 2 && !instrument_->legInfo()[1].leg.empty()) {
+        auto avg = QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageFXLinkedCashFlow>(
+            instrument_->legInfo()[1].leg.front());
         if (avg) {
             for (auto [date, value] : avg->fixings())
                 additionalData_["fixing_" + ore::data::to_string(date)] = value;

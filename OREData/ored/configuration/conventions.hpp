@@ -37,6 +37,7 @@
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+#include <atomic>
 
 namespace QuantLib {
 class IborIndex;
@@ -131,9 +132,9 @@ public:
 
     /*! add an override to the conventions */
     void setConventionsOverride(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride) {
-		boost::unique_lock<boost::shared_mutex> lock(mutex_);
-		conventionsOverride_ = conventionsOverride;
-	}
+        boost::unique_lock<boost::shared_mutex> lock(mutex_);
+        conventionsOverride_ = conventionsOverride;
+    }
 
     /*! Returns the convention if found and throws if not */
     QuantLib::ext::shared_ptr<Convention> get(const string& id) const;
@@ -173,6 +174,16 @@ public:
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     //@}
 
+    //! Get convention with ID `id` of specific type `T`.
+    template <class T>
+    QuantLib::ext::shared_ptr<T> get(const std::string& id) const {
+        auto conv = get(id);
+        QL_REQUIRE(conv, "No convention found with ID: " << id);
+        auto result = QuantLib::ext::dynamic_pointer_cast<T>(conv);
+        QL_REQUIRE(result, "Convention with ID '" << id << "' has type " << conv->type() << ", not the expected type");
+        return result;
+    }
+
 private:
     mutable map<string, QuantLib::ext::shared_ptr<Convention>> data_;
     mutable map<string, std::pair<string, string>> unparsed_;
@@ -191,10 +202,10 @@ private:
 
     mutable std::map<QuantLib::Date, QuantLib::ext::shared_ptr<ore::data::Conventions>> conventions_;
     mutable boost::shared_mutex mutex_;
-    mutable std::size_t numberOfEmittedWarnings_ = 0;
+    mutable std::atomic<std::size_t> numberOfEmittedWarnings_{0};
 
 public:
-    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions(QuantLib::Date d = QuantLib::Date()) const;
+    QuantLib::ext::shared_ptr<ore::data::Conventions> conventions(QuantLib::Date d = QuantLib::Date()) const;
     void setConventions(const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions,
                         QuantLib::Date d = QuantLib::Date()) const;
     void clear() const;
@@ -329,6 +340,7 @@ class FutureConvention : public Convention {
 public:
     //! SecondThursday is kept as a backward-compatible alias for IMMAUD.
     enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD, IMMEUR };
+    enum class MmFutureDate { IndexMaturity, NextFutureDate };
     //! \name Constructors
     //@{
     //! Default constructor
@@ -339,7 +351,9 @@ public:
     FutureConvention(const string& id, const string& index,
                      const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
                      const DateGenerationRule dateGeneration, const string& calendar,
-                     const string& strOvernightIndexTenor_ = "");
+                     const string& strOvernightIndexTenor_ = "",
+                     const MmFutureDate mmFutureRateHelperEndDate = MmFutureDate::IndexMaturity,
+                     const MmFutureDate mmFuturePillarDate = MmFutureDate::IndexMaturity);
     //@}
     //! \name Inspectors
     //@{
@@ -350,6 +364,8 @@ public:
         return overnightIndexTenor_;
     }
     DateGenerationRule dateGenerationRule() const { return dateGenerationRule_; }
+    MmFutureDate mmFutureRateHelperEndDate() const { return mmFutureRateHelperEndDate_; }
+    MmFutureDate mmFuturePillarDate() const { return mmFuturePillarDate_; }
     QuantLib::Calendar calendar() const { return calendar_; }
     bool isOvernightIndexFuture() const { return isOisIndex_; }
     std::string indexName() const { return strIndex_; }
@@ -371,6 +387,8 @@ private:
     QuantLib::Calendar calendar_;
     std::optional<QuantLib::Period> overnightIndexTenor_ = std::nullopt;
     bool isOisIndex_;
+    MmFutureDate mmFutureRateHelperEndDate_ = MmFutureDate::IndexMaturity;
+    MmFutureDate mmFuturePillarDate_ = MmFutureDate::IndexMaturity;
 };
 
 //! Container for storing Forward rate Agreement conventions
@@ -814,6 +832,9 @@ public:
     QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> bmaIndex() const;
     const string& indexName() const { return strIndex_; }
     const string& bmaIndexName() const { return strBmaIndex_; }
+    const Calendar& bmaLegCalendar() const { return bmaLegCalendar_; }
+    Natural bmaSettlementDays() const { return bmaSettlementDays_; }
+    const DayCounter& bmaLegDayCounter() const { return bmaLegDayCounter_; }
     const Calendar& bmaPaymentCalendar() const { return bmaPaymentCalendar_; }
     BusinessDayConvention bmaPaymentConvention() const { return bmaPaymentConvention_; }
     Natural bmaPaymentLag() const { return bmaPaymentLag_; }
@@ -834,6 +855,9 @@ public:
     //@}
 
 private:
+    Calendar bmaLegCalendar_;
+    Natural bmaSettlementDays_;
+    DayCounter bmaLegDayCounter_;
     Calendar bmaPaymentCalendar_;
     BusinessDayConvention bmaPaymentConvention_;
     Natural bmaPaymentLag_;
@@ -848,6 +872,9 @@ private:
     // Strings to store the inputs
     string strIndex_;
     string strBmaIndex_;
+    string strBmaLegCalendar_;
+    string strBmaSettlementDays_;
+    string strBmaLegDayCounter_;
     string strBmaPaymentCalendar_;
     string strBmaPaymentConvention_;
     string strBmaPaymentLag_;
@@ -1148,7 +1175,8 @@ public:
                                    const std::string& strFloatIndexIsResettable = "",
                                    const string& strIncludeSpread = "", const string& strLookback = "",
                                    const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "");
+                                   const string& strIsAveraged = "", const string& strObservationShift = "",
+                                   string strFloatTenor = "");
     //@}
 
     //! \name Inspectors
@@ -1173,6 +1201,8 @@ public:
     QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
     QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
     //@}
 
     //! \name Serialisation interface
@@ -1219,6 +1249,10 @@ private:
     std::string strIsAveraged_;
     std::string strObservationShift_;
 
+    // Added later and mostly applicable to OIS. Optional to give the tenor on the floating leg.
+    // If not given, the tenor is taken from the index.
+    std::string strFloatTenor_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1226,6 +1260,8 @@ private:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor_;
 };
 
 //! Container for storing Credit Default Swap quote conventions

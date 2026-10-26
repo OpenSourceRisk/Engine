@@ -18,7 +18,9 @@
 
 #include <orea/scenario/scenariocurvepillar.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/marketdata.hpp>
 

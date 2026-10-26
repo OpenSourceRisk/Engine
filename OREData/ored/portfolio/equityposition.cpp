@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/equityposition.hpp>
 #include <ored/portfolio/tradefactory.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -88,7 +89,8 @@ void EquityPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineFact
         QuantLib::ext::make_shared<EquityPositionInstrumentWrapper>(data_.quantity(), indices_, weights_, fxConversion_);
     qlInstr->setPricingEngine(QuantLib::ext::make_shared<EquityPositionInstrumentWrapperEngine>());
     setSensitivityTemplate(std::string());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     // no sensible way to set these members
     maturity_ = Date::maxDate();
@@ -100,6 +102,7 @@ void EquityPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineFact
 
 void EquityPosition::setNpvCurrencyConversion(const std::string& ccy, const Handle<Quote>& conversion) {
     npvCurrency_ = ccy;
+    instrument_->setNpvCurrency(ccy);
     QuantLib::ext::static_pointer_cast<EquityPositionInstrumentWrapper>(instrument_->qlInstrument())
         ->setNpvCurrencyConversion(conversion);
 }

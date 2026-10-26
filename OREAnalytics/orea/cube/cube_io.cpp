@@ -16,8 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/cube_io_utils.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 
 #include <ored/utilities/to_string.hpp>
@@ -29,6 +32,7 @@
 #endif
 #include <boost/iostreams/filtering_stream.hpp>
 
+#include <algorithm>
 #include <iomanip>
 #include <regex>
 
@@ -256,6 +260,127 @@ void saveCube(const std::string& filename, const NPVCubeWithMetaData& cube, unsi
             }
         }
     }
+}
+
+QuantLib::ext::shared_ptr<CashflowCube> loadCashflowCube(const std::string& filename) {
+    bool gzip = use_compression(filename);
+    std::ifstream in1(filename, gzip ? (std::ios::binary | std::ios::in) : std::ios::in);
+    QL_REQUIRE(in1.is_open(), "Failed to open file " << filename);
+    boost::iostreams::filtering_stream<boost::iostreams::input> in;
+#ifdef ORE_USE_ZLIB
+    if (gzip)
+        in.push(boost::iostreams::gzip_decompressor());
+#endif
+    in.push(in1);
+
+    std::string line;
+    auto readLine = [&]() {
+        QL_REQUIRE(std::getline(in, line), "loadCashflowCube(): incomplete file " << filename);
+    };
+    auto readSize = [&](const std::string& tag) -> Size {
+        readLine();
+        const auto value = ore::data::parseInteger(getMetaData(line, tag));
+        QL_REQUIRE(value >= 0, "loadCashflowCube(): negative " << tag);
+        return value;
+    };
+    const Size numIds = readSize("numIds");
+    const Size numDates = readSize("numDates");
+    const Size samples = readSize("samples");
+    readLine();
+    getMetaData(line, "dates");
+    std::vector<QuantLib::Date> dates;
+    for (Size i = 0; i < numDates; ++i) {
+        readLine();
+        QL_REQUIRE(line.substr(0, 2) == "# ", "loadCashflowCube(): invalid date line '" << line << "'");
+        dates.push_back(ore::data::parseDate(line.substr(2)));
+    }
+    readLine();
+    getMetaData(line, "ids");
+    std::set<std::string> ids;
+    std::vector<std::string> fileIds;
+    for (Size i = 0; i < numIds; ++i) {
+        readLine();
+        QL_REQUIRE(line.substr(0, 2) == "# ", "loadCashflowCube(): invalid id line '" << line << "'");
+        fileIds.push_back(line.substr(2));
+        QL_REQUIRE(ids.insert(fileIds.back()).second, "loadCashflowCube(): duplicate id");
+    }
+    readLine();
+    QL_REQUIRE(line == "#id,bucket,sample,ccy,amount", "loadCashflowCube(): invalid data header '" << line << "'");
+
+    auto cube = QuantLib::ext::make_shared<InMemoryCashflowCube>(ids, dates, samples);
+    Size nData = 0;
+    while (std::getline(in, line)) {
+        if (line.empty())
+            continue;
+        const char* p = line.data();
+        const char* end = p + line.size();
+        Size id = 0, bucket = 0, sample = 0;
+        auto parseIndex = [&](Size& index) {
+            return fast_parse_size(p, end, index) && p > line.data() && *(p - 1) == ',';
+        };
+        QL_REQUIRE(parseIndex(id) && parseIndex(bucket) && parseIndex(sample),
+                   "loadCashflowCube(): invalid data line '" << line << "'");
+        const auto comma = std::find(p, end, ',');
+        QL_REQUIRE(comma != p && comma != end, "loadCashflowCube(): invalid currency in line '" << line << "'");
+        CashflowCube::Flow flow{std::string(p, comma), 0.0};
+        p = comma + 1;
+        QL_REQUIRE(std::find(p, end, ',') == end && fast_parse_double(p, end, flow.amount) && p == end,
+                   "loadCashflowCube(): invalid amount in line '" << line << "'");
+        QL_REQUIRE(id < fileIds.size(), "loadCashflowCube(): id index out of bounds in line '" << line << "'");
+        cube->set(flow, cube->index(fileIds[id]), bucket, sample);
+        ++nData;
+    }
+    QL_REQUIRE(in.eof() && !in.bad(), "loadCashflowCube(): failed reading " << filename);
+    LOG("loaded cashflow cube from " << filename << ": dim = " << numIds << " x " << numDates + 1 << " x "
+                                     << samples << ", " << nData << " data lines read.");
+    return cube;
+}
+
+void saveCashflowCube(const std::string& filename, const CashflowCube& cube, unsigned int gzipCompressionLevel) {
+    bool gzip = use_compression(filename);
+    std::ofstream out1(filename, gzip ? (std::ios::binary | std::ios::out) : std::ios::out);
+    QL_REQUIRE(out1.is_open(), "Failed to open file " << filename);
+    boost::iostreams::filtering_stream<boost::iostreams::output> out;
+#ifdef ORE_USE_ZLIB
+    if (gzip)
+        out.push(boost::iostreams::gzip_compressor(boost::iostreams::gzip_params(gzipCompressionLevel)));
+#endif
+    out.push(out1);
+
+    out << "# numIds     : " << cube.numIds() << "\n";
+    out << "# numDates   : " << cube.numDates() << "\n";
+    out << "# samples    : " << cube.samples() << "\n";
+    out << "# dates      : \n";
+    for (const auto& date : cube.dates())
+        out << "# " << ore::data::to_string(date) << "\n";
+    out << "# ids        : \n";
+    std::map<Size, std::string> ids;
+    for (const auto& [id, index] : cube.idsAndIndexes())
+        ids[index] = id;
+    for (const auto& [index, id] : ids)
+        out << "# " << id << "\n";
+
+    out << "#id,bucket,sample,ccy,amount\n";
+    for (Size i = 0; i < cube.numIds(); ++i) {
+        for (Size j = 0; j <= cube.numDates(); ++j) {
+            for (Size k = 0; k < cube.samples(); ++k) {
+                for (const auto& flow : cube.get(i, j, k)) {
+                    QL_REQUIRE(!flow.ccy.empty() && flow.ccy.find_first_of(",\r\n") == std::string::npos,
+                               "saveCashflowCube(): invalid currency '" << flow.ccy << "'");
+                    char amount[32];
+                    const auto end = write_double(amount, amount + sizeof(amount), flow.amount);
+                    out << i << ',' << j << ',' << k << ',' << flow.ccy << ',';
+                    out.write(amount, end - amount);
+                    out << '\n';
+                }
+            }
+        }
+    }
+    out.flush();
+    QL_REQUIRE(out.good(), "saveCashflowCube(): failed writing " << filename);
+    out.reset();
+    out1.flush();
+    QL_REQUIRE(out1.good(), "saveCashflowCube(): failed writing " << filename);
 }
 
 QuantLib::ext::shared_ptr<AggregationScenarioData> loadAggregationScenarioData(const std::string& filename) {

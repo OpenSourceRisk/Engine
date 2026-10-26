@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/flexiswap.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
@@ -71,27 +75,23 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
 
     // build underlying legs
 
-    legs_.resize(underlyingData_.size());
-    legPayers_.resize(underlyingData_.size());
-    legCurrencies_.resize(underlyingData_.size());
+    std::vector<LegInfo> legInfo(underlyingData_.size());
 
-    std::vector<Leg> couponLegCopies(legs_.size());
+    std::vector<Leg> couponLegCopies(legInfo.size());
 
     for (Size i = 0; i < underlyingData_.size(); ++i) {
         auto legBuilder = engineFactory->legBuilder(underlyingData_[i].legType());
-        legs_[i] = legBuilder->buildLeg(underlyingData_[i], engineFactory, requiredFixings_,
+        legInfo[i].leg = legBuilder->buildLeg(underlyingData_[i], engineFactory, requiredFixings_,
                                         builder->configuration(MarketContext::pricing));
         couponLegCopies[i] = legBuilder->buildLeg(underlyingData_[i], engineFactory, requiredFixings_,
                                                   builder->configuration(MarketContext::pricing));
-        legCurrencies_[i] = underlyingData_[i].currency();
-        legPayers_[i] = underlyingData_[i].isPayer();
+        legInfo[i].legCurrency = underlyingData_[i].currency();
+        legInfo[i].legPayer = underlyingData_[i].isPayer();
 
         auto leg =
-            buildNotionalLeg(underlyingData_[i], legs_[i], requiredFixings_, engineFactory->market(), configuration);
+            buildNotionalLeg(underlyingData_[i], legInfo[i].leg, requiredFixings_, engineFactory->market(), configuration);
         if (!leg.empty()) {
-            legs_.push_back(leg);
-            legPayers_.push_back(legPayers_[i]);
-            legCurrencies_.push_back(legCurrencies_[i]);
+            legInfo.push_back({leg, legInfo[i].legCurrency, legInfo[i].legPayer});
         }
     }
 
@@ -101,7 +101,7 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
         getSwapNpvAndNotionalInfo(underlyingData_);
 
     Date startDate;
-    std::tie(startDate, maturity_, maturityType_) = getSwapStartMaturity(legs_);
+    std::tie(startDate, maturity_, maturityType_) = getSwapStartMaturity(getLegs(legInfo));
     additionalData_["startDate"] = to_string(startDate);
 
     // set single currency flag
@@ -137,13 +137,13 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     ext::shared_ptr<Instrument> swap;
     if (isXCcy) {
         swap = ext::make_shared<QuantExt::CurrencySwap>(
-            legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)));
+            getLegs(legInfo), getLegPayers(legInfo), parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency));
         auto swapBuilder =
             ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilder>(engineFactory->builder("CrossCurrencySwap"));
         swap->setPricingEngine(swapBuilder->engine(
-            parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)), npvCcy, false, {}));
+            parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency), npvCcy, false, {}));
     } else {
-        swap = ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
+        swap = ext::make_shared<QuantLib::Swap>(getLegs(legInfo), getLegPayers(legInfo));
         auto swapBuilder = ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
         swap->setPricingEngine(swapBuilder->engine(npvCcy, {}, {}, {}));
     }
@@ -160,13 +160,13 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
 
     auto positionType = parsePositionType(optionLongShort_);
 
-    std::vector<std::string> couponLegCurrencies(legCurrencies_.begin(),
-                                                 std::next(legCurrencies_.begin(), underlyingData_.size()));
-    std::vector<bool> couponLegPayers(legPayers_.begin(), std::next(legPayers_.begin(), underlyingData_.size()));
+    const std::vector<LegInfo> couponLegInfo(legInfo.begin(), std::next(legInfo.begin(), underlyingData_.size()));
+    const auto couponLegCurrencies = getLegCurrencies(couponLegInfo);
+    const auto couponLegPayers = getLegPayers(couponLegInfo);
 
     auto basket = QuantExt::generateFlexiSwapReplication(
         today, couponLegCopies, couponLegPayers,
-        parseVectorOfValues(couponLegCurrencies, std::function<Currency(string)>(parseCurrency)), lowerNotionalBounds,
+        parseVectorOfValues<Currency>(couponLegCurrencies, parseCurrency), lowerNotionalBounds,
         positionType == Position::Type::Long, generateNotionalExchanges, generateNotionalExchanges);
 
     // determine qualifiers, calibration strikes ir, fx (latter is set to ATMF), exercise dates, maturities
@@ -247,7 +247,9 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
         positionType == Position::Type::Long ? qlInstr->add(basket[i]) : qlInstr->subtract(basket[i]);
     }
 
-    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     // log replication basket details
 
@@ -269,8 +271,8 @@ void FlexiSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
 }
 
 QuantLib::Real FlexiSwap::notional(NotionalType type) const {
-    if (notionalTakenFromLeg_ < legs_.size()) {
-        Real n = currentNotional(legs_[notionalTakenFromLeg_]);
+    if (instrument_ && notionalTakenFromLeg_ < instrument_->legInfo().size()) {
+        Real n = currentNotional(instrument_->legInfo()[notionalTakenFromLeg_].leg);
         if (fabs(n) > QL_EPSILON) {
             return n;
         }

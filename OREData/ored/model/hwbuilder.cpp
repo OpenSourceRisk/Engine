@@ -16,12 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/log.hpp>
+
+#include <boost/timer/timer.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -41,13 +43,13 @@ HwBuilder::HwBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                      const std::string& referenceCalibrationGrid, const bool setCalibrationInfo, const std::string& id,
                      BlackCalibrationHelper::CalibrationErrorType calibrationErrorType,
                      const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks,
-                     const bool dontCalibrate)
+                     const bool dontCalibrate, const Real maxAtmStdDev)
     : IrModelBuilder(market, data, data->optionExpiries(), data->optionTerms(), data->optionStrikes(), configuration,
                      bootstrapTolerance, continueOnError, referenceCalibrationGrid, calibrationErrorType,
                      allowChangingFallbacksUnderScenarios, allowModelFallbacks,
                      (data->calibrateSigma() || data->calibrateKappa() || data->calibratePcaSigma0()) &&
                          data->calibrationType() != CalibrationType::None,
-                     dontCalibrate, "HW", "HW"),
+                     dontCalibrate, "HW", "HW", maxAtmStdDev),
       setCalibrationInfo_(setCalibrationInfo), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount) {}
 

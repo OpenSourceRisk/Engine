@@ -22,6 +22,9 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/parameters.hpp>
 #include <orea/app/inputvariables.hpp>
 
@@ -646,6 +649,9 @@ public:
         sensiPricingEngine_ = engineData;
     }
     void setSensiOutputPrecision(Size p) { sensiOutputPrecision_ = p; }
+    void setSensiParCurveConfigurations(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& crvConfigs) {
+        sensiParCurveConfigurations_ = crvConfigs;
+    }
 
     // Setters for scenario
     void setScenarioSimMarketParams(const std::string& xml);
@@ -654,7 +660,6 @@ public:
 
     // Setters for stress testing
     void setStressThreshold(Real r) { stressThreshold_ = r; }
-    void setStressOptimiseRiskFactors(bool optimise) { stressOptimiseRiskFactors_ = optimise; }
     void setStressSimMarketParams(const std::string& xml); 
     void setStressSimMarketParamsFromFile(const std::string& fileName); 
     void setStressScenarioData(const std::string& xml); 
@@ -665,15 +670,11 @@ public:
     void setStressPricingEngine(const QuantLib::ext::shared_ptr<EngineData>& engineData) {
         stressPricingEngine_ = engineData;
     }
+    void setStressParCurveConfigurations(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& crvConfigs) {
+        stressParCurveConfigurations_ = crvConfigs;
+    }
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setStressLowerBoundCapFloorVolatility(const double value) { stressLowerBoundCapFloorVolatility_ = value; }
-    void setStressUpperBoundCapFloorVolatility(const double value) { stressUpperBoundCapFloorVolatility_ = value; }
-    void setStressLowerBoundSurvivalProb(const double value) { stressLowerBoundSurvivalProb_ = value; }
-    void setStressUpperBoundSurvivalProb(const double value) { stressUpperBoundSurvivalProb_ = value; }
-    void setStressLowerBoundRatesDiscountFactor(const double value) { stressLowerBoundRatesDiscountFactor_ = value; }
-    void setStressUpperBoundRatesDiscountFactor(const double value) { stressUpperBoundRatesDiscountFactor_ = value; }
-    void setStressAccurary(const double value) { stressAccurary_ = value; };
     void setStressPrecision(const Size value) { stressPrecision_ = value; };
     void setStressGenerateCashflows(const bool b) { stressGenerateCashflows_ = b; }
     // Setters for VaR
@@ -840,7 +841,7 @@ public:
     void setDimRegressionOrder(Size s) { parameters_.set("xva", "dimRegressionOrder", s); }
     void setDimRegressors(const std::string& s) { parameters_.set("xva", "dimRegressors", s); }
     void setDimOutputGridPoints(const std::string& s) { parameters_.set("xva", "dimOutputGridPoints", s); }
-    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimOutputGridPoints", r); }
+    void setDimDistributionCoveredStdDevs(Real r) { parameters_.set("xva", "dimDistributionCoveredStdDevs", r); }
     void setDimDistributionGridSize(Size n) { parameters_.set("xva", "dimDistributionGridSize", n); }
     void setDimLocalRegressionEvaluations(Size s) { parameters_.set("xva", "dimLocalRegressionEvaluations", s); }
     void setDimLocalRegressionBandwidth(Real r) { parameters_.set("xva", "dimLocalRegressionBandwidth", r); }
@@ -970,13 +971,6 @@ public:
     }
     void setParStressSensitivityScenarioData(const std::string& xml);
     void setParStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setParStressLowerBoundCapFloorVolatility(const double value)  { parStressLowerBoundCapFloorVolatility_ = value; }
-    void setParStressUpperBoundCapFloorVolatility(const double value)  { parStressUpperBoundCapFloorVolatility_ = value; }
-    void setParStressLowerBoundSurvivalProb(const double value)  { parStressLowerBoundSurvivalProb_ = value; }
-    void setParStressUpperBoundSurvivalProb(const double value)  { parStressUpperBoundSurvivalProb_ = value; }
-    void setParStressLowerBoundRatesDiscountFactor(const double value)  { parStressLowerBoundRatesDiscountFactor_ = value; }
-    void setParStressUpperBoundRatesDiscountFactor(const double value)  { parStressUpperBoundRatesDiscountFactor_ = value; }
-    void setParStressAccurary(const double value)  { parStressAccurary_ = value; };
 
     // Setters for zeroToParShift conversion
     void setZeroToParShiftSimMarketParams(const std::string& xml);
@@ -990,6 +984,24 @@ public:
     }
     void setZeroToParShiftSensitivityScenarioData(const std::string& xml);
     void setZeroToParShiftSensitivityScenarioDataFromFile(const std::string& fileName);
+
+    /***************************
+     * Setters for FRTB
+     ***************************/
+
+    void setFrtbCrif(const QuantLib::ext::shared_ptr<ore::analytics::Crif>& crif) { frtbCrif_ = crif; }
+    //! Divide the GIRR Delta Risk Weight by square root of two for some currency
+    //! as defined in MAR 21.44
+    void setFrtbApplyMAR21_44(bool apply = true) { frtbApplyMAR21_44_ = apply; }
+    //! apply the FX sqrt(2) delta risk weight adjustment as defined in MAR 21.88
+    void setFrtbApplyMAR21_88(bool apply = true) { frtbApplyMAR21_88_ = apply; }
+    //! DRC NS calculation variant: 1 = covered bonds use label2 seniority (default), 2 = covered bonds as separate
+    //! COVERED tier
+    void setFrtbDrcNsVariant(QuantLib::Size variant = 1) { frtbDrcNsVariant_ = variant; }
+    //! DRC SC grouping approach: true = decomposition (portfolio HBR, default), false = banking book (per-bucket HBR)
+    void setFrtbDrcScDecomposition(bool decomp = true) { frtbDrcScDecomposition_ = decomp; }
+    //! Regulatory framework for FRTB calculations: BCBS (default) or CRR2
+    void setRegulationParameters(const std::string& params = "BCBS") { regulationParameters_ = params; }
 
     // Set list of analytics that shall be run
     void setAnalytics(const std::string& s); // parse to set<string>
@@ -1122,16 +1134,24 @@ public:
     bool sensiRecalibrateModels() const { return sensiRecalibrateModels_; }
     bool sensiLaxFxConversion() const { return sensiLaxFxConversion_; }
     bool sensiDecomposition() const { return sensiDecomposition_; }
-    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& sensiSimMarketParams() const { return sensiSimMarketParams_; }
-    const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& sensiScenarioData() const { return sensiScenarioData_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& sensiSimMarketParams() const {
+        return sensiSimMarketParams_;
+    }
+    const QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData>& sensiScenarioData() const {
+        return sensiScenarioData_;
+    }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& sensiPricingEngine() const { return sensiPricingEngine_; }
-    // const QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters>& sensiTodaysMarketParams() { return sensiTodaysMarketParams_; }
+    const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& sensiParCurveConfigurations() const {
+        return sensiParCurveConfigurations_;
+    }
     QuantLib::Size sensiOutputPrecision() const { return sensiOutputPrecision_; }
 
     /****************************
      * Getters for scenario build
      ****************************/
-    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const { return scenarioSimMarketParams_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& scenarioSimMarketParams() const {
+        return scenarioSimMarketParams_;
+    }
     const std::string& scenarioOutputFile() const { return scenarioOutputFile_; }
     bool useSimulationSpreadedTermStructures() const {return useSimulationSpreadedTermStructures_; }
 
@@ -1145,22 +1165,9 @@ public:
         return stressSensitivityScenarioData_;
     }
     const QuantLib::ext::shared_ptr<ore::data::EngineData>& stressPricingEngine() const { return stressPricingEngine_; }
-    bool stressOptimiseRiskFactors() const { return stressOptimiseRiskFactors_; }
-    double stressLowerBoundCapFloorVolatility() const {
-        return stressLowerBoundCapFloorVolatility_;
+    const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>& stressParCurveConfigurations() const {
+        return stressParCurveConfigurations_;
     }
-    double stressUpperBoundCapFloorVolatility() const {
-        return stressUpperBoundCapFloorVolatility_;
-    }
-    double stressLowerBoundSurvivalProb() const { return stressLowerBoundSurvivalProb_; }
-    double stressUpperBoundSurvivalProb() const { return stressUpperBoundSurvivalProb_; }
-    double stressLowerBoundRatesDiscountFactor() const {
-        return stressLowerBoundRatesDiscountFactor_;
-    }
-    double stressUpperBoundRatesDiscountFactor() const {
-        return stressUpperBoundRatesDiscountFactor_;
-    }
-    double stressAccurary() const { return stressAccurary_; };
     Size stressPrecision() const { return stressPrecision_; };
     bool stressGenerateCashflows() const { return stressGenerateCashflows_; }
 
@@ -1267,14 +1274,6 @@ public:
         return parStressSensitivityScenarioData_;
     }
 
-    double parStressLowerBoundCapFloorVolatility() const { return parStressLowerBoundCapFloorVolatility_; }
-    double parStressUpperBoundCapFloorVolatility() const { return parStressUpperBoundCapFloorVolatility_; }
-    double parStressLowerBoundSurvivalProb() const { return parStressLowerBoundSurvivalProb_; }
-    double parStressUpperBoundSurvivalProb() const { return parStressUpperBoundSurvivalProb_; }
-    double parStressLowerBoundRatesDiscountFactor() const { return parStressLowerBoundRatesDiscountFactor_; }
-    double parStressUpperBoundRatesDiscountFactor() const { return parStressUpperBoundRatesDiscountFactor_; }
-    double parStressAccurary() const { return parStressAccurary_; };
-
     /*************************************
      * XVA Sensitivity
      *************************************/
@@ -1315,6 +1314,16 @@ public:
      ************************************/
     const std::string& detailsConfigType() const { return detailsConfigType_; }
     void setDetailsConfigType(const std::string& type) { detailsConfigType_ = type; }
+
+    /***************************
+     * Getters for FRTB
+     ***************************/
+    std::string regulationParameters() const { return regulationParameters_; }
+    bool frtbDrcScDecomposition() const { return frtbDrcScDecomposition_; }
+    QuantLib::Size frtbDrcNsVariant() const { return frtbDrcNsVariant_; }
+    bool frtbApplyMAR21_44() const { return frtbApplyMAR21_44_; }
+    bool frtbApplyMAR21_88() const { return frtbApplyMAR21_88_; }
+    const QuantLib::ext::shared_ptr<ore::analytics::Crif>& frtbCrif() const { return frtbCrif_; }
 
     /*************************************
      * List of analytics that shall be run
@@ -1390,7 +1399,7 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> sensiSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> sensiScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> sensiPricingEngine_;
-    // QuantLib::ext::shared_ptr<ore::data::TodaysMarketParameters> sensiTodaysMarketParams_;
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> sensiParCurveConfigurations_;
     QuantLib::Size sensiOutputPrecision_ = 2;
 
     /**********************
@@ -1407,14 +1416,7 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> stressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> stressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> stressPricingEngine_;
-    bool stressOptimiseRiskFactors_ = false;
-    double stressLowerBoundCapFloorVolatility_;
-    double stressUpperBoundCapFloorVolatility_;
-    double stressLowerBoundSurvivalProb_;
-    double stressUpperBoundSurvivalProb_;
-    double stressLowerBoundRatesDiscountFactor_;
-    double stressUpperBoundRatesDiscountFactor_;
-    double stressAccurary_;
+    QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> stressParCurveConfigurations_;
     Size stressPrecision_ = 2;
     bool xvaStressWriteCubes_ = false;
     bool stressGenerateCashflows_ = false;
@@ -1467,13 +1469,6 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::StressTestScenarioData> parStressScenarioData_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> parStressSensitivityScenarioData_;
     QuantLib::ext::shared_ptr<ore::data::EngineData> parStressPricingEngine_;
-    double parStressLowerBoundCapFloorVolatility_;
-    double parStressUpperBoundCapFloorVolatility_;
-    double parStressLowerBoundSurvivalProb_;
-    double parStressUpperBoundSurvivalProb_;
-    double parStressLowerBoundRatesDiscountFactor_;
-    double parStressUpperBoundRatesDiscountFactor_;
-    double parStressAccurary_;
 
     /*****************
      * ZERO TO PAR SHIFT CONVERSION analytic
@@ -1520,6 +1515,15 @@ protected:
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> xvaExplainSimMarketParams_;
     QuantLib::ext::shared_ptr<ore::analytics::SensitivityScenarioData> xvaExplainSensitivityScenarioData_;
     double xvaExplainShiftThreshold_ = 0;
+
+    // Frtb Calculation
+    QuantLib::ext::shared_ptr<ore::analytics::Crif> frtbCrif_;
+    bool frtbApplyMAR21_44_ = true;
+    bool frtbApplyMAR21_88_ = true;
+    QuantLib::Size frtbDrcNsVariant_ = 1;
+    bool frtbDrcScDecomposition_ = true;
+    std::string regulationParameters_ = "BCBS";
+
 };
 
 std::vector<std::string> getFileNames(const std::string& fileString, const std::filesystem::path& path);
@@ -1543,6 +1547,7 @@ private:
     std::string mktCubeFileName_;
     std::string rawCubeFileName_;
     std::string netCubeFileName_;
+    std::string cashflowCubeFileName_;
     std::string dimEvolutionFileName_;
     std::vector<std::string> dimRegressionFileNames_;
     std::string sensitivityFileName_;

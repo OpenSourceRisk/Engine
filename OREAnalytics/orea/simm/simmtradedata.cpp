@@ -20,7 +20,6 @@
 #include <orea/simm/utilities.hpp>
 
 #include <ored/portfolio/trs.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <orea/simm/simmbucketmapper.hpp>
 #include <ored/portfolio/ascot.hpp>
@@ -62,7 +61,6 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/portfolio/swaption.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/errors.hpp>

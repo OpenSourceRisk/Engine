@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingengine.hpp>
@@ -67,22 +70,18 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     maturityType_ = builder->lastRelevantDateType();
     notional_ = Null<Real>(); // is handled by override of notional()
     notionalCurrency_ = "";   // is handled by override of notionalCurrency()
-    legs_.clear();
-    legCurrencies_.clear();
-    legPayers_.clear();
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date latestPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, 1.0, premiumData,
-                                         premiumMultiplier, parseCurrencyWithMinors(npvCurrency_), discountCurve, 
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0);
+    Date latestPremiumDate = instrument_->addPremiums(1.0, premiumData,
+                                         premiumMultiplier, CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_), discountCurve,
                                          engineFactory, builder->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, latestPremiumDate);
     if (maturity_ == latestPremiumDate)
         maturityType_ = "Latest Premium Date";
 
 
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, 1.0, additionalInstruments, additionalMultipliers);
     
     // add required fixings
     for (auto const& f : builder->fixings()) {

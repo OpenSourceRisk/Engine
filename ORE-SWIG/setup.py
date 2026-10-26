@@ -204,12 +204,14 @@ class my_build_ext(build_ext):
 
             try:
                 self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantLib")))
+                self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantExt")))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantLib', 'ql', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantExt', 'qle', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREData', 'ored', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREAnalytics', 'orea', target)))
             except:
                 self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantLib")))
+                self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantExt")))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantLib', 'ql')))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantExt', 'qle')))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREData', 'ored')))
@@ -274,6 +276,9 @@ class my_build_ext(build_ext):
             extra_link_args = [ arg for arg in ql_link_args
                                 if not arg.startswith('-L')
                                 if not arg.startswith('-l') ]
+            if sys.platform.startswith('darwin'):
+                if '-Wl,-headerpad_max_install_names' not in extra_link_args:
+                    extra_link_args.append('-Wl,-headerpad_max_install_names') 
             if 'LDFLAGS' in os.environ:
                 extra_link_args += os.environ['LDFLAGS'].split()
 
@@ -323,7 +328,7 @@ classifiers = [
 ]
 
 setup(name             = "open-source-risk-engine",
-      version          = "1.8.16.0",
+      version          = "1.8.17.0",
       description      = "Python bindings for the OREAnalytics library",
       long_description = """
 OREAnalytics (http://opensourcerisk.org/) is a C++ library for financial quantitative

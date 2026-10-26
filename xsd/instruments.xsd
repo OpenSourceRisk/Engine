@@ -269,7 +269,7 @@
 
   <xs:complexType name="swapData">
     <xs:sequence>
-      <xs:element type="xs:boolean" name="RoundNettedFloatingLegs" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="RoundNettedFloatingLegs" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:nonNegativeInteger" name="NettingPrecision" minOccurs="0" maxOccurs="1"/>
       <xs:element type="settlementType" name="Settlement" maxOccurs="1" minOccurs="0"/>
       <xs:element type="legData" name="LegData" maxOccurs="unbounded" minOccurs="1"/>
@@ -441,7 +441,7 @@
         </xs:complexType>
       </xs:element>
       <xs:element type="xs:string" name="LongInForward"/>
-      <xs:element type="xs:boolean" name="KnockOut" minOccurs="0"/>
+      <xs:element type="bool" name="KnockOut" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -450,8 +450,8 @@
       <xs:element type="xs:string" name="ContractName"/>
       <xs:element type="xs:string" name="ContractNotional"/>
       <xs:element type="xs:string" name="LongShort"/>
-      <xs:element type="xs:boolean" name="ApplyConversionFactor" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="UseFuturePrice" minOccurs="0"/>
+      <xs:element type="bool" name="ApplyConversionFactor" minOccurs="0"/>
+      <xs:element type="bool" name="UseFuturePrice" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -481,10 +481,11 @@
       <xs:element type="xs:float" name="Notional"/>
       <xs:element type="calendar" name="Calendar"/>
       <xs:element type="momentType" name="MomentType" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="AddPastDividends" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="AddPastDividends" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:float" name="Cap" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:float" name="Floor" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="premiumData" name="Premiums" minOccurs="0"></xs:element>
     </xs:all>
   </xs:complexType>
 
@@ -586,29 +587,29 @@
     <xs:complexType>
       <xs:all>
         <xs:element type="indexNameType" name="Index"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="LastRecentPeriod" minOccurs="0"/>
         <xs:element type="calendar" name="LastRecentPeriodCalendar" minOccurs="0"/>
         <xs:element type="xs:nonNegativeInteger" name="FixingDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="Lookback" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="RateCutoff" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="HasSubPeriods" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IncludeSpread" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IsNotResettingXCCY" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="HasSubPeriods" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IncludeSpread" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsNotResettingXCCY" minOccurs="0" maxOccurs="1"/>
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="LocalCapFloor" minOccurs="0"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="LocalCapFloor" minOccurs="0"/>
         <xs:element type="scheduleData" name="FixingSchedule" minOccurs="0"/>
         <xs:element type="scheduleData" name="ResetSchedule" minOccurs="0"/>
         <xs:element type="tradeLevelFixings" name="HistoricalFixings" minOccurs="0"/>
         <xs:element type="stubInterpolation" name="FrontStubInterpolation" minOccurs="0" maxOccurs="1"/>
         <xs:element type="stubInterpolation" name="BackStubInterpolation" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="StubUseOriginalCurve" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="ObservationShift" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="StubUseOriginalCurve" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="ObservationShift" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="RoundingPrecision" minOccurs="0" maxOccurs="1"/>
         <xs:element type="scheduleData" name="RateComputationSchedule" minOccurs="0"/>
       </xs:all>
@@ -695,8 +696,8 @@
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:float" name="FinalFlowCap" minOccurs="0"/>
         <xs:element type="xs:float" name="FinalFlowFloor" minOccurs="0"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="SubtractInflationNotionalAllCoupons" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="SubtractInflationNotionalAllCoupons" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="BaseCPIBase" minOccurs="0" maxOccurs="1"/>
       </xs:choice>
     </xs:complexType>
@@ -711,9 +712,9 @@
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="AddInflationNotional" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IrregularYoY" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="AddInflationNotional" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IrregularYoY" minOccurs="0" maxOccurs="1"/>
       </xs:all>
     </xs:complexType>
   </xs:element>
@@ -721,13 +722,13 @@
     <xs:complexType>
       <xs:all>
         <xs:element type="indexNameType" name="Index"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
       </xs:all>
     </xs:complexType>
   </xs:element>
@@ -735,14 +736,14 @@
     <xs:complexType>
       <xs:all>
         <xs:element type="xs:string" name="Index"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FixingDays"/>
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="CreditRisk" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="CreditRisk" minOccurs="0" maxOccurs="1"/>
       </xs:all>
     </xs:complexType>
   </xs:element>
@@ -753,18 +754,18 @@
           <xs:complexType>
             <xs:all>
               <xs:element type="indexNameType" name="Index"/>
-              <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+              <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
               <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1"/>
               <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
               <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
               <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
               <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-              <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+              <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
             </xs:all>
           </xs:complexType>
         </xs:element>
         <xs:element type="xs:string" name="CallPosition"/>
-        <xs:element type="xs:boolean" name="IsCallATMIncluded"/>
+        <xs:element type="bool" name="IsCallATMIncluded"/>
         <xs:element name="CallStrikes">
           <xs:complexType>
             <xs:sequence>
@@ -780,7 +781,7 @@
           </xs:complexType>
         </xs:element>
         <xs:element type="xs:string" name="PutPosition"/>
-        <xs:element type="xs:boolean" name="IsPutATMIncluded"/>
+        <xs:element type="bool" name="IsPutATMIncluded"/>
         <xs:element name="PutStrikes">
           <xs:complexType>
             <xs:sequence>
@@ -803,13 +804,13 @@
       <xs:all>
         <xs:element type="indexNameType" name="Index"/>
         <xs:element type="xs:integer" name="Duration" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
       </xs:all>
     </xs:complexType>
   </xs:element>
@@ -818,13 +819,13 @@
       <xs:all>
         <xs:element type="indexNameType" name="Index1"/>
         <xs:element type="indexNameType" name="Index2"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
         <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
       </xs:all>
     </xs:complexType>
   </xs:element>
@@ -836,18 +837,18 @@
             <xs:all>
               <xs:element type="indexNameType" name="Index1"/>
               <xs:element type="indexNameType" name="Index2"/>
-              <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+              <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
               <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1"/>
               <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
               <xs:element type="caps" name="Caps" minOccurs="0" maxOccurs="1"/>
               <xs:element type="floors" name="Floors" minOccurs="0" maxOccurs="1"/>
               <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
-              <xs:element type="xs:boolean" name="NakedOption" minOccurs="0" maxOccurs="1"/>
+              <xs:element type="bool" name="NakedOption" minOccurs="0" maxOccurs="1"/>
             </xs:all>
           </xs:complexType>
         </xs:element>
         <xs:element type="xs:string" name="CallPosition"/>
-        <xs:element type="xs:boolean" name="IsCallATMIncluded"/>
+        <xs:element type="bool" name="IsCallATMIncluded"/>
         <xs:element name="CallStrikes">
           <xs:complexType>
             <xs:sequence>
@@ -863,7 +864,7 @@
           </xs:complexType>
         </xs:element>
         <xs:element type="xs:string" name="PutPosition"/>
-        <xs:element type="xs:boolean" name="IsPutATMIncluded"/>
+        <xs:element type="bool" name="IsPutATMIncluded"/>
         <xs:element name="PutStrikes">
           <xs:complexType>
             <xs:sequence>
@@ -890,7 +891,7 @@
         <xs:element type="xs:float" name="InitialPrice" minOccurs="0" maxOccurs="1"/>
         <xs:element type="extendedCurrencyCode" name="InitialPriceCurrency" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:float" name="DividendFactor" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="NotionalReset" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="NotionalReset" minOccurs="0" maxOccurs="1"/>
         <xs:element type="scheduleData" name="ValuationSchedule" minOccurs="0" maxOccurs="1" />
         <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1" />
         <xs:element name="FXTerms" minOccurs="0" maxOccurs="1">
@@ -936,7 +937,7 @@
       <xs:element type="xs:string" name="StartDate" minOccurs="0"/>
       <xs:element type="xs:string" name="EndDate" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="Frequency" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="Underflow" minOccurs="0"/>
+      <xs:element type="bool" name="Underflow" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
@@ -946,22 +947,22 @@
       <xs:element type="xs:string" name="Index" minOccurs="0"/>
       <xs:element type="xs:integer" name="IndexFixingDays" minOccurs="0"/>
       <xs:element type="xs:string" name="IndexFixingCalendar" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="Dirty" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="Relative" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="ConditionalOnSurvival" minOccurs="0"/>
+      <xs:element type="bool" name="Dirty" minOccurs="0"/>
+      <xs:element type="bool" name="Relative" minOccurs="0"/>
+      <xs:element type="bool" name="ConditionalOnSurvival" minOccurs="0"/>
       <xs:element type="xs:float" name="InitialFixing" minOccurs="0"/>
       <xs:element type="xs:float" name="InitialNotionalFixing" minOccurs="0"/>
       <xs:element type="scheduleData" name="ValuationSchedule" minOccurs="0"/>
       <xs:element type="xs:integer" name="FixingDays" minOccurs="0"/>
       <xs:element type="xs:string" name="FixingCalendar" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="FixingConvention" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0"/>
+      <xs:element type="bool" name="IsInArrears" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
 
   <xs:complexType name="legData">
     <xs:all>
-      <xs:element type="xs:boolean" name="Payer"/>
+      <xs:element type="bool" name="Payer"/>
       <xs:element type="legType" name="LegType"/>
       <xs:element type="extendedCurrencyCode" name="Currency" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="PaymentConvention" minOccurs="0"/>
@@ -1008,14 +1009,14 @@
       <xs:element name="Indexings" minOccurs="0" maxOccurs="1">
         <xs:complexType>
           <xs:sequence>
-            <xs:element type="xs:boolean" name="FromAssetLeg" minOccurs="0"/>
+            <xs:element type="bool" name="FromAssetLeg" minOccurs="0"/>
             <xs:element type="indexingData" name="Indexing" minOccurs="0" maxOccurs="unbounded"/>
           </xs:sequence>
         </xs:complexType>
       </xs:element>
       <xs:element type="dayCounter" name="LastPeriodDayCounter" minOccurs="0"/>
       <xs:element ref="legDataType" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="StrictNotionalDates" minOccurs="0"/>
+      <xs:element type="bool" name="StrictNotionalDates" minOccurs="0"/>
       <xs:element type="scheduleData" name="PaymentSchedule" minOccurs="0"/>
 	  <xs:element name="SettlementData" minOccurs="0">
         <xs:complexType>
@@ -1030,7 +1031,7 @@
 
   <xs:complexType name="legData_capfloor">
     <xs:all>
-      <xs:element type="xs:boolean" name="Payer" minOccurs="0"/>
+      <xs:element type="bool" name="Payer" minOccurs="0"/>
       <xs:element type="legType" name="LegType"/>
       <xs:element type="currencyCode" name="Currency"/>
       <xs:element type="dayCounter" name="DayCounter"/>
@@ -1161,7 +1162,7 @@
                 <xs:element type="xs:float" name="InitialPrice" minOccurs="0" maxOccurs="1"/>
                 <xs:element type="extendedCurrencyCode" name="InitialPriceCurrency" minOccurs="0" maxOccurs="1"/>
                 <xs:element type="xs:float" name="DividendFactor" minOccurs="0" maxOccurs="1"/>
-                <xs:element type="xs:boolean" name="NotionalReset" minOccurs="0" maxOccurs="1"/>
+                <xs:element type="bool" name="NotionalReset" minOccurs="0" maxOccurs="1"/>
                 <xs:element type="scheduleData" name="ValuationSchedule" minOccurs="0" maxOccurs="1" />
                 <xs:element type="xs:integer" name="FixingDays" minOccurs="0" maxOccurs="1" />
                 <xs:element name="FXTerms" minOccurs="0" maxOccurs="1">
@@ -1212,16 +1213,16 @@
             </xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element type="xs:boolean" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FutureMonthOffset" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:nonNegativeInteger" name="DeliveryRollDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:nonNegativeInteger" name="DailyExpiryOffset" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="ExcludePeriodStart" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="ExcludePeriodStart" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:nonNegativeInteger" name="HoursPerDay" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="UseBusinessDays" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="UnrealisedQuantity" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="UseBusinessDays" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="UnrealisedQuantity" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:positiveInteger" name="LastNDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="Tag" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="FXIndex" minOccurs="0"/>
@@ -1238,9 +1239,9 @@
         <xs:element type="spreads" name="Spreads" minOccurs="0" maxOccurs="1"/>
         <xs:element type="gearings" name="Gearings" minOccurs="0" maxOccurs="1"/>
         <xs:element type="calendar" name="PricingCalendar" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IncludePeriodStart" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
-        <xs:element type="xs:boolean" name="BusinessDays" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IncludePeriodStart" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="BusinessDays" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="PowerLoadProfileReference" minOccurs="0" maxOccurs="1"/>
         <xs:element type="powerLoadProfileDataType" name="PowerLoadProfileData" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:string" name="FXIndex" minOccurs="0" maxOccurs="1"/>
@@ -1253,7 +1254,7 @@
 
   <xs:complexType name="commoditySwapData">
     <xs:sequence>
-      <xs:element type="xs:boolean" name="RoundNettedFloatingLegs" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="RoundNettedFloatingLegs" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:nonNegativeInteger" name="NettingPrecision" minOccurs="0" maxOccurs="1"/>
       <xs:element type="legData" name="LegData" maxOccurs="unbounded" minOccurs="2"/>
     </xs:sequence>
@@ -1306,7 +1307,7 @@
       <xs:element type="commodityPayRelativeToType" name="CommodityPayRelativeTo" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:integer" name="FutureMonthOffset" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:nonNegativeInteger" name="DeliveryRollDays" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="FXIndex" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
@@ -1333,7 +1334,7 @@
       <xs:element type="commodityPayRelativeToType" name="CommodityPayRelativeTo" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:integer" name="FutureMonthOffset" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:nonNegativeInteger" name="DeliveryRollDays" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="IncludePeriodEnd" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="FXIndex" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
@@ -1369,7 +1370,7 @@
       <xs:element type="premiumData" name="Premiums" minOccurs="0"/>
       <xs:element type="xs:string" name="Style" minOccurs="0"/>
       <xs:element type="settlementType" name="Settlement" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="IsDigital" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="IsDigital" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="PayoffPerUnit" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
@@ -1992,7 +1993,7 @@
         <xs:sequence>
           <xs:element type="xs:integer" name="DeliveryStart"/>
           <xs:element type="xs:integer" name="DeliveryEnd"/>
-          <xs:element type="xs:boolean" name="IsDstHour" minOccurs="0"/>
+          <xs:element type="bool" name="IsDstHour" minOccurs="0"/>
         </xs:sequence>
         <xs:element type="powerLoadProfileDataType" name="PowerLoadProfileData"/>
       </xs:choice>
@@ -2393,7 +2394,7 @@
       <!-- just kept here for backward compatibility of the schema, these elements are not used any more -->
       <xs:element type="xs:integer" name="FXIndexFixingDays" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="FXIndexCalendar" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="ApplyFXIndexFixingDays" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="ApplyFXIndexFixingDays" minOccurs="0" maxOccurs="1"/>
     </xs:sequence>
   </xs:complexType>
 
@@ -2418,8 +2419,8 @@
       <xs:element type="trsFxConversion" name="FXConversion" minOccurs="0" maxOccurs="1"/>
       <xs:element type="fxTermsData" name="FXTerms" minOccurs="0" maxOccurs="1"/>
       <xs:element type="scheduleData" name="ScheduleData" maxOccurs="1" minOccurs="1"/>
-      <xs:element type="xs:boolean" name="PayBondCashFlowsImmediately" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="PayBondCashFlowsOnFundingLegDates" minOccurs="0"/>
+      <xs:element type="bool" name="PayBondCashFlowsImmediately" minOccurs="0"/>
+      <xs:element type="bool" name="PayBondCashFlowsOnFundingLegDates" minOccurs="0"/>
       <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
       <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
     </xs:all>
@@ -2545,7 +2546,7 @@
             <xs:sequence>
               <xs:element type="xs:string" name="BasketName" minOccurs="1"/>
               <xs:element type="xs:string" name="IndexQuantity" minOccurs="0"/>
-              <xs:element type="xs:boolean" name="PriceIsPerUnit" minOccurs="0"/>
+              <xs:element type="bool" name="PriceIsPerUnit" minOccurs="0"/>
             </xs:sequence>
           </xs:complexType>
         </xs:element>
@@ -2555,7 +2556,7 @@
 
   <xs:complexType name="trsReturnData">
     <xs:all>
-      <xs:element type="xs:boolean" name="Payer"/>
+      <xs:element type="bool" name="Payer"/>
       <xs:element type="currencyCode" name="Currency"/>
       <xs:element type="scheduleData" name="ScheduleData"/>
       <xs:element type="xs:string" name="ObservationLag" minOccurs="0"/>
@@ -2574,7 +2575,7 @@
       <xs:element type="xs:float" name="InitialPrice" minOccurs="0"/>
       <xs:element type="extendedCurrencyCode" name="InitialPriceCurrency" minOccurs="0"/>
       <xs:element type="fxTermsData" name="FXTerms" minOccurs="0" maxOccurs="1"/>
-      <xs:element type="xs:boolean" name="PayUnderlyingCashFlowsImmediately" minOccurs="0"/>
+      <xs:element type="bool" name="PayUnderlyingCashFlowsImmediately" minOccurs="0"/>
       <xs:element type="dateDeltaUnit" name="PaymentLagUnit" minOccurs="0"/>
       <xs:element type="dateDeltaAnchor" name="PaymentLagAnchor" minOccurs="0"/>
     </xs:all>
@@ -2692,7 +2693,7 @@
       <xs:element type="date" name="ProtectionEnd"/>
       <xs:element type="xs:string" name="CreditCurveId"/>
       <xs:element type="xs:string" name="IssuerId" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="SettlesAccrual" minOccurs="0"/>
+      <xs:element type="bool" name="SettlesAccrual" minOccurs="0"/>
       <xs:element type="xs:float" name="FixedRecoveryRate" minOccurs="0"/>
       <xs:element name="ProtectionFee">
         <xs:complexType>
@@ -2706,7 +2707,7 @@
           <xs:choice>
             <xs:sequence>
               <xs:element type="optionData" name="OptionData" minOccurs="0"/>
-          <xs:element type="xs:boolean" name="NakedOption" minOccurs="0"/>
+          <xs:element type="bool" name="NakedOption" minOccurs="0"/>
               <xs:element type="legData" name="LegData" maxOccurs="unbounded"/>
             </xs:sequence>
             <xs:element type="tlockData" name="TreasuryLockData"/>
@@ -3226,7 +3227,7 @@
       <xs:element type="currencyCode" name="Currency"/>
       <xs:element type="notionalCalculation" name="NotionalCalculation" minOccurs="0"/>
       <xs:element type="xs:float" name="NotionalOverride" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="PortfolioBasket" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="bool" name="PortfolioBasket" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="BasketName" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:double" name="IndexQuantity" minOccurs="0"/>
       <xs:element type="compositeTradeComponents" name="Components" minOccurs="0"/>
@@ -3866,7 +3867,7 @@
 
   <xs:complexType name="stFreeStyleBool">
     <xs:simpleContent>
-      <xs:extension base="xs:boolean">
+      <xs:extension base="bool">
         <xs:attribute name="type">
           <xs:simpleType>
             <xs:restriction base="xs:string">
@@ -4025,7 +4026,7 @@
 
   <xs:complexType name="stFreeStyleBoolVectorBase">
     <xs:sequence>
-      <xs:element type="xs:boolean" name="Value" maxOccurs="unbounded"/>
+      <xs:element type="bool" name="Value" maxOccurs="unbounded"/>
     </xs:sequence>
   </xs:complexType>
 
@@ -5112,7 +5113,7 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
-      <xs:element type="xs:boolean" name="BermudanKnockIn" minOccurs="0"/>
+      <xs:element type="bool" name="BermudanKnockIn" minOccurs="0"/>
       <xs:element name="FixedTriggerLevels">
         <xs:complexType>
           <xs:sequence>
@@ -5123,16 +5124,16 @@
       <xs:element type="xs:float" name="KnockInLevel" minOccurs="0"/>
       <xs:element type="scheduleData" name="KnockInDeterminationSchedule" minOccurs="0"/>
       <xs:element type="xs:float" name="FixedRate"/>
-      <xs:element type="xs:boolean" name="AccumulatingFixedCoupons" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="AccruingFixedCoupons" minOccurs="0"/>
+      <xs:element type="bool" name="AccumulatingFixedCoupons" minOccurs="0"/>
+      <xs:element type="bool" name="AccruingFixedCoupons" minOccurs="0"/>
       <xs:element type="xs:string" name="FloatingIndex"/>
       <xs:element type="xs:float" name="FloatingSpread" minOccurs="0"/>
       <xs:element type="xs:string" name="FloatingLookback" minOccurs="0"/>
       <xs:element type="xs:string" name="FloatingRateCutoff" minOccurs="0"/>
       <xs:element type="dayCounter" name="FloatingDayCountFraction"/>
-      <xs:element type="xs:boolean" name="IsAveraged" minOccurs="0"/>
-      <!-- <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0"/> -->
-      <xs:element type="xs:boolean" name="IncludeSpread" minOccurs="0"/>
+      <xs:element type="bool" name="IsAveraged" minOccurs="0"/>
+      <!-- <xs:element type="bool" name="IsInArrears" minOccurs="0"/> -->
+      <xs:element type="bool" name="IncludeSpread" minOccurs="0"/>
       <xs:element type="xs:float" name="Strike" minOccurs="0"/>
     </xs:all>
   </xs:complexType>
@@ -5144,7 +5145,7 @@
       <xs:element type="xs:float" name="Notional"/>
       <xs:element type="underlyings" name="Underlyings"/>
       <xs:element type="scheduleData" name="ValuationSchedule"/>
-      <xs:element type="xs:boolean" name="SquaredPayoff"/>
+      <xs:element type="bool" name="SquaredPayoff"/>
       <xs:element type="xs:float" name="Cap" minOccurs="0"/>
       <xs:element type="xs:float" name="Floor" minOccurs="0"/>
       <xs:element type="date" name="SettlementDate"/>
@@ -5157,7 +5158,7 @@
     <xs:all>
       <xs:element type="currencyCode" name="Currency"/>
       <xs:element type="xs:float" name="FixingAmount"/>
-      <xs:element type="xs:boolean" name="DailyFixingAmount" minOccurs="0"/>
+      <xs:element type="bool" name="DailyFixingAmount" minOccurs="0"/>
       <xs:element type="xs:float" name="Strike" minOccurs="0"/>
       <xs:element type="underlying" name="Underlying"/>
       <xs:element type="optionData" name="OptionData"/>
@@ -5168,9 +5169,9 @@
       <xs:element type="xs:string" name="SettlementLag" minOccurs="0"/>
       <xs:element type="calendar" name="SettlementCalendar" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="SettlementConvention" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="NakedOption" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="KnockOutSettlementAtPeriodEnd" minOccurs="0"/>
-      <xs:element type="xs:boolean" name="KnockOutFixingAtKOSettlement" minOccurs="0" />
+      <xs:element type="bool" name="NakedOption" minOccurs="0"/>
+      <xs:element type="bool" name="KnockOutSettlementAtPeriodEnd" minOccurs="0"/>
+      <xs:element type="bool" name="KnockOutFixingAtKOSettlement" minOccurs="0" />
       <xs:element type="underlying" name="FxIndex" minOccurs="0" />
       <xs:element name="RangeBounds">
         <xs:complexType>
@@ -5418,7 +5419,7 @@
     <xs:complexType>
       <xs:all>
         <xs:element type="xs:string" name="Index"/>
-        <xs:element type="xs:boolean" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
+        <xs:element type="bool" name="IsInArrears" minOccurs="0" maxOccurs="1"/>
         <xs:element type="xs:integer" name="FixingDays"/>
         <xs:element type="calendar" name="FixingCalendar" minOccurs="0" maxOccurs="1"/>
       </xs:all>

@@ -14,7 +14,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
 #include <ored/portfolio/builders/equitydigitaloption.hpp>
 #include <ored/portfolio/equityeuropeanbarrieroption.hpp>
@@ -57,7 +59,7 @@ void EquityEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFa
 
     assetName_ = equityName();
 
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     // Set the strike currency - if we have a minor currency, convert the strike
     if (!strikeCurrency_.empty())
         strike_.setCurrency(strikeCurrency_);
@@ -161,15 +163,12 @@ void EquityEuropeanBarrierOption::build(const QuantLib::ext::shared_ptr<EngineFa
     Position::Type positionType = parsePositionType(option_.longShort());
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(qlInstrument, ccy.code(),
+        envelope().additionalField("discount_curve", false), quantity_ * bsInd));
     Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, quantity_ * bsInd, option_.premiumData(), -bsInd, ccy,
+        instrument_->addPremiums(quantity_ * bsInd, option_.premiumData(), -bsInd, ccy,
                     discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
-
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(qlInstrument, quantity_ * bsInd, additionalInstruments, additionalMultipliers));
 
     npvCurrency_ = ccy.code(); 
     notional_ = strike_.value() * quantity_; 

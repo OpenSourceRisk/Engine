@@ -19,7 +19,8 @@
 #include <boost/algorithm/string.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ql/settings.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
 
@@ -30,7 +31,8 @@ namespace ore {
 namespace data {
 
 DateGrid::DateGrid()
-    : today_(Settings::instance().evaluationDate()), dates_(1, today_), valuationDates_(1, today_),
+    : today_(Settings::instance().evaluationDate()), calendar_(QuantLib::NullCalendar()),
+      dayCounter_(QuantLib::ActualActual(QuantLib::ActualActual::ISDA)), dates_(1, today_), valuationDates_(1, today_),
       tenors_(1, 0 * Days), times_(1, 0.0), timeGrid_(times_.begin(), times_.end()), isValuationDate_(1, true),
       isCloseOutDate_(1, false) {}
 

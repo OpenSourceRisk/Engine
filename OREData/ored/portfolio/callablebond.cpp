@@ -28,7 +28,9 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/instruments/callablebond.hpp>
@@ -314,13 +316,14 @@ void CallableBond::build(const ext::shared_ptr<ore::data::EngineFactory>& engine
 
     // set up other trade member variables
 
-    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, multiplier);
+    std::vector<LegInfo> legInfo{
+        {qlUnderlyingBond->cashflows(), data_.bondData().currency(), data_.bondData().isPayer()}};
+    instrument_ = ext::make_shared<VanillaInstrument>(qlInstr, data_.bondData().currency(),
+        envelope().additionalField("discount_curve", false), multiplier, std::vector<ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     npvCurrency_ = notionalCurrency_ = data_.bondData().currency();
     maturity_ = qlUnderlyingBond->maturityDate();
     notional_ = qlUnderlyingBond->notional() * data_.bondData().bondNotional();
-    legs_ = {qlUnderlyingBond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {data_.bondData().isPayer()};
 }
 
 BondBuilder::Result CallableBondBuilder::build(const ext::shared_ptr<EngineFactory>& engineFactory,

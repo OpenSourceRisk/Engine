@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/aggregation/postprocess.hpp>
 #include <qle/termstructures/creditcurve.hpp>
 #include <orea/aggregation/exposureallocator.hpp>
@@ -784,6 +785,14 @@ Real PostProcess::allocatedTradeCVA(const string& allocatedTradeId) {
 
 Real PostProcess::allocatedTradeDVA(const string& allocatedTradeId) {
     return allocatedCvaCalculator_->tradeDva(allocatedTradeId);
+}
+
+Real PostProcess::allocatedTradeFBA(const string& allocatedTradeId) {
+    return allocatedCvaCalculator_->tradeFba(allocatedTradeId);
+}
+
+Real PostProcess::allocatedTradeFCA(const string& allocatedTradeId) {
+    return allocatedCvaCalculator_->tradeFca(allocatedTradeId);
 }
 
 Real PostProcess::nettingSetCOLVA(const string& nettingSetId) {

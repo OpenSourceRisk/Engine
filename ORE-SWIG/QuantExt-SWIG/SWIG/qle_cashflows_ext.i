@@ -30,11 +30,17 @@ namespace QuantExt {
     class EquityCouponPricer;
     class EquityMarginCouponPricer;
     class CorrelationTermStructure;
+    class FormulaBasedIndex;
+    class FormulaBasedCoupon;
+    class FormulaBasedCouponPricer;
+    class MCGaussianFormulaBasedCouponPricer;
 } // namespace QuantExt
 
 %{
 #include <qle/cashflows/equitycoupon.hpp>
 #include <qle/cashflows/equitycouponpricer.hpp>
+#include <qle/cashflows/formulabasedcoupon.hpp>
+#include <qle/cashflows/mcgaussianformulabasedcouponpricer.hpp>
 #include <qle/cashflows/equitymargincoupon.hpp>
 #include <qle/cashflows/equitymargincouponpricer.hpp>
 #include <qle/cashflows/trscashflow.hpp>
@@ -1380,7 +1386,7 @@ class NettedCommodityCashFlow : public CommodityCashFlow {
         const std::vector<ext::shared_ptr<QuantExt::CommodityCashFlow>>& underlyingCashflows,
         const std::vector<bool>& isPayer,
         QuantLib::Natural nettingPrecision = QuantLib::Null<QuantLib::Natural>());
-    const std::vector<QuantLib::ext::shared_ptr<QuantExt::CommodityCashFlow>>&
+    const std::vector<ext::shared_ptr<QuantExt::CommodityCashFlow>>&
         underlyingCashflows() const;
     QuantLib::Natural nettingPrecision() const;
     QuantLib::Date date() const override;
@@ -1446,7 +1452,7 @@ class IntradayPowerCashFlow : public QuantLib::CashFlow {
 %{
 QuantLib::Leg _CommodityIndexedLeg(
     const QuantLib::Schedule& schedule,
-    const QuantLib::ext::shared_ptr<QuantExt::CommodityIndex>& index,
+    const ext::shared_ptr<QuantExt::CommodityIndex>& index,
     const std::vector<QuantLib::Real>& quantities,
     QuantLib::Natural paymentLag = 0,
     const QuantLib::Calendar& paymentCalendar = QuantLib::Calendar(),
@@ -1461,12 +1467,12 @@ QuantLib::Leg _CommodityIndexedLeg(
     bool useFuturePrice = false,
     bool useFutureExpiryDate = true,
     QuantLib::Integer futureMonthOffset = 0,
-    const QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator>& calc = nullptr,
+    const ext::shared_ptr<QuantExt::FutureExpiryCalculator>& calc = nullptr,
     bool payAtMaturity = false,
     const std::vector<QuantLib::Date>& pricingDates = {},
     const std::vector<QuantLib::Date>& paymentDates = {},
     QuantLib::Natural dailyExpiryOffset = QuantLib::Null<QuantLib::Natural>(),
-    const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
+    const ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
     bool isAveraging = false,
     const QuantLib::Calendar& pricingCalendar = QuantLib::Calendar(),
     bool includeEndDate = true,
@@ -1544,9 +1550,9 @@ Leg _CommodityIndexedLeg(
 %{
 QuantLib::Leg _IntradayPowerLeg(
     const QuantLib::Schedule& schedule,
-    const QuantLib::ext::shared_ptr<QuantExt::IntradayPowerIndex>& index,
+    const ext::shared_ptr<QuantExt::IntradayPowerIndex>& index,
     const std::vector<QuantLib::Real>& quantities,
-    const QuantLib::ext::shared_ptr<QuantExt::IntradayPowerLoadTermStructure>& loadCurve = nullptr,
+    const ext::shared_ptr<QuantExt::IntradayPowerLoadTermStructure>& loadCurve = nullptr,
     QuantLib::Natural paymentLag = 0,
     const QuantLib::Calendar& paymentCalendar = QuantLib::Calendar(),
     QuantLib::BusinessDayConvention paymentConvention = QuantLib::Following,
@@ -1557,7 +1563,7 @@ QuantLib::Leg _IntradayPowerLeg(
     bool includeStartDate = false,
     bool businessDays = true,
     const std::vector<QuantLib::Date>& paymentDates = {},
-    const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
+    const ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
     QuantExt::IntradayPowerQuantityMode quantityMode =
         QuantExt::IntradayPowerQuantityMode::TotalEnergy,
     QuantLib::Natural avgPricePrecision = QuantLib::Null<QuantLib::Natural>())
@@ -1622,9 +1628,9 @@ class TRSCashFlow : public CashFlow {
                 const Date& fixingStartDate,
                 const Date& fixingEndDate,
                 const Real notional,
-                const QuantLib::ext::shared_ptr<Index>& Index,
+                const ext::shared_ptr<Index>& Index,
                 const Real initialPrice = Null<Real>(),
-                const QuantLib::ext::shared_ptr<FxIndex>& fxIndex = nullptr,
+                const ext::shared_ptr<FxIndex>& fxIndex = nullptr,
                 const bool applyFXIndexFixingDays = false);
 
     Real amount() const override;
@@ -1685,6 +1691,121 @@ Leg _BondTRSLeg(
     const ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
     Real initialPrice = Null<Real>(),
     bool applyFXIndexFixingDays = false);
+
+// QuantExt::FormulaBasedCoupon – coupon with payoff driven by a formula on multiple indices
+%{
+#include <qle/cashflows/formulabasedcoupon.hpp>
+%}
+
+%shared_ptr(QuantExt::FormulaBasedCoupon)
+namespace QuantExt {
+class FormulaBasedCoupon : public FloatingRateCoupon {
+public:
+    FormulaBasedCoupon(const Currency& paymentCurrency,
+                      const Date& paymentDate,
+                      Real nominal,
+                      const Date& startDate,
+                      const Date& endDate,
+                      Natural fixingDays,
+                      const ext::shared_ptr<QuantExt::FormulaBasedIndex>& index,
+                      const Date& refPeriodStart = Date(),
+                      const Date& refPeriodEnd = Date(),
+                      const DayCounter& dayCounter = DayCounter(),
+                      bool isInArrears = false);
+    
+    const Currency& paymentCurrency() const;
+    const ext::shared_ptr<QuantExt::FormulaBasedIndex>& formulaBasedIndex() const;
+};
+} // namespace QuantExt
+
+// QuantExt::FormulaBasedLeg builder using helper-function-with-kwargs pattern
+%{
+Leg _FormulaBasedLeg(
+    const Currency& paymentCurrency,
+    const Schedule& schedule,
+    const ext::shared_ptr<QuantExt::FormulaBasedIndex>& index,
+    const std::vector<Real>& notionals = std::vector<Real>(),
+    const DayCounter& paymentDayCounter = DayCounter(),
+    const BusinessDayConvention paymentConvention = Following,
+    const Calendar& paymentCalendar = Calendar(),
+    Natural paymentLag = 0,
+    Natural fixingDays = Null<Natural>(),
+    bool inArrears = false,
+    bool zeroPayments = false)
+{
+    QuantExt::FormulaBasedLeg leg(paymentCurrency, schedule, index);
+    if (!notionals.empty())
+        leg.withNotionals(notionals);
+    else
+        leg.withNotionals(1.0);
+    if (paymentDayCounter != DayCounter())
+        leg.withPaymentDayCounter(paymentDayCounter);
+    leg.withPaymentAdjustment(paymentConvention);
+    if (paymentCalendar != Calendar())
+        leg.withPaymentCalendar(paymentCalendar);
+    leg.withPaymentLag(paymentLag);
+    if (fixingDays != Null<Natural>())
+        leg.withFixingDays(fixingDays);
+    if (inArrears)
+        leg.inArrears(true);
+    if (zeroPayments)
+        leg.withZeroPayments(true);
+    return leg;
+}
+%}
+#if !defined(SWIGJAVA) && !defined(SWIGCSHARP)
+%feature("kwargs") _FormulaBasedLeg;
+#endif
+%rename(FormulaBasedLeg) _FormulaBasedLeg;
+Leg _FormulaBasedLeg(
+    const Currency& paymentCurrency,
+    const Schedule& schedule,
+    const ext::shared_ptr<QuantExt::FormulaBasedIndex>& index,
+    const std::vector<Real>& notionals = std::vector<Real>(),
+    const DayCounter& paymentDayCounter = DayCounter(),
+    const BusinessDayConvention paymentConvention = Following,
+    const Calendar& paymentCalendar = Calendar(),
+    Natural paymentLag = 0,
+    Natural fixingDays = Null<Natural>(),
+    bool inArrears = false,
+    bool zeroPayments = false);
+
+// Map and pair template instantiations for FormulaBasedCouponPricers
+#if defined(SWIGPYTHON)
+%template(StringIborCouponPricerMap) std::map<std::string, ext::shared_ptr<IborCouponPricer>>;
+%template(StringCmsCouponPricerMap) std::map<std::string, ext::shared_ptr<CmsCouponPricer>>;
+%template(StringBlackVolTermStructureHandleMap) std::map<std::string, Handle<BlackVolTermStructure>>;
+%template(StringStringPair) std::pair<std::string, std::string>;
+%template(StringPairCorrelationTermStructureHandleMap) std::map<std::pair<std::string, std::string>, Handle<QuantExt::CorrelationTermStructure>>;
+#endif
+
+// QuantExt::FormulaBasedCouponPricer base class
+%shared_ptr(QuantExt::FormulaBasedCouponPricer)
+namespace QuantExt {
+class FormulaBasedCouponPricer : public FloatingRateCouponPricer {
+  private:
+    FormulaBasedCouponPricer();
+};
+} // namespace QuantExt
+
+// QuantExt::MCGaussianFormulaBasedCouponPricer class
+%shared_ptr(QuantExt::MCGaussianFormulaBasedCouponPricer)
+namespace QuantExt {
+class MCGaussianFormulaBasedCouponPricer : public FormulaBasedCouponPricer {
+public:
+    MCGaussianFormulaBasedCouponPricer(
+        const std::string& paymentCurrencyCode,
+        const std::map<std::string, ext::shared_ptr<IborCouponPricer>>& iborPricers,
+        const std::map<std::string, ext::shared_ptr<CmsCouponPricer>>& cmsPricers,
+        const std::map<std::string, Handle<BlackVolTermStructure>>& fxVolatilities,
+        const std::map<std::pair<std::string, std::string>, Handle<QuantExt::CorrelationTermStructure>>& correlation,
+        const Handle<YieldTermStructure>& couponDiscountCurve,
+        const Size samples = 10000,
+        const Size seed = 42,
+        const bool useSobol = true,
+        SalvagingAlgorithm::Type salvaging = SalvagingAlgorithm::None);
+};
+} // namespace QuantExt
 
 // QuantExt::TRSLeg builder using helper-function-with-kwargs pattern
 %{

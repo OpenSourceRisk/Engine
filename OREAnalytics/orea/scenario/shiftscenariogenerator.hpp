@@ -88,9 +88,7 @@ public:
     //! Constructor
     ShiftScenarioGenerator(const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
                            const QuantLib::ext::shared_ptr<ScenarioSimMarketParameters>& simMarketData,
-			   const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket);
-    //! Default destructor
-    ~ShiftScenarioGenerator(){};
+                           const QuantLib::ext::weak_ptr<ScenarioSimMarket>& simMarket);
 
     //! Scenario Generator interface
     //@{
@@ -219,6 +217,11 @@ protected:
     std::map<RiskFactorKey, std::string> keyToFactor_;
     // reverse map of factors to risk factor keys
     std::map<std::string, RiskFactorKey> factorToKey_;
+
+    QuantLib::Real applyShift(QuantLib::Real baseValue, bool up, ShiftType shiftType, QuantLib::Real shiftValue) const;
+
+    // Get day counter from simulation market for the given risk factor key and name.
+    QuantLib::DayCounter getDayCounter(QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName) const;
 };
 
 // A simple scenario generator that returns scenarios from a scenario loader

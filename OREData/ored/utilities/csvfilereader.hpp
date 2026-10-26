@@ -38,7 +38,7 @@ using QuantLib::Size;
 class CSVReader {
 public:
     /*! Ctor */
-    CSVReader( const bool firstLineContainsHeaders, const std::string& delimiters = ",;\t",
+    CSVReader(const bool firstLineContainsHeaders, const std::string& delimiters = ",;\t",
               const std::string& escapeCharacters = "\\", const std::string& quoteCharacters = "\"",
               const char eolMarker = '\n');
 

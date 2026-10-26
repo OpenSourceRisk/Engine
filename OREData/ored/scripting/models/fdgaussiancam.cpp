@@ -20,7 +20,7 @@
 
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/cashflows/averageonindexedcoupon.hpp>
@@ -172,7 +172,7 @@ RandomVariable FdGaussianCam::getDiscount(const Size idx, const Date& s, const D
 
 RandomVariable FdGaussianCam::getNumeraire(const Date& s) const {
     LgmVectorised lgmv(cam_->lgm(0)->parametrization());
-    return lgmv.numeraire(timeFromReference(s), solver_->stateGrid(timeFromReference(s)));
+    return lgmv.numeraireRatio(timeFromReference(s), solver_->stateGrid(timeFromReference(s)), {});
 }
 
 Real FdGaussianCam::getFxSpot(const Size idx) const {

@@ -14,6 +14,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxdigitaloption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -150,13 +153,11 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     Position::Type positionType = parsePositionType(option_.longShort());
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = bsInd;
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(), -bsInd, domCcy,
-                discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(vanilla, mult, additionalInstruments, additionalMultipliers));
+        new VanillaInstrument(vanilla, npvCurrency_, envelope().additionalField("discount_curve", false), mult));
+    instrument_->addPremiums(mult, option_.premiumData(), -bsInd, domCcy, discountCurve, engineFactory,
+                             fxOptBuilder->configuration(MarketContext::pricing));
 }
 
 void FxDigitalOption::fromXML(XMLNode* node) {

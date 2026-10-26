@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <orea/engine/parmarket.hpp>
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariogenerator.hpp>
 #include <orea/scenario/scenariosimmarketparameters.hpp>
@@ -68,6 +69,9 @@ public:
  * instances with identical key structure in their data.
  *
  * If allowPartialScenarios is true, the check that all simData_ is touched by a scenario is disabled.
+ * 
+ * A `parMarket` can be supplied to provide par quotes and curves that depend on them. If `parMarket` is provided and 
+ * it has a curve for a given risk factor type and name, the par quotes and par curve are used in ScenarioSimMarket.
  */
 class ScenarioSimMarket : public analytics::SimMarket {
 public:
@@ -86,7 +90,8 @@ public:
         const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
             QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
         const bool handlePseudoCurrencies = true,
-        const QuantLib::ext::shared_ptr<Scenario>& offSetScenario = nullptr);
+        const QuantLib::ext::shared_ptr<Scenario>& offSetScenario = nullptr,
+        const QuantLib::ext::shared_ptr<const ParMarket>& parMarket = nullptr);
 
     //! Set scenario generator
     virtual QuantLib::ext::shared_ptr<ScenarioGenerator>& scenarioGenerator() { return scenarioGenerator_; }
@@ -222,6 +227,10 @@ protected:
 
 private:
 
+    // Maintain a set of risk factor keys (with index 0) indicating the risk factor type, name pairs that have par 
+    // rates in their market structures.
+    std::set<RiskFactorKey> parRiskFactors_;
+
     // Validate the SSM parameters.
     void validateParameters() const;
 
@@ -231,6 +240,7 @@ private:
         const std::string& configuration;
         const ore::data::CurveConfigurations& curveConfigs;
         const ore::data::TodaysMarketParameters& todaysMarketParams;
+        const QuantLib::ext::shared_ptr<const ParMarket>& parMarket;
         bool continueOnError;
     };
 
@@ -300,6 +310,10 @@ private:
         QuantExt::RiskFactorKey::KeyType rfKeyType, bool simulate, bool& simDataWritten,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& initYts, const QuantLib::Calendar& ytsCal,
         const std::vector<QuantLib::Period>& tenors);
+
+    QuantLib::Handle<QuantLib::YieldTermStructure> createParYts(const std::string& name,
+        QuantExt::RiskFactorKey::KeyType rfKeyType, bool simulate, bool& simDataWritten,
+        const ParMarket::YieldCurveDataResult& ycdResult);
 
     // Helpers for creating swaption and yield volatilities.
     struct SwaptionVolBuildContext {
@@ -442,6 +456,11 @@ private:
 
     // Build base scenario(s) (absolute and relative) when all structures and quotes have been populated.
     void buildBaseScenario(const QuantLib::ext::shared_ptr<ore::data::Market>& initMarket);
+
+    // Link any par curves to their associated SSM FX quotes.
+    void linkParCurvesToFx(const BuildContext& bc);
+    void linkParCurvesToFx(QuantExt::RiskFactorKey::KeyType rfKeyType, const std::set<std::string>& rfNames,
+        const BuildContext& bc);
 };
 
 } // namespace analytics

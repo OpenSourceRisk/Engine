@@ -16,6 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 
 #include <ql/errors.hpp>
@@ -176,7 +181,8 @@ void IntradayPowerForward::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     addProductModelEngine(*commodityForwardEngineBuilder);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(commodityForward);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(commodityForward, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 }
 
 Real IntradayPowerForward::currentNotional() const {

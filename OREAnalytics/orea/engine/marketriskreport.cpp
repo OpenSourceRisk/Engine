@@ -160,7 +160,7 @@ void MarketRiskReport::initialise() {
 
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, fullRevalArgs_->simMarket_,
-                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_, includePeriodCashflow_);
+                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_, includePeriodCashflow_, factory_);
         } else {
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, hisScenGen_,

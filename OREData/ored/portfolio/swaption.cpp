@@ -16,6 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ql/cashflows/coupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/exercise.hpp>
@@ -283,15 +288,17 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     underlying_->build(engineFactory);
     requiredFixings_.addData(underlying_->requiredFixings());
 
-    bool isXccy =
-        std::set<std::string>(underlying_->legCurrencies().begin(), underlying_->legCurrencies().end()).size() > 1;
+    const auto& underlyingLegInfo = underlying_->instrument()->legInfo();
+    const auto underlyingCurrencies = getLegCurrencies(underlyingLegInfo);
+    bool isXccy = std::set<std::string>(underlyingCurrencies.begin(), underlyingCurrencies.end()).size() > 1;
+    std::vector<LegInfo> legInfo;
 
     // 3 build the exercise and parse some fields
 
     DLOG("Swaption::build() for " << id() << ": build exercise");
 
     exerciseBuilder_ =
-        QuantLib::ext::make_shared<ExerciseBuilder>(optionData_, underlying_->legs(), underlying_->legCurrencies());
+        QuantLib::ext::make_shared<ExerciseBuilder>(optionData_, getLegs(underlyingLegInfo), underlyingCurrencies);
 
     exerciseType_ = parseExerciseType(optionData_.style());
     settlementType_ = parseSettlementType(optionData_.settlement());
@@ -314,11 +321,9 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
             // 5.1 if physical exercise, inlcude the "exercise-into" cashflows of the underlying
 
-            for (Size i = 0; i < underlying_->legs().size(); ++i) {
-                legs_.push_back(Leg());
-                legCurrencies_.push_back(underlying_->legCurrencies()[i]);
-                legPayers_.push_back(underlying_->legPayers()[i]);
-                for (auto const& c : underlying_->legs()[i]) {
+            for (const auto& info : underlyingLegInfo) {
+                legInfo.push_back({{}, info.legCurrency, info.legPayer, info.legCashflowInclusion});
+                for (auto const& c : info.leg) {
                     if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
                         Date exerciseAccrualStart = optionData_.midCouponExercise()
                                                         ? exerciseBuilder_->noticeCalendar().advance(
@@ -330,10 +335,10 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                                 Real midCouponMultiplier =
                                     cpn->dayCounter().yearFraction(exerciseAccrualStart, cpn->accrualEndDate()) /
                                     cpn->dayCounter().yearFraction(cpn->accrualStartDate(), cpn->accrualEndDate());
-                                legs_.back().push_back(
+                                legInfo.back().leg.push_back(
                                     QuantLib::ext::make_shared<QuantExt::ScaledCoupon>(midCouponMultiplier, cpn));
                             } else {
-                                legs_.back().push_back(c);
+                                legInfo.back().leg.push_back(c);
                             }
                             maturity_ = std::max(maturity_, c->date());
                             if (maturity_ == c->date())
@@ -342,7 +347,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                                 notional_ = cpn->nominal();
                         }
                     } else if (exerciseDate <= c->date()) {
-                        legs_.back().push_back(c);
+                        legInfo.back().leg.push_back(c);
                         maturity_ = std::max(maturity_, c->date());
                         if (maturity_ == c->date())
                             maturityType_ = "Coupon Date";
@@ -355,12 +360,11 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             // 5.2 if cash exercise, include the cashSettlement payment
 
             if (exerciseBuilder_->cashSettlement()) {
-                legs_.push_back(Leg());
-                legs_.back().push_back(exerciseBuilder_->cashSettlement());
-                legCurrencies_.push_back(exerciseBuilder_->cashSettlementCurrency().empty()
-                                             ? npvCurrency_
-                                             : exerciseBuilder_->cashSettlementCurrency());
-                legPayers_.push_back(false);
+                legInfo.push_back({{exerciseBuilder_->cashSettlement()},
+                                   exerciseBuilder_->cashSettlementCurrency().empty()
+                                       ? npvCurrency_
+                                       : exerciseBuilder_->cashSettlementCurrency(),
+                                   false});
                 maturity_ = std::max(maturity_, exerciseBuilder_->cashSettlement()->date());
                 if (maturity_ == exerciseBuilder_->cashSettlement()->date())
                     maturityType_ = "Cash Settlement Date";
@@ -370,10 +374,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         // 5.3 include the exercise fee payment
 
         for (auto const& s : exerciseBuilder_->feeSettlement()) {
-            legs_.push_back(Leg());
-            legs_.back().push_back(s.first);
-            legCurrencies_.push_back(s.second.empty() ? npvCurrency_ : s.second);
-            legPayers_.push_back(true);
+            legInfo.push_back({{s.first}, s.second.empty() ? npvCurrency_ : s.second, true});
             maturity_ = std::max(maturity_, s.first->date());
             if (maturity_ == s.first->date())
                 maturityType_ = "Fee Settlement Date";
@@ -387,16 +388,15 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             builderBase = engineFactory->builder("CrossCurrencySwap");
             auto builder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(builderBase);
             swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(
-                legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)));
-            swap->setPricingEngine(
-                builder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)),
+                getLegs(legInfo), getLegPayers(legInfo), parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency));
+            swap->setPricingEngine(builder->engine(parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency),
                                 parseCurrency(npvCurrency_), false, {}));
             setSensitivityTemplate(*builder);
             addProductModelEngine(*builder);
         } else {
             builderBase = engineFactory->builder("Swap");
             auto builder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builderBase);
-            swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
+            swap = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), getLegPayers(legInfo));
             swap->setPricingEngine(builder->engine(parseCurrency(npvCurrency_),
                                                    envelope().additionalField("discount_curve", false),
                                                    envelope().additionalField("security_spread", false), {}));
@@ -404,15 +404,14 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             addProductModelEngine(*builder);
         }
 
-        std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-        std::vector<Real> additionalMultipliers;
-        Date lastPremiumDate = addPremiums(
-            additionalInstruments, additionalMultipliers, positionType_ == Position::Long ? 1.0 : -1.0,
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType_ == Position::Long ? 1.0 : -1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+        Date lastPremiumDate = instrument_->addPremiums(
+            positionType_ == Position::Long ? 1.0 : -1.0,
             optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, parseCurrency(npvCurrency_),
             discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing), builderBase);
 
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
-                                                                    additionalInstruments, additionalMultipliers);
         maturity_ = std::max(maturity_, lastPremiumDate);
         if (maturity_ == lastPremiumDate)
             maturityType_ = "Last Premium Date";
@@ -430,25 +429,22 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     // 7 fill legs, only include coupons after first exercise
 
-    legCurrencies_ = underlying_->legCurrencies();
-    legPayers_ = underlying_->legPayers();
-    legs_.clear();
     Date firstExerciseDate = exerciseBuilder_->exercise()->dates().front();
-    for (auto const& l : underlying_->legs()) {
-        legs_.push_back(Leg());
-        for (auto const& c : l) {
+    for (auto const& info : underlyingLegInfo) {
+        legInfo.push_back({{}, info.legCurrency, info.legPayer, info.legCashflowInclusion});
+        for (auto const& c : info.leg) {
             if (auto cpn = QuantLib::ext::dynamic_pointer_cast<Coupon>(c)) {
                 if (firstExerciseDate <= cpn->accrualStartDate()) {
-                    legs_.back().push_back(c);
+                    legInfo.back().leg.push_back(c);
                 }
             } else if (firstExerciseDate <= c->date()) {
-                legs_.back().push_back(c);
+                legInfo.back().leg.push_back(c);
             }
         }
     }
 
     if (!lowerNotionalBounds_.empty()) {
-        buildPartialBermudan(engineFactory, discountCurve, today, isXccy);
+        buildPartialBermudan(engineFactory, discountCurve, today, isXccy, std::move(legInfo));
         return;
     }
 
@@ -476,7 +472,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
              << "Approximate pricing using CollateralizedCashPrice pricing methodology");
 
     std::vector<QuantLib::Currency> ccys;
-    for (auto const& c : underlying_->legCurrencies())
+    for (auto const& c : underlyingCurrencies)
         ccys.push_back(parseCurrency(c));
     if (auto rebatedExercise =
             QuantLib::ext::dynamic_pointer_cast<QuantExt::RebatedExercise>(exerciseBuilder_->exercise())) {
@@ -490,7 +486,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         }
     }
     auto swaption = QuantLib::ext::make_shared<QuantExt::MultiLegOption>(
-        underlying_->legs(), underlying_->legPayers(), ccys, exerciseBuilder_->exercise(), settlementType_,
+        getLegs(underlyingLegInfo), getLegPayers(underlyingLegInfo), ccys, exerciseBuilder_->exercise(), settlementType_,
         settlementMethod_, exerciseBuilder_->settlementDates(), optionData_.midCouponExercise(),
         exerciseBuilder_->noticePeriod(), exerciseBuilder_->noticeCalendar(), exerciseBuilder_->noticeConvention());
 
@@ -511,7 +507,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         QL_FAIL("Swaption:build(): internal error, exercise type not handled.");
     }
 
-    if (!isXccy && !areStandardLegs(underlying_->legs())) {
+    if (!isXccy && !areStandardLegs(getLegs(underlyingLegInfo))) {
         builderType += "_NonStandard";
         builderTypeFallback += "_NonStandard";
     }
@@ -537,8 +533,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         auto swapBuilder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencySwapEngineBuilderBase>(
             engineFactory->builder("CrossCurrencySwap"));
         QL_REQUIRE(swapBuilder, "Swaption::build(): internal error: could not cast to CrossCurrencySwapEngineBuilder");
-        swapEngine =
-            swapBuilder->engine(parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)),
+        swapEngine = swapBuilder->engine(parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency),
                                 parseCurrency(npvCurrency_), false, {});
     } else {
         auto swapBuilder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
@@ -553,7 +548,7 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
     auto dates = exerciseBuilder_->noticeDates();
     std::vector<Date> maturities(dates.size(), underlying_->maturity());
 
-    auto [differentCurrencies, legsPerCcy] = getLegsPerCurrency(underlying_->legs(), underlying_->legCurrencies());
+    auto [differentCurrencies, legsPerCcy] = getLegsPerCurrency(getLegs(underlyingLegInfo), underlyingCurrencies);
 
     std::vector<std::string> qualifiers = calibrationQualifiers(differentCurrencies, legsPerCcy);
     std::vector<std::vector<Real>> strikes = calibrationStrikes(legsPerCcy, dates);
@@ -584,18 +579,15 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     auto underlyingSwaps = buildUnderlyingSwaps(swapEngine, exerciseBuilder_->noticeDates(), isXccy);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -multiplier,
-                    parseCurrency(npvCurrency_), discountCurve, engineFactory,
-                    swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
-
-    instrument_ = QuantLib::ext::make_shared<BermudanOptionWrapper>(
-        swaption, positionType_ == Position::Long ? true : false, exerciseBuilder_->noticeDates(),
-        exerciseBuilder_->settlementDates(), settlementType_ == Settlement::Physical ? true : false, underlyingSwaps,
-        1.0, 1.0, additionalInstruments, additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<BermudanOptionWrapper>(swaption, npvCurrency_,
+        envelope().additionalField("discount_curve", false), positionType_ == Position::Long ? true : false,
+        exerciseBuilder_->noticeDates(), exerciseBuilder_->settlementDates(),
+        settlementType_ == Settlement::Physical ? true : false, underlyingSwaps, 1.0, 1.0,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    Date lastPremiumDate = instrument_->addPremiums(
+        multiplier, optionData_.premiumData(), -multiplier, parseCurrency(npvCurrency_), discountCurve, engineFactory,
+        swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
 
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
@@ -619,26 +611,22 @@ void Swaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
 void Swaption::buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                          const std::string& discountCurve, const Date& today) {
-    legs_ = {{QuantLib::ext::make_shared<QuantLib::SimpleCashFlow>(0.0, today)}};
-    legCurrencies_.clear();
-    legPayers_.clear();
-    legCurrencies_.push_back(npvCurrency_);
-    legPayers_.push_back(false);
+    std::vector<LegInfo> legInfo{
+        {{QuantLib::ext::make_shared<QuantLib::SimpleCashFlow>(0.0, today)}, npvCurrency_, false}};
     maturity_ = today;
     maturityType_ = "Today";
     auto builder = QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
-    auto swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
+    auto swap = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), getLegPayers(legInfo));
     swap->setPricingEngine(builder->engine(parseCurrency(npvCurrency_),
                                            envelope().additionalField("discount_curve", false),
                                            envelope().additionalField("security_spread", false), {}));
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
-    Date lastPremiumDate = addPremiums(
-        additionalInstruments, additionalMultipliers, positionType_ == Position::Long ? 1.0 : -1.0,
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, npvCurrency_,
+        envelope().additionalField("discount_curve", false), positionType_ == Position::Long ? 1.0 : -1.0,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    Date lastPremiumDate = instrument_->addPremiums(
+        positionType_ == Position::Long ? 1.0 : -1.0,
         optionData_.premiumData(), positionType_ == Position::Long ? -1.0 : 1.0, parseCurrency(npvCurrency_),
         discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing), builder);
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, positionType_ == Position::Long ? 1.0 : -1.0,
-                                                                additionalInstruments, additionalMultipliers);
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
     maturity_ = std::max(maturity_, lastPremiumDate);
@@ -685,7 +673,8 @@ Swaption::resolveEngineBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& e
 }
 
 void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                                    const std::string& discountCurve, const Date& today, const bool isXccy) {
+                                    const std::string& discountCurve, const Date& today, const bool isXccy,
+                                    std::vector<LegInfo> legInfo) {
 
     QL_REQUIRE(optionData_.style() == "Bermudan",
                "Swaption " << id() << ": partial Bermudan swaptions require Style=Bermudan");
@@ -695,7 +684,8 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     QL_REQUIRE(optionData_.exerciseFees().empty() && exerciseBuilder_->feeSettlement().empty(),
                "Swaption " << id() << ": exercise fees and rebates are not supported for partial Bermudan swaptions");
 
-    std::set<std::string> currencies(legCurrencies_.begin(), legCurrencies_.end());
+    const auto legCurrencies = getLegCurrencies(legInfo);
+    std::set<std::string> currencies(legCurrencies.begin(), legCurrencies.end());
     QL_REQUIRE(currencies.size() == 1,
                "Swaption " << id() << ": partial Bermudan swaptions require a single leg currency");
     const std::string currency = *currencies.begin();
@@ -721,7 +711,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
 
     Date firstCouponAccrualStart = Date::maxDate();
     Real initialNotional = Null<Real>();
-    for (const auto& leg : underlying_->legs()) {
+    for (const auto& leg : getLegs(underlying_->instrument()->legInfo())) {
         for (const auto& cashflow : leg) {
             if (auto coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(cashflow)) {
                 if (coupon->accrualStartDate() < firstCouponAccrualStart) {
@@ -756,7 +746,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     }
 
     auto basket = QuantExt::generatePartialBermudanReplication(
-        legs_, legPayers_, parseVectorOfValues(legCurrencies_, std::function<Currency(string)>(parseCurrency)),
+        getLegs(legInfo), getLegPayers(legInfo), parseVectorOfValues<Currency>(legCurrencies, parseCurrency),
         lowerBounds, lowerBoundStartDates, noticeDates, initialNotional);
 
     if (basket.empty()) {
@@ -770,7 +760,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     // the basket elements are physically settled Bermudans, so there is no European or xccy builder to select
 
     std::string builderType = "BermudanSwaption";
-    if (!areStandardLegs(underlying_->legs()))
+    if (!areStandardLegs(getLegs(underlying_->instrument()->legInfo())))
         builderType += "_NonStandard";
 
     string pricingProductType = envelope().additionalField("pricing_product_type", false);
@@ -791,7 +781,7 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
     std::vector<Date> modelDates(allBasketDates.begin(), allBasketDates.end());
     std::vector<Date> modelMaturities(modelDates.size(), maxBasketMaturity);
 
-    auto [differentCurrencies, legsPerCcy] = getLegsPerCurrency(legs_, legCurrencies_);
+    auto [differentCurrencies, legsPerCcy] = getLegsPerCurrency(getLegs(legInfo), legCurrencies);
     std::vector<std::string> qualifiers = calibrationQualifiers(differentCurrencies, legsPerCcy);
     std::vector<std::vector<Real>> strikes = calibrationStrikes(legsPerCcy, modelDates);
 
@@ -826,15 +816,13 @@ void Swaption::buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactor
         qlInstr->add(basket[i]);
     }
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Real multiplier = positionType_ == Position::Long ? 1.0 : -1.0;
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -multiplier,
-                    parseCurrency(npvCurrency_), discountCurve, engineFactory,
-                    swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, multiplier, additionalInstruments,
-                                                                additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), multiplier,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    Date lastPremiumDate = instrument_->addPremiums(
+        multiplier, optionData_.premiumData(), -multiplier, parseCurrency(npvCurrency_), discountCurve, engineFactory,
+        swaptionBuilder->configuration(MarketContext::pricing), swaptionBuilder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
@@ -870,7 +858,8 @@ Swaption::buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFac
     auto configuration = engineFactory->configuration(MarketContext::pricing);
     Handle<SwapIndex> swapIndex = market->swapIndex(market->swapIndexBase(qualifier, configuration), configuration);
     Handle<YieldTermStructure> discountCurve = swapIndex->discountingTermStructure();
-    QuantExt::RepresentativeSwaptionMatcher matcher(underlying_->legs(), underlying_->legPayers(), *swapIndex, true,
+    QuantExt::RepresentativeSwaptionMatcher matcher(getLegs(underlying_->instrument()->legInfo()),
+                                                    getLegPayers(underlying_->instrument()->legInfo()), *swapIndex, true,
                                                     discountCurve, 0.0);
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>> swaptions;
     for (Size i = 0; i < exerciseBuilder_->noticeDates().size(); ++i) {
@@ -882,18 +871,19 @@ Swaption::buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFac
     return swaptions;
 }
 
-std::vector<QuantLib::ext::shared_ptr<Instrument>>
+std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>
 Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& swapEngine,
                                const std::vector<Date>& exerciseDates, const bool isXccy) {
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> swaps;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> swaps;
 
     for (Size i = 0; i < exerciseDates.size(); ++i) {
 
-        std::vector<Leg> legs = underlying_->legs();
-        std::vector<bool> payer = underlying_->legPayers();
+        auto legInfo = underlying_->instrument()->legInfo();
+        std::vector<Leg> legs = getLegs(legInfo);
+        std::vector<bool> payer = getLegPayers(legInfo);
         std::vector<Currency> ccys =
-            parseVectorOfValues(underlying_->legCurrencies(), std::function<Currency(string)>(parseCurrency));
+            parseVectorOfValues<Currency>(getLegCurrencies(legInfo), parseCurrency);
 
         for (Size j = 0; j < legs.size(); ++j) {
             Date ed = exerciseDates[i];
@@ -908,6 +898,7 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
             if (it != legs[j].begin())
                 --it;
             legs[j].erase(legs[j].begin(), it);
+            legInfo[j].leg = legs[j];
         }
 
         QuantLib::ext::shared_ptr<Instrument> newSwap;
@@ -922,7 +913,9 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
             newSwap->setPricingEngine(swapEngine);
         }
 
-        swaps.push_back(newSwap);
+        swaps.push_back(QuantLib::ext::make_shared<VanillaInstrument>(newSwap, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo)));
 
         for (auto const& l : legs) {
             if (l.empty()) {
@@ -945,8 +938,8 @@ Swaption::buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>& s
 
 QuantLib::Real Swaption::notional(NotionalType type) const {
     Real tmp = 0.0;
-    for (auto const& l : underlying_->legs()) {
-        tmp = std::max(tmp, currentNotional(l));
+    for (auto const& info : underlying_->instrument()->legInfo()) {
+        tmp = std::max(tmp, currentNotional(info.leg));
     }
     return tmp;
 }
@@ -954,15 +947,16 @@ QuantLib::Real Swaption::notional(NotionalType type) const {
 bool Swaption::isExercised() const { return exerciseBuilder_->isExercised(); }
 
 const std::map<std::string, QuantLib::ext::any>& Swaption::additionalData() const {
+    const auto legInfo = instrument_ ? instrument_->legInfo() : std::vector<LegInfo>{};
     // use the build time as of date to determine current notionals
     Date asof = Settings::instance().evaluationDate();
-    for (Size i = 0; i < std::min(legData_.size(), legs_.size()); ++i) {
+    for (Size i = 0; i < std::min(legData_.size(), legInfo.size()); ++i) {
         string legID = to_string(i + 1);
         additionalData_["legType[" + legID + "]"] = ore::data::to_string(legData_[i].legType());
         additionalData_["isPayer[" + legID + "]"] = legData_[i].isPayer();
         additionalData_["notionalCurrency[" + legID + "]"] = legData_[i].currency();
-        for (Size j = 0; j < legs_[i].size(); ++j) {
-            QuantLib::ext::shared_ptr<CashFlow> flow = legs_[i][j];
+        for (Size j = 0; j < legInfo[i].leg.size(); ++j) {
+            QuantLib::ext::shared_ptr<CashFlow> flow = legInfo[i].leg[j];
             QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(flow);
             // pick flow with the earliest future accrual period end date on this leg
             auto date = (coupon) ? coupon->accrualEndDate() : flow->date();
@@ -982,8 +976,8 @@ const std::map<std::string, QuantLib::ext::any>& Swaption::additionalData() cons
                 break;
             }
         }
-        if (legs_[i].size() > 0) {
-            QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legs_[i][0]);
+        if (legInfo[i].leg.size() > 0) {
+            QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legInfo[i].leg[0]);
             if (coupon)
                 additionalData_["originalNotional[" + legID + "]"] = coupon->nominal();
         }

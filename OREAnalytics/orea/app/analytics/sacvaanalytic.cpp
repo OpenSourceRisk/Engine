@@ -28,7 +28,7 @@
 #include <ored/portfolio/counterpartymanager.hpp>
 #include <ored/portfolio/nettingsetmanager.hpp>
 #include <ored/report/inmemoryreport.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 
 using RFType = ore::analytics::RiskFactorKey::KeyType;
 
@@ -202,7 +202,11 @@ void SaCvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::I
 	    //   input into the capital calculator is sensitivity divided by shift size 0.01
 	    // See https://www.bis.org/basel_framework/chapter/MAR/50.htm
         SaCvaSensitivityLoader cvaLoader;
-        cvaLoader.loadFromRawSensis(pss, inputs_->baseCurrency(), analytic()->configurations().sensiScenarioData,
+        // shift sizes must match the config that produced the sensis
+        auto sensiScenarioData = sensiAnalytic->configurations().sensiScenarioData
+                                     ? sensiAnalytic->configurations().sensiScenarioData
+                                     : analytic()->configurations().sensiScenarioData;
+        cvaLoader.loadFromRawSensis(pss, inputs_->baseCurrency(), sensiScenarioData,
                                     inputs_->counterpartyManager());
         cvaSensis = cvaLoader.netRecords();
 

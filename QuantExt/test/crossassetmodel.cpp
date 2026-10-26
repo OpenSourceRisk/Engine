@@ -616,18 +616,18 @@ BOOST_AUTO_TEST_CASE(testCcyLgm3fForeignPayouts) {
         Real zusd2 = path2.value[l];
 
         // 1 USD paid at T deflated with EUR numeraire
-        stat1(1.0 * fx / eurLgm->numeraire(T, zeur));
+        stat1(1.0 * fx / eurLgm->numeraireRatio(T, zeur));
 
         // 2 USD zero bond option at T on P(T,T+10) strike 0.5 ...
         // ... under EUR numeraire ...
         Real zbOpt = std::max(usdLgm->discountBond(T, T + 10.0, zusd) - 0.5, 0.0);
-        stat2a(zbOpt * fx / eurLgm->numeraire(T, zeur));
+        stat2a(zbOpt * fx / eurLgm->numeraireRatio(T, zeur));
         // ... and under USD numeraire ...
         Real zbOpt2 = std::max(usdLgm->discountBond(T, T + 10.0, zusd2) - 0.5, 0.0);
-        stat2b(zbOpt2 / usdLgm->numeraire(T, zusd2));
+        stat2b(zbOpt2 / usdLgm->numeraireRatio(T, zusd2));
 
         // 3 USD-EUR fx option @0.9
-        stat3(std::max(fx - 0.9, 0.0) / eurLgm->numeraire(T, zeur));
+        stat3(std::max(fx - 0.9, 0.0) / eurLgm->numeraireRatio(T, zeur));
     }
 
     QuantLib::ext::shared_ptr<VanillaOption> fxOption =
@@ -1474,8 +1474,8 @@ BOOST_AUTO_TEST_CASE(testLgmMcWithShift) {
         for (Size i = 0; i < paths; ++i) {
             Sample<MultiPath> path = pgen.next();
             Sample<MultiPath> path_a = pgen.next();
-            e_eu(1.0 / model->numeraire(T, path.value[0].back()));
-            e_eu(1.0 / model->numeraire(T, path_a.value[0].back()));
+            e_eu(1.0 / model->numeraireRatio(T, path.value[0].back()));
+            e_eu(1.0 / model->numeraireRatio(T, path_a.value[0].back()));
         }
 
         Real discount = yts->discount(T);
@@ -1568,51 +1568,51 @@ BOOST_AUTO_TEST_CASE(testIrFxCrCirppMartingaleProperty) {
         Real cirn32 = path2.value[16][l2];
 
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR defaultable zerobond for name 1
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD defaultable zerobond for name 2
         std::pair<Real, Real> sn21 = d.modelExact->crlgm1fS(1, 1, T, T2, crzn21, cryn21);
         n2usd1(sn21.first * sn21.second * d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 /
-               d.modelExact->numeraire(0, T, zeur1));
+               d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP defaultable zerobond for name 3
         std::pair<Real, Real> sn31 = d.modelExact->crlgm1fS(2, 2, T, T2, crzn31, cryn31);
         n3gbp1(sn31.first * sn31.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-               d.modelExact->numeraire(0, T, zeur1));
+               d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        eurzb2(d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        usdzb2(d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        gbpzb2(d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond for name 1
         std::pair<Real, Real> sn12 = d_cirpp.modelEuler->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD defaultable zerobond for name 2
         std::pair<Real, Real> sn22 = d_cirpp.modelEuler->crlgm1fS(1, 1, T, T2, crzn22, cryn22);
         n2usd2(sn22.first * sn22.second * d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP defaultable zerobond for name 3
         std::pair<Real, Real> sn32 = d_cirpp.modelEuler->crlgm1fS(2, 2, T, T2, crzn32, cryn32);
         n3gbp2(sn32.first * sn32.second * d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond for name 1 (CIR++)
         std::pair<Real, Real> sc12 = d_cirpp.modelEuler->crcirppS(3, T, T2, ciry12, cirn12);
-        n1cir2(sc12.first * sc12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        n1cir2(sc12.first * sc12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD defaultable zerobond for name 2 (CIR++)
         std::pair<Real, Real> sc22 = d_cirpp.modelEuler->crcirppS(4, T, T2, ciry22, cirn22);
         n2cir2(sc22.first * sc22.second * d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP defaultable zerobond for name 3 (CIR++)
         std::pair<Real, Real> sc32 = d_cirpp.modelEuler->crcirppS(5, T, T2, ciry32, cirn32);
         n3cir2(sc32.first * sc32.second * d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -2414,9 +2414,9 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
         Real infeury1 = path1.value[6][l1];
         Real infgbpz1 = path1.value[7][l1];
         Real infgbpy1 = path1.value[8][l1];
-        eurzb1(model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+        eurzb1(model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraire(0, T, zeur1));
+        gbpzb1(model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraireRatio(0, T, zeur1));
 
         if (infIsDK) {
             std::pair<Real, Real> sinfeur1 = model->infdkI(0, T, T2_index, infeurz1, infeury1);
@@ -2425,11 +2425,11 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
             cpieur1(seasonalizeCPI(BaseDateT1, deseasonalizedT0BaseCPI * sinfeur2.first, d.infEurTs));
             test(sinfeur2.second);
             infeur1(seasonalizeCPI(inflationObsDate, deseasonalizedT0BaseCPI * sinfeur1.first * sinfeur1.second, d.infEurTs) *
-                    model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+                    model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
         } else {
 
             // infeur1(exp(infeury1) * inflationGrowth(model, 0, T, T2_index, zeur1, infeurz1, indexIsInterpolated) *
-            //         model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+            //         model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
             auto baseCPI = seasonalizeCPI(BaseDateT1, exp(infeury1), d.infEurTs);
             cpieur1(baseCPI);
             auto tauSim = infDc.yearFraction(BaseDateT1, inflationObsDate);
@@ -2438,7 +2438,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
                 std::pow(inflationGrowth(*model, 0, T, T2_index, zeur1, infeurz1), 1.0 / tauSim) -
                 1.0;
             infeur1(seasonalizeCPI(inflationObsDate, exp(infeury1) * std::pow(1.0 + zeroRate, tauSim), d.infEurTs) * model->discountBond(0, T, T2_discount, zeur1) /
-                    model->numeraire(0, T, zeur1));
+                    model->numeraireRatio(0, T, zeur1));
         }
         // GBP CPI indexed bond
         if (infIsDK) {
@@ -2446,7 +2446,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
             auto deseasonalizedT0BaseCPI = deseasonalizeCPI(baseDate, 1., d.infGbpTs);
             infgbp1(seasonalizeCPI(inflationObsDate, deseasonalizedT0BaseCPI * sinfgbp1.first * sinfgbp1.second,
                                    d.infGbpTs) *
-                    model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraire(0, T, zeur1));
+                    model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraireRatio(0, T, zeur1));
         } else {
 
             auto baseCPI = seasonalizeCPI(BaseDateT1, exp(infgbpy1), d.infGbpTs);
@@ -2458,7 +2458,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
                                                                d.infGbpTs.currentLink());
 
             infgbp1(baseCPI * std::pow(1.0 + adjZeroRate, tauSim) * model->discountBond(2, T, T2_discount, zgbp1) *
-                    fxgbp1 / model->numeraire(0, T, zeur1));
+                    fxgbp1 / model->numeraireRatio(0, T, zeur1));
         }
     }
 
@@ -2623,7 +2623,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTestWithModelTermstructures,
             // get simulated cashflow
             simulatedBaseCPI(simInflationIndex->fixing(simulatedZeroCurve->baseDate()));
             simulatedGrowths[i](simInflationIndex->fixing(inflationObsDates[i]) * model->discountBond(0, T, T2_discount, zeur1) /
-                    model->numeraire(0, T, zeur1));
+                    model->numeraireRatio(0, T, zeur1));
         }
     }
     BOOST_TEST_MESSAGE("Simulation done, checking results...");
@@ -2729,65 +2729,65 @@ BOOST_DATA_TEST_CASE(testIrFxInfCrComMartingaleProperty,
         Real coma2 = path2.value[11][l2];
         Real comb2 = path2.value[12][l2];
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR CPI indexed bond
         if (infEurIsDk) {
             std::pair<Real, Real> sinfeur1 = d.modelExact->infdkI(0, T, T2, infeurz1, infeury1);
             infeur1(sinfeur1.first * sinfeur1.second * d.modelExact->discountBond(0, T, T2, zeur1) /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         } else {
             infeur1(exp(infeury1) * inflationGrowth(*d.modelExact, 0, T, T2, zeur1, infeurz1) *
-                    d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+                    d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         }
         // GBP CPI indexed bond
         if (infGbpIsDk) {
             std::pair<Real, Real> sinfgbp1 = d.modelExact->infdkI(1, T, T2, infgbpz1, infgbpy1);
             infgbp1(sinfgbp1.first * sinfgbp1.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         } else {
             infgbp1(exp(infgbpy1) * inflationGrowth(*d.modelExact, 1, T, T2, zgbp1, infgbpz1) *
-                d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         }
         // EUR defaultable zerobond
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR CPI indexed bond
         if (infEurIsDk) {
             std::pair<Real, Real> sinfeur2 = d.modelExact->infdkI(0, T, T2, infeurz2, infeury2);
             infeur2(sinfeur2.first * sinfeur2.second * d.modelExact->discountBond(0, T, T2, zeur2) /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         } else {
             infeur2(exp(infeury2) * inflationGrowth(*d.modelExact, 0, T, T2, zeur2, infeurz2) *
-                    d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+                    d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         }
         // GBP CPI indexed bond
         if (infGbpIsDk) {
             std::pair<Real, Real> sinfgbp2 = d.modelExact->infdkI(1, T, T2, infgbpz2, infgbpy2);
             infgbp2(sinfgbp2.first * sinfgbp2.second * d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         } else {
             infgbp2(exp(infgbpy2) * inflationGrowth(*d.modelExact, 1, T, T2, zgbp2, infgbpz2) *
-                    d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+                    d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         }
         // EUR defaultable zerobond
         std::pair<Real, Real> sn12 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // commodity forward prices
-        commodityA_1(d.comModelA->forwardPrice(T, T2, Array(1, coma1)) / d.modelExact->numeraire(0, T, zeur1));
-        commodityB_1(d.comModelB->forwardPrice(T, T2, Array(1, comb1)) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
-        commodityA_2(d.comModelA->forwardPrice(T, T2, Array(1, coma2)) / d.modelExact->numeraire(0, T, zeur2));
-        commodityB_2(d.comModelB->forwardPrice(T, T2, Array(1, comb2)) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        commodityA_1(d.comModelA->forwardPrice(T, T2, Array(1, coma1)) / d.modelExact->numeraireRatio(0, T, zeur1));
+        commodityB_1(d.comModelB->forwardPrice(T, T2, Array(1, comb1)) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
+        commodityA_2(d.comModelA->forwardPrice(T, T2, Array(1, coma2)) / d.modelExact->numeraireRatio(0, T, zeur2));
+        commodityB_2(d.comModelB->forwardPrice(T, T2, Array(1, comb2)) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -3367,46 +3367,46 @@ BOOST_AUTO_TEST_CASE(testIrFxInfCrEqMartingaleProperty) {
         Real eq22 = path2.value[12][l2];
 
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR CPI indexed bond
         std::pair<Real, Real> sinfeur1 = d.modelExact->infdkI(0, T, T2, infeurz1, infeury1);
         infeur1(sinfeur1.first * sinfeur1.second * d.modelExact->discountBond(0, T, T2, zeur1) /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP CPI indexed bond
         std::pair<Real, Real> sinfgbp1 = d.modelExact->infdkI(1, T, T2, infgbpz1, infgbpy1);
         infgbp1(sinfgbp1.first * sinfgbp1.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR defaultable zerobond
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // EQ
-        eqsp1(std::exp(eq11) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
-        eqlh1(std::exp(eq21) / d.modelExact->numeraire(0, T, zeur1));
+        eqsp1(std::exp(eq11) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
+        eqlh1(std::exp(eq21) / d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR CPI indexed bond
         std::pair<Real, Real> sinfeur2 = d.modelExact->infdkI(0, T, T2, infeurz2, infeury2);
         infeur2(sinfeur2.first * sinfeur2.second * d.modelExact->discountBond(0, T, T2, zeur2) /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP CPI indexed bond
         std::pair<Real, Real> sinfgbp2 = d.modelExact->infdkI(1, T, T2, infgbpz2, infgbpy2);
         infgbp2(sinfgbp2.first * sinfgbp2.second * d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond
         std::pair<Real, Real> sn12 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // EQ
-        eqsp2(std::exp(eq12) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
-        eqlh2(std::exp(eq22) / d.modelExact->numeraire(0, T, zeur2));
+        eqsp2(std::exp(eq12) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
+        eqlh2(std::exp(eq22) / d.modelExact->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -3904,7 +3904,7 @@ BOOST_AUTO_TEST_CASE(testEqLgm5fPayouts) {
         Real zeur = path.value[0][l];
         Real eqsp = std::exp(path.value[3][l]);
         Real eqlh = std::exp(path.value[4][l]);
-        Real ccnum = d.ccLgmExact->numeraire(0, T, zeur);
+        Real ccnum = d.ccLgmExact->numeraireRatio(0, T, zeur);
 
         // 1 LH forward settled at T deflated with numeraire
         Real lhFwd = eqlh - strikeLh;
@@ -4870,7 +4870,7 @@ BOOST_AUTO_TEST_CASE(testCpiCalibrationByAlpha) {
         Real infz = path.value[1][l];
         Real infy = path.value[2][l];
         Real I = model->infdkI(0, T, T, infz, infy).first;
-        floor(std::max(-(I - K), 0.0) / model->numeraire(0, T, irz));
+        floor(std::max(-(I - K), 0.0) / model->numeraireRatio(0, T, irz));
     }
 
     BOOST_TEST_MESSAGE("mc floor 5y = " << mean(floor) << " +- ");
@@ -5010,7 +5010,7 @@ BOOST_AUTO_TEST_CASE(testCpiCalibrationByH) {
         Real infz = path.value[1][l];
         Real infy = path.value[2][l];
         Real I = model->infdkI(0, T, T, infz, infy).first;
-        floor(std::max(-(I - K), 0.0) / model->numeraire(0, T, irz));
+        floor(std::max(-(I - K), 0.0) / model->numeraireRatio(0, T, irz));
     }
 
     BOOST_TEST_MESSAGE("mc (low disc) floor last = " << mean(floor) << " +- " << error_of<tag::mean>(floor));
@@ -5171,7 +5171,7 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
         probMc->move(lastMat, crz, cry);
         ytsMc->move(lastMat, irz);
         Real surv = model->crlgm1fS(0, 0, T, T, crz, cry).first;
-        Real npv = surv * std::max(underlying->NPV(), 0.0) / model->numeraire(0, T, irz);
+        Real npv = surv * std::max(underlying->NPV(), 0.0) / model->numeraireRatio(0, T, irz);
         cdso(npv);
     }
 

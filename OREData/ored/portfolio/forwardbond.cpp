@@ -17,6 +17,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/builders/forwardbond.hpp>
@@ -27,7 +28,9 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/instruments/forwardbond.hpp>
 
@@ -97,6 +100,7 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
             bondData_.populateFromBondReferenceData(engineFactoryOverride->referenceData());
             auto underlying = QuantLib::ext::make_shared<ore::data::Bond>(Envelope(), bondData_);
             underlying->build(engineFactoryOverride);
+            requiredFixings_.addData(underlying->requiredFixings());
             bond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(underlying->instrument()->qlInstrument());
 
         } else {
@@ -190,9 +194,6 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
                       "by the party being long in the forward contract.");
 
     // cashflows will be generated as additional results in the pricing engine
-    legs_ = {};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {firstLegIsPayer};
     maturity_ = bond->cashflows().back()->date();
     maturityType_ = "Bond Cashflow Date";
     notional_ = currentNotional(bond->cashflows()) * bondNotional;
@@ -218,7 +219,9 @@ void ForwardBond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
 
     setSensitivityTemplate(*fwdBondBuilder);
     addProductModelEngine(*fwdBondBuilder);
-    instrument_.reset(new VanillaInstrument(fwdBond, 1.0));
+    instrument_.reset(new VanillaInstrument(fwdBond, isNonDeliverable ? settlementCurrency.code() : npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, {}, {},
+        std::vector<LegInfo>(1, {QuantLib::Leg(), npvCurrency_, firstLegIsPayer, LegCashflowInclusion::Never})));
 
     additionalData_["currentNotional"] = currentNotional(bond->cashflows()) * bondNotional;
     additionalData_["originalNotional"] = originalNotional(bond->cashflows()) * bondNotional;

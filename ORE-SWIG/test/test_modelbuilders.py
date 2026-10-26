@@ -33,8 +33,8 @@ class OREDataModelBuilderBindingSmokeTest(unittest.TestCase):
 
     def test_correlation_factor_and_builder_helpers(self) -> None:
         """Exercise the Python-friendly correlation helper surface."""
-        factor_ir = ORE.CorrelationFactor("IR", "USD", 0)
-        factor_fx = ORE.CorrelationFactor("FX", "EURUSD", 0)
+        factor_ir = ORE.RiskFactor("IR", "USD", 0)
+        factor_fx = ORE.RiskFactor("FX", "EURUSD", 0)
 
         self.assertEqual(factor_ir.typeName(), "IR")
         self.assertEqual(factor_ir.name, "USD")
@@ -52,9 +52,9 @@ class OREDataModelBuilderBindingSmokeTest(unittest.TestCase):
 
     def test_cross_asset_model_correlation_helpers(self) -> None:
         """Verify InstantaneousCorrelations and CAM helpers are constructible."""
-        factor_ir = ORE.CorrelationFactor("IR", "USD", 0)
-        factor_eq = ORE.CorrelationFactor("EQ", "SP5", 0)
-        factor_fx = ORE.CorrelationFactor("FX", "EURUSD", 0)
+        factor_ir = ORE.RiskFactor("IR", "USD", 0)
+        factor_eq = ORE.RiskFactor("EQ", "SP5", 0)
+        factor_fx = ORE.RiskFactor("FX", "EURUSD", 0)
 
         correlations = ORE.InstantaneousCorrelations()
         correlations.setCorrelation(factor_ir, factor_eq, -0.15)

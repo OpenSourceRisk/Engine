@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/failedtrade.hpp>
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/portfolio/portfolio.hpp>
@@ -209,6 +210,13 @@ map<string, string> Portfolio::nettingSetMap() const {
     for (const auto& t : trades_)
         nettingSetMap[t.second->id()] = t.second->envelope().nettingSetId();
     return nettingSetMap;
+}
+
+std::set<std::string> Portfolio::nettingSetIds() const {
+    std::set<std::string> nettingSetIds;
+    for (const auto& [tradeId, trade] : trades_)
+        nettingSetIds.insert(trade->envelope().nettingSetId());
+    return nettingSetIds;
 }
 
 std::set<std::string> Portfolio::counterparties() const {

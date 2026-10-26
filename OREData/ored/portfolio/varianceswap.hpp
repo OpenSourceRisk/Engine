@@ -23,8 +23,11 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
+#include <ored/portfolio/scriptedtrade.hpp>
+#include <ored/portfolio/premiumdata.hpp>
 
 namespace ore {
 namespace data {
@@ -34,22 +37,23 @@ class VarSwap : public ore::data::Trade {
 public:
     void build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>&) override;
 
-    const string& longShort() { return longShort_; }
+    const string& longShort() const { return longShort_; }
     const std::string& name() const { return underlying_->name(); }
     const QuantLib::ext::shared_ptr<ore::data::Underlying>& underlying() const { return underlying_; }
-    const string& currency() { return currency_; }
-    double strike() { return strike_; }
+    const string& currency() const { return currency_; }
+    double strike() const { return strike_; }
     //double notional() const override { return notional_; }
     double notional(NotionalType type = NotionalType::Default) const override;
-    const string& startDate() { return startDate_; }
-    const string& endDate() { return endDate_; }
-    const string& calendar() { return calendar_; }
+    const string& startDate() const { return startDate_; }
+    const string& endDate() const { return endDate_; }
+    const string& calendar() const { return calendar_; }
     AssetClass assetClassUnderlying() { return assetClassUnderlying_; }
-    const string& momentType() { return momentType_; }
+    const string& momentType() const { return momentType_; }
     const bool addPastDividends() { return addPastDividends_; }
-    double cap() const { return cap_; }
-    double floor() const { return floor_; }
-    bool nakedOption() const { return nakedOption_; }
+    const double& cap() const { return cap_; }
+    const double& floor() const { return floor_; }
+    const bool& nakedOption() const { return nakedOption_; }
+    const PremiumData& premium() const { return premium_; }
 
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(ore::data::XMLDocument& doc) const override;
@@ -59,12 +63,12 @@ protected:
         : Trade("VarSwap"), assetClassUnderlying_(assetClassUnderlying), oldXml_(false) {}
     VarSwap(ore::data::Envelope& env, string longShort, const QuantLib::ext::shared_ptr<ore::data::Underlying>& underlying,
             string currency, double strike, double notional, string startDate, string endDate,
-                        AssetClass assetClassUnderlying, string momentType, bool addPastDividends, double cap = 0.0,
-                                                double floor = 0.0, bool nakedOption = false)
+            AssetClass assetClassUnderlying, string momentType, bool addPastDividends, double cap = 0.0,
+            double floor = 0.0, bool nakedOption = false, PremiumData premium = PremiumData())
         : Trade("VarSwap", env), assetClassUnderlying_(assetClassUnderlying), underlying_(underlying),
-          longShort_(longShort), currency_(currency), strike_(strike), notional_(notional), startDate_(startDate),
-                    endDate_(endDate), momentType_(momentType), addPastDividends_(addPastDividends), cap_(cap), floor_(floor),
-                                        nakedOption_(nakedOption), oldXml_(false) {
+            longShort_(longShort), currency_(currency), strike_(strike), notional_(notional), startDate_(startDate),
+            endDate_(endDate), momentType_(momentType), addPastDividends_(addPastDividends), cap_(cap), floor_(floor),
+            nakedOption_(nakedOption), premium_(premium), oldXml_(false) {
         initIndexName();
     }
 
@@ -75,6 +79,7 @@ protected:
 
 private:
     void initIndexName();
+    void buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory, const EngineBuilder& builder);
     string longShort_;
     string currency_;
     double strike_;
@@ -87,10 +92,14 @@ private:
     double cap_ = 0.0;
     double floor_ = 0.0;
     bool nakedOption_ = false;
+    PremiumData premium_;
 
     // Store some parsed variables needed in the fixings method
     QuantLib::Date start_;
     QuantLib::Calendar cal_;
+
+    QuantLib::ext::shared_ptr<ore::data::Trade> delegatingBuilderTrade_;
+    QuantLib::ext::shared_ptr<VarSwap> decomposedSwap_, decomposedCapFloor_;
 
     /*! The index name. Not sure why the index was not just used in the trade XML.
         This is set to "FX-" + name for FX and left as name for the others for the moment.

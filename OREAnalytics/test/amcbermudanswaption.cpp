@@ -570,7 +570,8 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
         tmpUnd = underlyingNs;
     else
         tmpUnd = underlying;
-    std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>> undInst(exerciseDates.size(), tmpUnd);
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> undInst(exerciseDates.size(),
+        QuantLib::ext::make_shared<VanillaInstrument>(tmpUnd, testCase.inBaseCcy ? "EUR" : "USD", ""));
 
     QuantLib::ext::shared_ptr<Exercise> exercise = QuantLib::ext::make_shared<BermudanExercise>(exerciseDates);
     QuantLib::ext::shared_ptr<Instrument> swaption;
@@ -640,8 +641,9 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
 
     // wrapper (long option)
 
-    QuantLib::ext::shared_ptr<InstrumentWrapper> wrapperGrid = QuantLib::ext::make_shared<BermudanOptionWrapper>(
-        swaption, vanillaswap ? false : true, exerciseDates, exerciseDates, testCase.isPhysical, undInst);
+    QuantLib::ext::shared_ptr<InstrumentWrapper>
+        wrapperGrid = QuantLib::ext::make_shared<BermudanOptionWrapper>(swaption, testCase.inBaseCcy ? "EUR" : "USD",
+            "", vanillaswap ? false : true, exerciseDates, exerciseDates, testCase.isPhysical, undInst);
     wrapperGrid->initialise(grid->dates());
 
     // collect discounted epe
@@ -662,7 +664,7 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
     AMCValuationEngine amcValEngine(*model, sgd, QuantLib::ext::shared_ptr<Market>(), std::vector<string>(),
                                     std::vector<string>(), 0, std::string(), std::string(), false, false);
     auto trade = QuantLib::ext::make_shared<TestTrade>("BermudanSwaption", testCase.inBaseCcy ? "EUR" : "USD",
-                                                       QuantLib::ext::make_shared<VanillaInstrument>(swaption));
+        QuantLib::ext::make_shared<VanillaInstrument>(swaption, testCase.inBaseCcy ? "EUR" : "USD", ""));
     trade->id() = "DummyTradeId";
     auto portfolio = QuantLib::ext::make_shared<Portfolio>();
     portfolio->add(trade);
@@ -742,7 +744,7 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
                 }
                 timer.stop();
                 updateTime += timer.elapsed().wall * 1e-9;
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 Real fx = 1.0;
                 if (!testCase.inBaseCcy)
                     fx = simMarket->fxRate("USDEUR")->value();

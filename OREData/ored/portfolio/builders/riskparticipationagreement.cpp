@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
 #include <ored/portfolio/riskparticipationagreement.hpp>
 #include <qle/instruments/riskparticipationagreement.hpp>
@@ -32,7 +33,9 @@
 #include <ored/scripting/engines/mccamrpaengine.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/models/projectedcrossassetmodel.hpp>
@@ -56,7 +59,7 @@ using namespace QuantExt;
 std::map<std::string, Handle<YieldTermStructure>>
 RiskParticipationAgreementEngineBuilderBase::getDiscountCurves(RiskParticipationAgreement* rpa) {
     std::map<std::string, Handle<YieldTermStructure>> curves;
-    for (auto const& ccy : rpa->legCurrencies()) {
+    for (auto const& ccy : getLegCurrencies(rpa->instrument()->legInfo())) {
         curves[ccy] = market_->discountCurve(ccy, configuration(MarketContext::pricing));
     }
     return curves;
@@ -65,7 +68,7 @@ RiskParticipationAgreementEngineBuilderBase::getDiscountCurves(RiskParticipation
 std::map<std::string, Handle<Quote>>
 RiskParticipationAgreementEngineBuilderBase::getFxSpots(RiskParticipationAgreement* rpa) {
     std::map<std::string, Handle<Quote>> fxSpots;
-    for (auto const& ccy : rpa->legCurrencies()) {
+    for (auto const& ccy : getLegCurrencies(rpa->instrument()->legInfo())) {
         fxSpots[ccy] = market_->fxRate(ccy + rpa->npvCurrency(), configuration(MarketContext::pricing));
     }
     return fxSpots;
@@ -113,7 +116,7 @@ RiskParticipationAgreementXCcyBlackEngineBuilder::engineImpl(const std::string& 
         maxDiscretisationPoints = Null<Size>();
     string config = configuration(MarketContext::pricing);
     string ccyPair;
-    for (auto const& c : rpa->legCurrencies()) {
+    for (auto const& c : getLegCurrencies(rpa->instrument()->legInfo())) {
         // the engine will check that there are exactly two underlying leg currencies, so here we can just look
         // for the first leg currency != npvCurrency and still be sure that the correct FX Vol will be applied
         if (c != rpa->npvCurrency()) {
@@ -175,6 +178,12 @@ RiskParticipationAgreementSwapLGMGridEngineBuilder::engineImpl(const std::string
             // are only one day apart from each other
             if (mid > today && ((calibrationMaturity - mid) >= 90 || expiries.empty()))
                 expiries.push_back(mid);
+        }
+        // In degenerate grids (e.g. a one-day protection window) every interval midpoint
+        // rounds down onto the reference date and is rejected above, leaving expiries empty.
+        // Fall back to the protection end, which is guaranteed > today and <= maturity.
+        if(expiries.size() == 0){
+            expiries.push_back(gridDates.back());
         }
 
         if (auto indices = getInterestRateIndexFromLegs(qlInstr->underlying()); !indices.empty()) {
@@ -340,7 +349,8 @@ QuantLib::ext::shared_ptr<PricingEngine> CamAmcRiskParticipationAgreementEngineB
         parseInteger(engineParameter("Regression.MaxSimTimesIR", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
-        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")));
+        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")));
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>

@@ -369,7 +369,6 @@ pricingengines/ratedigitalcallspreadengine.cpp
 pricingengines/varianceswapbaseengine.cpp
 pricingengines/varianceswapanalyticalhestonengine.cpp
 pricingengines/varianceswapgeneralreplicationengine.cpp
-pricingengines/volatilityfromvarianceswapengine.cpp
 processes/commodityschwartznfstateprocess.cpp
 processes/commodityschwartzstateprocess.cpp
 processes/crcirppstateprocess.cpp
@@ -457,6 +456,7 @@ termstructures/pricetermstructure.cpp
 termstructures/pricetermstructureadapter.cpp
 termstructures/proxyoptionletvolatility.cpp
 termstructures/proxyswaptionvolatility.cpp
+termstructures/rolleddownyieldtermstructure.cpp
 termstructures/sabrparametricvolatility.cpp
 termstructures/scenario.cpp
 termstructures/simplemclocalvolstochasticratescorrection.cpp
@@ -1009,7 +1009,6 @@ pricingengines/varianceswapbaseengine.hpp
 pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
 pricingengines/volatilityfromvarianceswapengine.hpp
-processes/commodityschwartznfstateprocess.hpp
 processes/commodityschwartzstateprocess.hpp
 processes/crcirppstateprocess.hpp
 processes/crossassetstateprocess.hpp
@@ -1140,6 +1139,7 @@ termstructures/pricetermstructureadapter.hpp
 termstructures/probabilitytraits.hpp
 termstructures/proxyoptionletvolatility.hpp
 termstructures/proxyswaptionvolatility.hpp
+termstructures/rolleddownyieldtermstructure.hpp
 termstructures/sabrparametricvolatility.hpp
 termstructures/sabrstrippedoptionletadapter.hpp
 termstructures/scenario.hpp

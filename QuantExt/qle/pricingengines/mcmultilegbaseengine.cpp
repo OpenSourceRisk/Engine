@@ -41,7 +41,9 @@ McMultiLegBaseEngine::McMultiLegBaseEngine(
     const bool recalibrateOnStickyCloseOutDates, const bool reevaluateExerciseInStickyRun,
     const Size cfOnCpnMaxSimTimes, const Period& cfOnCpnAddSimTimesCutoff, const Size regressionMaxSimTimesIr,
     const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
-    const McRegressionModel::VarGroupMode regressionVarGroupMode, const bool generateAdditionalResults)
+    const McRegressionModel::VarGroupMode regressionVarGroupMode,
+    const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode,
+    const bool generateAdditionalResults)
     : model_(model), calibrationPathGenerator_(calibrationPathGenerator), pricingPathGenerator_(pricingPathGenerator),
       calibrationSamples_(calibrationSamples), pricingSamples_(pricingSamples), calibrationSeed_(calibrationSeed),
       pricingSeed_(pricingSeed), polynomOrder_(polynomOrder), polynomType_(polynomType), ordering_(ordering),
@@ -53,7 +55,8 @@ McMultiLegBaseEngine::McMultiLegBaseEngine(
       reevaluateExerciseInStickyRun_(reevaluateExerciseInStickyRun), cfOnCpnMaxSimTimes_(cfOnCpnMaxSimTimes),
       cfOnCpnAddSimTimesCutoff_(cfOnCpnAddSimTimesCutoff), regressionMaxSimTimesIr_(regressionMaxSimTimesIr),
       regressionMaxSimTimesFx_(regressionMaxSimTimesFx), regressionMaxSimTimesEq_(regressionMaxSimTimesEq),
-      regressionVarGroupMode_(regressionVarGroupMode), generateAdditionalResults_(generateAdditionalResults) {
+      regressionVarGroupMode_(regressionVarGroupMode), marketPriceOfRiskMode_(marketPriceOfRiskMode),
+      generateAdditionalResults_(generateAdditionalResults) {
 
     if (discountCurves_.empty())
         discountCurves_.resize(model_->components(CrossAssetModel::AssetType::IR));
@@ -89,9 +92,9 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
     Size n = pathValues[0][0].size();
     auto simTimesPayIdx = timeIndex(cf.payTime, simulationTimes);
 
-    std::vector<RandomVariable> initialValues(model_->stateProcess()->initialValues().size());
-    for (Size i = 0; i < model_->stateProcess()->initialValues().size(); ++i)
-        initialValues[i] = RandomVariable(n, model_->stateProcess()->initialValues()[i]);
+    std::vector<RandomVariable> initialValues(stateProcess_->initialValues().size());
+    for (Size i = 0; i < stateProcess_->initialValues().size(); ++i)
+        initialValues[i] = RandomVariable(n, stateProcess_->initialValues()[i]);
 
     std::vector<std::vector<const RandomVariable*>> states(cf.simulationTimes.size());
     for (Size i = 0; i < cf.simulationTimes.size(); ++i) {
@@ -110,9 +113,15 @@ RandomVariable McMultiLegBaseEngine::cashflowPathValue(const McCashflowInfo& cf,
     }
 
     auto amount = cf.amountCalculator(n, states) /
-                  lgmVectorised_[0].numeraire(
+                  lgmVectorised_[0].numeraireRatio(
                       cf.payTime, pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::IR, 0)],
-                      discountCurves_[0]);
+                      RandomVariable(), discountCurves_[0]);
+
+    if (model_->hasNonZeroMarketPriceOfRisk() &&
+        marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::NumeraireChange) {
+        // adjustment for numeraire under P-measure
+        amount *= exp(pathValues[simTimesPayIdx][model_->pIdxDqDp()]);
+    }
 
     if (cf.payCcyIndex > 0) {
         amount *= exp(pathValues[simTimesPayIdx][model_->pIdx(CrossAssetModel::AssetType::FX, cf.payCcyIndex - 1)]);
@@ -159,6 +168,15 @@ void McMultiLegBaseEngine::calculateModels(
         bool isExerciseTime = exerciseTimes.find(*t) != exerciseTimes.end();
         bool isXvaTime = xvaTimes.find(*t) != xvaTimes.end();
         bool isRpaTime = rpaTimes.find(*t) != rpaTimes.end();
+
+        Size simTimeIndex = timeIndex(*t, simulationTimes);
+        RandomVariable numeraireAtSimTime = lgmVectorised_[0].numeraireRatio(
+            *t, pathValues[simTimeIndex][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], {}, discountCurves_[0]);
+        if (model_->hasNonZeroMarketPriceOfRisk() &&
+            marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::NumeraireChange) {
+            // adjustment for numeraire under P-measure
+            numeraireAtSimTime /= exp(pathValues[simTimeIndex][model_->pIdxDqDp()]);
+        }
 
         for (Size i = 0; i < cashflowInfo.size(); ++i) {
 
@@ -231,9 +249,10 @@ void McMultiLegBaseEngine::calculateModels(
                     Size simulationTimes_idx = std::distance(simulationTimes.begin(), simulationTimes.find(*t));
                     Real payTime = time(rebatedExercise->rebatePaymentDate(rebateIndex));
                     if (payTime >= 0.0) {
-                        auto tmpRebate = lgmVectorised_[0].reducedDiscountBond(
-                                             *t, payTime, pathValues[simulationTimes_idx][0], discountCurves_[0]) *
-                                         rebatedExercise->rebate(rebateIndex, k);
+                        auto tmpRebate =
+                            lgmVectorised_[0].reducedDiscountBond(*t, payTime, pathValues[simulationTimes_idx][0],
+                                                                  RandomVariable(), discountCurves_[0]) *
+                            rebatedExercise->rebate(rebateIndex, k);
                         if (ccyIndex > 0) {
                             tmpRebate *= exp(pathValues[simulationTimes_idx]
                                                        [model_->pIdx(CrossAssetModel::AssetType::FX, ccyIndex - 1)]);
@@ -252,18 +271,18 @@ void McMultiLegBaseEngine::calculateModels(
             regModelUndExInto[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
-            regModelUndExInto[counter].train(polynomOrder_, polynomType_, pathValueUndExInto, pathValuesRef,
-                                             simulationTimes);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
+            regModelUndExInto[counter].train(polynomOrder_, polynomType_, pathValueUndExInto * numeraireAtSimTime,
+                                             pathValuesRef, simulationTimes);
 
             if (pathValueRebate.initialised()) {
                 // FIXME do we need this? the pathValueRebate is known at time t
                 regModelRebate[counter] = McRegressionModel(
                     *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                     regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                    regressionMaxSimTimesEq_, regressionVarGroupMode_);
-                regModelRebate[counter].train(polynomOrder_, polynomType_, pathValueRebate, pathValuesRef,
-                                              simulationTimes);
+                    regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
+                regModelRebate[counter].train(polynomOrder_, polynomType_, pathValueRebate * numeraireAtSimTime,
+                                              pathValuesRef, simulationTimes);
             }
         }
 
@@ -273,12 +292,12 @@ void McMultiLegBaseEngine::calculateModels(
 
             RandomVariable rebate(calibrationSamples_, 0.0);
             if (regModelRebate[counter].isTrained()) {
-                rebate = regModelRebate[counter].apply(model_->stateProcess()->initialValues(), pathValuesRef,
+                rebate = regModelRebate[counter].apply(stateProcess_->initialValues(), pathValuesRef,
                                                        simulationTimes);
             }
 
             auto exerciseValue = (nakedOption_ ? 1.0 : (exerciseLong_ ? -1.0 : 1.0)) *
-                                     regModelUndExInto[counter].apply(model_->stateProcess()->initialValues(),
+                                     regModelUndExInto[counter].apply(stateProcess_->initialValues(),
                                                                       pathValuesRef, simulationTimes) +
                                  rebate;
 
@@ -287,17 +306,17 @@ void McMultiLegBaseEngine::calculateModels(
             regModelContinuationValue[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
-            regModelContinuationValue[counter].train(polynomOrder_, polynomType_, pathValueOption, pathValuesRef,
-                                                     simulationTimes,
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
+            regModelContinuationValue[counter].train(polynomOrder_, polynomType_, pathValueOption * numeraireAtSimTime,
+                                                     pathValuesRef, simulationTimes,
                                                      exerciseValue > RandomVariable(calibrationSamples_, 0.0));
-            auto continuationValue = regModelContinuationValue[counter].apply(model_->stateProcess()->initialValues(),
+            auto continuationValue = regModelContinuationValue[counter].apply(stateProcess_->initialValues(),
                                                                               pathValuesRef, simulationTimes);
             exercised[exerciseCounter] =
                 exerciseValue > continuationValue && exerciseValue > RandomVariable(calibrationSamples_, 0.0);
 
-            pathValueOption =
-                conditionalResult(exercised[exerciseCounter], pathValueUndExInto + rebate, pathValueOption);
+            pathValueOption = conditionalResult(exercised[exerciseCounter],
+                                                pathValueUndExInto + rebate / numeraireAtSimTime, pathValueOption);
 
             --exerciseCounter;
         }
@@ -306,12 +325,13 @@ void McMultiLegBaseEngine::calculateModels(
             regModelUndDirty[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] != CfStatus::open; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
             regModelUndDirty[counter].train(
                 polynomOrder_, polynomType_,
-                useOverwritePathValueUndDirty()
-                    ? overwritePathValueUndDirty(*t, pathValueUndDirty, exerciseXvaRpaTimes, pathValues)
-                    : pathValueUndDirty,
+                (useOverwritePathValueUndDirty()
+                     ? overwritePathValueUndDirty(*t, pathValueUndDirty, exerciseXvaRpaTimes, pathValues)
+                     : pathValueUndDirty) *
+                    numeraireAtSimTime,
                 pathValuesRef, simulationTimes);
         }
 
@@ -319,21 +339,23 @@ void McMultiLegBaseEngine::calculateModels(
             regModelOption[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
-            regModelOption[counter].train(polynomOrder_, polynomType_, pathValueOption, pathValuesRef, simulationTimes);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
+            regModelOption[counter].train(polynomOrder_, polynomType_, pathValueOption * numeraireAtSimTime,
+                                          pathValuesRef, simulationTimes);
         }
 
         if (isRpaTime) {
             double t0 = currentRpaTime == rpaTimes.begin() ? firstRpaTime : *std::next(currentRpaTime, -1);
             double rpaWeight =
                 rpaParticipationRate_ * rpaCreditCurve_->defaultProbability(t0, *t) * (1.0 - rpaRecoveryRate_->value());
-            auto undPv = regModelUndDirty[counter].apply(model_->stateProcess()->initialValues(), pathValuesRef,
+            auto undPv = regModelUndDirty[counter].apply(stateProcess_->initialValues(), pathValuesRef,
                                                          simulationTimes);
-            pathValueRpaUndDirty += max(0.0, undPv) * rpaWeight;
+            pathValueRpaUndDirty += max(0.0, undPv) * rpaWeight / numeraireAtSimTime;
 
             if (exercise_ != nullptr) {
-                auto optionPv = regModelOption[counter].apply(model_->stateProcess()->initialValues(), pathValuesRef,
-                                                              simulationTimes);
+                auto optionPv = regModelOption[counter].apply(stateProcess_->initialValues(), pathValuesRef,
+                                                              simulationTimes) /
+                                numeraireAtSimTime;
                 if (nakedOption_) {
                     optionPv = exerciseLong_ * optionPv;
                 } else {
@@ -349,21 +371,22 @@ void McMultiLegBaseEngine::calculateModels(
             regModelRpaUndDirty[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] != CfStatus::open; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
             regModelRpaOption[counter] = McRegressionModel(
                 *t, cashflowInfo, [&cfStatus](std::size_t i) { return cfStatus[i] == CfStatus::done; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
             regModelRpaFee[counter] = McRegressionModel(
                 *t, rpaFeeCashflowInfo,
                 [&cfStatusRpaFee](std::size_t i) { return cfStatusRpaFee[i] != CfStatus::open; }, **model_,
                 regressorModel_, regressionVarianceCutoff_, regressionMaxSimTimesIr_, regressionMaxSimTimesFx_,
-                regressionMaxSimTimesEq_, regressionVarGroupMode_);
-            regModelRpaUndDirty[counter].train(polynomOrder_, polynomType_, pathValueRpaUndDirty, pathValuesRef,
-                                               simulationTimes);
-            regModelRpaOption[counter].train(polynomOrder_, polynomType_, pathValueRpaOption, pathValuesRef,
-                                             simulationTimes);
-            regModelRpaFee[counter].train(polynomOrder_, polynomType_, pathValueRpaFee, pathValuesRef, simulationTimes);
+                regressionMaxSimTimesEq_, regressionVarGroupMode_, marketPriceOfRiskMode_);
+            regModelRpaUndDirty[counter].train(polynomOrder_, polynomType_, pathValueRpaUndDirty * numeraireAtSimTime,
+                                               pathValuesRef, simulationTimes);
+            regModelRpaOption[counter].train(polynomOrder_, polynomType_, pathValueRpaOption * numeraireAtSimTime,
+                                             pathValuesRef, simulationTimes);
+            regModelRpaFee[counter].train(polynomOrder_, polynomType_, pathValueRpaFee * numeraireAtSimTime,
+                                          pathValuesRef, simulationTimes);
         }
 
         if (isExerciseTime && previousExerciseTime != exerciseTimes.rend())
@@ -400,14 +423,16 @@ void McMultiLegBaseEngine::generatePathValues(const std::vector<Real>& simulatio
     TimeGrid timeGrid(times.begin(), times.end());
 
     QuantLib::ext::shared_ptr<StochasticProcess> process;
-    if (model_->dimension() == 1) {
+    if (model_->dimension() == 1 && model_->measure() == IrModel::Measure::LGM &&
+        !model_->hasNonZeroMarketPriceOfRisk()) {
+        // we use the lgm1f state process for performance reasons, if possible
         if (auto tmp = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->lgm(0)->stateProcess())) {
             tmp->resetCache(timeGrid.size() - 1);
             process = tmp;
         }
     }
     if (process == nullptr) {
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(model_->stateProcess())) {
+        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(stateProcess_)) {
             tmp->resetCache(timeGrid.size() - 1);
             process = tmp;
         }
@@ -425,7 +450,7 @@ void McMultiLegBaseEngine::generatePathValues(const std::vector<Real>& simulatio
     for (Size i = 0; i < calibrationSamples_; ++i) {
         const MultiPath& path = pathGenerator->next().value;
         for (Size j = 0; j < simulationTimes.size(); ++j) {
-            for (Size k = 0; k < model_->stateProcess()->size(); ++k) {
+            for (Size k = 0; k < stateProcess_->size(); ++k) {
                 pathValues[j][k].data()[i] = path[k][j + offset];
             }
         }
@@ -466,6 +491,13 @@ void McMultiLegBaseEngine::calculate() const {
 
     McEngineStats::instance().other_timer.resume();
 
+    // set state process
+
+    stateProcess_ = marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::Unadjusted &&
+                            model_->hasNonZeroMarketPriceOfRisk()
+                        ? ext::make_shared<CrossAssetStateProcess>(model_.currentLink(), model_->dayCounter(), true)
+                        : model_->stateProcess();
+
     // check data set by derived engines
 
     QL_REQUIRE(currency_.size() == leg_.size(), "McMultiLegBaseEngine: number of legs ("
@@ -489,7 +521,7 @@ void McMultiLegBaseEngine::calculate() const {
 
     if (lgmVectorised_.empty()) {
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-            lgmVectorised_.push_back(LgmVectorised(model_->irlgm1f(i)));
+            lgmVectorised_.push_back(LgmVectorised(model_->irlgm1f(i), model_->measure()));
         }
     }
 
@@ -613,9 +645,9 @@ void McMultiLegBaseEngine::calculate() const {
 
     std::vector<std::vector<RandomVariable>> pathValues(
         simulationTimes.size(),
-        std::vector<RandomVariable>(model_->stateProcess()->size(), RandomVariable(calibrationSamples_)));
+        std::vector<RandomVariable>(stateProcess_->size(), RandomVariable(calibrationSamples_)));
     std::vector<std::vector<const RandomVariable*>> pathValuesRef(
-        simulationTimes.size(), std::vector<const RandomVariable*>(model_->stateProcess()->size()));
+        simulationTimes.size(), std::vector<const RandomVariable*>(stateProcess_->size()));
 
     for (Size i = 0; i < pathValues.size(); ++i) {
         for (Size j = 0; j < pathValues[i].size(); ++j) {
@@ -626,9 +658,9 @@ void McMultiLegBaseEngine::calculate() const {
 
     std::vector<std::vector<RandomVariable>> closeOutPathValues(
         simulationTimesWithCloseOutLag.size(),
-        std::vector<RandomVariable>(model_->stateProcess()->size(), RandomVariable(calibrationSamples_)));
+        std::vector<RandomVariable>(stateProcess_->size(), RandomVariable(calibrationSamples_)));
     std::vector<std::vector<const RandomVariable*>> closeOutPathValuesRef(
-        simulationTimesWithCloseOutLag.size(), std::vector<const RandomVariable*>(model_->stateProcess()->size()));
+        simulationTimesWithCloseOutLag.size(), std::vector<const RandomVariable*>(stateProcess_->size()));
 
     for (Size i = 0; i < closeOutPathValues.size(); ++i) {
         for (Size j = 0; j < closeOutPathValues[i].size(); ++j) {
@@ -720,9 +752,23 @@ void McMultiLegBaseEngine::calculate() const {
                         pathValueRpaFee);
     }
 
+    // weighting if applicable
+
+    RandomVariable dqdpt0(calibrationSamples_, 1.0);
+    if (model_->hasNonZeroMarketPriceOfRisk() &&
+        marketPriceOfRiskMode_ == McRegressionModel::MarketPriceOfRiskMode::WeightedRegression) {
+        Size tidx;
+        if (auto m = std::max_element(cashflowGenTimes.begin(), cashflowGenTimes.end()); m != cashflowGenTimes.end()) {
+            tidx = std::distance(simulationTimes.begin(), simulationTimes.find(*m));
+        } else {
+            tidx = simulationTimes.size() - 1;
+        }
+        dqdpt0 = exp(pathValues[tidx][model_->pIdxDqDp()]);
+    }
+
     // set the result value for t0
 
-    resultUnderlyingNpv_ = expectation(pathValueUndDirty).at(0) * model_->numeraire(0, 0.0, 0.0, discountCurves_[0]);
+    resultUnderlyingNpv_ = expectation(pathValueUndDirty * dqdpt0).at(0);
 
     if (rpaDiscretizationDates_.empty()) {
 
@@ -730,7 +776,7 @@ void McMultiLegBaseEngine::calculate() const {
 
         resultValue_ = resultUnderlyingNpv_;
         if (exercise_ != nullptr) {
-            auto optionPv = expectation(pathValueOption).at(0) * model_->numeraire(0, 0.0, 0.0, discountCurves_[0]);
+            auto optionPv = expectation(pathValueOption * dqdpt0).at(0);
             if (nakedOption_)
                 resultValue_ = optionPv;
             else
@@ -741,9 +787,10 @@ void McMultiLegBaseEngine::calculate() const {
 
         // rpa case
 
-        resultValue_ = (rpaProtectionFeePayer_ ? 1.0 : -1.0) *
-                           expectation(exercise_ == nullptr ? pathValueRpaUndDirty : pathValueRpaOption).at(0) -
-                       expectation(pathValueRpaFee).at(0);
+        resultValue_ =
+            (rpaProtectionFeePayer_ ? 1.0 : -1.0) *
+                expectation((exercise_ == nullptr ? pathValueRpaUndDirty : pathValueRpaOption) * dqdpt0).at(0) -
+            expectation(pathValueRpaFee * dqdpt0).at(0);
     }
 
     McEngineStats::instance().calc_timer.stop();
@@ -761,7 +808,7 @@ void McMultiLegBaseEngine::calculate() const {
         std::array<std::vector<McRegressionModel>, 2>{regModelRpaUndDirty, regModelRpaUndDirtyCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelRpaOption, regModelRpaOptionCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelRpaFee, regModelRpaFeeCloseOut}, resultValue_,
-        model_->stateProcess()->initialValues(), model_->irlgm1f(0)->currency(), reevaluateExerciseInStickyRun_,
+        stateProcess_->initialValues(), model_->irlgm1f(0)->currency(), reevaluateExerciseInStickyRun_,
         includeTodaysCashflows_, includeReferenceDateEvents_, !rpaDiscretizationDates_.empty(), rpaProtectionFeePayer_,
         rpaParticipationRate_);
 }

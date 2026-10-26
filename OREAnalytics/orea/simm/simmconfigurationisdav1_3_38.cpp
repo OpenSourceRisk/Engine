@@ -16,7 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <orea/simm/simmconcentrationisdav1_3_38.hpp>
 #include <orea/simm/simmconfigurationisdav1_3_38.hpp>
 

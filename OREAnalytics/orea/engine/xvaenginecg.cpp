@@ -390,7 +390,7 @@ void XvaEngineCG::buildCgPartB() {
                 // store main ql instrument and its multipliers in provisional qlInstruments container
 
                 std::set<std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Real>> qlInstruments{
-                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier() * wrapper->multiplier2())};
+                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier())};
 
                 // extract fees resp. store non-fees as al instruments to be processed in qlInstruments container
 
@@ -1982,8 +1982,9 @@ void XvaEngineCG::generateSensiReports() {
     auto sensiCube = QuantLib::ext::make_shared<SensitivityCube>(
         sensiResultCube_, sensiScenarioGenerator_->scenarioDescriptions(), sensiScenarioGenerator_->shiftSizes(),
         sensiScenarioGenerator_->shiftSizes(), sensiScenarioGenerator_->shiftSchemes());
-    auto sensiStream = QuantLib::ext::make_shared<SensitivityCubeStream>(sensiCube, simMarketData_->baseCcy());
-    ReportWriter().writeScenarioReport(*sensiReport_, {sensiCube}, 1E-6);
+    auto baseCurrency = simMarketData_->baseCcy();
+    auto sensiStream = QuantLib::ext::make_shared<SensitivityCubeStream>(sensiCube, baseCurrency);
+    ReportWriter().writeScenarioReport(*sensiReport_, {sensiCube}, baseCurrency, 1E-6);
 }
 
 void XvaEngineCG::generateDynamicImRegressionReport() {

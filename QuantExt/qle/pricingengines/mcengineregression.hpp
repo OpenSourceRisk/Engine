@@ -26,13 +26,13 @@
 #include <set>
 #include <vector>
 
-#include <boost/serialization/serialization.hpp>
+#include <boost/serialization/array.hpp>
 #include <boost/serialization/base_object.hpp>
-#include <boost/serialization/vector.hpp>
+#include <boost/serialization/export.hpp>
+#include <boost/serialization/serialization.hpp>
 #include <boost/serialization/set.hpp>
 #include <boost/serialization/utility.hpp>
-#include <boost/serialization/array.hpp>
-#include <boost/serialization/export.hpp>
+#include <boost/serialization/vector.hpp>
 
 namespace QuantExt {
 
@@ -44,14 +44,17 @@ class McRegressionModel {
 public:
     enum class RegressorModel { Simple, Lagged, LaggedIR, LaggedFX, LaggedEQ };
     enum class VarGroupMode { Global, Trivial };
+    enum class MarketPriceOfRiskMode { NumeraireChange, WeightedRegression, Unadjusted };
 
     McRegressionModel() = default;
     McRegressionModel(const Real observationTime, const std::vector<McCashflowInfo>& cashflowInfo,
-                    const std::function<bool(std::size_t)>& cashflowRelevant, const CrossAssetModel& model,
-                    const RegressorModel regressorModel, const Real regressionVarianceCutoff = Null<Real>(),
-                    const Size regressionMaxSimTimesIr = 0, const Size regressionMaxSimTimesFx = 0,
-                    const Size regressionMaxSimTimesEq = 0,
-                    const VarGroupMode regressionVarGroupMode = VarGroupMode::Global);
+                      const std::function<bool(std::size_t)>& cashflowRelevant, const CrossAssetModel& model,
+                      const RegressorModel regressorModel, const Real regressionVarianceCutoff = Null<Real>(),
+                      const Size regressionMaxSimTimesIr = 0, const Size regressionMaxSimTimesFx = 0,
+                      const Size regressionMaxSimTimesEq = 0,
+                      const VarGroupMode regressionVarGroupMode = VarGroupMode::Global,
+                      const MarketPriceOfRiskMode marketPriceOfRiskMode =
+                          MarketPriceOfRiskMode::NumeraireChange);
     // pathTimes must contain the observation time and the relevant cashflow simulation times
     void train(const Size polynomOrder, const LsmBasisSystem::PolynomialType polynomType,
                const RandomVariable& regressand, const std::vector<std::vector<const RandomVariable*>>& paths,
@@ -77,6 +80,9 @@ private:
     LsmBasisSystem::PolynomialType basisType_ = LsmBasisSystem::PolynomialType::Monomial;
     Size basisSystemSizeBound_ = Null<Size>();
     std::set<std::set<Size>> varGroups_ = {};
+    MarketPriceOfRiskMode marketPriceOfRiskMode_ = MarketPriceOfRiskMode::NumeraireChange;
+    Size weightProcessIndex_ = Null<Size>();
+    Real weightTime_ = 0.0;
 
     friend class boost::serialization::access;
     template <class Archive> void serialize(Archive& ar, const unsigned int version);
