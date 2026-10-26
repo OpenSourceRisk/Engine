@@ -185,7 +185,6 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 
         auto process = model->stateProcess();
         Size nStates = process->size();
-        process->resetCache(sgd->getGrid()->timeGrid().size() - 1);
 
         // set up buffers for path data
 
@@ -223,6 +222,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
                                                            << ") is not found in process time grid.");
         }
 
+        process->resetCache(processTimeGrid.size() - 1);
         auto pathGenerator = makeMultiPathGenerator(sgd->sequenceType(), process, processTimeGrid, sgd->seed(),
                                                     sgd->ordering(), sgd->directionIntegers());
 

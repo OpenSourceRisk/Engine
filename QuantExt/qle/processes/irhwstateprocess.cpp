@@ -66,7 +66,6 @@ Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
                 res(i, j) = parametrization_->sigma_x(t)(j, i);
             }
         }
-        // note: the rest of the diffusion rows (if present for the aux state) is zero
         for (Size i = parametrization_->n(); i < size(); ++i) {
             for (Size j = 0; j < res.columns(); ++j) {
                 res(i, j) = 0.0;
