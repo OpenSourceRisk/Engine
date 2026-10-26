@@ -1008,7 +1008,7 @@ pricingengines/tflattice.hpp
 pricingengines/varianceswapbaseengine.hpp
 pricingengines/varianceswapanalyticalhestonengine.hpp
 pricingengines/varianceswapgeneralreplicationengine.hpp
-pricingengines/volatilityfromvarianceswapengine.hpp
+processes/commodityschwartznfstateprocess.hpp
 processes/commodityschwartzstateprocess.hpp
 processes/crcirppstateprocess.hpp
 processes/crossassetstateprocess.hpp

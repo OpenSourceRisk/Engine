@@ -724,9 +724,9 @@ void applyComFxDriftAdjustment(Array& state, const Array& x0,
     ext::shared_ptr<Parametrization> para = model->com(i);
     Size j = model->ccyIndex(para->currency()); // j is the index of the currency for this commodity
     if (j != 0) {
-        Real fxVol = model->fxModel(j - 1)->volatility(
+        Real fxVol = model->fxModel(j - 1)->diffusion(
             t0, getProjectedArray(x0, model->pIdx(CrossAssetModel::AssetType::FX, j - 1, 0),
-                                  model->fxModel(j - 1)->n()));
+                                  model->fxModel(j - 1)->n()))(0, 0);
         if (model->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::SCHWARTZNF) {
 
             QL_REQUIRE(model->discretization() == CrossAssetModel::Discretization::Euler,
@@ -864,9 +864,12 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // legacy code path
         if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
 
-        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
-            QL_REQUIRE(model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS,
-                   "CrossAssetStateProcess::evolve(): LGM1F based model only supports BS commodity model type for name " << model_->comschwartznf(i)->parametrization()->name());
+            for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+                QL_REQUIRE(model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS,
+                           "CrossAssetStateProcess::evolve(): LGM1F based model only supports BS commodity model type "
+                           "for name "
+                               << model_->comschwartznf(i)->parametrization()->name());
+            }
         }
 
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);

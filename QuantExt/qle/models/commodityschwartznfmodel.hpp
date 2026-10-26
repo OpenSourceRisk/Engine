@@ -50,6 +50,9 @@ public:
     const Currency& currency() const override { return parametrization_->currency(); }
     Size n() const override { return parametrization_->n(); }
     Size m() const override { return parametrization_->m(); }
+    Size n_aux() const override { return 0;}
+    Size m_aux() const override { return 0;}
+
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override { return stateProcess_; }
     QuantLib::Real forwardPrice(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
                                 const QuantLib::Handle<QuantExt::PriceTermStructure>& priceCurve

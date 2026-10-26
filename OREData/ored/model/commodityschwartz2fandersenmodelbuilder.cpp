@@ -34,7 +34,8 @@
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/marketdata/expiry.hpp>
 #include <ored/utilities/strike.hpp>
 
 using namespace QuantLib;

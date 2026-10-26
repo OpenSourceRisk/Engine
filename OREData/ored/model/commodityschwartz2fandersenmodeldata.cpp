@@ -18,7 +18,8 @@
 
 #include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/model/irmodeldata.hpp>
+
 
 namespace ore {
 namespace data {

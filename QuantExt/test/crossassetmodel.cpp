@@ -5438,12 +5438,12 @@ BOOST_DATA_TEST_CASE(testIrHwFxBsComNfMartingaleProperty,
         Array usdX(usdState.begin(), usdState.begin() + usdHwN);
 
         // EUR zerobond
-        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, eurX) / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
+        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, eurX) / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
         // USD zerobond
-        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, usdX) * fxusd / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
+        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, usdX) * fxusd / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
         // commodity forward prices
-        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
-        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraire(0, T, eurState, d.eurYts));
+        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
+        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
     }
 
     BOOST_TEST_MESSAGE("\nEULER:");
