@@ -330,20 +330,10 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // cache curves
 
-    /* we need a copy of the ir models to enable the cache for the purpose of this path generator
-       (if a cache applies to the model) */
-    std::vector<Handle<IrModel>> irModel(n_ccy_);
-    for (Size j = 0; j < n_ccy_; ++j) {
-        irModel[j] =
-            Handle<IrModel>(model_->irModel(j)->supportsCache() ? model_->irModel(j)->clone() : model_->irModel(j));
-    }
-
-    std::vector<Size> curvesCacheLoopSize(n_ccy_, 0);
-
     for (Size j = 0; j < n_ccy_; ++j) {
         curves_.push_back(
-            QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(irModel[j], dc, true));
-        curvesCacheLoopSize[j] += dates_.size() * time_dsc_[j][0].size();
+            QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(
+                Handle<IrModel>(model_->irModel(j)), dc, true));
     }
 
     indexCcyIdx_.resize(n_indices_);
@@ -353,10 +343,10 @@ void CrossAssetModelScenarioGenerator::init() {
         indexCcyIdx_[j] = model_->ccyIndex(index->currency());
         Handle<YieldTermStructure> fts = index->forwardingTermStructure();
         auto impliedFwdCurve =
-            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(irModel[indexCcyIdx_[j]], fts, dc, true);
+            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                Handle<IrModel>(model_->irModel(indexCcyIdx_[j])), fts, dc, true);
         fwdCurves_.push_back(impliedFwdCurve);
         indices_.push_back(index->clone(Handle<YieldTermStructure>(impliedFwdCurve)));
-        curvesCacheLoopSize[indexCcyIdx_[j]] += dates_.size() * time_idx_[j][0].size();
     }
 
     yieldCurveCcyIndex_.resize(n_curves_);
@@ -366,20 +356,15 @@ void CrossAssetModelScenarioGenerator::init() {
         yieldCurveCcyIndex_[j] = model_->ccyIndex(ccy);
         Handle<YieldTermStructure> yts = initMarket_->yieldCurve(curveName, configuration_);
         auto impliedYieldCurve =
-            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(irModel[yieldCurveCcyIndex_[j]], yts, dc, true);
+            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                Handle<IrModel>(model_->irModel(yieldCurveCcyIndex_[j])), yts, dc, true);
         yieldCurves_.push_back(impliedYieldCurve);
-        curvesCacheLoopSize[yieldCurveCcyIndex_[j]] += dates_.size() * time_yc_[j][0].size();
     }
 
     for (Size j = 0; j < n_com_; ++j) {
         QuantLib::ext::shared_ptr<CommodityModel> cm = model_->comModel(j);
         auto pts = QuantLib::ext::make_shared<QuantExt::ModelImpliedPriceTermStructure>(model_->comModel(j), dc, true);
         comCurves_.push_back(pts);
-    }
-
-    for (Size j = 0; j < n_ccy_; ++j) {
-        // numeraire cache loop size is dates_.size(), only relevant for j == 0
-        irModel[j]->enableCache(true, {curvesCacheLoopSize[j], dates_.size()});
     }
 
     // Cache data regarding the zero inflation curves to avoid repeating in date loop below.

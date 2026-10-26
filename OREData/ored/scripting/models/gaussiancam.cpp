@@ -354,9 +354,7 @@ void GaussianCam::populatePathValues(const Size nSamples, std::map<Date, std::ve
 
             // the usual path generator
 
-            if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-                tmp->resetCache(timeGrid_.size() - 1);
-            }
+            process->resetCache(timeGrid_.size() - 1);
 
             auto pathGen = makeMultiPathGenerator(isTraining ? params_.trainingSequenceType : params_.sequenceType,
                                                   process, timeGrid_, isTraining ? params_.trainingSeed : params_.seed,
