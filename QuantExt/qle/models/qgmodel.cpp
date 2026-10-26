@@ -168,13 +168,6 @@ std::vector<bool> QGModel::MoveVolatilityRaw(const Size i, const Size j) {
     return res;
 }
 
-ext::shared_ptr<IrModel> QGModel::clone() const {
-    // do not flatten parametrization_
-    auto tmp = ext::make_shared<QGModel>(*this);
-    tmp->enableCache(false, {});
-    return tmp;
-}
-
 Matrix QGModel::C(const Real t, const Real T) const {
     Matrix res(parametrization_->n() + 1, parametrization()->n() + 1);
     for (Size i = 0; i < res.rows(); ++i)
