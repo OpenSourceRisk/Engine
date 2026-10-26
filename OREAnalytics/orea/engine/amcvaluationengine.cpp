@@ -185,9 +185,6 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 
         auto process = model->stateProcess();
         Size nStates = process->size();
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-            tmp->resetCache(sgd->getGrid()->timeGrid().size() - 1);
-        }
 
         // set up buffers for path data
 
@@ -225,6 +222,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
                                                            << ") is not found in process time grid.");
         }
 
+        process->resetCache(processTimeGrid.size() - 1);
         auto pathGenerator = makeMultiPathGenerator(sgd->sequenceType(), process, processTimeGrid, sgd->seed(),
                                                     sgd->ordering(), sgd->directionIntegers());
 
@@ -438,7 +436,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                 // 4.1 store main ql instrument and its multipliers in provisional qlInstruments container
 
                 std::set<std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Real>> qlInstruments{
-                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier() * wrapper->multiplier2())};
+                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier())};
 
                 // 4.2 extract fees resp. store non-fees as ql instruments to be processed in qlInstruments container
 

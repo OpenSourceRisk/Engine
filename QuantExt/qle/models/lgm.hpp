@@ -151,20 +151,6 @@ public:
     /*! get info on how the model was calibrated */
     const LgmCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    bool supportsCache() const override { return true; }
-    void enableCache(const bool enable, const std::vector<Size>& loopSizes = {0, 0}) const override {
-        enableCache_ = enable;
-        numeraireCacheReady_ = discountBondCacheReady_ = false;
-        discountBondCacheSize_ = loopSizes[0];
-        numeraireCacheSize_ = loopSizes[1];
-        discountBondCacheCounter_ = 0;
-        numeraireCacheCounter_ = 0;
-        discountBondCache_.resize(loopSizes[0]);
-        numeraireCache_.resize(loopSizes[1]);
-    }
-
-    ext::shared_ptr<IrModel> clone() const override;
-
 private:
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> parametrization_;
     QuantLib::ext::shared_ptr<Integrator> integrator_;

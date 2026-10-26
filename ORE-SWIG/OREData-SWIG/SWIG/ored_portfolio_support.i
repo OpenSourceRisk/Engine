@@ -577,59 +577,68 @@ public:
 
 // ore/OREData/ored/portfolio/optionwrapper.hpp
 
-class OptionWrapper : public InstrumentWrapper {};
+class OptionWrapper : public InstrumentWrapper {
+public:
+    const std::vector<ext::shared_ptr<InstrumentWrapper>>& underlyingInstruments() const;
+    const ext::shared_ptr<InstrumentWrapper>& activeUnderlyingInstrument(const bool calculate = false) const;
+};
 
 class EuropeanOptionWrapper : public OptionWrapper {
 public:
-    EuropeanOptionWrapper(const ext::shared_ptr<Instrument>& inst, const bool isLongOption,
+    EuropeanOptionWrapper(const ext::shared_ptr<Instrument>& inst,
+                          const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
                           const Date& exerciseDate,
                           const Date& settlementDate,
                           const bool isPhysicalDelivery,
-                          const ext::shared_ptr<Instrument>& undInst,
+                          const ext::shared_ptr<InstrumentWrapper>& undInst,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               vector<ext::shared_ptr<Instrument>>(),
-                          const vector<Real>& additionalMultipliers = vector<Real>());
-    bool exercise() const override;
+                          const vector<Real>& additionalMultipliers = vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
 };
 
-class AmericanOptionWrapper /*: public OptionWrapper*/ {
+class AmericanOptionWrapper : public OptionWrapper {
 public:
-    AmericanOptionWrapper(const ext::shared_ptr<Instrument>& inst, const bool isLongOption,
+    AmericanOptionWrapper(const ext::shared_ptr<Instrument>& inst,
+                          const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
                           const Date& exerciseDate, const Date& settlementDate, const bool isPhysicalDelivery,
-                          const ext::shared_ptr<Instrument>& undInst,
+                          const ext::shared_ptr<InstrumentWrapper>& undInst,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               vector<ext::shared_ptr<Instrument>>(),
-                          const vector<Real>& additionalMultipliers = vector<Real>());
-    bool exercise() const override;
+                          const vector<Real>& additionalMultipliers = vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
 };
 
 class BermudanOptionWrapper : public OptionWrapper {
 public:
-    BermudanOptionWrapper(const ext::shared_ptr<Instrument>& inst, const bool isLongOption,
+    BermudanOptionWrapper(const ext::shared_ptr<Instrument>& inst,
+                          const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
                           const std::vector<Date>& exerciseDates,
                           const std::vector<Date>& settlementDates,
                           const bool isPhysicalDelivery,
-                          const std::vector<ext::shared_ptr<Instrument>>& undInsts,
+                          const std::vector<ext::shared_ptr<InstrumentWrapper>>& undInsts,
                           const Real multiplier = 1.0,
                           const Real undMultiplier = 1.0,
                           const std::vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                               std::vector<ext::shared_ptr<Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>());
-    bool exercise() const override;
+                          const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                          std::vector<ore::data::LegInfo> legInfo = {});
 };
 
 // ore/OREData/ored/portfolio/instrumentwrapper.hpp
 
 class VanillaInstrument : public InstrumentWrapper {
 public:
-    VanillaInstrument(const ext::shared_ptr<Instrument>& inst, const Real multiplier = 1.0,
+    VanillaInstrument(const ext::shared_ptr<Instrument>& inst,
+                      const std::string& npvCurrency, const std::string& discountCurve, const Real multiplier = 1.0,
                       const std::vector<ext::shared_ptr<Instrument>>& additionalInstruments =
                           std::vector<ext::shared_ptr<Instrument>>(),
-                      const std::vector<Real>& additionalMultipliers = std::vector<Real>());
+                      const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+                      std::vector<ore::data::LegInfo> legInfo = {});
 };
 
 // ore/OREData/ored/portfolio/optiondata.hpp
@@ -645,15 +654,19 @@ public:
 
 class CompositeInstrumentWrapper : public InstrumentWrapper {
 public:
+    using CashflowModifier = std::function<void(std::vector<TradeCashflowReportData>&, CashflowDataMode)>;
     CompositeInstrumentWrapper(const std::vector<ext::shared_ptr<InstrumentWrapper>>& wrappers,
-                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date());
+                               const std::string& npvCurrency, const std::string& discountCurve,
+                               const std::vector<Handle<Quote>>& fxRates = {}, const Date& valuationDate = Date(),
+                               const std::vector<CashflowModifier>& cashflowModifier = {});
 };
 
 // ore/OREData/ored/portfolio/bondposition.hpp
 
 class BondPositionInstrumentWrapper : public InstrumentWrapper {
 public:
-    BondPositionInstrumentWrapper(const Real quantity, const std::vector<ext::shared_ptr<Bond>>& bonds,
+    BondPositionInstrumentWrapper(const Real quantity, const std::string& npvCurrency, const std::string& discountCurve,
+                                  const std::vector<ext::shared_ptr<Bond>>& bonds,
                                   const std::vector<Real>& weights, const std::vector<Real>& bidAskAdjstments,
                                   const std::vector<Handle<Quote>>& fxConversion = {});
 };

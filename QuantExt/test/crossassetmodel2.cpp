@@ -1141,7 +1141,7 @@ BOOST_AUTO_TEST_CASE(testLgm31fMoments) {
     const Size dim = 31;
 
     if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(p_euler)) {
-        tmp->resetCache(grid.size() - 1 - 1);
+        tmp->resetCache(grid.size() - 1);
     }
     MultiPathGeneratorSobolBrownianBridge pgen(p_euler, grid, SobolBrownianGenerator::Steps, seed);
 

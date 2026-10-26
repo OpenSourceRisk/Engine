@@ -1,0 +1,109 @@
+<SensitivityAnalysis>
+  <DiscountCurves>
+    <DiscountCurve ccy="EUR">
+      <ShiftScheme>Forward</ShiftScheme>
+      <ParShift>
+        <CurveId>EUR-IN-USD-FUT-CONV-ADJ</CurveId>
+        <Groupings>
+          <Grouping>
+            <Definitions>
+              <Definition name="fxf">
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>1</ShiftSize>
+                <QuoteRegex>FXFWD/RATE/EUR/USD/.+</QuoteRegex>
+              </Definition>
+              <Definition name="xccy_on_basis">
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>0.0001</ShiftSize>
+                <QuoteRegex>CC_BASIS_SWAP/BASIS_SPREAD/USD/1D/EUR/1D/.+</QuoteRegex>
+              </Definition>
+            </Definitions>
+          </Grouping>
+        </Groupings>
+      </ParShift>
+    </DiscountCurve>
+    <DiscountCurve ccy="USD">
+      <ShiftScheme>Forward</ShiftScheme>
+      <LinkedCurves>
+        <LinkedCurve type="IndexCurve" identifier="USD-SOFR"/>
+      </LinkedCurves>
+      <ParShift>
+        <CurveId>USD-SOFR-FUT-CONV-ADJ</CurveId>
+        <Groupings>
+          <Grouping>
+            <Definitions>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>0.0001</ShiftSize>
+                <Quotes>
+                  <Quote>MM/RATE/USD/SOFR/0D/1D</Quote>
+                </Quotes>
+              </Definition>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>-0.01</ShiftSize>
+                <QuoteRegex>OI_FUTURE/PRICE/USD/[0-9]{4}-[0-9]{2}/XCME:SRA/3M</QuoteRegex>
+              </Definition>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>0.0001</ShiftSize>
+                <QuoteRegex>IR_SWAP/RATE/USD/SOFR/0D/1D/.+</QuoteRegex>
+              </Definition>
+            </Definitions>
+          </Grouping>
+        </Groupings>
+      </ParShift>
+    </DiscountCurve>
+  </DiscountCurves>
+  <IndexCurves>
+    <IndexCurve index="EUR-ESTER">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ParShift>
+        <!-- Curve config is fixing and OIS swaps so Definitions not necessary. -->
+        <!-- All bumps are the same i.e. 1bp absolute. -->
+        <CurveId>EUR-ESTER</CurveId>
+      </ParShift>
+    </IndexCurve>
+    <IndexCurve index="EUR-EURIBOR-3M">
+      <ShiftScheme>Forward</ShiftScheme>
+      <ParShift>
+        <CurveId>EUR-EURIBOR-3M-FUT-CONV-ADJ</CurveId>
+        <Groupings>
+          <Grouping>
+            <Definitions>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>0.0001</ShiftSize>
+                <Quotes>
+                  <Quote>MM/RATE/EUR/2D/3M</Quote>
+                </Quotes>
+              </Definition>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>-0.01</ShiftSize>
+                <QuoteRegex>MM_FUTURE/PRICE/EUR/[0-9]{4}-[0-9]{2}/XICE:FEI/3M</QuoteRegex>
+              </Definition>
+              <Definition>
+                <ShiftType>Absolute</ShiftType>
+                <ShiftSize>0.0001</ShiftSize>
+                <QuoteRegex>IR_SWAP/RATE/EUR/2D/3M/.+</QuoteRegex>
+              </Definition>
+            </Definitions>
+          </Grouping>
+        </Groupings>
+      </ParShift>
+    </IndexCurve>
+  </IndexCurves>
+  <FxSpots>
+    <FxSpot ccypair="EURUSD">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </FxSpot>
+  </FxSpots>
+  <ComputeGamma>true</ComputeGamma>
+  <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+  <ThetaPeriod>1D</ThetaPeriod>
+</SensitivityAnalysis>

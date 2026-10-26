@@ -811,29 +811,41 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
 
     // Additional variables used in the loop below.
     Date asof = baseMarket_->asofDate();
-    Real dummyValue = 1.0;
     auto pillarChoice = segment->pillarChoice();
     const auto& yts = *ytsh;
+    bool inclConvexityAdj = futureSegment->includeConvexityAdjustment();
 
     // For each quote configured, determine its par rate and add it to our loader.
-    for (const auto& [quoteId, _] : futureSegment->quotes()) {
+    for (const auto& [_, quote] : organiseFutureQuotes(getFutureQuotes(futureSegment))) {
+
+        // Future market datum.
+        const auto& futureMd = quote.price;
+        if (!futureMd)
+            continue;
+
+        // If convexity adjustment is requested, get the convexity quote and also add it to ParMarket's loader.
+        Handle<Quote> convexityQuote;
+        if (inclConvexityAdj) {
+            QL_REQUIRE(quote.convexityAdjustment, "ParMarket: missing convexity quote for " << futureMd->name());
+            convexityQuote = quote.convexityAdjustment->quote();
+            loader_->add(quote.convexityAdjustment->clone());
+        }
 
         // Create a rate helper.
         ext::shared_ptr<RateHelper> helper;
-        auto md = parseMarketDatum(asof, quoteId, dummyValue);
 
         // Depending on the index in the conventions, we have an overnight indexed future or a money market future.
         if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(futureConvention->index())) {
-            auto oiFutureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(md);
+            auto oiFutureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(futureMd);
             QL_REQUIRE(oiFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is an overnight index so expected an 'OIFutureQuote' while processing futures for " << curveId);
-            helper = createOiFutureHelper(asof, oiFutureQuote, Handle<Quote>(), futureConvention, onIndex,
+            helper = createOiFutureHelper(asof, oiFutureQuote, convexityQuote, futureConvention, onIndex,
                 pillarChoice);
         } else {
-            auto mmFutureQuote = ext::dynamic_pointer_cast<MMFutureQuote>(md);
+            auto mmFutureQuote = ext::dynamic_pointer_cast<MMFutureQuote>(futureMd);
             QL_REQUIRE(mmFutureQuote, "ParMarket: the index in the future conventions " << segment->conventionsID()
                 << " is not an overnight index so expected a 'MMFutureQuote' while processing futures for " << curveId);
-            helper = createMmFutureHelper(asof, mmFutureQuote, Handle<Quote>(), futureConvention, pillarChoice);
+            helper = createMmFutureHelper(asof, mmFutureQuote, convexityQuote, futureConvention, pillarChoice);
         }
 
         // Note helper may be null if date implied from future quote is not sensible relative to the `asof` date.
@@ -845,8 +857,8 @@ void ParMarket::processFutures(const string& curveId, const ext::shared_ptr<Yiel
         Real parRate = helper->impliedQuote();
 
         // Add the updated par rate quote to our loader.
-        md->setValue(parRate);
-        loader_->add(md);
+        futureMd->setValue(parRate);
+        loader_->add(futureMd);
     }
 }
 
@@ -1829,6 +1841,44 @@ Handle<YieldTermStructure> ParMarket::getDiscountCurve(const string& discCurveId
         << ", looking up the inccy curve in the market.");
     yieldCurveDependencies_[parentYcs->name()].insert(fallbackDiscountSpecs_.at(discCurveCcy));
     return baseMarket_->discountCurve(discCurveCcy, Market::inCcyConfiguration);
+}
+
+vector<ext::shared_ptr<MarketDatum>> ParMarket::getFutureQuotes(
+    const ext::shared_ptr<SimpleYieldCurveSegment>& futureSegment) {
+
+    // Additional variables used in the loop below.
+    Date asof = baseMarket_->asofDate();
+    Real dummyValue = 1.0;
+    auto baseLoader = baseMarket_->loader();
+
+    // Par market does not generate convexity adjustment quotes for futures but if they are configured in the curve
+    // configuration, be it the original curve configuration or a redefined par curve configuration, they will be
+    // looked up in the original market data loader_ and should be available.
+    bool inclConvexityAdj = futureSegment->includeConvexityAdjustment();
+
+    // Collect the future price and convexity quotes.
+    vector<ext::shared_ptr<MarketDatum>> quotes;
+
+    for (const auto& [quoteId, _] : futureSegment->quotes()) {
+
+        auto md = parseMarketDatum(asof, quoteId, dummyValue);
+
+        if (md->quoteType() == MarketDatum::QuoteType::PRICE) {
+            // If it is a price quote, we add it with its dummy value since we will be implying the actual value later.
+            quotes.push_back(md);
+        } else if (md->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            // If it is a convexity adjustment and they are included, the loader must have the value.
+            if (inclConvexityAdj) {
+                QL_REQUIRE(baseLoader->has(quoteId, asof), "ParMarket: future convexity adjustments are included but "
+                    "cannot find " << quoteId << " in the market.");
+                quotes.push_back(baseLoader->get(quoteId, asof));
+            }
+        } else {
+            QL_FAIL("ParMarket: future quote type (" << md->quoteType() << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
+        }
+    }
+
+    return quotes;
 }
 
 std::ostream& operator<<(std::ostream& os, const ParMarket::CurveSetupKey& k) {

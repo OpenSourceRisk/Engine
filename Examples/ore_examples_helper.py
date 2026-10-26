@@ -25,8 +25,7 @@ def get_list_of_examples():
 def get_list_of_legacy_examples():
     return ["Legacy/Example_11",
             "Legacy/Example_45",
-            "Legacy/Example_71",
-            "Legacy/Example_76"
+            "Legacy/Example_71"
             ]
 
 def get_list_of_new_examples():
@@ -39,7 +38,7 @@ def get_list_of_new_examples():
             "MarketRisk",
             "MarketRiskParRates",
             "MinimalSetup",
-            "ORE-API",
+            # "ORE-API",
             "ORE-Python",
             "Performance",
             "Products",

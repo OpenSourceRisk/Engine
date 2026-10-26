@@ -200,7 +200,8 @@ void PricingReportWriter::writeCashflow(ore::data::Report& report, const std::st
 
     for (auto [tradeId, trade] : portfolio->trades()) {
         try {
-            auto data = trade->cashflows(baseCurrency, market, configuration, includePastCashflows);
+            auto data = trade->instrument()->cashflows(baseCurrency, market, configuration, includePastCashflows,
+                nullptr, CashflowDataMode::Report);
             addTradeCashflowRows(report, trade, data);
         } catch (std::exception& e) {
             StructuredTradeErrorMessage(trade->id(), trade->tradeType(), "Error during cashflow report generation",

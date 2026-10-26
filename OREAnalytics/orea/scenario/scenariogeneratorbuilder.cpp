@@ -55,9 +55,7 @@ ScenarioGeneratorBuilder::build(QuantLib::Handle<QuantExt::CrossAssetModel> mode
 
     // enable cache
     auto process = model->stateProcess();
-    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-        tmp->resetCache(processTimeGrid.size() - 1);
-    }
+    process->resetCache(processTimeGrid.size() - 1);
 
     auto pathGen = pf->build(data_->sequenceType(), process, processTimeGrid, data_->seed(), data_->ordering(),
                              data_->directionIntegers());

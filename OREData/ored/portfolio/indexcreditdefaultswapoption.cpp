@@ -348,40 +348,39 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     maturityType_ = "Underlying Maturity";
 
     // Set Trade members _before_ possibly adding the premium payment below.
-    legs_ = {cds->coupons()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {legData.isPayer()};
+    std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
 
     // Long or short the option
     Position::Type positionType = parsePositionType(option_.longShort());
     Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
 
     // Include premium if enough information is provided
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string configuration = iCdsOptionEngineBuilder->configuration(MarketContext::pricing);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, indicatorLongShort,
-                                       option_.premiumData(), -indicatorLongShort, ccy, discountCurve,
-                                       engineFactory, configuration);
-    maturity_ = std::max(maturity_, lastPremiumDate);
-    if (maturity_ == lastPremiumDate)
-        maturityType_ = "Last Premium Date";
-
     // Instrument wrapper depends on the settlement type.
     // The instrument build should be indpednent of the evaluation date. However, the general behavior
     // in ORE (e.g. IR swaptions) for normal pricing runs is that the option is considered expired on
     // the expiry date with no assumptions on an (automatic) exercise. Therefore we build a vanilla
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
-        instrument_ = ext::make_shared<VanillaInstrument>(option, indicatorLongShort, additionalInstruments,
-                                                            additionalMultipliers);
+        instrument_ = ext::make_shared<VanillaInstrument>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), indicatorLongShort,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
-        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, isLong, exerciseDate, exerciseDate, isPhysical,
-            cds, 1.0, 1.0, additionalInstruments, additionalMultipliers);
+        auto underlying = ext::make_shared<VanillaInstrument>(cds, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, exerciseDate, exerciseDate, isPhysical,
+            underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
+    Date lastPremiumDate = instrument_->addPremiums(indicatorLongShort, option_.premiumData(), -indicatorLongShort,
+                                                    ccy, discountCurve, engineFactory, configuration);
+    maturity_ = std::max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
 
     sensitivityDecomposition_ = iCdsOptionEngineBuilder->sensitivityDecomposition();
 }

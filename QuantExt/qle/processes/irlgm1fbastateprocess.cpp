@@ -28,11 +28,8 @@ IrLgm1fBaStateProcess::IrLgm1fBaStateProcess(const QuantLib::ext::shared_ptr<IrL
       evaluateBankAccount_(evaluateBankAccount) {}
 
 void IrLgm1fBaStateProcess::resetCache(const Size timeSteps) const {
-    cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
-    timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
-    timeStepCache_drift_ = timeStepCache_diffusion_ = 0;
-    cache_drift_.clear();
-    cache_diffusion_.clear();
+    driftCache_ = PathIndependentCache<Array>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
     p_->updateParametrization();
 }
 
@@ -44,43 +41,26 @@ Array IrLgm1fBaStateProcess::initialValues() const { return Array(size(), 0.0); 
 
 Array IrLgm1fBaStateProcess::drift(Time t, const Array& s) const {
     Array res(size(), 0.0);
-
-    if (cacheNotReady_drift_) {
-
+    if (!driftCache_.ready()) {
         Real H = p_->H(t);
         Real alpha = p_->alpha(t);
         res[0] = -H * alpha * alpha;
-
-        if (timeStepsToCache_drift_ > 0) {
-            cache_drift_.push_back(res);
-            if (cache_drift_.size() == timeStepsToCache_drift_)
-                cacheNotReady_drift_ = false;
-        }
-
+        driftCache_.add(res, t);
     } else {
-        res = cache_drift_[timeStepCache_drift_++];
-        if (timeStepCache_drift_ == timeStepsToCache_drift_)
-            timeStepCache_drift_ = 0;
+        res = driftCache_.get(t);
     }
-
     return res;
 }
 
 Matrix IrLgm1fBaStateProcess::diffusion(Time t, const Array& x) const {
-    if (cacheNotReady_diffusion_) {
-        Matrix tmp = diffusionImpl(t, x);
-        if (timeStepsToCache_diffusion_ > 0) {
-            cache_diffusion_.push_back(tmp);
-            if (cache_diffusion_.size() == timeStepsToCache_diffusion_)
-                cacheNotReady_diffusion_ = false;
-        }
-        return tmp;
+    Matrix tmp;
+    if (!diffusionCache_.ready()) {
+        tmp = diffusionImpl(t, x);
+        diffusionCache_.add(tmp,t);
     } else {
-        Matrix tmp = cache_diffusion_[timeStepCache_diffusion_++];
-        if (timeStepCache_diffusion_ == timeStepsToCache_diffusion_)
-            timeStepCache_diffusion_ = 0;
-        return tmp;
+        tmp = diffusionCache_.get(t);
     }
+    return tmp;
 }
 
 Matrix IrLgm1fBaStateProcess::diffusionImpl(Time t, const Array&) const {
