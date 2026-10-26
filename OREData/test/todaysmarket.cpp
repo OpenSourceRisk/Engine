@@ -26,7 +26,7 @@
 #include <ored/configuration/equitycurveconfig.hpp>
 #include <ored/configuration/swaptionvolcurveconfig.hpp>
 #include <ored/configuration/volatilityconfig.hpp>
-#include <ored/marketdata/loader.hpp>
+#include <ored/marketdata/storedloader.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/portfolio/builders/cms.hpp>
@@ -59,28 +59,10 @@ using ore::data::TopLevelFixture;
 
 namespace {
 
-class MarketDataLoader : public Loader {
+class MarketDataLoader : public StoredLoader {
 public:
     MarketDataLoader();
-    std::vector<QuantLib::ext::shared_ptr<MarketDatum>> loadQuotes(const QuantLib::Date&) const override;
-    std::set<QuantLib::Date> asofDates() const override { return {}; }
-    std::set<Fixing> loadFixings() const override { return fixings_; }
-    std::set<QuantExt::Dividend> loadDividends() const override { return dividends_; }
-    void add(QuantLib::Date date, const string& name, QuantLib::Real value) {}
-    void addFixing(QuantLib::Date date, const string& name, QuantLib::Real value) {}
-    void addDividend(const QuantExt::Dividend& div) {}
-
-private:
-    std::map<QuantLib::Date, std::vector<QuantLib::ext::shared_ptr<MarketDatum>>> data_;
-    std::set<Fixing> fixings_;
-    std::set<QuantExt::Dividend> dividends_;
 };
-
-vector<QuantLib::ext::shared_ptr<MarketDatum>> MarketDataLoader::loadQuotes(const Date& d) const {
-    auto it = data_.find(d);
-    QL_REQUIRE(it != data_.end(), "Loader has no data for date " << d);
-    return it->second;
-}
 
 MarketDataLoader::MarketDataLoader() {
     // clang-format off
@@ -416,7 +398,7 @@ MarketDataLoader::MarketDataLoader() {
         ("20160226 CORRELATION/PRICE/USD-CMS-10Y/USD-CMS-2Y/2Y/ATM 0.0105279");
     // clang-format on
 
-    for (auto s : data) {
+    for (string s : data) {
         vector<string> tokens;
         boost::trim(s);
         boost::split(tokens, s, boost::is_any_of(" "), boost::token_compress_on);
@@ -425,7 +407,7 @@ MarketDataLoader::MarketDataLoader() {
         Date date = parseDate(tokens[0]);
         const string& key = tokens[1];
         Real value = parseReal(tokens[2]);
-        data_[date].push_back(parseMarketDatum(date, key, value));
+        data_[date].insert(parseMarketDatum(date, key, value));
     }
 }
 

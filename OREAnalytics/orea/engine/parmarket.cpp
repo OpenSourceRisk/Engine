@@ -23,6 +23,7 @@
 #include <ored/configuration/yieldcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/inmemoryloader.hpp>
+#include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/utilities/conventionparsers.hpp>
@@ -964,15 +965,12 @@ void ParMarket::processAvgOiSwaps(const ext::shared_ptr<YieldCurveConfig>& curve
         // Firstly, check the loader has the swap rate quote. We order average OISs last to allow the ParMarket to have 
         // generated a swap quote. If it is not there, we try the original loader. If it is in neither, we fail.
         string swapQuoteId = quoteIds[i].first;
-        ext::shared_ptr<MarketDatum> swapMd;
-        if (loader_->has(swapQuoteId, asof)) {
-            swapMd = loader_->get(swapQuoteId, asof);
-        } else if (baseLoader->has(swapQuoteId, asof)) {
-            swapMd = baseLoader->get(swapQuoteId, asof);
-            loader_->add(swapMd);
-        } else {
-            QL_FAIL("ParMarket: neither ParMarket loader nor base loader has quote '" << swapQuoteId << "' while "
-                "processing average overnight indexed swaps for curve " << curveId);
+        ext::shared_ptr<MarketDatum> swapMd = loader_->tryGet(swapQuoteId, asof);
+        if (!swapMd) {
+            swapMd = baseLoader->tryGet(swapQuoteId, asof);
+            QL_REQUIRE(swapMd, "ParMarket: neither ParMarket loader nor base loader has quote '"
+                << swapQuoteId << "' while processing average overnight indexed swaps for curve " << curveId);
+            loader_->add(swapMd->clone());
         }
 
         // Validation for the swap quote.
@@ -1869,9 +1867,10 @@ vector<ext::shared_ptr<MarketDatum>> ParMarket::getFutureQuotes(
         } else if (md->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
             // If it is a convexity adjustment and they are included, the loader must have the value.
             if (inclConvexityAdj) {
-                QL_REQUIRE(baseLoader->has(quoteId, asof), "ParMarket: future convexity adjustments are included but "
-                    "cannot find " << quoteId << " in the market.");
-                quotes.push_back(baseLoader->get(quoteId, asof));
+                auto md = baseLoader->tryGet(quoteId, asof);
+                QL_REQUIRE(md, "ParMarket: future convexity adjustments are included but cannot find "
+                    << quoteId << " in the market.");
+                quotes.push_back(md);
             }
         } else {
             QL_FAIL("ParMarket: future quote type (" << md->quoteType() << ") must be PRICE or CONVEXITY_ADJUSTMENT.");

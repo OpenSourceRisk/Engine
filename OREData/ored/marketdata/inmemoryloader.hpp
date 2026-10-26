@@ -18,48 +18,39 @@
 
 #pragma once
 
-#include <ored/marketdata/loader.hpp>
-#include <ored/marketdata/marketdatumparser.hpp>
-#include <qle/utilities/serializationdate.hpp>
-#include <boost/serialization/base_object.hpp>
+#include <ored/marketdata/storedloader.hpp>
+
+#include <qle/indexes/dividendmanager.hpp>
+
+#include <ql/shared_ptr.hpp>
+#include <ql/time/date.hpp>
+#include <ql/types.hpp>
+
+#include <boost/serialization/access.hpp>
+#include <boost/serialization/export.hpp>
+
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace ore {
 namespace data {
-using std::string;
 
-class InMemoryLoader : public Loader {
+class MarketDatum;
+
+class InMemoryLoader : public StoredLoader {
 public:
-    InMemoryLoader() {}
+    // Construct a market datum from `date`, `name` and `value` and add it to the loader.
+    virtual void add(QuantLib::Date date, const std::string& name, QuantLib::Real value, bool overwrite = false);
 
-    std::vector<QuantLib::ext::shared_ptr<MarketDatum>> loadQuotes(const QuantLib::Date& d) const override;
-    QuantLib::ext::shared_ptr<MarketDatum> get(const string& name, const QuantLib::Date& d) const override;
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> get(const std::set<std::string>& names,
-                                                 const QuantLib::Date& asof) const override;
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> get(const Wildcard& wildcard, const QuantLib::Date& asof) const override;
-    std::set<Fixing> loadFixings() const override { return fixings_; }
-    std::set<QuantExt::Dividend> loadDividends() const override { return dividends_; }
-    bool hasQuotes(const QuantLib::Date& d) const override;
-    std::set<QuantLib::Date> asofDates() const override;
-
-    // add a market datum
-    virtual void add(QuantLib::Date date, const string& name, QuantLib::Real value, bool overwrite = false);
-
-    // add a market datum
+    // Add the given market datum, `md`, to the loader.
     virtual void add(const QuantLib::ext::shared_ptr<MarketDatum>& md, bool overwrite = false);
 
-    // add a fixing
-    virtual void addFixing(QuantLib::Date date, const string& name, QuantLib::Real value);
+    // Construct a fixing from `date`, `name` and `value` and add it to the loader.
+    virtual void addFixing(QuantLib::Date date, const std::string& name, QuantLib::Real value);
 
-    // add a dividend
+    // Add the given `dividend` to the loader.
     virtual void addDividend(const QuantExt::Dividend& dividend);
-
-    // clear data
-    void reset();
-
-protected:
-    std::map<QuantLib::Date, std::set<QuantLib::ext::shared_ptr<MarketDatum>, SharedPtrMarketDatumComparator>> data_;
-    std::set<Fixing> fixings_;
-    std::set<QuantExt::Dividend> dividends_;
 
 private:
     //! Serialization
@@ -67,18 +58,18 @@ private:
     template <class Archive> void serialize(Archive& ar, const unsigned int version);
 };
 
-//! Utility function for loading market quotes and fixings from an in memory csv buffer
-// This function throws on bad data
+//! Utility function for loading vectors of market quotes and fixings into an InMemoryLoader.
+//! This function throws on bad data.
 void loadDataFromBuffers(
-    //! The loader that will be populated
+    //! The loader that will be populated.
     InMemoryLoader& loader,
-    //! QuantLib::Date Key Value in a single std::string, separated by blanks, tabs, colons or commas
+    //! QuantLib::Date Key Value in a single std::string, separated by blanks, tabs, colons or commas.
     const std::vector<std::string>& marketData,
-    //! QuantLib::Date Index Fixing in a single std::string, separated by blanks, tabs, colons or commas
+    //! QuantLib::Date Index Fixing in a single std::string, separated by blanks, tabs, colons or commas.
     const std::vector<std::string>& fixingData,
-    //! Enable/disable implying today's fixings
+    //! Enable or disable implying today's fixings.
     bool implyTodaysFixings = false,
-    //! load fixings up to this date
+    //! Load fixings up to this date.
     QuantLib::Date fixingCutOffDate = QuantLib::Date());
 
 } // namespace data
