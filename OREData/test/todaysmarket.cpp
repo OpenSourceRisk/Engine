@@ -69,7 +69,7 @@ private:
 };
 
 ext::shared_ptr<MarketDatum> MarketDataLoader::get(const string& name, const Date& d) const {
-    auto marketDatum = get(name, d);
+    auto marketDatum = Loader::get(name, d);
     // Clone Zero quotes so allocation follows the deliberately non-chronological lookup order.
     if (cloneZeroSpreadQuotes_ && marketDatum->instrumentType() == MarketDatum::InstrumentType::ZERO)
         return marketDatum->clone();

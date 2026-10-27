@@ -43,6 +43,8 @@ class Wildcard;
 
 class CompositeLoader : public Loader {
 public:
+    using Loader::get;
+
     CompositeLoader(const QuantLib::ext::shared_ptr<Loader>& a, const QuantLib::ext::shared_ptr<Loader>& b);
 
     //! \name Loader interface

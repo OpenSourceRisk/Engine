@@ -27,7 +27,7 @@ namespace data {
 //! A class that takes unadjusted market data and a set of adjustment factors and returns adjusted data.
 class AdjustedInMemoryLoader : public InMemoryLoader {
 public:
-    AdjustedInMemoryLoader(const AdjustmentFactors& factors) : factors_(factors) {}
+    explicit AdjustedInMemoryLoader(const AdjustmentFactors& factors) : factors_(factors) {}
 
     //! \name InMemoryLoader interface
     //@{
