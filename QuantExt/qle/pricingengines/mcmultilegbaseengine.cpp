@@ -539,19 +539,22 @@ void McMultiLegBaseEngine::calculate() const {
 
     std::set<Real> exerciseTimes;
     std::vector<Real> cashSettlementTimes;
+    std::vector<Date> cashSettlementDates;
 
     if (exercise_ != nullptr) {
 
         QL_REQUIRE(exercise_->type() != Exercise::American,
                    "McMultiLegBaseEngine::calculate(): exercise style American is not supported yet.");
 
-        Size counter = 0;
-        for (auto const& d : exercise_->dates()) {
+        for (Size i = 0; i < exercise_->dates().size(); ++i) {
+            const auto& d = exercise_->dates()[i];
             if (d < today_ || (!includeReferenceDateEvents_ && d == today_))
                 continue;
             exerciseTimes.insert(time(d));
-            if (optionSettlement_ == Settlement::Type::Cash)
-                cashSettlementTimes.push_back(time(cashSettlementDates_[counter++]));
+            if (optionSettlement_ == Settlement::Type::Cash) {
+                cashSettlementTimes.push_back(time(cashSettlementDates_[i]));
+                cashSettlementDates.push_back(cashSettlementDates_[i]);
+            }
         }
     }
 
@@ -787,8 +790,7 @@ void McMultiLegBaseEngine::calculate() const {
 
         // rpa case
 
-        resultValue_ =
-            (rpaProtectionFeePayer_ ? 1.0 : -1.0) *
+        resultValue_ = (rpaProtectionFeePayer_ ? 1.0 : -1.0) *
                 expectation((exercise_ == nullptr ? pathValueRpaUndDirty : pathValueRpaOption) * dqdpt0).at(0) -
             expectation(pathValueRpaFee * dqdpt0).at(0);
     }
@@ -796,6 +798,27 @@ void McMultiLegBaseEngine::calculate() const {
     McEngineStats::instance().calc_timer.stop();
 
     // construct the amc calculator
+
+    auto cashflowData = QuantLib::ext::make_shared<MultiLegBaseAmcCalculator::CashflowData>();
+    cashflowData->cashflows = cashflowInfo;
+    cashflowData->rpaFees = rpaFeeCashflowInfo;
+    cashflowData->exercise = exercise_;
+    cashflowData->model = model_;
+    cashflowData->discountCurve = discountCurves_[0];
+    cashflowData->exerciseIntoIncludeSameDayFlows = exerciseIntoIncludeSameDayFlows_;
+    cashflowData->cashSettlementDates = cashSettlementDates;
+    Real previousRpaTime = firstRpaTime;
+    for (const auto& d : rpaDiscretizationDates_) {
+        const Real t = time(d);
+        if (!rpaTimes.count(t))
+            continue;
+        cashflowData->rpaDates.push_back(d);
+        cashflowData->rpaWeights.push_back(rpaParticipationRate_ *
+            rpaCreditCurve_->defaultProbability(previousRpaTime, t) * (1.0 - rpaRecoveryRate_->value()));
+        previousRpaTime = t;
+    }
+    for (const auto& cf : rpaFeeCashflowInfo)
+        cashflowData->rpaFeeSurvival.push_back(rpaCreditCurve_->survivalProbability(cf.payTime));
 
     amcCalculator_ = QuantLib::ext::make_shared<MultiLegBaseAmcCalculator>(
         externalModelIndices_, optionSettlement_, cashSettlementTimes, exerciseXvaRpaTimes, exerciseTimes, xvaTimes,
@@ -810,16 +833,16 @@ void McMultiLegBaseEngine::calculate() const {
         std::array<std::vector<McRegressionModel>, 2>{regModelRpaFee, regModelRpaFeeCloseOut}, resultValue_,
         stateProcess_->initialValues(), model_->irlgm1f(0)->currency(), reevaluateExerciseInStickyRun_,
         includeTodaysCashflows_, includeReferenceDateEvents_, !rpaDiscretizationDates_.empty(), rpaProtectionFeePayer_,
-        rpaParticipationRate_);
+        rpaParticipationRate_, cashflowData);
 }
 
 QuantLib::ext::shared_ptr<AmcCalculator> McMultiLegBaseEngine::amcCalculator() const { return amcCalculator_; }
 
-McMultiLegBaseEngine::MultiLegBaseAmcCalculator::MultiLegBaseAmcCalculator(
-    const std::vector<Size>& externalModelIndices, const Settlement::Type settlement,
-    const std::vector<Time>& cashSettlementTimes, const std::set<Real>& exerciseXvaRpaTimes,
-    const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes, const std::set<Real>& rpaTimes,
-    const bool haveExercise, const bool nakedOption, const bool exerciseLong,
+McMultiLegBaseEngine::MultiLegBaseAmcCalculator::MultiLegBaseAmcCalculator(const std::vector<Size>&
+                                                                               externalModelIndices,
+    const Settlement::Type settlement, const std::vector<Time>& cashSettlementTimes,
+    const std::set<Real>& exerciseXvaRpaTimes, const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes,
+    const std::set<Real>& rpaTimes, const bool haveExercise, const bool nakedOption, const bool exerciseLong,
     const std::array<std::vector<McRegressionModel>, 2>& regModelUndDirty,
     const std::array<std::vector<McRegressionModel>, 2>& regModelUndExInto,
     const std::array<std::vector<McRegressionModel>, 2>& regModelRebate,
@@ -830,7 +853,8 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::MultiLegBaseAmcCalculator(
     const std::array<std::vector<McRegressionModel>, 2>& regModelRpaFee, const Real resultValue,
     const Array& initialState, const Currency& baseCurrency, const bool reevaluateExerciseInStickyRun,
     const bool includeTodaysCashflows, const bool includeReferenceDateEvents, const bool isRpa,
-    const bool rpaProtectionFeePayer, const Real rpaParticipationRate)
+    const bool rpaProtectionFeePayer, const Real rpaParticipationRate,
+    const QuantLib::ext::shared_ptr<CashflowData>& cashflowData)
     : externalModelIndices_(externalModelIndices), settlement_(settlement), cashSettlementTimes_(cashSettlementTimes),
       exerciseXvaRpaTimes_(exerciseXvaRpaTimes), exerciseTimes_(exerciseTimes), xvaTimes_(xvaTimes),
       rpaTimes_(rpaTimes), haveExercise_(haveExercise), nakedOption_(nakedOption), exerciseLong_(exerciseLong),
@@ -840,23 +864,28 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::MultiLegBaseAmcCalculator(
       resultValue_(resultValue), initialState_(initialState), baseCurrency_(baseCurrency),
       reevaluateExerciseInStickyRun_(reevaluateExerciseInStickyRun), includeTodaysCashflows_(includeTodaysCashflows),
       includeReferenceDateEvents_(includeReferenceDateEvents), isRpa_(isRpa),
-      rpaProtectionFeePayer_(rpaProtectionFeePayer), rpaParticipationRate_(rpaParticipationRate) {
+      rpaProtectionFeePayer_(rpaProtectionFeePayer), rpaParticipationRate_(rpaParticipationRate),
+      cashflowData_(cashflowData) {
 
     QL_REQUIRE(settlement_ != Settlement::Type::Cash || cashSettlementTimes.size() == exerciseTimes.size(),
-               "MultiLegBaseAmcCalculator: settlement type is cash, but cash settlement times ("
-                   << cashSettlementTimes.size() << ") does not match exercise times (" << exerciseTimes.size() << ")");
+        "MultiLegBaseAmcCalculator: settlement type is cash, but cash settlement times ("
+            << cashSettlementTimes.size() << ") does not match exercise times (" << exerciseTimes.size() << ")");
 }
 
-std::vector<QuantExt::RandomVariable> McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulatePath(
-    const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+std::vector<QuantExt::RandomVariable>
+McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulatePath(const std::vector<QuantLib::Real>& pathTimes,
+    const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex,
+    const std::vector<size_t>& relevantTimeIndex) {
 
     // check input path consistency
 
+    lastSimulationUnshifted_ = false;
     QL_REQUIRE(!paths.empty(), "MultiLegBaseAmcCalculator::simulatePath(): no future path times, this is not allowed.");
     QL_REQUIRE(pathTimes.size() == paths.size(),
                "MultiLegBaseAmcCalculator::simulatePath(): inconsistent pathTimes size ("
                    << pathTimes.size() << ") and paths size (" << paths.size() << ") - internal error.");
+    QL_REQUIRE(relevantPathIndex.size() == relevantTimeIndex.size(),
+               "MultiLegBaseAmcCalculator::simulatePath(): inconsistent path and time index sizes");
     QL_REQUIRE(relevantPathIndex.size() >= xvaTimes_.size(),
                "MultiLegBaseAmcCalculator::simulatePath() relevant path indexes ("
                    << relevantPathIndex.size() << ") >= xvaTimes (" << xvaTimes_.size()
@@ -913,6 +942,9 @@ std::vector<QuantExt::RandomVariable> McMultiLegBaseEngine::MultiLegBaseAmcCalcu
             }
         }
         result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
+        lastSimulationUnshifted_ = !stickyCloseOutRun;
+        lastSimulationSamples_ = samples;
+        lastSimulationPathIndex_ = relevantPathIndex;
         return result;
     }
 
@@ -1086,6 +1118,172 @@ std::vector<QuantExt::RandomVariable> McMultiLegBaseEngine::MultiLegBaseAmcCalcu
     }
 
     result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
+    lastSimulationUnshifted_ = !stickyCloseOutRun;
+    lastSimulationSamples_ = samples;
+    lastSimulationPathIndex_ = relevantPathIndex;
+    return result;
+}
+
+std::vector<AmcCalculator::Flow>
+McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulateFlows(const std::vector<Real>& pathTimes,
+    const std::vector<std::vector<RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex) {
+
+    QL_REQUIRE(cashflowData_,
+        "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, "
+        "in particular after deserializing AMC training");
+    QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_,
+        "MultiLegBaseAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() is required");
+    QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
+        "MultiLegBaseAmcCalculator::simulateFlows(): inconsistent or empty paths");
+    const Size samples = lastSimulationSamples_;
+    const auto& data = *cashflowData_;
+    QL_REQUIRE(!data.model.empty(), "MultiLegBaseAmcCalculator::simulateFlows(): missing model");
+    QL_REQUIRE(externalModelIndices_.size() == initialState_.size(),
+        "MultiLegBaseAmcCalculator::simulateFlows(): inconsistent model index mapping");
+    if (haveExercise_)
+        QL_REQUIRE(exercised_.size() == exerciseTimes_.size() + 1,
+            "MultiLegBaseAmcCalculator::simulateFlows(): missing exercise indicators");
+
+    std::vector<Real> times;
+    std::vector<std::vector<const RandomVariable*>> effPaths;
+    for (const Size index : relevantPathIndex) {
+        QL_REQUIRE(index < paths.size() && pathTimes[index] > 0.0 && (times.empty() || pathTimes[index] > times.back()),
+            "MultiLegBaseAmcCalculator::simulateFlows(): invalid relevant path index or time ordering");
+        times.push_back(pathTimes[index]);
+        effPaths.emplace_back();
+        for (const Size modelIndex : externalModelIndices_) {
+            QL_REQUIRE(modelIndex < paths[index].size() && paths[index][modelIndex].size() == samples,
+                "MultiLegBaseAmcCalculator::simulateFlows(): inconsistent path states");
+            effPaths.back().push_back(&paths[index][modelIndex]);
+        }
+    }
+
+    // Interpolate fixing states as in McRegressionModel::apply(), without extrapolating beyond the path grid.
+    McCashflowPathState pathState(times, effPaths, initialState_, samples);
+    auto exercisedInto = [&](const McCashflowInfo& cf) {
+        Filter included(samples, false);
+        Size i = 0;
+        for (const Real t : exerciseTimes_) {
+            ++i;
+            if (cf.exIntoCriterionTime > t &&
+                cf.payTime > t - (includeTodaysCashflows_ || data.exerciseIntoIncludeSameDayFlows ? tinyTime : 0.0))
+                included = included || exercised_[i];
+        }
+        return included;
+    };
+    auto exercisedBy = [&](Real t) {
+        Filter result(samples, false);
+        Size i = 0;
+        for (const Real exTime : exerciseTimes_) {
+            ++i;
+            if (exTime <= t + tinyTime)
+                result = result || exercised_[i];
+        }
+        return result;
+    };
+
+    // Regressions use local model indices and the same XVA times as the preceding NPV simulation.
+    const std::vector<std::vector<const RandomVariable*>> regressionPaths(effPaths.begin(),
+        effPaths.begin() + xvaTimes_.size());
+    auto regression = [&](const std::array<std::vector<McRegressionModel>, 2>& models, Real t) {
+        const auto it = exerciseXvaRpaTimes_.find(t);
+        QL_REQUIRE(it != exerciseXvaRpaTimes_.end(),
+            "MultiLegBaseAmcCalculator::simulateFlows(): missing regression time");
+        return models[0]
+            .at(std::distance(exerciseXvaRpaTimes_.begin(), it))
+            .apply(initialState_, regressionPaths, xvaTimes_);
+    };
+    const LgmVectorised lgm(data.model->irlgm1f(0), data.model->measure());
+    auto discount = [&](Real t, Real T) {
+        return lgm.discountBond(t, T, pathState.state(t, data.model->pIdx(CrossAssetModel::AssetType::IR, 0)),
+            data.discountCurve);
+    };
+
+    std::vector<Flow> result;
+    std::vector<RandomVariable> cashSettlements;
+    if (haveExercise_ && settlement_ == Settlement::Cash) {
+        Size i = 0;
+        for (const Real t : exerciseTimes_) {
+            cashSettlements.push_back(
+                applyFilter(regression(regModelUndExInto_, t) / discount(t, cashSettlementTimes_[i]),
+                    exercised_[i + 1]));
+            ++i;
+        }
+    }
+
+    if (!isRpa_) {
+        for (const auto& cf : data.cashflows) {
+            if (haveExercise_ && nakedOption_ && settlement_ == Settlement::Cash)
+                continue;
+            auto value = pathState.amount(cf);
+            if (haveExercise_) {
+                if (nakedOption_)
+                    value = applyFilter(value, exercisedInto(cf)) * (exerciseLong_ ? 1.0 : -1.0);
+                else if (settlement_ == Settlement::Physical)
+                    value = applyInverseFilter(value, exercisedInto(cf));
+            }
+            result.push_back({cf.payDate, value, cf.payCurrency.code()});
+        }
+        for (Size i = 0; i < cashSettlements.size(); ++i)
+            result.push_back({data.cashSettlementDates.at(i), cashSettlements[i] * (exerciseLong_ ? 1.0 : -1.0),
+                baseCurrency_.code()});
+        if (auto exercise = QuantLib::ext::dynamic_pointer_cast<RebatedExercise>(data.exercise)) {
+            Size i = 0;
+            for (Size j = 0; j < exercise->dates().size(); ++j) {
+                if (!exerciseTimes_.count(
+                        data.model->irlgm1f(0)->termStructure()->timeFromReference(exercise->dates()[j])))
+                    continue;
+                ++i;
+                for (Size k = 0; k < exercise->rebateCurrencies().size(); ++k) {
+                    const auto currency = exercise->rebateCurrency(k);
+                    result.push_back({exercise->rebatePaymentDate(j),
+                        applyFilter(RandomVariable(samples, exercise->rebate(j, k) * (exerciseLong_ ? 1.0 : -1.0)),
+                            exercised_[i]),
+                        currency.empty() ? baseCurrency_.code() : currency.code()});
+                }
+            }
+        }
+        return result;
+    }
+
+    // RPA payments are probability-weighted: the model does not simulate default events.
+    for (Size i = 0; i < data.rpaFees.size(); ++i) {
+        const auto& cf = data.rpaFees[i];
+        auto value = pathState.amount(cf) * data.rpaFeeSurvival.at(i) * (rpaProtectionFeePayer_ ? -1.0 : 1.0);
+        if (haveExercise_ && !nakedOption_)
+            value = applyInverseFilter(value, exercisedBy(cf.payTime));
+        result.push_back({cf.payDate, value, cf.payCurrency.code()});
+    }
+    Size i = 0;
+    for (const Real t : rpaTimes_) {
+        RandomVariable exposure = regression(regModelUndDirty_, t);
+        if (haveExercise_) {
+            const auto wasExercised = exercisedBy(t);
+            if (!nakedOption_) {
+                exposure += (exerciseLong_ ? 1.0 : -1.0) * max(0.0, regression(regModelOption_, t));
+                exposure = applyInverseFilter(exposure, wasExercised);
+            } else {
+                RandomVariable exercisedValue(samples, 0.0);
+                if (settlement_ == Settlement::Physical) {
+                    const Size exIndex = std::distance(exerciseTimes_.begin(), exerciseTimes_.upper_bound(t));
+                    exercisedValue = conditionalResult(exercised_[exIndex], regression(regModelUndExInto_, t),
+                        exposure);
+                    const Size regIndex = std::distance(exerciseXvaRpaTimes_.begin(), exerciseXvaRpaTimes_.find(t));
+                    if (regModelRebate_[0][regIndex].isTrained())
+                        exercisedValue += applyFilter(regression(regModelRebate_, t), exercised_[exIndex]);
+                } else {
+                    for (Size j = 0; j < cashSettlements.size(); ++j)
+                        if (cashSettlementTimes_[j] > t - (includeTodaysCashflows_ ? tinyTime : 0.0))
+                            exercisedValue += cashSettlements[j] * discount(t, cashSettlementTimes_[j]);
+                }
+                exposure = (exerciseLong_ ? 1.0 : -1.0) *
+                    conditionalResult(wasExercised, exercisedValue, max(0.0, regression(regModelOption_, t)));
+            }
+        }
+        result.push_back({data.rpaDates.at(i),
+            max(0.0, exposure) * data.rpaWeights.at(i) * (rpaProtectionFeePayer_ ? 1.0 : -1.0), baseCurrency_.code()});
+        ++i;
+    }
     return result;
 }
 
@@ -1122,6 +1320,12 @@ void McMultiLegBaseEngine::MultiLegBaseAmcCalculator::serialize(Archive& ar, con
     ar & isRpa_;
     ar & rpaProtectionFeePayer_;
     ar & rpaParticipationRate_;
+    if constexpr (Archive::is_loading::value) {
+        cashflowData_.reset();
+        lastSimulationUnshifted_ = false;
+        lastSimulationSamples_ = 0;
+        lastSimulationPathIndex_.clear();
+    }
 }
 
 template void QuantExt::McMultiLegBaseEngine::MultiLegBaseAmcCalculator::serialize(boost::archive::binary_iarchive& ar,
