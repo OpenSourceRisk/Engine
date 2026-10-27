@@ -38,6 +38,7 @@ marketdata/cdsvolcurve.cpp
 marketdata/clonedloader.cpp
 marketdata/commoditycurve.cpp
 marketdata/commodityvolcurve.cpp
+marketdata/compositeloader.cpp
 marketdata/correlationcurve.cpp
 marketdata/csvloader.cpp
 marketdata/intradaypowercurve.cpp
@@ -62,6 +63,7 @@ marketdata/marketdatum.cpp
 marketdata/marketdatumparser.cpp
 marketdata/marketimpl.cpp
 marketdata/security.cpp
+marketdata/storedloader.cpp
 marketdata/strike.cpp
 marketdata/swaptionvolcurve.cpp
 marketdata/todaysmarket.cpp
@@ -512,6 +514,7 @@ marketdata/marketdatum.hpp
 marketdata/marketdatumparser.hpp
 marketdata/marketimpl.hpp
 marketdata/security.hpp
+marketdata/storedloader.hpp
 marketdata/strike.hpp
 marketdata/structuredcurveerror.hpp
 marketdata/swaptionvolcurve.hpp
