@@ -25,6 +25,7 @@
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/lgm.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 
 #include <ql/cashflows/couponpricer.hpp>
@@ -207,8 +208,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
         MultiPathGeneratorSobolBrownianBridge pgen(lgm->stateProcess(), grid);
 
-        auto lgm_dsc = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(lgm, dsc);
-        auto lgm_fwd = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(lgm, fwd);
+        auto lgm_dsc = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(Handle<IrModel>(lgm.currentLink()), dsc);
+        auto lgm_fwd = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(Handle<IrModel>(lgm.currentLink()), fwd);
 
         auto lgmEuribor = swapIndexBase->iborIndex()->clone(Handle<YieldTermStructure>(lgm_fwd));
 
@@ -240,8 +241,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
             auto currentFixing = requiredFixings.begin();
             MultiPath path = pgen.next().value;
             for (Size i = 0; i < nTimes; ++i) {
-                lgm_dsc->move(evalDates[i], path[0][i + 1]);
-                lgm_fwd->move(evalDates[i], path[0][i + 1]);
+                lgm_dsc->move(evalDates[i], Array{path[0][i + 1]});
+                lgm_fwd->move(evalDates[i], Array{path[0][i + 1]});
                 Settings::instance().evaluationDate() = evalDates[i];
                 while (currentFixing != requiredFixings.end() && evalDates[i] >= *currentFixing) {
                     Date evalDateAdj =
