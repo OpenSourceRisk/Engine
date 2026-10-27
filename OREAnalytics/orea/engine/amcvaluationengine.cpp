@@ -114,19 +114,48 @@ void copyToRow(const RandomVariable& source, std::vector<double>& target) {
         std::copy(source.data(), source.data() + source.size(), target.begin());
 }
 
-std::vector<QuantExt::RandomVariable>
-simulatePathInterface2(const QuantLib::ext::shared_ptr<AmcCalculator>& amcCalc, const std::vector<Real>& pathTimes,
-                       const std::vector<std::vector<RandomVariable>>& paths, const std::vector<size_t>& pathIdx,
-                       const std::vector<size_t>& timeIdx, const std::string& tradeLabel,
-                       const std::string& tradeType) {
+std::vector<QuantExt::RandomVariable> simulatePathInterface2(const QuantLib::ext::shared_ptr<AmcCalculator>& amcCalc,
+    const std::vector<Real>& pathTimes, const std::vector<std::vector<RandomVariable>>& paths,
+    const std::vector<size_t>& pathIdx, const std::vector<size_t>& timeIdx, const std::string& tradeLabel,
+    const std::string& tradeType, bool* succeeded = nullptr) {
+    if (succeeded != nullptr)
+        *succeeded = false;
     QL_REQUIRE(pathIdx.size() == timeIdx.size(),
-               "internal error, mismatch between relevant path idx and timegrid idx, please contact dev");
+        "internal error, mismatch between relevant path idx and timegrid idx, please contact dev");
     try {
-        return amcCalc->simulatePath(pathTimes, paths, pathIdx, timeIdx);
+        auto result = amcCalc->simulatePath(pathTimes, paths, pathIdx, timeIdx);
+        if (succeeded != nullptr)
+            *succeeded = true;
+        return result;
     } catch (const std::exception& e) {
         StructuredTradeErrorMessage(tradeLabel, tradeType, "error during amc path simulation for trade.", e.what())
             .log();
         return std::vector<QuantExt::RandomVariable>(pathIdx.size() + 1, RandomVariable(paths.front().front().size()));
+    }
+}
+
+void populateCashflowCube(const AmcTradeInfo::AmcCalculator& amcCalc, const PathData& pathData,
+    const std::vector<size_t>& relevantPathIndex, const Date& asof, const Size nettingSetIndex,
+    const QuantLib::ext::shared_ptr<CashflowCube>& cube, const std::string& tradeLabel,
+    const std::string& tradeType) {
+    try {
+        const auto flows = amcCalc.calculator->simulateFlows(pathData.pathTimes, pathData.paths, relevantPathIndex);
+        for (const auto& flow : flows) {
+            QL_REQUIRE(flow.payDate != Date(), "AMCValuationEngine: cashflow has no payment date");
+            QL_REQUIRE(!flow.currency.empty(), "AMCValuationEngine: cashflow has no payment currency");
+            QL_REQUIRE(flow.amounts.size() == cube->samples(),
+                "AMCValuationEngine: cashflow sample count differs from cashflow cube sample count");
+        }
+        for (const auto& flow : flows) {
+            if (flow.payDate <= asof)
+                continue;
+            const Size bucket = cube->index(flow.payDate);
+            for (Size sample = 0; sample < cube->samples(); ++sample)
+                cube->set({flow.currency, flow.amounts[sample] * amcCalc.multiplier}, nettingSetIndex, bucket, sample);
+        }
+    } catch (const std::exception& e) {
+        StructuredTradeErrorMessage(tradeLabel, tradeType, "error during amc cashflow simulation for trade.", e.what())
+            .log();
     }
 }
 
@@ -575,10 +604,19 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         // populate npv cube
         for (auto const& amcCalc : tradeInfo.amcCalculators) {
 
+            auto populateFlows = [&](const std::vector<size_t>& relevantPathIndex) {
+                populateCashflowCube(amcCalc, pathData, relevantPathIndex,
+                    model->irModel(0)->termStructure()->referenceDate(), tradeInfo.cashflowCubeIndex,
+                    outputCashflowCube, tradeInfo.tradeId, tradeInfo.tradeType);
+            };
+
             if (!sgd->withCloseOutLag()) {
                 // no close-out lag, fill depth 0 with npv on path
+                bool succeeded;
                 auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, allTimes,
-                                                  allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
+                    allTimes, tradeInfo.tradeId, tradeInfo.tradeType, &succeeded);
+                if (outputCashflowCube && succeeded)
+                    populateFlows(allTimes);
                 Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                 outputCube->setT0(v +
                                       res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
@@ -600,13 +638,14 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                 // with close-out lag, fill depth 0 with valuation date npvs, depth 1 with (inflated) close-out npvs
                 if (sgd->withMporStickyDate()) {
                     // sticky date mpor mode. simulate the valuation times...
-                    auto res =
-                        simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, valuationTimeIdx,
-                                               valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
+                    bool succeeded;
+                    auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths,
+                        valuationTimeIdx, valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType, &succeeded);
+                    if (outputCashflowCube && succeeded)
+                        populateFlows(valuationTimeIdx);
                     // ... and then the close-out times, but times moved to the valuation times
-                    auto resLag =
-                        simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, closeOutTimeIdx,
-                                               valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
+                    auto resLag = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths,
+                        closeOutTimeIdx, valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                     outputCube->setT0(v +
                                           res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
@@ -655,8 +694,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     }
                 } else {
                     // actual date mpor mode: simulate all times in one go
+                    bool succeeded;
                     auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, allTimes,
-                                                      allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
+                        allTimes, tradeInfo.tradeId, tradeInfo.tradeType, &succeeded);
+                    if (outputCashflowCube && succeeded)
+                        populateFlows(allTimes);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                     outputCube->setT0(v +
                                           res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
