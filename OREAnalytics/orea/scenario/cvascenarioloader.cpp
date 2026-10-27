@@ -17,6 +17,7 @@
 */
 
 #include <orea/scenario/cvascenarioloader.hpp>
+#include <ored/utilities/log.hpp>
 
 using namespace std;
 using namespace QuantLib;
