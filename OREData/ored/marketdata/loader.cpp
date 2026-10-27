@@ -91,6 +91,7 @@ ext::shared_ptr<MarketDatum> Loader::get(const pair<string, bool>& name, const D
 pair<bool, string> Loader::checkFxDuplicate(const ext::shared_ptr<MarketDatum>& md, const Date& d) const {
 
     auto fxQuote = ext::dynamic_pointer_cast<FXSpotQuote>(md);
+    QL_REQUIRE(fxQuote, "checkFxDuplicate: expected an FXSpotQuote for " << md->name());
     const auto& cc1 = fxQuote->unitCcy();
     const auto& cc2 = fxQuote->ccy();
     string reverseName = "FX/RATE/" + cc2 + "/" + cc1;
