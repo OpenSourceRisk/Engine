@@ -198,10 +198,14 @@ private:
 bool operator<(const MarketDatum& a, const MarketDatum& b);
 
 struct SharedPtrMarketDatumComparator {
-    bool operator()(const QuantLib::ext::shared_ptr<MarketDatum>& a, const QuantLib::ext::shared_ptr<MarketDatum>& b) const {
+    bool operator()(const QuantLib::ext::shared_ptr<MarketDatum>& a,
+        const QuantLib::ext::shared_ptr<MarketDatum>& b) const {
         return *a < *b;
     }
 };
+
+// Utility function to create a market datum for the purposes of comparison i.e. where only date and name matter.
+QuantLib::ext::shared_ptr<MarketDatum> makeKeyMarketDatum(const QuantLib::Date& d, const std::string& name);
 
 std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type);
 std::ostream& operator<<(std::ostream& out, const MarketDatum::InstrumentType& type);
