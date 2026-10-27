@@ -72,6 +72,7 @@
 #include <qle/pricingengines/discountingriskybondengine.hpp>
 #include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
+#include <qle/pricingengines/variancecapfloorfatoneengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 
 #include <ql/pricingengines/credit/midpointcdsengine.hpp>
@@ -81,6 +82,9 @@
 
 #include <ql/math/array.hpp>
 #include <ql/math/comparison.hpp>
+#include <ql/math/distributions/normaldistribution.hpp>
+#include <ql/math/randomnumbers/mt19937uniformrng.hpp>
+#include <ql/math/statistics/incrementalstatistics.hpp>
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/processes/hestonprocess.hpp>
 #include <ql/quotes/simplequote.hpp>
@@ -688,6 +692,180 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
                 Real naiveVol = std::sqrt(fairVar);
                 BOOST_CHECK_LE(fairVol, naiveVol + 1.0e-10);
                 BOOST_CHECK_GT(naiveVol - fairVol, 0.0);
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorPutCallParity) {
+
+    BOOST_TEST_MESSAGE("Testing put-call parity of SemiAnalyticalVarianceCapFloorFatoneEngine: "
+                       "Cap(L) - Floor(L) = df * N * 10000 * (E[RV] - L)");
+
+    SavedSettings backup;
+    Date today(3, Oct, 2019);
+    Settings::instance().evaluationDate() = today;
+    Calendar cal = TARGET();
+    DayCounter dc = Actual365Fixed();
+
+    // market data
+    Real spot = 100.0;
+    Rate r = 0.02;
+    Rate q = 0.01;
+    Handle<Quote> equityPrice(QuantLib::ext::make_shared<SimpleQuote>(spot));
+    Handle<YieldTermStructure> riskFreeTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), r, dc));
+    Handle<YieldTermStructure> dividendTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), q, dc));
+
+    std::string equityName = "STE";
+    QuantLib::ext::shared_ptr<Index> eqIndex =
+        QuantLib::ext::make_shared<EquityIndex2>(equityName, cal, EURCurrency(), equityPrice, riskFreeTS, dividendTS);
+
+    Real volatilityStrike = 0.2;
+    Real varianceStrike = volatilityStrike * volatilityStrike;
+    Real vegaNotional = 50000.0;
+    Real varianceNotional = vegaNotional / (2.0 * 100.0 * volatilityStrike);
+
+    struct Params {
+        Real v0, kappa, theta, sigma, rho;
+    };
+    std::vector<Params> paramSets = {
+        {0.04, 1.5, 0.06, 0.40, -0.5}, // Feller ok
+        {0.04, 2.0, 0.05, 0.80, -0.7}, // Feller violated
+        {0.09, 1.0, 0.04, 0.30, -0.3}, // v0 > theta
+        {0.02, 3.0, 0.05, 0.50, 0.0}   // v0 < theta
+    };
+    // capfloor multiples of the variance strike (ITM, ATM, OTM)
+    std::vector<Real> multiples = {0.5, 0.8, 1.0, 1.25, 2.0};
+    Integer startOffsets[] = {0, 3};    // spot start and forward start
+    Integer tenors[] = {6, 12, 24};
+    Position::Type positions[] = {Position::Long, Position::Short};
+
+    const Real tol = 1.0e-6;
+
+    for (const auto& pr : paramSets) {
+        auto process = QuantLib::ext::make_shared<HestonProcess>(riskFreeTS, dividendTS, equityPrice, pr.v0, pr.kappa,
+                                                                 pr.theta, pr.sigma, pr.rho);
+        auto model = QuantLib::ext::make_shared<HestonModel>(process);
+        Handle<GenericHestonModel> h(QuantLib::ext::make_shared<GenericHestonModel>(model));
+
+        auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
+            eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true,
+            true);
+
+        for (Integer s : startOffsets) {
+            for (Integer m : tenors) {
+                Date startDate = s == 0 ? today : cal.advance(today, s, Months);
+                Date exDate = cal.advance(startDate, m, Months);
+                DiscountFactor df = riskFreeTS->discount(exDate);
+
+                for (Real mult : multiples) {
+                    for (auto pos : positions) {
+                        
+                        QuantExt::VarianceSwap2 cap(pos, varianceStrike, varianceNotional, startDate, exDate, cal,
+                                                    false, mult, 0.0, true);
+                        cap.setPricingEngine(engine);
+                        QuantExt::VarianceSwap2 floor(pos, varianceStrike, varianceNotional, startDate, exDate, cal,
+                                                      false, 0.0, mult, true);
+                        floor.setPricingEngine(engine);
+
+                        Real capNpv = cap.NPV();
+                        Real floorNpv = floor.NPV();
+                        Real expectedVariance = cap.variance();
+                        Real level = mult * varianceStrike;
+
+                        Real sign = pos == Position::Long ? 1.0 : -1.0;
+                        Real scale = sign * df * varianceNotional * 10000.0;
+
+                        
+                        Real lhs = (capNpv - floorNpv) / scale;
+                        Real rhs = expectedVariance - level;
+
+                        BOOST_TEST_MESSAGE("  v0=" << pr.v0 << " sigma=" << pr.sigma << " start=" << s
+                                                   << "m tenor=" << m << "m mult=" << mult << " pos=" << pos
+                                                   << ": cap=" << capNpv << " floor=" << floorNpv
+                                                   << " E[RV]=" << expectedVariance << " lhs=" << lhs
+                                                   << " rhs=" << rhs);
+
+                        BOOST_CHECK_SMALL(lhs - rhs, tol);
+
+                        // both legs must be non-negative for a long position
+                        BOOST_CHECK_GE(sign * capNpv, 0.0);
+                        BOOST_CHECK_GE(sign * floorNpv, 0.0);
+
+                        
+                        QuantExt::VarianceSwap2 collar(pos, varianceStrike, varianceNotional, startDate, exDate,
+                                                       cal, false, mult, mult, true);
+                        collar.setPricingEngine(engine);
+                        BOOST_CHECK_SMALL(collar.NPV() / scale - (level - expectedVariance), tol);
+                    }
+                }
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorLowVolOfVolLimit) {
+
+    BOOST_TEST_MESSAGE("Testing SemiAnalyticalVarianceCapFloorFatoneEngine Fourier inversion in the sigma -> 0 limit "
+                       "(option value -> intrinsic on E[RV])");
+
+    SavedSettings backup;
+    Date today(3, Oct, 2019);
+    Settings::instance().evaluationDate() = today;
+    Calendar cal = TARGET();
+    DayCounter dc = Actual365Fixed();
+
+    Handle<Quote> equityPrice(QuantLib::ext::make_shared<SimpleQuote>(100.0));
+    Handle<YieldTermStructure> riskFreeTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.02, dc));
+    Handle<YieldTermStructure> dividendTS(QuantLib::ext::make_shared<FlatForward>(0, NullCalendar(), 0.01, dc));
+    QuantLib::ext::shared_ptr<Index> eqIndex =
+        QuantLib::ext::make_shared<EquityIndex2>("STE", cal, EURCurrency(), equityPrice, riskFreeTS, dividendTS);
+
+    Real varianceStrike = 0.04;
+    Real varianceNotional = 1.0;
+
+    // tiny vol of vol: I is almost deterministic, but the stochastic Fourier branch is still exercised
+    const Real sigma = 1.0e-4;
+    auto process =
+        QuantLib::ext::make_shared<HestonProcess>(riskFreeTS, dividendTS, equityPrice, 0.04, 1.5, 0.06, sigma, -0.5);
+    Handle<GenericHestonModel> h(
+        QuantLib::ext::make_shared<GenericHestonModel>(QuantLib::ext::make_shared<HestonModel>(process)));
+    auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
+        eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true, true);
+
+    // levels away from E[RV] so the smoothing from residual randomness is negligible
+    std::vector<Real> multiples = {0.5, 0.8, 1.6, 2.0};
+    Integer startOffsets[] = {0, 3};
+    Integer tenors[] = {6, 12, 24};
+    const Real tol = 1.0e-6;
+
+    for (Integer s : startOffsets) {
+        for (Integer m : tenors) {
+            Date startDate = s == 0 ? today : cal.advance(today, s, Months);
+            Date exDate = cal.advance(startDate, m, Months);
+
+            for (Real mult : multiples) {
+                const Real level = mult * varianceStrike;
+
+                QuantExt::VarianceSwap2 floor(Position::Long, varianceStrike, varianceNotional, startDate, exDate, cal,
+                                              false, 0.0, mult, true);
+                floor.setPricingEngine(engine);
+                floor.NPV();
+                const Real expectedVariance = floor.variance();
+                const Real put =
+                    QuantLib::ext::any_cast<Real>(floor.additionalResults().at("UndiscountedFloorValue"));
+
+                QuantExt::VarianceSwap2 cap(Position::Long, varianceStrike, varianceNotional, startDate, exDate, cal,
+                                            false, mult, 0.0, true);
+                cap.setPricingEngine(engine);
+                cap.NPV();
+                const Real call = QuantLib::ext::any_cast<Real>(cap.additionalResults().at("UndiscountedCapValue"));
+
+                BOOST_TEST_MESSAGE("  start=" << s << "m tenor=" << m << "m mult=" << mult << ": E[RV]="
+                                              << expectedVariance << " put=" << put << " call=" << call);
+
+                BOOST_CHECK_SMALL(put - std::max(level - expectedVariance, 0.0), tol);
+                BOOST_CHECK_SMALL(call - std::max(expectedVariance - level, 0.0), tol);
             }
         }
     }

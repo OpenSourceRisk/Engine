@@ -31,16 +31,19 @@
 namespace QuantExt {
 using namespace QuantLib;
 
+//! Numerical settings for SemiAnalyticalVarianceCapFloorFatoneEngine
+struct VarCapFloorFatoneSettings {
+    Real integrationAccuracy = 1.0e-8;
+    Size maxEvaluations = 100000;
+    Real initialUpperBound = 200.0;
+    Real maxUpperBound = 1.0e4;
+    Real tailTolerance = 1.0e-10;
+};
+
 // Follow the same approach as in ql/experimental/varianceoption/integratedhestonvarianceoptionengine
 class SemiAnalyticalVarianceCapFloorFatoneEngine : public VarianceSwapBaseEngine {
 public:
-    struct VarCapFloorSettings {
-        Real integrationAccuracy = 1.0e-8;
-        Size maxEvaluations = 100000;
-        Real initialUpperBound = 200.0; 
-        Real maxUpperBound = 1.0e4;
-        Real tailTolerance = 1.0e-10;     
-    };
+    using VarCapFloorSettings = VarCapFloorFatoneSettings;
 
     SemiAnalyticalVarianceCapFloorFatoneEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                                                const Handle<GenericHestonModel>& model,

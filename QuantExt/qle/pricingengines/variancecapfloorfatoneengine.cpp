@@ -161,22 +161,25 @@ Real SemiAnalyticalVarianceCapFloorFatoneEngine::undiscountedOptionValue(Real le
     if (K <= 0.0)
         return (isCall ? EI - K : 0.0) / tTotal;
 
-    auto putPayoffTransform = [&](Real xi) -> Complex {
-        const Complex u = ui * xi;
-        if (std::abs(xi * K) < 1.0e-4) {
-            return K * K * (0.5 + u * K / 6.0 + u * u * K * K / 24.0);
-        }
-        return -K / u + (std::exp(u * K) - 1.0) / (u * u);
-    };
-
+    // put = E[max(K - I, 0)] = K/2 + (1/pi) int_0^inf Re[ cf(xi) * (e^{i xi K} - 1) / (i xi)^2 ] dxi
+    // The -K/(i xi) part of the payoff transform is integrated analytically: since I > 0 a.s.,
+    // (1/pi) int_0^inf Re[cf(xi) * (-K/(i xi))] dxi = K/2 (Gil-Pelaez). The remaining integrand
+    // decays like 1/xi^2, so truncation stays accurate even when |cf| ~ 1 (small vol of vol).
+    const Real scale = std::max(K, EI);
     auto integrand = [&](Real xi) -> Real {
-        return std::real(integratedVarianceCharacteristicFunction(xi, tStart, tau) * putPayoffTransform(xi));
+        if (xi * scale < 1.0e-6) {
+            // xi -> 0 limit: Re[(1 - i xi EI) * (K/(i xi) + K^2/2 + O(xi))] = K^2/2 - K * EI
+            return 0.5 * K * K - K * EI;
+        }
+        const Complex u = ui * xi;
+        return std::real(integratedVarianceCharacteristicFunction(xi, tStart, tau) * (std::exp(u * K) - 1.0) /
+                         (u * u));
     };
 
+    // |integrand| <= 2 |cf| / xi^2, so the tail beyond X is bounded by 2 |cf(X)| / (pi X)
     Real upperBound = settings_.initialUpperBound;
     auto tailEstimate = [&](Real xi) {
-        return std::abs(integratedVarianceCharacteristicFunction(xi, tStart, tau)) * (K / xi + 2.0 / (xi * xi)) /
-               M_PI;
+        return 2.0 * std::abs(integratedVarianceCharacteristicFunction(xi, tStart, tau)) / (M_PI * xi);
     };
     while (tailEstimate(upperBound) > settings_.tailTolerance && upperBound < settings_.maxUpperBound)
         upperBound = std::min(2.0 * upperBound, settings_.maxUpperBound);
@@ -190,7 +193,7 @@ Real SemiAnalyticalVarianceCapFloorFatoneEngine::undiscountedOptionValue(Real le
         integral += integrator(integrand, a, b);
     }
 
-    const Real put = std::max(integral / M_PI, 0.0);
+    const Real put = std::max(0.5 * K + integral / M_PI, 0.0);
 
     if (generateAdditionalResults_) {
         results_.additionalResults["FourierUpperBound"] = upperBound;
@@ -199,7 +202,7 @@ Real SemiAnalyticalVarianceCapFloorFatoneEngine::undiscountedOptionValue(Real le
     }
 
     // put-call parity on the integrated variance (vero in IvopOneDim)
-    const Real value = isCall ? put + EI - K : put;
+    const Real value = isCall ? std::max(put + EI - K, 0.0) : put;
     return value / tTotal;
 }
 
@@ -211,9 +214,7 @@ void SemiAnalyticalVarianceCapFloorFatoneEngine::calculate() const {
 
     const bool hasCap = !close_enough(arguments_.cap, 0.0);
     const bool hasFloor = !close_enough(arguments_.floor, 0.0);
-    QL_REQUIRE(hasCap != hasFloor,
-               "SemiAnalyticalVarianceCapFloorFatoneEngine: exactly one of cap / floor must be non-zero (cap="
-                   << arguments_.cap << ", floor=" << arguments_.floor << ")");
+    QL_REQUIRE(hasCap || hasFloor, "SemiAnalyticalVarianceCapFloorFatoneEngine: cap or floor must be non-zero");
 
     results_.value = 0.0;
     results_.variance = 0.0;
@@ -246,12 +247,28 @@ void SemiAnalyticalVarianceCapFloorFatoneEngine::calculate() const {
         tTotal = tau;
     }
 
-    const bool isCall = hasCap;
-    const Real level = (isCall ? arguments_.cap : arguments_.floor) * arguments_.strike;
+    const Real capLevel = hasCap ? arguments_.cap * arguments_.strike : Null<Real>();
+    const Real floorLevel = hasFloor ? arguments_.floor * arguments_.strike : Null<Real>();
 
-    const Real undiscounted =
-        undiscountedOptionValue(level, isCall, accruedIntegratedVariance, tStart, tau, tTotal);
+    Real capValue = 0.0;
+    Real floorValue = 0.0;
+    if (hasCap)
+        capValue = undiscountedOptionValue(capLevel, true, accruedIntegratedVariance, tStart, tau, tTotal);
+    if (hasFloor)
+        floorValue = undiscountedOptionValue(floorLevel, false, accruedIntegratedVariance, tStart, tau, tTotal);
 
+    Real undiscounted;
+    std::string optionType;
+    if (hasCap && hasFloor) {
+        undiscounted = floorValue - capValue;
+        optionType = "Collar";
+    } else if (hasCap) {
+        undiscounted = capValue;
+        optionType = "Cap";
+    } else {
+        undiscounted = floorValue;
+        optionType = "Floor";
+    }
     const DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
     const Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
 
@@ -267,8 +284,15 @@ void SemiAnalyticalVarianceCapFloorFatoneEngine::calculate() const {
     results_.value = multiplier * df * arguments_.notional * 10000.0 * undiscounted;
 
     if (generateAdditionalResults_) {
-        results_.additionalResults["OptionType"] = std::string(isCall ? "Cap" : "Floor");
-        results_.additionalResults["VarianceLevel"] = level;
+        results_.additionalResults["OptionType"] = optionType;
+        if (hasCap) {
+            results_.additionalResults["VarianceLevelCap"] = capLevel;
+            results_.additionalResults["UndiscountedCapValue"] = capValue;
+        }
+        if (hasFloor) {
+            results_.additionalResults["VarianceLevelFloor"] = floorLevel;
+            results_.additionalResults["UndiscountedFloorValue"] = floorValue;
+        }
         results_.additionalResults["UndiscountedOptionValue"] = undiscounted;
         results_.additionalResults["accruedVariance"] = accruedVariance;
         results_.additionalResults["totalVariance"] = expectedTotalVariance;
