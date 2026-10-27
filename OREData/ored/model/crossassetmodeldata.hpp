@@ -36,6 +36,8 @@
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/inflation/inflationmodeldata.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
+#include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/model/irmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/xmlutils.hpp>
@@ -338,7 +340,6 @@ public:
                         std::map<std::string, QuantLib::ext::shared_ptr<CrCirData>>& crCirMap);
     //! helper to convert COM data, possibly including defaulta, into a COM config vector
     void buildComConfigs(std::map<std::string, QuantLib::ext::shared_ptr<CommoditySchwartzData>>& comMap);
-
 private:
     struct HandleComp {
         bool operator()(const Handle<Quote>& x, const Handle<Quote>& y) const {

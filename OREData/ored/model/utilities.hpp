@@ -32,6 +32,7 @@
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fxindex.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
@@ -112,6 +113,10 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
                                   const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>());
+
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization =
+                                      QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>());
 
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& realRateBasket,
                                   const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& indexBasket,

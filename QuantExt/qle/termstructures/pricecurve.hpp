@@ -32,8 +32,11 @@
 #include <ql/math/comparison.hpp>
 #include <ql/patterns/lazyobject.hpp>
 #include <ql/quote.hpp>
+#include <ql/shared_ptr.hpp>
 #include <ql/termstructures/interpolatedcurve.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
+
+#include <map>
 
 namespace QuantExt {
 
@@ -135,7 +138,7 @@ private:
     std::vector<QuantLib::Handle<PriceTermStructure>> bases_;
     std::vector<double> multiplier_;
     std::vector<std::vector<QuantLib::Real>> basesOffset_;
-    
+
     void initialise();
     void populateDatesFromTenors() const;
     void populateDatesFromExpiries() const;
