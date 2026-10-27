@@ -147,9 +147,9 @@ void StressScenarioGenerator::generateScenario(StressTestData& data) {
 
     // Get date associated with the stress test case.
     Date d = baseScenario_->asof();
-    if (auto p = boost::get<Date>(&data.date))
+    if (const auto* p = std::get_if<Date>(&data.date))
         d = *p;
-    else if (auto p = boost::get<Period>(&data.date))
+    else if (const auto* p = std::get_if<Period>(&data.date))
         d += *p;
 
     // Scenario to be populated.

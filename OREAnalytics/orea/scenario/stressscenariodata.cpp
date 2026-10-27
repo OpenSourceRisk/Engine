@@ -304,8 +304,10 @@ void StressTestScenarioData::fromXML(XMLNode* root) {
 
         DLOG("Get date / date shift");
         auto date = XMLUtils::getChildValue(testCase, "Date", false);
-        if (!date.empty())
-            test.date = data::parseDateOrPeriod(date);
+        if (!date.empty()) {
+            auto parsed = data::parseDateOrPeriod(date);
+            std::visit([&test](const auto& value) { test.date = value; }, parsed);
+        }
 
         DLOG("Get par shift parameters");
         XMLNode* parShiftsNode = XMLUtils::getChildNode(testCase, "ParShifts");
