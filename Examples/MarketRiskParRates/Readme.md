@@ -578,6 +578,10 @@ Another feature shown in the `Mixed` example is the use of an exogenous tenor st
 </IndexCurve>
 ```
 
+### Example: `FutureConvAdj...Curves`
+
+The examples `FutureConvAdjOriginalCurves` and `FutureConvAdjRedefinedCurves` show that `Future` segments in yield curve configurations can have `IncludeConvexityAdjustment` set to `true` and that the implied par future quotes take these convexity adjustments into account. In particular, in the output `sensitivity_config.csv` file, the implied future prices in the `BaseValue` column match the input future prices in the `marketdata.csv` file. This works when using the original curve configurations from the *main curve configuration* as shown in `FutureConvAdjOriginalCurves` or when using redefined curve configurations from a separate *par curve configuration* as shown in `FutureConvAdjRedefinedCurves`. Note that when `IncludeConvexityAdjustment` is set to `true`, the convexity adjustment quote associated with the configured future price quote must be present in the `marketdata.csv` file. In particular, the set-up does not imply a convexity adjustment because it can't in theory and hence it does not allow for shifts of the convexity adjustment quotes. The convexity adjustment quotes are taken from the market data file and are fixed.
+
 ## Par Rates in Stress Analysis
 
 The `Input/Stress` directory contains various stress test analysis configurations that demonstrate the use of par rates in stress testing. Each example is described in the sections below where the section name is the example directory name. The corresponding expected output for each of the examples is given in `ExpectedOutput/Stress`. The idea of using par rates from the *main curve configuration* or redefined implied par rates from a separate *par curve configuration* is identical to that described in [Par Rates in Sensitivity Analysis](#par-rates-in-sensitivity-analysis) above. The XML configuration of the par curves is described in the ORE User Guide in the section *Direct Par Stress Analysis*.

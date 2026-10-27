@@ -147,6 +147,20 @@ template <class E> E getDiscretization(const DI disc, const MT mt) {
             << disc << "' to a suitable marginal discretization for model type '" << mt << ".");
     }
 
+CommoditySchwartzModel::Discretization getComSchwartzDiscretization(CrossAssetModel::Discretization discretization) {
+    if (discretization == CrossAssetModel::Discretization::Euler)
+        return CommoditySchwartzModel::Discretization::Euler;
+    else
+        return CommoditySchwartzModel::Discretization::Exact;
+}
+
+CommoditySchwartzNfModel::Discretization getComSchwartzNfDiscretization(CrossAssetModel::Discretization discretization) {
+    if (discretization == CrossAssetModel::Discretization::Euler)
+        return CommoditySchwartzNfModel::Discretization::Euler;
+    else
+        QL_FAIL("N-factor commodity schwarz model supports only Euler disc");
+}
+
 } // namespace
 
 CrossAssetModel::CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
@@ -397,6 +411,8 @@ CrossAssetModel::getComponentType(const Size i) const {
         return std::make_pair(CrossAssetModel::AssetType::EQ, CrossAssetModel::ModelType::BS);
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::COM, CrossAssetModel::ModelType::BS);
+    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::COM, CrossAssetModel::ModelType::SCHWARTZNF);
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::CrState, CrossAssetModel::ModelType::GENERIC);
     QL_REQUIRE(p_[i] != nullptr, "parametrization " << i << " is nullptr.");
@@ -433,6 +449,8 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return p->m();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -477,6 +495,8 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 0;
+    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 0;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -518,6 +538,8 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return p->n();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -724,14 +746,17 @@ void CrossAssetModel::initializeParametrizations() {
 
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::COM) {
-        QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> csp =
-            QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]);
-        QuantLib::ext::shared_ptr<CommoditySchwartzModel> csm =
-            csp ? QuantLib::ext::make_shared<CommoditySchwartzModel>(
-                      csp, getDiscretization<CommoditySchwartzModel::Discretization>(discretization_,
-                                                                                     CrossAssetModel::ModelType::BS))
-                : nullptr;
-        comModels_.push_back(csm);
+        if (getComponentType(i).second == ModelType::BS) {
+            QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> csp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]);
+            QuantLib::ext::shared_ptr<CommoditySchwartzModel> csm = csp ? 
+                QuantLib::ext::make_shared<CommoditySchwartzModel>(csp, getComSchwartzDiscretization(discretization_)) : nullptr;
+            comModels_.push_back(csm);
+        } else if (getComponentType(i).second == ModelType::SCHWARTZNF) {
+            QuantLib::ext::shared_ptr<CommoditySchwartzNfParametrization> csp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfParametrization>(p_[i]);
+            QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> csm = csp ? 
+                QuantLib::ext::make_shared<CommoditySchwartzNfModel>(csp, getComSchwartzNfDiscretization(discretization_)) : nullptr;
+            comModels_.push_back(csm);
+        }
         updateIndices(CrossAssetModel::AssetType::COM, i, cIdxTmp, wIdxTmp, pIdxTmp, aIdxTmp);
         cIdxTmp += getNumberOfBrownians(i);
         wIdxTmp += getNumberOfBrownians(i) + getNumberOfAuxBrownians(i);
@@ -759,12 +784,17 @@ void CrossAssetModel::initializeParametrizations() {
     // check the equity currencies to ensure they are covered by CrossAssetModel
     for (Size i = 0; i < components(CrossAssetModel::AssetType::COM); ++i) {
         Currency comCcy = com(i)->currency();
+        std::string comName;
         try {
+            if (getComponentType(i).second == ModelType::BS)
+                comName = combs(i)->name();
+            else if (getComponentType(i).second == ModelType::SCHWARTZNF)
+                comName = comschwartznf(i)->parametrization()->name();
             Size comCcyIdx = ccyIndex(comCcy);
-            QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
-                       "Invalid currency for commodity " << combs(i)->name());
+                QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
+                       "Invalid currency for commodity " << comName);
         } catch (...) {
-            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << combs(i)->name());
+            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << comName);
         }
     }
 
@@ -934,6 +964,34 @@ void CrossAssetModel::calibrateBsVolatilitiesGlobal(
     } else {
         calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
     }
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenSeasonalityIterative(
+    const AssetType& assetType, const Size name, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
+    const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
+    comschwartznf(name)->calibrateAndersenSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenPeriodicSeasonalityIterative(
+    const AssetType& assetType, const Size name,
+    const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+    const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
+               "Unsupported AssetType for SCHWARTZNF periodic seasonality calibration");
+    comschwartznf(name)->calibrateAndersenPeriodicSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenGlobal(
+    const AssetType& assetType, const Size name, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,
+    const Constraint& constraint, const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
+    comschwartznf(name)->calibrateAndersenGlobal(helpers, method, endCriteria, toCalibrate, constraint, weights);
     update();
 }
 

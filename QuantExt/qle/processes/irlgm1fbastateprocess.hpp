@@ -23,8 +23,10 @@
 
 #pragma once
 
-#include <ql/stochasticprocess.hpp>
 #include <qle/models/irlgm1fparametrization.hpp>
+
+#include <ql/stochasticprocess.hpp>
+#include <ql/processes/pathindependentcache.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -39,9 +41,7 @@ public:
     Array initialValues() const override;
     Array drift(Time t, const Array& s) const override;
     Matrix diffusion(Time t, const Array& s) const override;
-
-    // enables and resets the cache, once enabled the simulated times must stay the stame
-    void resetCache(const Size timeSteps) const;
+    void resetCache(const Size timeSteps) const override;
 
 private:
     Matrix diffusionImpl(Time t, const Array& s) const;
@@ -49,14 +49,8 @@ private:
     QuantLib::ext::shared_ptr<IrLgm1fParametrization> p_;
     bool evaluateBankAccount_;
 
-    mutable bool cacheNotReady_drift_ = true;
-    mutable bool cacheNotReady_diffusion_ = true;
-    mutable Size timeStepsToCache_drift_ = 0;
-    mutable Size timeStepsToCache_diffusion_ = 0;
-    mutable Size timeStepCache_drift_ = 0;
-    mutable Size timeStepCache_diffusion_ = 0;
-    mutable std::vector<Array> cache_drift_;
-    mutable std::vector<Matrix> cache_diffusion_;
+    mutable PathIndependentCache<Array> driftCache_;
+    mutable PathIndependentCache<Matrix> diffusionCache_;
 };
 
 } // namespace QuantExt

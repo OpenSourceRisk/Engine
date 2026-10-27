@@ -100,11 +100,17 @@ protected:
 };
 
 inline Real CommoditySchwartzConstantParametrization::direct(const Size i, const Real x) const { 
-        return x * x; 
+    if (i != 2)    
+        return x * x;
+    else 
+        return x;
 }
 
 inline Real CommoditySchwartzConstantParametrization::inverse(const Size i, const Real y) const {   
+    if (i != 2)   
         return std::sqrt(y);
+    else 
+        return y;
 }
 
 inline Real CommoditySchwartzConstantParametrization::variance(const Time t) const {

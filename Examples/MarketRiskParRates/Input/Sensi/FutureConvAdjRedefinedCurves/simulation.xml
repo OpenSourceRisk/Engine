@@ -1,0 +1,25 @@
+<Simulation>
+  <Market>
+    <BaseCurrency>USD</BaseCurrency>
+    <Currencies>
+      <Currency>EUR</Currency>
+      <Currency>USD</Currency>
+    </Currencies>
+    <FxRates>
+      <CurrencyPairs>
+        <CurrencyPair>EURUSD</CurrencyPair>
+      </CurrencyPairs>
+    </FxRates>
+    <Indices>
+      <Index>EUR-ESTER</Index>
+      <Index>EUR-EURIBOR-3M</Index>
+      <Index>USD-SOFR</Index>
+    </Indices>
+    <CreditStates>
+      <NumberOfFactors>0</NumberOfFactors>
+    </CreditStates>
+    <AggregationScenarioDataCreditStates>
+      <NumberOfFactors>0</NumberOfFactors>
+    </AggregationScenarioDataCreditStates>
+  </Market>
+</Simulation>

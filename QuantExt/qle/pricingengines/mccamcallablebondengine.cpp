@@ -367,23 +367,14 @@ void McCamCallableBondBaseEngine::generatePathValues(const std::vector<Real>& si
 
     QuantLib::ext::shared_ptr<StochasticProcess> process;
     if (model_->dimension() == 1) {
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<IrLgm1fStateProcess>(model_->lgm(0)->stateProcess())) {
-            tmp->resetCache(timeGrid.size() - 1);
-            process = tmp;
-        }
-    }
-    if (process == nullptr) {
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(stateProcess_)) {
-            tmp->resetCache(timeGrid.size() - 1);
-            process = tmp;
-        }
+        process = model_->lgm(0)->stateProcess();
+    } else {
+        process = stateProcess_;
     }
 
-    QL_REQUIRE(process != nullptr,
-               "McMultiLegBaseEngine::generatePathValues(): could not get process. Internal error.");
-
+    process->resetCache(timeGrid.size() - 1);
     auto pathGenerator = makeMultiPathGenerator(calibrationPathGenerator_, process, timeGrid, calibrationSeed_,
-                                                ordering_, directionIntegers_);
+        ordering_, directionIntegers_);
 
     // generated paths always contain t = 0 but simulationTimes might or might not contain t = 0
     Size offset = QuantLib::close_enough(simulationTimes.front(), 0.0) ? 0 : 1;

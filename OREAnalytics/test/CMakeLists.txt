@@ -5,6 +5,7 @@ amcbermudanswaption.cpp
 cube.cpp
 historicalscenariogenerator.cpp
 frtbriskweights.cpp
+kva.cpp
 nettedexpsoure.cpp
 observationmode.cpp
 parsensitivityanalysis.cpp

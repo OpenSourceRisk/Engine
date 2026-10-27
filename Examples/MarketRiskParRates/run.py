@@ -14,6 +14,8 @@ cases = [
     "Input/Sensi/ParConverted/run.py",
     "Input/Sensi/PointwiseRedefined/run.py",
     "Input/Sensi/Mixed/run.py",
+    "Input/Sensi/FutureConvAdjOriginalCurves/run.py",
+    "Input/Sensi/FutureConvAdjRedefinedCurves/run.py",
     "Input/Stress/OriginalCurves/run.py",
     "Input/Stress/OriginalCurvesMultiThreaded/run.py",
     "Input/Stress/RedefinedCurves/run.py"
