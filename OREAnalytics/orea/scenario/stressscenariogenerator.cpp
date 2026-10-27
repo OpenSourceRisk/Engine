@@ -113,7 +113,7 @@ StressScenarioGenerator::StressScenarioGenerator(const QuantLib::ext::shared_ptr
                                                                    : stressData_->useSpreadedTermStructures();
 
     QL_REQUIRE(stressData_, "StressScenarioGenerator: stressData is null");
-
+    
     generateScenarios();
 }
 

@@ -168,17 +168,24 @@ public:
 } // namespace ore
 
 %shared_ptr(ore::data::CommoditySchwartzData)
+%shared_ptr(ore::data::CommoditySchwartz1fData)
 namespace ore {
 namespace data {
 class CommoditySchwartzData {
 public:
-    CommoditySchwartzData();
     std::string& name();
     std::string& currency();
     std::vector<std::string>& optionExpiries();
     std::vector<std::string>& optionStrikes();
-    void fromXML(ore::data::XMLNode* node);
-    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc);
+    virtual void fromXML(ore::data::XMLNode* node) = 0;
+    virtual ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const = 0;
+};
+
+class CommoditySchwartz1fData : public CommoditySchwartzData {
+public:
+    CommoditySchwartz1fData();
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 };
 } // namespace data
 } // namespace ore
