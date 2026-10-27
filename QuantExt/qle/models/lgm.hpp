@@ -68,6 +68,11 @@ public:
                                 const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                     Handle<YieldTermStructure>()) const override;
 
+    bool supportsDiscountBondPrecomputation() const override { return true; }
+    Array precomputeDiscountBondParameters(
+        Time t, Time T, const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const override;
+    Real discountBond(const Array& parameters, const Array& x) const override;
+
     QuantLib::Real numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                       Handle<YieldTermStructure>()) const override;
@@ -178,6 +183,25 @@ inline QuantLib::Real
 LinearGaussMarkovModel::discountBond(const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
                                      const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     return discountBond(t, T, x[0], discountCurve);
+}
+
+inline Array LinearGaussMarkovModel::precomputeDiscountBondParameters(
+    Time t, Time T, const Handle<YieldTermStructure>& discountCurve) const {
+    if (QuantLib::close_enough(t, T))
+        return Array{1.0, 0.0, 0.0};
+    QL_REQUIRE(T >= t && t >= 0.0,
+               "T(" << T << ") >= t(" << t << ") >= 0 required in LGM::precomputeDiscountBondParameters");
+    const Real Ht = parametrization_->H(t);
+    const Real HT = parametrization_->H(T);
+    const auto& curve = discountCurve.empty() ? parametrization_->termStructure() : discountCurve;
+    return Array{curve->discount(T) / curve->discount(t), -(HT - Ht),
+                 -0.5 * parametrization_->zeta(t) * (HT * HT - Ht * Ht)};
+}
+
+inline Real LinearGaussMarkovModel::discountBond(const Array& parameters, const Array& x) const {
+    QL_REQUIRE(parameters.size() == 3, "LGM::discountBond(): expected 3 precomputed parameters");
+    QL_REQUIRE(x.size() == 1, "LGM::discountBond(): expected a state of dimension 1");
+    return parameters[0] * std::exp(parameters[1] * x[0] + parameters[2]);
 }
 
 inline QuantLib::Real

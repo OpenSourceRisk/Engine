@@ -28,6 +28,8 @@
 #include <ql/termstructures/yieldtermstructure.hpp>
 #include <ql/math/comparison.hpp>
 
+#include <map>
+
 namespace QuantExt {
 using namespace QuantLib;
 
@@ -61,14 +63,25 @@ public:
 
     virtual void update() override;
 
+    /*! Cache state-independent bond parameters across reference times and states; updates invalidate the cache. */
+    void enableCache(bool enabled = true) {
+        enableCache_ = enabled;
+        discountBondParameters_.clear();
+    }
+
 protected:
     Real discountImpl(Time t) const override;
+    Real discountBond(Time t, const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const;
 
     const QuantLib::Handle<IrModel> model_;
     const bool purelyTimeBased_;
     Date referenceDate_;
     Real relativeTime_;
     Array state_;
+
+private:
+    bool enableCache_ = false;
+    mutable std::map<std::pair<Time, Time>, Array> discountBondParameters_;
 };
 
 //! Model Implied Yts Fwd Corrected
@@ -175,6 +188,7 @@ inline void ModelImpliedYieldTermStructure::move(const Time t, const Array& s) {
 }
 
 inline void ModelImpliedYieldTermStructure::update() {
+    discountBondParameters_.clear();
     if (!purelyTimeBased_) {
         relativeTime_ = dayCounter().yearFraction(model_->termStructure()->referenceDate(), referenceDate_);
     }
@@ -183,7 +197,20 @@ inline void ModelImpliedYieldTermStructure::update() {
 
 inline Real ModelImpliedYieldTermStructure::discountImpl(Time t) const {
     QL_REQUIRE(t >= 0.0, "negative time (" << t << ") given");
-    return model_->discountBond(relativeTime_, relativeTime_ + t, state_);
+    return discountBond(t);
+}
+
+inline Real ModelImpliedYieldTermStructure::discountBond(
+    Time t, const Handle<YieldTermStructure>& discountCurve) const {
+    if (!enableCache_ || !model_->supportsDiscountBondPrecomputation())
+        return model_->discountBond(relativeTime_, relativeTime_ + t, state_, discountCurve);
+    const auto key = std::make_pair(relativeTime_, t);
+    auto it = discountBondParameters_.find(key);
+    if (it == discountBondParameters_.end()) {
+        auto parameters = model_->precomputeDiscountBondParameters(relativeTime_, relativeTime_ + t, discountCurve);
+        it = discountBondParameters_.emplace(key, std::move(parameters)).first;
+    }
+    return model_->discountBond(it->second, state_);
 }
 
 inline Real ModelImpliedYtsFwdFwdCorrected::discountImpl(Time t) const {
@@ -192,7 +219,7 @@ inline Real ModelImpliedYtsFwdFwdCorrected::discountImpl(Time t) const {
     if (QuantLib::close_enough(relativeTime_, 0.0)) {
         return targetCurve_->discount(t);
     } else {
-        return model_->discountBond(relativeTime_, relativeTime_ + t, state_, targetCurve_);
+        return discountBond(t, targetCurve_);
     }
 }
 
