@@ -347,7 +347,7 @@ void CalendarParser::reset() {
         {"KZT", AmendedCalendar(WeekendsOnly(), "KZT")},
         {"MAD", AmendedCalendar(WeekendsOnly(), "MAD")},
         {"MXV", AmendedCalendar(WeekendsOnly(), "MXV")},
-        {"NGN", AmendedCalendar(WeekendsOnly(), "MGN")},
+        {"NGN", AmendedCalendar(WeekendsOnly(), "NGN")},
         {"OMR", AmendedCalendar(IslamicWeekendsOnly(), "OMR")},
         {"PKR", AmendedCalendar(WeekendsOnly(), "PKR")},
         {"QAR", AmendedCalendar(IslamicWeekendsOnly(), "QAR")},
