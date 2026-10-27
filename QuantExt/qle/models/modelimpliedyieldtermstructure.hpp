@@ -28,7 +28,7 @@
 #include <ql/termstructures/yieldtermstructure.hpp>
 #include <ql/math/comparison.hpp>
 
-#include <map>
+#include <ql/processes/pathindependentcache.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -63,10 +63,33 @@ public:
 
     virtual void update() override;
 
-    /*! Cache state-independent bond parameters across reference times and states; updates invalidate the cache. */
-    void enableCache(bool enabled = true) {
-        enableCache_ = enabled;
+    /*! Cache state-independent discount bond parameters for a repeating simulation grid.
+
+        The cache is organized by discount-query position: the first query after move() uses one
+        PathIndependentCache<Array>, the second query uses another, etc. Each of these caches stores
+        parameters for simulationDates distinct reference times. Thus query position selects the
+        pillar, and the reference time selects the simulation date within that pillar's cache.
+        The first traversal populates the caches; subsequent paths reuse the parameters with new states.
+
+        This is intended for a fixed date/pillar schedule, as in CrossAssetModelScenarioGenerator:
+        - Traverse the same distinct reference times in the same order on every path.
+        - At each date, issue the same number and order of discount queries on every path.
+          A query's maturity may differ between dates, but must repeat at that date on subsequent paths.
+        - Each query position must be visited on simulationDates distinct reference times before
+          repeating the grid. Count only dates that actually reach discountBond(); e.g. the forward-
+          corrected curve bypasses it at reference time zero.
+        - move(), referenceDate(), referenceTime() and state() reset the query position. Do not reset
+          it partway through a date's query sequence unless replaying that sequence from the start.
+
+        Variable query counts can leave individual caches unready, preventing reuse. Changed dates,
+        maturities or query order can cause validation errors; arbitrary query schedules are unsupported.
+        Pass zero to disable caching. Model and curve updates invalidate all cached parameters, so
+        reuse after an update requires another complete grid traversal. Models without precomputation
+        support continue to use their ordinary discountBond() implementation. */
+    void enableCache(Size simulationDates) {
+        simulationDates_ = simulationDates;
         discountBondParameters_.clear();
+        discountQuery_ = 0;
     }
 
 protected:
@@ -80,8 +103,9 @@ protected:
     Array state_;
 
 private:
-    bool enableCache_ = false;
-    mutable std::map<std::pair<Time, Time>, Array> discountBondParameters_;
+    Size simulationDates_ = 0;
+    mutable Size discountQuery_ = 0;
+    mutable std::vector<PathIndependentCache<Array>> discountBondParameters_;
 };
 
 //! Model Implied Yts Fwd Corrected
@@ -147,32 +171,30 @@ inline void ModelImpliedYieldTermStructure::referenceDate(const Date& d) {
     QL_REQUIRE(!purelyTimeBased_, "reference date not available for purely "
                                   "time based term structure");
     referenceDate_ = d;
-    update();
+    relativeTime_ = dayCounter().yearFraction(model_->termStructure()->referenceDate(), referenceDate_);
+    discountQuery_ = 0;
+    notifyObservers();
 }
 
 inline void ModelImpliedYtsFwdFwdCorrected::referenceDate(const Date& d) {
-    QL_REQUIRE(!purelyTimeBased_, "reference date not available for purely "
-                                  "time based term structure");
-    referenceDate_ = d;
-    update();
+    ModelImpliedYieldTermStructure::referenceDate(d);
 }
 
 inline void ModelImpliedYieldTermStructure::referenceTime(const Time t) {
     QL_REQUIRE(purelyTimeBased_, "reference time can only be set for purely "
                                  "time based term structure");
     relativeTime_ = t;
+    discountQuery_ = 0;
     notifyObservers();
 }
 
 inline void ModelImpliedYtsFwdFwdCorrected::referenceTime(const Time t) {
-    QL_REQUIRE(purelyTimeBased_, "reference time can only be set for purely "
-                                 "time based term structure");
-    relativeTime_ = t;
-    notifyObservers();
+    ModelImpliedYieldTermStructure::referenceTime(t);
 }
 
 inline void ModelImpliedYieldTermStructure::state(const Array& s) {
     state_ = s;
+    discountQuery_ = 0;
     notifyObservers();
 }
 
@@ -189,6 +211,7 @@ inline void ModelImpliedYieldTermStructure::move(const Time t, const Array& s) {
 
 inline void ModelImpliedYieldTermStructure::update() {
     discountBondParameters_.clear();
+    discountQuery_ = 0;
     if (!purelyTimeBased_) {
         relativeTime_ = dayCounter().yearFraction(model_->termStructure()->referenceDate(), referenceDate_);
     }
@@ -202,15 +225,17 @@ inline Real ModelImpliedYieldTermStructure::discountImpl(Time t) const {
 
 inline Real ModelImpliedYieldTermStructure::discountBond(
     Time t, const Handle<YieldTermStructure>& discountCurve) const {
-    if (!enableCache_ || !model_->supportsDiscountBondPrecomputation())
+    if (simulationDates_ == 0 || !model_->supportsDiscountBondPrecomputation())
         return model_->discountBond(relativeTime_, relativeTime_ + t, state_, discountCurve);
-    const auto key = std::make_pair(relativeTime_, t);
-    auto it = discountBondParameters_.find(key);
-    if (it == discountBondParameters_.end()) {
-        auto parameters = model_->precomputeDiscountBondParameters(relativeTime_, relativeTime_ + t, discountCurve);
-        it = discountBondParameters_.emplace(key, std::move(parameters)).first;
+    if (discountQuery_ == discountBondParameters_.size())
+        discountBondParameters_.emplace_back(simulationDates_);
+    auto& cache = discountBondParameters_[discountQuery_++];
+    if (!cache.ready()) {
+        const auto parameters = model_->precomputeDiscountBondParameters(relativeTime_, relativeTime_ + t, discountCurve);
+        cache.add(parameters, relativeTime_, t);
+        return model_->discountBond(parameters, state_);
     }
-    return model_->discountBond(it->second, state_);
+    return model_->discountBond(cache.get(relativeTime_, t), state_);
 }
 
 inline Real ModelImpliedYtsFwdFwdCorrected::discountImpl(Time t) const {

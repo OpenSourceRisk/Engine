@@ -137,8 +137,8 @@ BOOST_AUTO_TEST_CASE(testHwQgDiscountBondPrecomputation) {
         Handle<IrModel> handle(model);
         ModelImpliedYieldTermStructure cached(handle, Actual365Fixed(), true);
         ModelImpliedYtsFwdFwdCorrected cachedFwd(handle, targetCurve, Actual365Fixed(), true);
-        cached.enableCache();
-        cachedFwd.enableCache();
+        cached.enableCache(3);
+        cachedFwd.enableCache(2);
         auto checkCurves = [&]() {
             for (Real level : {-0.01, 0.0, 0.02}) {
                 const Array state(dimension, level);
@@ -158,6 +158,12 @@ BOOST_AUTO_TEST_CASE(testHwQgDiscountBondPrecomputation) {
         const Size calls = model->precomputations;
         checkCurves();
         BOOST_CHECK_EQUAL(model->precomputations, calls);
+        cached.move(0.0, Array(dimension, 0.01));
+        cached.discount(0.0);
+        BOOST_CHECK_THROW(cached.discount(1.23), Error);
+        cached.move(0.0, Array(dimension, 0.01));
+        cached.discount(0.0);
+        BOOST_CHECK_CLOSE(cached.discount(0.83), model->discountBond(0.0, 0.83, Array(dimension, 0.01)), 1.0E-10);
         auto checkInvalidation = [&]() {
             const Size before = model->precomputations;
             checkCurves();
@@ -173,11 +179,27 @@ BOOST_AUTO_TEST_CASE(testHwQgDiscountBondPrecomputation) {
         params[0] *= 1.1;
         model->setParams(params);
         checkInvalidation();
-        cached.enableCache(false);
-        cachedFwd.enableCache(false);
+        cached.enableCache(0);
+        cachedFwd.enableCache(0);
         const Size before = model->precomputations;
         checkCurves();
         BOOST_CHECK_EQUAL(model->precomputations, before);
+
+        ModelImpliedYtsFwdFwdCorrected dated(handle, targetCurve, Actual365Fixed());
+        dated.enableCache(2);
+        for (Size path = 0; path < 2; ++path) {
+            const Size beforePath = model->precomputations;
+            const Array state(dimension, 0.01 * path);
+            for (const Date date : {today + 180, today + 365}) {
+                dated.move(date, state);
+                const Time t = curve->timeFromReference(date);
+                for (Time tenor : {0.83, 2.0})
+                    BOOST_CHECK_CLOSE(dated.discount(tenor),
+                                      model->discountBond(t, t + tenor, state, targetCurve), 1.0E-10);
+            }
+            if (path == 1)
+                BOOST_CHECK_EQUAL(model->precomputations, beforePath);
+        }
     };
 
     for (Size factors : {1, 2}) {
