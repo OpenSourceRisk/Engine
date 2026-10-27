@@ -31,7 +31,7 @@
 #include <qle/cashflows/subperiodscoupon.hpp>
 #include <qle/indexes/equityindex.hpp>
 #include <qle/indexes/fxindex.hpp>
-#include <qle/pricingengines/mcenginecashflowinfo.hpp>
+#include <qle/pricingengines/mccashflowinfo.hpp>
 
 #include <ql/cashflows/averagebmacoupon.hpp>
 #include <ql/cashflows/capflooredcoupon.hpp>
@@ -57,6 +57,8 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
     auto today = model->irlgm1f(0)->termStructure()->referenceDate();
     this->legNo = legNo;
     this->cfNo = cfNo;
+    this->payDate = flow->date();
+    this->payCurrency = payCcy;
     this->payTime = time(model, flow->date());
     this->payCcyIndex = model->ccyIndex(payCcy);
     this->payer = payer;
@@ -300,7 +302,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, ibor, simTime, fixedRate, isFxLinked,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, ibor, simTime, fixedRate, isFxLinked,
                                   fxLinkedForeignNominal, fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx,
                                   fxLinkedFixedFxRate, isCapFloored, isNakedOption, effFloor, effCap, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx,
@@ -383,7 +385,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, ibor, simTime, fixedRate, isFxLinked,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, ibor, simTime, fixedRate, isFxLinked,
                                   fxLinkedForeignNominal, fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx,
                                   fxLinkedFixedFxRate, isCapFloored, isNakedOption, effFloor, effCap, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx,
@@ -476,7 +478,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, cms, simTime, fixedRate, isFxLinked,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, cms, simTime, fixedRate, isFxLinked,
                                   fxLinkedForeignNominal, fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx,
                                   fxLinkedFixedFxRate, isCapFloored, isNakedOption, effFloor, effCap, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx,
@@ -587,7 +589,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, on, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, on, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx, simIdx,
                                   multiplier](const Size n,
@@ -680,7 +682,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, cfon, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, cfon, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx, simIdx,
                                   multiplier](const Size n,
@@ -775,7 +777,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, av, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, av, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx, simIdx,
                                   multiplier](const Size n,
@@ -868,7 +870,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, cfav, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, cfav, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx, simIdx,
                                   multiplier](const Size n,
@@ -933,7 +935,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, bma, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, bma, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx,
                                   multiplier](const Size n,
@@ -994,7 +996,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
         }
 
         this->amountCalculator =
-            [&lgmVectorised, indexCcyIdx, cfbma, simTime, isFxLinked, fxLinkedForeignNominal, fxLinkedSourceCcyIdx,
+            [lgmVectorised, indexCcyIdx, cfbma, simTime, isFxLinked, fxLinkedForeignNominal, fxLinkedSourceCcyIdx,
              fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed, isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity,
              statesFxIdx, statesEqIdx,
              multiplier](const Size n, const std::vector<std::vector<const RandomVariable*>>& states) {
@@ -1056,7 +1058,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             statesEqIdx = simTimeCounter++;
         }
 
-        this->amountCalculator = [&lgmVectorised, indexCcyIdx, sub, simTime, isFxLinked, fxLinkedForeignNominal,
+        this->amountCalculator = [lgmVectorised, indexCcyIdx, sub, simTime, isFxLinked, fxLinkedForeignNominal,
                                   fxLinkedSourceCcyIdx, fxLinkedTargetCcyIdx, fxLinkedFixedFxRate, isFxIndexed,
                                   isEqIndexed, eqLinkedFixedPrice, eqLinkedQuantity, statesFxIdx, statesEqIdx,
                                   multiplier](const Size n,
@@ -1158,7 +1160,7 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
             }
         }
 
-        this->amountCalculator = [&model, today, &lgmVectorised, eq, irStartFixingIdx, eqStartFixingIdx, eqEndFixingIdx,
+        this->amountCalculator = [model, today, lgmVectorised, eq, irStartFixingIdx, eqStartFixingIdx, eqEndFixingIdx,
                                   fxStartFixingIdx, fxEndFixingIdx, fxSourceCcyIdx, fxTargetCcyIdx, eqCcyIndex,
                                   multiplier](const Size n,
                                               const std::vector<std::vector<const RandomVariable*>>& states) {
@@ -1300,6 +1302,42 @@ McCashflowInfo::McCashflowInfo(QuantLib::ext::shared_ptr<CashFlow> flow, const C
     }
 
     QL_FAIL("CashflowInfo: unhandled coupon leg " << legNo << " cashflow " << cfNo);
+}
+
+McCashflowPathState::McCashflowPathState(const std::vector<Real>& times,
+                                       const std::vector<std::vector<const RandomVariable*>>& paths,
+                                       const Array& initialState, Size samples)
+    : times_(times), paths_(paths), initialState_(initialState), samples_(samples) {}
+
+const RandomVariable& McCashflowPathState::state(Real t, Size modelIndex) {
+    QL_REQUIRE(modelIndex < initialState_.size(), "McCashflowPathState: invalid local model index");
+    const auto key = std::make_pair(t, modelIndex);
+    if (const auto it = states_.find(key); it != states_.end())
+        return it->second;
+    RandomVariable value(samples_, initialState_[modelIndex]);
+    if (t > 0.0) {
+        const auto upper = std::lower_bound(times_.begin(), times_.end(), t);
+        QL_REQUIRE(upper != times_.end(),
+            "McCashflowPathState: path extrapolation at " << t << " requested; extend simulation grid");
+        const Size right = std::distance(times_.begin(), upper);
+        if (QuantLib::close_enough(*upper, t)) {
+            value = *paths_.at(right).at(modelIndex);
+        } else {
+            const Real leftTime = right == 0 ? 0.0 : times_[right - 1];
+            const RandomVariable left = right == 0 ? value : *paths_.at(right - 1).at(modelIndex);
+            const Real alpha = (t - leftTime) / (*upper - leftTime);
+            value = (1.0 - alpha) * left + alpha * *paths_.at(right).at(modelIndex);
+        }
+    }
+    return states_.emplace(key, std::move(value)).first->second;
+}
+
+RandomVariable McCashflowPathState::amount(const McCashflowInfo& cf) {
+    std::vector<std::vector<const RandomVariable*>> cfStates(cf.simulationTimes.size());
+    for (Size i = 0; i < cf.simulationTimes.size(); ++i)
+        for (const Size modelIndex : cf.modelIndices.at(i))
+            cfStates[i].push_back(&state(cf.simulationTimes[i], modelIndex));
+    return cf.amountCalculator(samples_, cfStates) * (cf.payer ? -1.0 : 1.0);
 }
 
 } // namespace QuantExt

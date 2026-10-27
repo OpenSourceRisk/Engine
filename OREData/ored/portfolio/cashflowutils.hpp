@@ -124,6 +124,7 @@ std::vector<std::string> getLegCurrencies(const std::vector<LegInfo>& legInfo);
 std::vector<bool> getLegPayers(const std::vector<LegInfo>& legInfo);
 
 // Populate TradeCashflowReportData based on CashFlow. Note: cashfowNo and legNo will _not_ be populated.
+// Note: This method does not support includeOptionalData (mode Core / Report) or window
 TradeCashflowReportData getCashflowReportData(QuantLib::ext::shared_ptr<QuantLib::CashFlow> ptrFlow, const bool payer,
     const double multiplier, const std::string& baseCcy, const std::string ccy, const QuantLib::Date asof,
     const QuantLib::ext::shared_ptr<QuantLib::YieldTermStructure>& discountCurveCcy, const double fxCcyBase,
@@ -135,6 +136,7 @@ TradeCashflowReportData getCashflowReportData(QuantLib::ext::shared_ptr<QuantLib
     const QuantLib::ext::shared_ptr<QuantLib::YieldTermStructure>& discountCurveBaseCcy = nullptr);
 
 // Populate TradeCashflowReportData based on Leg(s). Note: cashfowNo and legNo will _not_ be populated.
+// Note: This method does not support includeOptionalData (mode Core / Report) or window
 std::vector<TradeCashflowReportData> getCashflowReportData(const std::vector<QuantLib::Leg>& legs,
     const std::vector<bool>& payer, const std::vector<double>& multiplier, const std::string& baseCcy,
     const std::vector<std::string>& ccys, const QuantLib::Date asof,

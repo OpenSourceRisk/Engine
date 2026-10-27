@@ -25,6 +25,7 @@
 
 #include <vector>
 #include <functional>
+#include <map>
 
 namespace QuantExt {
 
@@ -37,6 +38,8 @@ namespace QuantExt {
 //! without needing to know the details of the cashflow itself. 
 //! Its used to convert Cashflow objects into a form that is suitable for MC pricing engines.
 struct McCashflowInfo {
+    Date payDate;
+    Currency payCurrency;
     Size legNo = Null<Size>(), cfNo = Null<Size>();
     Real payTime = Null<Real>();
     Real exIntoCriterionTime = Null<Real>();
@@ -51,6 +54,23 @@ struct McCashflowInfo {
                  const Size cfNo, const Handle<CrossAssetModel>& model, const std::vector<LgmVectorised>& lgmVectorized,
                  const bool exerciseIntoIncludeSameDayFlows = true, const double tinyTime = 1e-10,
                  const Size cfOnCpnMaxSimTimes = 1, const Period cfOnCpnAddSimTimesCutoff = Period());
+};
+
+//! Reconstruct fixing states on AMC paths and evaluate undiscounted cashflow amounts.
+class McCashflowPathState {
+public:
+    McCashflowPathState(const std::vector<Real>& times,
+                        const std::vector<std::vector<const RandomVariable*>>& paths,
+                        const Array& initialState, Size samples);
+    const RandomVariable& state(Real t, Size modelIndex);
+    RandomVariable amount(const McCashflowInfo& cf);
+
+private:
+    const std::vector<Real>& times_;
+    const std::vector<std::vector<const RandomVariable*>>& paths_;
+    const Array& initialState_;
+    Size samples_;
+    std::map<std::pair<Real, Size>, RandomVariable> states_;
 };
 
 } // namespace QuantExt

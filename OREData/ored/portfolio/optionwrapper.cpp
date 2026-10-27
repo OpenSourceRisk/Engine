@@ -118,6 +118,57 @@ const std::map<std::string, QuantLib::ext::any>& OptionWrapper::additionalResult
     return exercised_ ? activeUnderlyingInstrument_->additionalResults() : instrument_->additionalResults();
 }
 
+
+std::vector<TradeCashflowReportData> OptionWrapper::cashflows(const std::string& baseCurrency,
+    const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+    const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode) const {
+
+    // in mode Report, just fall back on the default implementation of cashflows
+
+    if (mode == CashflowDataMode::Report)
+        return InstrumentWrapper::cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
+
+    // in mode Core, add premiums (identified by LegCashflowInclusion::Always), and if exercised either underlying flows
+    // for physical exercise, or cash settlement amount for cash exercise
+
+    Date asof = Settings::instance().evaluationDate();
+
+    std::vector<TradeCashflowReportData> result;
+
+    for(auto const& l : legInfo_) {
+        if(l.legCashflowInclusion == LegCashflowInclusion::Always) {
+            for (auto const& flow : l.leg) {
+                if (window ? !window->contains(flow->date()) : (flow->hasOccurred(asof) && !includePastCashflows))
+                    continue;
+                result.emplace_back();
+                result.back().payDate = flow->date();
+                result.back().amount = (l.legPayer ? -1.0 : 1.0) * flow->amount() * multiplier();
+                result.back().currency = l.legCurrency;
+            }
+        }
+    }
+
+    if(exercised_) {
+        if (isPhysicalDelivery_) {
+            auto tmp = activeUnderlyingInstrument_->cashflows(baseCurrency, market, configuration, includePastCashflows,
+                window, mode);
+            result.insert(result.end(), tmp.begin(), tmp.end());
+        } else {
+            if (window ? window->contains(exerciseSettlementDate_)
+                       : !(detail::simple_event(exerciseSettlementDate_).hasOccurred(asof) && !includePastCashflows)) {
+                // FIXME simplification: the exercise value might is not compounded to the settlement date and is not
+                // separated into possible flow contributions (different currencies, different signs)
+                result.emplace_back();
+                result.back().payDate = exerciseSettlementDate_;
+                result.back().amount = exerciseValue_ * (isLong() ? 1.0 : -1.0);
+                result.back().currency = activeUnderlyingInstrument_->npvCurrency();
+            }
+        }
+    }
+
+    return result;
+}
+
 bool EuropeanOptionWrapper::exercise() const {
     if (!exercisable_)
         return false;
