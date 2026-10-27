@@ -18,7 +18,6 @@
 
 #include <ored/report/utilities.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <boost/variant.hpp>
 
 namespace ore {
 namespace data {
@@ -106,8 +105,8 @@ QuantLib::ext::shared_ptr<InMemoryReport> flipReport(const QuantLib::ext::shared
 
     // get the new headers
     for (size_t j = 0; j < report->rows(); ++j) {
-        auto h = report->data(i, j);
-        if (std::string* hstr = boost::get<std::string>(&h))
+        const auto& h = report->data(i, j);
+        if (const std::string* hstr = std::get_if<std::string>(&h))
             r->addColumn(*hstr, rt, precision);
         else
             QL_FAIL("Must be of type string");

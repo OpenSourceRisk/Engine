@@ -641,27 +641,12 @@ string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCa
     return log.str();
 }
 
-namespace {
+Date optionMaturity(const std::variant<Date, Period>& maturity, const Calendar& calendar, const Date& referenceDate) {
 
-struct MaturityGetter : boost::static_visitor<Date> {
+    if (const auto* date = std::get_if<Date>(&maturity))
+        return *date;
 
-    MaturityGetter(const Calendar& calendar, const Date& referenceDate)
-        : calendar(calendar), referenceDate(referenceDate) {}
-
-    Date operator()(const Date& d) const { return d; }
-
-    Date operator()(const Period& p) const { return calendar.advance(referenceDate, p); }
-
-    Calendar calendar;
-    Date referenceDate;
-};
-
-} // namespace
-
-Date optionMaturity(const boost::variant<Date, Period>& maturity, const QuantLib::Calendar& calendar,
-                    const QuantLib::Date& referenceDate) {
-
-    return boost::apply_visitor(MaturityGetter(calendar, referenceDate), maturity);
+    return calendar.advance(referenceDate, std::get<Period>(maturity));
 }
 
 Real cpiCapFloorStrikeValue(const QuantLib::ext::shared_ptr<BaseStrike>& strike,

@@ -42,7 +42,7 @@ namespace {
 
 // helper that converts a context value to a ql additional result (i.e. QuantLib::ext::any)
 
-struct anyGetterCg : public boost::static_visitor<QuantLib::ext::any> {
+struct anyGetterCg {
     QuantLib::ext::any operator()(const RandomVariable& x) const {
         QL_FAIL("unexpected call to anyGetter (RandomVariable)");
     }
@@ -53,7 +53,9 @@ struct anyGetterCg : public boost::static_visitor<QuantLib::ext::any> {
     QuantLib::ext::any operator()(const Filter& x) const { QL_FAIL("unexpected call to anyGetter (Filter)"); }
 };
 
-QuantLib::ext::any valueToAnyCg(const ValueType& v) { return boost::apply_visitor(anyGetterCg(), v); }
+QuantLib::ext::any valueToAnyCg(const ValueType& v) {
+    return std::visit(anyGetterCg(), v);
+}
 
 double externalAverage(const std::vector<double>& v) {
     boost::accumulators::accumulator_set<double, boost::accumulators::stats<boost::accumulators::tag::mean>> acc;
@@ -68,9 +70,9 @@ double externalAverage(const std::vector<double>& v) {
 Real ScriptedInstrumentPricingEngineCG::addMcErrorEstimate(const std::string& label, const ValueType& v) const {
     if (model_->type() != ModelCG::Type::MC)
         return Null<Real>();
-    if (v.which() != ValueTypeWhich::Number)
+    if (v.index() != ValueTypeWhich::Number)
         return Null<Real>();
-    Real var = variance(boost::get<RandomVariable>(v)).at(0);
+    Real var = variance(std::get<RandomVariable>(v)).at(0);
     Real errEst = std::sqrt(var / static_cast<double>(model_->size()));
     if (!label.empty())
         instrumentAdditionalResults_[label] = errEst;
@@ -162,8 +164,8 @@ void ScriptedInstrumentPricingEngineCG::buildComputationGraph(
     // set variables from initial context
 
     for (auto const& v : workingContext_->scalars) {
-        if (v.second.which() == ValueTypeWhich::Number) {
-            auto r = boost::get<RandomVariable>(v.second);
+        if (v.second.index() == ValueTypeWhich::Number) {
+            auto r = std::get<RandomVariable>(v.second);
             QL_REQUIRE(r.deterministic(), "ScriptedInstrumentPricingEngineCG::calculate(): expected variable '"
                                               << v.first << "' from initial context to be deterministic, got " << r);
             g->setVariable(v.first + "_0", cg_const(*g, r.at(0)));
@@ -172,8 +174,8 @@ void ScriptedInstrumentPricingEngineCG::buildComputationGraph(
 
     for (auto const& a : workingContext_->arrays) {
         for (Size i = 0; i < a.second.size(); ++i) {
-            if (a.second[i].which() == ValueTypeWhich::Number) {
-                auto r = boost::get<RandomVariable>(a.second[i]);
+            if (a.second[i].index() == ValueTypeWhich::Number) {
+                auto r = std::get<RandomVariable>(a.second[i]);
                 QL_REQUIRE(r.deterministic(), "ScriptedInstrumentPricingEngineCG::calculate(): expected variable '"
                                                   << a.first << "[" << i
                                                   << "]' from initial context to be deterministic, got " << r);
@@ -213,7 +215,7 @@ void ScriptedInstrumentPricingEngineCG::buildComputationGraph(
 
             for (Size i = 0; i < tradeExposure->size(); ++i) {
 
-                Date valDate = i == 0 ? model_->referenceDate() : boost::get<EventVec>(s->second[i - 1]).value;
+                Date valDate = i == 0 ? model_->referenceDate() : std::get<EventVec>(s->second[i - 1]).value;
                 std::string name = i == 0 ? npv_ : "_AMC_NPV_" + std::to_string(i - 1);
 
                 std::size_t n = g->variable(name, ComputationGraph::VarDoesntExist::Nan);
@@ -447,13 +449,13 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
         if (generateAdditionalResults_) {
             for (auto const& r : additionalResults_) {
                 auto s = workingContext_->scalars.find(r.second);
-                if (s != workingContext_->scalars.end() && s->second.which() == ValueTypeWhich::Number) {
+                if (s != workingContext_->scalars.end() && s->second.index() == ValueTypeWhich::Number) {
                     keepNodes[cg_var(*g, r.second + "_0")] = true;
                 }
                 auto v = workingContext_->arrays.find(r.second);
                 if (v != workingContext_->arrays.end()) {
                     for (Size i = 0; i < v->second.size(); ++i) {
-                        if (v->second[i].which() == ValueTypeWhich::Number) {
+                        if (v->second[i].index() == ValueTypeWhich::Number) {
                             keepNodes[cg_var(*g, r.second + "_" + std::to_string(i))] = true;
                         }
                     }
@@ -512,16 +514,15 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                 auto s = workingContext_->scalars.find(r.second);
                 bool resultSet = false;
                 if (s != workingContext_->scalars.end()) {
-                    if (s->second.which() == ValueTypeWhich::Number) {
+                    if (s->second.index() == ValueTypeWhich::Number) {
                         std::size_t node = cg_var(*g, r.second + "_0");
                         instrumentAdditionalResults_[r.first] = model_->extractT0Result(values[node]);
                         addMcErrorEstimate(r.first + "_MCErrEst", values[node]);
                         if (generateAdditionalResultsPathLevel_) {
                             std::vector<QuantExt::PathLevelResult> pathLevelResult(1);
                             pathLevelResult.back().resultId = r.first;
-                            pathLevelResult.back().values =
-                                static_cast<std::vector<double>>(boost::get<RandomVariable>(values[node]));
-                            pathLevelResult.back().time = boost::get<RandomVariable>(values[node]).time();
+                            pathLevelResult.back().values = static_cast<std::vector<double>>(values[node]);
+                            pathLevelResult.back().time = values[node].time();
                             instrumentAdditionalResults_[r.first + "_pathlevel"] = pathLevelResult;
                         }
                     } else {
@@ -547,7 +548,7 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                     std::vector<QuantExt::PathLevelResult> pathLevelResult;
                     Size counter = 0;
                     for (Size i = 0; i < v->second.size(); ++i) {
-                        if (v->second[i].which() == ValueTypeWhich::Number) {
+                        if (v->second[i].index() == ValueTypeWhich::Number) {
                             std::size_t node = cg_var(*g, r.second + "_" + std::to_string(i));
                             tmpdouble.push_back(model_->extractT0Result(values[node]));
                             tmpdoubleErrEst.push_back(addMcErrorEstimate(std::string(), values[node]));
@@ -555,9 +556,8 @@ void ScriptedInstrumentPricingEngineCG::calculate() const {
                                 pathLevelResult.push_back({});
                                 pathLevelResult.back().resultId = r.first;
                                 pathLevelResult.back().index = counter;
-                                pathLevelResult.back().values =
-                                    static_cast<std::vector<double>>(boost::get<RandomVariable>(values[node]));
-                                pathLevelResult.back().time = boost::get<RandomVariable>(values[node]).time();
+                                pathLevelResult.back().values = static_cast<std::vector<double>>(values[node]);
+                                pathLevelResult.back().time = values[node].time();
                             }
                             ++counter;
                         } else {

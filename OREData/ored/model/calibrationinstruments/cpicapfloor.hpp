@@ -29,7 +29,7 @@
 
 #include <ql/instruments/capfloor.hpp>
 
-#include <boost/variant.hpp>
+#include <variant>
 
 namespace ore {
 namespace data {
@@ -44,13 +44,13 @@ public:
 
     //! Detailed constructor
     CpiCapFloor(QuantLib::CapFloor::Type type,
-        const boost::variant<QuantLib::Date, QuantLib::Period> & maturity,
+        const std::variant<QuantLib::Date, QuantLib::Period> & maturity,
         const QuantLib::ext::shared_ptr<BaseStrike>& strike);
 
     //! \name Inspectors
     //@{
     QuantLib::CapFloor::Type type() const;
-    const boost::variant<QuantLib::Date, QuantLib::Period>& maturity() const;
+    const std::variant<QuantLib::Date, QuantLib::Period>& maturity() const;
     const QuantLib::ext::shared_ptr<BaseStrike>& strike() const;
     //@}
 
@@ -62,7 +62,7 @@ public:
 
 private:
     QuantLib::CapFloor::Type type_;
-    boost::variant<QuantLib::Date, QuantLib::Period> maturity_;
+    std::variant<QuantLib::Date, QuantLib::Period> maturity_;
     QuantLib::ext::shared_ptr<BaseStrike> strike_;
 };
 

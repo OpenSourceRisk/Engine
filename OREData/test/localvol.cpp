@@ -123,7 +123,7 @@ void testCalibrationInstrumentRepricing(const Model::Type type, const std::vecto
             context->scalars["Expiry"] = EventVec{size, expiries[i]};
             context->scalars["Strike"] = RandomVariable(size, strike);
             scriptEngine.run();
-            Real scriptPrice = localVol->extractT0Result(boost::get<RandomVariable>(context->scalars["Option"]));
+            Real scriptPrice = localVol->extractT0Result(std::get<RandomVariable>(context->scalars["Option"]));
             // check the market price and the script price are close
             BOOST_TEST_MESSAGE("type=" << (type == Model::Type::MC ? "MC" : "FD") << " expiry="
                                        << QuantLib::io::iso_date(expiries[i]) << " moneyness=" << moneyness[j]

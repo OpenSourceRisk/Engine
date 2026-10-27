@@ -97,10 +97,10 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
                 getFxIndexConventions(fxIndex_.empty() ? boughtCurrency_ + soldCurrency_ : fxIndex_);
             PaymentLag paymentLag;
             if (payLag_.empty())
-                paymentLag = conventionalLag;
+                paymentLag = static_cast<Integer>(conventionalLag);
             else
                 paymentLag = parsePaymentLag(payLag_);
-            Period payLag = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+            Period payLag = paymentLagPeriod(paymentLag);
             Calendar payCalendar = payCalendar_.empty() ? conventionalCalendar : parseCalendar(payCalendar_);
             BusinessDayConvention payConvention =
                 payConvention_.empty() ? conventionalBdc : parseBusinessDayConvention(payConvention_);

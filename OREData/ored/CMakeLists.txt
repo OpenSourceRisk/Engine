@@ -913,6 +913,8 @@ utilities/progressbar.hpp
 utilities/riskfactorbasedbuilder.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
+utilities/stdvariantserialization.hpp
+utilities/stdvariantserializationfallback.hpp
 utilities/strike.hpp
 utilities/timeperiod.hpp
 utilities/timer.hpp

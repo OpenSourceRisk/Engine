@@ -396,10 +396,10 @@ Leg CommodityFixedLegBuilder::buildLeg(
             Calendar paymentCalendar =
                 data.paymentCalendar().empty() ? NullCalendar() : parseCalendar(data.paymentCalendar());
             PaymentLag paymentLag = parsePaymentLag(data.paymentLag());
-            Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+            Period plPeriod = paymentLagPeriod(paymentLag);
             BusinessDayConvention paymentConvention =
                 data.paymentConvention().empty() ? Unadjusted : parseBusinessDayConvention(data.paymentConvention());
-            pmtDate = paymentCalendar.advance(paymentDates[i], paymentLagPeriod, paymentConvention);
+            pmtDate = paymentCalendar.advance(paymentDates[i], plPeriod, paymentConvention);
         } else {
             // Gather the payment conventions.
             BusinessDayConvention bdc =
@@ -409,7 +409,7 @@ Leg CommodityFixedLegBuilder::buildLeg(
                 data.paymentCalendar().empty() ? schedule.calendar() : parseCalendar(data.paymentCalendar());
 
             PaymentLag payLag = parsePaymentLag(data.paymentLag());
-            Period paymentLag = boost::apply_visitor(PaymentLagPeriod(), payLag);
+            Period paymentLag = paymentLagPeriod(payLag);
 
             // Get unadjusted payment date based on pay relative to value.
             if (fixedLegData->commodityPayRelativeTo() == CommodityPayRelativeTo::CalculationPeriodEndDate) {
@@ -633,7 +633,7 @@ Leg CommodityFloatingLegBuilder::buildLeg(
 
         leg = CommodityIndexedAverageLeg(schedule, index)
                   .withQuantities(quantities)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(paymentConvention)
                   .withPricingCalendar(pricingCalendar)
@@ -672,7 +672,7 @@ Leg CommodityFloatingLegBuilder::buildLeg(
 
         leg = CommodityIndexedLeg(schedule, index)
                   .withQuantities(quantities)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(paymentConvention)
                   .withPricingLag(floatingLegData->pricingLag())
@@ -818,7 +818,7 @@ Leg makeIntradayPowerFloatingLeg(const LegData& data, const QuantLib::ext::share
                   .withPricingCalendar(parseCalendar(intradayData->pricingCalendar()))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(bdc)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withSpreads(spreads)
                   .withGearings(gearings)
                   .withPaymentDates(paymentDates)
