@@ -28,6 +28,7 @@
 #include <ored/utilities/to_string.hpp>
 #include <oret/util/datapaths.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
+#include <boost/algorithm/string.hpp>
 #include <ql/time/date.hpp>
 #include <string>
 

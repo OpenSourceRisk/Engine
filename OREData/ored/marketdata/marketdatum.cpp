@@ -42,6 +42,10 @@ bool operator<(const MarketDatum& a, const MarketDatum& b) {
     return a.name() < b.name();
 }
 
+ext::shared_ptr<MarketDatum> makeKeyMarketDatum(const Date& d, const string& name) {
+    return ext::make_shared<MarketDatum>(0.0, d, name, MarketDatum::QuoteType::NONE, MarketDatum::InstrumentType::NONE);
+}
+
 std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type) {
     switch (type) {
     case MarketDatum::QuoteType::BASIS_SPREAD:
