@@ -1129,8 +1129,8 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulateFlows(const std::vector
     const std::vector<std::vector<RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex) {
 
     QL_REQUIRE(cashflowData_,
-        "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, "
-        "in particular after deserializing AMC training");
+        "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, this might in particular be the case "
+        "when deserializing amc calcuator from binary, cashflow generation is not supported then. ");
     QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_,
         "MultiLegBaseAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() is required");
     QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
