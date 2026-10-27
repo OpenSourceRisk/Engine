@@ -342,8 +342,8 @@ pricingengines/mccamcurrencyswapengine.cpp
 pricingengines/mccamequityforwardengine.cpp
 pricingengines/mccamfxforwardengine.cpp
 pricingengines/mccamfxoptionengine.cpp
-pricingengines/mcenginecashflowinfo.cpp
-pricingengines/mcengineregression.cpp
+pricingengines/mccashflowinfo.cpp
+pricingengines/mcregressionmodel.cpp
 pricingengines/mclgmbondengine.cpp
 pricingengines/mclgmfwdbondengine.cpp
 pricingengines/mclgmswapengine.cpp
@@ -970,8 +970,8 @@ pricingengines/mccamcurrencyswapengine.hpp
 pricingengines/mccamequityforwardengine.hpp
 pricingengines/mccamfxforwardengine.hpp
 pricingengines/mccamfxoptionengine.hpp
-pricingengines/mcenginecashflowinfo.hpp
-pricingengines/mcengineregression.hpp
+pricingengines/mccashflowinfo.hpp
+pricingengines/mcregressionmodel.hpp
 pricingengines/mclgmbondengine.hpp
 pricingengines/mclgmfwdbondengine.hpp
 pricingengines/mclgmswapengine.hpp
