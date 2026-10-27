@@ -38,9 +38,9 @@
 #include <qle/models/crlgmvectorised.hpp>
 #include <qle/models/crossassetmodel.hpp>
 #include <qle/models/lgmvectorised.hpp>
-#include <qle/pricingengines/mcenginecashflowinfo.hpp>
+#include <qle/pricingengines/mccashflowinfo.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
-#include <qle/pricingengines/mcengineregression.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 #include <qle/utilities/callablebond.hpp>
 
 namespace QuantExt {
@@ -84,9 +84,16 @@ public:
     // the implementation of the amc calculator interface used by the amc valuation engine
     class CallableBondAmcCalculator : public AmcCalculator {
     public:
+        // Amount calculators are not serializable; loaded calculators do not support flows.
+        struct CashflowData {
+            std::vector<McCashflowInfo> cashflows;
+            std::vector<Date> exerciseDates;
+            std::vector<Real> callAmounts, putAmounts;
+            Currency currency;
+        };
+
         CallableBondAmcCalculator() = default;
-        CallableBondAmcCalculator(
-            const std::vector<Size>& externalModelIndices, const std::set<Real>& exerciseXvaTimes,
+        CallableBondAmcCalculator(const std::vector<Size>& externalModelIndices, const std::set<Real>& exerciseXvaTimes,
             const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes,
             const std::map<Real, ext::shared_ptr<CallableBond::CallabilityData>>& callTimes,
             const std::map<Real, ext::shared_ptr<CallableBond::CallabilityData>>& putTimes,
@@ -98,14 +105,18 @@ public:
             const std::array<std::vector<McRegressionModel>, 2>& regModelPutExerciseValue, const Real resultValue,
             const Array& initialState, const Currency& baseCurrency, const bool reevaluateExerciseInStickyRun,
             const bool includeTodaysCashflows, const bool includeReferenceDateEvents,
-            const ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator>& notionalAccrualCalculator);
+            const ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator>& notionalAccrualCalculator,
+            const ext::shared_ptr<CashflowData>& cashflowData = nullptr);
 
         Currency npvCurrency() override { return baseCurrency_; }
-        std::vector<QuantExt::RandomVariable>
-        simulatePath(const std::vector<QuantLib::Real>& pathTimes,
-                     const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-                     const std::vector<size_t>& relevantPathIndex,
-                     const std::vector<size_t>& relevantTimeIndex) override;
+        std::vector<QuantExt::RandomVariable> simulatePath(const std::vector<QuantLib::Real>& pathTimes,
+            const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
+            const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex,
+            bool retainCashflows = false) override;
+
+        std::vector<Flow> simulateFlows(const std::vector<Real>& pathTimes,
+            const std::vector<std::vector<RandomVariable>>& paths,
+            const std::vector<size_t>& relevantPathIndex) override;
 
     protected:
         std::vector<Size> externalModelIndices_;
@@ -133,6 +144,10 @@ public:
         std::vector<Filter> exercisedCall_;
         std::vector<Filter> exercisedPut_;
         ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator> notionalAccrualCalculator_;
+        ext::shared_ptr<CashflowData> cashflowData_;
+        bool lastSimulationUnshifted_ = false;
+        Size lastSimulationSamples_ = 0;
+        std::vector<size_t> lastSimulationPathIndex_;
         // used for serialisation of amc trianing
         friend class boost::serialization::access;
         template <class Archive> void serialize(Archive& ar, const unsigned int version);

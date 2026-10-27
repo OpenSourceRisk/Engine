@@ -19,7 +19,7 @@
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>
 #include <boost/serialization/array.hpp>
-#include <qle/pricingengines/mcengineregression.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 
 namespace QuantExt {
 

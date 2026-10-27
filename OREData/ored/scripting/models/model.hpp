@@ -28,7 +28,7 @@
 
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/models/scriptedtrademarketdata.hpp>
-#include <qle/pricingengines/mcengineregression.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
 #include <ql/methods/montecarlo/lsmbasissystem.hpp>

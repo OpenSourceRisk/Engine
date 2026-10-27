@@ -52,6 +52,7 @@
 #include <qle/pricingengines/numericlgmcallablebondengine.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/termstructures/effectivebonddiscountcurve.hpp>
+#include <qle/utilities/time.hpp>
 
 namespace QuantExt {
 
@@ -614,18 +615,34 @@ void McCamCallableBondBaseEngine::calculate() const {
 
     McEngineStats::instance().other_timer.resume();
 
-    amcCalculator_ = QuantLib::ext::make_shared<CallableBondAmcCalculator>(
-        externalModelIndices_, exerciseXvaTimes, exerciseTimes, xvaTimes, callTimes, putTimes,
+    auto cashflowData = QuantLib::ext::make_shared<CallableBondAmcCalculator::CashflowData>();
+    cashflowData->cashflows = cashflowInfo;
+    cashflowData->currency = currency_;
+    for (const Real t : exerciseTimes) {
+        cashflowData->exerciseDates.push_back(dateFromTime(**model_->irlgm1f(0)->termStructure(), t));
+        auto exerciseAmount = [&](const auto& events) {
+            const auto it = events.find(t);
+            return it == events.end()
+                ? 0.0
+                : getCallPriceAmount(it->second->priceType, it->second->includeAccrual, it->second->price,
+                      notionalAccrualCalculator_->notional(t), notionalAccrualCalculator_->accrual(t));
+        };
+        cashflowData->callAmounts.push_back(exerciseAmount(callTimes));
+        cashflowData->putAmounts.push_back(exerciseAmount(putTimes));
+    }
+
+    amcCalculator_ = QuantLib::ext::make_shared<CallableBondAmcCalculator>(externalModelIndices_, exerciseXvaTimes,
+        exerciseTimes, xvaTimes, callTimes, putTimes,
         std::array<std::vector<McRegressionModel>, 2>{regModelUndDirty, regModelUndDirtyCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelContinuationValueCall,
-                                                      regModelContinuationValueCallCloseOut},
+            regModelContinuationValueCallCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelContinuationValuePut,
-                                                      regModelContinuationValuePutCloseOut},
+            regModelContinuationValuePutCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelOption, regModelOptionCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelCallExerciseValue, regModelCallExerciseValueCloseOut},
         std::array<std::vector<McRegressionModel>, 2>{regModelPutExerciseValue, regModelPutExerciseValueCloseOut},
         resultTotalNpv_, stateProcess_->initialValues(), model_->irlgm1f(0)->currency(), reevaluateExerciseInStickyRun_,
-        includeTodaysCashflows_, includeReferenceDateEvents_, notionalAccrualCalculator_);
+        includeTodaysCashflows_, includeReferenceDateEvents_, notionalAccrualCalculator_, cashflowData);
 
     if (!generateAdditionalResults_) {
         return;
@@ -734,9 +751,9 @@ void McCamCallableBondBaseEngine::generateExerciseDates(
 
 QuantLib::ext::shared_ptr<AmcCalculator> McCamCallableBondBaseEngine::amcCalculator() const { return amcCalculator_; }
 
-McCamCallableBondBaseEngine::CallableBondAmcCalculator::CallableBondAmcCalculator(
-    const std::vector<Size>& externalModelIndices, const std::set<Real>& exerciseXvaTimes,
-    const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes,
+McCamCallableBondBaseEngine::CallableBondAmcCalculator::CallableBondAmcCalculator(const std::vector<Size>&
+                                                                                      externalModelIndices,
+    const std::set<Real>& exerciseXvaTimes, const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes,
     const std::map<Real, ext::shared_ptr<CallableBond::CallabilityData>>& callTimes,
     const std::map<Real, ext::shared_ptr<CallableBond::CallabilityData>>& putTimes,
     const std::array<std::vector<McRegressionModel>, 2>& regModelUndDirty,
@@ -747,7 +764,8 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::CallableBondAmcCalculato
     const std::array<std::vector<McRegressionModel>, 2>& regModelPutExerciseValue, const Real resultValue,
     const Array& initialState, const Currency& baseCurrency, const bool reevaluateExerciseInStickyRun,
     const bool includeTodaysCashflows, const bool includeReferenceDateEvents,
-    const ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator>& notionalAccrualCalc)
+    const ext::shared_ptr<QuantExt::CallableBondNotionalAndAccrualCalculator>& notionalAccrualCalc,
+    const ext::shared_ptr<CashflowData>& cashflowData)
     : externalModelIndices_(externalModelIndices), exerciseXvaTimes_(exerciseXvaTimes), exerciseTimes_(exerciseTimes),
       xvaTimes_(xvaTimes), callTimes_(callTimes), putTimes_(putTimes), regModelUndDirty_(regModelUndDirty),
       regModelContinuationValueCall_(regModelContinuationValueCall),
@@ -755,13 +773,18 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::CallableBondAmcCalculato
       regModelCallExerciseValue_(regModelCallExerciseValue), regModelPutExerciseValue_(regModelPutExerciseValue),
       resultValue_(resultValue), initialState_(initialState), baseCurrency_(baseCurrency),
       reevaluateExerciseInStickyRun_(reevaluateExerciseInStickyRun), includeTodaysCashflows_(includeTodaysCashflows),
-      includeReferenceDateEvents_(includeReferenceDateEvents), notionalAccrualCalculator_(notionalAccrualCalc) {}
+      includeReferenceDateEvents_(includeReferenceDateEvents), notionalAccrualCalculator_(notionalAccrualCalc),
+      cashflowData_(cashflowData) {}
 
-std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulatePath(
-    const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+std::vector<QuantExt::RandomVariable>
+McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulatePath(const std::vector<QuantLib::Real>& pathTimes,
+    const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex,
+    const std::vector<size_t>& relevantTimeIndex, bool retainCashflows) {
 
-    QL_REQUIRE(!paths.empty(), "MultiLegBaseAmcCalculator::simulatePath(): no future path times, this is not allowed.");
+    lastSimulationUnshifted_ = false;
+    QL_REQUIRE(!paths.empty() && !paths.front().empty(), "CallableBondAmcCalculator::simulatePath(): no path states");
+    QL_REQUIRE(relevantPathIndex.size() == relevantTimeIndex.size(),
+        "CallableBondAmcCalculator::simulatePath(): inconsistent path and time index sizes");
     QL_REQUIRE(pathTimes.size() == paths.size(),
                "MultiLegBaseAmcCalculator::simulatePath(): inconsistent pathTimes size ("
                    << pathTimes.size() << ") and paths size (" << paths.size() << ") - internal error.");
@@ -788,7 +811,11 @@ std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondA
     Size timeIndex = 0;
     for (Size i = 0; i < xvaTimes_.size(); ++i) {
         size_t pathIdx = relevantPathIndex[i];
+        QL_REQUIRE(pathIdx < paths.size(), "CallableBondAmcCalculator::simulatePath(): invalid path index");
         for (Size j = 0; j < externalModelIndices_.size(); ++j) {
+            QL_REQUIRE(externalModelIndices_[j] < paths[pathIdx].size() &&
+                    paths[pathIdx][externalModelIndices_[j]].size() == paths.front().front().size(),
+                "CallableBondAmcCalculator::simulatePath(): inconsistent path states");
             effPaths[timeIndex][j] = &paths[pathIdx][externalModelIndices_[j]];
         }
         ++timeIndex;
@@ -815,6 +842,11 @@ std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondA
             result[++counter] = regModelUndDirty_[regModelIndex][ind].apply(initialState_, effPaths, xvaTimes_);
         }
         result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
+        if (retainCashflows && !stickyCloseOutRun) {
+            lastSimulationSamples_ = samples;
+            lastSimulationPathIndex_ = relevantPathIndex;
+            lastSimulationUnshifted_ = true;
+        }
         return result;
     }
 
@@ -834,6 +866,7 @@ std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondA
         Filter wasExercisedPut(samples, false);
 
         for (auto t : exerciseTimes_) {
+            const Filter previouslyExercisedCall = wasExercisedCall;
 
             auto itCall = callTimes_.find(t);
             auto itPut = putTimes_.find(t);
@@ -869,10 +902,11 @@ std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondA
                 RandomVariable continuationValuePut =
                     regModelContinuationValuePut_[regModelIndex][ind].apply(initialState_, effPaths, xvaTimes_);
 
-                RandomVariable exerciseValue =
-                    regModelPutExerciseValue_[regModelIndex][ind].apply(initialState_, effPaths, xvaTimes_);
+                RandomVariable exerciseValue = regModelPutExerciseValue_[regModelIndex][ind].apply(initialState_,
+                    effPaths, xvaTimes_);
                 putPrices[counter + 1] = exerciseValue + underlyingValue;
-                exercisedPut_[counter + 1] = !wasExercisedPut && exerciseValue > continuationValuePut;
+                exercisedPut_[counter + 1] = !wasExercisedPut && !previouslyExercisedCall &&
+                    exerciseValue > continuationValuePut;
                 wasExercisedPut = wasExercisedPut || exercisedPut_[counter + 1];
             }
 
@@ -925,6 +959,66 @@ std::vector<QuantExt::RandomVariable> McCamCallableBondBaseEngine::CallableBondA
     }
 
     result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
+    if (retainCashflows && !stickyCloseOutRun) {
+        lastSimulationSamples_ = samples;
+        lastSimulationPathIndex_ = relevantPathIndex;
+        lastSimulationUnshifted_ = true;
+    }
+    return result;
+}
+
+std::vector<AmcCalculator::Flow>
+McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulateFlows(const std::vector<Real>& pathTimes,
+    const std::vector<std::vector<RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex) {
+
+    QL_REQUIRE(cashflowData_,
+        "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, this might in particular be the case "
+        "when deserializing amc calcuator from binary, cashflow generation is not supported then. ");
+    QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_,
+        "CallableBondAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() "
+        "with retainCashflows = true is required");
+    QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
+        "CallableBondAmcCalculator::simulateFlows(): inconsistent or empty paths");
+    QL_REQUIRE(externalModelIndices_.size() == initialState_.size(),
+        "CallableBondAmcCalculator::simulateFlows(): inconsistent model index mapping");
+    const Size samples = lastSimulationSamples_;
+    const auto& data = *cashflowData_;
+    QL_REQUIRE(exerciseTimes_.empty() ||
+            (exercisedCall_.size() == exerciseTimes_.size() + 1 && exercisedPut_.size() == exerciseTimes_.size() + 1),
+        "CallableBondAmcCalculator::simulateFlows(): missing exercise indicators");
+
+    std::vector<Real> times;
+    std::vector<std::vector<const RandomVariable*>> effPaths;
+    for (const Size index : relevantPathIndex) {
+        QL_REQUIRE(index < paths.size() && pathTimes[index] > 0.0 && (times.empty() || pathTimes[index] > times.back()),
+            "CallableBondAmcCalculator::simulateFlows(): invalid relevant path index or time ordering");
+        times.push_back(pathTimes[index]);
+        effPaths.emplace_back();
+        for (const Size modelIndex : externalModelIndices_) {
+            QL_REQUIRE(modelIndex < paths[index].size() && paths[index][modelIndex].size() == samples,
+                "CallableBondAmcCalculator::simulateFlows(): inconsistent path states");
+            effPaths.back().push_back(&paths[index][modelIndex]);
+        }
+    }
+
+    McCashflowPathState pathState(times, effPaths, initialState_, samples);
+    std::vector<Flow> result;
+    for (const auto& cf : data.cashflows) {
+        Filter cancelled(samples, false);
+        Size i = 0;
+        for (const Real t : exerciseTimes_) {
+            ++i;
+            // Replace exactly the remaining underlying cashflows used in the exercise valuation.
+            if (cf.payTime > t - (includeTodaysCashflows_ ? tinyTime : 0.0))
+                cancelled = cancelled || exercisedCall_[i] || exercisedPut_[i];
+        }
+        result.push_back({cf.payDate, applyInverseFilter(pathState.amount(cf), cancelled), cf.payCurrency.code()});
+    }
+    for (Size i = 0; i < exerciseTimes_.size(); ++i) {
+        const auto redemption = applyFilter(RandomVariable(samples, data.callAmounts.at(i)), exercisedCall_[i + 1]) +
+            applyFilter(RandomVariable(samples, data.putAmounts.at(i)), exercisedPut_[i + 1]);
+        result.push_back({data.exerciseDates.at(i), redemption, data.currency.code()});
+    }
     return result;
 }
 
@@ -949,6 +1043,12 @@ void McCamCallableBondBaseEngine::CallableBondAmcCalculator::serialize(Archive& 
     ar & reevaluateExerciseInStickyRun_;
     ar & includeTodaysCashflows_;
     ar & includeReferenceDateEvents_;
+    if constexpr (Archive::is_loading::value) {
+        cashflowData_.reset();
+        lastSimulationUnshifted_ = false;
+        lastSimulationSamples_ = 0;
+        lastSimulationPathIndex_.clear();
+    }
 }
 
 template void

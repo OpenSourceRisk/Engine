@@ -55,10 +55,12 @@ namespace data {
 namespace {
 class ASTRunner : public StAstVisitor {
 public:
-    ASTRunner(const QuantLib::ext::shared_ptr<Model> model, const std::string& script, bool& interactive, Context& context,
-              ASTNode*& lastVisitedNode, QuantLib::ext::shared_ptr<PayLog> paylog, bool includePastCashflows)
+    ASTRunner(const QuantLib::ext::shared_ptr<Model> model, const std::string& script, bool& interactive,
+        Context& context, ASTNode*& lastVisitedNode, QuantLib::ext::shared_ptr<PayLog> paylog,
+        bool includePastCashflows, bool undiscountedPayLog)
         : model_(model), size_(model ? model->size() : 1), script_(script), interactive_(interactive), paylog_(paylog),
-          includePastCashflows_(includePastCashflows), context_(context), lastVisitedNode_(lastVisitedNode) {
+          includePastCashflows_(includePastCashflows), undiscountedPayLog_(undiscountedPayLog), context_(context),
+          lastVisitedNode_(lastVisitedNode) {
         filter.emplace(size_, true);
         value.push(RandomVariable());
     }
@@ -739,10 +741,11 @@ public:
             std::string pccy = boost::get<CurrencyVec>(paycurr).value;
             QL_REQUIRE(obs <= pay, "observation date (" << obs << ") <= payment date (" << pay << ") required");
             RandomVariable result = pay <= model_->referenceDate()
-                                        ? RandomVariable(model_->size(), 0.0)
-                                        : model_->pay(boost::get<RandomVariable>(amount), obs, pay, pccy);
-            RandomVariable cashflowResult =
-                pay <= model_->referenceDate() ? boost::get<RandomVariable>(amount) : result;
+                ? RandomVariable(model_->size(), 0.0)
+                : model_->pay(boost::get<RandomVariable>(amount), obs, pay, pccy);
+            RandomVariable cashflowResult = undiscountedPayLog_ || pay <= model_->referenceDate()
+                ? boost::get<RandomVariable>(amount)
+                : result;
             if (!log || paylog_ == nullptr) {
                 value.push(result);
                 TRACE("pay( " << amount << " , " << obsdate << " , " << paydate << " , " << paycurr << " )", n);
@@ -1104,6 +1107,7 @@ public:
     bool& interactive_;
     QuantLib::ext::shared_ptr<PayLog> paylog_; // cashflow log
     bool includePastCashflows_;
+    bool undiscountedPayLog_;
     // working variables
     Context& context_;
     ASTNode*& lastVisitedNode_;
@@ -1115,10 +1119,11 @@ public:
 } // namespace
 
 void ScriptEngine::run(const std::string& script, bool interactive, QuantLib::ext::shared_ptr<PayLog> paylog,
-                       bool includePastCashflows) {
+    bool includePastCashflows, bool undiscountedPayLog) {
 
     ASTNode* loc;
-    ASTRunner runner(model_, script, interactive, *context_, loc, paylog, paylog != nullptr && includePastCashflows);
+    ASTRunner runner(model_, script, interactive, *context_, loc, paylog, paylog != nullptr && includePastCashflows,
+        undiscountedPayLog);
 
     randomvariable_output_pattern pattern;
     if (model_ == nullptr || model_->type() == Model::Type::MC) {

@@ -23,6 +23,7 @@
 #include <boost/timer/timer.hpp>
 
 #include <ored/scripting/astprinter.hpp>
+#include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
 #include <ored/scripting/models/blackscholes.hpp>
 #include <ored/scripting/models/dummymodel.hpp>
 #include <ored/scripting/models/heston.hpp>
@@ -97,7 +98,190 @@ RandomVariable executeScript(const std::string& script, const QuantLib::ext::sha
     BOOST_REQUIRE(context->scalars.at("result").which() == ValueTypeWhich::Number);
     return boost::get<RandomVariable>(context->scalars.at("result"));
 }
+
+class PayLogAmcTestModel : public DummyModel, public AmcModel {
+public:
+    PayLogAmcTestModel() : DummyModel(1) {}
+    void injectPaths(const std::vector<Real>* pathTimes, const std::vector<std::vector<RandomVariable>>* paths,
+        const std::vector<size_t>* pathIndexes, const std::vector<size_t>* timeIndexes) override {
+        paths_ = paths;
+        if (paths)
+            samples_ = paths->front().front().size();
+    }
+    Size size() const override { return paths_ ? samples_ : 1; }
+    const Date& referenceDate() const override { return today_; }
+    RandomVariable pay(const RandomVariable& amount, const Date&, const Date&,
+        const std::string& currency) const override {
+        QL_REQUIRE(!failPay, "test payment failure");
+        ++payCalls;
+        // Nontrivial discounting / FX conversion must affect NPVs, not the AMC cashflow amounts.
+        return amount * (currency == "USD" ? 0.4 : 0.8);
+    }
+    RandomVariable eval(const std::string&, const Date&, const Date&, bool, bool) const override {
+        QL_REQUIRE(paths_, "test model: no injected paths");
+        return paths_->front().front();
+    }
+    bool injected() const { return paths_ != nullptr; }
+    mutable Size payCalls = 0;
+    bool failPay = false;
+
+private:
+    Date today_{12, January, 2015};
+    Size samples_ = 1;
+    const std::vector<std::vector<RandomVariable>>* paths_ = nullptr;
+};
+
+struct ScriptedAmcFlowTestData {
+    ScriptedAmcFlowTestData()
+        : model(QuantLib::ext::make_shared<PayLogAmcTestModel>()), context(QuantLib::ext::make_shared<Context>()) {
+        context->scalars["Obs"] = EventVec{1, model->referenceDate() + 180};
+        context->scalars["Pay"] = EventVec{1, model->referenceDate() + 365};
+        context->scalars["Later"] = EventVec{1, model->referenceDate() + 730};
+        context->scalars["Past"] = EventVec{1, model->referenceDate() - 1};
+        context->scalars["EUR"] = CurrencyVec{1, "EUR"};
+        context->scalars["USD"] = CurrencyVec{1, "USD"};
+        context->scalars["Underlying"] = IndexVec{1, "EQ-TEST"};
+        context->arrays["_AMC_NPV"] = {RandomVariable(1, 0.0), RandomVariable(1, 0.0)};
+    }
+    QuantLib::ext::shared_ptr<ScriptedInstrumentAmcCalculator> calculator(const std::string& script) const {
+        ScriptParser parser(script);
+        QL_REQUIRE(parser.success(), "test script parse failure");
+        return QuantLib::ext::make_shared<ScriptedInstrumentAmcCalculator>("result", model, parser.ast(), context,
+            script);
+    }
+    QuantLib::ext::shared_ptr<PayLogAmcTestModel> model;
+    QuantLib::ext::shared_ptr<Context> context;
+    const std::vector<Real> times{0.5, 1.0};
+    std::vector<std::vector<RandomVariable>> paths{{RandomVariable(std::vector<double>{-2.0, 3.0, 5.0})},
+        {RandomVariable(3, 0.0)}};
+    const std::vector<size_t> indices{0, 1};
+};
 } // namespace
+
+BOOST_AUTO_TEST_CASE(testUndiscountedPayLogPreservesScriptResults) {
+    ScriptedAmcFlowTestData data;
+    const std::string script = "NUMBER result; result = LOGPAY(-10, Obs, Pay, USD) + LOGPAY(4, Obs, Later, EUR);";
+    ScriptParser parser(script);
+    BOOST_REQUIRE(parser.success());
+    std::vector<RandomVariable> results;
+    for (const bool undiscounted : {false, true}) {
+        auto context = QuantLib::ext::make_shared<Context>(*data.context);
+        auto paylog = QuantLib::ext::make_shared<PayLog>();
+        ScriptEngine engine(parser.ast(), context, data.model);
+        engine.run(script, false, paylog, false, undiscounted);
+        BOOST_REQUIRE_EQUAL(paylog->size(), 2);
+        BOOST_CHECK_EQUAL(paylog->amounts()[0][0], undiscounted ? -10.0 : -4.0);
+        BOOST_CHECK_CLOSE(paylog->amounts()[1][0], undiscounted ? 4.0 : 3.2, 1E-10);
+        results.push_back(boost::get<RandomVariable>(context->scalars.at("result")));
+    }
+    BOOST_CHECK(close_enough_all(results[0], results[1]));
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcPayLogFlows) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator(
+        "NUMBER result, x; x = Underlying(Obs);"
+        "result = LOGPAY(x, Obs, Pay, USD, 1, Coupon, 1);"
+        "IF x > 0 THEN result = result + LOGPAY(-7, Obs, Later, EUR, 2, Redemption, 1); END;"
+        "result = result + LOGPAY(2, Obs, Pay, EUR) + LOGPAY(3, Obs, Pay, EUR);"
+        "result = result + PAY(999, Obs, Pay, EUR);"
+        "result = result + LOGPAY(999, Past, Past, EUR);"
+        "_AMC_NPV[1] = result; _AMC_NPV[2] = 2 * result;");
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    const auto npvs = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK(!data.model->injected());
+    const Size payCalls = data.model->payCalls;
+    const auto flows = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_CHECK_EQUAL(data.model->payCalls, payCalls);
+    BOOST_REQUIRE_EQUAL(flows.size(), 3);
+    BOOST_CHECK_EQUAL(flows[0].payDate, data.model->referenceDate() + 365);
+    BOOST_CHECK_EQUAL(flows[0].currency, "USD");
+    BOOST_CHECK_EQUAL(flows[1].payDate, data.model->referenceDate() + 730);
+    BOOST_CHECK_EQUAL(flows[1].currency, "EUR");
+    BOOST_CHECK_EQUAL(flows[2].currency, "EUR");
+    BOOST_REQUIRE_EQUAL(npvs.size(), 3);
+    for (Size i = 0; i < 3; ++i) {
+        BOOST_CHECK_EQUAL(flows[0].amounts[i], i == 0 ? -2.0 : 0.0);
+        BOOST_CHECK_EQUAL(flows[1].amounts[i], i == 0 ? 0.0 : -7.0);
+        BOOST_CHECK_EQUAL(flows[2].amounts[i], 5.0);
+        const Real expectedNpv = data.paths[0][0][i] * 0.4 + (i == 0 ? 0.0 : -7.0 * 0.8) + (5.0 + 999.0) * 0.8;
+        BOOST_CHECK_CLOSE(npvs[1][i], expectedNpv, 1E-10);
+        BOOST_CHECK_CLOSE(npvs[2][i], 2.0 * expectedNpv, 1E-10);
+    }
+    const auto repeated = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_REQUIRE_EQUAL(repeated.size(), flows.size());
+    BOOST_CHECK(close_enough_all(repeated[0].amounts, flows[0].amounts));
+    data.paths[0][0] = RandomVariable(3, -4.0);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    const auto updated = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_CHECK(close_enough_all(updated[0].amounts, RandomVariable(3, -4.0)));
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcFlowStateAndFailures) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, {0}), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulateFlows({0.4, 1.0}, data.paths, data.indices), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, {{RandomVariable(2, 0.0)}, {RandomVariable(2, 0.0)}},
+                          data.indices),
+        QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, {0, 0}, true);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    data.model->failPay = true;
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    data.model->failPay = false;
+    // Fail during context setup, before script execution.
+    data.context->scalars["TODAY"] = EventVec{1, data.model->referenceDate()};
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    data.context->scalars.erase("TODAY");
+    data.context->arrays.erase("_AMC_NPV");
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcEmptyPayLog) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = PAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK(calculator->simulateFlows(data.times, data.paths, data.indices).empty());
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcRetainCashflowsFlag) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    const auto withoutFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    const auto withFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    BOOST_REQUIRE_EQUAL(withFlows.size(), withoutFlows.size());
+    for (Size i = 0; i < withFlows.size(); ++i)
+        BOOST_CHECK(close_enough_all(withFlows[i], withoutFlows[i]));
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, false);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+
+    // Logging-only arguments must not even be evaluated in NPV-only runs.
+    auto loggingArguments = data.calculator(
+        "NUMBER result; result = LOGPAY(10, Obs, Pay, EUR, 0, Coupon, Underlying(Obs));"
+        "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    BOOST_CHECK_NO_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, false));
+    BOOST_CHECK_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, true),
+        QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+}
 
 BOOST_AUTO_TEST_CASE(testFunctions) {
     BOOST_TEST_MESSAGE("Testing functions...");

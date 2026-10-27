@@ -103,6 +103,7 @@ Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<QuantLib::In
 Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<InstrumentWrapper>& instr) const {
     if (instr == nullptr)
         return 0.0;
+    // FIXME assumption: the underlying instrument wrapper has npv currency = this wrapper's npv currency
     Real npv = instr->NPV();
     numberOfPricings_ += instr->getNumberOfPricings();
     cumulativePricingTime_ += instr->getCumulativePricingTime();

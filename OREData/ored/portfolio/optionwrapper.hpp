@@ -52,6 +52,7 @@ public:
         const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {});
+
     //! \name InstrumentWrapper interface
     //@{
     void initialise(const std::vector<QuantLib::Date>& dates) override;
@@ -64,6 +65,9 @@ public:
         InstrumentWrapper::updateQlInstruments();
     }
     bool isOption() override { return true; }
+    std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
+        const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+        const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode) const override;
     //@}
 
     //! return the underlying wrappers

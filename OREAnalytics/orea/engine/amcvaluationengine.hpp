@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/scenario/scenariogeneratordata.hpp>
 
@@ -53,8 +54,7 @@ public:
                        const std::string& amcPathDataOutput, bool amcIndividualTrainingInput, bool amcIndividualTrainingOutput);
 
     //! Constructor for multi threaded runs
-    AMCValuationEngine(
-        const QuantLib::Size nThreads, const QuantLib::Date& today, const QuantLib::Size nSamples,
+    AMCValuationEngine(const QuantLib::Size nThreads, const QuantLib::Date& today, const QuantLib::Size nSamples,
         const QuantLib::ext::shared_ptr<ore::data::Loader>& loader,
         const QuantLib::ext::shared_ptr<ScenarioGeneratorData>& scenarioGeneratorData,
         const std::vector<string>& aggDataIndices, const std::vector<string>& aggDataCurrencies,
@@ -71,9 +71,10 @@ public:
         const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig =
             QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig()),
         const bool handlePseudoCurrenciesTodaysMarket = true,
-        const std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(
-            const QuantLib::Date&, const std::set<std::string>&, const std::vector<QuantLib::Date>&,
-            const QuantLib::Size)>& cubeFactory = {},
+        const std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(const QuantLib::Date&,
+            const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cubeFactory = {},
+        const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(const std::set<std::string>&,
+            const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory = {},
         const QuantLib::ext::shared_ptr<Scenario>& offSetScenario = nullptr,
         const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketParams = nullptr,
         const bool continueOnCalibrationError = false, const bool allowModelFallbacks = false,
@@ -81,13 +82,19 @@ public:
 
     //! build cube in single threaded run
     void buildCube(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
-                   QuantLib::ext::shared_ptr<ore::analytics::NPVCube>& outputCube);
+        QuantLib::ext::shared_ptr<ore::analytics::NPVCube>& outputCube,
+        const QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>& cashflowCube = nullptr);
 
     //! build cube in multi threaded run
     void buildCube(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio);
 
     // result output cubes for multi threaded runs (mini-cubes, one per thread)
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> outputCubes() const { return miniCubes_; }
+
+    // result output cf cubes for multi threaded runs (mini-cubes, one per thread)
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> outputCashflowCubes() const {
+        return miniCashflowCubes_;
+    }
 
     //! Set aggregation data
     QuantLib::ext::shared_ptr<ore::analytics::AggregationScenarioData>& aggregationScenarioData() { return asd_; }
@@ -136,6 +143,9 @@ private:
     std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(
         const QuantLib::Date&, const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>
         cubeFactory_;
+    std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(const std::set<std::string>&,
+        const std::vector<QuantLib::Date>&, const QuantLib::Size)>
+        cashflowCubeFactory_;
     QuantLib::ext::shared_ptr<Scenario> offsetScenario_;
     QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters> simMarketParams_;
     bool continueOnCalibrationError_ = false;
@@ -145,6 +155,7 @@ private:
 
     // result cubes for multi-threaded run
     std::vector<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>> miniCubes_;
+    std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>> miniCashflowCubes_;
 };
 
 } // namespace analytics
