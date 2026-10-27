@@ -89,8 +89,6 @@ public:
 
     virtual bool supportsCache() const { return false; }
 
-    /*! clone the irmodel */
-    virtual ext::shared_ptr<IrModel> clone() const = 0;
 };
 
 // definitions

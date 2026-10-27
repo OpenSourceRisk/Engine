@@ -73,8 +73,6 @@ public:
 
     Array marginalStep(const Time t0, const Array& x0, const Time dt, const Array& dw) const override;
 
-    ext::shared_ptr<IrModel> clone() const override;
-
     // QGModel specific methods
 
     const QuantLib::ext::shared_ptr<IrQGParametrization> parametrization() const { return parametrization_; }
