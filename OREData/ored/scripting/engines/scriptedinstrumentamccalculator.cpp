@@ -32,7 +32,7 @@ QuantLib::Currency ScriptedInstrumentAmcCalculator::npvCurrency() { return parse
 
 std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulatePath(
     const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex, bool retainCashflows) {
 
     lastSimulationUnshifted_ = false;
     flows_.clear();
@@ -98,7 +98,7 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
     // set up script engine and run it
 
     ScriptEngine engine(ast_, workingContext, model_);
-    auto paylog = stickyCloseOutRun ? nullptr : QuantLib::ext::make_shared<PayLog>();
+    auto paylog = retainCashflows && !stickyCloseOutRun ? QuantLib::ext::make_shared<PayLog>() : nullptr;
     engine.run(script_, interactive_, paylog, false, true);
 
     // extract AMC Exposure result and return them
@@ -145,7 +145,7 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
         }
     }
 
-    if (!stickyCloseOutRun) {
+    if (paylog) {
         std::vector<Flow> flows;
         flows.reserve(paylog->size());
         for (Size i = 0; i < paylog->size(); ++i)
@@ -167,7 +167,7 @@ ScriptedInstrumentAmcCalculator::simulateFlows(const std::vector<QuantLib::Real>
     QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_ &&
             pathTimes == lastSimulationPathTimes_,
         "ScriptedInstrumentAmcCalculator::simulateFlows: a matching, successful non-sticky simulatePath() "
-        "is required");
+        "with retainCashflows = true is required");
     QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty() &&
             paths.front().front().size() == lastSimulationSamples_,
         "ScriptedInstrumentAmcCalculator::simulateFlows: inconsistent or empty paths");

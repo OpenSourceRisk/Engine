@@ -788,7 +788,7 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::CallableBondAmcCalculato
 std::vector<QuantExt::RandomVariable>
 McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulatePath(const std::vector<QuantLib::Real>& pathTimes,
     const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex,
-    const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantTimeIndex, bool retainCashflows) {
 
     lastSimulationUnshifted_ = false;
     QL_REQUIRE(!paths.empty() && !paths.front().empty(), "CallableBondAmcCalculator::simulatePath(): no path states");
@@ -851,9 +851,11 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulatePath(const std::
             result[++counter] = regModelUndDirty_[regModelIndex][ind].apply(initialState_, effPaths, xvaTimes_);
         }
         result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
-        lastSimulationUnshifted_ = !stickyCloseOutRun;
-        lastSimulationSamples_ = samples;
-        lastSimulationPathIndex_ = relevantPathIndex;
+        if (retainCashflows && !stickyCloseOutRun) {
+            lastSimulationSamples_ = samples;
+            lastSimulationPathIndex_ = relevantPathIndex;
+            lastSimulationUnshifted_ = true;
+        }
         return result;
     }
 
@@ -966,9 +968,11 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulatePath(const std::
     }
 
     result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
-    lastSimulationUnshifted_ = !stickyCloseOutRun;
-    lastSimulationSamples_ = samples;
-    lastSimulationPathIndex_ = relevantPathIndex;
+    if (retainCashflows && !stickyCloseOutRun) {
+        lastSimulationSamples_ = samples;
+        lastSimulationPathIndex_ = relevantPathIndex;
+        lastSimulationUnshifted_ = true;
+    }
     return result;
 }
 
@@ -980,7 +984,8 @@ McCamCallableBondBaseEngine::CallableBondAmcCalculator::simulateFlows(const std:
         "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, this might in particular be the case "
         "when deserializing amc calcuator from binary, cashflow generation is not supported then. ");
     QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_,
-        "CallableBondAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() is required");
+        "CallableBondAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() "
+        "with retainCashflows = true is required");
     QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
         "CallableBondAmcCalculator::simulateFlows(): inconsistent or empty paths");
     QL_REQUIRE(externalModelIndices_.size() == initialState_.size(),

@@ -875,7 +875,7 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::MultiLegBaseAmcCalculator(const
 std::vector<QuantExt::RandomVariable>
 McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulatePath(const std::vector<QuantLib::Real>& pathTimes,
     const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex,
-    const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantTimeIndex, bool retainCashflows) {
 
     // check input path consistency
 
@@ -942,9 +942,11 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulatePath(const std::vector<
             }
         }
         result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
-        lastSimulationUnshifted_ = !stickyCloseOutRun;
-        lastSimulationSamples_ = samples;
-        lastSimulationPathIndex_ = relevantPathIndex;
+        if (retainCashflows && !stickyCloseOutRun) {
+            lastSimulationSamples_ = samples;
+            lastSimulationPathIndex_ = relevantPathIndex;
+            lastSimulationUnshifted_ = true;
+        }
         return result;
     }
 
@@ -1118,9 +1120,11 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulatePath(const std::vector<
     }
 
     result.resize(relevantPathIndex.size() + 1, RandomVariable(samples, 0.0));
-    lastSimulationUnshifted_ = !stickyCloseOutRun;
-    lastSimulationSamples_ = samples;
-    lastSimulationPathIndex_ = relevantPathIndex;
+    if (retainCashflows && !stickyCloseOutRun) {
+        lastSimulationSamples_ = samples;
+        lastSimulationPathIndex_ = relevantPathIndex;
+        lastSimulationUnshifted_ = true;
+    }
     return result;
 }
 
@@ -1132,7 +1136,8 @@ McMultiLegBaseEngine::MultiLegBaseAmcCalculator::simulateFlows(const std::vector
         "MultiLegBaseAmcCalculator::simulateFlows(): cashflow data unavailable, this might in particular be the case "
         "when deserializing amc calcuator from binary, cashflow generation is not supported then. ");
     QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_,
-        "MultiLegBaseAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() is required");
+        "MultiLegBaseAmcCalculator::simulateFlows(): a matching, successful non-sticky simulatePath() "
+        "with retainCashflows = true is required");
     QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
         "MultiLegBaseAmcCalculator::simulateFlows(): inconsistent or empty paths");
     const Size samples = lastSimulationSamples_;

@@ -118,7 +118,7 @@ struct CashflowTestData : public qle::test::TopLevelFixture {
     QuantLib::ext::shared_ptr<AmcCalculator> run(const QuantLib::ext::shared_ptr<McMultiLegBaseEngine>& e) const {
         e->calculate();
         auto calculator = e->amcCalculator();
-        calculator->simulatePath(times, paths, indices, indices);
+        calculator->simulatePath(times, paths, indices, indices, true);
         return calculator;
     }
 
@@ -198,6 +198,37 @@ BOOST_FIXTURE_TEST_SUITE(OreAmcTestSuite, qle::test::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(AmcMultiLegOptionTest)
 
+BOOST_FIXTURE_TEST_CASE(testRetainCashflowsFlag, BondCashflowTestData) {
+    auto multileg = engine();
+    multileg->leg_ = {{QuantLib::ext::make_shared<SimpleCashFlow>(100.0, today + 730)}};
+    multileg->currency_ = {EURCurrency()};
+    multileg->payer_ = {false};
+    multileg->exercise_ = QuantLib::ext::make_shared<EuropeanExercise>(today + 365);
+    multileg->calculate();
+
+    auto bond = bondEngine({QuantLib::ext::make_shared<SimpleCashFlow>(100.0, today + 730)});
+    using Data = CallableBond::CallabilityData;
+    bond->callData_ = {{today + 365, Data::ExerciseType::OnThisDate, 0.8, Data::PriceType::Dirty, true}};
+    bond->calculate();
+
+    for (const auto& calculator : {multileg->amcCalculator(), bond->amcCalculator()}) {
+        const auto withoutFlows = calculator->simulatePath(times, paths, indices, indices);
+        BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
+        const auto withFlows = calculator->simulatePath(times, paths, indices, indices, true);
+        BOOST_CHECK(!calculator->simulateFlows(times, paths, indices).empty());
+        BOOST_REQUIRE_EQUAL(withFlows.size(), withoutFlows.size());
+        for (Size i = 0; i < withFlows.size(); ++i)
+            BOOST_CHECK(close_enough_all(withFlows[i], withoutFlows[i]));
+        calculator->simulatePath(times, paths, indices, indices, false);
+        BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
+        calculator->simulatePath(times, paths, indices, indices, true);
+        BOOST_CHECK(!calculator->simulateFlows(times, paths, indices).empty());
+        // Omitting the flag must also invalidate previously retained flow state.
+        calculator->simulatePath(times, paths, indices, indices);
+        BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
+    }
+}
+
 BOOST_FIXTURE_TEST_CASE(testCallableBondCashflowAmountsAndSerialization, BondCashflowTestData) {
     for (auto& path : paths)
         path[1] = RandomVariable(std::vector<double>{-0.01, 0.0, 0.01});
@@ -212,7 +243,7 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondCashflowAmountsAndSerialization, BondCas
     e->calculate();
     auto calculator = e->amcCalculator();
     BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
-    calculator->simulatePath(times, paths, indices, indices);
+    calculator->simulatePath(times, paths, indices, indices, true);
     e.reset();
     const auto flows = calculator->simulateFlows(times, paths, indices);
     BOOST_REQUIRE_EQUAL(flows.size(), 2);
@@ -233,11 +264,11 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondCashflowAmountsAndSerialization, BondCas
     badPaths[1][1] = RandomVariable(2, 0.0);
     BOOST_CHECK_THROW(calculator->simulateFlows(times, badPaths, indices), QuantLib::Error);
     BOOST_CHECK_THROW(calculator->simulateFlows({0.1, 0.2, 0.3}, paths, indices), QuantLib::Error);
-    BOOST_CHECK_THROW(calculator->simulatePath(times, paths, indices, {0}), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulatePath(times, paths, indices, {0}, true), QuantLib::Error);
     BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
-    calculator->simulatePath(times, paths, indices, {0, 0, 1});
+    calculator->simulatePath(times, paths, indices, {0, 0, 1}, true);
     BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
-    calculator->simulatePath(times, paths, indices, indices);
+    calculator->simulatePath(times, paths, indices, indices, true);
 
     std::stringstream buffer;
     auto concrete = QuantLib::ext::dynamic_pointer_cast<McCamCallableBondBaseEngine::CallableBondAmcCalculator>(
@@ -268,7 +299,7 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondCallAndPutCashflows, BondCashflowTestDat
             {today + 365, Data::ExerciseType::OnThisDate, isCall ? 0.8 : 1.2, Data::PriceType::Dirty, true}};
         e->calculate();
         auto calculator = e->amcCalculator();
-        calculator->simulatePath(times, paths, indices, indices);
+        calculator->simulatePath(times, paths, indices, indices, true);
         const auto flows = calculator->simulateFlows(times, paths, indices);
         BOOST_REQUIRE_EQUAL(flows.size(), 2);
         BOOST_CHECK_EQUAL(flows[1].payDate, today + 365);
@@ -292,7 +323,7 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondCashflowExerciseFiltering, BondCashflowT
         e->putData_ = {{today + 500, Data::ExerciseType::OnThisDate, 1.2, Data::PriceType::Dirty, false}};
         e->calculate();
         auto calculator = e->amcCalculator();
-        calculator->simulatePath(times, paths, indices, indices);
+        calculator->simulatePath(times, paths, indices, indices, true);
         BondCashflowExerciseTestCalculator mixed(
             *QuantLib::ext::dynamic_pointer_cast<McCamCallableBondBaseEngine::CallableBondAmcCalculator>(calculator));
         const auto flows = mixed.simulateFlows(times, paths, indices);
@@ -321,7 +352,7 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondSingleRedemptionAndPutPriority, BondCash
             {today + (simultaneous ? 365 : 500), Data::ExerciseType::OnThisDate, 1.2, Data::PriceType::Dirty, true}};
         e->calculate();
         auto calculator = e->amcCalculator();
-        calculator->simulatePath(times, paths, indices, indices);
+        calculator->simulatePath(times, paths, indices, indices, true);
         const auto flows = calculator->simulateFlows(times, paths, indices);
         BOOST_REQUIRE_EQUAL(flows.size(), simultaneous ? 2 : 3);
         for (Size i = 0; i < samples; ++i) {
@@ -341,7 +372,7 @@ BOOST_FIXTURE_TEST_CASE(testCallableBondAmericanExerciseCashflowDates, BondCashf
         {today + 600, Data::ExerciseType::OnThisDate, 0.8, Data::PriceType::Dirty, true}};
     e->calculate();
     auto calculator = e->amcCalculator();
-    calculator->simulatePath(times, paths, indices, indices);
+    calculator->simulatePath(times, paths, indices, indices, true);
     BondCashflowExerciseTestCalculator
         secondExercise(*QuantLib::ext::dynamic_pointer_cast<McCamCallableBondBaseEngine::CallableBondAmcCalculator>(
                            calculator),
@@ -388,9 +419,9 @@ BOOST_FIXTURE_TEST_CASE(testCashflowAmountsAndSerialization, CashflowTestData) {
         BOOST_CHECK_CLOSE(flows[1].amounts[i], expected[i], 1E-8);
     }
     BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, {0, 2}), QuantLib::Error);
-    calculator->simulatePath(times, paths, indices, {0, 0, 1});
+    calculator->simulatePath(times, paths, indices, {0, 0, 1}, true);
     BOOST_CHECK_THROW(calculator->simulateFlows(times, paths, indices), QuantLib::Error);
-    calculator->simulatePath(times, paths, indices, indices);
+    calculator->simulatePath(times, paths, indices, indices, true);
 
     std::stringstream buffer;
     auto concrete = QuantLib::ext::dynamic_pointer_cast<McMultiLegBaseEngine::MultiLegBaseAmcCalculator>(calculator);

@@ -111,7 +111,8 @@ public:
         Currency npvCurrency() override { return baseCurrency_; }
         std::vector<QuantExt::RandomVariable> simulatePath(const std::vector<QuantLib::Real>& pathTimes,
             const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-            const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) override;
+            const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex,
+            bool retainCashflows = false) override;
 
         std::vector<Flow> simulateFlows(const std::vector<Real>& pathTimes,
             const std::vector<std::vector<RandomVariable>>& paths,

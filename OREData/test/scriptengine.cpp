@@ -188,7 +188,7 @@ BOOST_AUTO_TEST_CASE(testScriptedAmcPayLogFlows) {
         "result = result + LOGPAY(999, Past, Past, EUR);"
         "_AMC_NPV[1] = result; _AMC_NPV[2] = 2 * result;");
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
-    const auto npvs = calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    const auto npvs = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
     BOOST_CHECK(!data.model->injected());
     const Size payCalls = data.model->payCalls;
     const auto flows = calculator->simulateFlows(data.times, data.paths, data.indices);
@@ -212,7 +212,7 @@ BOOST_AUTO_TEST_CASE(testScriptedAmcPayLogFlows) {
     BOOST_REQUIRE_EQUAL(repeated.size(), flows.size());
     BOOST_CHECK(close_enough_all(repeated[0].amounts, flows[0].amounts));
     data.paths[0][0] = RandomVariable(3, -4.0);
-    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
     const auto updated = calculator->simulateFlows(data.times, data.paths, data.indices);
     BOOST_CHECK(close_enough_all(updated[0].amounts, RandomVariable(3, -4.0)));
 }
@@ -221,28 +221,28 @@ BOOST_AUTO_TEST_CASE(testScriptedAmcFlowStateAndFailures) {
     ScriptedAmcFlowTestData data;
     auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
                                       "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
-    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, {0}), QuantLib::Error);
     BOOST_CHECK_THROW(calculator->simulateFlows({0.4, 1.0}, data.paths, data.indices), QuantLib::Error);
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, {{RandomVariable(2, 0.0)}, {RandomVariable(2, 0.0)}},
                           data.indices),
         QuantLib::Error);
-    calculator->simulatePath(data.times, data.paths, data.indices, {0, 0});
+    calculator->simulatePath(data.times, data.paths, data.indices, {0, 0}, true);
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
-    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
     data.model->failPay = true;
-    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
     BOOST_CHECK(!data.model->injected());
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
     data.model->failPay = false;
     // Fail during context setup, before script execution.
     data.context->scalars["TODAY"] = EventVec{1, data.model->referenceDate()};
-    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
     BOOST_CHECK(!data.model->injected());
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
     data.context->scalars.erase("TODAY");
     data.context->arrays.erase("_AMC_NPV");
-    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
     BOOST_CHECK(!data.model->injected());
     BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
 }
@@ -251,8 +251,36 @@ BOOST_AUTO_TEST_CASE(testScriptedAmcEmptyPayLog) {
     ScriptedAmcFlowTestData data;
     auto calculator = data.calculator("NUMBER result; result = PAY(10, Obs, Pay, EUR);"
                                       "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
-    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
     BOOST_CHECK(calculator->simulateFlows(data.times, data.paths, data.indices).empty());
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcRetainCashflowsFlag) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    const auto withoutFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    const auto withFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    BOOST_REQUIRE_EQUAL(withFlows.size(), withoutFlows.size());
+    for (Size i = 0; i < withFlows.size(); ++i)
+        BOOST_CHECK(close_enough_all(withFlows[i], withoutFlows[i]));
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, false);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+
+    // Logging-only arguments must not even be evaluated in NPV-only runs.
+    auto loggingArguments = data.calculator(
+        "NUMBER result; result = LOGPAY(10, Obs, Pay, EUR, 0, Coupon, Underlying(Obs));"
+        "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    BOOST_CHECK_NO_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, false));
+    BOOST_CHECK_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, true),
+        QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
 }
 
 BOOST_AUTO_TEST_CASE(testFunctions) {
