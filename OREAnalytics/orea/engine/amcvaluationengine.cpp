@@ -509,7 +509,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                         amcCalc = QuantLib::ext::make_shared<McMultiLegBaseEngine::MultiLegBaseAmcCalculator>();
                         ia >> amcCalc;
                     } else {
+                        auto start = data::os::nanosecondsClock();
                         amcCalc = qlInstrument->result<QuantLib::ext::shared_ptr<AmcCalculator>>("amcCalculator");
+                        DLOG("extracing amc calc for trade "
+                            << trade->id() << " took "
+                            << static_cast<double>(data::os::nanosecondsClock() - start) / 1E6 << " ms");
                     }
 
                     AmcTradeInfo::AmcCalculator c;
@@ -944,6 +948,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
     Size portfolioIndex = 0;
     for (auto const& t : portfolio->trades()) {
         portfolios[portfolioIndex]->add(t.second);
+        DLOG("adding trade " << t.first << " to portfolio #" << portfolioIndex);
         if (++portfolioIndex >= eff_nThreads)
             portfolioIndex = 0;
     }
