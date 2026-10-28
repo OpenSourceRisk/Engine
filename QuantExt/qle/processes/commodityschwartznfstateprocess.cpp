@@ -25,34 +25,25 @@ namespace QuantExt {
 Array CommoditySchwartzNfStateProcess::initialValues() const { return Array(size(), 0.0); }
 
 Array CommoditySchwartzNfStateProcess::drift(Time t, const Array& s) const {
-    Matrix y;
-    if (cacheNotReady_drift_) {
-        y = parametrization_->y(t);
-        if (timeStepsToCache_drift_ > 0) {
-            cache_drift_.push_back(y);
-            if (cache_drift_.size() == timeStepsToCache_drift_)
-                cacheNotReady_drift_ = false;
-        }
+    if (parametrization_->driftFreeState())
+        return Array(parametrization_->n(), 0.0);
+
+    Array kappa;
+    if (!kappaCache_.ready()) {
+        kappa = parametrization_->kappa(t);
+        kappaCache_.add(kappa, t);
     } else {
-        y = cache_drift_[timeStepCache_drift_++];
-        if (timeStepCache_drift_ == timeStepsToCache_drift_)
-            timeStepCache_drift_ = 0;
+        kappa = kappaCache_.get(t);
     }
 
     Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
-    bool driftFreeState = parametrization_->driftFreeState();
-    
-    return driftFreeState ? 
-        // see (2.5) for the drift part
-        Array(parametrization_->n(), 0.0) :
-        // see (2.21) for the drift part
-        - parametrization_->kappa(t) * x;
+    return -kappa * x;
 }
 
 Matrix CommoditySchwartzNfStateProcess::diffusion(Time t, const Array& s) const {
     bool driftFreeState = parametrization_->driftFreeState();
 
-    if (cacheNotReady_diffusion_) {
+    if (!diffusionCache_.ready()) {
 
         Matrix res(size(), factors(), 0.0);
         for (Size i = 0; i < parametrization_->n(); ++i) {
@@ -68,26 +59,17 @@ Matrix CommoditySchwartzNfStateProcess::diffusion(Time t, const Array& s) const 
         }
         // note: the rest of the diffusion rows (if present for the aux state) is zero
 
-        if (timeStepsToCache_diffusion_ > 0) {
-            cache_diffusion_.push_back(res);
-            if (cache_diffusion_.size() == timeStepsToCache_diffusion_)
-                cacheNotReady_diffusion_ = false;
-        }
+        diffusionCache_.add(res, t);
         return res;
 
     } else {
-        Matrix res = cache_diffusion_[timeStepCache_diffusion_++];
-        if (timeStepCache_diffusion_ == timeStepsToCache_diffusion_)
-            timeStepCache_diffusion_ = 0;
-        return res;
+        return diffusionCache_.get(t);
     }
 }
 
 void CommoditySchwartzNfStateProcess::resetCache(const Size timeSteps) const {
-    cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
-    timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
-    cache_drift_.clear();
-    cache_diffusion_.clear();
+    kappaCache_ = PathIndependentCache<Array>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
     parametrization_->updateParametrization();
 }
 
