@@ -260,6 +260,8 @@ Size QGModel::index(const Size i, const Size j) const {
 }
 
 std::tuple<Size, Size, Real> QGModel::getInterpolationWeights(const Real t) const {
+    if (abcGrid_.size() == 1)
+        return std::make_tuple(Size(0), Size(0), 1.0);
     Size ind = std::distance(abcGrid_.begin(), std::upper_bound(abcGrid_.begin(), abcGrid_.end(), t));
     if (ind == abcGrid_.size())
         return std::make_tuple(ind - 2, ind - 1, 0.0);
