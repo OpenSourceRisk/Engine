@@ -1673,7 +1673,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
         auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
         ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, cashflowCube_, nettingSetMap);
-        analytic()->addReport(LABEL, "cashflowcube", report);
+        analytic()->addReport(LABEL, "cashflowcubereport", report);
     }
 
     if (runXva_ || runPFE_) {
