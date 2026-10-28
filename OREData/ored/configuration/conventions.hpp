@@ -1173,10 +1173,11 @@ public:
                                    const std::string& index, const std::string& eom = "",
                                    const std::string& strIsResettable = "",
                                    const std::string& strFloatIndexIsResettable = "",
-                                   const string& strIncludeSpread = "", const string& strLookback = "",
-                                   const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "",
-                                   string strFloatTenor = "");
+                                   const std::string& strIncludeSpread = "", const std::string& strLookback = "",
+                                   const std::string& strFixingDays = "", const std::string& strRateCutoff = "",
+                                   const std::string& strIsAveraged = "", const std::string& strObservationShift = "",
+                                   std::string strFloatTenor = "", std::string strFixedPaymentLag = "",
+                                   std::string strFloatPaymentLag = "");
     //@}
 
     //! \name Inspectors
@@ -1203,6 +1204,8 @@ public:
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
 
     QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
+    QuantLib::Integer fixedPaymentLag() const { return fixedPaymentLag_; }
+    QuantLib::Integer floatPaymentLag() const { return floatPaymentLag_; }
     //@}
 
     //! \name Serialisation interface
@@ -1253,6 +1256,9 @@ private:
     // If not given, the tenor is taken from the index.
     std::string strFloatTenor_;
 
+    std::string strFixedPaymentLag_;
+    std::string strFloatPaymentLag_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1262,6 +1268,9 @@ private:
     QuantLib::ext::optional<bool> observationShift_;
 
     QuantLib::ext::optional<QuantLib::Period> floatTenor_;
+
+    QuantLib::Integer fixedPaymentLag_;
+    QuantLib::Integer floatPaymentLag_;
 };
 
 //! Container for storing Credit Default Swap quote conventions

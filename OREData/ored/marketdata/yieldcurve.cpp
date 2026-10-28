@@ -4371,7 +4371,8 @@ ext::shared_ptr<CrossCcyFixFloatSwapHelper> createXccyFixFloatNonResettingHelper
         floatDisc, spread, convention->eom(), telescopicDates, pillarChoice(pc), customPillarDate,
         fxSpotSettleDays, fxSpotSettleCals, convention->includeSpread(), convention->lookback(),
         convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention(), convention->floatTenor());
+        fxConvention->settlementConvention(), convention->floatTenor(), convention->fixedPaymentLag(),
+        convention->floatPaymentLag());
 }
 
 ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingHelper(
@@ -4401,7 +4402,8 @@ ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingH
         telescopicDates, pillarChoice(pc), customPillarDate, fxSpotSettleDays, fxSpotSettleCals,
         convention->includeSpread(), convention->lookback(), convention->fixingDays(),
         convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention(), convention->floatTenor());
+        fxConvention->settlementConvention(), convention->floatTenor(), convention->fixedPaymentLag(),
+        convention->floatPaymentLag());
 }
 
 ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const string& spotId, const Date& asof,

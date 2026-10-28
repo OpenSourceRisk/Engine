@@ -29,10 +29,10 @@ namespace QuantExt {
 
 CrossCcyFixFloatSwap::CrossCcyFixFloatSwap(
     Type type, Real fixedNominal, const Currency& fixedCurrency, const Schedule& fixedSchedule, Rate fixedRate,
-    const DayCounter& fixedDayCount, BusinessDayConvention fixedPaymentBdc, Natural fixedPaymentLag,
+    const DayCounter& fixedDayCount, BusinessDayConvention fixedPaymentBdc, Integer fixedPaymentLag,
     const Calendar& fixedPaymentCalendar, Real floatNominal, const Currency& floatCurrency,
     const Schedule& floatSchedule, const QuantLib::ext::shared_ptr<IborIndex>& floatIndex, Spread floatSpread,
-    BusinessDayConvention floatPaymentBdc, Natural floatPaymentLag, const Calendar& floatPaymentCalendar,
+    BusinessDayConvention floatPaymentBdc, Integer floatPaymentLag, const Calendar& floatPaymentCalendar,
     const bool telescopicValueDates, QuantLib::ext::optional<bool> floatIncludeSpread,
     QuantLib::ext::optional<Period> floatLookback, QuantLib::ext::optional<Size> floatFixingDays,
     QuantLib::ext::optional<Size> floatRateCutoff, QuantLib::ext::optional<bool> floatIsAveraged,
