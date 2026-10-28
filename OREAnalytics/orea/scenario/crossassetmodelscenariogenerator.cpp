@@ -336,6 +336,7 @@ void CrossAssetModelScenarioGenerator::init() {
         curves_.push_back(
             QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(
                 Handle<IrModel>(model_->irModel(j)), dc, true));
+        curves_.back()->enableCache(dates_.size());
     }
 
     indexCcyIdx_.resize(n_indices_);
@@ -347,6 +348,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedFwdCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(indexCcyIdx_[j])), fts, dc, true);
+        impliedFwdCurve->enableCache(dates_.size());
         fwdCurves_.push_back(impliedFwdCurve);
         indices_.push_back(index->clone(Handle<YieldTermStructure>(impliedFwdCurve)));
     }
@@ -360,6 +362,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedYieldCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(yieldCurveCcyIndex_[j])), yts, dc, true);
+        impliedYieldCurve->enableCache(dates_.size());
         yieldCurves_.push_back(impliedYieldCurve);
     }
 

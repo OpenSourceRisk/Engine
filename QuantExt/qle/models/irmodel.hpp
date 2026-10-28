@@ -71,6 +71,20 @@ public:
         const QuantLib::Time t, const QuantLib::Time T, const QuantLib::Array& x,
         const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const = 0;
 
+    virtual bool supportsDiscountBondPrecomputation() const { return false; }
+
+    /*! State-independent discount bond parameters, opaque to callers. Recompute after model or curve updates. */
+    virtual QuantLib::Array precomputeDiscountBondParameters(
+        const QuantLib::Time t, const QuantLib::Time T,
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const {
+        QL_FAIL("IrModel::precomputeDiscountBondParameters(): not supported by this model");
+    }
+
+    /*! Evaluate using parameters from this model's precomputeDiscountBondParameters() and a state of dimension >= n(). */
+    virtual QuantLib::Real discountBond(const QuantLib::Array& parameters, const QuantLib::Array& x) const {
+        QL_FAIL("IrModel::discountBond(parameters, x): not supported by this model");
+    }
+
     /*! numeraire ratio N(t) / N(0) depending on state (including aux state) of dimension n() + n_aux() */
     virtual QuantLib::Real numeraireRatio(
         const QuantLib::Time t, const QuantLib::Array& x,
