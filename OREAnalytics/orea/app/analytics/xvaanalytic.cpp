@@ -1426,8 +1426,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         std::size_t colTradeId = npvReport->columnPosition("TradeId");
         std::size_t colNpvBase = npvReport->columnPosition("NPV(Base)");
         for (Size r = 0; r < npvReport->rows(); ++r) {
-            cubeNpvOverlay[boost::get<std::string>(npvReport->data(colTradeId, r))] =
-                boost::get<double>(npvReport->data(colNpvBase, r));
+            cubeNpvOverlay[std::get<std::string>(npvReport->data(colTradeId, r))] =
+                std::get<double>(npvReport->data(colNpvBase, r));
         }
     }
 

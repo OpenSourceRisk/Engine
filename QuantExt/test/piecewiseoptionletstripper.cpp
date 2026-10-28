@@ -21,7 +21,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/variant.hpp>
+#include <variant>
 
 #include <test/capfloormarketdata.hpp>
 #include <test/toplevelfixture.hpp>
@@ -104,7 +104,7 @@ struct CommonVars : public qle::test::TopLevelFixture {
 vector<VolatilityType> volatilityTypes = list_of(Normal)(ShiftedLognormal);
 
 // Interpolation types for the data driven test case
-typedef boost::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
+typedef std::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
 
 vector<InterpolationType> timeInterpolationTypes =
     list_of(InterpolationType(Linear()))(InterpolationType(BackwardFlat()))(InterpolationType(QuantExt::LinearFlat()))(
@@ -133,7 +133,7 @@ vector<TermVolSurface::InterpolationMethod> vsInterpMethods =
 // So that I can reuse below
 string to_string(const InterpolationType& interpolationType) {
     string result;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         result = "Linear";
         break;
@@ -365,18 +365,18 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletSurfaceStripping,
 
     // Create the piecewise optionlet stripper from the surface and wrap in an adapter
     Handle<OptionletVolatilityStructure> ovs;
-    switch (timeInterp.which()) {
+    switch (timeInterp.index()) {
     case 0:
-        if (smileInterp.which() == 0) {
+        if (smileInterp.index() == 0) {
             ovs = createOvs<Linear, Linear>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                             interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 2) {
+        } else if (smileInterp.index() == 2) {
             ovs = createOvs<Linear, LinearFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                 interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 3) {
+        } else if (smileInterp.index() == 3) {
             ovs = createOvs<Linear, Cubic>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod, interpOnOptionlet,
                                            addAtm);
-        } else if (smileInterp.which() == 4) {
+        } else if (smileInterp.index() == 4) {
             ovs = createOvs<Linear, CubicFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                interpOnOptionlet, addAtm);
         } else {
@@ -384,16 +384,16 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletSurfaceStripping,
         }
         break;
     case 1:
-        if (smileInterp.which() == 0) {
+        if (smileInterp.index() == 0) {
             ovs = createOvs<BackwardFlat, Linear>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                   interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 2) {
+        } else if (smileInterp.index() == 2) {
             ovs = createOvs<BackwardFlat, LinearFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                       interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 3) {
+        } else if (smileInterp.index() == 3) {
             ovs = createOvs<BackwardFlat, Cubic>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                  interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 4) {
+        } else if (smileInterp.index() == 4) {
             ovs = createOvs<BackwardFlat, CubicFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                      interpOnOptionlet, addAtm);
         } else {
@@ -401,16 +401,16 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletSurfaceStripping,
         }
         break;
     case 2:
-        if (smileInterp.which() == 0) {
+        if (smileInterp.index() == 0) {
             ovs = createOvs<LinearFlat, Linear>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                 interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 2) {
+        } else if (smileInterp.index() == 2) {
             ovs = createOvs<LinearFlat, LinearFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                     interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 3) {
+        } else if (smileInterp.index() == 3) {
             ovs = createOvs<LinearFlat, Cubic>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 4) {
+        } else if (smileInterp.index() == 4) {
             ovs = createOvs<LinearFlat, CubicFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                    interpOnOptionlet, addAtm);
         } else {
@@ -418,16 +418,16 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletSurfaceStripping,
         }
         break;
     case 3:
-        if (smileInterp.which() == 0) {
+        if (smileInterp.index() == 0) {
             ovs = createOvs<Cubic, Linear>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod, interpOnOptionlet,
                                            addAtm);
-        } else if (smileInterp.which() == 2) {
+        } else if (smileInterp.index() == 2) {
             ovs = createOvs<Cubic, LinearFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 3) {
+        } else if (smileInterp.index() == 3) {
             ovs = createOvs<Cubic, Cubic>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod, interpOnOptionlet,
                                           addAtm);
-        } else if (smileInterp.which() == 4) {
+        } else if (smileInterp.index() == 4) {
             ovs = createOvs<Cubic, CubicFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                               interpOnOptionlet, addAtm);
         } else {
@@ -435,16 +435,16 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletSurfaceStripping,
         }
         break;
     case 4:
-        if (smileInterp.which() == 0) {
+        if (smileInterp.index() == 0) {
             ovs = createOvs<CubicFlat, Linear>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 2) {
+        } else if (smileInterp.index() == 2) {
             ovs = createOvs<CubicFlat, LinearFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                    interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 3) {
+        } else if (smileInterp.index() == 3) {
             ovs = createOvs<CubicFlat, Cubic>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                               interpOnOptionlet, addAtm);
-        } else if (smileInterp.which() == 4) {
+        } else if (smileInterp.index() == 4) {
             ovs = createOvs<CubicFlat, CubicFlat>(volatilityType, flatFirstPeriod, isMoving, vsInterpMethod,
                                                   interpOnOptionlet, addAtm);
         } else {

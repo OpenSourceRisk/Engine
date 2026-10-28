@@ -67,7 +67,7 @@ Leg DurationAdjustedCmsLegBuilder::buildLeg(
                                      .withGearings(gearings)
                                      .withPaymentDayCounter(dc)
                                      .withPaymentAdjustment(bdc)
-                                     .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                                     .withPaymentLag(paymentLagDays(paymentLag))
                                      .withFixingDays(fixingDays)
                                      .inArrears(cmsData->isInArrears());
 

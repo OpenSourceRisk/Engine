@@ -178,20 +178,20 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
 
     } else if (record.riskType == RiskType::COLL) {
         if (record.hedgingSet == "SettlementType") {
-            auto saccrLabel1 = boost::get<string>(record.saccrLabel1);
+            auto saccrLabel1 = std::get<string>(record.saccrLabel1);
             QL_REQUIRE(saccrLabel1 == "STM" || saccrLabel1 == "NOM",
                        "SaccrCalculator::processCrifRecord() : Only SettlementType 'STM' is supported");
         } else if (record.hedgingSet == "Direction") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel1) == "Mutual",
+            QL_REQUIRE(std::get<string>(record.saccrLabel1) == "Mutual",
                        "SaccrCalculator::processCrifRecord() : Only Direction 'Mutual' is supported");
         } else if (record.hedgingSet == "MPOR") {
-            MPOR_[record.nettingSetDetails] = boost::get<Size>(record.saccrLabel1);
+            MPOR_[record.nettingSetDetails] = std::get<Size>(record.saccrLabel1);
         } else if (record.hedgingSet == "IM") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel2) == "Cash",
+            QL_REQUIRE(std::get<string>(record.saccrLabel2) == "Cash",
                        "SaccrCalculator::processCrifRecord() : Only 'Cash' IM is currently supported");
             amountsBase_[record.nettingSetDetails].im += record.amountUsd * usdBaseRate;
         } else if (record.hedgingSet == "VM") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel2) == "Cash",
+            QL_REQUIRE(std::get<string>(record.saccrLabel2) == "Cash",
                        "SaccrCalculator::processCrifRecord() : Only 'Cash' VM is currently supported");
             amountsBase_[record.nettingSetDetails].vm += record.amountUsd * usdBaseRate;
         } else if (record.hedgingSet == "IA") {

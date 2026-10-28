@@ -73,6 +73,7 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/marketdata/security.hpp>
+#include <ored/marketdata/storedloader.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/swaptionvolcurve.hpp>
@@ -471,6 +472,8 @@
 #include <ored/utilities/riskfactorbasedbuilder.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
+#include <ored/utilities/stdvariantserializationfallback.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/timeperiod.hpp>
 #include <ored/utilities/timer.hpp>

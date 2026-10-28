@@ -30,7 +30,6 @@
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
-#include <boost/variant.hpp>
 #include <variant>
 
 namespace ore {
@@ -256,9 +255,8 @@ struct CrifRecord {
     std::string hedgingSet, hedgingSubset;
     QuantLib::Date valuationDate;
     SaccrRegulation regulation = SaccrRegulation::Unspecified;
-    // We need these fields for numerical values (and using std::variant seems like too much work than it is worth it for now)
-    boost::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1 = "";
-    boost::variant<QuantLib::Real, std::string> saccrLabel2 = "";
+    std::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1 = "";
+    std::variant<QuantLib::Real, std::string> saccrLabel2 = "";
     QuantLib::Real saccrLabel3 = QuantLib::Null<QuantLib::Real>();
     QuantLib::Real saccrEndDate = QuantLib::Null<QuantLib::Real>();
 
