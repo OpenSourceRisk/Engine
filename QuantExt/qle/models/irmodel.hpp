@@ -80,7 +80,7 @@ public:
         QL_FAIL("IrModel::precomputeDiscountBondParameters(): not supported by this model");
     }
 
-    /*! Evaluate using parameters from this model's precomputeDiscountBondParameters() and a state of dimension n(). */
+    /*! Evaluate using parameters from this model's precomputeDiscountBondParameters() and a state of dimension >= n(). */
     virtual QuantLib::Real discountBond(const QuantLib::Array& parameters, const QuantLib::Array& x) const {
         QL_FAIL("IrModel::discountBond(parameters, x): not supported by this model");
     }
