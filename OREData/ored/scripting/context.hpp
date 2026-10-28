@@ -26,8 +26,6 @@
 #include <ored/scripting/ast.hpp>
 #include <ored/scripting/value.hpp>
 
-#include <boost/variant.hpp>
-
 #include <map>
 #include <ostream>
 #include <set>

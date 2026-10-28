@@ -54,9 +54,9 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     checkBarriers();
 
     QL_REQUIRE(barrier_.levels().size() > 0 && barrier_.levels().size() <= 2, "BarrierOption must have 1 or 2 levels");
+    bool isSingleBarrier = barrier_.levels().size() == 1;
     QL_REQUIRE(option_.style() == "European", "Option Style unknown: " << option_.style());
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
-        
     // get the expiry date
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Date payDate = expiryDate;
@@ -140,22 +140,24 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     } else {
         vanilla = QuantLib::ext::make_shared<VanillaOption>(payoff, exercise);
     }
-    
-    boost::variant<Barrier::Type, DoubleBarrier::Type> barrierType;
-    if (barrier_.levels().size() < 2) {
-        barrierType = parseBarrierType(barrier_.type());
-        barrier = QuantLib::ext::make_shared<QuantLib::BarrierOption>(boost::get<Barrier::Type>(barrierType), barrier_.levels()[0].value(), 
+
+
+    Barrier::Type singleBarrierType;
+    DoubleBarrier::Type doubleBarrierType;
+    if (isSingleBarrier) {
+        singleBarrierType = parseBarrierType(barrier_.type());
+        barrier = ext::make_shared<QuantLib::BarrierOption>(singleBarrierType, barrier_.levels()[0].value(), 
             rebate, payoff, exercise);
     } else {
-        barrierType = parseDoubleBarrierType(barrier_.type());
-        barrier = QuantLib::ext::make_shared<QuantLib::DoubleBarrierOption>(boost::get<DoubleBarrier::Type>(barrierType),
+        doubleBarrierType = parseDoubleBarrierType(barrier_.type());
+        barrier = ext::make_shared<QuantLib::DoubleBarrierOption>(doubleBarrierType,
             barrier_.levels()[0].value(), barrier_.levels()[1].value(), rebate, payoff, exercise);
     }
     int strictBarrier = barrier_.strictComparison() ? boost::lexical_cast<int>(barrier_.strictComparison().value()) : 0;
 
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine> barrierEngine = barrierPricingEngine(engineFactory, expiryDate, payDate);
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine> vanillaEngine = vanillaPricingEngine(engineFactory, expiryDate, payDate);
-   
+    ext::shared_ptr<QuantLib::PricingEngine> barrierEngine = barrierPricingEngine(engineFactory, expiryDate, payDate);
+    ext::shared_ptr<QuantLib::PricingEngine> vanillaEngine = vanillaPricingEngine(engineFactory, expiryDate, payDate);
+
     // set pricing engines
     barrier->setPricingEngine(barrierEngine);
     vanilla->setPricingEngine(vanillaEngine);
@@ -164,11 +166,11 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     const QuantLib::Handle<QuantLib::Quote>& spot = spotQuote();
     auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
         envelope().additionalField("discount_curve", false));
-    if (barrier_.levels().size() < 2) {
+    if (isSingleBarrier) {
         instWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(barrier, npvCurrency_,
             envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
             expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
-            boost::get<Barrier::Type>(barrierType), spot, barrier_.levels()[0].value(), rebate, tradeCurrency(),
+            singleBarrierType, spot, barrier_.levels()[0].value(), rebate, tradeCurrency(),
             startDate_, index, calendar_, tradeMultiplier(), tradeMultiplier(),
             std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
             getLowIndex(), getHighIndex(), strictBarrier);
@@ -176,7 +178,7 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(barrier, npvCurrency_,
             envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
             expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
-            boost::get<DoubleBarrier::Type>(barrierType), spot, barrier_.levels()[0].value(),
+            doubleBarrierType, spot, barrier_.levels()[0].value(),
             barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
             tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             barrier_.overrideTriggered(), getLowIndex(), getHighIndex(), strictBarrier);

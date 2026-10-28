@@ -245,7 +245,7 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::scalarWhich: variable '" + name + "' not found");
-        return it->second.which();
+        return static_cast<int>(it->second.index());
     }
 
     // Get a scalar Number value as a double
@@ -253,10 +253,10 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::getScalar: variable '" + name + "' not found");
-        if (it->second.which() != 0)
+        if (!std::holds_alternative<QuantExt::RandomVariable>(it->second))
             throw std::runtime_error("Context::getScalar: variable '" + name +
-                                     "' is not a Number (which=" + std::to_string(it->second.which()) + ")");
-        const QuantExt::RandomVariable& rv = boost::get<QuantExt::RandomVariable>(it->second);
+                "' is not a Number (index=" + std::to_string(it->second.index()) + ")");
+        const QuantExt::RandomVariable& rv = std::get<QuantExt::RandomVariable>(it->second);
         if (rv.size() == 0)
             throw std::runtime_error("Context::getScalar: variable '" + name + "' has size 0");
         return rv.at(0);
@@ -267,10 +267,10 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::getEvent: variable '" + name + "' not found");
-        if (it->second.which() != 1)
+        if (!std::holds_alternative<ore::data::EventVec>(it->second))
             throw std::runtime_error("Context::getEvent: variable '" + name +
-                                     "' is not an Event (which=" + std::to_string(it->second.which()) + ")");
-        return boost::get<ore::data::EventVec>(it->second).value;
+                "' is not an Event (index=" + std::to_string(it->second.index()) + ")");
+        return std::get<ore::data::EventVec>(it->second).value;
     }
 
     // Get a scalar Currency value as a string
@@ -278,10 +278,10 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::getCurrency: variable '" + name + "' not found");
-        if (it->second.which() != 2)
+        if (!std::holds_alternative<ore::data::CurrencyVec>(it->second))
             throw std::runtime_error("Context::getCurrency: variable '" + name +
-                                     "' is not a Currency (which=" + std::to_string(it->second.which()) + ")");
-        return boost::get<ore::data::CurrencyVec>(it->second).value;
+                "' is not a Currency (index=" + std::to_string(it->second.index()) + ")");
+        return std::get<ore::data::CurrencyVec>(it->second).value;
     }
 
     // Get a scalar Index value as a string
@@ -289,10 +289,10 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::getIndex: variable '" + name + "' not found");
-        if (it->second.which() != 3)
+        if (!std::holds_alternative<ore::data::IndexVec>(it->second))
             throw std::runtime_error("Context::getIndex: variable '" + name +
-                                     "' is not an Index (which=" + std::to_string(it->second.which()) + ")");
-        return boost::get<ore::data::IndexVec>(it->second).value;
+                "' is not an Index (index=" + std::to_string(it->second.index()) + ")");
+        return std::get<ore::data::IndexVec>(it->second).value;
     }
 
     // Get a scalar Daycounter value as a string
@@ -300,10 +300,10 @@ public:
         auto it = $self->scalars.find(name);
         if (it == $self->scalars.end())
             throw std::runtime_error("Context::getDaycounter: variable '" + name + "' not found");
-        if (it->second.which() != 4)
+        if (!std::holds_alternative<ore::data::DaycounterVec>(it->second))
             throw std::runtime_error("Context::getDaycounter: variable '" + name +
-                                     "' is not a Daycounter (which=" + std::to_string(it->second.which()) + ")");
-        return boost::get<ore::data::DaycounterVec>(it->second).value;
+                "' is not a Daycounter (index=" + std::to_string(it->second.index()) + ")");
+        return std::get<ore::data::DaycounterVec>(it->second).value;
     }
 
     // Check if a scalar variable exists
@@ -350,9 +350,9 @@ public:
         if (index >= it->second.size())
             throw std::runtime_error("Context::getArrayElement: index out of range");
         const ore::data::ValueType& v = it->second[index];
-        if (v.which() != 0)
+        if (!std::holds_alternative<QuantExt::RandomVariable>(v))
             throw std::runtime_error("Context::getArrayElement: element is not a Number");
-        return boost::get<QuantExt::RandomVariable>(v).at(0);
+        return std::get<QuantExt::RandomVariable>(v).at(0);
     }
 
     // Set a Number element in an array (resizes if needed)

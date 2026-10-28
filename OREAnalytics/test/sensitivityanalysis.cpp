@@ -2446,13 +2446,13 @@ BOOST_AUTO_TEST_CASE(testWriteScenarioReportBaseCurrency) {
     BOOST_CHECK_EQUAL(report.rows(), 1);
 
     // Verify column data values including adjacent Base NPV for alignment confidence
-    BOOST_CHECK_CLOSE(boost::get<double>(report.data(3, 0)), 100.0, 1e-8);
-    BOOST_CHECK_EQUAL(boost::get<string>(report.data(8, 0)), baseCurrency);
+    BOOST_CHECK_CLOSE(std::get<double>(report.data(3, 0)), 100.0, 1e-8);
+    BOOST_CHECK_EQUAL(std::get<string>(report.data(8, 0)), baseCurrency);
 
     // Verify currency pass-through with a different value
     InMemoryReport report2;
     ReportWriter().writeScenarioReport(report2, {sensiCube}, "USD");
-    BOOST_CHECK_EQUAL(boost::get<string>(report2.data(8, 0)), "USD");
+    BOOST_CHECK_EQUAL(std::get<string>(report2.data(8, 0)), "USD");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

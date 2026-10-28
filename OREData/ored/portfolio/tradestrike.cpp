@@ -23,15 +23,6 @@
 
 namespace ore {
 namespace data {
-namespace {
-
-struct StrikeValue : public boost::static_visitor<QuantLib::Real> {
-public:
-    QuantLib::Real operator()(const TradeMonetary& s) const { return s.value(); }
-    QuantLib::Real operator()(const TradeStrike::StrikeYield& s) const { return s.yield; }
-};
-
-} // namespace
 
 TradeStrike::TradeStrike(Type type, const QuantLib::Real& value) : type_(type) { 
     if (type_ == Type::Price)
@@ -88,7 +79,7 @@ XMLNode* TradeStrike::toXML(XMLDocument& doc) const {
     XMLNode* node;
     if (onlyStrike_) {
         // can only happen for a StrikePrice
-        auto sp = boost::get<StrikePrice>(strike_);
+        auto sp = std::get<StrikePrice>(strike_);
         node = doc.allocNode("Strike", boost::lexical_cast<std::string>(sp.valueString()));
     } else {
         node = doc.allocNode("StrikeData");
@@ -113,8 +104,10 @@ XMLNode* TradeStrike::toXML(XMLDocument& doc) const {
     return node;
 }
 
-QuantLib::Real TradeStrike::value() const { 
-    return boost::apply_visitor(StrikeValue(), strike_); 
+QuantLib::Real TradeStrike::value() const {
+    if (const auto* tm = std::get_if<TradeMonetary>(&strike_))
+        return tm->value();
+    return std::get<StrikeYield>(strike_).yield;
 }
 
 std::string TradeStrike::currency() {

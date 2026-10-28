@@ -217,31 +217,35 @@ class CrifRecord {
     QuantLib::Real saccrEndDate;
     SaccrRegulation regulation;
 
-    // saccrLabel1/saccrLabel2 are boost::variant — not directly wrappable.
+    // saccrLabel1/saccrLabel2 are std::variant — not directly wrappable.
     // Use the %extend helpers below: saccrLabel1Type(), saccrLabel1AsReal(),
     // saccrLabel1AsString(), saccrLabel1AsSize(), and the saccrLabel2 equivalents.
     %extend {
-        // saccrLabel1: boost::variant<Real, string, Size>
-        // Returns which() index: 0 = Real, 1 = string, 2 = Size
-        int saccrLabel1Type() const { return $self->saccrLabel1.which(); }
+        // saccrLabel1: std::variant<Real, string, Size>
+        // Returns which index: 0 = Real, 1 = string, 2 = Size
+        int saccrLabel1Type() const {
+            return static_cast<int>($self->saccrLabel1.index());
+        }
         QuantLib::Real saccrLabel1AsReal() const {
-            return boost::get<QuantLib::Real>($self->saccrLabel1);
+            return std::get<QuantLib::Real>($self->saccrLabel1);
         }
         std::string saccrLabel1AsString() const {
-            return boost::get<std::string>($self->saccrLabel1);
+            return std::get<std::string>($self->saccrLabel1);
         }
         QuantLib::Size saccrLabel1AsSize() const {
-            return boost::get<QuantLib::Size>($self->saccrLabel1);
+            return std::get<QuantLib::Size>($self->saccrLabel1);
         }
 
-        // saccrLabel2: boost::variant<Real, string>
-        // Returns which() index: 0 = Real, 1 = string
-        int saccrLabel2Type() const { return $self->saccrLabel2.which(); }
+        // saccrLabel2: std::variant<Real, string>
+        // Returns which index: 0 = Real, 1 = string
+        int saccrLabel2Type() const {
+            return static_cast<int>($self->saccrLabel2.index());
+        }
         QuantLib::Real saccrLabel2AsReal() const {
-            return boost::get<QuantLib::Real>($self->saccrLabel2);
+            return std::get<QuantLib::Real>($self->saccrLabel2);
         }
         std::string saccrLabel2AsString() const {
-            return boost::get<std::string>($self->saccrLabel2);
+            return std::get<std::string>($self->saccrLabel2);
         }
     }
 };

@@ -967,7 +967,7 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
 
     map<string, Size> t1IdMap;
     for (Size j = 0; j < t1m1p1NpvReport->rows(); ++j) {
-    string tradeId = boost::get<string>(t1m1p1NpvReport->data(tradeIdColumn, j));
+    string tradeId = std::get<string>(t1m1p1NpvReport->data(tradeIdColumn, j));
         t1IdMap[tradeId] = j;
     }
 
@@ -975,27 +975,27 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
     for (Size i = 0; i < t0NpvReport->rows(); ++i) {
         string tradeId = "unknown", tradeType = "unknown";
         try {
-            tradeId = boost::get<string>(t0NpvReport->data(tradeIdColumn, i));
+            tradeId = std::get<string>(t0NpvReport->data(tradeIdColumn, i));
             t0Ids.insert(tradeId);
-            string tradeId2 = boost::get<string>(t0m1p0NpvReport->data(tradeIdColumn, i));
-            string tradeId3 = boost::get<string>(t1m0p0NpvReport->data(tradeIdColumn, i));
+            string tradeId2 = std::get<string>(t0m1p0NpvReport->data(tradeIdColumn, i));
+            string tradeId3 = std::get<string>(t1m0p0NpvReport->data(tradeIdColumn, i));
             QL_REQUIRE(tradeId == tradeId2 && tradeId == tradeId3,
                        "inconsistent ordering of npv reports, got non-matching trade ids "
                            << tradeId << ", " << tradeId2 << "," << tradeId3);
-            tradeType = boost::get<string>(t0NpvReport->data(tradeTypeColumn, i));
-            Date maturityDate = boost::get<Date>(t0NpvReport->data(maturityDateColumn, i));
-            Real maturityTime = boost::get<Real>(t0NpvReport->data(maturityTimeColumn, i));
-            string ccy = boost::get<string>(t0NpvReport->data(baseCcyColumn, i));
+            tradeType = std::get<string>(t0NpvReport->data(tradeTypeColumn, i));
+            Date maturityDate = std::get<Date>(t0NpvReport->data(maturityDateColumn, i));
+            Real maturityTime = std::get<Real>(t0NpvReport->data(maturityTimeColumn, i));
+            string ccy = std::get<string>(t0NpvReport->data(baseCcyColumn, i));
             QL_REQUIRE(ccy == baseCurrency,
                        "inconsistent npv ccy (" << ccy << ") and base ccy (" << baseCurrency << ") for trade " << tradeId);
-            Real t0Npv = boost::get<Real>(t0NpvReport->data(npvBaseColumn, i));
-            Real t0m1p0Npv = boost::get<Real>(t0m1p0NpvReport->data(npvBaseColumn, i));
-            Real t1m0p0Npv = boost::get<Real>(t1m0p0NpvReport->data(npvBaseColumn, i));
-            Real t1m1p0Npv = boost::get<Real>(t1m1p0NpvReport->data(npvBaseColumn, i));
+            Real t0Npv = std::get<Real>(t0NpvReport->data(npvBaseColumn, i));
+            Real t0m1p0Npv = std::get<Real>(t0m1p0NpvReport->data(npvBaseColumn, i));
+            Real t1m0p0Npv = std::get<Real>(t1m0p0NpvReport->data(npvBaseColumn, i));
+            Real t1m1p0Npv = std::get<Real>(t1m1p0NpvReport->data(npvBaseColumn, i));
 
             auto it = t1IdMap.find(tradeId);
-            Real t1m0p1Npv = it == t1IdMap.end() ? 0.0 : boost::get<Real>(t1m0p1NpvReport->data(npvBaseColumn, it->second));
-            Real t1m1p1Npv = it == t1IdMap.end() ? 0.0 : boost::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, it->second));
+            Real t1m0p1Npv = it == t1IdMap.end() ? 0.0 : std::get<Real>(t1m0p1NpvReport->data(npvBaseColumn, it->second));
+            Real t1m1p1Npv = it == t1IdMap.end() ? 0.0 : std::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, it->second));
 
             Real tradeChangePnl = t1m1p1Npv - t1m1p0Npv;
             Real hypotheticalCleanPnl = t0m1p0Npv - t0Npv;
@@ -1049,15 +1049,15 @@ void ReportWriter::writePnlReport(ore::data::Report& report,
             try {
                 tradeId = tId.first;
                 Size loc = tId.second;
-                tradeType = boost::get<string>(t1m1p1NpvReport->data(tradeTypeColumn, loc));
-                Date maturityDate = boost::get<Date>(t1m1p1NpvReport->data(maturityDateColumn, loc));
-                Real maturityTime = boost::get<Real>(t1m1p1NpvReport->data(maturityTimeColumn, loc));
-                string ccy = boost::get<string>(t1m1p1NpvReport->data(baseCcyColumn, loc));
+                tradeType = std::get<string>(t1m1p1NpvReport->data(tradeTypeColumn, loc));
+                Date maturityDate = std::get<Date>(t1m1p1NpvReport->data(maturityDateColumn, loc));
+                Real maturityTime = std::get<Real>(t1m1p1NpvReport->data(maturityTimeColumn, loc));
+                string ccy = std::get<string>(t1m1p1NpvReport->data(baseCcyColumn, loc));
                 QL_REQUIRE(ccy == baseCurrency, "inconsistent npv ccy (" << ccy << ") and base ccy (" << baseCurrency
                                                                          << ") for " << tradeId);
 
-                Real t1m0p1Npv = boost::get<Real>(t1m0p1NpvReport->data(npvBaseColumn, loc));
-                Real t1m1p1Npv = boost::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, loc));
+                Real t1m0p1Npv = std::get<Real>(t1m0p1NpvReport->data(npvBaseColumn, loc));
+                Real t1m1p1Npv = std::get<Real>(t1m1p1NpvReport->data(npvBaseColumn, loc));
                 Real day1Pnl = t1m1p1Npv - t1m0p1Npv;
                 DLOG("PnL report, writing line " << loc << " tradeId " << tradeId);
 
