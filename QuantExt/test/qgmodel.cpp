@@ -102,6 +102,17 @@ struct TestData {
 }; // TestData
 } // namespace
 
+BOOST_AUTO_TEST_CASE(testInitialShortRate) {
+    TestData data;
+    auto parametrization = ext::make_shared<IrQGConstantParametrization>(
+        USDCurrency(), data.yts, Matrix{{0.0030, 0.0020}, {0.0020, 0.0010}}, Array{0.03, 0.02},
+        0.0050, 0.01, 50.0, 0.0);
+    QGModel model(parametrization);
+    BOOST_CHECK_SMALL(model.a(0.0), 1.0E-15);
+    BOOST_CHECK_CLOSE(model.shortRate(0.0, model.stateProcess()->initialValues()),
+                      data.yts->forwardRate(0.0, 0.0, Continuous).rate(), 1.0E-10);
+}
+
 BOOST_AUTO_TEST_CASE(testHwQgDiscountBondPrecomputation) {
     const Date today(22, July, 2026);
     auto rate = ext::make_shared<SimpleQuote>(0.02);
