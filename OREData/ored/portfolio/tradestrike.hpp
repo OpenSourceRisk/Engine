@@ -22,7 +22,7 @@
 #include <ored/portfolio/trademonetary.hpp>
 #include <ql/interestrate.hpp>
 #include <tuple>
-#include <boost/variant.hpp>
+#include <variant>
 
 namespace ore {
 namespace data {
@@ -54,8 +54,8 @@ public:
     std::string currency();
     const QuantLib::Compounding& compounding();
 
-    StrikePrice& strikePrice() const { return boost::get<StrikePrice>(strike_); }
-    StrikeYield& strikeYield() const { return boost::get<StrikeYield>(strike_); }
+    StrikePrice& strikePrice() const { return std::get<StrikePrice>(strike_); }
+    StrikeYield& strikeYield() const { return std::get<StrikeYield>(strike_); }
 
     void setValue(const QuantLib::Real& value);
     void setCurrency(const std::string& currency);
@@ -66,7 +66,7 @@ public:
     const bool empty() const;
 
 private:
-    mutable boost::variant<StrikeYield, StrikePrice> strike_;
+    mutable std::variant<StrikeYield, StrikePrice> strike_;
     Type type_;
     bool onlyStrike_ = false;
     bool noStrikePriceNode_ = false;

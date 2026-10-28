@@ -24,22 +24,22 @@
 namespace ore {
 namespace data {
 
-//! An Adjusted In Memory Loader,
-//  takes unadjusted market data and a set of adjustment factors and returns adjusted data
-class AdjustedInMemoryLoader : public ore::data::InMemoryLoader {
+//! A class that takes unadjusted market data and a set of adjustment factors and returns adjusted data.
+class AdjustedInMemoryLoader : public InMemoryLoader {
 public:
-    AdjustedInMemoryLoader(const ore::data::AdjustmentFactors& factors) : factors_(factors){};
+    explicit AdjustedInMemoryLoader(const AdjustmentFactors& factors) : factors_(factors) {}
 
-    // add a market datum
+    //! \name InMemoryLoader interface
+    //@{
     void add(QuantLib::Date date, const std::string& name, QuantLib::Real value, bool overwrite = false) override;
-    // add a fixing
     void addFixing(QuantLib::Date date, const std::string& name, QuantLib::Real value) override;
+    //@}
 
-    // return the adjustment factors
-    ore::data::AdjustmentFactors adjustmentFactors() const { return factors_; }
+    // Return the adjustment factors.
+    AdjustmentFactors adjustmentFactors() const { return factors_; }
 
 private:
-    ore::data::AdjustmentFactors factors_;
+    AdjustmentFactors factors_;
 };
 
 } // namespace data

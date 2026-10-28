@@ -22,6 +22,7 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/inflationstartdate.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 #include <ql/experimental/inflation/interpolatedyoyoptionletstripper.hpp>
 #include <ql/math/comparison.hpp>

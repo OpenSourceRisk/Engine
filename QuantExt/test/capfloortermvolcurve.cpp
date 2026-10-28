@@ -21,7 +21,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/variant.hpp>
+#include <variant>
 
 #include <test/capfloormarketdata.hpp>
 #include <test/toplevelfixture.hpp>
@@ -90,7 +90,7 @@ struct CommonVars : public qle::test::TopLevelFixture {
 };
 
 // Interpolation types for the data driven test case
-typedef boost::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
+typedef std::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
 
 vector<InterpolationType> interpolationTypes = list_of(InterpolationType(Linear()))(InterpolationType(BackwardFlat()))(
     InterpolationType(QuantExt::LinearFlat()))(InterpolationType(Cubic()))(InterpolationType(QuantExt::CubicFlat()));
@@ -104,7 +104,7 @@ vector<bool> flatFirstPeriodValues = list_of(true)(false);
 // So that I can reuse below
 string to_string(const InterpolationType& interpolationType) {
     string result;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         result = "Linear";
         break;
@@ -158,7 +158,7 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testCapFloorTermVolCurveInterpolation,
 
     // Create the CapFloorTermVolatilityStructure using the appropriate interpolation and reference date/settlement days
     QuantLib::ext::shared_ptr<CapFloorTermVolatilityStructure> cftvs;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         if (isMoving) {
             BOOST_TEST_MESSAGE("Using Linear interpolation with a moving reference date");

@@ -132,7 +132,7 @@ QuantExt::Leg makeEquityMarginLeg(const LegData& data, const QuantLib::ext::shar
                   .withQuantity(eqLegData->quantity())
                   .withPaymentDayCounter(dc)
                   .withPaymentAdjustment(bdc)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withTotalReturn(isTotalReturn)
                   .withDividendFactor(dividendFactor)
                   .withInitialPrice(initialPrice)

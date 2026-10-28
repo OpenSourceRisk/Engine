@@ -169,7 +169,7 @@ Leg makeFormulaBasedLeg(const LegData& data,
         QuantExt::FormulaBasedLeg(paymentCurrency, schedule, formulaBasedIndex)
             .withNotionals(notionals)
             .withPaymentCalendar(paymentCalendar)
-            .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+            .withPaymentLag(paymentLagDays(paymentLag))
             .withPaymentDayCounter(dc)
             .withPaymentAdjustment(bdc)
             .withFixingDays(formulaBasedData->fixingDays())

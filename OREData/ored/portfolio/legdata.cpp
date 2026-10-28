@@ -138,9 +138,9 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
     // this will resolve to a number of days below and outPmtLagDays will be populated and the payment dates will not 
     // be calculated manually here. The case of payment lags in `Week`, `Month` and `Year` units is already an edge 
     // case anyway so a lot of this is unlikely to matter in practice, but we want to allow for it.
-    Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), outPmtLag);
-    bool plpNotDays = paymentLagPeriod.length() != 0 && paymentLagPeriod.units() != Days;
-    outPmtLagDays = plpNotDays ? 0 : paymentLagPeriod.length();
+    Period pmtLagPeriod = paymentLagPeriod(outPmtLag);
+    bool plpNotDays = pmtLagPeriod.length() != 0 && pmtLagPeriod.units() != Days;
+    outPmtLagDays = plpNotDays ? 0 : pmtLagPeriod.length();
     bool manualCalc = plpNotDays && daysUsed;
 
     // Get explicit payment dates, if given or generate payment dates if logic is non-standard.
@@ -153,8 +153,8 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
         outPmtDates = parseVectorOfValues<Date>(data.paymentDates(), &parseDate);
         for (Size i = 0; i < outPmtDates.size(); i++)
             outPmtDates[i] = pmtDtsCal.adjust(outPmtDates[i], outPmtConv);
-    } else if (paymentLagPeriod.length() != 0 && (data.nonStandardPaymentLogic() || manualCalc)) {
-        outPmtDates = createPaymentDates(data.schedule(), schedule, outPmtCal, outPmtConv, paymentLagPeriod,
+    } else if (pmtLagPeriod.length() != 0 && (data.nonStandardPaymentLogic() || manualCalc)) {
+        outPmtDates = createPaymentDates(data.schedule(), schedule, outPmtCal, outPmtConv, pmtLagPeriod,
             data.paymentLagUnit(), data.paymentLagAnchor(), openEndDateReplacement);
     }
 }
@@ -1327,7 +1327,7 @@ Leg makeFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplaceme
         return makeNonStandardFixedLeg(schedule.dates(), paymentDates, data.notionals(), notionalDatesAsDates,
                                        fixedLegData->rates(), rateDatesAsDates, data.strictNotionalDates(), dc,
                                        paymentCalendar, paymentConvention,
-                                       boost::apply_visitor(PaymentLagPeriod(), paymentLag));
+                                       paymentLagPeriod(paymentLag));
     }
 }
 
@@ -1377,13 +1377,13 @@ Leg makeZCFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplace
     // Build the leg.
     Leg leg;
     vector<Date> cpnDates{scheduleDates.front()};
-    Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+    Period pmtLagPeriod = paymentLagPeriod(paymentLag);
     for (Size i = 0; i < numDates - 1; i++) {
         double currentNotional = i < notionals.size() ? notionals[i] : notionals.back();
         double currentRate = i < rates.size() ? rates[i] : rates.back();
         cpnDates.push_back(scheduleDates[i + 1]);
         Date paymentDate = !paymentDates.empty() ? paymentDates[i] :
-            paymentCalendar.advance(scheduleDates[i + 1], paymentLagPeriod, paymentConvention);
+            paymentCalendar.advance(scheduleDates[i + 1], pmtLagPeriod, paymentConvention);
         leg.push_back(ext::make_shared<ZeroFixedCoupon>(paymentDate, currentNotional, currentRate,
             dc, cpnDates, comp, zcFixedLegData->subtractNotional()));
     }
@@ -1714,7 +1714,7 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
             data.notionals(), notionalDatesAsDates, floatData->spreads(), spreadDatesAsDates, floatData->gearings(),
             gearingDatesAsDates, floatData->caps(), capDatesAsDates, floatData->floors(), floorDatesAsDates,
             data.strictNotionalDates(), dc, paymentCalendar, paymentConvention,
-            boost::apply_visitor(PaymentLagPeriod(), paymentLag), isInArrears);
+            paymentLagPeriod(paymentLag), isInArrears);
     }
 
     if (attachPricer && (hasCapsFloors || isInArrears || !isStandard)) {
@@ -3496,7 +3496,7 @@ NotionalPaymentInfo ntlPaymentInfo(const LegData& data, const Leg& leg, const Da
     NotionalPaymentInfo npi;
     npi.calendar = parseCalendar(data.paymentCalendar());
     npi.convention = parseBusinessDayConvention(data.paymentConvention());
-    npi.lag = boost::apply_visitor(PaymentLagInteger(), parsePaymentLag(data.notionalPaymentLag()));
+    npi.lag = paymentLagDays(parsePaymentLag(data.notionalPaymentLag()));
 
     // If notional payment lag anchor is set and unadjusted, we need to build an unadjusted schedule for the base 
     // or anchor dates from which to calculate the notional payment dates. If not, do nothing => empty schedule.

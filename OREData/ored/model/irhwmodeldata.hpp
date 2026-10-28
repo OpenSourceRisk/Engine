@@ -53,7 +53,7 @@ public:
 
     //! Default constructor
     HwModelData()
-        : IrModelData("HwModel", "", CalibrationType::None), calibrateSigma_(false), sigmaType_(ParamType::Constant),
+        : IrModelData("HWModel", "", CalibrationType::None), calibrateSigma_(false), sigmaType_(ParamType::Constant),
           calibrateKappa_(false), kappaType_(ParamType::Constant) {}
 
     //! Detailed constructor
@@ -66,7 +66,7 @@ public:
                 std::vector<std::string> optionExpiries = std::vector<std::string>(),
                 std::vector<std::string> optionTerms = std::vector<std::string>(),
                 std::vector<std::string> optionStrikes = std::vector<std::string>())
-        : IrModelData("HwModel", qualifier, calibrationType), calibrateSigma_(calibrateSigma), sigmaType_(sigmaType),
+        : IrModelData("HWModel", qualifier, calibrationType), calibrateSigma_(calibrateSigma), sigmaType_(sigmaType),
           sigmaTimes_(std::move(sigmaTimes)), sigmaValues_(std::move(sigmaValues)), calibrateKappa_(calibrateKappa),
           kappaType_(kappaType), kappaTimes_(std::move(kappaTimes)), kappaValues_(std::move(kappaValues)),
           pcaLoadings_(pcaLoadings), calibratePcaSigma0_(calibratePcaSigma0), pcaSigma0Type_(pcaSigma0Type),

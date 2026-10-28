@@ -19,6 +19,7 @@
 #include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
 
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>
@@ -40,6 +41,10 @@ bool operator<(const MarketDatum& a, const MarketDatum& b) {
         return a.asofDate() < b.asofDate();
     // the name determines the instrument and quote type uniquely by construction
     return a.name() < b.name();
+}
+
+ext::shared_ptr<MarketDatum> makeKeyMarketDatum(const Date& d, const string& name) {
+    return ext::make_shared<MarketDatum>(0.0, d, name, MarketDatum::QuoteType::NONE, MarketDatum::InstrumentType::NONE);
 }
 
 std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type) {

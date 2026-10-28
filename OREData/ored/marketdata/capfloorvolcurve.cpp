@@ -25,6 +25,7 @@
 #include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 #include <qle/indexes/bmaindexwrapper.hpp>
 #include <qle/instruments/makeoiscapfloor.hpp>

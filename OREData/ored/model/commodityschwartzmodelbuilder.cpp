@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2022 Quaternion Risk Management Ltd
+ Copyright (C) 2026 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -35,6 +35,7 @@
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/strike.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -44,7 +45,7 @@ namespace ore {
 namespace data {
 
 CommoditySchwartzModelBuilder::CommoditySchwartzModelBuilder(
-                         const QuantLib::ext::shared_ptr<ore::data::Market>& market, const QuantLib::ext::shared_ptr<CommoditySchwartzData>& data,
+                         const QuantLib::ext::shared_ptr<ore::data::Market>& market, const QuantLib::ext::shared_ptr<CommoditySchwartz1fData>& data,
                          const QuantLib::Currency& baseCcy, const std::string& configuration,
                          const std::string& referenceCalibrationGrid)
     : market_(market), configuration_(configuration), data_(data), referenceCalibrationGrid_(referenceCalibrationGrid),
@@ -253,7 +254,6 @@ bool CommoditySchwartzModelBuilder::volSurfaceChanged(const bool updateCache) co
 }
 
 void CommoditySchwartzModelBuilder::buildOptionBasket() const {
-
     QL_REQUIRE(data_->optionExpiries().size() == data_->optionStrikes().size(), "Commodity option vector size mismatch");
 
     optionActive_ = std::vector<bool>(data_->optionExpiries().size(), false);
@@ -267,6 +267,7 @@ void CommoditySchwartzModelBuilder::buildOptionBasket() const {
     std::vector<Time> expiryTimes;
     optionBasket_.clear();
     for (Size j = 0; j < data_->optionExpiries().size(); j++) {
+
         // may wish to calibrate against specific futures expiry dates...
         Date expiryDate = optionExpiry(j);
         Date futureExpiryDate = futureExpiry(j);

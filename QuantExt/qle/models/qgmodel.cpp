@@ -99,6 +99,47 @@ QuantLib::Real QGModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
            std::exp(DotProduct(s, C(t, T) * s) + DotProduct(B(t, T), s) + A(t, T));
 }
 
+Array QGModel::precomputeDiscountBondParameters(
+    Time t, Time T, const Handle<YieldTermStructure>& discountCurve) const {
+    const Size dimension = n();
+    // Discount ratio, A, B, then C in row-major order.
+    Array parameters(2 + dimension + dimension * dimension, 0.0);
+    parameters[0] = 1.0;
+    if (QuantLib::close_enough(t, T))
+        return parameters;
+    QL_REQUIRE(T >= t && t >= 0.0,
+               "T(" << T << ") >= t(" << t << ") >= 0 required in QGModel::precomputeDiscountBondParameters");
+    const auto& curve = discountCurve.empty() ? parametrization_->termStructure() : discountCurve;
+    parameters[0] = curve->discount(T) / curve->discount(t);
+    const Matrix c = C(t, T);
+    const Array b = B(t, T);
+    parameters[1] = A(t, T);
+    for (Size i = 0; i < dimension; ++i) {
+        parameters[2 + i] = b[i];
+        for (Size j = 0; j < dimension; ++j)
+            parameters[2 + dimension + i * dimension + j] = c(i, j);
+    }
+    return parameters;
+}
+
+Real QGModel::discountBond(const Array& parameters, const Array& x) const {
+    const Size dimension = n();
+    QL_REQUIRE(parameters.size() == 2 + dimension + dimension * dimension,
+               "QGModel::discountBond(): expected " << 2 + dimension + dimension * dimension
+                                                   << " precomputed parameters");
+    QL_REQUIRE(x.size() >= dimension,
+               "QGModel::discountBond(): expected a state of at least dimension " << dimension);
+    Real quadratic = 0.0, linear = 0.0;
+    for (Size i = 0; i < dimension; ++i) {
+        Real row = 0.0;
+        for (Size j = 0; j < dimension; ++j)
+            row += parameters[2 + dimension + i * dimension + j] * x[j];
+        quadratic += x[i] * row;
+        linear += parameters[2 + i] * x[i];
+    }
+    return parameters[0] * std::exp(quadratic + linear + parameters[1]);
+}
+
 QuantLib::Real QGModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
                                        const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "QGModel::numeraireRatio() supports BA measure only currently.");
@@ -219,6 +260,8 @@ Size QGModel::index(const Size i, const Size j) const {
 }
 
 std::tuple<Size, Size, Real> QGModel::getInterpolationWeights(const Real t) const {
+    if (abcGrid_.size() == 1)
+        return std::make_tuple(Size(0), Size(0), 1.0);
     Size ind = std::distance(abcGrid_.begin(), std::upper_bound(abcGrid_.begin(), abcGrid_.end(), t));
     if (ind == abcGrid_.size())
         return std::make_tuple(ind - 2, ind - 1, 0.0);

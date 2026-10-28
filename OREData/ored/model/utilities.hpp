@@ -32,6 +32,7 @@
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fxindex.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
@@ -47,8 +48,7 @@
 #include <ql/termstructures/volatility/inflation/cpivolatilitystructure.hpp>
 #include <ql/timegrid.hpp>
 
-#include <boost/variant.hpp>
-
+#include <variant>
 #include <vector>
 
 namespace ore {
@@ -113,6 +113,10 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
                                   const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>& parametrization =
                                       QuantLib::ext::shared_ptr<CommoditySchwartzParametrization>());
 
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization =
+                                      QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>());
+
 std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& realRateBasket,
                                   const std::vector<QuantLib::ext::shared_ptr<CalibrationHelper>>& indexBasket,
                                   const QuantLib::ext::shared_ptr<InfJyParameterization>& parameterization,
@@ -124,7 +128,7 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
 std::string getCalibrationDetails(const QuantLib::ext::shared_ptr<IrLgm1fParametrization>& parametrization);
 
 //! Return an option's maturity date, given an explicit date or a period.
-QuantLib::Date optionMaturity(const boost::variant<QuantLib::Date, QuantLib::Period>& maturity,
+QuantLib::Date optionMaturity(const std::variant<QuantLib::Date, QuantLib::Period>& maturity,
                               const QuantLib::Calendar& calendar,
                               const QuantLib::Date& referenceDate = Settings::instance().evaluationDate());
 

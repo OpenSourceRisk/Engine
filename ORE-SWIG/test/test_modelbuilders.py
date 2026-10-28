@@ -145,17 +145,17 @@ class Phase3ModelBuilderBindingSmokeTest(unittest.TestCase):
         self.assertTrue(hasattr(ORE.HestonModelCalibration, "model"))
 
     # ------------------------------------------------------------------
-    # CommoditySchwartzData
+    # CommoditySchwartz1fData
     # ------------------------------------------------------------------
 
     def test_commodity_schwartz_data_default_ctor(self) -> None:
-        """CommoditySchwartzData is default-constructible."""
-        data = ORE.CommoditySchwartzData()
+        """CommoditySchwartz1fData is default-constructible."""
+        data = ORE.CommoditySchwartz1fData()
         self.assertIsNotNone(data)
 
     def test_commodity_schwartz_data_api(self) -> None:
-        """CommoditySchwartzData exposes name/currency and xml round-trip."""
-        data = ORE.CommoditySchwartzData()
+        """CommoditySchwartz1fData exposes name/currency and xml round-trip."""
+        data = ORE.CommoditySchwartz1fData()
         self.assertTrue(hasattr(data, "name"))
         self.assertTrue(hasattr(data, "currency"))
         self.assertTrue(hasattr(data, "fromXML"))

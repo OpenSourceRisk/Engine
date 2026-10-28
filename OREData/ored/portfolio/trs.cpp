@@ -519,7 +519,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         const string& pmtConv = returnData_.paymentConvention();
         BusinessDayConvention paymentConvention = pmtConv.empty() ? Unadjusted : parseBusinessDayConvention(pmtConv);
         PaymentLag paymentLag = parsePaymentLag(returnData_.paymentLag());
-        Period plPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+        Period plPeriod = paymentLagPeriod(paymentLag);
         paymentDates = createPaymentDates(returnData_.scheduleData(), schedule, paymentCalendar, paymentConvention,
             plPeriod, returnData_.paymentLagUnit(), returnData_.paymentLagAnchor());
     } else {

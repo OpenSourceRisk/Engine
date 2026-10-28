@@ -33,6 +33,7 @@
 #include <cctype>
 #include <iterator>
 #include <map>
+#include <string_view>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -322,40 +323,23 @@ QuantLib::Date calculateMporDate(const QuantLib::Size& mporDays, const QuantLib:
 }
 
 
-boost::variant<QuantLib::Date, QuantLib::Period> parseDateOrPeriod(const string& s) {
+std::variant<Date, Period> parseDateOrPeriod(const string& s) {
     QL_REQUIRE(!s.empty(), "Cannot parse empty string as date or period");
-    string c(1, s.back());
-    bool isPeriod = c.find_first_of("DdWwMmYy") != string::npos;
-    if (isPeriod) {
+    if (std::string_view("DdWwMmYy").find(s.back()) != std::string_view::npos)
         return ore::data::parsePeriod(s);
-    } else {
-        return ore::data::parseDate(s);
-    }
+    return ore::data::parseDate(s);
 }
-
-namespace {
-struct legacy_date_or_period_visitor : public boost::static_visitor<> {
-    legacy_date_or_period_visitor(Date& res_d, Period& res_p, bool& res_is_date)
-        : res_d(res_d), res_p(res_p), res_is_date(res_is_date) {}
-    void operator()(const QuantLib::Date& d) const {
-        res_d = d;
-        res_is_date = true;
-    }
-    void operator()(const QuantLib::Period& p) const {
-        res_p = p;
-        res_is_date = false;
-    }
-    Date& res_d;
-    Period& res_p;
-    bool& res_is_date;
-};
-} // namespace
 
 void parseDateOrPeriod(const string& s, Date& d, Period& p, bool& isDate) {
-    auto r = parseDateOrPeriod(s);
-    boost::apply_visitor(legacy_date_or_period_visitor(d, p, isDate), r);
+    auto result = parseDateOrPeriod(s);
+    if (const auto* date = std::get_if<Date>(&result)) {
+        d = *date;
+        isDate = true;
+    } else {
+        p = std::get<Period>(result);
+        isDate = false;
+    }
 }
-
 
 Weekday parseWeekday(const string& s) {
 

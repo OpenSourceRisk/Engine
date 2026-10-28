@@ -22,6 +22,8 @@
 #include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
+#include <ored/configuration/conventions.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/modelparsers.hpp>
@@ -334,6 +336,7 @@ void CrossAssetModelScenarioGenerator::init() {
         curves_.push_back(
             QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(
                 Handle<IrModel>(model_->irModel(j)), dc, true));
+        curves_.back()->enableCache(dates_.size());
     }
 
     indexCcyIdx_.resize(n_indices_);
@@ -345,6 +348,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedFwdCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(indexCcyIdx_[j])), fts, dc, true);
+        impliedFwdCurve->enableCache(dates_.size());
         fwdCurves_.push_back(impliedFwdCurve);
         indices_.push_back(index->clone(Handle<YieldTermStructure>(impliedFwdCurve)));
     }
@@ -358,6 +362,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedYieldCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(yieldCurveCcyIndex_[j])), yts, dc, true);
+        impliedYieldCurve->enableCache(dates_.size());
         yieldCurves_.push_back(impliedYieldCurve);
     }
 
@@ -716,21 +721,43 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
 
         // Commodity curves
-        Array comState(1, 0.0); // FIXME: single-factor for now
+
+        Array comState(2, 0.0); // FIXME: supports single-factor or two-factor. Visit this later.
         for (Size j = 0; j < n_com_; j++) {
-            comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
-            comCurves_[j]->move(t, comState);
-            std::vector<Period> tenors;
-            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
-                tenors = *periods;
-            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
-                tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+            ext::shared_ptr<Parametrization> para = model_->com(j);
+            if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, {comState[0]});
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+                }
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(rfKeyCounter++, price);
+                }
             }
-            for (Size k = 0; k < tenors.size(); k++) {
-                Date d = dates_[i] + tenors[k];
-                Time T = dc.yearFraction(dates_[i], d);
-                Real price = std::max(comCurves_[j]->price(T), 0.00001);
-                scenarios[i]->add(rfKeyCounter++, price);
+            if (ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comState[1] =
+                    sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, comState);
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+                }
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(rfKeyCounter++, price);
+                }
             }
         }
 

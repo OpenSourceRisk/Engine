@@ -1112,7 +1112,7 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
 
     if (xvaVars->amcCg_ == XvaEngineCG::Mode::CubeGeneration) {
 
-        // cube generation with amc-cg engine
+        // cube generation with amc-cg engine, TODO add amcCashflowCube_ to XvaEngineCG
 
         initCube(amcCube_, amcPortfolio_->ids(), cubeDepth_);
 
@@ -1160,7 +1160,13 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
         // cube generation with amc engine
 
         if (inputs_->nThreads() == 1) {
+
             initCube(amcCube_, amcPortfolio_->ids(), cubeDepth_);
+
+            if (xvaVars->storeFlowsCashflowCube_)
+                initCashflowCube(amcCashflowCube_, amcPortfolio_->nettingSetIds(),
+                    xvaVars->scenarioGeneratorData_->getCashflowGrid()->valuationDates());
+
             ext::shared_ptr<ore::data::Market> market =
                 !analytic()->offsetScenario() ? analytic()->market() : offsetSimMarket_;
 
@@ -1174,8 +1180,10 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
             amcEngine.registerProgressIndicator(progressBar);
             amcEngine.registerProgressIndicator(progressLog);
             amcEngine.aggregationScenarioData() = scenarioData_;
-            amcEngine.buildCube(amcPortfolio_, amcCube_);
+            amcEngine.buildCube(amcPortfolio_, amcCube_, amcCashflowCube_);
+
         } else {
+
             auto cubeFactory = [this, xvaVars](const QuantLib::Date& asof, const std::set<std::string>& ids,
                                       const std::vector<QuantLib::Date>& dates,
                                       const Size samples) -> QuantLib::ext::shared_ptr<NPVCube> {
@@ -1187,24 +1195,30 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
                                                                                    cubeDepth_, 0.0);
             };
 
+            auto cashflowCubeFactory = [xvaVars](const std::set<std::string>& ids,
+                                           const std::vector<QuantLib::Date>& dates,
+                                           const Size samples) -> QuantLib::ext::shared_ptr<CashflowCube> {
+                return xvaVars->storeFlowsCashflowCube_
+                    ? QuantLib::ext::make_shared<InMemoryCashflowCube>(ids, dates, samples)
+                    : nullptr;
+            };
+
             auto simMarketParams =
                 !analytic()->offsetScenario() ? analytic()->configurations().simMarketParams : analytic()->offsetSimMarketParams();
 
-            AMCValuationEngine amcEngine(
-                inputs_->nThreads(), inputs_->asof(), samples_, analytic()->loader(),
-                analytic()->configurations().scenarioGeneratorData,
-                simMarketParams->additionalScenarioDataIndices(),
+            AMCValuationEngine amcEngine(inputs_->nThreads(), inputs_->asof(), samples_, analytic()->loader(),
+                analytic()->configurations().scenarioGeneratorData, simMarketParams->additionalScenarioDataIndices(),
                 simMarketParams->additionalScenarioDataCcys(),
                 simMarketParams->additionalScenarioDataNumberOfCreditStates(),
                 analytic()->configurations().crossAssetModelData, xvaVars->amcPricingEngine_,
-                inputs_->curveConfigs().get(),
-                analytic()->configurations().todaysMarketParams, inputs_->marketConfig("lgmcalibration"),
-                inputs_->marketConfig("fxcalibration"), inputs_->marketConfig("eqcalibration"),
-                inputs_->marketConfig("infcalibration"), inputs_->marketConfig("crcalibration"),
-                inputs_->marketConfig("simulation"), xvaVars->amcPathDataInput_, xvaVars->amcPathDataOutput_,
-                xvaVars->amcIndividualTrainingInput_, xvaVars->amcIndividualTrainingOutput_,
-                inputs_->refDataManager(), inputs_->iborFallbackConfig(), true, cubeFactory, analytic()->offsetScenario(),
-                simMarketParams, continueOnCalibrationError, allowModelFallbacks, inputs_->useAtParCouponsCurves(),
+                inputs_->curveConfigs().get(), analytic()->configurations().todaysMarketParams,
+                inputs_->marketConfig("lgmcalibration"), inputs_->marketConfig("fxcalibration"),
+                inputs_->marketConfig("eqcalibration"), inputs_->marketConfig("infcalibration"),
+                inputs_->marketConfig("crcalibration"), inputs_->marketConfig("simulation"), xvaVars->amcPathDataInput_,
+                xvaVars->amcPathDataOutput_, xvaVars->amcIndividualTrainingInput_,
+                xvaVars->amcIndividualTrainingOutput_, inputs_->refDataManager(), inputs_->iborFallbackConfig(), true,
+                cubeFactory, cashflowCubeFactory, analytic()->offsetScenario(), simMarketParams,
+                continueOnCalibrationError, allowModelFallbacks, inputs_->useAtParCouponsCurves(),
                 inputs_->useAtParCouponsTrades());
 
             amcEngine.registerProgressIndicator(progressBar);
@@ -1212,6 +1226,8 @@ void XvaAnalyticImpl::amcRun(bool doClassicRun, bool continueOnCalibrationError,
             amcEngine.aggregationScenarioData() = scenarioData_;
             amcEngine.buildCube(amcPortfolio_);
             amcCube_ = QuantLib::ext::make_shared<JointNPVCube>(amcEngine.outputCubes());
+            if (xvaVars->storeFlowsCashflowCube_)
+                amcCashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(amcEngine.outputCashflowCubes());
         }
     }
 
@@ -1410,8 +1426,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         std::size_t colTradeId = npvReport->columnPosition("TradeId");
         std::size_t colNpvBase = npvReport->columnPosition("NPV(Base)");
         for (Size r = 0; r < npvReport->rows(); ++r) {
-            cubeNpvOverlay[boost::get<std::string>(npvReport->data(colTradeId, r))] =
-                boost::get<double>(npvReport->data(colNpvBase, r));
+            cubeNpvOverlay[std::get<std::string>(npvReport->data(colTradeId, r))] =
+                std::get<double>(npvReport->data(colNpvBase, r));
         }
     }
 
@@ -1518,8 +1534,10 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
             // Build the residual portfolio for the classic cube generation, i.e. strip out the AMC part
             for (auto const& [tradeId, trade] : inputs_->portfolio()->trades()) {
-                if (xvaVars->amcTradeTypes_.find(trade->tradeType()) == xvaVars->amcTradeTypes_.end())
+                if (xvaVars->amcTradeTypes_.find(trade->tradeType()) == xvaVars->amcTradeTypes_.end()) {
                     residualPortfolio->add(trade);
+                    DLOG("adding " << tradeId << " to residual portfolio (non-amc part)");
+                }
             }
 
             LOG("AMC portfolio size " << amcPortfolio_->size());
@@ -1554,9 +1572,12 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         if (doClassicRun && doAmcRun) {
             LOG("Joining classical and AMC cube");
             cube_ = QuantLib::ext::make_shared<JointNPVCube>(cube_, amcCube_);
+            if (amcCashflowCube_)
+                cashflowCube_ = QuantLib::ext::make_shared<JointCashflowCube>(cashflowCube_, amcCashflowCube_);
         } else if (!doClassicRun && doAmcRun) {
             LOG("We have generated an AMC cube only");
             cube_ = amcCube_;
+            cashflowCube_ = amcCashflowCube_;
         } else {
             LOG("We have generated a classic cube only");
         }
@@ -1652,7 +1673,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
         auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
         ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, cashflowCube_, nettingSetMap);
-        analytic()->addReport(LABEL, "cashflowcube", report);
+        analytic()->addReport(LABEL, "cashflowcubereport", report);
     }
 
     if (runXva_ || runPFE_) {

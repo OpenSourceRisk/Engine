@@ -144,7 +144,7 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
     maturityType_ =
         maturity_ == underlying_->maturity() ? "Underlying Bond Maturity Date" : "Option's Latest Premium Date";
 
-    boost::variant<QuantLib::Bond::Price, QuantLib::InterestRate> callabilityPrice;
+    std::variant<QuantLib::Bond::Price, QuantLib::InterestRate> callabilityPrice;
     if (strike_.type() == TradeStrike::Type::Price) {
         if (priceType_ == "Dirty") {
             callabilityPrice = QuantLib::Bond::Price(strike_.value(), QuantLib::Bond::Price::Dirty);

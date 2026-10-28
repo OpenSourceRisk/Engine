@@ -58,7 +58,7 @@ SimpleMcLocalVolStochasticRatesCorrection::SimpleMcLocalVolStochasticRatesCorrec
         atmVarianceData_[i] = i == 0 ? 0.0 : blackVol_->blackVariance(timeGrid_[i], F);
     }
 
-    correctionData_ = Matrix(nStrikes_ - 1, timeGrid_.size() - 2, 0.0);
+    correctionData_ = Matrix(nStrikes_ - 1, timeGrid_.size() - 1, 0.0);
 
     logStrikes_.resize(nStrikes_);
 

@@ -51,9 +51,11 @@ struct Fixing {
     QuantLib::Real fixing = QuantLib::Null<QuantLib::Real>();
 
     //! Constructor
-    Fixing() {}
+    Fixing() = default;
     Fixing(const QuantLib::Date& d, const std::string& s, const QuantLib::Real f) : date(d), name(s), fixing(f) {}
-    bool empty() { return name.empty() && date == QuantLib::Date() && fixing == QuantLib::Null<QuantLib::Real>(); }
+    bool empty() const {
+        return name.empty() && date == QuantLib::Date() && fixing == QuantLib::Null<QuantLib::Real>();
+    }
 
 private:
     //! Serialization

@@ -102,13 +102,14 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
             if (auto i = QuantLib::ext::dynamic_pointer_cast<IborCoupon>(c)) {
                 // standard ibor coupon
                 QL_REQUIRE(!i->isInArrears(), "RepresentativeSwaptionMatcher: can not handle in arrears fixing");
-                QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected> y;
+                QuantLib::ext::shared_ptr<ModelImpliedYtsFwdFwdCorrected> y;
                 auto fc = modelForwardCurves_.find(i->iborIndex()->name());
                 if (fc != modelForwardCurves_.end())
                     y = fc->second;
                 else {
-                    y = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-                        model_, flatCurve.empty() ? i->iborIndex()->forwardingTermStructure() : flatCurve);
+                    y = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                        Handle<IrModel>(model_.currentLink()),
+                        flatCurve.empty() ? i->iborIndex()->forwardingTermStructure() : flatCurve);
                     modelForwardCurves_[i->iborIndex()->name()] = y;
                 }
                 auto iborIndexLinkedToModelCurve =
@@ -126,13 +127,14 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
             } else if (auto o = ext::dynamic_pointer_cast<QuantExt::OvernightIndexedCouponBase>(c)) {
                 auto onIndex = o->overnightIndex();
                 QL_REQUIRE(onIndex, "internal error: could not cast o->index() to overnightIndex");
-                QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected> y;
+                QuantLib::ext::shared_ptr<ModelImpliedYtsFwdFwdCorrected> y;
                 auto fc = modelForwardCurves_.find(onIndex->name());
                 if (fc != modelForwardCurves_.end())
                     y = fc->second;
                 else {
-                    y = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-                        model_, flatCurve.empty() ? onIndex->forwardingTermStructure() : flatCurve);
+                    y = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                        Handle<IrModel>(model_.currentLink()),
+                        flatCurve.empty() ? onIndex->forwardingTermStructure() : flatCurve);
                     modelForwardCurves_[onIndex->name()] = y;
                 }
                 auto onIndexLinkedToModelCurve =
@@ -173,8 +175,8 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
     }
 
     // build model linked discounting curve
-    modelDiscountCurve_ = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-        model_, flatCurve.empty() ? discountCurve_ : flatCurve);
+    modelDiscountCurve_ = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+        Handle<IrModel>(model_.currentLink()), flatCurve.empty() ? discountCurve_ : flatCurve);
 
     // identify the ibor index to use for the matching
     if (modelIborIndexToUse == nullptr || !useUnderlyingIborIndex_) {
@@ -182,8 +184,9 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
         if (fc != modelForwardCurves_.end()) {
             modelIborIndexToUse = swapIndexBase_->iborIndex()->clone(Handle<YieldTermStructure>(fc->second));
         } else {
-            auto y = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-                model_, flatCurve.empty() ? swapIndexBase_->iborIndex()->forwardingTermStructure() : flatCurve);
+            auto y = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                Handle<IrModel>(model_.currentLink()),
+                flatCurve.empty() ? swapIndexBase_->iborIndex()->forwardingTermStructure() : flatCurve);
             modelIborIndexToUse = swapIndexBase_->iborIndex()->clone(Handle<YieldTermStructure>(y));
             modelForwardCurves_[swapIndexBase_->iborIndex()->name()] = y;
         }
@@ -191,16 +194,17 @@ RepresentativeSwaptionMatcher::RepresentativeSwaptionMatcher(
     }
 
     // build model linked swap index base
-    modelSwapIndexForwardCurve_ = QuantLib::ext::dynamic_pointer_cast<LgmImpliedYtsFwdFwdCorrected>(
+    modelSwapIndexForwardCurve_ = QuantLib::ext::dynamic_pointer_cast<ModelImpliedYtsFwdFwdCorrected>(
         *modelIborIndexToUse->forwardingTermStructure());
     QL_REQUIRE(modelSwapIndexForwardCurve_,
                "internal error: could not cast modelIborIndexToUse->forwardingTermStructure() to "
-               "LgmImpliedYtsFwdFwdCorrected");
-    modelSwapIndexDiscountCurve_ = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(
-        model_, flatCurve.empty() ? (swapIndexBase_->discountingTermStructure().empty()
-                                         ? modelIborIndexToUse->forwardingTermStructure()
-                                         : swapIndexBase_->discountingTermStructure())
-                                  : flatCurve);
+               "ModelImpliedYtsFwdFwdCorrected");
+    modelSwapIndexDiscountCurve_ = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+        Handle<IrModel>(model_.currentLink()),
+        flatCurve.empty() ? (swapIndexBase_->discountingTermStructure().empty()
+                                ? modelIborIndexToUse->forwardingTermStructure()
+                                : swapIndexBase_->discountingTermStructure())
+                         : flatCurve);
 
     if (auto on = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(iborIndexToUse)) {
         auto modelOn = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(modelIborIndexToUse);
@@ -463,7 +467,7 @@ RepresentativeSwaptionMatcher::representativeSwaption(Date exerciseDate, const I
         }
         void setState(const Real state) const {
             for (auto const& c : modelCurves)
-                c->state(state);
+                c->state(Array{state});
         }
         std::tuple<Size, Real> periodFromTime(Real t) const {
             t *= 12.0;
@@ -536,7 +540,7 @@ RepresentativeSwaptionMatcher::representativeSwaption(Date exerciseDate, const I
         Real maxMaturityTime;
         QuantLib::ext::shared_ptr<SwapIndex> modelSwapIndexBase;
         QuantLib::ext::shared_ptr<PricingEngine> engine;
-        std::set<QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>> modelCurves;
+        std::set<QuantLib::ext::shared_ptr<ModelImpliedYtsFwdFwdCorrected>> modelCurves;
         Real npv_target, delta_target, gamma_target;
         // internal
         struct RawResult {

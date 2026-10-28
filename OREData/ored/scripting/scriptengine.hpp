@@ -23,9 +23,9 @@
 
 #pragma once
 
-#include <ored/scripting/models/model.hpp>
 #include <ored/scripting/ast.hpp>
 #include <ored/scripting/context.hpp>
+#include <ored/scripting/models/model.hpp>
 #include <ored/scripting/paylog.hpp>
 
 #include <ored/configuration/conventions.hpp>
@@ -36,10 +36,17 @@ namespace data {
 class ScriptEngine {
 public:
     ScriptEngine(const ASTNodePtr root, const QuantLib::ext::shared_ptr<Context> context,
-                 const QuantLib::ext::shared_ptr<Model> model = nullptr)
+        const QuantLib::ext::shared_ptr<Model> model = nullptr)
         : root_(root), context_(context), model_(model) {}
-    void run(const std::string& script = "", bool interactive = false, QuantLib::ext::shared_ptr<PayLog> paylog = nullptr,
-             bool includePastCashflows = false);
+
+    /* undiscountedPayLog =
+       - false: amounts are written to the paylog in model base ccy, discounted to T0, this
+                is for generation of cashflow report, see ScriptedInstrumentPricingEngine::calculate()
+       - true:  amounts are writtein their pay ccy and undiscounted, this is for use in
+                amc context, see ScriptedInstrumentAmcCalculator::simulateFlows() */
+    void run(const std::string& script = "", bool interactive = false,
+        QuantLib::ext::shared_ptr<PayLog> paylog = nullptr, bool includePastCashflows = false,
+        bool undiscountedPayLog = false);
 
 private:
     const ASTNodePtr root_;

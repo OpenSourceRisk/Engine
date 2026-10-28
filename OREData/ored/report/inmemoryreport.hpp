@@ -87,7 +87,7 @@ private:
     const Report::ReportType& dataImpl(const vector<vector<ReportType>>& data, Size i, Size j, Size expectedSize) const;
 };
 
-//! InMemoryReport with access to plain types instead of boost::variant<>, to facilitate language bindings
+//! InMemoryReport with access to plain types instead of variant<>, to facilitate language bindings
 class PlainInMemoryReport {
 public:
     PlainInMemoryReport(const QuantLib::ext::shared_ptr<InMemoryReport>& imReport)
@@ -96,7 +96,7 @@ public:
     Size columns() const { return imReport_->columns(); }
     std::string header(Size i) const { return imReport_->header(i); }
     // returns: 0 Size, 1 Real, 2 string, 3 Date, 4 Period
-    Size columnType(Size i) const { return imReport_->columnType(i).which(); }
+    Size columnType(Size i) const { return imReport_->columnType(i).index(); }
     vector<int> dataAsSize(Size i) const { return sizeToInt(data_T<Size>(i, 0)); }
     vector<Real> dataAsReal(Size i) const { return data_T<Real>(i, 1); }
     vector<string> dataAsString(Size i) const { return data_T<string>(i, 2); }
@@ -104,11 +104,11 @@ public:
     vector<Period> dataAsPeriod(Size i) const { return data_T<Period>(i, 4); }
     Size rows() const { return columns() == 0 ? 0 : imReport_->rows(); }
     // for convenience, access by row j and column i
-    int dataAsSize(Size j, Size i) const { return int(boost::get<Size>(imReport_->data(i, j))); }
-    Real dataAsReal(Size j, Size i) const { return boost::get<Real>(imReport_->data(i, j)); }
-    string dataAsString(Size j, Size i) const { return boost::get<string>(imReport_->data(i, j)); }
-    Date dataAsDate(Size j, Size i) const { return boost::get<Date>(imReport_->data(i, j)); }
-    Period dataAsPeriod(Size j, Size i) const { return boost::get<Period>(imReport_->data(i, j)); }
+    int dataAsSize(Size j, Size i) const { return static_cast<int>(std::get<Size>(imReport_->data(i, j))); }
+    Real dataAsReal(Size j, Size i) const { return std::get<Real>(imReport_->data(i, j)); }
+    string dataAsString(Size j, Size i) const { return std::get<string>(imReport_->data(i, j)); }
+    Date dataAsDate(Size j, Size i) const { return std::get<Date>(imReport_->data(i, j)); }
+    Period dataAsPeriod(Size j, Size i) const { return std::get<Period>(imReport_->data(i, j)); }
 
 private:
     template <typename T> vector<T> data_T(Size i, Size w) const {
@@ -117,7 +117,7 @@ private:
                    << "): Type mismatch, have " << columnType(i));
         vector<T> tmp;
         for (Size j=0; j<imReport_->rows(); j++)
-            tmp.push_back(boost::get<T>(imReport_->data(i, j)));
+            tmp.push_back(std::get<T>(imReport_->data(i, j)));
         return tmp;
     }
     vector<int> sizeToInt(const vector<Size>& v) const {

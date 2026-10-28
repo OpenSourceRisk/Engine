@@ -38,6 +38,7 @@ marketdata/cdsvolcurve.cpp
 marketdata/clonedloader.cpp
 marketdata/commoditycurve.cpp
 marketdata/commodityvolcurve.cpp
+marketdata/compositeloader.cpp
 marketdata/correlationcurve.cpp
 marketdata/csvloader.cpp
 marketdata/intradaypowercurve.cpp
@@ -62,6 +63,7 @@ marketdata/marketdatum.cpp
 marketdata/marketdatumparser.cpp
 marketdata/marketimpl.cpp
 marketdata/security.cpp
+marketdata/storedloader.cpp
 marketdata/strike.cpp
 marketdata/swaptionvolcurve.cpp
 marketdata/todaysmarket.cpp
@@ -80,9 +82,11 @@ model/calibrationinstruments/cpicapfloor.cpp
 model/calibrationinstruments/yoycapfloor.cpp
 model/calibrationinstruments/yoyswap.cpp
 model/calibrationpointcache.cpp
+model/commodityschwartz1fmodeldata.cpp
+model/commodityschwartz2fandersenmodeldata.cpp
 model/camcorrelationsfromindexcorrelations.cpp
 model/commodityschwartzmodelbuilder.cpp
-model/commodityschwartzmodeldata.cpp
+model/commodityschwartz2fandersenmodelbuilder.cpp
 model/crcirbuilder.cpp
 model/crcirdata.cpp
 model/crlgmbuilder.cpp
@@ -510,6 +514,7 @@ marketdata/marketdatum.hpp
 marketdata/marketdatumparser.hpp
 marketdata/marketimpl.hpp
 marketdata/security.hpp
+marketdata/storedloader.hpp
 marketdata/strike.hpp
 marketdata/structuredcurveerror.hpp
 marketdata/swaptionvolcurve.hpp
@@ -529,9 +534,12 @@ model/calibrationinstruments/cpicapfloor.hpp
 model/calibrationinstruments/yoycapfloor.hpp
 model/calibrationinstruments/yoyswap.hpp
 model/calibrationpointcache.hpp
+model/commodityschwartz1fmodeldata.hpp
+model/commodityschwartz2fandersenmodeldata.hpp
 model/camcorrelationsfromindexcorrelations.hpp
 model/commodityschwartzmodelbuilder.hpp
 model/commodityschwartzmodeldata.hpp
+model/commodityschwartz2fandersenmodelbuilder.hpp
 model/crcirbuilder.hpp
 model/crcirdata.hpp
 model/crlgmbuilder.hpp
@@ -905,6 +913,8 @@ utilities/progressbar.hpp
 utilities/riskfactorbasedbuilder.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
+utilities/stdvariantserialization.hpp
+utilities/stdvariantserializationfallback.hpp
 utilities/strike.hpp
 utilities/timeperiod.hpp
 utilities/timer.hpp

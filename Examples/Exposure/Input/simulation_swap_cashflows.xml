@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<Simulation>
+  <Parameters>
+    <Grid>242,1M</Grid>
+    <Calendar>EUR,USD,GBP,CHF</Calendar>
+    <DayCounter>A365F</DayCounter>
+    <CashflowGrid>242,1M</CashflowGrid>
+    <CashflowGridCalendar>NullCalendar</CashflowGridCalendar>
+    <CashflowGridDayCounter>A365F</CashflowGridDayCounter>
+    <Sequence>SobolBrownianBridge</Sequence>
+    <Seed>42</Seed>
+    <Samples>256</Samples>
+    <Ordering>Steps</Ordering>
+    <DirectionIntegers>JoeKuoD7</DirectionIntegers>
+  </Parameters>
+</Simulation>

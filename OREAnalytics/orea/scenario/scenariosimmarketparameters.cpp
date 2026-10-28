@@ -1650,7 +1650,6 @@ void ScenarioSimMarketParameters::fromXML(XMLNode* root) {
             if (!strTenorList.empty()) {
                 tenors = parseListOfValues<Period>(XMLUtils::getNodeValue(tenorNode), &parsePeriod);
             }
-
             QL_REQUIRE(commodityCurveTenors_.insert(make_pair(name, tenors)).second,
                        "Commodities has duplicate pillar configs for key '" << name << "'");
             namesCheck.erase(name);

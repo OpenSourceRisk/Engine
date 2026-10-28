@@ -28,10 +28,9 @@
 
 #include <ql/time/date.hpp>
 
-#include <boost/variant.hpp>
-
 #include <ostream>
 #include <string>
+#include <variant>
 
 namespace ore {
 namespace data {
@@ -57,10 +56,14 @@ struct DaycounterVec {
     std::string value;
 };
 
-using ValueType = boost::variant<RandomVariable, EventVec, CurrencyVec, IndexVec, DaycounterVec, Filter>;
+using ValueType = std::variant<RandomVariable, EventVec, CurrencyVec, IndexVec, DaycounterVec, Filter>;
 
-static const std::vector<std::string> valueTypeLabels = {"Number", "Event",      "Currency",
-                                                         "Index",  "Daycounter", "Filter"};
+// ValueType stream output.
+std::ostream& operator<<(std::ostream& out, const ValueType& value);
+
+static const std::vector<std::string> valueTypeLabels = {
+    "Number", "Event", "Currency", "Index", "Daycounter", "Filter"
+};
 
 struct ValueTypeWhich {
     enum which { Number = 0, Event = 1, Currency = 2, Index = 3, Daycounter = 4, Filter = 5 };
