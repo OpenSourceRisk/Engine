@@ -52,6 +52,37 @@ QuantLib::Real HwModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
            std::exp(-dp - 0.5 * QuantLib::DotProduct(gt, yt * gt));
 }
 
+Array HwModel::precomputeDiscountBondParameters(
+    Time t, Time T, const Handle<YieldTermStructure>& discountCurve) const {
+    // Discount ratio, constant exponent, then linear state coefficients.
+    Array parameters(2 + n(), 0.0);
+    parameters[0] = 1.0;
+    if (QuantLib::close_enough(t, T))
+        return parameters;
+    QL_REQUIRE(T >= t && t >= 0.0,
+               "T(" << T << ") >= t(" << t << ") >= 0 required in HwModel::precomputeDiscountBondParameters");
+    const Array gt = parametrization_->g(t, T);
+    const Matrix yt = parametrization_->y(t);
+    const auto& curve = discountCurve.empty() ? parametrization_->termStructure() : discountCurve;
+    parameters[0] = curve->discount(T) / curve->discount(t);
+    parameters[1] = -0.5 * DotProduct(gt, yt * gt);
+    for (Size i = 0; i < n(); ++i)
+        parameters[2 + i] = gt[i];
+    return parameters;
+}
+
+Real HwModel::discountBond(const Array& parameters, const Array& x) const {
+    const Size dimension = n();
+    QL_REQUIRE(parameters.size() == 2 + dimension,
+               "HwModel::discountBond(): expected " << 2 + dimension << " precomputed parameters");
+    QL_REQUIRE(x.size() >= dimension,
+               "HwModel::discountBond(): expected a state of at least dimension " << dimension);
+    Real dp = 0.0;
+    for (Size i = 0; i < dimension; ++i)
+        dp += parameters[2 + i] * x[i];
+    return parameters[0] * std::exp(-dp + parameters[1]);
+}
+
 QuantLib::Real HwModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
                                        const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "HwModel::numeraire() supports BA measure only currently.");

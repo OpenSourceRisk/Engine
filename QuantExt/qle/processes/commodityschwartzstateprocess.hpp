@@ -25,6 +25,7 @@
 #define quantext_com_schwartz_stateprocess_hpp
 
 #include <ql/stochasticprocess.hpp>
+#include <ql/processes/pathindependentcache.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
 
@@ -43,6 +44,7 @@ public:
     Real x0() const override { return 0.0; }
     Real drift(Time t, Real x) const override;
     Real diffusion(Time t, Real x) const override;
+    void resetCache(Size timeSteps) const override;
     //@}
 
     class ExactDiscretization : public StochasticProcess1D::discretization {
@@ -51,13 +53,16 @@ public:
         Real drift(const StochasticProcess1D& p, Time t0, Real x0, Time dt) const override;
         Real diffusion(const StochasticProcess1D& p, Time t0, Real x0, Time dt) const override;
         Real variance(const StochasticProcess1D& p, Time t0, Real x0, Time dt) const override;
+        void resetCache(Size timeSteps) const;
 
     private:
         const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> p_;
+        mutable PathIndependentCache<Real> driftCache_, diffusionCache_;
     };
 
 private:
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> p_;
+    mutable PathIndependentCache<Real> driftCache_, diffusionCache_;
 };
 
 } // namespace QuantExt

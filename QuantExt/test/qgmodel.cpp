@@ -37,6 +37,7 @@
 #include <ql/indexes/ibor/sofr.hpp>
 #include <ql/instruments/swaption.hpp>
 #include <ql/pricingengines/swap/discountingswapengine.hpp>
+#include <ql/quotes/simplequote.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/unitedstates.hpp>
 #include <ql/time/daycounters/thirty360.hpp>
@@ -55,6 +56,16 @@ BOOST_FIXTURE_TEST_SUITE(QuantExtTestSuite, qle::test::TopLevelFixture)
 BOOST_AUTO_TEST_SUITE(QGnfTest)
 
 namespace {
+template <class Model> struct CountingDiscountBondModel : Model {
+    using Model::Model;
+    Array precomputeDiscountBondParameters(
+        Time t, Time T, const Handle<YieldTermStructure>& curve = Handle<YieldTermStructure>()) const override {
+        ++precomputations;
+        return Model::precomputeDiscountBondParameters(t, T, curve);
+    }
+    mutable Size precomputations = 0;
+};
+
 struct TestData {
     TestData()
         : evalDate(22, July, 2026), yts(ext::make_shared<FlatForward>(evalDate, 0.02, Actual365Fixed())),
@@ -90,6 +101,116 @@ struct TestData {
     std::vector<ext::shared_ptr<Swaption>> swaption;
 }; // TestData
 } // namespace
+
+BOOST_AUTO_TEST_CASE(testHwQgDiscountBondPrecomputation) {
+    const Date today(22, July, 2026);
+    auto rate = ext::make_shared<SimpleQuote>(0.02);
+    auto targetRate = ext::make_shared<SimpleQuote>(0.04);
+    Handle<YieldTermStructure> curve(ext::make_shared<FlatForward>(today, Handle<Quote>(rate), Actual365Fixed()));
+    RelinkableHandle<YieldTermStructure> targetCurve(
+        ext::make_shared<FlatForward>(today, Handle<Quote>(targetRate), Actual365Fixed()));
+
+    auto checkModel = [&](const auto& model) {
+        targetCurve.linkTo(ext::make_shared<FlatForward>(today, Handle<Quote>(targetRate), Actual365Fixed()));
+        BOOST_CHECK(model->supportsDiscountBondPrecomputation());
+        const Size dimension = model->n();
+        for (const auto& discountCurve : {Handle<YieldTermStructure>(), curve, Handle<YieldTermStructure>(targetCurve)}) {
+            for (Time t : {0.0, 0.37, 1.0}) {
+                for (Time T : {t, t == 0.0 ? t : t + 1.0E-15, t + 0.83, t + 2.0}) {
+                    const Array parameters = model->precomputeDiscountBondParameters(t, T, discountCurve);
+                    for (Real level : {-0.03, 0.0, 0.02}) {
+                        Array state(dimension);
+                        for (Size i = 0; i < dimension; ++i)
+                            state[i] = (i % 2 == 0 ? 1.0 : -0.5) * level;
+                        BOOST_CHECK_CLOSE(model->discountBond(parameters, state),
+                                          model->discountBond(t, T, state, discountCurve), 1.0E-10);
+                    }
+                }
+            }
+        }
+        BOOST_CHECK_THROW(model->precomputeDiscountBondParameters(-1.0, 2.0), Error);
+        BOOST_CHECK_THROW(model->precomputeDiscountBondParameters(2.0, 1.0), Error);
+        BOOST_CHECK_THROW(model->discountBond(Array(), Array(dimension, 0.0)), Error);
+        const Array parameters = model->precomputeDiscountBondParameters(0.5, 1.0);
+        BOOST_CHECK_THROW(model->discountBond(parameters, Array()), Error);
+
+        Handle<IrModel> handle(model);
+        ModelImpliedYieldTermStructure cached(handle, Actual365Fixed(), true);
+        ModelImpliedYtsFwdFwdCorrected cachedFwd(handle, targetCurve, Actual365Fixed(), true);
+        cached.enableCache(3);
+        cachedFwd.enableCache(2);
+        auto checkCurves = [&]() {
+            for (Real level : {-0.01, 0.0, 0.02}) {
+                const Array state(dimension, level);
+                for (Time t : {0.0, 0.37, 1.0}) {
+                    cached.move(t, state);
+                    cachedFwd.move(t, state);
+                    for (Time tenor : {0.0, 0.83, 2.0}) {
+                        BOOST_CHECK_CLOSE(cached.discount(tenor), model->discountBond(t, t + tenor, state), 1.0E-10);
+                        const Real expectedFwd = t == 0.0 ? targetCurve->discount(tenor)
+                                                        : model->discountBond(t, t + tenor, state, targetCurve);
+                        BOOST_CHECK_CLOSE(cachedFwd.discount(tenor), expectedFwd, 1.0E-10);
+                    }
+                }
+            }
+        };
+        checkCurves();
+        const Size calls = model->precomputations;
+        checkCurves();
+        BOOST_CHECK_EQUAL(model->precomputations, calls);
+        cached.move(0.0, Array(dimension, 0.01));
+        cached.discount(0.0);
+        BOOST_CHECK_THROW(cached.discount(1.23), Error);
+        cached.move(0.0, Array(dimension, 0.01));
+        cached.discount(0.0);
+        BOOST_CHECK_CLOSE(cached.discount(0.83), model->discountBond(0.0, 0.83, Array(dimension, 0.01)), 1.0E-10);
+        auto checkInvalidation = [&]() {
+            const Size before = model->precomputations;
+            checkCurves();
+            BOOST_CHECK_GT(model->precomputations, before);
+        };
+        rate->setValue(rate->value() + 0.001);
+        checkInvalidation();
+        targetRate->setValue(targetRate->value() + 0.001);
+        checkInvalidation();
+        targetCurve.linkTo(ext::make_shared<FlatForward>(today, 0.05, Actual365Fixed()));
+        checkInvalidation();
+        Array params = model->params();
+        params[0] *= 1.1;
+        model->setParams(params);
+        checkInvalidation();
+        cached.enableCache(0);
+        cachedFwd.enableCache(0);
+        const Size before = model->precomputations;
+        checkCurves();
+        BOOST_CHECK_EQUAL(model->precomputations, before);
+
+        ModelImpliedYtsFwdFwdCorrected dated(handle, targetCurve, Actual365Fixed());
+        dated.enableCache(2);
+        for (Size path = 0; path < 2; ++path) {
+            const Size beforePath = model->precomputations;
+            const Array state(dimension, 0.01 * path);
+            for (const Date date : {today + 180, today + 365}) {
+                dated.move(date, state);
+                const Time t = curve->timeFromReference(date);
+                for (Time tenor : {0.83, 2.0})
+                    BOOST_CHECK_CLOSE(dated.discount(tenor),
+                                      model->discountBond(t, t + tenor, state, targetCurve), 1.0E-10);
+            }
+            if (path == 1)
+                BOOST_CHECK_EQUAL(model->precomputations, beforePath);
+        }
+    };
+
+    for (Size factors : {1, 2}) {
+        const Matrix sigma = factors == 1 ? Matrix{{0.005}} : Matrix{{0.003, 0.002}, {0.002, 0.001}};
+        const Array kappa = factors == 1 ? Array{0.03} : Array{0.03, 0.02};
+        checkModel(ext::make_shared<CountingDiscountBondModel<HwModel>>(
+            ext::make_shared<IrHwConstantParametrization>(USDCurrency(), curve, sigma, kappa)));
+        checkModel(ext::make_shared<CountingDiscountBondModel<QGModel>>(
+            ext::make_shared<IrQGConstantParametrization>(USDCurrency(), curve, sigma, kappa, 0.005, 0.01, 50.0, 0.5)));
+    }
+}
 
 BOOST_AUTO_TEST_CASE(testQqZeroBondPricingConstantParameters) {
 
