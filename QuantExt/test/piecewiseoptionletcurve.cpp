@@ -21,7 +21,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/variant.hpp>
+#include <variant>
 
 #include <test/capfloormarketdata.hpp>
 #include <test/toplevelfixture.hpp>
@@ -170,7 +170,7 @@ vector<CapFloorHelper::Type> helperTypes =
 vector<CapFloorHelper::QuoteType> quoteTypes = list_of(CapFloorHelper::Volatility)(CapFloorHelper::Premium);
 
 // Interpolation types for the data driven test case
-typedef boost::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
+typedef std::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
 
 vector<InterpolationType> interpolationTypes = list_of(InterpolationType(Linear()))(InterpolationType(BackwardFlat()))(
     InterpolationType(QuantExt::LinearFlat()))(InterpolationType(Cubic()))(InterpolationType(QuantExt::CubicFlat()));
@@ -187,7 +187,7 @@ vector<bool> flatFirstPeriodValues = list_of(true)(false);
 // So that I can reuse below
 string to_string(const InterpolationType& interpolationType) {
     string result;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         result = "Linear";
         break;
@@ -350,7 +350,7 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseOptionletStripping,
         VolatilityType curveVolatilityType = Normal;
         Real curveDisplacement = 0.0;
         QuantLib::ext::shared_ptr<OptionletVolatilityStructure> ovCurve;
-        switch (interpolationType.which()) {
+        switch (interpolationType.index()) {
         case 0:
             if (isMoving) {
                 BOOST_TEST_MESSAGE("Using Linear interpolation with a moving reference date");
@@ -532,7 +532,7 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testCachedValues,
     Real curveDisplacement = 0.0;
     QuantLib::ext::shared_ptr<OptionletVolatilityStructure> ovs;
     vector<pair<Date, Real> > curveNodes;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0: {
         BOOST_TEST_MESSAGE("Using Linear interpolation");
         QuantLib::ext::shared_ptr<PiecewiseOptionletCurve<Linear> > ovCurve =
@@ -565,7 +565,7 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testCachedValues,
     }
 
     // Get the key for the cached results for the current test
-    Size key = 2 * interpolationType.which() + static_cast<Size>(flatFirstPeriod);
+    Size key = 2 * interpolationType.index() + static_cast<Size>(flatFirstPeriod);
 
     // Check stripped optionlet volatilities against cached values
     BOOST_REQUIRE_EQUAL(curveNodes.size(), cachedDates.size());

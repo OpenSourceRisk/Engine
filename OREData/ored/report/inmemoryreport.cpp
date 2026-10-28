@@ -18,13 +18,14 @@
 
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/utilities/fileio.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
+
 #include <qle/utilities/serializationdate.hpp>
 #include <qle/utilities/serializationperiod.hpp>
 
 #include <boost/algorithm/string/join.hpp>
 #include <boost/serialization/serialization.hpp>
 #include <boost/serialization/vector.hpp>
-#include <boost/serialization/variant.hpp>
 #include <boost/archive/binary_oarchive.hpp>
 #include <boost/archive/binary_iarchive.hpp>
 
@@ -86,10 +87,9 @@ Report& InMemoryReport::next() {
 Report& InMemoryReport::add(const ReportType& rt) {
     // check type is valid
     QL_REQUIRE(i_ < headers_.size(), "No column to add [" << rt << "] to.");
-    QL_REQUIRE(rt.which() == columnTypes_[i_].which(), "Cannot add value "
-                                                           << rt << " of type " << rt.which() << " to column "
-                                                           << headers_[i_] << " of type " << columnTypes_[i_].which()
-                                                           << ", report headers are: " << boost::join(headers_, ","));
+    QL_REQUIRE(rt.index() == columnTypes_[i_].index(), "Cannot add value " << rt << " of type "
+        << rt.index() << " to column " << headers_[i_] << " of type " << columnTypes_[i_].index()
+        << ", report headers are: " << boost::join(headers_, ","));
 
     data_[i_].push_back(rt);
     i_++;
@@ -250,10 +250,7 @@ void InMemoryReport::toZip(const string& filename, const char sep, const bool co
                         out << sep;
 
                     const ReportType& val = data[col][row];
-                    if (val.empty())
-                        out << nullString;
-                    else
-                        out << quoteChar << val << quoteChar;
+                    out << quoteChar << val << quoteChar;
                 }
                 out << "\n";
             }
@@ -266,10 +263,7 @@ void InMemoryReport::toZip(const string& filename, const char sep, const bool co
                     out << sep;
 
                 const ReportType& val = data_[col][row];
-                if (val.empty())
-                    out << nullString;
-                else
-                    out << quoteChar << val << quoteChar;
+                out << quoteChar << val << quoteChar;
             }
             out << "\n";
         }

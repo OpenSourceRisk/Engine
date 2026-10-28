@@ -111,8 +111,8 @@ public:
         // useful information during the static analysis, so we just ignore them
         result.erase(std::remove_if(result.begin(), result.end(),
                                     [](const ValueType& v) {
-                                        return v.which() == ValueTypeWhich::Event &&
-                                               boost::get<EventVec>(v).value == Date();
+                                        return v.index() == ValueTypeWhich::Event &&
+                                               std::get<EventVec>(v).value == Date();
                                     }),
                      result.end());
         return result;
@@ -137,14 +137,14 @@ public:
             TRACE("got fwd date " << v, n);
         for (auto const& i : indexValues) {
             for (auto const& d : datesValues) {
-                QL_REQUIRE(i.which() == ValueTypeWhich::Index, "index expected on lhs");
-                QL_REQUIRE(d.which() == ValueTypeWhich::Event, "event expected as obs date");
-                indexEvalDates_[boost::get<IndexVec>(i).value].insert(boost::get<EventVec>(d).value);
+                QL_REQUIRE(i.index() == ValueTypeWhich::Index, "index expected on lhs");
+                QL_REQUIRE(d.index() == ValueTypeWhich::Event, "event expected as obs date");
+                indexEvalDates_[std::get<IndexVec>(i).value].insert(std::get<EventVec>(d).value);
             }
             for (auto const& d : fwdDatesValues) {
-                QL_REQUIRE(i.which() == ValueTypeWhich::Index, "index expected on lhs");
-                QL_REQUIRE(d.which() == ValueTypeWhich::Event, "event expected as fwd date");
-                indexFwdDates_[boost::get<IndexVec>(i).value].insert(boost::get<EventVec>(d).value);
+                QL_REQUIRE(i.index() == ValueTypeWhich::Index, "index expected on lhs");
+                QL_REQUIRE(d.index() == ValueTypeWhich::Event, "event expected as fwd date");
+                indexFwdDates_[std::get<IndexVec>(i).value].insert(std::get<EventVec>(d).value);
             }
         }
         visit(static_cast<ASTNode&>(n));
@@ -169,17 +169,17 @@ public:
         for (auto const& v : currencyValues)
             TRACE("got currency " << v, n);
         for (auto const& v : obsDateValues) {
-            QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #" << (indexObs + 1));
+            QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #" << (indexObs + 1));
             for (auto const& c : currencyValues) {
-                QL_REQUIRE(c.which() == ValueTypeWhich::Currency, "currency expected as arg #" << (indexCurr + 1));
-                obsDates[boost::get<CurrencyVec>(c).value].insert(boost::get<EventVec>(v).value);
+                QL_REQUIRE(c.index() == ValueTypeWhich::Currency, "currency expected as arg #" << (indexCurr + 1));
+                obsDates[std::get<CurrencyVec>(c).value].insert(std::get<EventVec>(v).value);
             }
         }
         for (auto const& v : payDateValues) {
-            QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #" << (indexPay + 1));
+            QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #" << (indexPay + 1));
             for (auto const& c : currencyValues) {
-                QL_REQUIRE(c.which() == ValueTypeWhich::Currency, "currency expected as arg #" << (indexCurr + 1));
-                payDates[boost::get<CurrencyVec>(c).value].insert(boost::get<EventVec>(v).value);
+                QL_REQUIRE(c.index() == ValueTypeWhich::Currency, "currency expected as arg #" << (indexCurr + 1));
+                payDates[std::get<CurrencyVec>(c).value].insert(std::get<EventVec>(v).value);
             }
         }
         visit(static_cast<ASTNode&>(n));
@@ -235,8 +235,8 @@ public:
         for (auto const& v : endDateValues)
             TRACE("got end date " << v, n);
         for (auto const& i : indexValues) {
-            QL_REQUIRE(i.which() == ValueTypeWhich::Index, "index expected as arg #1");
-            std::string indexName = boost::get<IndexVec>(i).value;
+            QL_REQUIRE(i.index() == ValueTypeWhich::Index, "index expected as arg #1");
+            std::string indexName = std::get<IndexVec>(i).value;
             IndexInfo ind(indexName);
             auto on = QuantLib::ext::dynamic_pointer_cast<OvernightIndex>(ind.irIbor());
             // ignore indices that are not on, those are not allowed in the end, but might still occur
@@ -246,29 +246,29 @@ public:
                 continue;
             }
             for (auto const& v : obsDateValues) {
-                QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #2 (obsdate)");
-                fwdCompAvgEvalDates_[indexName].insert(boost::get<EventVec>(v).value);
+                QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #2 (obsdate)");
+                fwdCompAvgEvalDates_[indexName].insert(std::get<EventVec>(v).value);
             }
             Date minStart = Date::maxDate();
             Date maxEnd = Date::minDate();
             for (auto const& v : startDateValues) {
-                QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #3 (startdate)");
-                minStart = std::min(minStart, boost::get<EventVec>(v).value);
+                QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #3 (startdate)");
+                minStart = std::min(minStart, std::get<EventVec>(v).value);
             }
             for (auto const& w : endDateValues) {
-                QL_REQUIRE(w.which() == ValueTypeWhich::Event, "date expected as arg #4 (enddate)");
-                maxEnd = std::max(maxEnd, boost::get<EventVec>(w).value);
+                QL_REQUIRE(w.index() == ValueTypeWhich::Event, "date expected as arg #4 (enddate)");
+                maxEnd = std::max(maxEnd, std::get<EventVec>(w).value);
             }
             if (minStart >= maxEnd)
                 continue;
             RandomVariable lookback, fixingDays;
             for (auto const& l : lookbackValues) {
-                QL_REQUIRE(l.which() == ValueTypeWhich::Number, "number expected as arg #7 (lookback)");
-                lookback = boost::get<RandomVariable>(l);
+                QL_REQUIRE(l.index() == ValueTypeWhich::Number, "number expected as arg #7 (lookback)");
+                lookback = std::get<RandomVariable>(l);
                 QL_REQUIRE(lookback.deterministic(), "expected arg #7 (lookback) to be deterministic");
                 for (auto const& f : fixingDaysValues) {
-                    QL_REQUIRE(f.which() == ValueTypeWhich::Number, "number expected as arg #9 (fixingDays)");
-                    fixingDays = boost::get<RandomVariable>(f);
+                    QL_REQUIRE(f.index() == ValueTypeWhich::Number, "number expected as arg #9 (fixingDays)");
+                    fixingDays = std::get<RandomVariable>(f);
                     QL_REQUIRE(fixingDays.deterministic(), "expected arg #9 (fixingDays) to be deterministic");
                     // construct template coupon and extract fixing and value dates
                     QuantExt::OvernightIndexedCoupon cpn(
@@ -307,12 +307,12 @@ public:
         for (auto const& v : obsDate2Values)
             TRACE("got obs date 2 " << v, n);
         for (auto const& i : indexValues) {
-            QL_REQUIRE(i.which() == ValueTypeWhich::Index, "index expected as arg #1");
-            std::string indexName = boost::get<IndexVec>(i).value;
+            QL_REQUIRE(i.index() == ValueTypeWhich::Index, "index expected as arg #1");
+            std::string indexName = std::get<IndexVec>(i).value;
             Date minDate = Date::maxDate(), maxDate = Date::minDate();
             for (auto const& v : obsDate1Values) {
-                QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #2");
-                Date d = boost::get<EventVec>(v).value;
+                QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #2");
+                Date d = std::get<EventVec>(v).value;
                 indexEvalDates_[indexName].insert(d);
                 if (d < minDate)
                     minDate = d;
@@ -320,8 +320,8 @@ public:
                     maxDate = d;
             }
             for (auto const& v : obsDate2Values) {
-                QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected as arg #3");
-                Date d = boost::get<EventVec>(v).value;
+                QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected as arg #3");
+                Date d = std::get<EventVec>(v).value;
                 indexEvalDates_[indexName].insert(d);
                 if (d < minDate)
                     minDate = d;
@@ -364,8 +364,8 @@ public:
         checkpoint(n);
         TRACE("npv(" << obsDateVariable << ")", n);
         for (auto const& v : obsDateValues) {
-            QL_REQUIRE(v.which() == ValueTypeWhich::Event, "date expected and 2nd argument");
-            regressionDates_.insert(boost::get<EventVec>(v).value);
+            QL_REQUIRE(v.index() == ValueTypeWhich::Event, "date expected and 2nd argument");
+            regressionDates_.insert(std::get<EventVec>(v).value);
         }
         visit(static_cast<ASTNode&>(n));
     }

@@ -23,14 +23,16 @@
 
 #pragma once
 
-#include <boost/variant.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/period.hpp>
 #include <ql/types.hpp>
+#include <ostream>
 #include <string>
+#include <variant>
 
 namespace ore {
 namespace data {
+
 using QuantLib::Date;
 using QuantLib::Period;
 using QuantLib::Real;
@@ -42,7 +44,7 @@ using std::string;
  *  A Report can be thought of as a CSV file or SQL table, it has columns (each with a name and type) which
  *  are set before we add any data, then each row of data is added with calls to add().
  *
- *  ReportType is a boost::variant which covers all the allowable types for a report.
+ *  ReportType is a variant which covers all the allowable types for a report.
  *
  *  Usage of the report API is as follows
  *  <pre>
@@ -63,7 +65,7 @@ using std::string;
  */
 class Report {
 public:
-    typedef boost::variant<Size, Real, string, Date, Period> ReportType;
+    typedef std::variant<Size, Real, string, Date, Period> ReportType;
 
     virtual ~Report() {}
     virtual Report& addColumn(const string& name, const ReportType&, Size precision = 0, bool scientific = false) = 0;
@@ -73,5 +75,12 @@ public:
     // make sure that (possibly) buffered output data is written to the result object (e.g. a file)
     virtual void flush() {}
 };
+
+// Stream Report::ReportType.
+inline std::ostream& operator<<(std::ostream& os, const Report::ReportType& value) {
+    std::visit([&os](const auto& v) { os << v; }, value);
+    return os;
+}
+
 } // namespace data
 } // namespace ore

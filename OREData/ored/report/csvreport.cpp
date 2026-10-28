@@ -25,7 +25,6 @@
 #include <ql/math/comparison.hpp>
 #include <ql/math/rounding.hpp>
 
-#include <boost/variant/static_visitor.hpp>
 #include <boost/algorithm/string/join.hpp>
 
 using std::string;
@@ -34,7 +33,7 @@ namespace ore {
 namespace data {
 
 // Local class for printing each report type via fprintf
-class ReportTypePrinter : public boost::static_visitor<> {
+class ReportTypePrinter {
 public:
     ReportTypePrinter(FILE* fp, int prec, bool scientific, char quoteChar = '\0', char sep = ',',
                       const string& nullString = "#N/A")
@@ -94,7 +93,7 @@ private:
 
         if (effectiveQuoteChar != '\0') {
             if (effectiveQuoteChar == '"')
-                boost::replace_all(sc, "\"", "\"\"");            
+                boost::replace_all(sc, "\"", "\"\"");
             fputc(effectiveQuoteChar, fp_);
         }
 
@@ -195,16 +194,15 @@ Report& CSVFileReport::next() {
 
 Report& CSVFileReport::add(const ReportType& rt) {
     checkIsOpen("add()");
-    QL_REQUIRE(i_ < columnTypes_.size(),
-               "No column to add [" << rt << "] to, report headers are: " << boost::join(headers_, ","));
-    QL_REQUIRE(rt.which() == columnTypes_[i_].which(), "Cannot add value "
-                                                           << rt << " of type " << rt.which() << " to column " << i_
-                                                           << " of type " << columnTypes_[i_].which()
-                                                           << ", report headers are: " << boost::join(headers_, ","));
+    QL_REQUIRE(i_ < columnTypes_.size(), "No column to add [" << rt << "] to, report headers are: "
+        << boost::join(headers_, ","));
+    QL_REQUIRE(rt.index() == columnTypes_[i_].index(), "Cannot add value " << rt << " of type "
+        << rt.index() << " to column " << i_ << " of type " << columnTypes_[i_].index() << ", report headers are: "
+        << boost::join(headers_, ","));
 
     if (i_ != 0)
         fprintf(fp_, "%c", sep_);
-    boost::apply_visitor(printers_[i_], rt);
+    std::visit(printers_[i_], rt);
     i_++;
     return *this;
 }
