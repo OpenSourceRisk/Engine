@@ -200,7 +200,7 @@ inline Array LinearGaussMarkovModel::precomputeDiscountBondParameters(
 
 inline Real LinearGaussMarkovModel::discountBond(const Array& parameters, const Array& x) const {
     QL_REQUIRE(parameters.size() == 3, "LGM::discountBond(): expected 3 precomputed parameters");
-    QL_REQUIRE(x.size() == 1, "LGM::discountBond(): expected a state of dimension 1");
+    QL_REQUIRE(x.size() >= 1, "LGM::discountBond(): expected a state of at least dimension 1");
     return parameters[0] * std::exp(parameters[1] * x[0] + parameters[2]);
 }
 

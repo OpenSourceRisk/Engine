@@ -75,8 +75,8 @@ Real HwModel::discountBond(const Array& parameters, const Array& x) const {
     const Size dimension = n();
     QL_REQUIRE(parameters.size() == 2 + dimension,
                "HwModel::discountBond(): expected " << 2 + dimension << " precomputed parameters");
-    QL_REQUIRE(x.size() == dimension,
-               "HwModel::discountBond(): expected a state of dimension " << dimension);
+    QL_REQUIRE(x.size() >= dimension,
+               "HwModel::discountBond(): expected a state of at least dimension " << dimension);
     Real dp = 0.0;
     for (Size i = 0; i < dimension; ++i)
         dp += parameters[2 + i] * x[i];

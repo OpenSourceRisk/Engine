@@ -127,8 +127,8 @@ Real QGModel::discountBond(const Array& parameters, const Array& x) const {
     QL_REQUIRE(parameters.size() == 2 + dimension + dimension * dimension,
                "QGModel::discountBond(): expected " << 2 + dimension + dimension * dimension
                                                    << " precomputed parameters");
-    QL_REQUIRE(x.size() == dimension,
-               "QGModel::discountBond(): expected a state of dimension " << dimension);
+    QL_REQUIRE(x.size() >= dimension,
+               "QGModel::discountBond(): expected a state of at least dimension " << dimension);
     Real quadratic = 0.0, linear = 0.0;
     for (Size i = 0; i < dimension; ++i) {
         Real row = 0.0;
