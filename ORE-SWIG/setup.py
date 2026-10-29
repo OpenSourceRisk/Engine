@@ -4,7 +4,9 @@
  All rights reserved.
 """
 
+import subprocess
 import os, sys, math, codecs, shutil, platform, glob
+from pathlib import Path
 if sys.version_info < (3,10):
     from distutils.cmd import Command
     from distutils.command.build_ext import build_ext
@@ -19,6 +21,9 @@ else:
     from setuptools._distutils.ccompiler import get_default_compiler
     from setuptools import setup, Extension
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+ORE_DIR = SCRIPT_DIR.parent
+
 class test(Command):
     # Original version of this class posted
     # by Berthold Hoellmann to distutils-sig@python.org
@@ -31,7 +36,7 @@ class test(Command):
 
     def initialize_options(self):
         self.build_base = 'build'
-        self.test_dir = 'test'
+        self.test_dir = os.path.join(SCRIPT_DIR, 'test')
 
     def finalize_options(self):
         build = self.get_finalized_command('build')
@@ -68,17 +73,17 @@ class my_wrap(Command):
            print('Warning: You have SWIG {} installed, but at least SWIG 3.0.1'
                  ' is recommended for MacOS/Linux and SWIG 4.3.0 for Windows. \nSome features may not work.'
                  .format(swig_version))
-        ql_swig_dir = os.path.join("QuantLib-SWIG","SWIG")
-        qle_swig_dir = os.path.join("QuantExt-SWIG","SWIG")
-        oredata_swig_dir = os.path.join("OREData-SWIG","SWIG")
-        orea_swig_dir = os.path.join("OREAnalytics-SWIG","SWIG")
-        os.system('swig -python -c++ ' +
-                  '-I%s ' % ql_swig_dir +
-                  '-I%s ' % qle_swig_dir +
-                  '-I%s ' % oredata_swig_dir +
-                  '-I%s ' % orea_swig_dir +
-                  '-o oreanalytics_wrap.cpp ' +
-                  os.path.join("OREAnalytics-SWIG","SWIG","oreanalytics.i"))
+        ql_swig_dir = os.path.join(SCRIPT_DIR, "QuantLib-SWIG","SWIG")
+        qle_swig_dir = os.path.join(SCRIPT_DIR, "QuantExt-SWIG","SWIG")
+        oredata_swig_dir = os.path.join(SCRIPT_DIR, "OREData-SWIG","SWIG")
+        orea_swig_dir = os.path.join(SCRIPT_DIR, "OREAnalytics-SWIG","SWIG")
+        subprocess.run(['swig', '-python', '-c++',
+                        '-I{}'.format(ql_swig_dir),
+                        '-I{}'.format(qle_swig_dir),
+                        '-I{}'.format(oredata_swig_dir),
+                        '-I{}'.format(orea_swig_dir),
+                        '-o', str(os.path.join(SCRIPT_DIR, 'oreanalytics_wrap.cpp')),
+                        os.path.join(SCRIPT_DIR, "OREAnalytics-SWIG","SWIG","oreanalytics.i")])
 
 class my_build(build):
     user_options = build.user_options + [
@@ -176,11 +181,10 @@ class my_build_ext(build_ext):
                 BOOST_LIB = self.get_var('BOOST_LIB64')
             except:
                 BOOST_LIB = self.get_var('BOOST_LIB32')
-            ORE_DIR = os.path.join('..')
+            ORE_DIR = Path(__file__).resolve().parent.parent
 
             # ADD INCLUDE DIRECTORIES
             self.include_dirs.append(self.validate_path(BOOST_DIR))
-            #self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'build', 'QuantLib')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'QuantLib')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'QuantExt')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'OREData')))
@@ -188,7 +192,7 @@ class my_build_ext(build_ext):
 
             # ADD LIBRARY DIRECTORIES
 
-            target = "Release"
+            target = "RelWithDebInfo"
 
             if self.debug:
                 target = "Debug"
@@ -198,8 +202,8 @@ class my_build_ext(build_ext):
             ORE_BUILD_DIR = os.path.join(ORE_DIR,"build")
             
             # for internal use
-            if(os.path.exists(os.path.join("..","..","build"))):
-                ORE_BUILD_DIR = os.path.join("..","..","build","ore")
+            if(os.path.exists(os.path.join(ORE_DIR.parent,"build"))):
+                ORE_BUILD_DIR = os.path.join(ORE_DIR.parent,"build","ore")
                 print("ORE BUILD DIR: ", ORE_BUILD_DIR)
 
             try:
@@ -251,10 +255,13 @@ class my_build_ext(build_ext):
                     extra_compile_args.append('/MD')
 
         elif compiler == 'unix':
-            ql_compile_args = \
-                os.popen('./oreanalytics-config --cflags').read()[:-1].split()
-            ql_link_args = \
-                os.popen('./oreanalytics-config --libs').read()[:-1].split()
+            config_script = str(SCRIPT_DIR / 'oreanalytics-config')
+            ql_compile_args = subprocess.run(
+                [config_script, '--cflags'], cwd=str(SCRIPT_DIR), check=True,
+                stdout=subprocess.PIPE, text=True).stdout.split()
+            ql_link_args = subprocess.run(
+                [config_script, '--libs'], cwd=str(SCRIPT_DIR), check=True,
+                stdout=subprocess.PIPE, text=True).stdout.split()
 
             self.define += [ (arg[2:],None) for arg in ql_compile_args
                              if arg.startswith('-D') ]
@@ -312,10 +319,10 @@ class my_build_ext(build_ext):
 datafiles  = []
 
 # Copy ORE schemas into the ore_schemas package so they ship inside the wheel
-xsd_src_dir = os.path.join('..', 'xsd')
+xsd_src_dir = os.path.join(SCRIPT_DIR, 'xsd')
 xsd_pkg_dir = 'ore_schemas'
 for xsd_file in glob.glob(os.path.join(xsd_src_dir, '*.xsd')):
-    shutil.copy2(xsd_file, xsd_pkg_dir)
+    shutil.copy2(xsd_file, str(SCRIPT_DIR / xsd_pkg_dir))
 
 classifiers = [
     'Development Status :: 5 - Production/Stable',
@@ -344,14 +351,15 @@ framework for quantitative finance.
       author           = "Quaternion Risk Management",
       author_email     = "info@quaternion.com",
       url              = "http://opensourcerisk.org/",
-      license          = codecs.open('LICENSE.txt','r+',
+      license          = codecs.open(str(SCRIPT_DIR / 'LICENSE.txt'),'r+',
                                      encoding='utf8').read(),
       classifiers      = classifiers,
       py_modules       = ['__init__','ORE'],
       packages         = ['ore_schemas'],
+      package_dir      = {'': str(SCRIPT_DIR)},
       package_data     = {'ore_schemas': ['*.xsd']},
       ext_modules      = [Extension("_ORE",
-                                    ["oreanalytics_wrap.cpp"])
+                                    [str(SCRIPT_DIR / "oreanalytics_wrap.cpp")])
                          ],
       data_files       = datafiles,
       cmdclass         = {'test': test,
