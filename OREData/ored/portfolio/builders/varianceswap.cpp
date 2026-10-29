@@ -38,8 +38,8 @@ namespace ore {
 namespace data {
 
 string VarSwapEngineBuilderBase::keyImpl(const string& underlyingName, const Currency& ccy,
-                                                const AssetClass& assetClassUnderlying, const MomentType& momentType) {
-    return underlyingName + "/" + ccy.code() + "/" + (momentType == MomentType::Variance ? "Variance" : "Volatility");
+                                                const AssetClass& assetClassUnderlying) {
+    return underlyingName + "/" + ccy.code();
 }
 
 void VarSwapEngineBuilderBase::buildUnderlyingIndexAndProcess(
@@ -125,7 +125,7 @@ VarSwapEngineBuilderBase::buildHestonModel(const string& underlyingName,
 
 QuantLib::ext::shared_ptr<PricingEngine>
 VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const Currency& ccy,
-                                            const AssetClass& assetClassUnderlying, const MomentType& momentType) {
+                                            const AssetClass& assetClassUnderlying) {
     QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess> gbsp;
     QuantLib::ext::shared_ptr<Index> index;
     buildUnderlyingIndexAndProcess(underlyingName, ccy, assetClassUnderlying, gbsp, index);
@@ -168,14 +168,13 @@ VarSwapReplicationEngineBuilder::engineImpl(const string& underlyingName, const 
     }
     return QuantLib::ext::make_shared<QuantExt::GeneralisedReplicatingVarianceSwapEngine>(
         index, gbsp, market_->discountCurve(ccy.code(), configuration(ore::data::MarketContext::pricing)), settings,
-        staticTodaysSpot, generateAdditionalResults(), momentType == MomentType::Variance);
+        staticTodaysSpot, generateAdditionalResults());
 
 }
 
 QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(const string& underlyingName,
                                                                                 const Currency& ccy,
-                                                                                const AssetClass& assetClassUnderlying,
-                                                                                const MomentType& momentType) {
+                                                                                const AssetClass& assetClassUnderlying) {
     QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess> gbsp;
     QuantLib::ext::shared_ptr<Index> index;
     buildUnderlyingIndexAndProcess(underlyingName, ccy, assetClassUnderlying, gbsp, index);
@@ -222,15 +221,12 @@ QuantLib::ext::shared_ptr<PricingEngine> VarSwapHestonEngineBuilder::engineImpl(
         staticTodaysSpot = parseBool(modelParameter("StaticTodaysSpot", {}, false, "false"));
     }
     return QuantLib::ext::make_shared<QuantExt::AnalyticalHestonVarianceSwapEngine>(
-        index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults(),
-        momentType == MomentType::Variance);
+        index, genericHestonModel, discountCurve, staticTodaysSpot, generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>
 VarCapFloorFatoneEngineBuilder::engineImpl(const string& underlyingName, const Currency& ccy,
-                                           const AssetClass& assetClassUnderlying, const MomentType& momentType) {
-    QL_REQUIRE(momentType == MomentType::Variance,
-               "VarCapFloorFatoneEngineBuilder: only MomentType Variance is supported for " << underlyingName);
+                                           const AssetClass& assetClassUnderlying) {
 
     QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess> gbsp;
     QuantLib::ext::shared_ptr<Index> index;
@@ -254,8 +250,7 @@ VarCapFloorFatoneEngineBuilder::engineImpl(const string& underlyingName, const C
     }
 
     return QuantLib::ext::make_shared<QuantExt::SemiAnalyticalVarianceCapFloorFatoneEngine>(
-        index, genericHestonModel, discountCurve, settings, staticTodaysSpot, generateAdditionalResults(),
-        momentType == MomentType::Variance);
+        index, genericHestonModel, discountCurve, settings, staticTodaysSpot, generateAdditionalResults());
 }
 
 QuantLib::ext::shared_ptr<ore::data::Trade> VarSwapScriptedEngineBuilder::build(const Trade* trade,

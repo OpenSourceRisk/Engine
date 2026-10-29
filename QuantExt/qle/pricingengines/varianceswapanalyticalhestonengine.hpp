@@ -36,8 +36,7 @@ public:
     AnalyticalHestonVarianceSwapEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                                        const Handle<GenericHestonModel>& model,
                                        const Handle<YieldTermStructure>& discountingTS,
-                                       const bool staticTodaysSpot = true, const bool generateAdditionalResults = true,
-                                       const bool isVariance = true);
+                                       const bool staticTodaysSpot = true, const bool generateAdditionalResults = true);
 
 protected:
     Real calculateFutureVariance(const Date& maturity) const override;

@@ -82,9 +82,6 @@
 
 #include <ql/math/array.hpp>
 #include <ql/math/comparison.hpp>
-#include <ql/math/distributions/normaldistribution.hpp>
-#include <ql/math/randomnumbers/mt19937uniformrng.hpp>
-#include <ql/math/statistics/incrementalstatistics.hpp>
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/processes/hestonprocess.hpp>
 #include <ql/quotes/simplequote.hpp>
@@ -534,21 +531,19 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
         auto generic = QuantLib::ext::make_shared<GenericHestonModel>(model);
         Handle<GenericHestonModel> h(generic);
 
-        auto volEngine =
-            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, false);
-        auto varEngine =
-            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, true);
+        auto engine = QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
 
         Date exDate = cal.advance(today, months, Months);
 
-        QuantExt::VarianceSwap2 vsVol(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false);
-        vsVol.setPricingEngine(volEngine);
+        QuantExt::VarianceSwap2 vsVol(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false,
+                                      0.0, 0.0, false, false);
+        vsVol.setPricingEngine(engine);
         vsVol.NPV(); // trigger calculate()
         fairVol = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVolatility"));
         fairVar = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVariance"));
 
         QuantExt::VarianceSwap2 vsVar(Position::Long, varianceStrike, varianceNotional, today, exDate, cal, false);
-        vsVar.setPricingEngine(varEngine);
+        vsVar.setPricingEngine(engine);
         varEngineVar = vsVar.variance();
     };
 
@@ -637,12 +632,13 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
         Handle<GenericHestonModel> h(generic);
 
         auto volEngine =
-            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true, false);
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
 
         Date startDate = cal.advance(today, startMonths, Months);
         Date exDate = cal.advance(startDate, tenorMonths, Months);
 
-        QuantExt::VarianceSwap2 vsVol(Position::Long, varianceStrike, varianceNotional, startDate, exDate, cal, false);
+        QuantExt::VarianceSwap2 vsVol(Position::Long, varianceStrike, varianceNotional, startDate, exDate, cal, false,
+                                      0.0, 0.0, false, false);
         vsVol.setPricingEngine(volEngine);
         vsVol.NPV(); // trigger calculate()
         fairVol = QuantLib::ext::any_cast<Real>(vsVol.additionalResults().at("FairVolatility"));
@@ -749,8 +745,7 @@ BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorPutCallParity) {
         Handle<GenericHestonModel> h(QuantLib::ext::make_shared<GenericHestonModel>(model));
 
         auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
-            eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true,
-            true);
+            eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true);
 
         for (Integer s : startOffsets) {
             for (Integer m : tenors) {
@@ -831,7 +826,7 @@ BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorLowVolOfVolLimit) {
     Handle<GenericHestonModel> h(
         QuantLib::ext::make_shared<GenericHestonModel>(QuantLib::ext::make_shared<HestonModel>(process)));
     auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
-        eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true, true);
+        eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true);
 
     // levels away from E[RV] so the smoothing from residual randomness is negligible
     std::vector<Real> multiples = {0.5, 0.8, 1.6, 2.0};

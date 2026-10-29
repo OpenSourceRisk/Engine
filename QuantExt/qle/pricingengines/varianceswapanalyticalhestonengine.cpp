@@ -37,8 +37,8 @@ AnalyticalHestonVarianceSwapEngine::AnalyticalHestonVarianceSwapEngine(const Qua
                                                                        const Handle<GenericHestonModel>& model,
                                                                        const Handle<YieldTermStructure>& discountingTS,
                                                                        const bool staticTodaysSpot,
-                                                                       const bool generateAdditionalResults, const bool isVariance)
-    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults, isVariance), model_(model) {
+                                                                       const bool generateAdditionalResults)
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults), model_(model) {
 
     QL_REQUIRE(!model_.empty(), "AnalyticalHestonVarianceSwapEngine: Heston process not present.");
 

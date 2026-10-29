@@ -39,8 +39,8 @@ using namespace QuantLib;
 SemiAnalyticalVarianceCapFloorFatoneEngine::SemiAnalyticalVarianceCapFloorFatoneEngine(
     const QuantLib::ext::shared_ptr<Index>& index, const Handle<GenericHestonModel>& model,
     const Handle<YieldTermStructure>& discountingTS, const VarCapFloorSettings& settings,
-    const bool staticTodaysSpot, const bool generateAdditionalResults, const bool isVariance)
-    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults, isVariance),
+    const bool staticTodaysSpot, const bool generateAdditionalResults)
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults),
       model_(model), settings_(settings) {
 
     QL_REQUIRE(!model_.empty(), "SemiAnalyticalVarianceCapFloorFatoneEngine: Heston process not present.");
@@ -209,7 +209,7 @@ Real SemiAnalyticalVarianceCapFloorFatoneEngine::undiscountedOptionValue(Real le
 void SemiAnalyticalVarianceCapFloorFatoneEngine::calculate() const {
 
     QL_REQUIRE(!discountingTS_.empty(), "SemiAnalyticalVarianceCapFloorFatoneEngine: empty discounting term structure");
-    QL_REQUIRE(isVariance_, "SemiAnalyticalVarianceCapFloorFatoneEngine: only MomentType Variance is supported");
+    QL_REQUIRE(arguments_.isVariance, "SemiAnalyticalVarianceCapFloorFatoneEngine: only MomentType Variance is supported");
     QL_REQUIRE(arguments_.nakedOption, "SemiAnalyticalVarianceCapFloorFatoneEngine: only naked cap/floor supported");
 
     const bool hasCap = !close_enough(arguments_.cap, 0.0);

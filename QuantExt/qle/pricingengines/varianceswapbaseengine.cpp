@@ -32,10 +32,9 @@ using namespace QuantLib;
 
 VarianceSwapBaseEngine::VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<Index>& index,
                                                const Handle<YieldTermStructure>& discountingTS,
-                                               const bool staticTodaysSpot, const bool generateAdditionalResults,
-                                               const bool isVariance)
+                                               const bool staticTodaysSpot, const bool generateAdditionalResults)
     : index_(index), discountingTS_(discountingTS), staticTodaysSpot_(staticTodaysSpot),
-      generateAdditionalResults_(generateAdditionalResults), isVariance_(isVariance) {
+      generateAdditionalResults_(generateAdditionalResults) {
 
     QL_REQUIRE(index_, "VarianceSwapBaseEngine: index not present.");
 
@@ -99,7 +98,7 @@ void VarianceSwapBaseEngine::calculate() const {
     Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
     Real volStrike = std::sqrt(arguments_.strike);
 
-    if (isVariance_) {
+    if (arguments_.isVariance) {
         results_.variance = variance;
         results_.value = multiplier * df * arguments_.notional * 10000.0 *
                          (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes

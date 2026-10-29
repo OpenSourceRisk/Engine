@@ -98,7 +98,7 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
 
     QuantLib::ext::shared_ptr<QuantExt::VarianceSwap2> varSwap(new QuantExt::VarianceSwap2(
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
-        cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_));
+        cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_, momentType == MomentType::Variance));
 
     bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
     string assetPrefix;
@@ -140,7 +140,7 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
     QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
 
     string configuration = varSwapBuilder->configuration(MarketContext::pricing);
-    varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
+    varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_));
     setSensitivityTemplate(*varSwapBuilder);
     addProductModelEngine(*varSwapBuilder);
 

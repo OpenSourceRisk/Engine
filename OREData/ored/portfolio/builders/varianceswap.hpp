@@ -40,7 +40,7 @@ using namespace QuantLib;
 
 //! Base engine builder for Variance Swaps
 class VarSwapEngineBuilderBase : public ore::data::CachingPricingEngineBuilder<string, const string&, const Currency&,
-                                                                               const AssetClass&, const MomentType&> {
+                                                                               const AssetClass&> {
 public:
     VarSwapEngineBuilderBase(const string& model, const string& engine,
                              const set<string>& products = {"EquityVarianceSwap", "FxVarianceSwap",
@@ -48,8 +48,7 @@ public:
         : CachingEngineBuilder(model, engine, products) {}
 
 protected:
-    string keyImpl(const string& underlyingName, const Currency& ccy, const AssetClass& assetClassUnderlying,
-                   const MomentType& momentType) override;
+    string keyImpl(const string& underlyingName, const Currency& ccy, const AssetClass& assetClassUnderlying) override;
 
     //! build the underlying index and its process
     void buildUnderlyingIndexAndProcess(const string& underlyingName, const Currency& ccy,
@@ -74,8 +73,7 @@ public:
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying,
-                                                                const MomentType& momentType) override;
+                                                                const AssetClass& assetClassUnderlying) override;
 };
 
 //! Analytical Heston Engine Builder for Variance Swaps
@@ -90,8 +88,7 @@ public:
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying,
-                                                                const MomentType& momentType) override;
+                                                                const AssetClass& assetClassUnderlying) override;
 };
 
 class VarCapFloorFatoneEngineBuilder : public VarSwapEngineBuilderBase {
@@ -102,8 +99,7 @@ public:
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying,
-                                                                const MomentType& momentType) override;
+                                                                const AssetClass& assetClassUnderlying) override;
 };
 
 class VarSwapScriptedEngineBuilder : public DelegatingEngineBuilder {

@@ -24,9 +24,10 @@ namespace QuantExt {
 
 VarianceSwap2::VarianceSwap2(Position::Type position, Real strike, Real notional, const Date& startDate,
                              const Date& maturityDate, const Calendar& calendar, bool addPastDividends, Real cap,
-                             Real floor, bool nakedOption)
+                             Real floor, bool nakedOption, bool isVariance)
     : QuantLib::VarianceSwap(position, strike, notional, startDate, maturityDate), calendar_(calendar),
-      addPastDividends_(addPastDividends), cap_(cap), floor_(floor), nakedOption_(nakedOption) {
+      addPastDividends_(addPastDividends), cap_(cap), floor_(floor), nakedOption_(nakedOption),
+      isVariance_(isVariance) {
     QL_REQUIRE(!nakedOption_ || !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0),
                "VarianceSwap2: naked option requires a cap or floor");
 }
@@ -41,6 +42,7 @@ void VarianceSwap2::setupArguments(PricingEngine::arguments* args) const {
     arguments->cap = cap_;
     arguments->floor = floor_;
     arguments->nakedOption = nakedOption_;
+    arguments->isVariance = isVariance_;
   }
 
   void VarianceSwap2::arguments::validate() const {

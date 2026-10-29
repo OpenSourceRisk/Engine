@@ -36,7 +36,7 @@ GeneralisedReplicatingVarianceSwapEngine::GeneralisedReplicatingVarianceSwapEngi
     const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
     const Handle<YieldTermStructure>& discountingTS, const VarSwapSettings settings, const bool staticTodaysSpot,
     const bool generateAdditionalResults, const bool isVariance)
-    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults, isVariance),
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults),
       process_(process), settings_(settings) {
 
     QL_REQUIRE(process_, "GeneralisedReplicatingVarianceSwapEngine: Black-Scholes process not present.");

@@ -50,8 +50,7 @@ public:
                                                const Handle<YieldTermStructure>& discountingTS,
                                                const VarCapFloorSettings& settings = VarCapFloorSettings(),
                                                const bool staticTodaysSpot = true,
-                                               const bool generateAdditionalResults = true,
-                                               const bool isVariance = true);
+                                               const bool generateAdditionalResults = true);
 
     void calculate() const override;
 

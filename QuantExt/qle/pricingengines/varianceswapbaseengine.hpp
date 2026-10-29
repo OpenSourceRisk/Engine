@@ -36,8 +36,7 @@ class VarianceSwapBaseEngine : public QuantExt::VarianceSwap2::engine {
 public:
     VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                            const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot = true,
-                           const bool generateAdditionalResults = true,
-                           const bool isVariance = true);
+                           const bool generateAdditionalResults = true);
 
     void calculate() const override;
 
@@ -51,7 +50,6 @@ protected:
     Handle<YieldTermStructure> discountingTS_;
     bool staticTodaysSpot_;
     bool generateAdditionalResults_;
-    bool isVariance_;
 
     mutable Real cachedTodaysSpot_ = Null<Real>();
 };
