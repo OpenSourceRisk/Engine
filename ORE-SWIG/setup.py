@@ -5,12 +5,13 @@
 """
 
 import subprocess
-import os, sys, math, codecs, shutil, platform, glob
+import os, sys, math, codecs, shutil, platform
 from pathlib import Path
 if sys.version_info < (3,10):
     from distutils.cmd import Command
     from distutils.command.build_ext import build_ext
     from distutils.command.build import build
+    from distutils.command.build_py import build_py
     from distutils.ccompiler import get_default_compiler
     from distutils.core import setup, Extension
     from distutils import sysconfig
@@ -18,6 +19,7 @@ else:
     from setuptools import Command
     from setuptools.command.build_ext import build_ext
     from setuptools.command.build import build
+    from setuptools.command.build_py import build_py
     from setuptools._distutils.ccompiler import get_default_compiler
     from setuptools import setup, Extension
 
@@ -96,6 +98,14 @@ class my_build(build):
         self.static = None
     def finalize_options(self):
         build.finalize_options(self)
+
+class my_build_py(build_py):
+    def run(self):
+        xsd_src_dir = ORE_DIR / 'xsd'
+        xsd_pkg_dir = SCRIPT_DIR / 'ore_schemas'
+        for xsd_file in xsd_src_dir.glob('*.xsd'):
+            shutil.copy2(str(xsd_file), str(xsd_pkg_dir))
+        build_py.run(self)
 
 class my_build_ext(build_ext):
     user_options = build_ext.user_options + [
@@ -192,7 +202,7 @@ class my_build_ext(build_ext):
 
             # ADD LIBRARY DIRECTORIES
 
-            target = "RelWithDebInfo"
+            target = "Release"
 
             if self.debug:
                 target = "Debug"
@@ -318,12 +328,6 @@ class my_build_ext(build_ext):
 
 datafiles  = []
 
-# Copy ORE schemas into the ore_schemas package so they ship inside the wheel
-xsd_src_dir = os.path.join(ORE_DIR, 'xsd')
-xsd_pkg_dir = 'ore_schemas'
-for xsd_file in glob.glob(os.path.join(xsd_src_dir, '*.xsd')):
-    shutil.copy2(xsd_file, str(SCRIPT_DIR / xsd_pkg_dir))
-
 classifiers = [
     'Development Status :: 5 - Production/Stable',
     'Environment :: Console',
@@ -365,6 +369,7 @@ framework for quantitative finance.
       cmdclass         = {'test': test,
                           'wrap': my_wrap,
                           'build': my_build,
+                          'build_py': my_build_py,
                           'build_ext': my_build_ext
                           }
       )
