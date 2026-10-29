@@ -101,9 +101,14 @@ class my_build(build):
 
 class my_build_py(build_py):
     def run(self):
-        xsd_src_dir = ORE_DIR / 'xsd'
+        xsd_files = list((ORE_DIR / 'xsd').glob('*.xsd'))
+        if not xsd_files:
+            xsd_files = list((SCRIPT_DIR / 'xsd').glob('*.xsd'))
+        if not xsd_files:
+            raise RuntimeError('No XSD schemas found in {} or {}'.format(
+                ORE_DIR / 'xsd', SCRIPT_DIR / 'xsd'))
         xsd_pkg_dir = SCRIPT_DIR / 'ore_schemas'
-        for xsd_file in xsd_src_dir.glob('*.xsd'):
+        for xsd_file in xsd_files:
             shutil.copy2(str(xsd_file), str(xsd_pkg_dir))
         build_py.run(self)
 
