@@ -1,6 +1,7 @@
 ##########################
 # General
 ##########################
+ORE-SWIG/ore_schemas/*.xsd
 *.aux
 *.log
 *.toc
