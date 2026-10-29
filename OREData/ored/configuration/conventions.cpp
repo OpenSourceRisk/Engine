@@ -1428,7 +1428,8 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
     const string& fixedConvention, const string& fixedDayCounter, const string& index, const string& eom,
     const std::string& strIsResettable, const std::string& strFloatIndexIsResettable, const string& strIncludeSpread,
     const string& strLookback, const string& strFixingDays, const string& strRateCutoff,
-    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor)
+    const string& strIsAveraged, const string& strObservationShift, string strFloatTenor,
+    string strFixedPaymentLag, string strFloatPaymentLag)
     : Convention(id, Type::CrossCcyFixFloat), strSettlementDays_(settlementDays),
       strSettlementCalendar_(settlementCalendar), strSettlementConvention_(settlementConvention),
       strFixedCurrency_(fixedCurrency), strFixedFrequency_(fixedFrequency), strFixedConvention_(fixedConvention),
@@ -1436,7 +1437,8 @@ CrossCcyFixFloatSwapConvention::CrossCcyFixFloatSwapConvention(
       strFloatIndexIsResettable_(strFloatIndexIsResettable), strIncludeSpread_(strIncludeSpread),
       strLookback_(strLookback), strFixingDays_(strFixingDays), strRateCutoff_(strRateCutoff),
       strIsAveraged_(strIsAveraged), strObservationShift_(strObservationShift),
-      strFloatTenor_(std::move(strFloatTenor)) {
+      strFloatTenor_(std::move(strFloatTenor)), strFixedPaymentLag_(std::move(strFixedPaymentLag)),
+      strFloatPaymentLag_(std::move(strFloatPaymentLag)) {
 
     build();
 }
@@ -1467,6 +1469,8 @@ void CrossCcyFixFloatSwapConvention::build() {
         observationShift_ = parseBool(strObservationShift_);
     if (!strFloatTenor_.empty())
         floatTenor_ = parsePeriod(strFloatTenor_);
+    fixedPaymentLag_ = strFixedPaymentLag_.empty() ? 0 : parseInteger(strFixedPaymentLag_);
+    floatPaymentLag_ = strFloatPaymentLag_.empty() ? 0 : parseInteger(strFloatPaymentLag_);
 }
 
 void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
@@ -1498,6 +1502,8 @@ void CrossCcyFixFloatSwapConvention::fromXML(XMLNode* node) {
     strObservationShift_ = XMLUtils::getChildValue(node, "ObservationShift", false);
 
     strFloatTenor_ = XMLUtils::getChildValue(node, "FloatTenor", false);
+    strFixedPaymentLag_ = XMLUtils::getChildValue(node, "FixedPaymentLag", false);
+    strFloatPaymentLag_ = XMLUtils::getChildValue(node, "FloatPaymentLag", false);
 
     build();
 }
@@ -1536,6 +1542,10 @@ XMLNode* CrossCcyFixFloatSwapConvention::toXML(XMLDocument& doc) const {
 
     if (!strFloatTenor_.empty())
         XMLUtils::addChild(doc, node, "FloatTenor", strFloatTenor_);
+    if (!strFixedPaymentLag_.empty())
+        XMLUtils::addChild(doc, node, "FixedPaymentLag", strFixedPaymentLag_);
+    if (!strFloatPaymentLag_.empty())
+        XMLUtils::addChild(doc, node, "FloatPaymentLag", strFloatPaymentLag_);
 
     return node;
 }

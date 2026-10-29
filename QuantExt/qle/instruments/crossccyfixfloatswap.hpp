@@ -45,11 +45,11 @@ public:
     CrossCcyFixFloatSwap(
         Type type, QuantLib::Real fixedNominal, const QuantLib::Currency& fixedCurrency,
         const QuantLib::Schedule& fixedSchedule, QuantLib::Rate fixedRate, const QuantLib::DayCounter& fixedDayCount,
-        QuantLib::BusinessDayConvention fixedPaymentBdc, QuantLib::Natural fixedPaymentLag,
+        QuantLib::BusinessDayConvention fixedPaymentBdc, QuantLib::Integer fixedPaymentLag,
         const QuantLib::Calendar& fixedPaymentCalendar, QuantLib::Real floatNominal,
         const QuantLib::Currency& floatCurrency, const QuantLib::Schedule& floatSchedule,
         const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& floatIndex, QuantLib::Spread floatSpread,
-        QuantLib::BusinessDayConvention floatPaymentBdc, QuantLib::Natural floatPaymentLag,
+        QuantLib::BusinessDayConvention floatPaymentBdc, QuantLib::Integer floatPaymentLag,
         const QuantLib::Calendar& floatPaymentCalendar, const bool telescopicValueDates = false,
         QuantLib::ext::optional<bool> floatIncludeSpread = QuantLib::ext::nullopt,
         QuantLib::ext::optional<Period> floatLookback = QuantLib::ext::nullopt,
@@ -75,7 +75,7 @@ public:
     QuantLib::Rate fixedRate() const { return fixedRate_; }
     const QuantLib::DayCounter& fixedDayCount() const { return fixedDayCount_; }
     QuantLib::BusinessDayConvention fixedPaymentBdc() const { return fixedPaymentBdc_; }
-    QuantLib::Natural fixedPaymentLag() const { return fixedPaymentLag_; }
+    QuantLib::Integer fixedPaymentLag() const { return fixedPaymentLag_; }
     const QuantLib::Calendar& fixedPaymentCalendar() const { return fixedPaymentCalendar_; }
 
     QuantLib::Real floatNominal() const { return floatNominal_; }
@@ -84,7 +84,7 @@ public:
     const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& floatIndex() const { return floatIndex_; }
     QuantLib::Rate floatSpread() const { return floatSpread_; }
     QuantLib::BusinessDayConvention floatPaymentBdc() const { return floatPaymentBdc_; }
-    QuantLib::Natural floatPaymentLag() const { return floatPaymentLag_; }
+    QuantLib::Integer floatPaymentLag() const { return floatPaymentLag_; }
     const QuantLib::Calendar& floatPaymentCalendar() const { return floatPaymentCalendar_; }
     QuantLib::ext::optional<bool> floatIncludeSpread() const { return floatIncludeSpread_; }
     QuantLib::ext::optional<Period> floatLookback() const { return floatLookback_; }
@@ -124,7 +124,7 @@ private:
     QuantLib::Rate fixedRate_;
     QuantLib::DayCounter fixedDayCount_;
     QuantLib::BusinessDayConvention fixedPaymentBdc_;
-    QuantLib::Natural fixedPaymentLag_;
+    QuantLib::Integer fixedPaymentLag_;
     QuantLib::Calendar fixedPaymentCalendar_;
 
     QuantLib::Real floatNominal_;
@@ -133,7 +133,7 @@ private:
     QuantLib::ext::shared_ptr<QuantLib::IborIndex> floatIndex_;
     QuantLib::Spread floatSpread_;
     QuantLib::BusinessDayConvention floatPaymentBdc_;
-    QuantLib::Natural floatPaymentLag_;
+    QuantLib::Integer floatPaymentLag_;
     QuantLib::Calendar floatPaymentCalendar_;
     bool telescopicValueDates_;
     QuantLib::ext::optional<bool> floatIncludeSpread_;
