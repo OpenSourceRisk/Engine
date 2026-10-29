@@ -503,6 +503,7 @@ void dataBuilders() {
     ORE_REGISTER_ENGINE_BUILDER(VarSwapHestonEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(VarSwapReplicationEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(VarSwapScriptedEngineBuilder, false)
+    ORE_REGISTER_ENGINE_BUILDER(VarSwapDecomposedEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(FxDoubleTouchOptionAnalyticEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(FxDoubleBarrierOptionAnalyticEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(EquityBarrierOptionAnalyticEngineBuilder, false)
