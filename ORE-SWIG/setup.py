@@ -319,7 +319,7 @@ class my_build_ext(build_ext):
 datafiles  = []
 
 # Copy ORE schemas into the ore_schemas package so they ship inside the wheel
-xsd_src_dir = os.path.join(SCRIPT_DIR, 'xsd')
+xsd_src_dir = os.path.join(ORE_DIR, 'xsd')
 xsd_pkg_dir = 'ore_schemas'
 for xsd_file in glob.glob(os.path.join(xsd_src_dir, '*.xsd')):
     shutil.copy2(xsd_file, str(SCRIPT_DIR / xsd_pkg_dir))
