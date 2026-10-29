@@ -35,9 +35,9 @@ namespace QuantExt {
 CrossCcyFixFloatMtMResetSwap::CrossCcyFixFloatMtMResetSwap(
     Real nominal, const Currency& fixedCurrency, const Schedule& fixedSchedule,
     Rate fixedRate, const DayCounter& fixedDayCount, const BusinessDayConvention& fixedPaymentBdc,
-    Natural fixedPaymentLag, const Calendar& fixedPaymentCalendar, const Currency& floatCurrency,
+    Integer fixedPaymentLag, const Calendar& fixedPaymentCalendar, const Currency& floatCurrency,
     const Schedule& floatSchedule, const QuantLib::ext::shared_ptr<IborIndex>& floatIndex, Spread floatSpread,
-    const BusinessDayConvention& floatPaymentBdc, Natural floatPaymentLag, const Calendar& floatPaymentCalendar,
+    const BusinessDayConvention& floatPaymentBdc, Integer floatPaymentLag, const Calendar& floatPaymentCalendar,
     const QuantLib::ext::shared_ptr<FxIndex>& fxIdx, bool resetsOnFloatLeg, bool receiveFixed,
     QuantLib::ext::optional<bool> floatIncludeSpread, QuantLib::ext::optional<Period> floatLookback,
     QuantLib::ext::optional<Size> floatFixingDays, QuantLib::ext::optional<Size> floatRateCutoff,
