@@ -1220,16 +1220,16 @@ public:
     //@}
 
 private:
-    QuantLib::Natural settlementDays_;
+    QuantLib::Natural settlementDays_ = 0;
     QuantLib::Calendar settlementCalendar_;
-    QuantLib::BusinessDayConvention settlementConvention_;
+    QuantLib::BusinessDayConvention settlementConvention_ = QuantLib::Following;
     QuantLib::Currency fixedCurrency_;
-    QuantLib::Frequency fixedFrequency_;
-    QuantLib::BusinessDayConvention fixedConvention_;
+    QuantLib::Frequency fixedFrequency_ = QuantLib::NoFrequency;
+    QuantLib::BusinessDayConvention fixedConvention_ = QuantLib::Following;
     QuantLib::DayCounter fixedDayCounter_;
-    bool eom_;
-    bool isResettable_;
-    bool floatIndexIsResettable_;
+    bool eom_ = false;
+    bool isResettable_ = false;
+    bool floatIndexIsResettable_ = false;
 
     // Strings to store the inputs
     std::string strSettlementDays_;
@@ -1269,8 +1269,8 @@ private:
 
     QuantLib::ext::optional<QuantLib::Period> floatTenor_;
 
-    QuantLib::Integer fixedPaymentLag_;
-    QuantLib::Integer floatPaymentLag_;
+    QuantLib::Integer fixedPaymentLag_ = 0;
+    QuantLib::Integer floatPaymentLag_ = 0;
 };
 
 //! Container for storing Credit Default Swap quote conventions
