@@ -29,9 +29,7 @@
 
 namespace QuantExt {
 using namespace QuantLib;
-/// <summary>
-/// 
-/// </summary>
+
 class VarianceSwapBaseEngine : public QuantExt::VarianceSwap2::engine {
 public:
     VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
@@ -45,6 +43,10 @@ protected:
     virtual Real calculateFutureVariance(const Date& maturity) const = 0;
     virtual Real calculateConvexityAdjustment(const Real variance) const;
     virtual Real todaysSpot() const = 0;
+
+    // For capfloor only
+    virtual Real undiscountedOptionValue(Real level, bool isCall, Real accruedIntegratedVariance, Time tStart, Time tau,
+                                         Time tTotal) const;
 
     QuantLib::ext::shared_ptr<Index> index_;
     Handle<YieldTermStructure> discountingTS_;

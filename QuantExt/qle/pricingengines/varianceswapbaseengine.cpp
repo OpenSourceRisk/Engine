@@ -170,4 +170,10 @@ Real VarianceSwapBaseEngine::calculateAccruedVariance(const Calendar& jointCal) 
 
 Real VarianceSwapBaseEngine::calculateConvexityAdjustment(const Real variance) const { return 0.0; }
 
+Real VarianceSwapBaseEngine::undiscountedOptionValue(Real level, bool isCall, Real accruedIntegratedVariance,
+                                                     Time tStart, Time tau, Time tTotal) const {
+    QL_FAIL("VarianceSwapBaseEngine::undiscountedOptionValue(): unsupported, variance capfloor pricing is not "
+            "supported by this variance swap engine");
+}
+
 } // namespace QuantExt

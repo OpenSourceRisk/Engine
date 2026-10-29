@@ -61,7 +61,7 @@ protected:
     std::complex<Real> integratedVarianceCharacteristicFunction(Real xi, Time tStart, Time tau) const;
 
     Real undiscountedOptionValue(Real level, bool isCall, Real accruedIntegratedVariance, Time tStart, Time tau,
-                                 Time tTotal) const;
+                                 Time tTotal) const override;
 
     Handle<GenericHestonModel> model_;
     VarCapFloorSettings settings_;
