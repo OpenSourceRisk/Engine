@@ -36,7 +36,7 @@ KienitzLawsonSwayneSabrPdeDensity::KienitzLawsonSwayneSabrPdeDensity(const Real 
     QL_REQUIRE(rho > -1.0 && rho < 1.0, "KienitzLawsonSwayneSabrPdeDensity: rho (" << rho << ") must be in (-1,1)");
     QL_REQUIRE(expiryTime > 0.0,
                "KienitzLawsonSwayneSabrPdeDensity: expiryTime (" << expiryTime << ") must be positve");
-    QL_REQUIRE(zSteps > 1, "KienitzLawsonSwayneSabrPdeDensity: zSteps (" << zSteps << ") must be >1");
+    QL_REQUIRE(zSteps > 2, "KienitzLawsonSwayneSabrPdeDensity: zSteps (" << zSteps << ") must be >2");
     QL_REQUIRE(tSteps > 0, "KienitzLawsonSwayneSabrPdeDensity: tSteps (" << tSteps << ") must be positive");
     QL_REQUIRE(nStdDev > 0.0, "KienitzLawsonSwayneSabrPdeDensity: nStdDev (" << nStdDev << ") must be positive");
 
