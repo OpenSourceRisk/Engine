@@ -184,7 +184,12 @@ bool operator==(const Filter& a, const Filter& b) {
 
 bool operator!=(const Filter& a, const Filter& b) { return !(a == b); }
 
-Filter operator&&(Filter x, const Filter& y) {
+Filter operator&&(const Filter& x, const Filter& y) {
+    return operator&&(Filter(x), y);
+}
+
+Filter operator&&(Filter&& r, const Filter& y) {
+    Filter x = std::move(r);
     QL_REQUIRE(!x.initialised() || !y.initialised() || x.size() == y.size(),
                "RandomVariable: x && y: x size (" << x.size() << ") must be equal to y size (" << y.size() << ")");
     if (x.deterministic() && !x.constantData_)
@@ -205,7 +210,12 @@ Filter operator&&(Filter x, const Filter& y) {
     return x;
 }
 
-Filter operator||(Filter x, const Filter& y) {
+Filter operator||(const Filter& x, const Filter& y) {
+    return operator||(Filter(x), y);
+}
+
+Filter operator||(Filter&& r, const Filter& y) {
+    Filter x = std::move(r);
     QL_REQUIRE(!x.initialised() || !y.initialised() || x.size() == y.size(),
                "RandomVariable: x || y: x size (" << x.size() << ") must be equal to y size (" << y.size() << ")");
     if (x.deterministic() && x.constantData_)
@@ -226,7 +236,12 @@ Filter operator||(Filter x, const Filter& y) {
     return x;
 }
 
-Filter equal(Filter x, const Filter& y) {
+Filter equal(const Filter& x, const Filter& y) {
+    return equal(Filter(x), y);
+}
+
+Filter equal(Filter&& r, const Filter& y) {
+    Filter x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return Filter();
     QL_REQUIRE(x.size() == y.size(),
@@ -243,7 +258,12 @@ Filter equal(Filter x, const Filter& y) {
     return x;
 }
 
-Filter operator!(Filter x) {
+Filter operator!(const Filter& x) {
+    return operator!(Filter(x));
+}
+
+Filter operator!(Filter&& r) {
+    Filter x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = !x.constantData_;
     else {
@@ -581,47 +601,152 @@ RandomVariable& RandomVariable::operator/=(const RandomVariable& y) {
 
 RandomVariable& RandomVariable::operator/=(const Real y) { return operator/=(RandomVariable(size(), y)); }
 
-RandomVariable operator+(RandomVariable x, const RandomVariable& y) {
+RandomVariable operator+(const RandomVariable& x, const RandomVariable& y) {
+    return operator+(RandomVariable(x), y);
+}
+
+RandomVariable operator+(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     x += y;
     return x;
 }
 
-RandomVariable operator+(Real y, RandomVariable x) { return std::move(x) + RandomVariable(x.size(), y); }
-RandomVariable operator+(RandomVariable x, Real y) { return std::move(x) + RandomVariable(x.size(), y); }
+RandomVariable operator+(Real y, const RandomVariable& x) {
+    return operator+(y, RandomVariable(x));
+}
 
-RandomVariable operator-(RandomVariable x, const RandomVariable& y) {
+RandomVariable operator+(Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    return std::move(x) + RandomVariable(x.size(), y);
+}
+
+RandomVariable operator+(const RandomVariable& x, Real y) {
+    return operator+(RandomVariable(x), y);
+}
+
+RandomVariable operator+(RandomVariable&& r, Real y) {
+    RandomVariable x = std::move(r);
+    return std::move(x) + RandomVariable(x.size(), y);
+}
+
+
+RandomVariable operator-(const RandomVariable& x, const RandomVariable& y) {
+    return operator-(RandomVariable(x), y);
+}
+
+RandomVariable operator-(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     x -= y;
     return x;
 }
 
-RandomVariable operator-(Real y, RandomVariable x) { return RandomVariable(x.size(), y) - std::move(x); }
-RandomVariable operator-(RandomVariable x, Real y) { return std::move(x) - RandomVariable(x.size(), y); }
+RandomVariable operator-(Real y, const RandomVariable& x) {
+    return operator-(y, RandomVariable(x));
+}
 
-RandomVariable operator*(RandomVariable x, const RandomVariable& y) {
+RandomVariable operator-(Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    if (!x.initialised())
+        return RandomVariable();
+    if (x.deterministic_)
+        x.constantData_ = QuantLib::close_enough(x.constantData_, 0.0) ? y : y - x.constantData_;
+    else {
+        for (Size i = 0; i < x.size(); ++i)
+            x.data_[i] = y - x.data_[i];
+    }
+    return x;
+}
+
+RandomVariable operator-(const RandomVariable& x, Real y) {
+    return operator-(RandomVariable(x), y);
+}
+
+RandomVariable operator-(RandomVariable&& r, Real y) {
+    RandomVariable x = std::move(r);
+    return std::move(x) - RandomVariable(x.size(), y);
+}
+
+
+RandomVariable operator*(const RandomVariable& x, const RandomVariable& y) {
+    return operator*(RandomVariable(x), y);
+}
+
+RandomVariable operator*(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     x *= y;
     return x;
 }
 
-RandomVariable operator*(Real y, RandomVariable x) { return std::move(x) * RandomVariable(x.size(), y); }
-RandomVariable operator*(RandomVariable x, Real y) { return std::move(x) * RandomVariable(x.size(), y); }
+RandomVariable operator*(Real y, const RandomVariable& x) {
+    return operator*(y, RandomVariable(x));
+}
 
-RandomVariable operator/(RandomVariable x, const RandomVariable& y) {
+RandomVariable operator*(Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    return std::move(x) * RandomVariable(x.size(), y);
+}
+
+RandomVariable operator*(const RandomVariable& x, Real y) {
+    return operator*(RandomVariable(x), y);
+}
+
+RandomVariable operator*(RandomVariable&& r, Real y) {
+    RandomVariable x = std::move(r);
+    return std::move(x) * RandomVariable(x.size(), y);
+}
+
+
+RandomVariable operator/(const RandomVariable& x, const RandomVariable& y) {
+    return operator/(RandomVariable(x), y);
+}
+
+RandomVariable operator/(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     x /= y;
     return x;
 }
 
-RandomVariable operator/(Real y, RandomVariable x) { return RandomVariable(x.size(), y) / std::move(x); }
-RandomVariable operator/(RandomVariable x, Real y) { return std::move(x) / RandomVariable(x.size(), y); }
+RandomVariable operator/(Real y, const RandomVariable& x) {
+    return operator/(y, RandomVariable(x));
+}
 
-RandomVariable max(RandomVariable x, const RandomVariable& y) {
+RandomVariable operator/(Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    if (!x.initialised())
+        return RandomVariable();
+    if (x.deterministic_)
+        x.constantData_ = QuantLib::close_enough(x.constantData_, 1.0) ? y : y / x.constantData_;
+    else {
+        for (Size i = 0; i < x.size(); ++i)
+            x.data_[i] = y / x.data_[i];
+    }
+    return x;
+}
+
+RandomVariable operator/(const RandomVariable& x, Real y) {
+    return operator/(RandomVariable(x), y);
+}
+
+RandomVariable operator/(RandomVariable&& r, Real y) {
+    RandomVariable x = std::move(r);
+    return std::move(x) / RandomVariable(x.size(), y);
+}
+
+
+RandomVariable max(const RandomVariable& x, const RandomVariable& y) {
+    return max(RandomVariable(x), y);
+}
+
+RandomVariable max(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(),
@@ -639,10 +764,39 @@ RandomVariable max(RandomVariable x, const RandomVariable& y) {
     return x;
 }
 
-RandomVariable max(const Real y, RandomVariable x) { return max(RandomVariable(x.size(), y), std::move(x)); }
-RandomVariable max(RandomVariable x, const Real y) { return max(RandomVariable(x.size(), y), std::move(x)); }
+RandomVariable max(const Real y, const RandomVariable& x) {
+    return max(y, RandomVariable(x));
+}
 
-RandomVariable min(RandomVariable x, const RandomVariable& y) {
+RandomVariable max(const Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    if (!x.initialised())
+        return RandomVariable();
+    if (x.deterministic_)
+        x.constantData_ = std::max(y, x.constantData_);
+    else {
+        for (Size i = 0; i < x.size(); ++i)
+            x.data_[i] = std::max(y, x.data_[i]);
+    }
+    return x;
+}
+
+RandomVariable max(const RandomVariable& x, const Real y) {
+    return max(RandomVariable(x), y);
+}
+
+RandomVariable max(RandomVariable&& r, const Real y) {
+    RandomVariable x = std::move(r);
+    return max(y, std::move(x));
+}
+
+
+RandomVariable min(const RandomVariable& x, const RandomVariable& y) {
+    return min(RandomVariable(x), y);
+}
+
+RandomVariable min(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(),
@@ -660,10 +814,39 @@ RandomVariable min(RandomVariable x, const RandomVariable& y) {
     return x;
 }
 
-RandomVariable min(const Real y, RandomVariable x) { return min(RandomVariable(x.size(), y), std::move(x)); }
-RandomVariable min(RandomVariable x, const Real y) { return min(RandomVariable(x.size(), y), std::move(x)); }
+RandomVariable min(const Real y, const RandomVariable& x) {
+    return min(y, RandomVariable(x));
+}
 
-RandomVariable pow(RandomVariable x, const RandomVariable& y) {
+RandomVariable min(const Real y, RandomVariable&& r) {
+    RandomVariable x = std::move(r);
+    if (!x.initialised())
+        return RandomVariable();
+    if (x.deterministic_)
+        x.constantData_ = std::min(y, x.constantData_);
+    else {
+        for (Size i = 0; i < x.size(); ++i)
+            x.data_[i] = std::min(y, x.data_[i]);
+    }
+    return x;
+}
+
+RandomVariable min(const RandomVariable& x, const Real y) {
+    return min(RandomVariable(x), y);
+}
+
+RandomVariable min(RandomVariable&& r, const Real y) {
+    RandomVariable x = std::move(r);
+    return min(y, std::move(x));
+}
+
+
+RandomVariable pow(const RandomVariable& x, const RandomVariable& y) {
+    return pow(RandomVariable(x), y);
+}
+
+RandomVariable pow(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(),
@@ -683,9 +866,22 @@ RandomVariable pow(RandomVariable x, const RandomVariable& y) {
     return x;
 }
 
-RandomVariable pow(RandomVariable x, const Real y) { return pow(std::move(x), RandomVariable(x.size(), y)); }
+RandomVariable pow(const RandomVariable& x, const Real y) {
+    return pow(RandomVariable(x), y);
+}
 
-RandomVariable round(RandomVariable x, const RandomVariable& y) {
+RandomVariable pow(RandomVariable&& r, const Real y) {
+    RandomVariable x = std::move(r);
+    return pow(std::move(x), RandomVariable(x.size(), y));
+}
+
+
+RandomVariable round(const RandomVariable& x, const RandomVariable& y) {
+    return round(RandomVariable(x), y);
+}
+
+RandomVariable round(RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(),
@@ -705,9 +901,22 @@ RandomVariable round(RandomVariable x, const RandomVariable& y) {
     return x;
 }
 
-RandomVariable round(RandomVariable x, const Real y) { return round(std::move(x), RandomVariable(x.size(), y)); }
+RandomVariable round(const RandomVariable& x, const Real y) {
+    return round(RandomVariable(x), y);
+}
 
-RandomVariable operator-(RandomVariable x) {
+RandomVariable round(RandomVariable&& r, const Real y) {
+    RandomVariable x = std::move(r);
+    return round(std::move(x), RandomVariable(x.size(), y));
+}
+
+
+RandomVariable operator-(const RandomVariable& x) {
+    return operator-(RandomVariable(x));
+}
+
+RandomVariable operator-(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = -x.constantData_;
     else {
@@ -718,7 +927,12 @@ RandomVariable operator-(RandomVariable x) {
     return x;
 }
 
-RandomVariable abs(RandomVariable x) {
+RandomVariable abs(const RandomVariable& x) {
+    return abs(RandomVariable(x));
+}
+
+RandomVariable abs(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::abs(x.constantData_);
     else {
@@ -729,7 +943,12 @@ RandomVariable abs(RandomVariable x) {
     return x;
 }
 
-RandomVariable exp(RandomVariable x) {
+RandomVariable exp(const RandomVariable& x) {
+    return exp(RandomVariable(x));
+}
+
+RandomVariable exp(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::exp(x.constantData_);
     else {
@@ -740,7 +959,12 @@ RandomVariable exp(RandomVariable x) {
     return x;
 }
 
-RandomVariable log(RandomVariable x) {
+RandomVariable log(const RandomVariable& x) {
+    return log(RandomVariable(x));
+}
+
+RandomVariable log(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::log(x.constantData_);
     else {
@@ -751,7 +975,12 @@ RandomVariable log(RandomVariable x) {
     return x;
 }
 
-RandomVariable sqrt(RandomVariable x) {
+RandomVariable sqrt(const RandomVariable& x) {
+    return sqrt(RandomVariable(x));
+}
+
+RandomVariable sqrt(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::sqrt(x.constantData_);
     else {
@@ -762,7 +991,12 @@ RandomVariable sqrt(RandomVariable x) {
     return x;
 }
 
-RandomVariable frac(RandomVariable x) {
+RandomVariable frac(const RandomVariable& x) {
+    return frac(RandomVariable(x));
+}
+
+RandomVariable frac(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     double iptr;
     if (x.deterministic_)
         x.constantData_ = std::modf(x.constantData_, &iptr);
@@ -774,7 +1008,12 @@ RandomVariable frac(RandomVariable x) {
     return x;
 }
 
-RandomVariable sin(RandomVariable x) {
+RandomVariable sin(const RandomVariable& x) {
+    return sin(RandomVariable(x));
+}
+
+RandomVariable sin(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::sin(x.constantData_);
     else {
@@ -785,7 +1024,12 @@ RandomVariable sin(RandomVariable x) {
     return x;
 }
 
-RandomVariable cos(RandomVariable x) {
+RandomVariable cos(const RandomVariable& x) {
+    return cos(RandomVariable(x));
+}
+
+RandomVariable cos(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     if (x.deterministic_)
         x.constantData_ = std::cos(x.constantData_);
     else {
@@ -796,7 +1040,12 @@ RandomVariable cos(RandomVariable x) {
     return x;
 }
 
-RandomVariable normalCdf(RandomVariable x) {
+RandomVariable normalCdf(const RandomVariable& x) {
+    return normalCdf(RandomVariable(x));
+}
+
+RandomVariable normalCdf(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     static const boost::math::normal_distribution<double> n;
     if (x.deterministic_)
         x.constantData_ = boost::math::cdf(n, x.constantData_);
@@ -808,7 +1057,12 @@ RandomVariable normalCdf(RandomVariable x) {
     return x;
 }
 
-RandomVariable normalPdf(RandomVariable x) {
+RandomVariable normalPdf(const RandomVariable& x) {
+    return normalPdf(RandomVariable(x));
+}
+
+RandomVariable normalPdf(RandomVariable&& r) {
+    RandomVariable x = std::move(r);
     static const boost::math::normal_distribution<double> n;
     if (x.deterministic_)
         x.constantData_ = boost::math::pdf(n, x.constantData_);
@@ -850,7 +1104,12 @@ bool close_enough_all(const RandomVariable& x, const RandomVariable& y) {
     return true;
 }
 
-RandomVariable conditionalResult(const Filter& f, RandomVariable x, const RandomVariable& y) {
+RandomVariable conditionalResult(const Filter& f, const RandomVariable& x, const RandomVariable& y) {
+    return conditionalResult(f, RandomVariable(x), y);
+}
+
+RandomVariable conditionalResult(const Filter& f, RandomVariable&& r, const RandomVariable& y) {
+    RandomVariable x = std::move(r);
     if (!f.initialised() || !x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(f.size() == x.size(),
@@ -873,7 +1132,12 @@ RandomVariable conditionalResult(const Filter& f, RandomVariable x, const Random
     return x;
 }
 
-RandomVariable indicatorEq(RandomVariable x, const RandomVariable& y, const Real trueVal, const Real falseVal) {
+RandomVariable indicatorEq(const RandomVariable& x, const RandomVariable& y, const Real trueVal, const Real falseVal) {
+    return indicatorEq(RandomVariable(x), y, trueVal, falseVal);
+}
+
+RandomVariable indicatorEq(RandomVariable&& r, const RandomVariable& y, const Real trueVal, const Real falseVal) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(), "RandomVariable: indicatorEq(x,y): x size ("
@@ -891,8 +1155,14 @@ RandomVariable indicatorEq(RandomVariable x, const RandomVariable& y, const Real
     return x;
 }
 
-RandomVariable indicatorGt(RandomVariable x, const RandomVariable& y, const Real trueVal, const Real falseVal,
+RandomVariable indicatorGt(const RandomVariable& x, const RandomVariable& y, const Real trueVal, const Real falseVal,
                            const Real eps) {
+    return indicatorGt(RandomVariable(x), y, trueVal, falseVal, eps);
+}
+
+RandomVariable indicatorGt(RandomVariable&& r, const RandomVariable& y, const Real trueVal, const Real falseVal,
+                           const Real eps) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(), "RandomVariable: indicatorEq(x,y): x size ("
@@ -925,8 +1195,14 @@ RandomVariable indicatorGt(RandomVariable x, const RandomVariable& y, const Real
     return x;
 }
 
-RandomVariable indicatorGeq(RandomVariable x, const RandomVariable& y, const Real trueVal, const Real falseVal,
+RandomVariable indicatorGeq(const RandomVariable& x, const RandomVariable& y, const Real trueVal, const Real falseVal,
                             const Real eps) {
+    return indicatorGeq(RandomVariable(x), y, trueVal, falseVal, eps);
+}
+
+RandomVariable indicatorGeq(RandomVariable&& r, const RandomVariable& y, const Real trueVal, const Real falseVal,
+                            const Real eps) {
+    RandomVariable x = std::move(r);
     if (!x.initialised() || !y.initialised())
         return RandomVariable();
     QL_REQUIRE(x.size() == y.size(), "RandomVariable: indicatorEq(x,y): x size ("
@@ -1027,7 +1303,12 @@ Filter operator>=(const RandomVariable& x, const RandomVariable& y) {
     return result;
 }
 
-RandomVariable applyFilter(RandomVariable x, const Filter& f, const bool compactify) {
+RandomVariable applyFilter(const RandomVariable& x, const Filter& f, const bool compactify) {
+    return applyFilter(RandomVariable(x), f, compactify);
+}
+
+RandomVariable applyFilter(RandomVariable&& r, const Filter& f, const bool compactify) {
+    RandomVariable x = std::move(r);
     if (!x.initialised())
         return x;
     QL_REQUIRE(!f.initialised() || f.size() == x.size(), "RandomVariable: applyFitler(x,f): filter size ("
@@ -1060,7 +1341,12 @@ RandomVariable applyFilter(RandomVariable x, const Filter& f, const bool compact
     }
 }
 
-RandomVariable applyInverseFilter(RandomVariable x, const Filter& f, const bool compactify) {
+RandomVariable applyInverseFilter(const RandomVariable& x, const Filter& f, const bool compactify) {
+    return applyInverseFilter(RandomVariable(x), f, compactify);
+}
+
+RandomVariable applyInverseFilter(RandomVariable&& r, const Filter& f, const bool compactify) {
+    RandomVariable x = std::move(r);
     if (!x.initialised())
         return x;
     QL_REQUIRE(!f.initialised() || f.size() == x.size(), "RandomVariable: applyFitler(x,f): filter size ("
