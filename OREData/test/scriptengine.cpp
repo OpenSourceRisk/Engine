@@ -20,7 +20,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 #include <ored/scripting/astprinter.hpp>
 #include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
@@ -60,8 +60,6 @@
 
 using namespace ore::data;
 using namespace QuantExt;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
@@ -1128,7 +1126,7 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
     for (auto const& s : indexInfo->payPayDates())
         payDates.insert(s.second.begin(), s.second.end());
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1142,11 +1140,11 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
     RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // hardcoded version of the script
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     std::vector<Real> times;
     times.push_back(process->riskFreeRate()->timeFromReference(expiry));
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, TimeGrid(times.begin(), times.end()),
@@ -1158,8 +1156,8 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
         avg2 += v;
     }
     avg2 *= process->riskFreeRate()->discount(settlement) / static_cast<double>(nPaths);
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << " (timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << " (timing " << timer * 1e-9
                                                        << "s)");
     BOOST_CHECK_CLOSE(avg, avg2, 1E-10);
 
@@ -1243,7 +1241,7 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
     auto process = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1258,8 +1256,8 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
     RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // compare with result from fd engine
     auto fdEngine = QuantLib::ext::make_shared<FdBlackScholesVanillaEngine>(process, 100, 100);
@@ -1267,10 +1265,10 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<AmericanExercise>(ref, expirySchedule.dates().back()));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, 5.0);
 }
 
@@ -1358,7 +1356,7 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
     auto bsProcess = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     auto modelBuilder = QuantLib::ext::make_shared<HestonModelBuilder>(
         "EQ-STOXX", yts, bsProcess, simulationDates, std::set<Date>{}, nSteps, std::vector<Period>(),
         std::vector<Real>(), std::vector<Period>(), initialValues, fixedValues, "None");
@@ -1375,8 +1373,8 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
     RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == modelSize);
     Real avg = model->extractT0Result(rv);    
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     
     // compare with result from fd engine
     auto hestonProcess = modelBuilder->model()->hestonProcesses().front();
@@ -1387,10 +1385,10 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<AmericanExercise>(ref, expirySchedule.dates().back()));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, 1.0);
 }
 
@@ -1548,7 +1546,7 @@ void testEuropeanOptionHeston(Model::Type modelType) {
     for (auto const& s : indexInfo->payPayDates())
         payDates.insert(s.second.begin(), s.second.end());
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
 
     auto iborFallbackConfig = QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig());
     auto modelBuilder = QuantLib::ext::make_shared<HestonModelBuilder>(
@@ -1567,8 +1565,8 @@ void testEuropeanOptionHeston(Model::Type modelType) {
     BOOST_REQUIRE(rv.size() == modelSize);
     //Real avg = expectation(rv).at(0);
     Real avg = model->extractT0Result(rv);    
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     
     // compare with result from fd engine
     auto hestonProcess = modelBuilder->model()->hestonProcesses().front();
@@ -1584,20 +1582,20 @@ void testEuropeanOptionHeston(Model::Type modelType) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<EuropeanExercise>(expiry));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
     
     Real tolerance = 1.0;
 
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, tolerance);
 
     option.setPricingEngine(mcEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real mcNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("ql mc engine result " << mcNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("ql mc engine result " << mcNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, mcNpv, tolerance);
 
     // logMesh(model->mesher(), "ST");
@@ -1685,7 +1683,7 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     auto process = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1699,8 +1697,8 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // hardcoded version of the script
     std::vector<Real> times;
@@ -1709,7 +1707,7 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, TimeGrid(times.begin(), times.end()),
                                      SobolBrownianGenerator::Steps);
     double avg2 = 0.0;
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     for (Size path = 0; path < nPaths; ++path) {
         MultiPath p = pg->next().value;
         Real payoff = 0.0;
@@ -1720,8 +1718,8 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     }
     avg2 *= quantity * process->riskFreeRate()->discount(std::get<EventVec>(observationDates.back()).value) /
             static_cast<double>(nPaths);
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer * 1e-9
                                                        << "s)");
     BOOST_CHECK_CLOSE(avg, avg2, 1E-10);
 }
@@ -1862,7 +1860,7 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     correlations[std::make_pair("EQ-2", "EQ-3")] =
         Handle<QuantExt::CorrelationTermStructure>(QuantLib::ext::make_shared<QuantExt::FlatCorrelation>(
             0, NullCalendar(), 0.6, ActualActual(ActualActual::ISDA)));
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1882,8 +1880,8 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     BOOST_TEST_MESSAGE(*context);
 
     // hardcoded version of the script
@@ -1904,7 +1902,7 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     auto process = QuantLib::ext::make_shared<StochasticProcessArray>(processes, correlation);
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, grid, SobolBrownianGenerator::Steps);
     double avg2 = 0.0;
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     constexpr Size nUnd = 3;
     const Size nObs = observationDates.size();
     for (Size path = 0; path < nPaths; ++path) {
@@ -1944,8 +1942,8 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
         avg2 += Option;
     }
     avg2 /= nPaths;
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer * 1e-9
                                                        << "s)");
     // 1% tolerance, since hardcoded impl uses pseudoSqrt() while BlackScholes uses CholeskyDecomposition
     BOOST_CHECK_CLOSE(avg, avg2, 1.0);

@@ -47,14 +47,11 @@
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/algorithm/string/case_conv.hpp>
-#include <boost/timer/timer.hpp>
 
 #include <algorithm>
 
 #include <qle/models/representativeswaption.hpp>
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using namespace QuantLib;
 using std::lower_bound;
 using std::sort;

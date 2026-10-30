@@ -17,7 +17,7 @@
 */
 
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/formulaparser.hpp>
 #include <qle/math/compiledformula.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
@@ -89,12 +89,12 @@ BOOST_AUTO_TEST_CASE(testDouble) {
 
     // performance test
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     for (Size i = 0; i < 100000; ++i) {
         parseFormula<double>("max((2.3*({x}-{y}))-4.3,0.0)", variables);
     }
-    timer.stop();
-    BOOST_TEST_MESSAGE("timing full parsing (100k evaluations) = " << timer.format(boost::timer::default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("timing full parsing (100k evaluations) = " << timer * 1e-9
                                                                    << " secs.");
 }
 
@@ -179,7 +179,7 @@ BOOST_AUTO_TEST_CASE(testCompiledFormula) {
     // performance test
 
     f = parseFormula("max((2.3*({x}-{y}))-4.3,0.0)", variables);
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     double dummy = 0.0;
     std::vector<Real> v(2);
     for (Size i = 0; i < 100000; ++i) {
@@ -188,11 +188,11 @@ BOOST_AUTO_TEST_CASE(testCompiledFormula) {
         dummy += f(v);
     }
     BOOST_TEST_MESSAGE("dummy = " << dummy);
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
     BOOST_TEST_MESSAGE("timing precompiled formula (100k evalulations) = "
-                       << timer.format(boost::timer::default_places, "%w") << " secs.");
+                       << timer * 1e-9 << " secs.");
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     dummy = 0.0;
     for (Size i = 0; i < 100000; ++i) {
         Real x = static_cast<double>(i) / static_cast<double>(10000);
@@ -200,8 +200,8 @@ BOOST_AUTO_TEST_CASE(testCompiledFormula) {
         dummy += std::max((2.3 * (x - y)) - 4.3, 0.0);
     }
     BOOST_TEST_MESSAGE("dummy = " << dummy);
-    timer.stop();
-    BOOST_TEST_MESSAGE("timing native (100k evaluations) = " << timer.format(boost::timer::default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("timing native (100k evaluations) = " << timer * 1e-9
                                                              << " secs.");
     // muparser benchmark, if installed; to make this run you need to add
     // #include <muParser.h>
@@ -216,16 +216,16 @@ BOOST_AUTO_TEST_CASE(testCompiledFormula) {
     // p.DefineVar("y", &val_y);
     // p.SetExpr("max((2.3*(x-y))-4.3,0.0)");
 
-    // timer.start();
+    // timer = QuantExt::os::nanosecondsClock();
     // dummy = 0.0;
     // for (Size i = 0; i < 100000; ++i) {
     //     val_x = static_cast<double>(i) / static_cast<double>(10000);
     //     val_y = static_cast<double>(100000 - i) / static_cast<double>(10000);
     //     dummy += p.Eval();
     // }
-    // timer.stop();
+    // timer = QuantExt::os::nanosecondsClock() - timer;
 
-    // BOOST_TEST_MESSAGE("timing muparser = " << timer.format(boost::timer::default_places, "%w") << " secs.");
+    // BOOST_TEST_MESSAGE("timing muparser = " << timer * 1e-9 << " secs.");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

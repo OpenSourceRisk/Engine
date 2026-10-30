@@ -189,7 +189,7 @@ public:
     
     const ore::data::Timer& getTimer();
     void startTimer(const std::string& key) { timer_.start(key); }
-    QuantLib::ext::optional<boost::timer::cpu_timer> stopTimer(const std::string& key, const bool returnTimer = false) {
+    QuantLib::ext::optional<unsigned long long> stopTimer(const std::string& key, const bool returnTimer = false) {
         return timer_.stop(key, returnTimer);
     }
     void addTimer(const std::string& key, const ore::data::Timer& timer) { timer_.addTimer(key, timer); }

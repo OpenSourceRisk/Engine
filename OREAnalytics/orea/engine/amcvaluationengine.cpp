@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/amcvaluationengine.hpp>
 
@@ -40,8 +41,6 @@
 #include <qle/methods/multipathvariategenerator.hpp>
 #include <qle/models/lgmvectorised.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #include <algorithm>
 #include <future>
@@ -204,7 +203,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
         is.close();
     } else {
 
-        boost::timer::cpu_timer timer;
+        auto timer = QuantExt::os::nanosecondsClock();
 
         LOG("Generate paths, fill internal path data buffer...");
 
@@ -264,7 +263,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
             }
         }
 
-        LOG("path generation time    : " << static_cast<double>(timer.elapsed().wall) * 1e-9 << " sec");
+        LOG("path generation time    : " << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " sec");
     }
 
     if (!amcPathDataOutput.empty()) {
@@ -398,26 +397,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
     // timings
 
-    // reset timing stats
-    RandomVariableStats::instance().enabled = true;
-    RandomVariableStats::instance().data_ops = 0;
-    RandomVariableStats::instance().calc_ops = 0;
-    RandomVariableStats::instance().data_timer.start();
-    RandomVariableStats::instance().data_timer.stop();
-    RandomVariableStats::instance().calc_timer.start();
-    RandomVariableStats::instance().calc_timer.stop();
-    McEngineStats::instance().other_timer.start();
-    McEngineStats::instance().other_timer.stop();
-    McEngineStats::instance().path_timer.start();
-    McEngineStats::instance().path_timer.stop();
-    McEngineStats::instance().calc_timer.start();
-    McEngineStats::instance().calc_timer.stop();
-
-    boost::timer::cpu_timer timer, timerTotal;
+    auto timer = QuantExt::os::nanosecondsClock();
+    const auto timerTotal = timer;
     Real calibrationTime = 0.0, valuationTime = 0.0, residualTime, totalTime;
-    timerTotal.start();
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Size progressCounter = 0;
 
     /* extract AMC calculators, fees and some other infos we need from the ore wrapper
@@ -506,11 +490,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                         amcCalc = QuantLib::ext::make_shared<McMultiLegBaseEngine::MultiLegBaseAmcCalculator>();
                         ia >> amcCalc;
                     } else {
-                        auto start = data::os::nanosecondsClock();
+                        auto start = QuantExt::os::nanosecondsClock();
                         amcCalc = qlInstrument->result<QuantLib::ext::shared_ptr<AmcCalculator>>("amcCalculator");
                         DLOG("extracing amc calc for trade "
                             << trade->id() << " took "
-                            << static_cast<double>(data::os::nanosecondsClock() - start) / 1E6 << " ms");
+                            << static_cast<double>(QuantExt::os::nanosecondsClock() - start) / 1E6 << " ms");
                     }
 
                     AmcTradeInfo::AmcCalculator c;
@@ -548,8 +532,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         }
     } // loop over portfolio trades
 
-    timer.stop();
-    calibrationTime += timer.elapsed().wall * 1e-9;
+    calibrationTime += (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
     LOG("Extracted " << numberOfAmcCalculators << " AMCCalculators for " << portfolio->size() << " source trades");
 
     // Run AmcCalculators
@@ -581,7 +564,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
     // loop over amc trade info, get result and populate cube
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
 
     for (auto const& tradeInfo : amcTradeInfo) {
 
@@ -756,30 +739,16 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         detail << portfolio->size() << " trade" << (portfolio->size() == 1 ? "" : "s");
         progressIndicator->updateProgress(++progressCounter, portfolio->size(), detail.str());
     } // loop over trades
-    timer.stop();
-    valuationTime += timer.elapsed().wall * 1e-9;
 
-    totalTime = timerTotal.elapsed().wall * 1e-9;
+    valuationTime += (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
+
+    totalTime = (QuantExt::os::nanosecondsClock() - timerTotal) * 1e-9;
     residualTime = totalTime - (calibrationTime + valuationTime);
     LOG("calibration time     : " << calibrationTime << " sec");
     LOG("valuation time       : " << valuationTime << " sec");
     LOG("residual time        : " << residualTime << " sec");
     LOG("total time           : " << totalTime << " sec");
     LOG("AMCValuationEngine finished for one of possibly multiple threads.");
-    LOG("RandomVariableStats  : ");
-    LOG("Data Ops             : " << RandomVariableStats::instance().data_ops / 1E6 << " MOPS");
-    LOG("Calc Ops             : " << RandomVariableStats::instance().calc_ops / 1E6 << " MOPS");
-    LOG("Data Timer           : " << RandomVariableStats::instance().data_timer.elapsed().wall / 1E9 << " sec");
-    LOG("Calc Timer           : " << RandomVariableStats::instance().calc_timer.elapsed().wall / 1E9 << " sec");
-    LOG("Data Performace      : " << RandomVariableStats::instance().data_ops * 1E3 /
-                                         RandomVariableStats::instance().data_timer.elapsed().wall
-                                  << " MFLOPS");
-    LOG("Calc Performace      : " << RandomVariableStats::instance().calc_ops * 1E3 /
-                                         RandomVariableStats::instance().calc_timer.elapsed().wall
-                                  << " MFLOPS");
-    LOG("MC Other Timer       : " << McEngineStats::instance().other_timer.elapsed().wall / 1E9 << " sec");
-    LOG("MC Path Timer        : " << McEngineStats::instance().path_timer.elapsed().wall / 1E9 << " sec");
-    LOG("MC Calc Timer        : " << McEngineStats::instance().calc_timer.elapsed().wall / 1E9 << " sec");
 
 } // runCoreEngine()
 
@@ -911,7 +880,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
 
 void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio) {
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     LOG("Starting multi-threaded AMCValuationEngine for "
         << portfolio->size() << " trades, " << nSamples_ << " samples and " << scenarioGeneratorData_->getGrid()->size()
@@ -1172,9 +1141,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
     // threadPool.stop(true);
 
     LOG("Finished multi-threaded AMCValuationEngine run, timings: "
-        << static_cast<double>(timer.elapsed().wall) / 1.0E9 << "s Wall, "
-        << static_cast<double>(timer.elapsed().user) / 1.0E9 << "s User, "
-        << static_cast<double>(timer.elapsed().system) / 1.0E9 << "s System.");
+        << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) / 1.0E9 << "s Wall.");
 }
 
 } // namespace analytics

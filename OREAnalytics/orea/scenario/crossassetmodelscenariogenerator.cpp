@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -488,7 +489,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
     }
 
-    auto timingStart = data::os::nanosecondsClock();
+    auto timingStart = QuantExt::os::nanosecondsClock();
 
     std::vector<Array> ir_state(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
@@ -780,7 +781,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
 
     }
 
-    timing_ += data::os::nanosecondsClock() - timingStart;
+    timing_ += QuantExt::os::nanosecondsClock() - timingStart;
 
     if (totalSamples_ == currentSample_ && !amcPathDataOutput_.empty()) {
         LOG("Serialize paths, fx and irState buffers to'" << amcPathDataOutput_ << "'");

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/deltascenario.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
@@ -123,7 +124,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/topological_sort.hpp>
-#include <boost/timer/timer.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -1196,7 +1196,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
     bool gotException = false;
     for (const auto& param : parameters_->parameters()) {
         try {
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             // Name the parameters for readability in the case statements below.
             const RiskFactorKey::KeyType rfKeyType = param.first;
@@ -1440,7 +1440,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
             if (!names.empty()) {
                 DLOG("built " << std::left << std::setw(25) << rfKeyType << std::right << std::setw(10)
                     << names.size() << std::setprecision(3) << std::setw(15)
-                    << static_cast<double>(timer.elapsed().wall) / 1E6 << " ms");
+                    << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) / 1E6 << " ms");
             }
 
         } catch (const std::exception& e) {

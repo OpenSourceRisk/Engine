@@ -16,14 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/log.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -155,13 +154,13 @@ void HwBuilder::calibrate() const {
 
         if (hwData->calibratePcaSigma0()) {
 
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             modelHw_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
                 swaptionBasket_, *optimizationMethod_, endCriteria_);
 
             DLOG("HwBuilder: Calibration for qualifier " << hwData->qualifier() << " done in "
-                                                         << timer.elapsed().wall / 1E6 << " ms. Calibration errors:");
+                                                         << (QuantExt::os::nanosecondsClock() - timer) / 1E6 << " ms. Calibration errors:");
             error_ = getCalibrationError(swaptionBasket_);
         }
 

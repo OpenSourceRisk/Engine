@@ -37,7 +37,7 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/all.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace boost::assign;
 using namespace QuantLib;
@@ -146,15 +146,15 @@ BOOST_AUTO_TEST_CASE(testAgainstSwaptionEngines) {
     swaption->setPricingEngine(swaptionEngineLgm2);
     Real npvLgm2 = swaption->NPV();
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     swaption->setPricingEngine(swaptionEngineLgmMC);
     Real npvLgmMc = swaption->NPV();
     Real undNpvMc = swaption->result<Real>("underlyingNpv");
     BOOST_TEST_MESSAGE("Underlying value mc   = " << undNpvMc);
     BOOST_TEST_MESSAGE("npvGsr: " << npvGsr << ", npvLgm: " << npvLgm << ", npvLgm2: " << npvLgm
                                   << ", npvLgmMc: " << npvLgmMc);
-    timer.stop();
-    BOOST_TEST_MESSAGE("timing mc engine: " << timer.elapsed().wall * 1e-6 << " ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("timing mc engine: " << timer * 1e-6 << " ms");
 
     Real tol = 2E-4; // basis point tolerance
     BOOST_CHECK_SMALL(std::fabs(undNpvMc - undlSwap->NPV()), tol);

@@ -29,7 +29,7 @@
 #include <ored/marketdata/csvloader.hpp>
 
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 namespace ore {
 namespace analytics {
@@ -123,7 +123,9 @@ protected:
 
     QuantLib::ext::shared_ptr<AnalyticsManager> analyticsManager_;
     QuantLib::ext::shared_ptr<StructuredLogger> structuredLogger_;
-    boost::timer::cpu_timer runTimer_;
+    unsigned long long runStart_ = QuantExt::os::nanosecondsClock();
+    unsigned long long runTime_ = 0;
+    bool runTimerRunning_ = true;
 
     //! Logging
     string logFile_;

@@ -29,7 +29,7 @@
 
 #include <ored/utilities/toplevelfixture.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ql/currencies/america.hpp>
 #include <ql/exercise.hpp>
 #include <ql/math/interpolations/linearinterpolation.hpp>
@@ -140,16 +140,15 @@ BOOST_AUTO_TEST_CASE(testCommodityAPO) {
             QuantLib::ext::shared_ptr<CommodityAveragePriceOption> apo =
                 QuantLib::ext::make_shared<CommodityAveragePriceOption>(flow, exercise, quantity, strikePrice, optionType);
 
-            boost::timer::cpu_timer tan;
+            unsigned long long tan = QuantExt::os::nanosecondsClock();
             apo->setPricingEngine(analyticalEngine);
             Real anPrice = apo->NPV();
-            tan.stop();
-            Real anTime = tan.elapsed().wall * 1e-6;
-
-            boost::timer::cpu_timer tmc;
+            tan = QuantExt::os::nanosecondsClock() - tan;
+            Real anTime = tan * 1e-6;
+            unsigned long long tmc = QuantExt::os::nanosecondsClock();
             apo->setPricingEngine(mcEngine);
             Real mcPrice = apo->NPV();
-            Real mcTime = tmc.elapsed().wall * 1e-6;
+            Real mcTime = (QuantExt::os::nanosecondsClock() - tmc) * 1e-6;
 
             Real error1 = 100.0 * fabs(mcPrice - anPrice) / mcPrice;
             Real error2 = 100.0 * fabs(mcPrice - anPrice) / anPrice;

@@ -27,8 +27,6 @@
 using namespace ore::data;
 using namespace std::filesystem;
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using std::setprecision;
 
 namespace ore {

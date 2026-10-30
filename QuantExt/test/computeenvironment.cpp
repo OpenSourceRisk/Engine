@@ -29,7 +29,7 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/variance.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 #include "toplevelfixture.hpp"
 
@@ -204,20 +204,24 @@ BOOST_AUTO_TEST_CASE(testLargeCalc) {
                 val = val3;
             }
             c.declareOutputVariable(val);
-            boost::timer::cpu_timer t1;
+            unsigned long long t1 = QuantExt::os::nanosecondsClock();
             c.finalizeCalculation(output);
             BOOST_TEST_MESSAGE("  first calculation result = " << output.front()[0]
-                                                               << " timing = " << t1.elapsed().wall / 1E3 << " mus");
+                                                               << " timing = "
+                                                               << (QuantExt::os::nanosecondsClock() - t1) / 1E3
+                                                               << " mus");
             results.push_back(output.front()[0]);
 
             // second calculation
 
             c.initiateCalculation(n, id, 0);
             values[0] = c.createInputVariable(&data[0]);
-            boost::timer::cpu_timer t2;
+            unsigned long long t2 = QuantExt::os::nanosecondsClock();
             c.finalizeCalculation(output);
             BOOST_TEST_MESSAGE("  second calculation result = " << output.front()[0]
-                                                                << " timing = " << t2.elapsed().wall / 1E3 << " mus");
+                                                                << " timing = "
+                                                                << (QuantExt::os::nanosecondsClock() - t2) / 1E3
+                                                                << " mus");
             results.push_back(output.front()[0]);
 
             outputTimings(c);
@@ -232,13 +236,13 @@ BOOST_AUTO_TEST_CASE(testLargeCalc) {
         values[i].expand();
     }
     RandomVariable res = values[0];
-    boost::timer::nanosecond_type t1;
-    boost::timer::cpu_timer timer;
+    unsigned long long t1;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     for (std::size_t i = 0; i < m; ++i) {
         res += values[0];
         res *= values[0];
     }
-    t1 = timer.elapsed().wall;
+    t1 = QuantExt::os::nanosecondsClock() - timer;
     BOOST_TEST_MESSAGE("  testing large calc locally (benchmark)");
     BOOST_TEST_MESSAGE("  result = " << res.at(0));
     BOOST_TEST_MESSAGE("  " << 2.0 * (double)m * (double)n / (double)(t1)*1.0E3 << " MFlops, timing = " << t1 / 1E3

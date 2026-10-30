@@ -501,6 +501,7 @@ utilities/creditindexconstituentcurvecalibration.cpp
 utilities/fairrate.cpp
 utilities/inflation.cpp
 utilities/intradaypower.cpp
+utilities/osutils.cpp
 utilities/ratehelpers.cpp
 utilities/time.cpp)
 
@@ -1195,8 +1196,8 @@ utilities/fairrate.hpp
 utilities/inflation.hpp
 utilities/interpolation.hpp
 utilities/intradaypower.hpp
+utilities/osutils.hpp
 utilities/localiborcouponsettings.hpp
-utilities/mcstats.hpp
 utilities/ratehelpers.hpp
 utilities/savedobservablesettings.hpp
 utilities/scenarioinformation.hpp
