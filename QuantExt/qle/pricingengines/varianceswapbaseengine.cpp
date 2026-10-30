@@ -65,7 +65,10 @@ void VarianceSwapBaseEngine::calculate() const {
         Real teTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
         Real fwdTime =
             jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
+        if(fwdTime == 0)
+            variance = 0.0;
+        else
+            variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
                     calculateFutureVariance(arguments_.startDate) * tsTime) /
                    fwdTime;
         if (generateAdditionalResults_) {
@@ -90,7 +93,10 @@ void VarianceSwapBaseEngine::calculate() const {
         Real totalTime = jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
         Real accTime = jointCal.businessDaysBetween(arguments_.startDate, today, true, true);
         Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
+        if(totalTime == 0)
+            variance = 0.0;
+        else
+            variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
     }
 
     results_.additionalResults["totalVariance"] = variance;

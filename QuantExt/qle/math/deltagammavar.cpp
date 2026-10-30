@@ -420,7 +420,10 @@ Real deltaGammaVarSaddlepoint(const Matrix& omega, const Array& delta, const Mat
         normDeltaBar += deltaBar[i] * deltaBar[i];
         normGammaBar += lambda[i] * lambda[i];
     }
-    if (normGammaBar / normDeltaBar < 1E-10)
+    if (normGammaBar == 0.0 && normDeltaBar == 0.0)
+        return 0.0;
+
+    if (normGammaBar < 1E-10 * normDeltaBar)
         return QuantExt::deltaVar(m, delta, p);
 
     // continue with the saddlepoint approach
