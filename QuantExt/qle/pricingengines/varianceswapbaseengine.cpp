@@ -93,7 +93,6 @@ void VarianceSwapBaseEngine::calculate() const {
         Real totalTime = jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
         Real accTime = jointCal.businessDaysBetween(arguments_.startDate, today, true, true);
         Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        QL_REQUIRE(totalTime > 0.0, "Variance swap requires a positive business-day count.");
         if(totalTime == 0)
             variance = 0.0;
         else
