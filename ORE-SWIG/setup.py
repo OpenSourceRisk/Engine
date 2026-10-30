@@ -101,16 +101,24 @@ class my_build(build):
 
 class my_build_py(build_py):
     def run(self):
+        build_py.run(self)
+        ore_module = os.path.join(self.build_lib, 'ORE.py')
+        if os.path.isfile(ore_module):
+            with open(ore_module, 'r', encoding='utf-8') as module_file:
+                content = module_file.read()
+            content = content.replace('_QuantLib', '_ORE').replace('_OREP', '_ORE')
+            with open(ore_module, 'w', encoding='utf-8') as module_file:
+                module_file.write(content)
         xsd_files = list((ORE_DIR / 'xsd').glob('*.xsd'))
         if not xsd_files:
             xsd_files = list((SCRIPT_DIR / 'xsd').glob('*.xsd'))
         if not xsd_files:
             raise RuntimeError('No XSD schemas found in {} or {}'.format(
                 ORE_DIR / 'xsd', SCRIPT_DIR / 'xsd'))
-        xsd_pkg_dir = SCRIPT_DIR / 'ore_schemas'
+        xsd_pkg_dir = Path(self.build_lib) / 'ore_schemas'
+        xsd_pkg_dir.mkdir(parents=True, exist_ok=True)
         for xsd_file in xsd_files:
             shutil.copy2(str(xsd_file), str(xsd_pkg_dir))
-        build_py.run(self)
 
 class my_build_ext(build_ext):
     user_options = build_ext.user_options + [
