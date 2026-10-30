@@ -22,16 +22,13 @@
 
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
-#include <boost/timer/timer.hpp>
-
-using boost::timer::cpu_timer;
+#include <qle/utilities/osutils.hpp>
 
 namespace QuantExt {
 
 void MidPointCDOEngine::calculate() const {
 
-    cpu_timer timer;
-    timer.start();
+    const auto timerStart = os::nanosecondsClock();
 
     Date today = Settings::instance().evaluationDate();
 
@@ -151,7 +148,7 @@ void MidPointCDOEngine::calculate() const {
                      arguments_.runningRate / results_.premiumValue;
     }
 
-    timer.stop();
+    const auto calculationTime = os::nanosecondsClock() - timerStart;
 
     results_.additionalResults["attachment"] = arguments_.basket->attachmentRatio();
     results_.additionalResults["detachment"] = arguments_.basket->detachmentRatio();
@@ -165,7 +162,7 @@ void MidPointCDOEngine::calculate() const {
     results_.additionalResults["premiumLegNPV"] = results_.premiumValue;
     results_.additionalResults["accrualRebateNPV"] = results_.accrualRebateValue;
     results_.additionalResults["protectionLegNPV"] = results_.protectionValue;
-    results_.additionalResults["calculationTime"] = timer.elapsed().wall * 1e-9;
+    results_.additionalResults["calculationTime"] = calculationTime * 1e-9;
 }
 
 } // namespace QuantExt

@@ -18,7 +18,7 @@
 
 #include <ored/utilities/conventionparsers.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/inputparameters.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -351,7 +351,7 @@ QuantLib::ext::shared_ptr<NPVCube> buildNPVCube(QuantLib::ext::shared_ptr<DateGr
         depth = 2;
 
     // Calculate Cube
-    boost::timer::cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     //BOOST_TEST_MESSAGE("dg->numDates() " << dateGrid->valuationDates().size()<<", " <<"dg->dates() "<<dateGrid->dates().size());
     QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<InMemoryCubeOpt<double>>(
         today, portfolio->ids(), dateGrid->valuationDates(), samples, depth);
@@ -363,8 +363,8 @@ QuantLib::ext::shared_ptr<NPVCube> buildNPVCube(QuantLib::ext::shared_ptr<DateGr
         calculators.push_back(QuantLib::ext::make_shared<MPORCalculator>(npvCalc));
     BOOST_TEST_MESSAGE("mporStickyDate "<<mporStickyDate);
     valEngine.buildCube(portfolio, cube, calculators, ValuationEngine::ErrorPolicy::RemoveAll, mporStickyDate);
-    t.stop();
-    double elapsed = t.elapsed().wall * 1e-9;
+    t = QuantExt::os::nanosecondsClock() - t;
+    double elapsed = t * 1e-9;
     
     if (withCloseOutGrid){
         std::string fileName = "scenarioData_closeout.csv";

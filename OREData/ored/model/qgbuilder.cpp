@@ -16,14 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
 #include <ored/utilities/log.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #include <qle/models/qgconstantparametrization.hpp>
 #include <qle/models/qgpiecewisestatisticalparametrization.hpp>
@@ -192,7 +191,7 @@ void QGBuilder::calibrate() const {
 
         if (qgData->calibratePcaSigma0()) {
 
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             // modelQG_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
             //     swaptionBasket_, *optimizationMethod_, endCriteria_);
@@ -201,7 +200,7 @@ void QGBuilder::calibrate() const {
                 swaptionBasket_, *optimizationMethod_, endCriteria_);
 
             DLOG("QGBuilder: Calibration for qualifier " << qgData->qualifier() << " done in "
-                                                         << timer.elapsed().wall / 1E6 << " ms. Calibration errors:");
+                                                         << (QuantExt::os::nanosecondsClock() - timer) / 1E6 << " ms. Calibration errors:");
             error_ = getCalibrationError(swaptionBasket_);
         }
 

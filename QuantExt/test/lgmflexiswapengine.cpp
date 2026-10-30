@@ -33,7 +33,7 @@
 #include <ql/time/all.hpp>
 
 #include <boost/assign/std/vector.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <algorithm>
@@ -122,15 +122,15 @@ BOOST_AUTO_TEST_CASE(testSingleSwaption) {
         QuantLib::ext::make_shared<NumericLgmSwaptionEngine>(lgm, 7.0, 16, 7.0, 32);
 
     swaption->setPricingEngine(swaptionEngine);
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Real swaptionNpv = swaption->NPV();
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
 
     Real swapNpv = vanillaSwap->NPV();
 
     BOOST_TEST_MESSAGE("swaption npv = " << swaptionNpv << " swap npv = " << swapNpv
                                          << " fix = " << vanillaSwap->legNPV(0) << " float =" << vanillaSwap->legNPV(1)
-                                         << " timing = " << timer.elapsed().wall * 1e-6 << " ms");
+                                         << " timing = " << timer * 1e-6 << " ms");
 
     // flexi swap
 
@@ -158,10 +158,10 @@ BOOST_AUTO_TEST_CASE(testSingleSwaption) {
 
     flexiSwap->setPricingEngine(flexiEngine);
     flexiSwap2->setPricingEngine(flexiEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real flexiNpv = flexiSwap->NPV();
-    timer.stop();
-    Real timing2 = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real timing2 = timer * 1e-6;
     Real flexiUnderlyingNpv = flexiSwap->underlyingValue();
     Real flexiOptionNpv = flexiNpv - flexiUnderlyingNpv;
     Real flexiNpv2 = flexiSwap2->NPV();
@@ -170,10 +170,10 @@ BOOST_AUTO_TEST_CASE(testSingleSwaption) {
 
     flexiSwap->setPricingEngine(flexiEngine2);
     flexiSwap2->setPricingEngine(flexiEngine2);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real flexiNpvb = flexiSwap->NPV();
-    timer.stop();
-    Real timing3 = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real timing3 = timer * 1e-6;
     Real flexiUnderlyingNpvb = flexiSwap->underlyingValue();
     Real flexiOptionNpvb = flexiNpv - flexiUnderlyingNpv;
     Real flexiNpvb2 = flexiSwap2->NPV();
@@ -244,18 +244,18 @@ BOOST_AUTO_TEST_CASE(testMultipleSwaptions) {
         lgm, 7.0, 16, 7.0, 32, yts, QuantExt::NumericLgmFlexiSwapEngine::Method::SingleSwaptions);
 
     flexiSwap->setPricingEngine(flexiEngine);
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Real flexiNpv = flexiSwap->NPV();
-    timer.stop();
-    Real timing1 = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real timing1 = timer * 1e-6;
     Real flexiUnderlyingNpv = flexiSwap->underlyingValue();
     Real flexiOptionNpv = flexiNpv - flexiUnderlyingNpv;
 
     flexiSwap->setPricingEngine(flexiEngine2);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real flexiNpv2 = flexiSwap->NPV();
-    timer.stop();
-    Real timing3 = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real timing3 = timer * 1e-6;
     Real flexiUnderlyingNpv2 = flexiSwap->underlyingValue();
     Real flexiOptionNpv2 = flexiNpv2 - flexiUnderlyingNpv2;
 
@@ -326,10 +326,10 @@ BOOST_AUTO_TEST_CASE(testMultipleSwaptions) {
     swaption3->setPricingEngine(swaptionEngine);
     swaption4->setPricingEngine(swaptionEngine);
     swaption5->setPricingEngine(swaptionEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real swaptionNpv = swaption1->NPV() + swaption2->NPV() + swaption3->NPV() + swaption4->NPV() + swaption5->NPV();
-    timer.stop();
-    Real timing2 = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real timing2 = timer * 1e-6;
 
     BOOST_TEST_MESSAGE("swaption basket npv =" << swaptionNpv << " timing = " << timing2 << " ms");
     BOOST_TEST_MESSAGE("A flexi npv = " << flexiNpv << " flexi underlying npv = " << flexiUnderlyingNpv

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/builders/payment.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -93,9 +94,9 @@ Real InstrumentWrapper::getTimedNPV(const QuantLib::ext::shared_ptr<QuantLib::In
         return 0.0;
     if (instr->isCalculated() || instr->isExpired())
         return instr->NPV();
-    auto t0 = os::nanosecondsClock();
+    auto t0 = QuantExt::os::nanosecondsClock();
     Real tmp = instr->NPV();
-    cumulativePricingTime_ += os::nanosecondsClock() - t0;
+    cumulativePricingTime_ += QuantExt::os::nanosecondsClock() - t0;
     ++numberOfPricings_;
     return tmp;
 }

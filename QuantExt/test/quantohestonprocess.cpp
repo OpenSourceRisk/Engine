@@ -28,7 +28,6 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/pricingengines/vanilla/analytichestonengine.hpp>
- #include <boost/timer/timer.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;

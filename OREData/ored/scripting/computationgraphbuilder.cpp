@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/scripting/computationgraphbuilder.hpp>
 
 #include <ored/scripting/astresetter.hpp>
@@ -1478,10 +1479,10 @@ void ComputationGraphBuilder::run(const bool generatePayLog, const bool includeP
     long timing;
 
     try {
-        auto timingStart = data::os::nanosecondsClock();
+        auto timingStart = QuantExt::os::nanosecondsClock();
         reset(root_);
         root_->accept(runner);
-        timing = data::os::nanosecondsClock() - timingStart;
+        timing = QuantExt::os::nanosecondsClock() - timingStart;
         QL_REQUIRE(runner.value.size() == 1, "ComputationGraphBuilder::run(): value stack has wrong size ("
                                                  << runner.value.size() << "), should be 1");
         QL_REQUIRE(runner.filter.size() == 1, "ComputationGraphBuilder::run(): filter stack has wrong size ("

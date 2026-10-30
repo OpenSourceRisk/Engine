@@ -20,7 +20,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 #include <ored/scripting/scriptparser.hpp>
 #include <ored/scripting/astprinter.hpp>
@@ -585,13 +585,13 @@ BOOST_AUTO_TEST_CASE(testRandomRoundTrip) {
             std::string script = to_script(ast);
             maxLen = std::max(script.length(), maxLen);
             avgLen += static_cast<double>(script.length()) / static_cast<double>(std::get<2>(t));
-            boost::timer::cpu_timer timer;
+            unsigned long long timer = QuantExt::os::nanosecondsClock();
             ScriptParser parser(script);
             if (!parser.success()) {
                 BOOST_TEST_MESSAGE("Error while parsing script: " << parser.error());
             }
             BOOST_REQUIRE(parser.success());
-            double timing = timer.elapsed().wall * 1e-9;
+            double timing = (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
             maxTiming = std::max(timing, maxTiming);
             avgTiming += timing / static_cast<double>(std::get<2>(t));
             BOOST_CHECK_EQUAL(to_string(ast, false), to_string(parser.ast(), false));

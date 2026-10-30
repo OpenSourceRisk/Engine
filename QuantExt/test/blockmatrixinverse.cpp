@@ -29,7 +29,7 @@
 #include <ql/math/randomnumbers/mt19937uniformrng.hpp>
 
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -135,14 +135,14 @@ BOOST_AUTO_TEST_CASE(testFourBlocksBigMatrix) {
         }
     }
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Matrix res = blockMatrixInverse(m, indices);
-    timer.stop();
-    BOOST_TEST_MESSAGE("block matrix inversion: " << timer.elapsed().wall * 1e-6 << " ms");
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("block matrix inversion: " << timer * 1e-6 << " ms");
+    timer = QuantExt::os::nanosecondsClock();
     Matrix ex = inverse(m);
-    timer.stop();
-    BOOST_TEST_MESSAGE("plain matrix inversion: " << timer.elapsed().wall * 1e-6 << " ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("plain matrix inversion: " << timer * 1e-6 << " ms");
     check(res, ex);
 } // testFourBlocksBigMatrix
 
@@ -164,14 +164,14 @@ BOOST_AUTO_TEST_CASE(testTenBlocksBigMatrix) {
         }
     }
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Matrix res = blockMatrixInverse(m, indices);
-    timer.stop();
-    BOOST_TEST_MESSAGE("block matrix inversion: " << timer.elapsed().wall * 1e-6 << " ms");
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("block matrix inversion: " << timer * 1e-6 << " ms");
+    timer = QuantExt::os::nanosecondsClock();
     Matrix ex = inverse(m);
-    timer.stop();
-    BOOST_TEST_MESSAGE("plain matrix inversion: " << timer.elapsed().wall * 1e-6 << " ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("plain matrix inversion: " << timer * 1e-6 << " ms");
     check(res, ex);
 } // testFourBlocksBigMatrix
 

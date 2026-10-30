@@ -23,8 +23,9 @@
 
 #include <ql/errors.hpp>
 
+#include <qle/utilities/osutils.hpp>
+
 #include <boost/algorithm/string/join.hpp>
-#include <boost/timer/timer.hpp>
 
 #include <iostream>
 #include <fstream>
@@ -1194,13 +1195,12 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
     if (!hasKernel_[currentId_ - 1])
         nOutputVariables_[currentId_ - 1] = outputVariables_.size();
 
-    boost::timer::cpu_timer timer;
-    boost::timer::nanosecond_type timerBase;
+    unsigned long long timerBase;
 
     // allocate and copy memory for input to device
 
     if (settings_.debug) {
-        timerBase = timer.elapsed().wall;
+        timerBase = os::nanosecondsClock();
     }
     double* input;
     size_t inputSize = inputVarOffset_.back() * sizeof(double);
@@ -1215,7 +1215,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
     cudaCall(cudaMalloc(&d_output, nOutputVariables_[currentId_ - 1] * size_[currentId_ - 1] * sizeof(double)), "finalizeCalculation, cudaMalloc(d_output)");
     
     if (settings_.debug) {
-        debugInfo_.nanoSecondsDataCopy += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsDataCopy += os::nanosecondsClock() - timerBase;
     }
 
     // build kernel if necessary
@@ -1374,7 +1374,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
         }
 
         if (settings_.debug) {
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
         }
 
         // Compile source code
@@ -1408,7 +1408,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
 		source_.clear();
         
         if (settings_.debug) {
-            debugInfo_.nanoSecondsProgramBuild += timer.elapsed().wall - timerBase;
+            debugInfo_.nanoSecondsProgramBuild += os::nanosecondsClock() - timerBase;
         }
     }
 
@@ -1434,7 +1434,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
 
         // execute kernel
         if (settings_.debug) {
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
         }
         cuCall(cuLaunchKernel(kernel_[currentId_ - 1][0], nNUM_BLOCKS_[currentId_ - 1], 1, 1, NUM_THREADS_, 1, 1, 0, stream_, args,
                                nullptr), "finalizeCalculation, cuLaunchKernel(no conditional expectation)");
@@ -1512,7 +1512,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
 
         // execute kernel
         if (settings_.debug) {
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
         }
         cuCall(cuLaunchKernel(kernel_[currentId_ - 1][0], nNUM_BLOCKS_[currentId_ - 1], 1, 1, NUM_THREADS_, 1, 1, 0, stream_, args0,
                                 nullptr), "finalizeCalculation, cuLaunchKernel(first kernel for trades with conditional expectation)");
@@ -1520,7 +1520,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
         // linear regression
         if (haveConditionalExpectation) {
             cudaCall(cudaMalloc(&X, basisFunction[0].back() * sizeof(double)), "finalizeCalculation(), cudaMalloc(&X)");
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
             size_t numBF = 0;
             for (size_t i = 0; i < basisFunction[0].size() - 1; ++i) {
                 numBF = basisFunction[0][i+1] - basisFunction[0][i];
@@ -1618,7 +1618,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
 
             // execute kernel
             if (settings_.debug) {
-                timerBase = timer.elapsed().wall;
+                timerBase = os::nanosecondsClock();
             }
             cuCall(cuLaunchKernel(kernel_[currentId_ - 1][k], nNUM_BLOCKS_[currentId_ - 1], 1, 1, NUM_THREADS_, 1, 1, 0, stream_, args,
                                    nullptr), "finalizeCalculation, cuLaunchKernel(middle kernels)");
@@ -1674,7 +1674,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
 
         // execute kernel
         if (settings_.debug) {
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
         }
         cuCall(cuLaunchKernel(kernel_[currentId_ - 1].back(), nNUM_BLOCKS_[currentId_ - 1], 1, 1, NUM_THREADS_, 1, 1, 0, stream_, argsFinal,
                                 nullptr), "finalizeCalculation, cuLaunchKernel(last kernel)");
@@ -1690,13 +1690,13 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
     }
 
      if (settings_.debug) {
-        debugInfo_.nanoSecondsCalculation += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsCalculation += os::nanosecondsClock() - timerBase;
     }
 
     // copy the results
 
     if (settings_.debug) {
-        timerBase = timer.elapsed().wall;
+        timerBase = os::nanosecondsClock();
     }
     double* h_output;
     cudaCall(cudaMallocHost(&h_output, nOutputVariables_[currentId_ - 1] * size_[currentId_ - 1] * sizeof(double)), "finalizeCalculation(), cudaMallocHost(&h_output)");
@@ -1715,7 +1715,7 @@ void CudaContext::finalizeCalculation(std::vector<double*>& output) {
     cudaCall(cudaFreeHost(h_input), "finalizeCalculation(), cudaFreeHost(h_input)");
     cudaCall(cudaFreeHost(h_output), "finalizeCalculation(), cudaFreeHost(h_output)");
     if (settings_.debug) {
-        debugInfo_.nanoSecondsDataCopy += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsDataCopy += os::nanosecondsClock() - timerBase;
     }
 }
 
