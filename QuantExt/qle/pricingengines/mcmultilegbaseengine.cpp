@@ -480,7 +480,6 @@ void McMultiLegBaseEngine::calculate() const {
                                   ? *Settings::instance().includeTodaysCashFlows()
                                   : includeReferenceDateEvents_;
 
-    McEngineStats::instance().other_timer.resume();
 
     // set state process
 
@@ -612,7 +611,6 @@ void McMultiLegBaseEngine::calculate() const {
     simulationTimes.insert(xvaTimes.begin(), xvaTimes.end());
     simulationTimes.insert(rpaTimes.begin(), rpaTimes.end());
 
-    McEngineStats::instance().other_timer.stop();
 
     // build simulation times corresponding to close-out grid for sticky runs (if required)
 
@@ -632,7 +630,6 @@ void McMultiLegBaseEngine::calculate() const {
 
     // simulate the paths for the calibration
 
-    McEngineStats::instance().path_timer.resume();
 
     QL_REQUIRE(!simulationTimes.empty(),
                "McMultiLegBaseEngine::calculate(): no simulation times, this is not expected.");
@@ -666,9 +663,7 @@ void McMultiLegBaseEngine::calculate() const {
     generatePathValues(std::vector<Real>(simulationTimes.begin(), simulationTimes.end()), pathValues);
     generatePathValues(simulationTimesWithCloseOutLag, closeOutPathValues);
 
-    McEngineStats::instance().path_timer.stop();
 
-    McEngineStats::instance().calc_timer.resume();
 
     // setup the models
 
@@ -786,7 +781,6 @@ void McMultiLegBaseEngine::calculate() const {
             expectation(pathValueRpaFee * dqdpt0).at(0);
     }
 
-    McEngineStats::instance().calc_timer.stop();
 
     // construct the amc calculator
 

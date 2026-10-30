@@ -49,7 +49,7 @@
 #include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -150,7 +150,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
     // generate EPE by pricing representative swaptions
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     for (Size i = 0; i < nTimes; ++i) {
         evalTimes[i] = dsc->timeFromReference(evalDates[i]);
 
@@ -167,8 +167,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
         }
         epe_repr[i] = npv;
     }
-    timer.stop();
-    BOOST_TEST_MESSAGE("EPE calculation via representative swaptions took " << timer.elapsed().wall * 1e-6 << "ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("EPE calculation via representative swaptions took " << timer * 1e-6 << "ms");
 
     // generate EPE with full simulation (reversion = 0, so LGM vol = black vol)
 
@@ -233,7 +233,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
         Swap lgmUnderlying(lgmLinkedUnderlying, {isPayer, !isPayer});
 
-        timer.start();
+        timer = QuantExt::os::nanosecondsClock();
         auto lgmSwapEngine = QuantLib::ext::make_shared<DiscountingSwapEngine>(Handle<YieldTermStructure>(lgm_dsc));
         lgmUnderlying.setPricingEngine(lgmSwapEngine);
         std::vector<accumulator_set<double, stats<tag::mean>>> acc(nTimes);
@@ -259,8 +259,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
             epe_sim[i] = mean(acc[i]);
             BOOST_TEST_MESSAGE(epe_sim[i] << (i < nTimes - 1 ? "," : ""));
         }
-        timer.stop();
-        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer.elapsed().wall * 1e-6 << "ms");
+        timer = QuantExt::os::nanosecondsClock() - timer;
+        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer * 1e-6 << "ms");
     } else {
         BOOST_REQUIRE(cachedSimResults.size() == nTimes);
         for (Size i = 0; i < nTimes; ++i)

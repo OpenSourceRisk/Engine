@@ -58,15 +58,12 @@
 
 #include <boost/algorithm/string.hpp>
 #include <filesystem>
-#include <boost/timer/timer.hpp>
 
 #include <mutex>
 
 using namespace std;
 using namespace ore::data;
 using namespace ore::analytics;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 namespace ore {
 namespace analytics {
@@ -192,8 +189,7 @@ QuantLib::ext::shared_ptr<AggregationScenarioData> OREApp::getMarketCube(std::st
 std::vector<std::string> OREApp::getErrors() { return errorMessages_; }
 
 Real OREApp::getRunTime() {
-    boost::chrono::duration<double> seconds = boost::chrono::nanoseconds(runTimer_.elapsed().wall);
-    return seconds.count();
+    return (runTimerRunning_ ? QuantExt::os::nanosecondsClock() - runStart_ : runTime_) * 1e-9;
 }
 
 QuantLib::ext::shared_ptr<BufferLogger> OREApp::getLogger(const std::string& name) {
@@ -501,7 +497,9 @@ void OREApp::run() {
     LOG("Global IncludeTodaysCashFlows is set " << (inc ? "true" : "false")
                                                 << ", value: " << (inc ? (*inc ? "true" : "false") : "na"));
 
-    runTimer_.start();
+    runStart_ = QuantExt::os::nanosecondsClock();
+    runTime_ = 0;
+    runTimerRunning_ = true;
 
     try {
         structuredLogger_->clear();
@@ -513,12 +511,13 @@ void OREApp::run() {
         return;
     }
 
-    runTimer_.stop();
+    runTime_ = QuantExt::os::nanosecondsClock() - runStart_;
+    runTimerRunning_ = false;
 
     // cache the error messages because we reset the loggers
     errorMessages_ = structuredLogger_->messages();
 
-    CONSOLE("run time: " << runTimer_.format(default_places, "%w") << " sec");
+    CONSOLE("run time: " << getRunTime() << " sec");
     CONSOLE("ORE done.");
     LOG("ORE done.");
 }
@@ -554,7 +553,9 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         return;
     }
 
-    runTimer_.start();
+    runStart_ = QuantExt::os::nanosecondsClock();
+    runTime_ = 0;
+    runTimerRunning_ = true;
 
     try {
         LOG("ORE analytics starting");
@@ -609,7 +610,8 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         return;
     }
 
-    runTimer_.stop();
+    runTime_ = QuantExt::os::nanosecondsClock() - runStart_;
+    runTimerRunning_ = false;
 
     LOG("ORE analytics done");
 }

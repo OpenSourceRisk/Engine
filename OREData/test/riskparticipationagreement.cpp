@@ -53,7 +53,7 @@
 #include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -152,11 +152,11 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
     // extract results from RPA pricing engine
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     std::vector<Date> gridDates = rpa->result<std::vector<Date>>("GridDates");
     std::vector<Real> epe_engine = rpa->result<std::vector<Real>>("OptionNpvs");
-    timer.stop();
-    BOOST_TEST_MESSAGE("EPE calculation in numeric lgm engine took " << timer.elapsed().wall * 1e-6 << "ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("EPE calculation in numeric lgm engine took " << timer * 1e-6 << "ms");
 
     // generate eval dates from grid dates (midpoint rule) and check them vs. cached results
 
@@ -229,7 +229,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
         Swap lgmUnderlying(lgmLinkedUnderlying, {isPayer, !isPayer});
 
-        timer.start();
+        timer = QuantExt::os::nanosecondsClock();
         auto lgmSwapEngine = QuantLib::ext::make_shared<DiscountingSwapEngine>(Handle<YieldTermStructure>(lgm_dsc));
         lgmUnderlying.setPricingEngine(lgmSwapEngine);
         std::vector<accumulator_set<double, stats<tag::mean>>> acc(nTimes);
@@ -255,8 +255,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
             epe_sim[i] = mean(acc[i]);
             BOOST_TEST_MESSAGE(epe_sim[i] << (i < nTimes - 1 ? "," : ""));
         }
-        timer.stop();
-        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer.elapsed().wall * 1e-6 << "ms");
+        timer = QuantExt::os::nanosecondsClock() - timer;
+        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer * 1e-6 << "ms");
     } else {
         BOOST_REQUIRE(cachedSimResults.size() == nTimes);
         for (Size i = 0; i < nTimes; ++i)

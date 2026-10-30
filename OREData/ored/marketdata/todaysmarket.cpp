@@ -21,6 +21,7 @@
     \ingroup
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
 #include <ored/configuration/capfloorvolcurveconfig.hpp>
@@ -122,22 +123,22 @@ void TodaysMarket::initialise(const Date& asof) {
     if (loadFixings_) {
         // Index fixings - apply them now in case a curve builder needs them
         LOG("Todays Market Loading Fixings");
-        auto timingStart = data::os::nanosecondsClock();
+        auto timingStart = QuantExt::os::nanosecondsClock();
         applyFixings(loader_->loadFixings());
-        timings["1 load fixings"] = data::os::nanosecondsClock() - timingStart;
+        timings["1 load fixings"] = QuantExt::os::nanosecondsClock() - timingStart;
         LOG("Todays Market Loading Fixing done.");
 
         // Dividends - apply them now in case a curve builder needs them
         LOG("Todays Market Loading Dividends");
-        timingStart = data::os::nanosecondsClock();
+        timingStart = QuantExt::os::nanosecondsClock();
         applyDividends(loader_->loadDividends());
-        timings["2 load dividends"] = data::os::nanosecondsClock() - timingStart;
+        timings["2 load dividends"] = QuantExt::os::nanosecondsClock() - timingStart;
         LOG("Todays Market Loading Dividends done.");
     }
 
     // Add all FX quotes from the loader to Triangulation
 
-    auto timingStart = data::os::nanosecondsClock();
+    auto timingStart = QuantExt::os::nanosecondsClock();
     if (loader_->hasQuotes(asof_)) {
         std::map<std::string, Handle<Quote>> fxQuotes;
         for (auto& md : loader_->get(Wildcard("FX/RATE/*"), asof_)) {
@@ -150,11 +151,11 @@ void TodaysMarket::initialise(const Date& asof) {
         WLOG("TodaysMarket::Initialise: no quotes available for date " << asof_);
         return;
     }
-    timings["3 add all fx quotes"] = data::os::nanosecondsClock() - timingStart;
+    timings["3 add all fx quotes"] = QuantExt::os::nanosecondsClock() - timingStart;
 
     // build the dependency graph for all configurations and  build all FX Spots
 
-    timingStart = data::os::nanosecondsClock();
+    timingStart = QuantExt::os::nanosecondsClock();
     DependencyGraph dg(asof_, params_, curveConfigs_, iborFallbackConfig_, referenceData_);
     map<string, string> buildErrors;
     for (const auto& configuration : params_->configurations()) {
@@ -162,7 +163,7 @@ void TodaysMarket::initialise(const Date& asof) {
     }
     dependencies_ = dg.reducedDependencies();
     curveLookup_ = dg.curveLookup();
-    timings["4 build dep graphs"] = data::os::nanosecondsClock() - timingStart;
+    timings["4 build dep graphs"] = QuantExt::os::nanosecondsClock() - timingStart;
 
     // if market is not build lazily, sort the dependency graph and build the objects
 
@@ -189,7 +190,7 @@ void TodaysMarket::initialise(const Date& asof) {
 
             // Sort the graph topologically
 
-            auto timingStart = data::os::nanosecondsClock();
+            auto timingStart = QuantExt::os::nanosecondsClock();
             ReducedGraph& g = dependencies_[configuration];
             std::vector<ReducedVertex> order;
             ReducedIndexMap index = boost::get(boost::vertex_index, g);
@@ -202,7 +203,7 @@ void TodaysMarket::initialise(const Date& asof) {
                     "Topological sort of dependency graph failed for configuration " + configuration + " (" +
                     ore::data::to_string(e.what()) + ").";
             }
-            timings["5 topological sort dep graphs"] += data::os::nanosecondsClock() - timingStart;
+            timings["5 topological sort dep graphs"] += QuantExt::os::nanosecondsClock() - timingStart;
 
             TLOG("Can build objects in the following order:");
             for (auto const& m : order) {
@@ -211,7 +212,7 @@ void TodaysMarket::initialise(const Date& asof) {
 
             Size countSuccess = 0, countError = 0;
             for (auto const& m : order) {
-                auto timingStart = data::os::nanosecondsClock();
+                auto timingStart = QuantExt::os::nanosecondsClock();
                 try {
                     buildNode(configuration, g[m]);
                     ++countSuccess;
@@ -222,7 +223,7 @@ void TodaysMarket::initialise(const Date& asof) {
                     ALOG("error while building reduced node " << g[m] << " in configuration " << configuration << ": "
                                                               << e.what());
                 }
-                auto total = data::os::nanosecondsClock() - timingStart;
+                auto total = QuantExt::os::nanosecondsClock() - timingStart;
                 for (auto const& node : g[m].nodes) {
                     timings["6 build " + ore::data::to_string(node.obj)] += total / g[m].nodes.size();
                     counts["6 build " + ore::data::to_string(node.obj)].inc();

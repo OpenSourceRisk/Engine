@@ -30,7 +30,6 @@
 #include <qle/pricingengines/amccalculator.hpp>
 #include <qle/pricingengines/mccashflowinfo.hpp>
 #include <qle/pricingengines/mcregressionmodel.hpp>
-#include <qle/utilities/mcstats.hpp>
 
 #include <ql/indexes/interestrateindex.hpp>
 #include <ql/instruments/swaption.hpp>

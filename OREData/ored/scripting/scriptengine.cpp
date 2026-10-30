@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/scripting/astresetter.hpp>
 #include <ored/scripting/safestack.hpp>
 #include <ored/scripting/scriptengine.hpp>
@@ -28,8 +29,6 @@
 
 #include <ql/errors.hpp>
 #include <ql/indexes/indexmanager.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #define TRACE(message, n)                                                                                              \
     {                                                                                                                  \
@@ -1141,12 +1140,12 @@ void ScriptEngine::run(const std::string& script, bool interactive, QuantLib::ex
         std::cerr << pattern << "\nInitial Context: \n" << (*context_) << std::endl;
     }
 
-    auto timingStart = data::os::nanosecondsClock();
+    auto timingStart = QuantExt::os::nanosecondsClock();
     unsigned long long timing;
     try {
         reset(root_);
         root_->accept(runner);
-        timing = data::os::nanosecondsClock() - timingStart;
+        timing = QuantExt::os::nanosecondsClock() - timingStart;
         QL_REQUIRE(runner.value.size() == 1,
                    "ScriptEngine::run(): value stack has wrong size (" << runner.value.size() << "), should be 1");
         QL_REQUIRE(runner.filter.size() == 1,

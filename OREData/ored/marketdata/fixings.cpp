@@ -21,7 +21,7 @@
     \ingroup
 */
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ored/marketdata/fixings.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -29,8 +29,6 @@
 #include <qle/indexes/equityindex.hpp>
 #include <qle/utilities/savedobservablesettings.hpp>
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using namespace std;
 using namespace QuantLib;
 using namespace QuantExt;
@@ -44,7 +42,7 @@ void applyFixings(const set<Fixing>& fixings) {
     ObservableSettings::instance().disableUpdates(true);
 
     Size count = 0;
-    cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<Index> index;
     std::string lastIndexName;
     for (auto& f : fixings) {
@@ -63,8 +61,8 @@ void applyFixings(const set<Fixing>& fixings) {
             DLOG("Error during adding fixing for " << f.name << ": " << e.what());
         }
     }
-    timer.stop();
-    LOG("Added " << count << " of " << fixings.size() << " fixings in " << timer.format(default_places, "%w")
+
+    LOG("Added " << count << " of " << fixings.size() << " fixings in " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9
                  << " seconds");
 }
 

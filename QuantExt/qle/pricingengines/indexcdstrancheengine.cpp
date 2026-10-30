@@ -20,12 +20,11 @@
 
 #ifndef QL_PATCH_SOLARIS
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/termstructures/yieldtermstructure.hpp>
 
 using namespace QuantLib;
-using boost::timer::cpu_timer;
 using std::vector;
 
 namespace QuantExt {
@@ -38,8 +37,7 @@ IndexCdsTrancheEngine::IndexCdsTrancheEngine(const Handle<YieldTermStructure>& d
 
 void IndexCdsTrancheEngine::calculate() const {
 
-    cpu_timer timer;
-    timer.start();
+    const auto timerStart = os::nanosecondsClock();
 
     // Upfront premium
     results_.upfrontPremiumValue = 0.0;
@@ -188,7 +186,7 @@ void IndexCdsTrancheEngine::calculate() const {
 
     Real fairUpfrontClean = (results_.cleanNPV - results_.upfrontPremiumValue) / inceptionTrancheNotional;
 
-    timer.stop();
+    const auto calculationTime = os::nanosecondsClock() - timerStart;
 
     // Populate the additional results.
 
@@ -219,7 +217,7 @@ void IndexCdsTrancheEngine::calculate() const {
     results_.additionalResults["protectionLegCleanNPV"] = results_.protectionValue + results_.accrualRebateCurrentValue;
     results_.additionalResults["CleanNPV"] = results_.cleanNPV;
     results_.additionalResults["FairUpfrontClean"] = fairUpfrontClean;
-    results_.additionalResults["calculationTime"] = timer.elapsed().wall * 1e-9;
+    results_.additionalResults["calculationTime"] = calculationTime * 1e-9;
 }
 
 } // namespace QuantExt

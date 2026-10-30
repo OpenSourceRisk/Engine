@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/cptycalculator.hpp>
 #include <orea/engine/observationmode.hpp>
@@ -207,7 +208,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
     // We call Cube::samples() each time here to allow for dynamic stopping times
     // e.g. MC convergence tests
 
-    auto loopTimeStart = data::os::nanosecondsClock();
+    auto loopTimeStart = QuantExt::os::nanosecondsClock();
 
     for (Size sample = 0; sample < (dryRun ? std::min<Size>(1, outputCube->samples()) : outputCube->samples());
          ++sample) {
@@ -299,7 +300,7 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
         }
     }
 
-    timings.loopTime += data::os::nanosecondsClock() - loopTimeStart;
+    timings.loopTime += QuantExt::os::nanosecondsClock() - loopTimeStart;
 
     std::ostringstream detail;
     detail << nTrades << " trade" << (nTrades == 1 ? "" : "s") << ", " << outputCube->samples() << " sample"
@@ -435,7 +436,7 @@ void ValuationEngine::populateCube(
 
     QL_REQUIRE(cubeDateIndex >= 0, "first date should be a valuation date");
 
-    auto t0 = data::os::nanosecondsClock();
+    auto t0 = QuantExt::os::nanosecondsClock();
 
     simMarket_->preUpdate();
 
@@ -446,46 +447,46 @@ void ValuationEngine::populateCube(
                        << tmp << ") versus simulated date grid date from engine (" << d << "). Internal error.");
         d = tmp;
     }
-    auto t1 = data::os::nanosecondsClock();
+    auto t1 = QuantExt::os::nanosecondsClock();
     timings.updateScenarioTime += t1 - t0;
 
     if (fixingManager_ && fixingManager_->mode() == FixingManager::Mode::Projected && (!isStickyDate || isValueDate)) {
         fixingManager_->update(d);
     }
-    auto t2 = data::os::nanosecondsClock();
+    auto t2 = QuantExt::os::nanosecondsClock();
     timings.fixingTime += t2 - t1;
 
     if (isValueDate || !isStickyDate) {
         simMarket_->updateDate(d);
     }
-    auto t3 = data::os::nanosecondsClock();
+    auto t3 = QuantExt::os::nanosecondsClock();
     timings.updateDateTime += t3 - t2;
 
     if (!scenarioUpdated) {
         simMarket_->applyLoadedScenario();
     }
-    auto t4 = data::os::nanosecondsClock();
+    auto t4 = QuantExt::os::nanosecondsClock();
     timings.updateScenarioTime += t4 - t3;
 
     simMarket_->postUpdate();
-    auto t5 = data::os::nanosecondsClock();
+    auto t5 = QuantExt::os::nanosecondsClock();
     timings.refreshTime += t5 - t4;
 
     if (fixingManager_ && fixingManager_->mode() == FixingManager::Mode::BackwardFlat &&
         (!isStickyDate || isValueDate)) {
         fixingManager_->update(d);
     }
-    auto t6 = data::os::nanosecondsClock();
+    auto t6 = QuantExt::os::nanosecondsClock();
     timings.fixingTime += t6 - t5;
 
     if (isValueDate) {
         simMarket_->updateAsd();
     }
-    auto t7 = data::os::nanosecondsClock();
+    auto t7 = QuantExt::os::nanosecondsClock();
     timings.asdTime += t7 - t6;
 
     recalibrateModels();
-    auto t8 = data::os::nanosecondsClock();
+    auto t8 = QuantExt::os::nanosecondsClock();
     timings.calibrationTime += t8 - t7;
 
     if (isStickyDate && !isValueDate)
@@ -502,7 +503,7 @@ void ValuationEngine::populateCube(
         runCalculators(false, counterparties, cptyCalculators, outputCptyCube, d, cubeDateIndex, sample);
     }
 
-    timings.pricingTime += data::os::nanosecondsClock() - t8;
+    timings.pricingTime += QuantExt::os::nanosecondsClock() - t8;
 }
 
 } // namespace analytics

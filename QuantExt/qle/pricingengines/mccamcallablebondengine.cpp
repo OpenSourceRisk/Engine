@@ -390,7 +390,6 @@ void McCamCallableBondBaseEngine::generatePathValues(const std::vector<Real>& si
 }
 
 void McCamCallableBondBaseEngine::calculate() const {
-    McEngineStats::instance().other_timer.resume();
 
     today_ = model_->irlgm1f(0)->termStructure()->referenceDate();
     includeReferenceDateEvents_ = Settings::instance().includeReferenceDateEvents();
@@ -519,10 +518,8 @@ void McCamCallableBondBaseEngine::calculate() const {
         std::transform(simulationTimes.begin(), simulationTimes.end(),
                        std::back_inserter(simulationTimesWithCloseOutLag), [&l](const Real t) { return l(t); });
     }
-    McEngineStats::instance().other_timer.stop();
     // simulate the paths for the calibration
 
-    McEngineStats::instance().path_timer.resume();
 
     QL_REQUIRE(!simulationTimes.empty(),
                "McCamCallableBondBaseEngine::calculate(): no simulation times, this is not expected.");
@@ -556,9 +553,7 @@ void McCamCallableBondBaseEngine::calculate() const {
     generatePathValues(std::vector<Real>(simulationTimes.begin(), simulationTimes.end()), pathValues);
     generatePathValues(simulationTimesWithCloseOutLag, closeOutPathValues);
 
-    McEngineStats::instance().path_timer.stop();
 
-    McEngineStats::instance().calc_timer.resume();
 
     // setup the models
 
@@ -611,9 +606,7 @@ void McCamCallableBondBaseEngine::calculate() const {
                              effCreditCurve->survivalProbability(settlementDate_) *
                              effCreditCurve->survivalProbability(settlementDate_);
 
-    McEngineStats::instance().calc_timer.stop();
 
-    McEngineStats::instance().other_timer.resume();
 
     auto cashflowData = QuantLib::ext::make_shared<CallableBondAmcCalculator::CashflowData>();
     cashflowData->cashflows = cashflowInfo;
@@ -677,7 +670,6 @@ void McCamCallableBondBaseEngine::calculate() const {
     additionalResults_["callPutValue"] = resultUnderlyingSettlementValue_ - resultSettlementValue_;
     additionalResults_["settlementValue"] = resultSettlementValue_;
     additionalResults_["optionValue"] = resultOptionValue_;
-    McEngineStats::instance().other_timer.stop();
 }
 
 void McCamCallableBondBaseEngine::generateExerciseDates(

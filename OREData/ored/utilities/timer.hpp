@@ -24,7 +24,6 @@
 #pragma once
 #include <ql/optional.hpp>
 #include <ql/types.hpp>
-#include <boost/timer/timer.hpp>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -40,12 +39,12 @@ class Timer {
 
 public:
     struct Statistics {
-        boost::timer::nanosecond_type totalTime = 0;
-        boost::timer::nanosecond_type maxTime = std::numeric_limits<boost::timer::nanosecond_type>::min();
-        boost::timer::nanosecond_type minTime = std::numeric_limits<boost::timer::nanosecond_type>::max();
+        unsigned long long totalTime = 0;
+        unsigned long long maxTime = 0;
+        unsigned long long minTime = std::numeric_limits<unsigned long long>::max();
         QuantLib::Size count = 0;
 
-        boost::timer::nanosecond_type avgTime() const { return count > 0 ? totalTime / count : 0; }
+        unsigned long long avgTime() const { return count > 0 ? totalTime / count : 0; }
 
         void add(const Statistics& stats) {
             totalTime += stats.totalTime;
@@ -60,7 +59,7 @@ public:
     // Start a timer for the given key
     void start(const std::string& key);
     // Stop the timer for the given key
-    QuantLib::ext::optional<boost::timer::cpu_timer> stop(const std::string& key, bool returnTimer = false);
+    QuantLib::ext::optional<unsigned long long> stop(const std::string& key, bool returnTimer = false);
     // Either save the time stats from another timer, or (in the case of repeated calls/loops) if the key already exists, add the time stats
     void addTime(const Timer& timer);
     // Store a timer under a given key
@@ -72,7 +71,7 @@ public:
 
 private:
     std::map<std::string, Timer> timers_;
-    std::map<std::string, boost::timer::cpu_timer> runningTimers_;
+    std::map<std::string, unsigned long long> runningTimers_;
     std::map<std::string, Statistics> stats_;
 };
 
