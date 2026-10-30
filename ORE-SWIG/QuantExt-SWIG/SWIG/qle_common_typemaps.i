@@ -89,8 +89,11 @@
     $1 = (PyUnicode_Check($input) || $input == Py_None) ? 1 : 0;
 %}
 %typemap(out) QuantLib::ext::optional<std::string> %{
-    $result = !$1 ? Py_None : PyUnicode_FromString((*$1).c_str());
-    Py_INCREF($result);
+    {
+        const QuantLib::ext::optional<std::string>& optionalResult = $1;
+        $result = !optionalResult ? Py_None : PyUnicode_FromString((*optionalResult).c_str());
+        Py_INCREF($result);
+    }
 %}
 #endif
 
