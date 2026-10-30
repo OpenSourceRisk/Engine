@@ -1196,7 +1196,6 @@ utilities/inflation.hpp
 utilities/interpolation.hpp
 utilities/intradaypower.hpp
 utilities/localiborcouponsettings.hpp
-utilities/mcstats.hpp
 utilities/ratehelpers.hpp
 utilities/savedobservablesettings.hpp
 utilities/scenarioinformation.hpp

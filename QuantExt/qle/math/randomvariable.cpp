@@ -42,47 +42,9 @@
 
 #include <map>
 
-// if defined, RandomVariableStats are updated (this might impact perfomance!), default is undefined
-// #define ENABLE_RANDOMVARIABLE_STATS
-
 namespace QuantExt {
 
 namespace {
-
-#ifdef ENABLE_RANDOMVARIABLE_STATS
-
-inline void resumeDataStats() {
-    if (RandomVariableStats::instance().enabled)
-        RandomVariableStats::instance().data_timer.resume();
-}
-
-inline void stopDataStats(const std::size_t n) {
-    if (RandomVariableStats::instance().enabled) {
-        RandomVariableStats::instance().data_timer.stop();
-        RandomVariableStats::instance().data_ops += n;
-    }
-}
-
-inline void resumeCalcStats() {
-    if (RandomVariableStats::instance().enabled)
-        RandomVariableStats::instance().calc_timer.resume();
-}
-
-inline void stopCalcStats(const std::size_t n) {
-    if (RandomVariableStats::instance().enabled) {
-        RandomVariableStats::instance().calc_timer.stop();
-        RandomVariableStats::instance().calc_ops += n;
-    }
-}
-
-#else
-
-inline void resumeDataStats() {}
-inline void stopDataStats(const std::size_t n) {}
-inline void resumeCalcStats() {}
-inline void stopCalcStats(const std::size_t n) {}
-
-#endif
 
 double getDelta(const RandomVariable& x, const Real eps) {
     Real sum = 0.0;
@@ -102,11 +64,9 @@ Filter::Filter(const Filter& r) {
     n_ = r.n_;
     constantData_ = r.constantData_;
     if (r.data_) {
-        resumeDataStats();
         data_ = new bool[n_];
         // std::memcpy(data_, r.data_, n_ * sizeof(bool));
         std::copy(r.data_, r.data_ + n_, data_);
-        stopDataStats(n_);
     } else {
         data_ = nullptr;
     }
@@ -130,7 +90,6 @@ Filter& Filter::operator=(const Filter& r) {
         }
     } else {
         if (r.n_ != 0) {
-            resumeDataStats();
             if (n_ != r.n_ || deterministic_) {
                 if (data_)
                     delete[] data_;
@@ -138,7 +97,6 @@ Filter& Filter::operator=(const Filter& r) {
             }
             // std::memcpy(data_, r.data_, r.n_ * sizeof(bool));
             std::copy(r.data_, r.data_ + r.n_, data_);
-            stopDataStats(r.n_);
         } else {
             if (data_) {
                 delete[] data_;
@@ -179,15 +137,12 @@ void Filter::clear() {
 void Filter::updateDeterministic() {
     if (deterministic_ || !initialised())
         return;
-    resumeCalcStats();
     for (Size i = 1; i < n_; ++i) {
         if (data_[i] != data_[0]) {
-            stopCalcStats(i - 1);
             return;
         }
     }
     setAll(data_[0]);
-    stopCalcStats(n_);
 }
 
 void Filter::setAll(const bool v) {
@@ -209,10 +164,8 @@ void Filter::expand() {
     if (!deterministic_)
         return;
     deterministic_ = false;
-    resumeDataStats();
     data_ = new bool[n_];
     std::fill(data_, data_ + n_, constantData_);
-    stopDataStats(n_);
 }
 
 bool operator==(const Filter& a, const Filter& b) {
@@ -221,13 +174,10 @@ bool operator==(const Filter& a, const Filter& b) {
     if (a.deterministic_ && b.deterministic_) {
         return a.constantData_ == b.constantData_;
     } else {
-        resumeCalcStats();
         for (Size j = 0; j < a.size(); ++j)
             if (a[j] != b[j]) {
-                stopCalcStats(j);
                 return false;
             }
-        stopCalcStats(a.size());
     }
     return true;
 }
@@ -248,11 +198,9 @@ Filter operator&&(Filter x, const Filter& y) {
     if (x.deterministic_) {
         x.constantData_ = x.constantData_ && y.constantData_;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = x.data_[i] && y[i];
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -271,11 +219,9 @@ Filter operator||(Filter x, const Filter& y) {
     if (x.deterministic_) {
         x.constantData_ = x.constantData_ || y.constantData_;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = x.data_[i] || y[i];
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -290,11 +236,9 @@ Filter equal(Filter x, const Filter& y) {
     if (x.deterministic_) {
         x.constantData_ = x.constantData_ == y.constantData_;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = x.data_[i] == y[i];
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -303,11 +247,9 @@ Filter operator!(Filter x) {
     if (x.deterministic_)
         x.constantData_ = !x.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = !x.data_[i];
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -321,11 +263,9 @@ RandomVariable::RandomVariable(const RandomVariable& r) {
     n_ = r.n_;
     constantData_ = r.constantData_;
     if (r.data_) {
-        resumeDataStats();
         data_ = new double[n_];
         // std::memcpy(data_, r.data_, n_ * sizeof(double));
         std::copy(r.data_, r.data_ + n_, data_);
-        stopDataStats(n_);
     } else {
         data_ = nullptr;
     }
@@ -351,7 +291,6 @@ RandomVariable& RandomVariable::operator=(const RandomVariable& r) {
         deterministic_ = true;
     } else {
         if (r.n_ != 0) {
-            resumeDataStats();
             if (n_ != r.n_ || deterministic_) {
                 if (data_)
                     delete[] data_;
@@ -359,7 +298,6 @@ RandomVariable& RandomVariable::operator=(const RandomVariable& r) {
             }
             // std::memcpy(data_, r.data_, r.n_ * sizeof(double));
             std::copy(r.data_, r.data_ + r.n_, data_);
-            stopDataStats(r.n_);
         } else {
             if (data_) {
                 delete[] data_;
@@ -401,13 +339,11 @@ RandomVariable::RandomVariable(const Filter& f, const Real valueTrue, const Real
         data_ = nullptr;
         setAll(f.at(0) ? valueTrue : valueFalse);
     } else {
-        resumeDataStats();
         constantData_ = 0.0;
         deterministic_ = false;
         data_ = new double[n_];
         for (Size i = 0; i < n_; ++i)
             set(i, f[i] ? valueTrue : valueFalse);
-        stopDataStats(n_);
     }
     time_ = time;
 }
@@ -417,11 +353,9 @@ RandomVariable::RandomVariable(const Size n, const Real* const data, const Real 
     deterministic_ = false;
     time_ = time;
     if (n_ != 0) {
-        resumeDataStats();
         data_ = new double[n_];
         // std::memcpy(data_, array.begin(), n_ * sizeof(double));
         std::copy(data, data + n_, data_);
-        stopDataStats(n_);
     } else {
         data_ = nullptr;
     }
@@ -438,9 +372,7 @@ void RandomVariable::copyToMatrixCol(QuantLib::Matrix& m, const Size j) const {
     if (deterministic_)
         std::fill(m.column_begin(j), std::next(m.column_end(j), n_), constantData_);
     else if (n_ != 0) {
-        resumeDataStats();
         std::copy(data_, data_ + n_, m.column_begin(j));
-        stopDataStats(n_);
     }
 }
 
@@ -449,10 +381,8 @@ RandomVariable::operator Array() const {
     if (deterministic_)
         std::fill(array.begin(), array.end(), constantData_);
     else if (n_ != 0) {
-        resumeDataStats();
         // std::memcpy(array.begin(), data_, n_ * sizeof(double));
         std::copy(data_, data_ + n_, array.begin());
-        stopDataStats(n_);
     }
     return array;
 }
@@ -462,10 +392,8 @@ RandomVariable::operator std::vector<double>() const {
     if (deterministic_)
         std::fill(v.begin(), v.end(), constantData_);
     else if (n_ != 0) {
-        resumeDataStats();
         // std::memcpy(array.begin(), data_, n_ * sizeof(double));
         std::copy(data_, data_ + n_, v.begin());
-        stopDataStats(n_);
     }
     return v;
 }
@@ -485,14 +413,11 @@ void RandomVariable::updateDeterministic() {
     if (deterministic_ || !initialised())
         return;
     for (Size i = 1; i < n_; ++i) {
-        resumeCalcStats();
         if (!QuantLib::close_enough(data_[i], data_[0])) {
-            stopCalcStats(i - 1);
             return;
         }
     }
     setAll(data_[0]);
-    stopCalcStats(n_);
 }
 
 void RandomVariable::setAll(const Real v) {
@@ -514,10 +439,8 @@ void RandomVariable::expand() {
     if (!deterministic_)
         return;
     deterministic_ = false;
-    resumeDataStats();
     data_ = new double[n_];
     std::fill(data_, data_ + n_, constantData_);
-    stopDataStats(n_);
 }
 
 bool RandomVariable::isfinite() const {
@@ -549,10 +472,8 @@ bool operator==(const RandomVariable& a, const RandomVariable& b) {
     if (a.deterministic_ && b.deterministic_) {
         return a.constantData_ == b.constantData_;
     } else {
-        resumeCalcStats();
         for (Size j = 0; j < a.size(); ++j)
             if (a[j] != b[j]) {
-                stopCalcStats(j);
                 return false;
             }
     }
@@ -576,11 +497,9 @@ RandomVariable& RandomVariable::operator+=(const RandomVariable& y) {
     if (deterministic_)
         constantData_ += y.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < n_; ++i) {
             data_[i] += y[i];
         }
-        stopCalcStats(n_);
     }
     return *this;
 }
@@ -602,11 +521,9 @@ RandomVariable& RandomVariable::operator-=(const RandomVariable& y) {
     if (deterministic_)
         constantData_ -= y.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < n_; ++i) {
             data_[i] -= y[i];
         }
-        stopCalcStats(n_);
     }
     return *this;
 }
@@ -628,14 +545,12 @@ RandomVariable& RandomVariable::operator*=(const RandomVariable& y) {
     if (deterministic_)
         constantData_ *= y.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < n_; ++i) {
             if (y[i] == 0.0 || data_[i] == 0.0)
                 data_[i] = 0.0;
             else
                 data_[i] *= y[i];
         }
-        stopCalcStats(n_);
     }
     return *this;
 }
@@ -657,11 +572,9 @@ RandomVariable& RandomVariable::operator/=(const RandomVariable& y) {
     if (deterministic_)
         constantData_ /= y.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < n_; ++i) {
             data_[i] /= y[i];
         }
-        stopCalcStats(n_);
     }
     return *this;
 }
@@ -719,11 +632,9 @@ RandomVariable max(RandomVariable x, const RandomVariable& y) {
     if (x.deterministic())
         x.constantData_ = std::max(x.constantData_, y.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = std::max(x.data_[i], y[i]);
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -742,11 +653,9 @@ RandomVariable min(RandomVariable x, const RandomVariable& y) {
     if (x.deterministic())
         x.constantData_ = std::min(x.constantData_, y.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = std::min(x.data_[i], y[i]);
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -767,11 +676,9 @@ RandomVariable pow(RandomVariable x, const RandomVariable& y) {
     if (x.deterministic())
         x.constantData_ = std::pow(x.constantData_, y.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             x.data_[i] = std::pow(x.data_[i], y[i]);
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -790,12 +697,10 @@ RandomVariable round(RandomVariable x, const RandomVariable& y) {
         QuantLib::Rounding rnd(y.constantData_, QuantLib::Rounding::Closest, 5);
         x.constantData_ = rnd(x.constantData_);
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             QuantLib::Rounding rnd(y.constantData_, QuantLib::Rounding::Closest, 5);
             x.data_[i] = rnd(x.constantData_);
         }
-        stopCalcStats(x.size());
     }
     return x;
 }
@@ -806,11 +711,9 @@ RandomVariable operator-(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = -x.constantData_;
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = -x.data_[i];
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -819,11 +722,9 @@ RandomVariable abs(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::abs(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::abs(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -832,11 +733,9 @@ RandomVariable exp(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::exp(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::exp(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -845,11 +744,9 @@ RandomVariable log(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::log(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::log(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -858,11 +755,9 @@ RandomVariable sqrt(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::sqrt(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::sqrt(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -872,11 +767,9 @@ RandomVariable frac(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::modf(x.constantData_, &iptr);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::modf(x.data_[i], &iptr);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -885,11 +778,9 @@ RandomVariable sin(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::sin(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::sin(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -898,11 +789,9 @@ RandomVariable cos(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = std::cos(x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = std::cos(x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -912,11 +801,9 @@ RandomVariable normalCdf(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = boost::math::cdf(n, x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = boost::math::cdf(n, x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -926,11 +813,9 @@ RandomVariable normalPdf(RandomVariable x) {
     if (x.deterministic_)
         x.constantData_ = boost::math::pdf(n, x.constantData_);
     else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = boost::math::pdf(n, x.data_[i]);
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -944,12 +829,10 @@ Filter close_enough(const RandomVariable& x, const RandomVariable& y) {
     if (x.deterministic_ && y.deterministic_) {
         return Filter(x.size(), QuantLib::close_enough(x.constantData_, y.constantData_));
     }
-    resumeCalcStats();
     Filter result(x.size(), false);
     for (Size i = 0; i < x.size(); ++i) {
         result.set(i, QuantLib::close_enough(x[i], y[i]));
     }
-    stopCalcStats(x.size());
     return result;
 }
 
@@ -960,12 +843,10 @@ bool close_enough_all(const RandomVariable& x, const RandomVariable& y) {
     if (x.deterministic_ && y.deterministic_) {
         return QuantLib::close_enough(x.constantData_, y.constantData_);
     }
-    resumeCalcStats();
     for (Size i = 0; i < x.size(); ++i) {
         if (!QuantLib::close_enough(x[i], y[i]))
             return false;
     }
-    stopCalcStats(x.size());
     return true;
 }
 
@@ -984,13 +865,11 @@ RandomVariable conditionalResult(const Filter& f, RandomVariable x, const Random
         }
     }
     x.checkTimeConsistencyAndUpdate(y.time());
-    resumeCalcStats();
     x.expand();
     for (Size i = 0; i < f.size(); ++i) {
         if (!f[i])
             x.set(i, y[i]);
     }
-    stopCalcStats(f.size());
     return x;
 }
 
@@ -1005,11 +884,9 @@ RandomVariable indicatorEq(RandomVariable x, const RandomVariable& y, const Real
     if (x.deterministic()) {
         x.constantData_ = QuantLib::close_enough(x.constantData_, y.constantData_) ? trueVal : falseVal;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = QuantLib::close_enough(x.data_[i], y[i]) ? trueVal : falseVal;
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -1029,11 +906,9 @@ RandomVariable indicatorGt(RandomVariable x, const RandomVariable& y, const Real
             // logistic function
             x.expand();
             Real delta = getDelta(x - y, eps);
-            resumeCalcStats();
             for (Size i = 0; i < x.n_; ++i) {
                 x.data_[i] = falseVal + (trueVal - falseVal) * 1.0 / (1.0 + std::exp(-x.data_[i] / delta));
             }
-            stopCalcStats(x.n_);
             return x;
         }
     }
@@ -1043,11 +918,9 @@ RandomVariable indicatorGt(RandomVariable x, const RandomVariable& y, const Real
             (x.constantData_ > y.constantData_ && !QuantLib::close_enough(x.constantData_, y.constantData_)) ? trueVal
                                                                                                              : falseVal;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = (x.data_[i] > y[i] && !QuantLib::close_enough(x.data_[i], y[i])) ? trueVal : falseVal;
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -1067,11 +940,9 @@ RandomVariable indicatorGeq(RandomVariable x, const RandomVariable& y, const Rea
             // logistic function
             x.expand();
             Real delta = getDelta(x - y, eps);
-            resumeCalcStats();
             for (Size i = 0; i < x.n_; ++i) {
                 x.data_[i] = falseVal + (trueVal - falseVal) * 1.0 / (1.0 + std::exp(-x.data_[i] / delta));
             }
-            stopCalcStats(x.n_);
             return x;
         }
     }
@@ -1081,11 +952,9 @@ RandomVariable indicatorGeq(RandomVariable x, const RandomVariable& y, const Rea
             (x.constantData_ > y.constantData_ || QuantLib::close_enough(x.constantData_, y.constantData_)) ? trueVal
                                                                                                             : falseVal;
     } else {
-        resumeCalcStats();
         for (Size i = 0; i < x.n_; ++i) {
             x.data_[i] = (x.data_[i] > y[i] || QuantLib::close_enough(x.data_[i], y[i])) ? trueVal : falseVal;
         }
-        stopCalcStats(x.n_);
     }
     return x;
 }
@@ -1100,12 +969,10 @@ Filter operator<(const RandomVariable& x, const RandomVariable& y) {
         return Filter(x.size(),
                       x.constantData_ < y.constantData_ && !QuantLib::close_enough(x.constantData_, y.constantData_));
     }
-    resumeCalcStats();
     Filter result(x.size(), false);
     for (Size i = 0; i < x.size(); ++i) {
         result.set(i, x[i] < y[i] && !QuantLib::close_enough(x[i], y[i]));
     }
-    stopCalcStats(x.size());
     return result;
 }
 
@@ -1119,12 +986,10 @@ Filter operator<=(const RandomVariable& x, const RandomVariable& y) {
         return Filter(x.size(),
                       x.constantData_ < y.constantData_ || QuantLib::close_enough(x.constantData_, y.constantData_));
     }
-    resumeCalcStats();
     Filter result(x.size(), false);
     for (Size i = 0; i < x.size(); ++i) {
         result.set(i, x[i] < y[i] || QuantLib::close_enough(x[i], y[i]));
     }
-    stopCalcStats(x.size());
     return result;
 }
 
@@ -1155,12 +1020,10 @@ Filter operator>=(const RandomVariable& x, const RandomVariable& y) {
         return Filter(x.size(),
                       x.constantData_ > y.constantData_ || QuantLib::close_enough(x.constantData_, y.constantData_));
     }
-    resumeCalcStats();
     Filter result(x.size(), false);
     for (Size i = 0; i < x.size(); ++i) {
         result.set(i, x[i] > y[i] || QuantLib::close_enough(x[i], y[i]));
     }
-    stopCalcStats(x.size());
     return result;
 }
 
@@ -1180,23 +1043,19 @@ RandomVariable applyFilter(RandomVariable x, const Filter& f, const bool compact
     }
 
     if (compactify) {
-        resumeCalcStats();
         std::vector<double> tmp;
         for (Size i = 0; i < x.size(); ++i) {
             if (f[i])
                 tmp.push_back(x[i]);
         }
-        stopCalcStats(x.size());
         return RandomVariable(tmp.size(), tmp.empty() ? nullptr : &tmp[0], x.time());
     } else {
         if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
             return x;
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             if (!f[i])
                 x.set(i, 0.0);
         }
-        stopCalcStats(x.size());
         return x;
     }
 }
@@ -1217,23 +1076,19 @@ RandomVariable applyInverseFilter(RandomVariable x, const Filter& f, const bool 
     }
 
     if (compactify) {
-        resumeCalcStats();
         std::vector<double> tmp;
         for (Size i = 0; i < x.size(); ++i) {
             if (!f[i])
                 tmp.push_back(x[i]);
         }
-        stopCalcStats(x.size());
         return RandomVariable(tmp.size(), tmp.empty() ? nullptr : &tmp[0], x.time());
     } else {
         if (x.deterministic_ && QuantLib::close_enough(x.constantData_, 0.0))
             return x;
-        resumeCalcStats();
         for (Size i = 0; i < x.size(); ++i) {
             if (f[i])
                 x.set(i, 0.0);
         }
-        stopCalcStats(x.size());
         return x;
     }
 }
@@ -1329,7 +1184,6 @@ Array regressionCoefficients(
                                                << r.size() << ") must be geq basis fns size (" << basisFn.size()
                                                << ")");
 
-    resumeCalcStats();
 
     Array res;
 
@@ -1453,7 +1307,6 @@ Array regressionCoefficients(
     }
 
     // rough estimate, SVD is O(mn min(m,n))
-    stopCalcStats(r.size() * basisFn.size() * std::min(r.size(), basisFn.size()));
     return res;
 }
 
@@ -1491,7 +1344,6 @@ RandomVariable conditionalExpectation(
 RandomVariable expectation(const RandomVariable& r) {
     if (r.deterministic())
         return r;
-    resumeCalcStats();
     boost::accumulators::accumulator_set<double, boost::accumulators::stats<boost::accumulators::tag::mean>> acc;
     for (Size i = 0; i < r.size(); ++i)
         acc(r[i]);
@@ -1501,12 +1353,10 @@ RandomVariable expectation(const RandomVariable& r) {
 RandomVariable variance(const RandomVariable& r) {
     if (r.deterministic())
         return RandomVariable(r.size(), 0.0);
-    resumeCalcStats();
     boost::accumulators::accumulator_set<double, boost::accumulators::stats<boost::accumulators::tag::variance>> acc;
     for (Size i = 0; i < r.size(); ++i) {
         acc(r[i]);
     }
-    stopCalcStats(r.size());
     return RandomVariable(r.size(), boost::accumulators::variance(acc));
 }
 
@@ -1515,7 +1365,6 @@ RandomVariable covariance(const RandomVariable& r, const RandomVariable& s) {
                                          << r.size() << "), s(" << s.size() << ")");
     if (r.deterministic() || s.deterministic())
         return RandomVariable(r.size(), 0.0);
-    resumeCalcStats();
     boost::accumulators::accumulator_set<
         double,
         boost::accumulators::stats<boost::accumulators::tag::covariance<double, boost::accumulators::tag::covariate1>>>
@@ -1523,7 +1372,6 @@ RandomVariable covariance(const RandomVariable& r, const RandomVariable& s) {
     for (Size i = 0; i < r.size(); ++i) {
         acc(r[i], boost::accumulators::covariate1 = s[i]);
     }
-    stopCalcStats(r.size());
     return RandomVariable(r.size(), boost::accumulators::covariance(acc));
 }
 
@@ -1545,7 +1393,6 @@ RandomVariable indicatorDerivative(const RandomVariable& x, const double eps) {
     // Fries, 2017: Automatic Backward Differentiation for American Monte-Carlo Algorithms -
     //              ADD for Conditional Expectations and Indicator Functions
 
-    resumeCalcStats();
 
     Real delta = getDelta(x, eps);
 
@@ -1569,7 +1416,6 @@ RandomVariable indicatorDerivative(const RandomVariable& x, const double eps) {
         tmp.set(i, 1.0 / (delta * (2.0 + std::exp(1.0 / delta * x[i]) + std::exp(-1.0 / delta * x[i]))));
     }
 
-    stopCalcStats(x.size() * 8);
 
     return tmp;
 }

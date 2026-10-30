@@ -50,6 +50,8 @@
 
 #include <ql/types.hpp>
 
+#include <boost/timer/timer.hpp>
+
 namespace ore {
 namespace data {
 class EngineData;

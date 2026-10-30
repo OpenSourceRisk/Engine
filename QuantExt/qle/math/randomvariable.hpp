@@ -23,12 +23,10 @@
 #include <ql/math/comparison.hpp>
 #include <ql/math/matrix.hpp>
 #include <ql/methods/montecarlo/lsmbasissystem.hpp>
-#include <ql/patterns/singleton.hpp>
 #include <ql/types.hpp>
 
 #include <functional>
 
-#include <boost/timer/timer.hpp>
 #include <boost/serialization/array.hpp>
 #include <boost/serialization/export.hpp>
 
@@ -41,31 +39,6 @@ namespace QuantExt {
 using namespace QuantLib;
 
 class RandomVariableRegressionCache;
-
-// statistics
-
-struct RandomVariableStats : public QuantLib::Singleton<RandomVariableStats> {
-    RandomVariableStats() {
-        data_timer.start();
-        data_timer.stop();
-        calc_timer.start();
-        calc_timer.stop();
-    }
-
-    void reset() {
-      enabled = false;
-      data_ops = 0;
-      calc_ops = 0;
-      data_timer.stop();
-      calc_timer.stop();
-    }
-
-    bool enabled = false;
-    std::size_t data_ops = 0;
-    std::size_t calc_ops = 0;
-    boost::timer::cpu_timer data_timer;
-    boost::timer::cpu_timer calc_timer;
-};
 
 // filter class
 

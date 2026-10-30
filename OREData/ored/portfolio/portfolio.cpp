@@ -35,6 +35,8 @@
 #include <ql/time/date.hpp>
 #include <rapidxml.hpp>
 
+#include <boost/timer/timer.hpp>
+
 using namespace QuantLib;
 using namespace std;
 
