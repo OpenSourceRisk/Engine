@@ -176,6 +176,12 @@ public:
 
 // %extend blocks for Pythonic interfaces
 
+%extend ore::data::ScriptParser {
+    ParserError errorCopy() const {
+        return $self->error();
+    }
+}
+
 %extend ore::data::ASTNode {
     std::string toString(bool printLocationInfo = false) const {
         // Create a non-owning shared_ptr to call the free function
@@ -437,7 +443,7 @@ def parseScript(script):
     if parser.success():
         return (True, parser.ast())
     else:
-        return (False, parser.error())
+        return (False, parser.errorCopy())
 %}
 #endif
 
