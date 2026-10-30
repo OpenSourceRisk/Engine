@@ -65,8 +65,10 @@ void VarianceSwapBaseEngine::calculate() const {
         Real teTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
         Real fwdTime =
             jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        QL_REQUIRE(fwdTime > 0.0, "Variance swap requires a positive business-day count.");
-        variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
+        if(fwdTime == 0)
+            variance = 0.0;
+        else
+            variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
                     calculateFutureVariance(arguments_.startDate) * tsTime) /
                    fwdTime;
         if (generateAdditionalResults_) {
@@ -92,7 +94,10 @@ void VarianceSwapBaseEngine::calculate() const {
         Real accTime = jointCal.businessDaysBetween(arguments_.startDate, today, true, true);
         Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
         QL_REQUIRE(totalTime > 0.0, "Variance swap requires a positive business-day count.");
-        variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
+        if(totalTime == 0)
+            variance = 0.0;
+        else
+            variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
     }
 
     results_.additionalResults["totalVariance"] = variance;
