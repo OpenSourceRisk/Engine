@@ -35,7 +35,7 @@ GeneralisedReplicatingVarianceSwapEngine::GeneralisedReplicatingVarianceSwapEngi
     const QuantLib::ext::shared_ptr<Index>& index,
     const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
     const Handle<YieldTermStructure>& discountingTS, const VarSwapSettings settings, const bool staticTodaysSpot,
-    const bool generateAdditionalResults, const bool isVariance)
+    const bool generateAdditionalResults)
     : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults),
       process_(process), settings_(settings) {
 

@@ -73,7 +73,7 @@ public:
                                              const Handle<YieldTermStructure>& discountingTS,
                                              const VarSwapSettings settings = VarSwapSettings(),
                                              const bool staticTodaysSpot = true,
-                                             const bool generateAdditionalResults = true, const bool isVariance = true);
+                                             const bool generateAdditionalResults = true);
 
 protected:
     Real todaysSpot() const override;

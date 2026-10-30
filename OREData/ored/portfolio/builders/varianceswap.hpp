@@ -83,19 +83,12 @@ protected:
  */
 class VarSwapHestonEngineBuilder : public VarSwapEngineBuilderBase {
 public:
-    VarSwapHestonEngineBuilder()
-        : VarSwapEngineBuilderBase("Heston", "AnalyticalHestonVarianceSwapEngine") {}
-
-protected:
-    virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying) override;
-};
-
-class VarCapFloorFatoneEngineBuilder : public VarSwapEngineBuilderBase {
-public:
-    VarCapFloorFatoneEngineBuilder()
-        : VarSwapEngineBuilderBase("Heston", "FatoneVarianceCapFloorEngine",
-                                   {"EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor"}) {}
+    explicit VarSwapHestonEngineBuilder(const string& engine = "AnalyticalHestonVarianceSwapEngine")
+        : VarSwapEngineBuilderBase("Heston", engine,
+                                   {"EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap",
+                                    "EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor",
+                                    "EquityCappedFlooredVarianceSwap", "FxCappedFlooredVarianceSwap",
+                                    "CommodityCappedFlooredVarianceSwap"}) {}
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,

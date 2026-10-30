@@ -499,7 +499,6 @@ void dataBuilders() {
     ORE_REGISTER_ENGINE_BUILDER(LGMFDSwaptionEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(CamMCSwaptionEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(CamMCCgSwaptionEngineBuilder, false)
-    ORE_REGISTER_ENGINE_BUILDER(VarCapFloorFatoneEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(VarSwapHestonEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(VarSwapReplicationEngineBuilder, false)
     ORE_REGISTER_ENGINE_BUILDER(VarSwapScriptedEngineBuilder, false)

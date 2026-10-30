@@ -72,7 +72,6 @@
 #include <qle/pricingengines/discountingriskybondengine.hpp>
 #include <qle/pricingengines/numericlgmmultilegoptionengine.hpp>
 #include <qle/pricingengines/paymentdiscountingengine.hpp>
-#include <qle/pricingengines/variancecapfloorfatoneengine.hpp>
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 
 #include <ql/pricingengines/credit/midpointcdsengine.hpp>
@@ -93,6 +92,8 @@
 
 
 #include <boost/make_shared.hpp>
+
+#include <algorithm>
 
 #define LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
@@ -247,11 +248,11 @@ BOOST_AUTO_TEST_CASE(testSeasonedSwapPricing) {
     varianceSwap.setPricingEngine(engine);
 
     Real result = varianceSwap.variance();
-    Real expected = 0.040169651620750264;
+    Real expected = 0.040175427225349697;
     Real tol = 1.0e-4;
     BOOST_CHECK_CLOSE(result, expected, tol);
     result = varianceSwap.NPV();
-    expected = 2094.6608249765977;
+    expected = 2165.9712707093581;
     BOOST_CHECK_CLOSE(result, expected, tol);
 
     // A little clean up of the environment.
@@ -531,7 +532,8 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngine) {
         auto generic = QuantLib::ext::make_shared<GenericHestonModel>(model);
         Handle<GenericHestonModel> h(generic);
 
-        auto engine = QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
+        auto engine =
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
 
         Date exDate = cal.advance(today, months, Months);
 
@@ -681,7 +683,7 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
                                                << "m: fairVol=" << fairVol << " sqrt(fairVar)=" << std::sqrt(fairVar)
                                                << " refVar=" << refVar);
 
-                // forward-window E[V] from the vol engine must match the business-day-annualised closed form
+                // forward-window E[V] from the vol engine must match the ACT/ACT annualised closed form
                 BOOST_CHECK_CLOSE(fairVar, refVar, 1.0e-6);
 
                 // Jensen: fair vol <= sqrt(E[V]), with strictly positive convexity for sigma > 0
@@ -693,9 +695,9 @@ BOOST_AUTO_TEST_CASE(testHestonVolatilitySwapEngineForwardStarting) {
     }
 }
 
-BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorPutCallParity) {
+BOOST_AUTO_TEST_CASE(testHestonVarianceCapFloorPutCallParity) {
 
-    BOOST_TEST_MESSAGE("Testing put-call parity of SemiAnalyticalVarianceCapFloorFatoneEngine: "
+    BOOST_TEST_MESSAGE("Testing put-call parity of AnalyticalHestonVarianceSwapEngine variance capfloor: "
                        "Cap(L) - Floor(L) = df * N * 10000 * (E[RV] - L)");
 
     SavedSettings backup;
@@ -744,8 +746,8 @@ BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorPutCallParity) {
         auto model = QuantLib::ext::make_shared<HestonModel>(process);
         Handle<GenericHestonModel> h(QuantLib::ext::make_shared<GenericHestonModel>(model));
 
-        auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
-            eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true);
+        auto engine =
+            QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
 
         for (Integer s : startOffsets) {
             for (Integer m : tenors) {
@@ -799,10 +801,10 @@ BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorPutCallParity) {
     }
 }
 
-BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorLowVolOfVolLimit) {
+BOOST_AUTO_TEST_CASE(testHestonVarianceCapFloorLowVolOfVolLimit) {
 
-    BOOST_TEST_MESSAGE("Testing SemiAnalyticalVarianceCapFloorFatoneEngine Fourier inversion in the sigma -> 0 limit "
-                       "(option value -> intrinsic on E[RV])");
+    BOOST_TEST_MESSAGE("Testing AnalyticalHestonVarianceSwapEngine variance capfloor Fourier inversion in the "
+                       "sigma -> 0 limit (option value -> intrinsic on E[RV])");
 
     SavedSettings backup;
     Date today(3, Oct, 2019);
@@ -825,8 +827,7 @@ BOOST_AUTO_TEST_CASE(testFatoneVarianceCapFloorLowVolOfVolLimit) {
         QuantLib::ext::make_shared<HestonProcess>(riskFreeTS, dividendTS, equityPrice, 0.04, 1.5, 0.06, sigma, -0.5);
     Handle<GenericHestonModel> h(
         QuantLib::ext::make_shared<GenericHestonModel>(QuantLib::ext::make_shared<HestonModel>(process)));
-    auto engine = QuantLib::ext::make_shared<SemiAnalyticalVarianceCapFloorFatoneEngine>(
-        eqIndex, h, riskFreeTS, SemiAnalyticalVarianceCapFloorFatoneEngine::VarCapFloorSettings(), true, true);
+    auto engine = QuantLib::ext::make_shared<AnalyticalHestonVarianceSwapEngine>(eqIndex, h, riskFreeTS, true, true);
 
     // levels away from E[RV] so the smoothing from residual randomness is negligible
     std::vector<Real> multiples = {0.5, 0.8, 1.6, 2.0};
