@@ -251,6 +251,9 @@ void DefaultableEquityJumpDiffusionModel::bootstrap(
     const DefaultableEquityJumpDiffusionModelBuilder::BootstrapMode bootstrapMode,
     const bool enforceFokkerPlanckBootstrap, const bool adjustEquityVolatility) const {
 
+    QL_REQUIRE(stateGridPoints >= 2,
+               "DefaultableEquityJumpDiffusionModel::bootstrap(): at least two state grid points required");
+
     // set total black variance
 
     Real forward = equity_->equitySpot()->value() * equity_->equityDividendCurve()->discount(stepTimes_.back()) /
