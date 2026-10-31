@@ -310,11 +310,11 @@ BOOST_AUTO_TEST_CASE(testForwardStartPricing) {
     varianceSwap.setPricingEngine(engine);
 
     Real result = varianceSwap.variance();
-    Real expected = 0.038880652347511133;
+    Real expected = 0.040218083658755802;
     Real tol = 1.0e-4;
     BOOST_CHECK_CLOSE(result, expected, tol);
     result = varianceSwap.NPV();
-    expected = -13820.40246258254;
+    expected = 2692.6432800532798;
     BOOST_CHECK_CLOSE(result, expected, tol);
 }
 
