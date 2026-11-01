@@ -1062,9 +1062,10 @@ The parameters have the following interpretation:
 
 See the examples in sections \ref{example:marketrisk} for a demonstrations of these analytics.
 
-\subsubsection{Value at Risk}
+\subsubsection{Parametric Value at Risk}
 
-The {\tt VaR} analytics provide computation of Value-at-Risk measures based on the sensitivity (delta, gamma, cross gamma) data above. Listing \ref{lst:ore_var} shows a configuration example.
+The parametric VaR analytic provides computation of parametric Value-at-Risk measures based on the sensitivity
+(delta, gamma, cross gamma) data above. Listing \ref{lst:ore_var} shows a configuration example.
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -1073,9 +1074,7 @@ The {\tt VaR} analytics provide computation of Value-at-Risk measures based on t
     <Analytic type="parametricVar">
       <Parameter name="active">Y</Parameter>
       <Parameter name="portfolioFilter">PF1|PF2</Parameter>
-      <Parameter name="sensitivityInputFile">
-         ../Output/sensitivity.csv,../Output/crossgamma.csv
-      </Parameter>
+      <Parameter name="sensitivityInputFile">../Output/sensitivity.csv,../Output/crossgamma.csv</Parameter>
       <Parameter name="covarianceInputFile">covariance.csv</Parameter>
       <Parameter name="SalvagingAlgorithm">None</Parameter>
       <Parameter name="quantiles">0.01,0.05,0.95,0.99</Parameter>
@@ -1109,7 +1108,9 @@ The parameters have the following interpretation:
 
 See the example in section \ref{example:marketrisk_parametricvar} for a demonstration.
 
-The \textbf{Historical Simulation VaR} analytic performs full-revaluation P\&L generation over historical market
+\subsubsection{Historical Simulation Value at Risk}
+
+The historical simulation VaR analytic performs full-revaluation P\&L generation over historical market
 scenarios and reports VaR quantiles from the resulting empirical distribution. Listing \ref{lst:ore_histsimvar} shows
 a configuration example.
 
