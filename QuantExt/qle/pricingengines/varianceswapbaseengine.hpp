@@ -29,15 +29,12 @@
 
 namespace QuantExt {
 using namespace QuantLib;
-/// <summary>
-/// 
-/// </summary>
+
 class VarianceSwapBaseEngine : public QuantExt::VarianceSwap2::engine {
 public:
     VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
                            const Handle<YieldTermStructure>& discountingTS, const bool staticTodaysSpot = true,
-                           const bool generateAdditionalResults = true,
-                           const bool isVariance = true);
+                           const bool generateAdditionalResults = true);
 
     void calculate() const override;
 
@@ -47,11 +44,14 @@ protected:
     virtual Real calculateConvexityAdjustment(const Real variance) const;
     virtual Real todaysSpot() const = 0;
 
+    // For capfloor only
+    virtual Real undiscountedOptionValue(Real level, bool isCall, Real accruedIntegratedVariance, Time tStart, Time tau,
+                                         Time tTotal) const;
+
     QuantLib::ext::shared_ptr<Index> index_;
     Handle<YieldTermStructure> discountingTS_;
     bool staticTodaysSpot_;
     bool generateAdditionalResults_;
-    bool isVariance_;
 
     mutable Real cachedTodaysSpot_ = Null<Real>();
 };

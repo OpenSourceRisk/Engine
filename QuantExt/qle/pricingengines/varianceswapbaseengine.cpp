@@ -26,16 +26,17 @@
 #include <qle/indexes/equityindex.hpp>
 
 #include <ql/time/calendars/jointcalendar.hpp>
+#include <ql/math/comparison.hpp>
+#include <ql/time/daycounters/actualactual.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
 
 VarianceSwapBaseEngine::VarianceSwapBaseEngine(const QuantLib::ext::shared_ptr<Index>& index,
                                                const Handle<YieldTermStructure>& discountingTS,
-                                               const bool staticTodaysSpot, const bool generateAdditionalResults,
-                                               const bool isVariance)
+                                               const bool staticTodaysSpot, const bool generateAdditionalResults)
     : index_(index), discountingTS_(discountingTS), staticTodaysSpot_(staticTodaysSpot),
-      generateAdditionalResults_(generateAdditionalResults), isVariance_(isVariance) {
+      generateAdditionalResults_(generateAdditionalResults) {
 
     QL_REQUIRE(index_, "VarianceSwapBaseEngine: index not present.");
 
@@ -54,65 +55,101 @@ void VarianceSwapBaseEngine::calculate() const {
     if (today >= arguments_.maturityDate)
         return;
 
-    // set up calendar combining holidays form index and instrument
+    // set up calendar combining holidays form index
     Calendar jointCal = JointCalendar(arguments_.calendar, index_->fixingCalendar());
 
-    // Variance is defined here as the annualised volatility squared.
-    Real variance = 0;
-    if (arguments_.startDate > today) {
-        // This calculation uses the (time-weighted) additivity of variance to calculate the result.
-        Real tsTime = jointCal.businessDaysBetween(today, arguments_.startDate, true, true);
-        Real teTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        Real fwdTime =
-            jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        if(fwdTime == 0)
-            variance = 0.0;
-        else
-            variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
-                    calculateFutureVariance(arguments_.startDate) * tsTime) /
-                   fwdTime;
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = 0;
-            results_.additionalResults["futureVariance"] = variance;
-        }
-    } else if (arguments_.startDate == today) {
-        // The only time the QL price works
-        variance = calculateFutureVariance(arguments_.maturityDate);
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = 0;
-            results_.additionalResults["futureVariance"] = variance;
-        }
-    } else {
-        // Get weighted average of Future and Realised variancies.
-        Real accVar = calculateAccruedVariance(jointCal);
-        Real futVar = calculateFutureVariance(arguments_.maturityDate);
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = accVar;
-            results_.additionalResults["futureVariance"] = futVar;
-        }
-        Real totalTime = jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        Real accTime = jointCal.businessDaysBetween(arguments_.startDate, today, true, true);
-        Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        if(totalTime == 0)
-            variance = 0.0;
-        else
-            variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
-    }
+    const bool hasCap = !close_enough(arguments_.cap, 0.0);
+    const bool hasFloor = !close_enough(arguments_.floor, 0.0);
+    const bool hasCapFloor = hasCap || hasFloor;
 
-    results_.additionalResults["totalVariance"] = variance;
+    QL_REQUIRE(!hasCapFloor || arguments_.isVariance,
+               "VarianceSwapBaseEngine: capfloor is only supported for MomentType Variance");
+
+    const DayCounter dc = ActualActual(ActualActual::ISDA);
+    const Time tStart = arguments_.startDate > today ? dc.yearFraction(today, arguments_.startDate) : 0.0;
+    const Time tMat = dc.yearFraction(today, arguments_.maturityDate);
+    const Time tau = tMat - tStart;
+    const Time tTotal = dc.yearFraction(arguments_.startDate, arguments_.maturityDate);
+    QL_REQUIRE(tau > 0.0 && tTotal > 0.0, "VarianceSwapBaseEngine: accrual period must be positive");
+
+    const Real accruedVariance = arguments_.startDate < today ? calculateAccruedVariance(jointCal) : 0.0;
+    const Real accruedIntegratedVariance =
+        arguments_.startDate < today ? accruedVariance * dc.yearFraction(arguments_.startDate, today) : 0.0;
+
+    // expected future integrated variance over [max(start, today), maturity]
+    Real EI = calculateFutureVariance(arguments_.maturityDate) * tMat;
+    if (tStart > 0.0)
+        EI -= calculateFutureVariance(arguments_.startDate) * tStart;
+
+    QL_REQUIRE(EI >= 0.0, "VarianceSwapBaseEngine: negative expected future integrated variance (" << EI << ")");
+
+    // Variance is defined here as the annualised volatility squared.
+    const Real variance = (accruedIntegratedVariance + EI) / tTotal;
+
+    if (generateAdditionalResults_) {
+        results_.additionalResults["accruedVariance"] = accruedVariance;
+        results_.additionalResults["futureVariance"] = EI / tau;
+        results_.additionalResults["totalVariance"] = variance;
+    }
 
     DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
     Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
     Real volStrike = std::sqrt(arguments_.strike);
 
-    if (isVariance_) {
+    if (hasCapFloor) {
+        const Real capLevel = hasCap ? arguments_.cap * arguments_.strike : Null<Real>();
+        const Real floorLevel = hasFloor ? arguments_.floor * arguments_.strike : Null<Real>();
+        const Real capValue =
+            hasCap ? undiscountedOptionValue(capLevel, true, accruedIntegratedVariance, tStart, tau, tTotal) : 0.0;
+        const Real floorValue =
+            hasFloor ? undiscountedOptionValue(floorLevel, false, accruedIntegratedVariance, tStart, tau, tTotal)
+                     : 0.0;
+
+        Real undiscounted;
+        std::string optionType;
+        if (arguments_.nakedOption) {
+            if (hasCap && hasFloor) {
+                undiscounted = floorValue - capValue;
+                optionType = "Collar";
+            } else if (hasCap) {
+                undiscounted = capValue;
+                optionType = "Cap";
+            } else {
+                undiscounted = floorValue;
+                optionType = "Floor";
+            }
+        } else {
+            // min(max(RV, F), C) - K = (RV - K) - (RV - C)^+ + (F - RV)^+
+            undiscounted = (variance - arguments_.strike) - capValue + floorValue;
+            optionType = "CappedFlooredSwap";
+        }
+
+        results_.variance = variance;
+        results_.value = multiplier * df * arguments_.notional * 10000.0 * undiscounted;
+
+        if (generateAdditionalResults_) {
+            results_.additionalResults["OptionType"] = optionType;
+            if (hasCap) {
+                results_.additionalResults["VarianceLevelCap"] = capLevel;
+                results_.additionalResults["UndiscountedCapValue"] = capValue;
+            }
+            if (hasFloor) {
+                results_.additionalResults["VarianceLevelFloor"] = floorLevel;
+                results_.additionalResults["UndiscountedFloorValue"] = floorValue;
+            }
+            results_.additionalResults["UndiscountedOptionValue"] = undiscounted;
+            results_.additionalResults["TimeToStart"] = tStart;
+            results_.additionalResults["FutureAccrualTime"] = tau;
+            results_.additionalResults["TotalAccrualTime"] = tTotal;
+        }
+    } else if (arguments_.isVariance) {
         results_.variance = variance;
         results_.value = multiplier * df * arguments_.notional * 10000.0 *
                          (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
     } else {
         const Real fairVolatility = std::sqrt(variance) + calculateConvexityAdjustment(variance);
         results_.variance = fairVolatility * fairVolatility;
-        results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volStrike); 
+        results_.value = multiplier * df * arguments_.notional * 100.0 * (fairVolatility - volStrike);
     }
 
     if (generateAdditionalResults_) {
@@ -176,5 +213,11 @@ Real VarianceSwapBaseEngine::calculateAccruedVariance(const Calendar& jointCal) 
 }
 
 Real VarianceSwapBaseEngine::calculateConvexityAdjustment(const Real variance) const { return 0.0; }
+
+Real VarianceSwapBaseEngine::undiscountedOptionValue(Real level, bool isCall, Real accruedIntegratedVariance,
+                                                     Time tStart, Time tau, Time tTotal) const {
+    QL_FAIL("VarianceSwapBaseEngine::undiscountedOptionValue(): unsupported, variance capfloor pricing is not "
+            "supported by this variance swap engine");
+}
 
 } // namespace QuantExt
