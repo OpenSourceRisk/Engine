@@ -40,20 +40,25 @@ using namespace QuantLib;
 
 //! Base engine builder for Variance Swaps
 class VarSwapEngineBuilderBase : public ore::data::CachingPricingEngineBuilder<string, const string&, const Currency&,
-                                                                               const AssetClass&, const MomentType&> {
+                                                                               const AssetClass&> {
 public:
-    VarSwapEngineBuilderBase(const string& model, const string& engine)
-        : CachingEngineBuilder(model, engine, {"EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap"}) {}
+    VarSwapEngineBuilderBase(const string& model, const string& engine,
+                             const set<string>& products = {"EquityVarianceSwap", "FxVarianceSwap",
+                                                            "CommodityVarianceSwap"})
+        : CachingEngineBuilder(model, engine, products) {}
 
 protected:
-    string keyImpl(const string& underlyingName, const Currency& ccy, const AssetClass& assetClassUnderlying,
-                   const MomentType& momentType) override;
+    string keyImpl(const string& underlyingName, const Currency& ccy, const AssetClass& assetClassUnderlying) override;
 
     //! build the underlying index and its process
     void buildUnderlyingIndexAndProcess(const string& underlyingName, const Currency& ccy,
                                         const AssetClass& assetClassUnderlying,
                                         QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& gbsp,
                                         QuantLib::ext::shared_ptr<Index>& index);
+
+    Handle<QuantExt::GenericHestonModel>
+    buildHestonModel(const string& underlyingName,
+                     const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& gbsp);
 };
 
 //! Replication Engine Builder for Variance Swaps
@@ -68,8 +73,7 @@ public:
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying,
-                                                                const MomentType& momentType) override;
+                                                                const AssetClass& assetClassUnderlying) override;
 };
 
 //! Analytical Heston Engine Builder for Variance Swaps
@@ -79,13 +83,16 @@ protected:
  */
 class VarSwapHestonEngineBuilder : public VarSwapEngineBuilderBase {
 public:
-    VarSwapHestonEngineBuilder()
-        : VarSwapEngineBuilderBase("Heston", "AnalyticalHestonVarianceSwapEngine") {}
+    explicit VarSwapHestonEngineBuilder(const string& engine = "AnalyticalHestonVarianceSwapEngine")
+        : VarSwapEngineBuilderBase("Heston", engine,
+                                   {"EquityVarianceSwap", "FxVarianceSwap", "CommodityVarianceSwap",
+                                    "EquityVarianceCapFloor", "FxVarianceCapFloor", "CommodityVarianceCapFloor",
+                                    "EquityCappedFlooredVarianceSwap", "FxCappedFlooredVarianceSwap",
+                                    "CommodityCappedFlooredVarianceSwap"}) {}
 
 protected:
     virtual QuantLib::ext::shared_ptr<PricingEngine> engineImpl(const string& underlyingName, const Currency& ccy,
-                                                                const AssetClass& assetClassUnderlying,
-                                                                const MomentType& momentType) override;
+                                                                const AssetClass& assetClassUnderlying) override;
 };
 
 class VarSwapScriptedEngineBuilder : public DelegatingEngineBuilder {
