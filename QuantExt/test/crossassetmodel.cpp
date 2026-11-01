@@ -66,7 +66,7 @@
 #include <qle/models/jyimpliedzeroinflationtermstructure.hpp>
 #include <qle/models/lgm.hpp>
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
@@ -5156,8 +5156,8 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
     Settings::instance().evaluationDate() = lastMat;
     QuantLib::ext::shared_ptr<LgmImpliedDefaultTermStructure> probMc =
         QuantLib::ext::make_shared<LgmImpliedDefaultTermStructure>(model, 0, 0);
-    QuantLib::ext::shared_ptr<LgmImpliedYieldTermStructure> ytsMc =
-        QuantLib::ext::make_shared<LgmImpliedYieldTermStructure>(Handle<LGM>(model->lgm(0)));
+    QuantLib::ext::shared_ptr<ModelImpliedYieldTermStructure> ytsMc =
+        QuantLib::ext::make_shared<ModelImpliedYieldTermStructure>(Handle<IrModel>(model->irModel(0)));
     QuantLib::ext::shared_ptr<QuantExt::MidPointCdsEngine> dynamicEngine = QuantLib::ext::make_shared<QuantExt::MidPointCdsEngine>(
         Handle<DefaultProbabilityTermStructure>(probMc), 0.4, Handle<YieldTermStructure>(ytsMc));
     underlying->setPricingEngine(dynamicEngine);
@@ -5169,7 +5169,7 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
         Real crz = path.value[1][l];
         Real cry = path.value[2][l];
         probMc->move(lastMat, crz, cry);
-        ytsMc->move(lastMat, irz);
+        ytsMc->move(lastMat, Array{irz});
         Real surv = model->crlgm1fS(0, 0, T, T, crz, cry).first;
         Real npv = surv * std::max(underlying->NPV(), 0.0) / model->numeraireRatio(0, T, irz);
         cdso(npv);

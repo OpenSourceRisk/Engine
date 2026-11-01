@@ -1426,8 +1426,8 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         std::size_t colTradeId = npvReport->columnPosition("TradeId");
         std::size_t colNpvBase = npvReport->columnPosition("NPV(Base)");
         for (Size r = 0; r < npvReport->rows(); ++r) {
-            cubeNpvOverlay[boost::get<std::string>(npvReport->data(colTradeId, r))] =
-                boost::get<double>(npvReport->data(colNpvBase, r));
+            cubeNpvOverlay[std::get<std::string>(npvReport->data(colTradeId, r))] =
+                std::get<double>(npvReport->data(colNpvBase, r));
         }
     }
 
@@ -1534,8 +1534,10 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
             // Build the residual portfolio for the classic cube generation, i.e. strip out the AMC part
             for (auto const& [tradeId, trade] : inputs_->portfolio()->trades()) {
-                if (xvaVars->amcTradeTypes_.find(trade->tradeType()) == xvaVars->amcTradeTypes_.end())
+                if (xvaVars->amcTradeTypes_.find(trade->tradeType()) == xvaVars->amcTradeTypes_.end()) {
                     residualPortfolio->add(trade);
+                    DLOG("adding " << tradeId << " to residual portfolio (non-amc part)");
+                }
             }
 
             LOG("AMC portfolio size " << amcPortfolio_->size());
@@ -1671,7 +1673,7 @@ void XvaAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
         map<string, string> nettingSetMap = analytic()->portfolio()->nettingSetMap();
         auto report = QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
         ReportWriter(inputs_->reportNaString()).writeCashflowCube(*report, cashflowCube_, nettingSetMap);
-        analytic()->addReport(LABEL, "cashflowcube", report);
+        analytic()->addReport(LABEL, "cashflowcubereport", report);
     }
 
     if (runXva_ || runPFE_) {

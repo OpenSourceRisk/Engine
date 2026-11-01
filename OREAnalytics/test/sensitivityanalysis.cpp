@@ -18,7 +18,7 @@
 
 #include <ored/utilities/instrumentparsers.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/sensicube.hpp>
@@ -75,8 +75,6 @@ using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using testsuite::buildBermudanSwaption;
 using testsuite::buildCap;
 using testsuite::buildCommodityForward;
@@ -249,11 +247,11 @@ void testPortfolioSensitivity(ObservationMode::Mode om) {
     ValuationEngine engine(today, dg, simMarket,
                            factory->modelBuilders()); // last argument required for model recalibration
     // run scenarios and fill the cube
-    cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(
         today, portfolio->ids(), vector<Date>(1, today), scenarioGenerator->samples());
     engine.buildCube(portfolio, cube, calculators);
-    t.stop();
+    t = QuantExt::os::nanosecondsClock() - t;
 
     struct Results {
         string id;
@@ -846,7 +844,7 @@ void testPortfolioSensitivity(ObservationMode::Mode om) {
                                                                  << gamma << ", computed=" << gammaMap[p]);
     }
 
-    BOOST_TEST_MESSAGE("Cube generated in " << t.format(default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("Cube generated in " << t * 1e-9 << " seconds");
     ObservationMode::instance().setMode(backupMode);
     IndexManager::instance().clearHistories();
 }
@@ -2446,13 +2444,13 @@ BOOST_AUTO_TEST_CASE(testWriteScenarioReportBaseCurrency) {
     BOOST_CHECK_EQUAL(report.rows(), 1);
 
     // Verify column data values including adjacent Base NPV for alignment confidence
-    BOOST_CHECK_CLOSE(boost::get<double>(report.data(3, 0)), 100.0, 1e-8);
-    BOOST_CHECK_EQUAL(boost::get<string>(report.data(8, 0)), baseCurrency);
+    BOOST_CHECK_CLOSE(std::get<double>(report.data(3, 0)), 100.0, 1e-8);
+    BOOST_CHECK_EQUAL(std::get<string>(report.data(8, 0)), baseCurrency);
 
     // Verify currency pass-through with a different value
     InMemoryReport report2;
     ReportWriter().writeScenarioReport(report2, {sensiCube}, "USD");
-    BOOST_CHECK_EQUAL(boost::get<string>(report2.data(8, 0)), "USD");
+    BOOST_CHECK_EQUAL(std::get<string>(report2.data(8, 0)), "USD");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

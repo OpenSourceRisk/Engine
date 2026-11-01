@@ -22,7 +22,7 @@
 #include <ored/utilities/toplevelfixture.hpp>
 #include <test/oreatoplevelfixture.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/filteredsensitivitystream.hpp>
@@ -64,8 +64,6 @@ using namespace boost::unit_test_framework;
 using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 namespace {
 
@@ -541,8 +539,7 @@ QuantLib::ext::shared_ptr<Portfolio> buildPortfolio(Size portfolioSize, QuantLib
 
 void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bool crossGammas,
                       ObservationMode::Mode om) {
-    cpu_timer t_base;
-    t_base.start();
+    unsigned long long t_base = QuantExt::os::nanosecondsClock();
     Size portfolioSize = bigPortfolio ? 100 : 1;
     string om_str = (om == ObservationMode::Mode::None)
                         ? "None"
@@ -601,13 +598,12 @@ void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bo
     QuantLib::ext::shared_ptr<EngineFactory> factory = QuantLib::ext::make_shared<EngineFactory>(data, initMarket);
     QuantLib::ext::shared_ptr<Portfolio> portfolio = buildPortfolio(portfolioSize, factory);
 
-    cpu_timer t2;
-    t2.start();
+    unsigned long long t2 = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sa = QuantLib::ext::make_shared<SensitivityAnalysis>(
         portfolio, initMarket, Market::defaultConfiguration, data, simMarketData, sensiData, false);
     sa->generateSensitivities();
-    t2.stop();
-    Real elapsed = t2.elapsed().wall * 1e-9;
+    t2 = QuantExt::os::nanosecondsClock() - t2;
+    Real elapsed = t2 * 1e-9;
     Size numScenarios = sa->scenarioGenerator()->samples();
     Size scenarioSize = sa->scenarioGenerator()->scenarios().front()->keys().size();
     BOOST_TEST_MESSAGE("number of scenarios=" << numScenarios);
@@ -615,12 +611,12 @@ void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bo
     BOOST_TEST_MESSAGE("time = " << elapsed << " seconds");
     Real avTime = (elapsed / ((Real)(numScenarios * portfolioSize)));
     BOOST_TEST_MESSAGE("Average pricing time =  " << avTime << " seconds");
-    BOOST_TEST_MESSAGE("Memory usage - " << os::getMemoryUsage());
+    BOOST_TEST_MESSAGE("Memory usage - " << ore::data::os::getMemoryUsage());
 
     ObservationMode::instance().setMode(backupOm);
-    t_base.stop();
+    t_base = QuantExt::os::nanosecondsClock() - t_base;
 
-    BOOST_TEST_MESSAGE("total time = " << t_base.format(default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << t_base * 1e-9 << " seconds");
 }
 } // namespace
 

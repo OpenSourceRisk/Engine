@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -336,6 +337,7 @@ void CrossAssetModelScenarioGenerator::init() {
         curves_.push_back(
             QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(
                 Handle<IrModel>(model_->irModel(j)), dc, true));
+        curves_.back()->enableCache(dates_.size());
     }
 
     indexCcyIdx_.resize(n_indices_);
@@ -347,6 +349,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedFwdCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(indexCcyIdx_[j])), fts, dc, true);
+        impliedFwdCurve->enableCache(dates_.size());
         fwdCurves_.push_back(impliedFwdCurve);
         indices_.push_back(index->clone(Handle<YieldTermStructure>(impliedFwdCurve)));
     }
@@ -360,6 +363,7 @@ void CrossAssetModelScenarioGenerator::init() {
         auto impliedYieldCurve =
             QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
                 Handle<IrModel>(model_->irModel(yieldCurveCcyIndex_[j])), yts, dc, true);
+        impliedYieldCurve->enableCache(dates_.size());
         yieldCurves_.push_back(impliedYieldCurve);
     }
 
@@ -485,7 +489,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
     }
 
-    auto timingStart = data::os::nanosecondsClock();
+    auto timingStart = QuantExt::os::nanosecondsClock();
 
     std::vector<Array> ir_state(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
@@ -777,7 +781,7 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
 
     }
 
-    timing_ += data::os::nanosecondsClock() - timingStart;
+    timing_ += QuantExt::os::nanosecondsClock() - timingStart;
 
     if (totalSamples_ == currentSample_ && !amcPathDataOutput_.empty()) {
         LOG("Serialize paths, fx and irState buffers to'" << amcPathDataOutput_ << "'");

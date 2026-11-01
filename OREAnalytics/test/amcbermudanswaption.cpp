@@ -75,7 +75,7 @@
 #include <ql/time/daycounters/actual360.hpp>
 #include <ql/time/daycounters/thirty360.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 #include "testmarket.hpp"
 
@@ -670,10 +670,10 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
     portfolio->add(trade);
     QuantLib::ext::shared_ptr<NPVCube> outputCube = QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(
         referenceDate, std::set<string>{"DummyTradeId"}, grid->dates(), testCase.samples);
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     amcValEngine.buildCube(portfolio, outputCube);
-    timer.stop();
-    Real amcTime = timer.elapsed().wall * 1e-9;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real amcTime = timer * 1e-9;
 
     // epe computation (this is divided by the number of samples below)
     for (Size j = 0; j < grid->dates().size(); ++j) {
@@ -688,11 +688,11 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
 
     Real amcNPV = outputCube->getT0(0, 0) / fx; // convert back to USD, cube contains base ccy values
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     swaption->setPricingEngine(engineGrid);
     Real gridNPV = swaption->NPV();
-    timer.stop();
-    Real gridTime0 = timer.elapsed().wall * 1e-9;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real gridTime0 = timer * 1e-9;
 
     BOOST_CHECK_MESSAGE((std::abs(gridNPV - amcNPV) <= testCase.tolerance),
                         "Can not verify gridNPV (" << gridNPV << ") and amcNPV (" << amcNPV << ")"
@@ -717,7 +717,7 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
             Size idx = 0, fixIdx = 0;
             Size gridCnt = testCase.gridEvalEachNth;
             for (Date date : grid->dates()) {
-                timer.start();
+                timer = QuantExt::os::nanosecondsClock();
                 // if we use cached results, we do not need the sim market
                 simMarket->update(date);
                 // set fixings
@@ -742,18 +742,18 @@ BOOST_DATA_TEST_CASE(testBermudanSwaptionExposure, boost::unit_test::data::make(
                     vanillaswapNs->update();
                     vanillaswapshortNs->update();
                 }
-                timer.stop();
-                updateTime += timer.elapsed().wall * 1e-9;
+                timer = QuantExt::os::nanosecondsClock() - timer;
+                updateTime += timer * 1e-9;
                 Real numeraire = simMarket->numeraireRatio();
                 Real fx = 1.0;
                 if (!testCase.inBaseCcy)
                     fx = simMarket->fxRate("USDEUR")->value();
                 // swaption epe accumulation
                 if (--gridCnt == 0) {
-                    timer.start();
+                    timer = QuantExt::os::nanosecondsClock();
                     swaption_epe_grid[idx] += std::max(wrapperGrid->NPV() * fx, 0.0) / numeraire;
-                    timer.stop();
-                    gridTime += timer.elapsed().wall * 1e-9;
+                    timer = QuantExt::os::nanosecondsClock() - timer;
+                    gridTime += timer * 1e-9;
                     gridCnt = testCase.gridEvalEachNth;
                 }
                 idx++;

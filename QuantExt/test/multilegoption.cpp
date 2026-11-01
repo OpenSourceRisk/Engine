@@ -43,7 +43,7 @@
 #include <ql/time/daycounters/actual360.hpp>
 #include <ql/time/daycounters/thirty360.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <sstream>
 
 using namespace QuantLib;
@@ -597,13 +597,13 @@ BOOST_FIXTURE_TEST_CASE(testBermudanSwaption, BermudanTestData) {
     Real npv0 = swaption->NPV();
     BOOST_TEST_MESSAGE("npv (numeric lgm swaption engine): underlying = " << npvUnd0 << ", option = " << npv0);
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     multiLegOption->setPricingEngine(mcMultiLegOptionEngine);
     Real npvUnd1 = multiLegOption->result<Real>("underlyingNpv");
     Real npv1 = multiLegOption->NPV();
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
     BOOST_TEST_MESSAGE("npv (multi leg option engine)    : underlying = "
-        << npvUnd1 << ", option = " << npv1 << ", timing " << timer.elapsed().wall * 1e-6 << " ms");
+        << npvUnd1 << ", option = " << npv1 << ", timing " << timer * 1e-6 << " ms");
 
     BOOST_CHECK_SMALL(std::abs(npvUnd0 - npvUnd1), 1.0E-4);
     BOOST_CHECK_SMALL(std::abs(npv0 - npv1), 1.0E-4);
@@ -661,10 +661,10 @@ BOOST_AUTO_TEST_CASE(testFxOption) {
         xasset, SobolBrownianBridge, SobolBrownianBridge, 25000, 0, 42, 42, 4, LsmBasisSystem::Monomial);
 
     multiLegOption->setPricingEngine(mcMultiLegOptionEngine);
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Real npv1 = multiLegOption->NPV();
-    timer.stop();
-    BOOST_TEST_MESSAGE("npv (multi leg option engine)        : " << npv1 << ", timing " << timer.elapsed().wall * 1e-6
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("npv (multi leg option engine)        : " << npv1 << ", timing " << timer * 1e-6
                                                                  << " ms");
 
     BOOST_CHECK_SMALL(std::abs(npv1 - npv0), 1.0E-4);

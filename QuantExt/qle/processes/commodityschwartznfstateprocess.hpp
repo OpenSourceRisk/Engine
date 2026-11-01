@@ -25,6 +25,7 @@
 #define quantext_com_schwartz_nf_stateprocess_hpp
 
 #include <ql/stochasticprocess.hpp>
+#include <ql/processes/pathindependentcache.hpp>
 #include <qle/models/commodityschwartznfmodel.hpp>
 #include <ql/processes/eulerdiscretization.hpp>
 
@@ -57,20 +58,13 @@ public:
     Matrix diffusion(Time t, const Array& s) const override;
     //@}
 
-    // enables and resets the cache, once enabled the simulated times must stay the stame
-    void resetCache(const Size timeSteps) const;
+    // Enables and resets caching for a fixed, repeated time grid; zero disables caching.
+    void resetCache(const Size timeSteps) const override;
 private:
     QuantLib::ext::shared_ptr<CommoditySchwartzNfParametrization> parametrization_;
     CommoditySchwartzNfModel::Discretization discretization_;
-
-    mutable bool cacheNotReady_drift_ = true;
-    mutable bool cacheNotReady_diffusion_ = true;
-    mutable Size timeStepsToCache_drift_ = 0;
-    mutable Size timeStepsToCache_diffusion_ = 0;
-    mutable Size timeStepCache_drift_ = 0;
-    mutable Size timeStepCache_diffusion_ = 0;
-    mutable std::vector<Matrix> cache_drift_;
-    mutable std::vector<Matrix> cache_diffusion_;
+    mutable PathIndependentCache<Array> kappaCache_;
+    mutable PathIndependentCache<Matrix> diffusionCache_;
 };
 
 } // namespace QuantExt

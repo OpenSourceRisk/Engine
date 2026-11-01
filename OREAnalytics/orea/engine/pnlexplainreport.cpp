@@ -97,7 +97,7 @@ void PnlExplainReport::createReports(const QuantLib::ext::shared_ptr<MarketRiskR
     //copy pnl report colums to pnl explain report
     for (QuantLib::Size i = 0; i < pnlReportColumnSize_; i++) {
         //columns with double has 6 decimal digit
-        if (pnlReport->columnType(i).which() == 1)
+        if (pnlReport->columnType(i).index() == 1)
             pnlExplainReport->addColumn(pnlReport->header(i), pnlReport->columnType(i), 6);
         else
             pnlExplainReport->addColumn(pnlReport->header(i), pnlReport->columnType(i));
@@ -232,7 +232,7 @@ void PnlExplainReport::closeReports(const QuantLib::ext::shared_ptr<MarketRiskRe
         QuantLib::ext::dynamic_pointer_cast<ore::data::InMemoryReport>(reports->reports().at(2)); 
 
     for (Size j = 0; j <  pnlReport->rows(); j++) {
-        string tradeId = boost::get<std::string>(pnlReport->data(0, j));
+        string tradeId = std::get<std::string>(pnlReport->data(0, j));
         PnlExplainResults res;
         const auto& r = results_.find(tradeId);
         if (r == results_.end())
@@ -272,9 +272,9 @@ void PnlExplainReport::closeReports(const QuantLib::ext::shared_ptr<MarketRiskRe
                 .add(res.comVega);
             // close rf level results
             for (Size k = 0; k <  sensireport->rows(); k++) {
-                string tradeIdSensi = boost::get<std::string>(sensireport->data(0, k));
+                string tradeIdSensi = std::get<std::string>(sensireport->data(0, k));
                 if(tradeId == tradeIdSensi){
-                    string rfId = boost::get<std::string>(sensireport->data(2, k));
+                    string rfId = std::get<std::string>(sensireport->data(2, k));
                     string tradeId_rfId = tradeId + "_" + rfId;
                     PnlExplainResults res;
                     const auto& r = results_.find(tradeId_rfId);

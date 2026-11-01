@@ -62,7 +62,7 @@
 
 #include <test/oreatoplevelfixture.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace std;
 using namespace QuantLib;
@@ -676,11 +676,11 @@ void ParSensitivityAnalysisTest::testPortfolioZeroSensitivity() {
     calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(simMarketData->baseCcy()));
     ValuationEngine engine(today, dg, simMarket);
     // run scenarios and fill the cube
-    boost::timer::cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<InMemoryCubeOpt<double>>(
         today, portfolio->ids(), vector<Date>(1, today), scenarioGenerator->samples());
     engine.buildCube(portfolio, cube, calculators);
-    double elapsed = t.elapsed().wall * 1e-9;
+    double elapsed = (QuantExt::os::nanosecondsClock() - t) * 1e-9;
 
     struct Results {
         string id;

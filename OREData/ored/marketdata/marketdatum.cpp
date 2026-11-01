@@ -19,6 +19,7 @@
 #include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
 
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>

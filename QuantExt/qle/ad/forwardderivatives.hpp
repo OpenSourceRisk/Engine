@@ -57,12 +57,14 @@ void forwardDerivatives(
 
             // delete the values in the previous red block
 
-            auto range = g.redBlockRanges()[redBlockId - 1];
-            QL_REQUIRE(range.second != ComputationGraph::nan,
-                       "forwardDerivatives(): red block " << redBlockId << " was not closed.");
-            for (std::size_t n = range.first; n < range.second; ++n) {
-                if (g.redBlockId(n) == redBlockId && !fwdOpKeepNodes[n])
-                    deleter(values[n]);
+            if (redBlockId > 0) {
+                auto range = g.redBlockRanges()[redBlockId - 1];
+                QL_REQUIRE(range.second != ComputationGraph::nan,
+                           "forwardDerivatives(): red block " << redBlockId << " was not closed.");
+                for (std::size_t n = range.first; n < range.second; ++n) {
+                    if (g.redBlockId(n) == redBlockId && !fwdOpKeepNodes[n])
+                        deleter(values[n]);
+                }
             }
 
             // populate the values in the current red block

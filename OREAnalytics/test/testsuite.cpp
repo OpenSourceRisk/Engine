@@ -21,8 +21,7 @@
 
 // Boost
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
-using boost::timer::cpu_timer;
+#include <qle/utilities/osutils.hpp>
 
 // Boost.Test
 #define BOOST_TEST_MODULE "OREAnalyticsTestSuite"
@@ -49,10 +48,6 @@ using ore::test::setupTestLogging;
 #include <qle/auto_link.hpp>
 #define BOOST_LIB_NAME boost_serialization
 #include <boost/config/auto_link.hpp>
-#define BOOST_LIB_NAME boost_timer
-#include <boost/config/auto_link.hpp>
-#define BOOST_LIB_NAME boost_chrono
-#include <boost/config/auto_link.hpp>
 #endif
 
 // Global base path variable
@@ -75,8 +70,8 @@ public:
 
     // Method called in destructor to log time taken
     void stopTimer() {
-        t.stop();
-        double seconds = t.elapsed().wall * 1e-9;
+        const unsigned long long elapsed = QuantExt::os::nanosecondsClock() - t;
+        double seconds = elapsed * 1e-9;
         int hours = int(seconds / 3600);
         seconds -= hours * 3600;
         int minutes = int(seconds / 60);
@@ -95,7 +90,7 @@ public:
 
 private:
     // Timing the test run
-    cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
 };
 
 // Breaking change in 1.65.0

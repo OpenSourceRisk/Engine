@@ -67,7 +67,7 @@
 #include <ql/time/daycounters/thirty360.hpp>
 #include "testmarket.hpp"
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -75,8 +75,6 @@ using namespace boost::unit_test_framework;
 using namespace ore::analytics;
 using namespace ore::data;
 using namespace ore;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using testsuite::TestMarket;
 
 namespace {
@@ -371,7 +369,7 @@ void test_crossasset(bool sobol, bool antithetic, bool brownianBridge) {
     Size samples = 10000;
     Real eur = 0.0, usd = 0.0, gbp = 0.0, eur2 = 0.0, usd2 = 0.0, gbp2 = 0.0, eur3 = 0.0;
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     for (Size i = 0; i < samples; i++) {
         for (Date d : grid->dates()) {
             QuantLib::ext::shared_ptr<Scenario> scenario = scenGen->next(d);
@@ -401,7 +399,7 @@ void test_crossasset(bool sobol, bool antithetic, bool brownianBridge) {
             }
         }
     }
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
 
     eur /= samples;
     gbp /= samples;
@@ -449,7 +447,7 @@ void test_crossasset(bool sobol, bool antithetic, bool brownianBridge) {
     BOOST_TEST_MESSAGE("GBP 10Y Discount in EUR: " << gbp2 << " vs " << gbpExpected2);
     BOOST_TEST_MESSAGE("USD 10Y Discount in EUR: " << usd2 << " vs " << usdExpected2);
     BOOST_TEST_MESSAGE("EUHICPXT CPI:  " << eur3 << " vs " << eurExpected3);
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w"));
+    BOOST_TEST_MESSAGE("Simulation time " << timer * 1e-9);
 }
 
 BOOST_AUTO_TEST_CASE(testCrossAssetMersenneTwister) {
@@ -540,15 +538,21 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket) {
     Real usdExpected = d.market->fxRate("USDEUR")->value() * d.market->discountCurve("USD")->discount(d2);
     Real usdExpected2 = d.market->fxRate("USDEUR")->value() * d.market->discountCurve("USD")->discount(d1);
 
-    cpu_timer timer;
+    unsigned long long timer = 0;
+    unsigned long long timerStart = QuantExt::os::nanosecondsClock();
+    bool timerRunning = true;
     Real updateTime = 0.0;
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
         for (Date d : grid->dates()) {
-            timer.resume();
+            if (!timerRunning) {
+                timerStart = QuantExt::os::nanosecondsClock();
+                timerRunning = true;
+            }
             simMarket->update(d);
-            timer.stop();
-            updateTime += timer.elapsed().wall * 1e-9;
+            timer += QuantExt::os::nanosecondsClock() - timerStart;
+            timerRunning = false;
+            updateTime += timer * 1e-9;
             if (d == grid->dates().back()) {
                 Real numeraire = simMarket->numeraireRatio();
                 Real usdeurFX = simMarket->fxRate("USDEUR")->value();
@@ -615,7 +619,7 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket) {
     BOOST_TEST_MESSAGE("EUR " << QuantLib::io::iso_date(d1) << " Discount:        " << eur2 << " vs " << eurExpected2);
     BOOST_TEST_MESSAGE("GBP " << QuantLib::io::iso_date(d1) << " Discount in EUR: " << gbp2 << " vs " << gbpExpected2);
     BOOST_TEST_MESSAGE("USD " << QuantLib::io::iso_date(d1) << " Discount in EUR: " << usd2 << " vs " << usdExpected2);
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w") << ", update time " << updateTime);
+    BOOST_TEST_MESSAGE("Simulation time " << timer * 1e-9 << ", update time " << updateTime);
 }
 
 BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
@@ -686,7 +690,9 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
     Handle<YieldTermStructure> gbpIndexCurve(
         QuantLib::ext::make_shared<FlatForward>(d.referenceDate, 0.04, ActualActual(ActualActual::ISDA)));
 
-    cpu_timer timer;
+    unsigned long long timer = 0;
+    unsigned long long timerStart = QuantExt::os::nanosecondsClock();
+    bool timerRunning = true;
 
     Real updateTime = 0.0;
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
@@ -694,10 +700,14 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
         Sample<MultiPath> path = pathGen.next();
         Size idx = 0;
         for (Date date : grid->dates()) {
-            timer.resume();
+            if (!timerRunning) {
+                timerStart = QuantExt::os::nanosecondsClock();
+                timerRunning = true;
+            }
             simMarket->update(date);
-            timer.stop();
-            updateTime += timer.elapsed().wall * 1e-9;
+            timer += QuantExt::os::nanosecondsClock() - timerStart;
+            timerRunning = false;
+            updateTime += timer * 1e-9;
             // compare a sample of the simulated data with a parallel direct run of the model
             // sim market
             Real numeraire = simMarket->numeraireRatio();
@@ -755,7 +765,7 @@ BOOST_AUTO_TEST_CASE(testCrossAssetSimMarket2) {
                                                            << gbpIndex << ", model = " << gbpIndex_m);
         }
     }
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w") << ", update time " << updateTime);
+    BOOST_TEST_MESSAGE("Simulation time " << timer * 1e-9 << ", update time " << updateTime);
 }
 
 BOOST_AUTO_TEST_CASE(testVanillaSwapExposure) {
@@ -842,14 +852,19 @@ BOOST_AUTO_TEST_CASE(testVanillaSwapExposure) {
     // collect discounted epe
     std::vector<Real> swap_eur_epe(grid->dates().size()), swap_usd_epe(grid->dates().size());
 
-    cpu_timer timer;
+    unsigned long long timer = 0;
+    unsigned long long timerStart = QuantExt::os::nanosecondsClock();
+    bool timerRunning = true;
 
     Real updateTime = 0.0;
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
         Size idx = 0;
         for (Date date : grid->dates()) {
-            timer.resume();
+            if (!timerRunning) {
+                timerStart = QuantExt::os::nanosecondsClock();
+                timerRunning = true;
+            }
             simMarket->update(date);
             // do not include the first payments (to be comparable with a standard swaption)
             // i.e. set a settlement lag that kills this payment
@@ -866,8 +881,9 @@ BOOST_AUTO_TEST_CASE(testVanillaSwapExposure) {
             // take care of the instrument update ourselves
             swap_eur->update();
             swap_usd->update();
-            timer.stop();
-            updateTime += timer.elapsed().wall * 1e-9;
+            timer += QuantExt::os::nanosecondsClock() - timerStart;
+            timerRunning = false;
+            updateTime += timer * 1e-9;
             Real numeraire = simMarket->numeraireRatio();
             Real usdeurFX = simMarket->fxRate("USDEUR")->value();
             // swap
@@ -876,7 +892,7 @@ BOOST_AUTO_TEST_CASE(testVanillaSwapExposure) {
             idx++;
         }
     }
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w") << ", update time " << updateTime);
+    BOOST_TEST_MESSAGE("Simulation time " << timer * 1e-9 << ", update time " << updateTime);
 
     // compute summary statistics for swap
     Real tol_eur = 4.0E-4, tol_usd = 13.0E-4;
@@ -978,7 +994,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposure) {
 
     // collect discounted epe
     Real fxfwd_epe = 0.0, fxoption_epe = 0.0;
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
 
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
@@ -995,7 +1011,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposure) {
             }
         }
     }
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w"));
+    BOOST_TEST_MESSAGE("Simulation time " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9);
 
     // compute summary statistics for swap
     Real tol = 1.5E-4;
@@ -1100,7 +1116,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposureZeroIrVol) {
 
     // collect discounted epe
     std::vector<Real> fxfwd_epe(grid->dates().size(), 0.0);
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
 
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
@@ -1114,7 +1130,7 @@ BOOST_AUTO_TEST_CASE(testFxForwardExposureZeroIrVol) {
             fxfwd_epe[idx++] += std::max(fxfwd->NPV(), 0.0) / numeraire; // NPV is in EUR already by engine construction
         }
     }
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w"));
+    BOOST_TEST_MESSAGE("Simulation time " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9);
 
     // compute summary statistics for swap
     Real tol = 3.0E-4;
@@ -1227,7 +1243,7 @@ BOOST_AUTO_TEST_CASE(testCpiSwapExposure) {
 
     // collect discounted epe
     Real cpiSwap_epe = 0.0;
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
         simMarket->update(grid->dates().back());
@@ -1238,7 +1254,7 @@ BOOST_AUTO_TEST_CASE(testCpiSwapExposure) {
         Real numeraire = simMarket->numeraireRatio();
         cpiSwap_epe += std::max(cpiSwap->NPV(), 0.0) / numeraire;
     }
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w"));
+    BOOST_TEST_MESSAGE("Simulation time " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9);
 
     // compute summary statistics for swap
     Real tol = 3.0E-4;

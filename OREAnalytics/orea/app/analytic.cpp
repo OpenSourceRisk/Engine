@@ -38,8 +38,6 @@ using namespace ore::data;
 using namespace std::filesystem;
 
 using std::setprecision;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 namespace ore {
 namespace analytics {
@@ -315,9 +313,9 @@ void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLo
         ALOG("Skip building the market due to missing today's market parameters in configurations"); 
     }
     const bool returnTimer = true;
-    QuantLib::ext::optional<cpu_timer> mTimer = stopTimer("buildMarket()", returnTimer);
+    QuantLib::ext::optional<unsigned long long> mTimer = stopTimer("buildMarket()", returnTimer);
     if (mTimer)
-        LOG("Market Build time " << setprecision(2) << mTimer->format(default_places, "%w") << " sec");
+        LOG("Market Build time " << setprecision(2) << *mTimer * 1e-9 << " sec");
 }
 
 void Analytic::applyOffsetScenario(bool continueOnError, bool useSpreadedTermStructures, bool overrideTenors) {

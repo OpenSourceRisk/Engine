@@ -253,7 +253,6 @@ models/lgm.cpp
 models/lgmconvolutionsolver2.cpp
 models/lgmfdsolver.cpp
 models/lgmimplieddefaulttermstructure.cpp
-models/lgmimpliedyieldtermstructure.cpp
 models/lgmvectorised.cpp
 models/linearannuitymapping.cpp
 models/linkablecalibratedmodel.cpp
@@ -502,6 +501,7 @@ utilities/creditindexconstituentcurvecalibration.cpp
 utilities/fairrate.cpp
 utilities/inflation.cpp
 utilities/intradaypower.cpp
+utilities/osutils.cpp
 utilities/ratehelpers.cpp
 utilities/time.cpp)
 
@@ -879,7 +879,6 @@ models/lgmbackwardsolver.hpp
 models/lgmconvolutionsolver2.hpp
 models/lgmfdsolver.hpp
 models/lgmimplieddefaulttermstructure.hpp
-models/lgmimpliedyieldtermstructure.hpp
 models/lgmvectorised.hpp
 models/linearannuitymapping.hpp
 models/linkablecalibratedmodel.hpp
@@ -1197,8 +1196,8 @@ utilities/fairrate.hpp
 utilities/inflation.hpp
 utilities/interpolation.hpp
 utilities/intradaypower.hpp
+utilities/osutils.hpp
 utilities/localiborcouponsettings.hpp
-utilities/mcstats.hpp
 utilities/ratehelpers.hpp
 utilities/savedobservablesettings.hpp
 utilities/scenarioinformation.hpp

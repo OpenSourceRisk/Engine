@@ -273,8 +273,8 @@ EquityMarginLeg::operator Leg() const {
         }
 
         InterestRate rate;
-        if ((i-1) < couponRates_.size())
-            rate = couponRates_[i-1];
+        if (i < couponRates_.size())
+            rate = couponRates_[i];
         else
             rate = couponRates_.back();
 

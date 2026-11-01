@@ -9,7 +9,7 @@
 
 #include <qle/time/dateutilities.hpp>
 
-#include <boost/variant.hpp>
+#include <variant>
 
 #include <ql/compounding.hpp>
 #include <ql/time/businessdayconvention.hpp>
@@ -37,7 +37,7 @@ QuantLib::Compounding parseCompounding(const string& s);
 QuantLib::Weekday parseWeekday(const std::string& s);
 QuantLib::Month parseMonth(const std::string& s);
 
-boost::variant<QuantLib::Date, QuantLib::Period> parseDateOrPeriod(const string& s);
+std::variant<QuantLib::Date, QuantLib::Period> parseDateOrPeriod(const string& s);
 void parseDateOrPeriod(const string& s, QuantLib::Date& d, QuantLib::Period& p, bool& isDate);
 
 QuantLib::Date calculateMporDate(const QuantLib::Size& mporDays, const QuantLib::Date& asOf = QuantLib::Date(),

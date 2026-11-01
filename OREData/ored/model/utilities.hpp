@@ -48,8 +48,7 @@
 #include <ql/termstructures/volatility/inflation/cpivolatilitystructure.hpp>
 #include <ql/timegrid.hpp>
 
-#include <boost/variant.hpp>
-
+#include <variant>
 #include <vector>
 
 namespace ore {
@@ -129,7 +128,7 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
 std::string getCalibrationDetails(const QuantLib::ext::shared_ptr<IrLgm1fParametrization>& parametrization);
 
 //! Return an option's maturity date, given an explicit date or a period.
-QuantLib::Date optionMaturity(const boost::variant<QuantLib::Date, QuantLib::Period>& maturity,
+QuantLib::Date optionMaturity(const std::variant<QuantLib::Date, QuantLib::Period>& maturity,
                               const QuantLib::Calendar& calendar,
                               const QuantLib::Date& referenceDate = Settings::instance().evaluationDate());
 

@@ -30,7 +30,7 @@
 #include <boost/math/distributions/binomial.hpp>
 #include <iostream>
 #include <fstream>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -191,7 +191,7 @@ BOOST_AUTO_TEST_CASE(testHullWhiteBucketing) {
 
     BOOST_TEST_MESSAGE("Testing Hull White Bucketing...");
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     
     Size N = 100; // buckets
     Size L = 100; // obligors
@@ -225,14 +225,14 @@ BOOST_AUTO_TEST_CASE(testHullWhiteBucketing) {
         }
     }
 
-    BOOST_TEST_MESSAGE("Elapsed: " << timer.elapsed().wall * 1e-9);
+    BOOST_TEST_MESSAGE("Elapsed: " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9);
 }
 
 BOOST_AUTO_TEST_CASE(testHullWhiteBucketingQuantLib) {
 
     BOOST_TEST_MESSAGE("Testing Hull White Bucketing in QuantLib...");
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     
     Size N = 100; // buckets
     Size L = 100; // obligors
@@ -257,7 +257,7 @@ BOOST_AUTO_TEST_CASE(testHullWhiteBucketingQuantLib) {
         BOOST_CHECK_CLOSE(A, static_cast<Real>(i), 1E-10);
     }
 
-    BOOST_TEST_MESSAGE("Elapsed: " << timer.elapsed().wall * 1e-9);
+    BOOST_TEST_MESSAGE("Elapsed: " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9);
 }
 
 BOOST_AUTO_TEST_CASE(testHullWhiteBucketingMultiState) {

@@ -171,7 +171,7 @@ void BondTRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactor
     // Payment dates.
     vector<Date> paymentDates;
     PaymentLag paymentLag = parsePaymentLag(paymentLag_);
-    Period payLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+    Period payLagPeriod = paymentLagPeriod(paymentLag);
     Calendar paymentCalendar = parseCalendar(paymentCalendar_);
     if (paymentDates_.empty()) {
         // Create payment dates if payment dates are not provided.

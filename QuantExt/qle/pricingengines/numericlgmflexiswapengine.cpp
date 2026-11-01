@@ -54,7 +54,7 @@ Real NumericLgmFlexiSwapEngineBase::underlyingValue(const Real x, const Real t, 
                   model()->reducedDiscountBond(t, fixPayTime, x, Null<Real>(), discountCurve_);
     }
     if (fltIndex != Null<Size>()) {
-        iborModelCurve_->move(d, x);
+        iborModelCurve_->move(d, {x});
         Real fixing = floatingGearings[fltIndex] * iborModelIndex_->fixing(d) + floatingSpreads[fltIndex];
         if (cappedRate[fltIndex] != Null<Real>())
             fixing = std::min(fixing, cappedRate[fltIndex]);
@@ -182,8 +182,8 @@ std::pair<Real, Real> NumericLgmFlexiSwapEngineBase::calculate() const {
 
     // model linked ibor index curve
 
-    iborModelCurve_ =
-        QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(model(), iborIndex->forwardingTermStructure());
+    iborModelCurve_ = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(Handle<IrModel>(*model()),
+        iborIndex->forwardingTermStructure());
     iborModelIndex_ = iborIndex->clone(Handle<YieldTermStructure>(iborModelCurve_));
 
     // x grid for each expiry

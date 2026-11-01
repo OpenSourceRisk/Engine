@@ -182,6 +182,65 @@ BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionFromXml) {
     BOOST_CHECK(convention->eom());
 }
 
+BOOST_AUTO_TEST_CASE(testCrossCcyFixOnFloatSwapConventionFromXml) {
+
+    BOOST_TEST_MESSAGE("Testing parsing of cross currency fix vs. overnight convention from XML");
+
+    // XML string convention
+    string xml;
+    xml.append("<CrossCurrencyFixFloat>");
+    xml.append("  <Id>USD-TRY-ON-XCCY-FIX-FLOAT-CONVENTIONS</Id>");
+    xml.append("  <SettlementDays>2</SettlementDays>");
+    xml.append("  <SettlementCalendar>TRY,US</SettlementCalendar>");
+    xml.append("  <SettlementConvention>F</SettlementConvention>");
+    xml.append("  <FixedCurrency>TRY</FixedCurrency>");
+    xml.append("  <FixedFrequency>Annual</FixedFrequency>");
+    xml.append("  <FixedConvention>F</FixedConvention>");
+    xml.append("  <FixedDayCounter>A360</FixedDayCounter>");
+    xml.append("  <Index>USD-SOFR</Index>");
+    xml.append("  <EOM>true</EOM>");
+    xml.append("  <IsResettable>true</IsResettable>");
+    xml.append("  <FloatIndexIsResettable>false</FloatIndexIsResettable>");
+    xml.append("  <IncludeSpread>true</IncludeSpread>");
+    xml.append("  <Lookback>2D</Lookback>");
+    xml.append("  <FixingDays>3</FixingDays>");
+    xml.append("  <RateCutoff>2</RateCutoff>");
+    xml.append("  <IsAveraged>true</IsAveraged>");
+    xml.append("  <ObservationShift>true</ObservationShift>");
+    xml.append("  <FloatTenor>1Y</FloatTenor>");
+    xml.append("  <FixedPaymentLag>2</FixedPaymentLag>");
+    xml.append("  <FloatPaymentLag>-1</FloatPaymentLag>");
+    xml.append("</CrossCurrencyFixFloat>");
+
+    // Parse convention from XML
+    auto convention = ext::make_shared<CrossCcyFixFloatSwapConvention>();
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(xml));
+
+    // Check parsed object
+    BOOST_CHECK_EQUAL(convention->id(), "USD-TRY-ON-XCCY-FIX-FLOAT-CONVENTIONS");
+    BOOST_CHECK_EQUAL(convention->settlementDays(), 2);
+    JointCalendar calendar{Turkey(), UnitedStates(UnitedStates::Settlement)};
+    BOOST_CHECK_EQUAL(convention->settlementCalendar(), calendar);
+    BOOST_CHECK_EQUAL(convention->settlementConvention(), Following);
+    BOOST_CHECK_EQUAL(convention->fixedCurrency(), TRYCurrency());
+    BOOST_CHECK_EQUAL(convention->fixedFrequency(), Annual);
+    BOOST_CHECK_EQUAL(convention->fixedConvention(), Following);
+    BOOST_CHECK_EQUAL(convention->fixedDayCounter(), Actual360());
+    BOOST_CHECK_EQUAL(convention->index()->name(), "SOFRON Actual/360");
+    BOOST_CHECK(convention->eom());
+    BOOST_CHECK(convention->isResettable());
+    BOOST_CHECK(!convention->floatIndexIsResettable());
+    BOOST_CHECK(convention->includeSpread());
+    BOOST_CHECK(convention->lookback() == 2*Days);
+    BOOST_CHECK(convention->fixingDays() == 3);
+    BOOST_CHECK(convention->rateCutoff() == 2);
+    BOOST_CHECK(convention->isAveraged());
+    BOOST_CHECK(convention->observationShift());
+    BOOST_CHECK(convention->floatTenor() == 1*Years);
+    BOOST_CHECK(convention->fixedPaymentLag() == 2);
+    BOOST_CHECK(convention->floatPaymentLag() == -1);
+}
+
 BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionToXml) {
 
     BOOST_TEST_MESSAGE("Testing writing of cross currency fix float convention to XML");

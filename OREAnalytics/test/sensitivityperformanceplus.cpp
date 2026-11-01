@@ -21,7 +21,7 @@
 #include "testmarket.hpp"
 #include "testportfolio.hpp"
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/reportwriters/pricingreportwriter.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -783,12 +783,11 @@ void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bo
 
     QuantLib::ext::shared_ptr<Portfolio> portfolio = buildPortfolio(portfolioSize);
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sa = QuantLib::ext::make_shared<SensitivityAnalysis>(
         portfolio, initMarket, Market::defaultConfiguration, data, simMarketData, sensiData, false);
     sa->generateSensitivities();
-    timer.stop();
-    Real elapsed = timer.elapsed().wall * 1e-9;
+    Real elapsed = (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
     Size numScenarios = sa->scenarioGenerator()->samples();
     Size scenarioSize = sa->scenarioGenerator()->scenarios().front()->keys().size();
     BOOST_TEST_MESSAGE("number of scenarios=" << numScenarios);
@@ -796,7 +795,7 @@ void test_performance(bool bigPortfolio, bool bigScenario, bool lotsOfSensis, bo
     BOOST_TEST_MESSAGE("time = " << elapsed << " seconds");
     Real avTime = (elapsed / ((Real)(numScenarios * portfolioSize)));
     BOOST_TEST_MESSAGE("Average pricing time =  " << avTime << " seconds");
-    BOOST_TEST_MESSAGE("Memory usage - " << os::getMemoryUsage());
+    BOOST_TEST_MESSAGE("Memory usage - " << ore::data::os::getMemoryUsage());
 }
 
 void BT_Benchmark(bool crossGammas, ObservationMode::Mode om) {
@@ -832,7 +831,7 @@ void BT_Benchmark(bool crossGammas, ObservationMode::Mode om) {
 
     QuantLib::ext::shared_ptr<Portfolio> portfolio = buildPortfolio(portfolioSize, true);
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<SensitivityAnalysis> sa = QuantLib::ext::make_shared<SensitivityAnalysis>(
         portfolio, initMarket, Market::defaultConfiguration, data, simMarketData, sensiData, false);
     sa->generateSensitivities();
@@ -843,9 +842,8 @@ void BT_Benchmark(bool crossGammas, ObservationMode::Mode om) {
     auto baseCurrency = sa->simMarketData()->baseCcy();
     auto ss = QuantLib::ext::make_shared<SensitivityCubeStream>(sa->sensiCube(), baseCurrency);
     PricingReportWriter().writeSensitivityReport(cgReport, ss, 0.000001, initMarket, Market::defaultConfiguration);
-    timer.stop();
-
-    Real elapsed = timer.elapsed().wall * 1e-9;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real elapsed = timer * 1e-9;
     Size numScenarios = sa->scenarioGenerator()->samples();
     Size scenarioSize = sa->scenarioGenerator()->scenarios().front()->keys().size();
     BOOST_TEST_MESSAGE("number of scenarios=" << numScenarios);
@@ -853,106 +851,94 @@ void BT_Benchmark(bool crossGammas, ObservationMode::Mode om) {
     BOOST_TEST_MESSAGE("time = " << elapsed << " seconds");
     Real avTime = (elapsed / ((Real)(numScenarios * portfolioSize)));
     BOOST_TEST_MESSAGE("Average pricing time =  " << avTime << " seconds");
-    BOOST_TEST_MESSAGE("Memory usage - " << os::getMemoryUsage());
+    BOOST_TEST_MESSAGE("Memory usage - " << ore::data::os::getMemoryUsage());
 }
 } // namespace
 
 namespace testsuite {
 
 void SensitivityPerformancePlusTest::testSensiPerformanceNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(false, false, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceDisableObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::Disable;
     test_performance(false, false, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceDeferObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::Defer;
     test_performance(false, false, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceUnregisterObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::Unregister;
     test_performance(false, false, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceCrossGammaNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(false, false, false, true, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigScenarioNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(false, true, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigPortfolioNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(true, false, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigPortfolioBigScenarioNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(true, true, false, false, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigPortfolioCrossGammaNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(true, false, false, true, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigScenarioCrossGammaNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(false, true, false, true, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBigPortfolioBigScenarioCrossGammaNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     test_performance(true, true, false, true, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 void SensitivityPerformancePlusTest::testSensiPerformanceBTSetupNoneObs() {
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     ObservationMode::Mode om = ObservationMode::Mode::None;
     BT_Benchmark(true, om);
-    timer.stop();
-    BOOST_TEST_MESSAGE("total time = " << timer.format(boost::timer::default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("total time = " << (QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " seconds");
 }
 
 BOOST_FIXTURE_TEST_SUITE(OREAnalyticsTestSuite, ore::test::OreaTopLevelFixture)
