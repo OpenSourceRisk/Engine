@@ -209,7 +209,7 @@ void BondBasket::setReinvestmentScalar(){
             ALOG("bond " << name << " maturity " << io::iso_date(bond->maturity()) << " <= " << "reinvestment end " << io::iso_date(reinvestment_));
 
         //identify adjustment factor (scalars) -> rescale to todays notional
-        const vector<Leg>& legs = bond->legs();
+        const auto legs = getLegs(bond->instrument()->legInfo());
         if(legs.size() > 1)
             ALOG("bond " << name << " has more than one leg, only the first is considered.")
         const Leg& leg = legs[0];

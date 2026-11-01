@@ -28,6 +28,9 @@
 #include <qle/models/commoditymodel.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
+#include <qle/models/commodityschwartznfmodel.hpp>
+#include <qle/models/commodityschwartznfparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/crcirpp.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/crstateparametrization.hpp>
@@ -62,7 +65,7 @@ using namespace QuantLib;
 class CrossAssetModel : public LinkableCalibratedModel, public QuantLib::ext::enable_shared_from_this<CrossAssetModel> {
 public:
     enum class AssetType : Size { IR = 0, FX = 1, INF = 2, CR = 3, EQ = 4, COM = 5, CrState = 6 };
-    enum class ModelType { LGM1F, HW, QG, BS, LV, HESTON, DK, CIRPP, JY, GENERIC };
+    enum class ModelType { LGM1F, HW, QG, BS, LV, HESTON, DK, CIRPP, JY, GENERIC, SCHWARTZNF };
     enum class Discretization { Euler, Exact, BestMarginalDiscretization };
 
     static constexpr Size numberOfAssetTypes = 7;
@@ -247,6 +250,11 @@ public:
     /*! COMBS components */
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> combs(const Size ccy) const;
 
+    /*! COMSCHWARTZNF components */
+    const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comschwartznf(const Size name) const;
+
+    const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> comschwartz2fandersen(const Size name) const;
+
     /*! CreditState components */
     const QuantLib::ext::shared_ptr<CrStateParametrization> crstateParam(const Size index) const;
 
@@ -413,6 +421,28 @@ public:
                                       const Constraint& constraint = Constraint(),
                                       const std::vector<Real>& weights = std::vector<Real>());
 
+    /*! calibrate com sesonalitites to a sequence of options with expiry times equal to step times in the
+     * parametrization */
+    void
+    calibrateAndersenSeasonalityIterative(const AssetType& assetType, const Size name,
+                                          const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                          OptimizationMethod& method, const EndCriteria& endCriteria,
+                                          const Constraint& constraint = Constraint(),
+                                          const std::vector<Real>& weights = std::vector<Real>());
+
+    void calibrateAndersenPeriodicSeasonalityIterative(
+        const AssetType& assetType, const Size name,
+        const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+        const EndCriteria& endCriteria, const Constraint& constraint = Constraint(),
+        const std::vector<Real>& weights = std::vector<Real>());
+
+    /*! calibrate com parameters globally to a set of com options */
+    void calibrateAndersenGlobal(const AssetType& assetType, const Size name,
+                                 const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+                                 OptimizationMethod& method, const EndCriteria& endCriteria,
+                                 const std::map<Size, bool>& toCalibrate, const Constraint& constraint = Constraint(),
+                                 const std::vector<Real>& weights = std::vector<Real>());
+
     /*! calibrate infdk volatilities to a sequence of cpi options with
         expiry times equal to step times in the parametrization */
     void calibrateInfDkVolatilitiesIterative(
@@ -563,7 +593,7 @@ protected:
     std::vector<QuantLib::ext::shared_ptr<IrModel>> irModels_; // HwModel or LGM1F
     std::vector<QuantLib::ext::shared_ptr<FxModel>> fxModels_; // FxBsModel, FxLvModel, FxHestonModel
     std::vector<QuantLib::ext::shared_ptr<CrCirpp>> crcirppModel_;
-    std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_;
+    std::vector<QuantLib::ext::shared_ptr<CommodityModel>> comModels_; //CommoditySchwartzModel or CommoditySchwartzNfModel
     Matrix rho_;
     Array marketPriceOfRisk_;
     bool hasNonZeroMarketPriceOfRisk_ = false;
@@ -699,6 +729,20 @@ inline const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> CrossAs
                "model at " << name << " is not COM-BS");
     return QuantLib::ext::static_pointer_cast<CommoditySchwartzParametrization>(
         p_[idx(CrossAssetModel::AssetType::COM, name)]);
+}
+
+inline const QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> CrossAssetModel::comschwartznf(const Size name) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(comModels_[name]);
+    QL_REQUIRE(tmp, "model at " << name << " is not COM-SCHWARTZNF");
+    return tmp;
+}
+
+inline const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>
+CrossAssetModel::comschwartz2fandersen(const Size name) const {
+    auto tmp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(
+        comschwartznf(name)->parametrization());
+    QL_REQUIRE(tmp, "parametrisation at " << name << " is not CommoditySchwartz2fAndersenParametrization");
+    return tmp;
 }
 
 inline const QuantLib::ext::shared_ptr<CrStateParametrization> CrossAssetModel::crstateParam(const Size i) const {

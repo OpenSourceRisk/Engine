@@ -83,15 +83,10 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     maturityType_ = "Given Maturity Date";
     Date paymentDate = maturity;
     if (payDate_.empty()) {
-        Natural conventionalLag = 0;
+        PaymentLag paymentLag = payLag_.empty() ? PaymentLag(0) : parsePaymentLag(payLag_);
+        Period payLag = paymentLagPeriod(paymentLag);
         Calendar conventionalCalendar = NullCalendar();
         BusinessDayConvention conventionalBdc = Unadjusted;
-        PaymentLag paymentLag;
-        if (payLag_.empty())
-            paymentLag = conventionalLag;
-        else
-            paymentLag = parsePaymentLag(payLag_);
-        Period payLag = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
         Calendar payCalendar = payCalendar_.empty() ? conventionalCalendar : parseCalendar(payCalendar_);
         BusinessDayConvention payConvention =
             payConvention_.empty() ? conventionalBdc : parseBusinessDayConvention(payConvention_);
@@ -129,8 +124,9 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         eqName(), equityCcy, longShort, quantity_, maturity, strike, paymentDate, ccy, fxIndex, fixingDate);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(inst));
-    
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(inst, npvCurrency_, envelope().additionalField("discount_curve", false)));
+
     // Pricing engine
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder(tradeType_);
     auto eqFwdBuilder = QuantLib::ext::dynamic_pointer_cast<EquityForwardEngineBuilderBase>(builder);

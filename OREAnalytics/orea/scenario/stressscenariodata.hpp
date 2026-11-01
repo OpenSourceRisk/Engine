@@ -30,9 +30,9 @@
 
 #include <qle/termstructures/dynamicstype.hpp>
 
-#include <boost/variant.hpp>
 #include <regex>
 #include <set>
+#include <variant>
 
 namespace ore {
 namespace analytics {
@@ -159,7 +159,7 @@ public:
 
     struct StressTestData {
         string label;
-        boost::variant<boost::blank, QuantLib::Date, QuantLib::Period> date;
+        std::variant<std::monostate, QuantLib::Date, QuantLib::Period> date;
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShifts;       // by currency code
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> indexCurveShifts;    // by index name
         map<string, QuantLib::ext::shared_ptr<CurveShiftData>> yieldCurveShifts;          // by yield curve name

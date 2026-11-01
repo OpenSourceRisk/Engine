@@ -148,7 +148,7 @@ def plotNpvPaths(netCubeReport, numberOfPaths):
         d = dateIndexColumn[i]
         s = sampleColumn[i]
         v = valueColumn[i]
-        if s == 0 & d == 0:
+        if s == 0 and d == 0:
             for j in range(0, len(sampleSet)):
                 values[j][0] = v
         else:

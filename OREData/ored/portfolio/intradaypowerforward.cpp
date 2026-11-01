@@ -181,7 +181,8 @@ void IntradayPowerForward::build(const QuantLib::ext::shared_ptr<EngineFactory>&
     addProductModelEngine(*commodityForwardEngineBuilder);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(commodityForward);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(commodityForward, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 }
 
 Real IntradayPowerForward::currentNotional() const {

@@ -213,13 +213,13 @@
     <CommodityModels>
       <CommoditySchwartz name="COMDTY_WTI_USD">
         <Currency>USD</Currency>
-        <CalibrationType>Bootstrap</CalibrationType>
+        <CalibrationType>FirstBestFitThenBootstrap</CalibrationType>
         <Sigma>
-          <Calibrate>false</Calibrate>
+          <Calibrate>true</Calibrate>
           <InitialValue>0.1</InitialValue>
         </Sigma>
         <Kappa>
-          <Calibrate>false</Calibrate>
+          <Calibrate>true</Calibrate>
           <InitialValue>0.0</InitialValue>
         </Kappa>
         <Seasonality>

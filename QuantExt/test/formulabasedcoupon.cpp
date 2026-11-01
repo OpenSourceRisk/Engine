@@ -45,7 +45,7 @@
 
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -165,14 +165,14 @@ void runTest(QuantLib::ext::shared_ptr<FloatingRateCoupon> cpn, QuantLib::ext::s
     if (cf)
         cf->underlying()->setPricer(pricer);
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Real aRef = cpnRef->amount();
-    timer.stop();
-    Real tRef = timer.elapsed().wall * 1e-6;
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real tRef = timer * 1e-6;
+    timer = QuantExt::os::nanosecondsClock();
     Real a = cpn->amount();
-    timer.stop();
-    Real t = timer.elapsed().wall * 1e-6;
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    Real t = timer * 1e-6;
     BOOST_TEST_MESSAGE(testLabel << ": amount = " << a << " (" << t << " ms), reference amount = " << aRef << " ("
                                  << tRef << " ms)");
     BOOST_CHECK_SMALL(std::abs(a - aRef), tol);

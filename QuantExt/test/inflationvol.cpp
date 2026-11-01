@@ -155,7 +155,7 @@ QuantLib::ext::shared_ptr<CPIVolatilitySurface> buildVolSurface(CommonData& cd,
                                                         const QuantLib::Date& startDate = QuantLib::Date()) {
     auto surface = QuantLib::ext::make_shared<QuantExt::InterpolatedCPIVolatilitySurface<Bilinear>>(
         cd.tenors, cd.strikes, cd.vols, index, false, 0, cd.fixingCalendar, ModifiedFollowing, cd.dayCounter, cd.obsLag,
-        startDate);
+        true, startDate);
     surface->enableExtrapolation();
     return surface;
 }

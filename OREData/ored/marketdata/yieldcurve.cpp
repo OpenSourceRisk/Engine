@@ -424,12 +424,13 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                        const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
                        const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
                        const bool preserveQuoteLinkage, const bool buildCalibrationInfo, const Market* market,
-                       const bool useAtParCoupons)
+                       const bool useAtParCoupons, bool bootstrapAlwaysInitial)
     : asofDate_(asof), curveSpec_(curveSpec), loader_(loader), requiredYieldCurves_(requiredYieldCurves),
       requiredDefaultCurves_(requiredDefaultCurves), requiredInflationCurves_(requiredInflationCurves),
       fxTriangulation_(fxTriangulation), referenceData_(referenceData),
       iborFallbackConfig_(iborFallbackConfig), preserveQuoteLinkage_(preserveQuoteLinkage),
-      buildCalibrationInfo_(buildCalibrationInfo), market_(market), useAtParCoupons_(useAtParCoupons) {
+      buildCalibrationInfo_(buildCalibrationInfo), market_(market), useAtParCoupons_(useAtParCoupons),
+      bootstrapAlwaysInitial_(bootstrapAlwaysInitial) {
 
     /* after the curve build is done we have to destroy temp piecewise curves to avoid performance problems in xva
        simulations - this is also why we flatten the piecewise curves (see flattenPiecewiseCurve()) */
@@ -539,9 +540,6 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     }
 
     // build all curves which do not require a bootstrap, collect indices of curves to be bootstrapped
-
-    std::set<std::size_t> bootstrappedCurveIndices;
-
     for (std::size_t index = 0; index < curveSpec_.size(); ++index) {
         try {
             auto type = curveSegments_[index][0]->type();
@@ -573,7 +571,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
                 DLOG("Building BondYieldShiftedCurve " << curveSpec_[index]);
                 buildBondYieldShiftedCurve(index);
             } else {
-                bootstrappedCurveIndices.insert(index);
+                bootstrappedCurveIndices_.insert(index);
             }
         } catch (const std::exception& e) {
             QL_FAIL("yield curve building failed for curve(s) " << boost::join(curveSpecNames, ",") << " on date "
@@ -583,24 +581,21 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
     }
 
     // check that we either build a single curve or a set of bootstrapped curves
-
-    QL_REQUIRE(curveSpec_.size() == 1 || bootstrappedCurveIndices.size() == curveSpec_.size(),
-               "yield curve building failed for curve(s) "
-                   << boost::join(curveSpecNames, ",") << " on date " << io::iso_date(asof)
-                   << ": expect exactly one curve or a pure set of bootstrapped curves.");
+    QL_REQUIRE(curveSpec_.size() == 1 || bootstrappedCurveIndices_.size() == curveSpec_.size(),
+        "yield curve building failed for curve(s) " << boost::join(curveSpecNames, ",") << " on date "
+        << io::iso_date(asof) << ": expect exactly one curve or a pure set of bootstrapped curves.");
 
     // build bootstrapped curves
-
-    if (!bootstrappedCurveIndices.empty()) {
+    if (!bootstrappedCurveIndices_.empty()) {
         std::vector<std::string> bootstrapCurveSpecNames;
-        for (auto const index : bootstrappedCurveIndices) {
+        for (Size index : bootstrappedCurveIndices_) {
             bootstrapCurveSpecNames.push_back(curveSpec_[index]->name());
         }
 
         DLOG("Bootstrapping YieldCurves with spec(s) " << boost::join(bootstrapCurveSpecNames, ","));
 
         try {
-            buildBootstrappedCurve(bootstrappedCurveIndices);
+            buildBootstrappedCurve();
         } catch (const std::exception& e) {
             QL_FAIL("yield curve building failed for curve(s) "
                     << boost::join(curveSpecNames, ",") << " on date " << io::iso_date(asof) << " while processing "
@@ -731,7 +726,7 @@ YieldCurve::YieldCurve(Date asof, const std::vector<QuantLib::ext::shared_ptr<Yi
             auto tmp = QuantLib::ext::make_shared<my_curve_1>(                                                         \
                 asofDate_, rh, zeroDayCounter_[index], INTINSTANCE,                                                    \
                 my_curve_1::bootstrap_type(accuracy, globalAccuracy, dontThrow, maxAttempts, maxFactor, minFactor,     \
-                                           dontThrowSteps),                                                            \
+                                           dontThrowSteps, bootstrapAlwaysInitial_),                                   \
                 extrapolation, excludeT0FromInterpolation_[index]);                                                    \
             yieldts = tmp;                                                                                             \
         }                                                                                                              \
@@ -1109,13 +1104,6 @@ YieldCurve::flattenPiecewiseCurve(const std::size_t index, const QuantLib::ext::
                                   const std::size_t mixedInterpolationSize, const vector<RateHelperData>& instruments,
                                   const std::vector<Date>& curvePillarDates) {
 
-    if (preserveQuoteLinkage_) {
-        if (!extrapolation_[index]) {
-            yieldts->enableExtrapolation(false);
-        }
-        return yieldts;
-    }
-
     // Build fixed zero/discount curve that matches the bootstrapped curve
     // initially, but does NOT react to quote changes: This is a workaround
     // for a QuantLib problem, where a fixed reference date piecewise
@@ -1340,15 +1328,11 @@ void YieldCurve::buildZeroSpreadedCurve(const std::size_t index) {
 
     QuantLib::ext::shared_ptr<Conventions> conventions = InstrumentConventions::instance().conventions();
 
-    // Fill a vector of zero spread quotes.
-    vector<QuantLib::ext::shared_ptr<ZeroQuote>> quotes;
     QuantLib::ext::shared_ptr<ZeroSpreadedYieldCurveSegment> segment =
         QuantLib::ext::dynamic_pointer_cast<ZeroSpreadedYieldCurveSegment>(curveSegments_[index][0]);
     auto quoteIDs = segment->quotes();
 
     Date today = Settings::instance().evaluationDate();
-    vector<Date> dates;
-    vector<Handle<Quote>> quoteHandles;
 
     vector<string> quotesVector;
     quotesVector.reserve(quoteIDs.size());
@@ -1365,6 +1349,9 @@ void YieldCurve::buildZeroSpreadedCurve(const std::size_t index) {
         }
     }
 
+    vector<pair<Date, Handle<Quote>>> nodes;
+    nodes.reserve(marketData.size());
+
     // process market data
     for (const auto& marketQuote : marketData) {
         QL_REQUIRE(marketQuote->instrumentType() == MarketDatum::InstrumentType::ZERO,
@@ -1379,13 +1366,23 @@ void YieldCurve::buildZeroSpreadedCurve(const std::size_t index) {
             if (it == quoteIDs.end())
                 continue;
         }
-        quotes.push_back(zeroQuote);
-        dates.push_back(zeroQuote->tenorBased() ? today + zeroQuote->tenor() : zeroQuote->date());
-        quoteHandles.push_back(zeroQuote->quote());
+        nodes.emplace_back(zeroQuote->tenorBased() ? today + zeroQuote->tenor() : zeroQuote->date(),
+                           zeroQuote->quote());
     }
 
-    QL_REQUIRE(!quotes.empty(),
+    QL_REQUIRE(!nodes.empty(),
                "Cannot build curve with spec " << curveSpec_[index]->name() << " because there are no spread quotes");
+
+    std::sort(nodes.begin(), nodes.end(), [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
+
+    vector<Date> dates;
+    vector<Handle<Quote>> quoteHandles;
+    dates.reserve(nodes.size());
+    quoteHandles.reserve(nodes.size());
+    for (auto& [date, quote] : nodes) {
+        dates.emplace_back(date);
+        quoteHandles.emplace_back(std::move(quote));
+    }
 
     string referenceCurveID = segment->referenceCurveID();
     QuantLib::Handle<YieldTermStructure> referenceCurve;
@@ -1630,7 +1627,7 @@ void YieldCurve::buildDiscountCurve(const std::size_t index) {
     }
 }
 
-void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
+void YieldCurve::buildBootstrappedCurve() {
 
     std::vector<QuantLib::ext::shared_ptr<YieldTermStructure>> yieldTermStructures;
     std::vector<std::vector<QuantLib::Date>> curvePillarDates;
@@ -1642,7 +1639,7 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
 
     vector<RateHelperData> instruments;
 
-    for (auto const index : indices) {
+    for (Size index : bootstrappedCurveIndices_) {
 
         DLOG("Building " << curveSpec_[index]->name());
 
@@ -1891,9 +1888,21 @@ void YieldCurve::buildBootstrappedCurve(const std::set<std::size_t>& indices) {
     // flatten the piecewise curves
 
     Size i = 0;
-    for (auto const index : indices) {
-        p_[index] = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i], instrumentSets[i],
-                                          curvePillarDates[i]);
+    for (Size index : bootstrappedCurveIndices_) {
+
+        // Need the flattened yield term structure in both branches below.
+        auto flattenedYts = flattenPiecewiseCurve(index, yieldTermStructures[i], mixedInterpolationSizes[i],
+            instrumentSets[i], curvePillarDates[i]);
+
+        if (preserveQuoteLinkage_) {
+            p_[index] = yieldTermStructures[i];
+            if (!extrapolation_[index])
+                p_[index]->enableExtrapolation(false);
+            flattenedYtshs_.emplace(index, flattenedYts);
+        } else {
+            p_[index] = flattenedYts;
+        }
+
         populateNodeInfo(index, instrumentSets[i]);
         ++i;
     }
@@ -2361,13 +2370,26 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
     // Store the cashflow generator function for the future instrument.
     std::function<vector<TradeCashflowReportData>()> cfGenerator;
 
-    auto pc = segment->pillarChoice();
+    // Collect the future price and convexity quotes.
+    vector<ext::shared_ptr<MarketDatum>> quotes;
     for (const auto& quoteId : futureSegment->quotes()) {
+        if (auto marketQuote = loader_.get(quoteId, asofDate_))
+            quotes.push_back(marketQuote);
+    }
 
-        // Check that we have a valid quote.
-        ext::shared_ptr<MarketDatum> marketQuote = loader_.get(quoteId, asofDate_);
+    auto pc = segment->pillarChoice();
+    for (const auto& [_, quote] : organiseFutureQuotes(quotes)) {
+
+        auto const& marketQuote = quote.price;
         if (!marketQuote)
             continue;
+
+        Handle<Quote> convexityQuote;
+        if (futureSegment->includeConvexityAdjustment()) {
+            QL_REQUIRE(quote.convexityAdjustment, "YieldCurve::addFutures(): missing convexity adjustment quote for "
+                << marketQuote->name());
+            convexityQuote = quote.convexityAdjustment->quote();
+        }
 
         ext::shared_ptr<RateHelper> helper;
         string helperType;
@@ -2378,7 +2400,8 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             auto futureQuote = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote);
             QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'OIFutureQuote'.");
 
-            auto oiFuturehelper = createOiFutureHelper(asofDate_, futureQuote, futureConvention, onIndex, pc);
+            auto oiFuturehelper = createOiFutureHelper(asofDate_, futureQuote, convexityQuote,
+                futureConvention, onIndex, pc);
             if (!oiFuturehelper)
                 continue;
 
@@ -2433,7 +2456,7 @@ void YieldCurve::addFutures(const std::size_t index, const ext::shared_ptr<Yield
             QL_REQUIRE(futureQuote, "Expected market quote (" << marketQuote->name() << ") to be 'MMFutureQuote'.");
 
             // Create a MM future helper
-            auto mmFuturehelper = createMmFutureHelper(asofDate_, futureQuote, futureConvention, pc);
+            auto mmFuturehelper = createMmFutureHelper(asofDate_, futureQuote, convexityQuote, futureConvention, pc);
             if (!mmFuturehelper)
                 continue;
 
@@ -3809,6 +3832,25 @@ void YieldCurve::addCrossCcyResettingFixFloatSwaps(const Size index,
 
 const Handle<YieldTermStructure>& YieldCurve::handle(const std::string& specName) const { return h_[index(specName)]; }
 
+const Handle<YieldTermStructure>& YieldCurve::flattenedHandle(const string& specName) const {
+
+    // If preserveQuoteLinkage_ is false, just return the original handle as it is flattened already.
+    if (!preserveQuoteLinkage_)
+        return handle(specName);
+
+    // If the `specName` is bootstrapped, return the flattened yield term structure handle for it.
+    auto curveIndex = index(specName);
+    if (bootstrappedCurveIndices_.contains(curveIndex)) {
+        auto it = flattenedYtshs_.find(curveIndex);
+        QL_REQUIRE(it != flattenedYtshs_.end(), "YieldCurve: spec name " << specName << " is for a bootstrapped "
+            "term structure but no flattened yield term structure is available for it.");
+        return it->second;
+    }
+
+    // If the `specName` is not bootstrapped, just return the usual handle.
+    return handle(specName);
+}
+
 QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> YieldCurve::calibrationInfo(const std::string& specName) const {
     return calibrationInfo_[index(specName)];
 }
@@ -4043,8 +4085,9 @@ ext::shared_ptr<FraRateHelper> createFraHelper(const ext::shared_ptr<MarketDatum
 }
 
 ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date& asof,
-    const ext::shared_ptr<OIFutureQuote>& quote, const ext::shared_ptr<FutureConvention>& convention,
-    const ext::shared_ptr<OvernightIndex>& onIndex, YieldCurveSegment::PillarChoice pc) {
+    const ext::shared_ptr<OIFutureQuote>& quote, const Handle<Quote>& convexityQuote,
+    const ext::shared_ptr<FutureConvention>& convention, const ext::shared_ptr<OvernightIndex>& onIndex,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Check that the tenor of the quote is expressed in months or years.
     // Otherwise, the date calculations below do not make sense.
@@ -4069,11 +4112,12 @@ ext::shared_ptr<OvernightIndexFutureRateHelper> createOiFutureHelper(const Date&
     }
 
     return ext::make_shared<OvernightIndexFutureRateHelper>(quote->quote(), startDate, endDate, onIndex,
-        Handle<Quote>(), convention->overnightIndexFutureNettingType(), pillarChoice(pc));
+        convexityQuote, convention->overnightIndexFutureNettingType(), pillarChoice(pc));
 }
 
 ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const ext::shared_ptr<MMFutureQuote>& quote,
-    const ext::shared_ptr<FutureConvention>& convention, YieldCurveSegment::PillarChoice pc) {
+    const Handle<Quote>& convexityQuote, const ext::shared_ptr<FutureConvention>& convention,
+    YieldCurveSegment::PillarChoice pc) {
 
     // Validate the date generation rule.
     using FCDGR = FutureConvention::DateGenerationRule;
@@ -4110,11 +4154,12 @@ ext::shared_ptr<FuturesRateHelper> createMmFutureHelper(const Date& asof, const 
 
     if (convention->mmFutureRateHelperEndDate() == FutureConvention::MmFutureDate::IndexMaturity) {
         Futures::Type futuresType = dgr == FCDGR::IMM ? Futures::IMM : Futures::Custom;
-        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, 0.0, futuresType,
+        return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, futureIndex, convexityQuote, futuresType,
             effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
     } else {
         return ext::make_shared<FuturesRateHelper>(quote->quote(), expiryDate, helperEndDate, futureIndex->dayCounter(),
-            0.0, Futures::Custom, effPillarChoice, customPillarDate, allowCustomPillarAfterLatestRelevantDate);
+            convexityQuote, Futures::Custom, effPillarChoice, customPillarDate,
+            allowCustomPillarAfterLatestRelevantDate);
     }
 }
 
@@ -4225,8 +4270,8 @@ ext::shared_ptr<BMASwapRateHelper> createBmaSwapHelper(const ext::shared_ptr<BMA
     const ext::shared_ptr<BMAIndexWrapper>& bmaIndex, const ext::shared_ptr<IborIndex>& iborIndex,
     YieldCurveSegment::PillarChoice pc) {
 
-    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), bmaIndex->fixingDays(),
-        bmaIndex->fixingCalendar(), quote->term(), bmaIndex->businessDayConvention(), bmaIndex->dayCounter(),
+    return ext::make_shared<BMASwapRateHelper>(quote->quote(), quote->maturity(), convention->bmaSettlementDays(),
+        convention->bmaLegCalendar(), quote->term(), bmaIndex->businessDayConvention(), convention->bmaLegDayCounter(),
         bmaIndex->bma(), convention->bmaPaymentCalendar(), convention->bmaPaymentConvention(),
         convention->bmaPaymentLag(), convention->indexSettlementDays(), convention->indexPaymentPeriod(),
         convention->indexConvention(), iborIndex, convention->indexPaymentCalendar(),
@@ -4326,7 +4371,8 @@ ext::shared_ptr<CrossCcyFixFloatSwapHelper> createXccyFixFloatNonResettingHelper
         floatDisc, spread, convention->eom(), telescopicDates, pillarChoice(pc), customPillarDate,
         fxSpotSettleDays, fxSpotSettleCals, convention->includeSpread(), convention->lookback(),
         convention->fixingDays(), convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention(), convention->floatTenor());
+        fxConvention->settlementConvention(), convention->floatTenor(), convention->fixedPaymentLag(),
+        convention->floatPaymentLag());
 }
 
 ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingHelper(
@@ -4356,7 +4402,8 @@ ext::shared_ptr<CrossCcyFixFloatMtMResetSwapHelper> createXccyFixFloatResettingH
         telescopicDates, pillarChoice(pc), customPillarDate, fxSpotSettleDays, fxSpotSettleCals,
         convention->includeSpread(), convention->lookback(), convention->fixingDays(),
         convention->rateCutoff(), convention->isAveraged(), convention->observationShift(),
-        fxConvention->settlementConvention(), convention->floatTenor());
+        fxConvention->settlementConvention(), convention->floatTenor(), convention->fixedPaymentLag(),
+        convention->floatPaymentLag());
 }
 
 ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const string& spotId, const Date& asof,
@@ -4417,6 +4464,40 @@ Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c) {
     } else {
         QL_FAIL("pillarChoice: yield curve pillar choice (" << static_cast<int>(c) << ") not handled.");
     }
+}
+
+FutureQuoteMap organiseFutureQuotes(const vector<ext::shared_ptr<MarketDatum>>& quotes) {
+
+    FutureQuoteMap result;
+
+    for (const auto& marketQuote : quotes) {
+
+        FutureKey key;
+        if (auto mm = ext::dynamic_pointer_cast<MMFutureQuote>(marketQuote)) {
+            key = {mm->ccy(), mm->expiry(), mm->contract(), mm->tenor()};
+        } else if (auto oi = ext::dynamic_pointer_cast<OIFutureQuote>(marketQuote)) {
+            key = {oi->ccy(), oi->contractMonth(), oi->contract(), oi->tenor()};
+        } else {
+            QL_FAIL("organiseFutureQuotes: internal error: can not cast future quote to "
+                "MMFutureQuote or OIFutureQuote. contact dev.");
+        }
+
+        if (marketQuote->quoteType() == MarketDatum::QuoteType::PRICE) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.price, "organiseFutureQuotes: duplicate future price quote " << marketQuote->name());
+            v.price = marketQuote;
+        } else if (marketQuote->quoteType() == MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT) {
+            auto& v = result[key];
+            QL_REQUIRE(!v.convexityAdjustment, "organiseFutureQuotes: duplicate future convexity adjustment quote "
+                << marketQuote->name());
+            v.convexityAdjustment = marketQuote;
+        } else {
+            QL_FAIL("organiseFutureQuotes: quote type of future (" << marketQuote->quoteType()
+                << ") must be PRICE or CONVEXITY_ADJUSTMENT.");
+        }
+    }
+
+    return result;
 }
 
 } // namespace data

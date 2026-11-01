@@ -60,13 +60,15 @@ public:
         \param modelBuilders     model builders to update during a val engine run
         \param dryRun            for testing - limit the number of scenarios to one and fill the cube with random data
         \param includePeriodCashflow include cashflows between the base and scenario dates in P&L
+        \param engineFactory     simulation-market factory used to build bond-backed fixing indices
     */
     HistoricalPnlGenerator(const std::string& baseCurrency, const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
                            const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
                            const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen,
                            const QuantLib::ext::shared_ptr<NPVCube>& cube,
                            const set<std::pair<string, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>& modelBuilders = {},
-                           bool dryRun = false, bool includePeriodCashflow = false);
+                           bool dryRun = false, bool includePeriodCashflow = false,
+                           const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory = nullptr);
 
     /*! Constructor to use a multi-threaded valuation engine */
     HistoricalPnlGenerator(const string& baseCurrency, const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
@@ -169,7 +171,7 @@ private:
 
     // additional parameters needed for multi-threaded ctor
     QuantLib::ext::shared_ptr<ore::data::EngineData> engineData_;
-    Size nThreads_;
+    Size nThreads_ = 0;
     Date today_;
     QuantLib::ext::shared_ptr<ore::data::Loader> loader_;
     QuantLib::ext::shared_ptr<ore::data::CurveConfigurations> curveConfigs_;

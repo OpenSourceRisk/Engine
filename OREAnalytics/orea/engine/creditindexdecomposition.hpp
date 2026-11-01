@@ -25,7 +25,8 @@ namespace analytics {
 
 void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& trade,
                           const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                          std::map<std::string, QuantLib::Real>& sensitivityDecompositionWeights, bool& decompose);
+                          std::map<std::string, std::map<std::string, QuantLib::Real>>& sensitivityDecompositionWeights,
+                          bool& decompose);
 
 } // namespace analytics
 } // namespace ore

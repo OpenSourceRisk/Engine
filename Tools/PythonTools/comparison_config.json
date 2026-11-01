@@ -1684,6 +1684,25 @@
           }
         ]
       },
+      "cashflowreport\\.csv": {
+        "keys": [
+          "Id",
+          "NettingSet",
+          "DateIndex",
+          "Date",
+          "Sample",
+          "Currency"
+        ],
+        "column_settings": [
+          {
+            "names": [
+              "Amount"
+            ],
+            "abs_tol": 0.01,
+            "rel_tol": null
+          }
+        ]
+      },
       ".*(flow|flows|cashflow).*\\.csv": {
         "keys": [
           "TradeId",

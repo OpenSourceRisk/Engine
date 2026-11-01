@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/amcvaluationengine.hpp>
 
@@ -38,11 +39,8 @@
 #include <qle/instruments/payment.hpp>
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/methods/multipathvariategenerator.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
 #include <qle/models/lgmvectorised.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #include <algorithm>
 #include <future>
@@ -69,7 +67,8 @@ struct AmcTradeInfo {
 
     std::string tradeId;
     std::string tradeType;
-    Size tradeCubeIndex;
+    Size tradeCubeIndex = 0;
+    Size cashflowCubeIndex = 0;
     std::vector<Fee> fees;
     std::vector<AmcCalculator> amcCalculators;
 };
@@ -113,19 +112,48 @@ void copyToRow(const RandomVariable& source, std::vector<double>& target) {
         std::copy(source.data(), source.data() + source.size(), target.begin());
 }
 
-std::vector<QuantExt::RandomVariable>
-simulatePathInterface2(const QuantLib::ext::shared_ptr<AmcCalculator>& amcCalc, const std::vector<Real>& pathTimes,
-                       const std::vector<std::vector<RandomVariable>>& paths, const std::vector<size_t>& pathIdx,
-                       const std::vector<size_t>& timeIdx, const std::string& tradeLabel,
-                       const std::string& tradeType) {
+std::vector<QuantExt::RandomVariable> simulatePathInterface2(const QuantLib::ext::shared_ptr<AmcCalculator>& amcCalc,
+    const std::vector<Real>& pathTimes, const std::vector<std::vector<RandomVariable>>& paths,
+    const std::vector<size_t>& pathIdx, const std::vector<size_t>& timeIdx, const std::string& tradeLabel,
+    const std::string& tradeType, bool retainCashflows, bool* succeeded = nullptr) {
+    if (succeeded != nullptr)
+        *succeeded = false;
     QL_REQUIRE(pathIdx.size() == timeIdx.size(),
-               "internal error, mismatch between relevant path idx and timegrid idx, please contact dev");
+        "internal error, mismatch between relevant path idx and timegrid idx, please contact dev");
     try {
-        return amcCalc->simulatePath(pathTimes, paths, pathIdx, timeIdx);
+        auto result = amcCalc->simulatePath(pathTimes, paths, pathIdx, timeIdx, retainCashflows);
+        if (succeeded != nullptr)
+            *succeeded = true;
+        return result;
     } catch (const std::exception& e) {
         StructuredTradeErrorMessage(tradeLabel, tradeType, "error during amc path simulation for trade.", e.what())
             .log();
         return std::vector<QuantExt::RandomVariable>(pathIdx.size() + 1, RandomVariable(paths.front().front().size()));
+    }
+}
+
+void populateCashflowCube(const AmcTradeInfo::AmcCalculator& amcCalc, const PathData& pathData,
+    const std::vector<size_t>& relevantPathIndex, const Date& asof, const Size nettingSetIndex,
+    const QuantLib::ext::shared_ptr<CashflowCube>& cube, const std::string& tradeLabel,
+    const std::string& tradeType) {
+    try {
+        const auto flows = amcCalc.calculator->simulateFlows(pathData.pathTimes, pathData.paths, relevantPathIndex);
+        for (const auto& flow : flows) {
+            QL_REQUIRE(flow.payDate != Date(), "AMCValuationEngine: cashflow has no payment date");
+            QL_REQUIRE(!flow.currency.empty(), "AMCValuationEngine: cashflow has no payment currency");
+            QL_REQUIRE(flow.amounts.size() == cube->samples(),
+                "AMCValuationEngine: cashflow sample count differs from cashflow cube sample count");
+        }
+        for (const auto& flow : flows) {
+            if (flow.payDate <= asof)
+                continue;
+            const Size bucket = cube->index(flow.payDate);
+            for (Size sample = 0; sample < cube->samples(); ++sample)
+                cube->set({flow.currency, flow.amounts[sample] * amcCalc.multiplier}, nettingSetIndex, bucket, sample);
+        }
+    } catch (const std::exception& e) {
+        StructuredTradeErrorMessage(tradeLabel, tradeType, "error during amc cashflow simulation for trade.", e.what())
+            .log();
     }
 }
 
@@ -175,7 +203,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
         is.close();
     } else {
 
-        boost::timer::cpu_timer timer;
+        auto timer = QuantExt::os::nanosecondsClock();
 
         LOG("Generate paths, fill internal path data buffer...");
 
@@ -185,9 +213,6 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
 
         auto process = model->stateProcess();
         Size nStates = process->size();
-        if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-            tmp->resetCache(sgd->getGrid()->timeGrid().size() - 1);
-        }
 
         // set up buffers for path data
 
@@ -225,6 +250,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
                                                            << ") is not found in process time grid.");
         }
 
+        process->resetCache(processTimeGrid.size() - 1);
         auto pathGenerator = makeMultiPathGenerator(sgd->sequenceType(), process, processTimeGrid, sgd->seed(),
                                                     sgd->ordering(), sgd->directionIntegers());
 
@@ -237,7 +263,7 @@ PathData getPathData(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>&
             }
         }
 
-        LOG("path generation time    : " << static_cast<double>(timer.elapsed().wall) * 1e-9 << " sec");
+        LOG("path generation time    : " << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) * 1e-9 << " sec");
     }
 
     if (!amcPathDataOutput.empty()) {
@@ -349,14 +375,17 @@ void populateAsd(const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& mod
 }
 
 void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio,
-                   const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& model,
-                   const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                   const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGeneratorData>& sgd,
-                   QuantLib::ext::shared_ptr<NPVCube> outputCube,
-                   QuantLib::ext::shared_ptr<ProgressIndicator> progressIndicator, const PathData& pathData,
-                   bool amcIndividualTrainingInput, bool amcIndividualTrainingOutput) {
+    const QuantLib::ext::shared_ptr<QuantExt::CrossAssetModel>& model,
+    const QuantLib::ext::shared_ptr<ore::data::Market>& market,
+    const QuantLib::ext::shared_ptr<ore::analytics::ScenarioGeneratorData>& sgd,
+    QuantLib::ext::shared_ptr<NPVCube> outputCube, QuantLib::ext::shared_ptr<CashflowCube> outputCashflowCube,
+    QuantLib::ext::shared_ptr<ProgressIndicator> progressIndicator, const PathData& pathData,
+    bool amcIndividualTrainingInput, bool amcIndividualTrainingOutput) {
 
     LOG("Run amc core engine...");
+
+    QL_REQUIRE(!outputCashflowCube || outputCashflowCube->samples() == outputCube->samples(),
+        "AMCValuationEngine: cashflow cube sample count differs from NPV cube sample count");
 
     std::ostringstream detail;
     detail << portfolio->size() << " trade" << (portfolio->size() == 1 ? "" : "s");
@@ -368,26 +397,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
     // timings
 
-    // reset timing stats
-    RandomVariableStats::instance().enabled = true;
-    RandomVariableStats::instance().data_ops = 0;
-    RandomVariableStats::instance().calc_ops = 0;
-    RandomVariableStats::instance().data_timer.start();
-    RandomVariableStats::instance().data_timer.stop();
-    RandomVariableStats::instance().calc_timer.start();
-    RandomVariableStats::instance().calc_timer.stop();
-    McEngineStats::instance().other_timer.start();
-    McEngineStats::instance().other_timer.stop();
-    McEngineStats::instance().path_timer.start();
-    McEngineStats::instance().path_timer.stop();
-    McEngineStats::instance().calc_timer.start();
-    McEngineStats::instance().calc_timer.stop();
-
-    boost::timer::cpu_timer timer, timerTotal;
+    auto timer = QuantExt::os::nanosecondsClock();
+    const auto timerTotal = timer;
     Real calibrationTime = 0.0, valuationTime = 0.0, residualTime, totalTime;
-    timerTotal.start();
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Size progressCounter = 0;
 
     /* extract AMC calculators, fees and some other infos we need from the ore wrapper
@@ -418,6 +432,8 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         } else {
             QL_FAIL("AMCValuationEngine: trade id '" << tradeId << "' is not present in output cube - internal error.");
         }
+        if (outputCashflowCube)
+            tradeInfo.cashflowCubeIndex = outputCashflowCube->index(trade->envelope().nettingSetId());
 
         try {
 
@@ -438,7 +454,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                 // 4.1 store main ql instrument and its multipliers in provisional qlInstruments container
 
                 std::set<std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Real>> qlInstruments{
-                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier() * wrapper->multiplier2())};
+                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier())};
 
                 // 4.2 extract fees resp. store non-fees as ql instruments to be processed in qlInstruments container
 
@@ -474,7 +490,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                         amcCalc = QuantLib::ext::make_shared<McMultiLegBaseEngine::MultiLegBaseAmcCalculator>();
                         ia >> amcCalc;
                     } else {
+                        auto start = QuantExt::os::nanosecondsClock();
                         amcCalc = qlInstrument->result<QuantLib::ext::shared_ptr<AmcCalculator>>("amcCalculator");
+                        DLOG("extracing amc calc for trade "
+                            << trade->id() << " took "
+                            << static_cast<double>(QuantExt::os::nanosecondsClock() - start) / 1E6 << " ms");
                     }
 
                     AmcTradeInfo::AmcCalculator c;
@@ -512,8 +532,7 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         }
     } // loop over portfolio trades
 
-    timer.stop();
-    calibrationTime += timer.elapsed().wall * 1e-9;
+    calibrationTime += (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
     LOG("Extracted " << numberOfAmcCalculators << " AMCCalculators for " << portfolio->size() << " source trades");
 
     // Run AmcCalculators
@@ -545,19 +564,43 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
 
     // loop over amc trade info, get result and populate cube
 
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
 
     for (auto const& tradeInfo : amcTradeInfo) {
 
-        auto resFee = feeContributions(sgd, model->irModel(0)->termStructure()->referenceDate(), outputCube->samples(),
-                                       tradeInfo.fees, model, pathData);
+        // set fees in cashflow cube
+        if (outputCashflowCube) {
+            const Date asof = model->irModel(0)->termStructure()->referenceDate();
+            for (const auto& fee : tradeInfo.fees) {
+                if (fee.payDate <= asof)
+                    continue;
+                const CashflowCube::Flow flow{model->irlgm1f(fee.ccyIndex)->currency().code(), fee.amount};
+                const Size bucket = outputCashflowCube->index(fee.payDate);
+                for (Size sample = 0; sample < outputCashflowCube->samples(); ++sample)
+                    outputCashflowCube->set(flow, tradeInfo.cashflowCubeIndex, bucket, sample);
+            }
+        }
 
+        // get npv contributions from fees
+        auto resFee = feeContributions(sgd, model->irModel(0)->termStructure()->referenceDate(), outputCube->samples(),
+            tradeInfo.fees, model, pathData);
+
+        // populate npv cube
         for (auto const& amcCalc : tradeInfo.amcCalculators) {
+
+            auto populateFlows = [&](const std::vector<size_t>& relevantPathIndex) {
+                populateCashflowCube(amcCalc, pathData, relevantPathIndex,
+                    model->irModel(0)->termStructure()->referenceDate(), tradeInfo.cashflowCubeIndex,
+                    outputCashflowCube, tradeInfo.tradeId, tradeInfo.tradeType);
+            };
 
             if (!sgd->withCloseOutLag()) {
                 // no close-out lag, fill depth 0 with npv on path
+                bool succeeded;
                 auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, allTimes,
-                                                  allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
+                    allTimes, tradeInfo.tradeId, tradeInfo.tradeType, outputCashflowCube != nullptr, &succeeded);
+                if (outputCashflowCube && succeeded)
+                    populateFlows(allTimes);
                 Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                 outputCube->setT0(v +
                                       res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
@@ -579,13 +622,15 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                 // with close-out lag, fill depth 0 with valuation date npvs, depth 1 with (inflated) close-out npvs
                 if (sgd->withMporStickyDate()) {
                     // sticky date mpor mode. simulate the valuation times...
-                    auto res =
-                        simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, valuationTimeIdx,
-                                               valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
+                    bool succeeded;
+                    auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths,
+                        valuationTimeIdx, valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType,
+                        outputCashflowCube != nullptr, &succeeded);
+                    if (outputCashflowCube && succeeded)
+                        populateFlows(valuationTimeIdx);
                     // ... and then the close-out times, but times moved to the valuation times
-                    auto resLag =
-                        simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, closeOutTimeIdx,
-                                               valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType);
+                    auto resLag = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths,
+                        closeOutTimeIdx, valuationTimeIdx, tradeInfo.tradeId, tradeInfo.tradeType, false);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                     outputCube->setT0(v +
                                           res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
@@ -634,8 +679,11 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     }
                 } else {
                     // actual date mpor mode: simulate all times in one go
+                    bool succeeded;
                     auto res = simulatePathInterface2(amcCalc.calculator, pathData.pathTimes, pathData.paths, allTimes,
-                                                      allTimes, tradeInfo.tradeId, tradeInfo.tradeType);
+                        allTimes, tradeInfo.tradeId, tradeInfo.tradeType, outputCashflowCube != nullptr, &succeeded);
+                    if (outputCashflowCube && succeeded)
+                        populateFlows(allTimes);
                     Real v = outputCube->getT0(tradeInfo.tradeCubeIndex, 0);
                     outputCube->setT0(v +
                                           res[0].at(0) * fx(pathData, amcCalc.currencyIndex, 0, 0) /
@@ -691,38 +739,23 @@ void runCoreEngine(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         detail << portfolio->size() << " trade" << (portfolio->size() == 1 ? "" : "s");
         progressIndicator->updateProgress(++progressCounter, portfolio->size(), detail.str());
     } // loop over trades
-    timer.stop();
-    valuationTime += timer.elapsed().wall * 1e-9;
 
-    totalTime = timerTotal.elapsed().wall * 1e-9;
+    valuationTime += (QuantExt::os::nanosecondsClock() - timer) * 1e-9;
+
+    totalTime = (QuantExt::os::nanosecondsClock() - timerTotal) * 1e-9;
     residualTime = totalTime - (calibrationTime + valuationTime);
     LOG("calibration time     : " << calibrationTime << " sec");
     LOG("valuation time       : " << valuationTime << " sec");
     LOG("residual time        : " << residualTime << " sec");
     LOG("total time           : " << totalTime << " sec");
     LOG("AMCValuationEngine finished for one of possibly multiple threads.");
-    LOG("RandomVariableStats  : ");
-    LOG("Data Ops             : " << RandomVariableStats::instance().data_ops / 1E6 << " MOPS");
-    LOG("Calc Ops             : " << RandomVariableStats::instance().calc_ops / 1E6 << " MOPS");
-    LOG("Data Timer           : " << RandomVariableStats::instance().data_timer.elapsed().wall / 1E9 << " sec");
-    LOG("Calc Timer           : " << RandomVariableStats::instance().calc_timer.elapsed().wall / 1E9 << " sec");
-    LOG("Data Performace      : " << RandomVariableStats::instance().data_ops * 1E3 /
-                                         RandomVariableStats::instance().data_timer.elapsed().wall
-                                  << " MFLOPS");
-    LOG("Calc Performace      : " << RandomVariableStats::instance().calc_ops * 1E3 /
-                                         RandomVariableStats::instance().calc_timer.elapsed().wall
-                                  << " MFLOPS");
-    LOG("MC Other Timer       : " << McEngineStats::instance().other_timer.elapsed().wall / 1E9 << " sec");
-    LOG("MC Path Timer        : " << McEngineStats::instance().path_timer.elapsed().wall / 1E9 << " sec");
-    LOG("MC Calc Timer        : " << McEngineStats::instance().calc_timer.elapsed().wall / 1E9 << " sec");
 
 } // runCoreEngine()
 
 } // namespace
 
-AMCValuationEngine::AMCValuationEngine(
-    const QuantLib::Size nThreads, const QuantLib::Date& today, const QuantLib::Size nSamples,
-    const QuantLib::ext::shared_ptr<ore::data::Loader>& loader,
+AMCValuationEngine::AMCValuationEngine(const QuantLib::Size nThreads, const QuantLib::Date& today,
+    const QuantLib::Size nSamples, const QuantLib::ext::shared_ptr<ore::data::Loader>& loader,
     const QuantLib::ext::shared_ptr<ScenarioGeneratorData>& scenarioGeneratorData,
     const std::vector<string>& aggDataIndices, const std::vector<string>& aggDataCurrencies,
     const Size aggDataNumberCreditStates, const QuantLib::ext::shared_ptr<CrossAssetModelData>& crossAssetModelData,
@@ -736,9 +769,10 @@ AMCValuationEngine::AMCValuationEngine(
     bool amcIndividualTrainingOutput, const QuantLib::ext::shared_ptr<ore::data::ReferenceDataManager>& referenceData,
     const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig,
     const bool handlePseudoCurrenciesTodaysMarket,
-    const std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(
-        const QuantLib::Date&, const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>&
-        cubeFactory,
+    const std::function<QuantLib::ext::shared_ptr<ore::analytics::NPVCube>(const QuantLib::Date&,
+        const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cubeFactory,
+    const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(const std::set<std::string>&,
+        const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory,
     const QuantLib::ext::shared_ptr<Scenario>& offSetScenario,
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketParams,
     const bool continueOnCalibrationError, const bool allowModelFallbacks, const bool useAtParCouponsCurves,
@@ -756,7 +790,7 @@ AMCValuationEngine::AMCValuationEngine(
       configurationCrCalibration_(configurationCrCalibration), configurationFinalModel_(configurationFinalModel),
       referenceData_(referenceData), iborFallbackConfig_(iborFallbackConfig),
       handlePseudoCurrenciesTodaysMarket_(handlePseudoCurrenciesTodaysMarket), cubeFactory_(cubeFactory),
-      offsetScenario_(offSetScenario), simMarketParams_(simMarketParams),
+      cashflowCubeFactory_(cashflowCubeFactory), offsetScenario_(offSetScenario), simMarketParams_(simMarketParams),
       continueOnCalibrationError_(continueOnCalibrationError), allowModelFallbacks_(allowModelFallbacks),
       useAtParCouponsCurves_(useAtParCouponsCurves), useAtParCouponsTrades_(useAtParCouponsTrades) {
 #ifndef QL_ENABLE_SESSIONS
@@ -771,6 +805,9 @@ AMCValuationEngine::AMCValuationEngine(
                           const std::vector<QuantLib::Date>& dates, const Size samples) {
             return QuantLib::ext::make_shared<ore::analytics::InMemoryCubeOpt<double>>(asof, ids, dates, samples);
         };
+    if (!cashflowCubeFactory_)
+        cashflowCubeFactory_ = [](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
+                                  const Size samples) { return nullptr; };
     QL_REQUIRE(crossAssetModelData->measure() == "LGM" || crossAssetModelData->measure().empty(),
                "AMCValuationEngine: LGM measure required, got " << crossAssetModelData->measure());
 }
@@ -805,7 +842,7 @@ AMCValuationEngine::AMCValuationEngine(const QuantLib::ext::shared_ptr<QuantExt:
 }
 
 void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
-                                   QuantLib::ext::shared_ptr<NPVCube>& outputCube) {
+    QuantLib::ext::shared_ptr<NPVCube>& outputCube, const QuantLib::ext::shared_ptr<CashflowCube>& cashflowCube) {
 
     LOG("Starting single-threaded AMCValuationEngine for " << portfolio->size() << " trades, " << outputCube->samples()
                                                            << " samples and "
@@ -831,8 +868,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
         populateAsd(model_, market_, scenarioGeneratorData_, asd_, aggDataIndices_, aggDataCurrencies_,
                     aggDataNumberCreditStates_, pathData);
         // we can use the mt progress indicator here although we are running on a single thread
-        runCoreEngine(
-            portfolio, model_, market_, scenarioGeneratorData_, outputCube,
+        runCoreEngine(portfolio, model_, market_, scenarioGeneratorData_, outputCube, cashflowCube,
             QuantLib::ext::make_shared<ore::analytics::MultiThreadedProgressIndicator>(this->progressIndicators()),
             pathData, amcIndividualTrainingInput_, amcIndividualTrainingOutput_);
     } catch (const std::exception& e) {
@@ -844,7 +880,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<Portfolio>& p
 
 void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio) {
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     LOG("Starting multi-threaded AMCValuationEngine for "
         << portfolio->size() << " trades, " << nSamples_ << " samples and " << scenarioGeneratorData_->getGrid()->size()
@@ -878,6 +914,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
     Size portfolioIndex = 0;
     for (auto const& t : portfolio->trades()) {
         portfolios[portfolioIndex]->add(t.second);
+        DLOG("adding trade " << t.first << " to portfolio #" << portfolioIndex);
         if (++portfolioIndex >= eff_nThreads)
             portfolioIndex = 0;
     }
@@ -906,9 +943,13 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
 
     LOG("Build " << eff_nThreads << " mini result cubes...");
     miniCubes_.clear();
+    miniCashflowCubes_.clear();
+    QL_REQUIRE(scenarioGeneratorData_->getCashflowGrid(), "AMCValuationEngine: cashflow grid is required");
     for (Size i = 0; i < eff_nThreads; ++i) {
         miniCubes_.push_back(
             cubeFactory_(today_, portfolios[i]->ids(), scenarioGeneratorData_->getGrid()->valuationDates(), nSamples_));
+        miniCashflowCubes_.push_back(cashflowCubeFactory_(
+            portfolios[i]->nettingSetIds(), scenarioGeneratorData_->getCashflowGrid()->valuationDates(), nSamples_));
     }
 
     // precompute sim dates and close out dates for sticky run (if run is not sticky, the latter vector will be empty)
@@ -1046,8 +1087,8 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
 
                 // run core engine code
 
-                runCoreEngine(portfolio, model, market, scenarioGeneratorData_, miniCubes_[id], progressIndicator,
-                              pathData, amcIndividualTrainingInput_, amcIndividualTrainingOutput_);
+                runCoreEngine(portfolio, model, market, scenarioGeneratorData_, miniCubes_[id], miniCashflowCubes_[id],
+                    progressIndicator, pathData, amcIndividualTrainingInput_, amcIndividualTrainingOutput_);
 
                 // return code 0 = ok
 
@@ -1100,9 +1141,7 @@ void AMCValuationEngine::buildCube(const QuantLib::ext::shared_ptr<ore::data::Po
     // threadPool.stop(true);
 
     LOG("Finished multi-threaded AMCValuationEngine run, timings: "
-        << static_cast<double>(timer.elapsed().wall) / 1.0E9 << "s Wall, "
-        << static_cast<double>(timer.elapsed().user) / 1.0E9 << "s User, "
-        << static_cast<double>(timer.elapsed().system) / 1.0E9 << "s System.");
+        << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) / 1.0E9 << "s Wall.");
 }
 
 } // namespace analytics

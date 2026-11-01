@@ -45,7 +45,6 @@
 #include <qle/models/irlgm1fpiecewiselinearparametrization.hpp>
 #include <qle/models/lgm.hpp>
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
@@ -1141,7 +1140,7 @@ BOOST_AUTO_TEST_CASE(testLgm31fMoments) {
     const Size dim = 31;
 
     if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(p_euler)) {
-        tmp->resetCache(grid.size() - 1 - 1);
+        tmp->resetCache(grid.size() - 1);
     }
     MultiPathGeneratorSobolBrownianBridge pgen(p_euler, grid, SobolBrownianGenerator::Steps, seed);
 

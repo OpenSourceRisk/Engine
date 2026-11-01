@@ -8,8 +8,10 @@ namespace analytics {
 
 const double FrtbRiskWeights::fxRiskWeight_ = 0.15;
 
-FrtbRiskWeights::FrtbRiskWeights(const std::string& baseCurrency, RegulationParameters regulationParameters)
-    : baseCurrency_(baseCurrency), regulationParameters_(regulationParameters) {
+FrtbRiskWeights::FrtbRiskWeights(const std::string& baseCurrency, RegulationParameters regulationParameters,
+                                 bool applyMAR21_44, bool applyMAR21_88)
+    : baseCurrency_(baseCurrency), regulationParameters_(regulationParameters),
+      applyMAR21_44_(applyMAR21_44), applyMAR21_88_(applyMAR21_88) {
 
     // Initialise GIRR risk weights (MAR 21.44)
     weights_[FrtbParameters::RiskClass::GIRR] = {{"0.25", 0.017},
@@ -216,9 +218,10 @@ double FrtbRiskWeights::maxRiskWeight(const FrtbParameters::RiskClass riskClass)
 }
 
 double FrtbRiskWeights::girrDeltaRiskWeight(const std::string& currency, const std::string& tenor) const {
+    // MAR 21.44: Basel specified currencies, plus the domestic reporting currency
+    static const std::set<std::string> girrSqrt2Currencies = {"EUR", "USD", "GBP", "AUD", "JPY", "SEK", "CAD"};
     double factor = 1.0;
-    if (currency == "EUR" || currency == "USD" || currency == "GBP" || currency == "AUD" || currency == "JPY" ||
-        currency == "SEK" || currency == "CAD") {
+    if (applyMAR21_44_ && (girrSqrt2Currencies.count(currency) > 0 || currency == baseCurrency_)) {
         factor = std::sqrt(2.0);
     }
     if (tenor == "INFL" || tenor == "XCCY") {
@@ -244,8 +247,8 @@ double FrtbRiskWeights::fxDeltaRiskWeight(const std::string& currency) const {
     static std::set<std::string> fxWeightCurrenciesMAR21_88 = {"USD", "EUR", "JPY", "GBP", "AUD", "CAD", "CHF",
                                                                "MXN", "CNY", "NZD", "RUB", "HKD", "SGD", "TRY",
                                                                "KRW", "SEK", "ZAR", "INR", "NOK", "BRL"};
-    if (fxWeightCurrenciesMAR21_88.count(currency) > 0 && fxWeightCurrenciesMAR21_88.count(baseCurrency_) > 0) {
-        divisor = std::sqrt(2);
+    if (applyMAR21_88_ && fxWeightCurrenciesMAR21_88.count(currency) > 0 && fxWeightCurrenciesMAR21_88.count(baseCurrency_) > 0) {
+        divisor = std::sqrt(2.0);
     }
     return fxRiskWeight_ / divisor;
 }

@@ -18,6 +18,7 @@
 
 #include <orea/app/inputparameters.hpp>
 #include <orea/app/marketdatacsvloader.hpp>
+#include <ored/utilities/wildcard.hpp>
 #include <qle/termstructures/optionpricesurface.hpp>
 
 using namespace ore::data;

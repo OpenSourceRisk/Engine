@@ -275,10 +275,10 @@ QuantLib::ext::shared_ptr<Context> makeContext(
                                                         << evData.name() << "'");
                 anchorDates.reserve(itBase->second.size());
                 for (auto const& d : itBase->second) {
-                    QL_REQUIRE(d.which() == ValueTypeWhich::Event, "makeContext: expected event in base "
+                    QL_REQUIRE(d.index() == ValueTypeWhich::Event, "makeContext: expected event in base "
                                                                    "schedule, but got "
-                                                                       << valueTypeLabels.at(d.which()));
-                    anchorDates.push_back(boost::get<EventVec>(d).value);
+                                                                       << valueTypeLabels.at(d.index()));
+                    anchorDates.push_back(std::get<EventVec>(d).value);
                 }
             }
 
@@ -326,7 +326,7 @@ QuantLib::ext::shared_ptr<Context> makeContext(
                          << "depending on this unadjusted version may be affected.");
                     unadjDatesThis.reserve(thisBuiltSched.size());
                     for (const auto& d : thisBuiltSched)
-                        unadjDatesThis.push_back(boost::get<EventVec>(d).value);
+                        unadjDatesThis.push_back(std::get<EventVec>(d).value);
                 } else {
                     NullCalendar nullCal;
                     unadjDatesThis.reserve(anchorDates.size());
@@ -484,8 +484,8 @@ QuantLib::ext::shared_ptr<Context> makeContext(
 
 namespace {
 std::string getStringRepresentation(const ValueType& v) {
-    if (v.which() == ValueTypeWhich::Number) {
-        auto r = boost::get<RandomVariable>(v);
+    if (v.index() == ValueTypeWhich::Number) {
+        auto r = std::get<RandomVariable>(v);
         return boost::lexical_cast<std::string>(r.at(0)); // only handle deterministic rvs
     } else {
         return ore::data::to_string(v);
@@ -524,8 +524,8 @@ void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
             Size n = 0;
             for (auto const& s : sources) {
                 for (auto const& d : s) {
-                    tmp.insert(boost::get<EventVec>(d).value);
-                    n = boost::get<EventVec>(d).size;
+                    tmp.insert(std::get<EventVec>(d).value);
+                    n = std::get<EventVec>(d).size;
                 }
             }
             for (auto const& d : tmp) {
@@ -541,7 +541,7 @@ void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
 
 namespace {
 
-struct SizeSetter : public boost::static_visitor<void> {
+struct SizeSetter {
     explicit SizeSetter(const Size newSize) : newSize_(newSize) {}
     void operator()(RandomVariable& v) const {
         QL_REQUIRE(v.deterministic(), "can only change size of determinstic random variables");
@@ -565,10 +565,10 @@ private:
 void amendContextVariablesSizes(QuantLib::ext::shared_ptr<Context> context, const Size newSize) {
     SizeSetter setter(newSize);
     for (auto& x : context->scalars)
-        boost::apply_visitor(setter, x.second);
+        std::visit(setter, x.second);
     for (auto& v : context->arrays)
         for (auto& x : v.second)
-            boost::apply_visitor(setter, x);
+            std::visit(setter, x);
 }
 
 std::string scriptedIndexName(const QuantLib::ext::shared_ptr<Underlying>& underlying) {
@@ -627,9 +627,9 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
         // set up index
         auto index = context->scalars.find(c.index());
         if (index != context->scalars.end()) {
-            QL_REQUIRE(index->second.which() == ValueTypeWhich::Index,
+            QL_REQUIRE(index->second.index() == ValueTypeWhich::Index,
                        "calibration index variable '" << c.index() << "' must evaluate to an index");
-            std::string indexName = boost::get<IndexVec>(index->second).value;
+            std::string indexName = std::get<IndexVec>(index->second).value;
             // replace fixing source tag in FX indices by GENERIC, since this is what is passed to the model
             // TODO FX indices might be reorganised vs. a base ccy != their original target ccy, is there anything
             // we can do to get an effective calibration at the specified deal strike?
@@ -642,10 +642,10 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
             auto indexes = context->arrays.find(c.index());
             if (indexes != context->arrays.end()) {
                 for (Size i = 0; i < indexes->second.size(); ++i) {
-                    QL_REQUIRE(indexes->second[i].which() == ValueTypeWhich::Index,
+                    QL_REQUIRE(indexes->second[i].index() == ValueTypeWhich::Index,
                                "calibration strike variable '" << c.index() << "[" << i
                                                                << "]' must evaluate to an index");
-                    auto indexName = boost::get<IndexVec>(indexes->second[i]).value;
+                    auto indexName = std::get<IndexVec>(indexes->second[i]).value;
                     IndexInfo info(indexName);
                     if (info.isFx())
                         indexName = "FX-GENERIC-" + info.fx()->sourceCurrency().code() + "-" +
@@ -661,9 +661,9 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
         for (auto const& strikeStr : c.strikes()) {
             auto strike = context->scalars.find(strikeStr);
             if (strike != context->scalars.end()) {
-                QL_REQUIRE(strike->second.which() == ValueTypeWhich::Number,
+                QL_REQUIRE(strike->second.index() == ValueTypeWhich::Number,
                            "calibration strike variable '" << strikeStr << "' must evaluate to a number");
-                auto strikeNum = boost::get<RandomVariable>(strike->second);
+                auto strikeNum = std::get<RandomVariable>(strike->second);
                 QL_REQUIRE(strikeNum.deterministic(), "calibration strike variable '"
                                                           << strikeStr << "' must be deterministic, got " << strikeNum);
                 QL_REQUIRE(indexNames.size() == 1, "Can only have one index if one strike provided");
@@ -678,10 +678,10 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
                     Size ind = 0;
                     for (Size j = 0; j < indexNames.size(); j++) {
                         for (Size i = 0; i < strikeSize; ++i) {
-                            QL_REQUIRE(strikeVec->second[ind].which() == ValueTypeWhich::Number,
+                            QL_REQUIRE(strikeVec->second[ind].index() == ValueTypeWhich::Number,
                                        "calibration strike variable '" << strikeStr << "[" << i
                                                                        << "]' must evaluate to a number");
-                            auto strikeNum = boost::get<RandomVariable>(strikeVec->second[ind]);
+                            auto strikeNum = std::get<RandomVariable>(strikeVec->second[ind]);
                             QL_REQUIRE(strikeNum.deterministic(), "calibration strike variable '"
                                                                   "calibration strike variable '"
                                                                       << strikeStr << "[" << i

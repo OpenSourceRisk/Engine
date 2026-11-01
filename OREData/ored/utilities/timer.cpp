@@ -24,12 +24,12 @@
 #include <boost/none.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ql/errors.hpp>
 
 namespace ore {
 namespace data {
 
-using boost::timer::cpu_timer;
 using std::map;
 using std::string;
 using std::vector;
@@ -39,28 +39,26 @@ void Timer::start(const string& key) {
         StructuredLoggingErrorMessage("Cannot start timer '" + key + "', it already exists.").log();
         return;
     }
-    runningTimers_[key] = boost::timer::cpu_timer();
+    runningTimers_[key] = QuantExt::os::nanosecondsClock();
 }
 
-QuantLib::ext::optional<cpu_timer> Timer::stop(const string& key, bool returnTimer) {
-    QuantLib::ext::optional<cpu_timer> timer = QuantLib::ext::nullopt;
+QuantLib::ext::optional<unsigned long long> Timer::stop(const string& key, bool returnTimer) {
+    QuantLib::ext::optional<unsigned long long> timer = QuantLib::ext::nullopt;
     if (runningTimers_.find(key) == runningTimers_.end()) {
         StructuredLoggingErrorMessage("Cannot stop timer '" + key + "', it does not exist.").log();
         return timer;
     }
     
-    runningTimers_[key].stop();
-
     // Save time stats
     stats_[key].count++;
-    auto elapsedTime = runningTimers_[key].elapsed().wall;
+    auto elapsedTime = QuantExt::os::nanosecondsClock() - runningTimers_[key];
     stats_[key].totalTime += elapsedTime;
     stats_[key].maxTime = std::max(stats_[key].maxTime, elapsedTime);
     stats_[key].minTime = std::min(stats_[key].minTime, elapsedTime);
 
-    // Return pointer to timer
+    // Return the elapsed nanoseconds if requested.
     if (returnTimer)
-        timer = runningTimers_[key];
+        timer = elapsedTime;
 
     // Remove timer from internal map
     runningTimers_.erase(key);

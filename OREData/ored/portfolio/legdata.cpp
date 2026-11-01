@@ -42,6 +42,7 @@
 #include <ored/portfolio/types.hpp>
 #include <ored/portfolio/utilities.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -137,9 +138,9 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
     // this will resolve to a number of days below and outPmtLagDays will be populated and the payment dates will not 
     // be calculated manually here. The case of payment lags in `Week`, `Month` and `Year` units is already an edge 
     // case anyway so a lot of this is unlikely to matter in practice, but we want to allow for it.
-    Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), outPmtLag);
-    bool plpNotDays = paymentLagPeriod.length() != 0 && paymentLagPeriod.units() != Days;
-    outPmtLagDays = plpNotDays ? 0 : paymentLagPeriod.length();
+    Period pmtLagPeriod = paymentLagPeriod(outPmtLag);
+    bool plpNotDays = pmtLagPeriod.length() != 0 && pmtLagPeriod.units() != Days;
+    outPmtLagDays = plpNotDays ? 0 : pmtLagPeriod.length();
     bool manualCalc = plpNotDays && daysUsed;
 
     // Get explicit payment dates, if given or generate payment dates if logic is non-standard.
@@ -152,8 +153,8 @@ void populatePaymentData(const LegData& data, const Schedule& schedule, const Sc
         outPmtDates = parseVectorOfValues<Date>(data.paymentDates(), &parseDate);
         for (Size i = 0; i < outPmtDates.size(); i++)
             outPmtDates[i] = pmtDtsCal.adjust(outPmtDates[i], outPmtConv);
-    } else if (paymentLagPeriod.length() != 0 && (data.nonStandardPaymentLogic() || manualCalc)) {
-        outPmtDates = createPaymentDates(data.schedule(), schedule, outPmtCal, outPmtConv, paymentLagPeriod,
+    } else if (pmtLagPeriod.length() != 0 && (data.nonStandardPaymentLogic() || manualCalc)) {
+        outPmtDates = createPaymentDates(data.schedule(), schedule, outPmtCal, outPmtConv, pmtLagPeriod,
             data.paymentLagUnit(), data.paymentLagAnchor(), openEndDateReplacement);
     }
 }
@@ -1326,7 +1327,7 @@ Leg makeFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplaceme
         return makeNonStandardFixedLeg(schedule.dates(), paymentDates, data.notionals(), notionalDatesAsDates,
                                        fixedLegData->rates(), rateDatesAsDates, data.strictNotionalDates(), dc,
                                        paymentCalendar, paymentConvention,
-                                       boost::apply_visitor(PaymentLagPeriod(), paymentLag));
+                                       paymentLagPeriod(paymentLag));
     }
 }
 
@@ -1376,13 +1377,13 @@ Leg makeZCFixedLeg(const LegData& data, const QuantLib::Date& openEndDateReplace
     // Build the leg.
     Leg leg;
     vector<Date> cpnDates{scheduleDates.front()};
-    Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+    Period pmtLagPeriod = paymentLagPeriod(paymentLag);
     for (Size i = 0; i < numDates - 1; i++) {
         double currentNotional = i < notionals.size() ? notionals[i] : notionals.back();
         double currentRate = i < rates.size() ? rates[i] : rates.back();
         cpnDates.push_back(scheduleDates[i + 1]);
         Date paymentDate = !paymentDates.empty() ? paymentDates[i] :
-            paymentCalendar.advance(scheduleDates[i + 1], paymentLagPeriod, paymentConvention);
+            paymentCalendar.advance(scheduleDates[i + 1], pmtLagPeriod, paymentConvention);
         leg.push_back(ext::make_shared<ZeroFixedCoupon>(paymentDate, currentNotional, currentRate,
             dc, cpnDates, comp, zcFixedLegData->subtractNotional()));
     }
@@ -1677,12 +1678,11 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
 
         // strict notional dates, fixing or reset schedule present
 
-        QL_REQUIRE(!hasCapsFloors, "Ibor leg with strict notional or reset dates, explicit fixing or reset schedule "
-                                   "does not support cap / floors");
-
         std::vector<Date> notionalDatesAsDates;
         std::vector<Date> spreadDatesAsDates;
         std::vector<Date> gearingDatesAsDates;
+        std::vector<Date> capDatesAsDates;
+        std::vector<Date> floorDatesAsDates;
 
         for (auto const& d : data.notionalDates()) {
             if (!d.empty())
@@ -1699,12 +1699,22 @@ Leg makeIborLeg(const LegData& data, const QuantLib::ext::shared_ptr<IborIndex>&
                 gearingDatesAsDates.push_back(parseDate(d));
         }
 
-        tmpLeg = makeNonStandardIborLeg(index, schedule.dates(), paymentDates, fixingSchedule.dates(),
-                                        resetSchedule.dates(), fixingDays, data.notionals(), notionalDatesAsDates,
-                                        floatData->spreads(), spreadDatesAsDates, floatData->gearings(),
-                                        gearingDatesAsDates, data.strictNotionalDates(), dc, paymentCalendar, paymentConvention,
-                                        boost::apply_visitor(PaymentLagPeriod(), paymentLag), isInArrears);
+        for (auto const& d : floatData->capDates()) {
+            if (!d.empty())
+                capDatesAsDates.push_back(parseDate(d));
+        }
 
+        for (auto const& d : floatData->floorDates()) {
+            if (!d.empty())
+                floorDatesAsDates.push_back(parseDate(d));
+        }
+
+        tmpLeg = makeNonStandardIborLeg(
+            index, schedule.dates(), paymentDates, fixingSchedule.dates(), resetSchedule.dates(), fixingDays,
+            data.notionals(), notionalDatesAsDates, floatData->spreads(), spreadDatesAsDates, floatData->gearings(),
+            gearingDatesAsDates, floatData->caps(), capDatesAsDates, floatData->floors(), floorDatesAsDates,
+            data.strictNotionalDates(), dc, paymentCalendar, paymentConvention,
+            paymentLagPeriod(paymentLag), isInArrears);
     }
 
     if (attachPricer && (hasCapsFloors || isInArrears || !isStandard)) {
@@ -2703,66 +2713,18 @@ Leg makeCMBLeg(const LegData& data, const QuantLib::ext::shared_ptr<EngineFactor
             paymentDates[i] = paymentDatesCalendar.adjust(paymentDates[i], paymentDatesConvention);
     }
 
-    // Get the generic bond reference data, notional 1, credit risk as specified in the leg data 
-    BondData bondData(securityFamily, 1.0, creditRisk);
-    bondData.populateFromBondReferenceData(engineFactory->referenceData());
-    DLOG("Bond data for security id " << securityFamily << " loaded");
-    QL_REQUIRE(bondData.coupons().size() == 1,
-           "multiple reference bond legs not covered by the CMB leg");
-    QL_REQUIRE(bondData.coupons().front().schedule().rules().size() == 1,
-           "multiple bond schedule rules not covered by the CMB leg");
-    QL_REQUIRE(bondData.coupons().front().schedule().dates().size() == 0,
-           "dates based bond schedules not covered by the CMB leg");
-
-    // Get bond yield conventions
-    auto ret = InstrumentConventions::instance().conventions()->get(securityFamily, Convention::Type::BondYield);
-    QuantLib::ext::shared_ptr<BondYieldConvention> conv;
-    if (ret.first)
-        conv = QuantLib::ext::dynamic_pointer_cast<BondYieldConvention>(ret.second);
-    else {
-        conv = QuantLib::ext::make_shared<BondYieldConvention>();
-            ALOG("BondYield conventions not found for security " << securityFamily << ", falling back on defaults:"
-             << " compounding=" << conv->compoundingName()
-             << ", priceType=" << conv->priceTypeName()
-             << ", accuracy=" << conv->accuracy() 
-             << ", maxEvaluations=" << conv->maxEvaluations() 
-             << ", guess=" << conv->guess());
-    } 
-
-    Schedule bondSchedule = makeSchedule(bondData.coupons().front().schedule());
-    DayCounter bondDayCounter = parseDayCounter(bondData.coupons().front().dayCounter());
-    Currency bondCurrency = parseCurrency(bondData.currency());
-    Calendar bondCalendar = parseCalendar(bondData.calendar());
-    Size bondSettlementDays = parseInteger(bondData.settlementDays());
-    BusinessDayConvention bondConvention = bondSchedule.businessDayConvention();
-    bool bondEndOfMonth = bondSchedule.endOfMonth();
-    Frequency bondFrequency = bondSchedule.tenor().frequency();
-    
     DayCounter dayCounter = parseDayCounter(data.dayCounter());
 
     // Create a ConstantMaturityBondIndex for each schedule start date
     DLOG("Create Constant Maturity Bond Indices for each period");
+    CMBIndexBuilder cmbIndexBuilder(bondIndexName, engineFactory, creditRisk);
     std::vector<QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex>> bondIndices;
     for (Size i = 0; i < schedule.dates().size() - 1; ++i) {
         // Construct bond with start date = accrual start date and maturity = accrual start date + term
         // or start = accrual end if in arrears. Adjusted for fixing lag, ignoring bond settlement lags for now.
-        Date refDate = cmbData->isInArrears() ? schedule[i+1] : schedule[i];
-        Date start = calendar.advance(refDate, -fixingDays, Days, Preceding); 
-        std::string startDate = to_string(start);
-        std::string endDate = to_string(start + underlyingPeriod);
-        bondData.populateFromBondReferenceData(engineFactory->referenceData(), startDate, endDate);
-        Bond bondTrade(Envelope(), bondData);
-        bondTrade.build(engineFactory);
-        auto bond = QuantLib::ext::dynamic_pointer_cast<QuantLib::Bond>(bondTrade.instrument()->qlInstrument());
-        QuantLib::ext::shared_ptr<QuantExt::ConstantMaturityBondIndex> bondIndex
-            = QuantLib::ext::make_shared<QuantExt::ConstantMaturityBondIndex>(securityFamily, underlyingPeriod,
-                // from bond reference data
-            bondSettlementDays, bondCurrency, bondCalendar, bondDayCounter, bondConvention, bondEndOfMonth,
-            // underlying forward starting bond
-            bond,
-            // yield calculation parameters from conventions, except frequency which is from bond reference data
-            conv->compounding(), bondFrequency, conv->accuracy(), conv->maxEvaluations(), conv->guess(), conv->priceType());
-        bondIndices.push_back(bondIndex);
+        Date refDate = cmbData->isInArrears() ? schedule[i + 1] : schedule[i];
+        Date start = calendar.advance(refDate, -fixingDays, Days, Preceding);
+        bondIndices.push_back(cmbIndexBuilder.bondIndex(start));
     }
     
     // Create a sequence of floating rate coupons linked to those indexes and concatenate them to a leg
@@ -3534,7 +3496,7 @@ NotionalPaymentInfo ntlPaymentInfo(const LegData& data, const Leg& leg, const Da
     NotionalPaymentInfo npi;
     npi.calendar = parseCalendar(data.paymentCalendar());
     npi.convention = parseBusinessDayConvention(data.paymentConvention());
-    npi.lag = boost::apply_visitor(PaymentLagInteger(), parsePaymentLag(data.notionalPaymentLag()));
+    npi.lag = paymentLagDays(parsePaymentLag(data.notionalPaymentLag()));
 
     // If notional payment lag anchor is set and unadjusted, we need to build an unadjusted schedule for the base 
     // or anchor dates from which to calculate the notional payment dates. If not, do nothing => empty schedule.

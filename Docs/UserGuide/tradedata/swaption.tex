@@ -440,7 +440,7 @@ The relevant fields in the \lstinline!OptionData! node for a Swaption Straddle a
 
 \item An \lstinline!ExerciseDates! node where for \emph{European} style swaption straddles exactly one \lstinline!ExerciseDate! date element must be given, and for \emph{American} style swaption straddles exactly two \lstinline!ExerciseDate! date elements must be given, defining the start and the end of the American exercise period. \emph{Bermudan} style swaption straddles can have \lstinline!ExerciseDate! elements given directly (at least two \lstinline!ExerciseDate! elements must be given), or can use Rules or Dates based exercise dates using an \lstinline!ExerciseSchedule! node.
 
-\item \lstinline!Premiums! [Optional]: Option premium node with amounts paid by the option buyer to the option seller. Can also be specified using the legacy fields \lstinline!PremiumAmount!, \lstinline!PremiumCurrency!, and \lstinline!PremiumPayDate!.
+\item \lstinline!Premiums! [Optional]: Option premium node with amounts paid by the option buyer to the option seller. Can also be specified using the legacy fields \lstinline!PremiumAmount!, \lstinline!PremiumCurrency!, and \lstinline!PremiumPayDate!. The premium refers to the whole straddle, i.e. it is applied once and not to each of the two internal swaptions.
 
 Allowable values: See section \ref{ss:premiums}
 

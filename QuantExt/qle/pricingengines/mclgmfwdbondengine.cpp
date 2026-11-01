@@ -161,8 +161,9 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
 
 std::vector<QuantExt::RandomVariable> McLgmFwdBondEngine::FwdBondAmcCalculator::simulatePath(
     const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex, bool) {
 
+    lastSimulationUnshifted_ = false;
     QL_REQUIRE(!paths.empty(), "FwdBondAmcCalculator::simulatePath(): no future path times, this is not allowed.");
     QL_REQUIRE(pathTimes.size() == paths.size(), "FwdBondAmcCalculator::simulatePath(): inconsistent pathTimes size ("
                                                      << pathTimes.size() << ") and paths size (" << paths.size()

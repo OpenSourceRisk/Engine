@@ -509,11 +509,16 @@ class CrossCcyBasisSwapConvention : public Convention {
 class CrossCcyFixFloatSwapConvention : public Convention {
   public:
     CrossCcyFixFloatSwapConvention();
-    CrossCcyFixFloatSwapConvention(const std::string& id,const std::string& strSettlementDays,
-                                   const std::string& strSettlementCalendar, const std::string& strRollConvention,
-                                   const std::string& fixedCcy, const std::string& fixedFreq, const std::string& fixedConv,
-                                   const std::string& fixedDayCount, const std::string& index,
-                                   const std::string& strEom = "");
+    CrossCcyFixFloatSwapConvention(const std::string& id, const std::string& strSettlementDays,
+        const std::string& strSettlementCalendar, const std::string& strRollConvention, const std::string& fixedCcy,
+        const std::string& fixedFreq, const std::string& fixedConv, const std::string& fixedDayCount,
+        const std::string& index, const std::string& strEom = "", const std::string& strIsResettable = "",
+        const std::string& strFloatIndexIsResettable = "", const std::string& strIncludeSpread = "",
+        const std::string& strLookback = "", const std::string& strFixingDays = "",
+        const std::string& strRateCutoff = "", const std::string& strIsAveraged = "",
+        const std::string& strObservationShift = "", std::string strFloatTenor = "",
+        std::string strFixedPaymentLag = "", std::string strFloatPaymentLag = "");
+
     Natural settlementDays() const;
     const Calendar& settlementCalendar() const;
     BusinessDayConvention settlementConvention() const;
@@ -523,11 +528,27 @@ class CrossCcyFixFloatSwapConvention : public Convention {
     const DayCounter& fixedDayCounter() const;
     const ext::shared_ptr<IborIndex> index() const;
     bool eom() const;
+    bool isResettable() const;
+    bool floatIndexIsResettable() const;
+
+    QuantLib::ext::optional<bool> includeSpread() const;
+    QuantLib::ext::optional<QuantLib::Period> lookback() const;
+    QuantLib::ext::optional<QuantLib::Size> fixingDays() const;
+    QuantLib::ext::optional<Size> rateCutoff() const;
+    QuantLib::ext::optional<bool> isAveraged() const;
+    QuantLib::ext::optional<bool> observationShift() const;
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor() const;
+    QuantLib::Integer fixedPaymentLag() const;
+    QuantLib::Integer floatPaymentLag() const;
+
     void fromXML(ore::data::XMLNode* node) override;
     ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
     void build() override;
+
     %extend {
-      static const ext::shared_ptr<ore::data::CrossCcyFixFloatSwapConvention> getFullView(ext::shared_ptr<ore::data::Convention> baseInput) {
+      static const ext::shared_ptr<ore::data::CrossCcyFixFloatSwapConvention> getFullView(
+          ext::shared_ptr<ore::data::Convention> baseInput) {
           return ext::dynamic_pointer_cast<ore::data::CrossCcyFixFloatSwapConvention>(baseInput);
       }
     }

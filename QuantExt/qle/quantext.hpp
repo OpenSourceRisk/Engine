@@ -302,9 +302,16 @@
 #include <qle/models/cirppimplieddefaulttermstructure.hpp>
 #include <qle/models/cirppparametrization.hpp>
 #include <qle/models/cmscaphelper.hpp>
+#include <qle/models/commodelcalibrationinfo.hpp>
 #include <qle/models/commoditymodel.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
+#include <qle/models/commodityschwartznfconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
+#include <qle/models/commodityschwartznfmodel.hpp>
+#include <qle/models/commodityschwartznfparametrization.hpp>
+#include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
 #include <qle/models/commodityschwartzparametrization.hpp>
 #include <qle/models/commodityschwartzpiecewiseconstantparametrization.hpp>
 #include <qle/models/constantlosslatentmodel.hpp>
@@ -370,7 +377,6 @@
 #include <qle/models/lgmconvolutionsolver2.hpp>
 #include <qle/models/lgmfdsolver.hpp>
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
 #include <qle/models/lgmvectorised.hpp>
 #include <qle/models/linearannuitymapping.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
@@ -434,6 +440,7 @@
 #include <qle/pricingengines/commodityapoengine.hpp>
 #include <qle/pricingengines/commoditybachelierspreadoptionengine.hpp>
 #include <qle/pricingengines/commodityschwartzfutureoptionengine.hpp>
+#include <qle/pricingengines/commodityschwartznffutureoptionengine.hpp>
 #include <qle/pricingengines/commodityspreadoptionengine.hpp>
 #include <qle/pricingengines/commodityswaptionengine.hpp>
 #include <qle/pricingengines/cpibacheliercapfloorengine.hpp>
@@ -475,14 +482,14 @@
 #include <qle/pricingengines/mccamequityforwardengine.hpp>
 #include <qle/pricingengines/mccamfxforwardengine.hpp>
 #include <qle/pricingengines/mccamfxoptionengine.hpp>
-#include <qle/pricingengines/mcenginecashflowinfo.hpp>
-#include <qle/pricingengines/mcengineregression.hpp>
+#include <qle/pricingengines/mccashflowinfo.hpp>
 #include <qle/pricingengines/mclgmbondengine.hpp>
 #include <qle/pricingengines/mclgmfwdbondengine.hpp>
 #include <qle/pricingengines/mclgmswapengine.hpp>
 #include <qle/pricingengines/mclgmswaptionengine.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
 #include <qle/pricingengines/mcmultilegoptionengine.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 #include <qle/pricingengines/midpointcdoengine.hpp>
 #include <qle/pricingengines/midpointcdsenginemultistate.hpp>
 #include <qle/pricingengines/midpointindexcdsengine.hpp>
@@ -498,6 +505,7 @@
 #include <qle/pricingengines/varianceswapanalyticalhestonengine.hpp>
 #include <qle/pricingengines/varianceswapbaseengine.hpp>
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/processes/commodityschwartznfstateprocess.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
 #include <qle/processes/crcirppstateprocess.hpp>
 #include <qle/processes/crossassetstateprocess.hpp>
@@ -628,6 +636,7 @@
 #include <qle/termstructures/probabilitytraits.hpp>
 #include <qle/termstructures/proxyoptionletvolatility.hpp>
 #include <qle/termstructures/proxyswaptionvolatility.hpp>
+#include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 #include <qle/termstructures/sabrparametricvolatility.hpp>
 #include <qle/termstructures/sabrstrippedoptionletadapter.hpp>
 #include <qle/termstructures/scenario.hpp>
@@ -686,7 +695,7 @@
 #include <qle/utilities/interpolation.hpp>
 #include <qle/utilities/intradaypower.hpp>
 #include <qle/utilities/localiborcouponsettings.hpp>
-#include <qle/utilities/mcstats.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <qle/utilities/ratehelpers.hpp>
 #include <qle/utilities/savedobservablesettings.hpp>
 #include <qle/utilities/scenarioinformation.hpp>

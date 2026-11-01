@@ -147,17 +147,21 @@ public:
         //! market object to look up external discount curves
         const Market* market = nullptr,
         //! use at par coupons
-        const bool useAtParCoupons = true);
+        const bool useAtParCoupons = true,
+        //! Always start piecewise bootstrap from the piecewise yield curve's initial values.
+        //! This is used by ParMarket when creating yield curves from par rates for sensitivity analysis.
+        bool bootstrapAlwaysInitial = false);
 
     //! \name Inspectors
     //@{
     const Date& asofDate() const { return asofDate_; }
     const std::vector<Currency>& currencies() const { return currency_; }
     const std::vector<QuantLib::ext::shared_ptr<YieldCurveSpec>>& curveSpecs() const { return curveSpec_; }
-    const Handle<YieldTermStructure>& handle(const std::string& specName = std::string()) const;
+    const Handle<YieldTermStructure>& handle(const std::string& specName = "") const;
     // might return nullptr, if no info was produced for the specified curve
-    QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo>
-    calibrationInfo(const std::string& specName = std::string()) const;
+    QuantLib::ext::shared_ptr<YieldCurveCalibrationInfo> calibrationInfo(const std::string& specName = "") const;
+    // If preserveQuoteLinkage is true, this will return the flattened yield term structure handle
+    const Handle<YieldTermStructure>& flattenedHandle(const std::string& specName = "") const;
     //@}
 
     //! \name Par rate analysis support
@@ -204,7 +208,6 @@ private:
     };
 
     Date asofDate_;
-
     std::vector<QuantLib::ext::shared_ptr<YieldCurveSpec>> curveSpec_;
     std::vector<Currency> currency_;
     std::vector<DayCounter> zeroDayCounter_;
@@ -226,13 +229,22 @@ private:
     std::vector<std::vector<RateHelperData>> rateHelperData_;
     std::vector<std::vector<NodeInfo>> nodeInfo_;
 
+    // Indices of curves that need bootstrapping.
+    std::set<QuantLib::Size> bootstrappedCurveIndices_;
+
+    // If preserveQuoteLinkage is true, `h_` will contain the original yield term structure handles and they may be 
+    // handles to piecewise yield term structures. In this case, we will also store the flattened yield term structures
+    // in `flattenedYtshs_`. The key is the index of the yield curve spec name in `curveSpec_` so that we continue to 
+    // use the existing access logic in the getters.
+    std::map<QuantLib::Size, Handle<YieldTermStructure>> flattenedYtshs_;
+
     struct FxSpotInfo {
         const FxPair& pair;
         const RelinkableHandle<Quote>& quote;
     };
     std::vector<std::map<FxPair, QuantLib::RelinkableHandle<QuantLib::Quote>>> fxSpotInfo_;
 
-    void buildBootstrappedCurve(const std::set<std::size_t>& indices);
+    void buildBootstrappedCurve();
 
     void buildDiscountCurve(const std::size_t index);
     void buildZeroCurve(const std::size_t index);
@@ -265,6 +277,7 @@ private:
     const Market* market_;
     std::string marketConfiguration_;
     bool useAtParCoupons_;
+    bool bootstrapAlwaysInitial_;
 
     map<string, QuantLib::RelinkableHandle<YieldTermStructure>> requiredYieldCurveHandles_;
     map<string, QuantLib::RelinkableHandle<ZeroInflationIndex>> requiredInflationCurveHandles_;
@@ -444,6 +457,7 @@ QuantLib::ext::shared_ptr<QuantLib::FraRateHelper> createFraHelper(
 QuantLib::ext::shared_ptr<QuantLib::OvernightIndexFutureRateHelper> createOiFutureHelper(
     const QuantLib::Date& asof,
     const QuantLib::ext::shared_ptr<OIFutureQuote>& quote,
+    const QuantLib::Handle<QuantLib::Quote>& convexityQuote,
     const QuantLib::ext::shared_ptr<FutureConvention>& convention,
     const QuantLib::ext::shared_ptr<QuantLib::OvernightIndex>& onIndex,
     YieldCurveSegment::PillarChoice pc);
@@ -451,6 +465,7 @@ QuantLib::ext::shared_ptr<QuantLib::OvernightIndexFutureRateHelper> createOiFutu
 QuantLib::ext::shared_ptr<QuantLib::FuturesRateHelper> createMmFutureHelper(
     const QuantLib::Date& asof,
     const QuantLib::ext::shared_ptr<MMFutureQuote>& quote,
+    const QuantLib::Handle<QuantLib::Quote>& convexityQuote,
     const QuantLib::ext::shared_ptr<FutureConvention>& convention,
     YieldCurveSegment::PillarChoice pc);
 QuantLib::ext::shared_ptr<QuantExt::BRLCdiRateHelper> createBrlCdiHelper(
@@ -576,6 +591,25 @@ QuantLib::ext::shared_ptr<FXSpotQuote> getFxSpotQuote(const std::string& spotId,
 
 // Helper function to map an ORE pillar choice to QuantLib::Pillar::Choice
 QuantLib::Pillar::Choice pillarChoice(YieldCurveSegment::PillarChoice c);
+
+// Utility structs and functions to organise future price quotes and associated convexity adjustments.
+struct FutureKey {
+    std::string currency;
+    std::string expiry;
+    std::string contract;
+    QuantLib::Period tenor;
+    bool operator<(const FutureKey& k) const {
+        return std::tie(currency, expiry, contract, tenor) < std::tie(k.currency, k.expiry, k.contract, k.tenor);
+    }
+};
+
+struct FutureQuote {
+    QuantLib::ext::shared_ptr<MarketDatum> price;
+    QuantLib::ext::shared_ptr<MarketDatum> convexityAdjustment;
+};
+
+using FutureQuoteMap = std::map<FutureKey, FutureQuote>;
+FutureQuoteMap organiseFutureQuotes(const std::vector<QuantLib::ext::shared_ptr<MarketDatum>>& quotes);
 
 } // namespace data
 } // namespace ore

@@ -674,17 +674,6 @@ namespace QuantExt {
         static Real size(Size dim, Size order);
     };
 
-    class RandomVariableStats {
-    private:
-        RandomVariableStats();
-    public:
-        static RandomVariableStats& instance();
-        void reset();
-        bool enabled;
-        std::size_t data_ops;
-        std::size_t calc_ops;
-    };
-
     // Free functions under namespace QuantExt
     RandomVariable max(RandomVariable, const RandomVariable&);
     RandomVariable max(RandomVariable, const Real);

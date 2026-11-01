@@ -47,9 +47,12 @@ public:
     QuantLib::Currency npvCurrency() override;
 
     std::vector<QuantExt::RandomVariable> simulatePath(const std::vector<QuantLib::Real>& pathTimes,
-                                                       const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-                                                       const std::vector<size_t>& relevantPathIndex,
-                                                       const std::vector<size_t>& relevantTimeIndex) override;
+        const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex,
+        const std::vector<size_t>& relevantTimeIndex, bool retainCashflows = false) override;
+
+    std::vector<Flow> simulateFlows(const std::vector<QuantLib::Real>& pathTimes,
+        const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
+        const std::vector<size_t>& relevantPathIndex) override;
 
 private:
     const std::string npv_;
@@ -62,6 +65,11 @@ private:
     //
     std::map<std::string, ValueType> stickyCloseOutRunScalars_;
     std::map<std::string, std::vector<ValueType>> stickyCloseOutRunArrays_;
+    std::vector<Flow> flows_;
+    bool lastSimulationUnshifted_ = false;
+    std::vector<size_t> lastSimulationPathIndex_;
+    std::vector<QuantLib::Real> lastSimulationPathTimes_;
+    QuantLib::Size lastSimulationSamples_ = 0;
 };
 
 } // namespace data

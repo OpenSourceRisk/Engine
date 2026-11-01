@@ -170,13 +170,13 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
     portfolio->build(factory, "stress analysis", true, useAtParCouponsTrades);
 
     QuantLib::ext::shared_ptr<NPVCube> cube;
-    std::vector<std::vector<std::vector<TradeCashflowReportData>>> cfCube;
+    std::vector<std::vector<std::vector<TradeCashflowReportData>>> cashflowCube;
     ValuationEngine::Errors errors;
 
-    // Structure to hold per-thread cfCube data for multi-threaded mode
+    // Structure to hold per-thread cashflowCube data for multi-threaded mode
     struct ThreadCfData {
         std::vector<std::string> ids;
-        QuantLib::ext::shared_ptr<std::vector<std::vector<std::vector<TradeCashflowReportData>>>> cfCube;
+        QuantLib::ext::shared_ptr<std::vector<std::vector<std::vector<TradeCashflowReportData>>>> cashflowCube;
     };
 
     if (nThreads > 1) {
@@ -185,20 +185,20 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         QuantLib::ext::shared_ptr<DateGrid> dg = QuantLib::ext::make_shared<DateGrid>("1,0W", NullCalendar());
         Size nSamples = scenGenerator->samples();
 
-        std::vector<ThreadCfData> threadCfCubes(nThreads);
+        std::vector<ThreadCfData> threadCashflowCubes(nThreads);
 
-        auto calculatorsFactory = [&baseCcy, &cfReport, &includePastCashflows, &threadCfCubes,
+        auto calculatorsFactory = [&baseCcy, &cfReport, &includePastCashflows, &threadCashflowCubes,
                                    &nSamples](const Size id, const QuantLib::ext::shared_ptr<ore::data::Portfolio>& p) {
             std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> calcs;
             calcs.push_back(QuantLib::ext::make_shared<NPVCalculator>(baseCcy));
             if (cfReport) {
-                auto threadCfCube =
+                auto threadCashflowCube =
                     QuantLib::ext::make_shared<std::vector<std::vector<std::vector<TradeCashflowReportData>>>>(
                         p->ids().size(), std::vector<std::vector<TradeCashflowReportData>>(nSamples + 1));
                 calcs.push_back(
-                    QuantLib::ext::make_shared<CashflowReportCalculator>(baseCcy, includePastCashflows, *threadCfCube));
+                    QuantLib::ext::make_shared<CashflowReportCalculator>(baseCcy, includePastCashflows, *threadCashflowCube));
                 const std::set<std::string> tradeIds = p->ids();
-                threadCfCubes[id] = {std::vector<std::string>(tradeIds.begin(), tradeIds.end()), threadCfCube};
+                threadCashflowCubes[id] = {std::vector<std::string>(tradeIds.begin(), tradeIds.end()), threadCashflowCube};
             }
             return calcs;
         };
@@ -237,18 +237,18 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             }
         }
 
-        // Merge per-thread cfCubes into single cfCube
+        // Merge per-thread cashflowCubes into single cashflowCube
         if (cfReport) {
-            cfCube.resize(portfolio->ids().size(), std::vector<std::vector<TradeCashflowReportData>>(nSamples + 1));
+            cashflowCube.resize(portfolio->ids().size(), std::vector<std::vector<TradeCashflowReportData>>(nSamples + 1));
             auto const& idsAndIndexes = cube->idsAndIndexes();
-            for (auto const& tcf : threadCfCubes) {
+            for (auto const& tcf : threadCashflowCubes) {
                 for (Size localIdx = 0; localIdx < tcf.ids.size(); ++localIdx) {
                     auto it = idsAndIndexes.find(tcf.ids[localIdx]);
                     if (it == idsAndIndexes.end())
                         continue;
                     Size globalIdx = it->second;
                     for (Size s = 0; s <= nSamples; ++s) {
-                        cfCube[globalIdx][s] = (*tcf.cfCube)[localIdx][s];
+                        cashflowCube[globalIdx][s] = (*tcf.cashflowCube)[localIdx][s];
                     }
                 }
             }
@@ -260,7 +260,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                                                                    scenGenerator->samples());
 
         if (cfReport)
-            cfCube = std::vector<std::vector<std::vector<TradeCashflowReportData>>>(
+            cashflowCube = std::vector<std::vector<std::vector<TradeCashflowReportData>>>(
                 portfolio->ids().size(),
                 std::vector<std::vector<TradeCashflowReportData>>(scenGenerator->samples() + 1));
 
@@ -269,7 +269,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
         calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(baseCcy));
         if (cfReport) {
             calculators.push_back(
-                QuantLib::ext::make_shared<CashflowReportCalculator>(baseCcy, includePastCashflows, cfCube));
+                QuantLib::ext::make_shared<CashflowReportCalculator>(baseCcy, includePastCashflows, cashflowCube));
         }
         ValuationEngine engine(
             asof, dg, simMarket, factory->modelBuilders(), true,
@@ -439,7 +439,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
             Size tradeIndex = indexIt->second;
 
             map<pair<Size, Size>, TradeCashflowReportData> baseCf;
-            for (const auto& t : cfCube[tradeIndex][0])
+            for (const auto& t : cashflowCube[tradeIndex][0])
                 baseCf[{t.legNo, t.cashflowNo}] = t;
 
             for (Size j = 0; j < scenGenerator->samples(); ++j) {
@@ -449,7 +449,7 @@ void runStressTest(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfo
                     << j << " '" << label << "'");
 
                 map<pair<Size, Size>, TradeCashflowReportData> scenCf;
-                for (const auto& t : cfCube[tradeIndex][j + 1])
+                for (const auto& t : cashflowCube[tradeIndex][j + 1])
                     scenCf[{t.legNo, t.cashflowNo}] = t;
 
                 // We are iterating here over the base cashflows. If there are cashflows in the scenario that are not in

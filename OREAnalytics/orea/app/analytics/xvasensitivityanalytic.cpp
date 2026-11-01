@@ -77,12 +77,12 @@ XvaResults::XvaResults(const QuantLib::ext::shared_ptr<InMemoryReport>& xvaRepor
     size_t fcaColumn = xvaReport->columnPosition("FCA");
 
     for (size_t i = 0; i < xvaReport->rows(); ++i) {
-        const std::string& tradeId = boost::get<std::string>(xvaReport->data(tradeIdColumn, i));
-        const std::string& nettingset = boost::get<std::string>(xvaReport->data(nettingSetIdColumn, i));
-        const double cva = boost::get<double>(xvaReport->data(cvaColumn, i));
-        const double dva = boost::get<double>(xvaReport->data(dvaColumn, i));
-        const double fba = boost::get<double>(xvaReport->data(fbaColumn, i));
-        const double fca = boost::get<double>(xvaReport->data(fcaColumn, i));
+        const std::string& tradeId = std::get<std::string>(xvaReport->data(tradeIdColumn, i));
+        const std::string& nettingset = std::get<std::string>(xvaReport->data(nettingSetIdColumn, i));
+        const double cva = std::get<double>(xvaReport->data(cvaColumn, i));
+        const double dva = std::get<double>(xvaReport->data(dvaColumn, i));
+        const double fba = std::get<double>(xvaReport->data(fbaColumn, i));
+        const double fca = std::get<double>(xvaReport->data(fcaColumn, i));
         nettingSetIds_.insert(nettingset);
         if(!tradeId.empty()){
             tradeIds_.insert(tradeId);

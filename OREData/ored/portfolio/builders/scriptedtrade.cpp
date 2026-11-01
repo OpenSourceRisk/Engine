@@ -653,6 +653,9 @@ void ScriptedTradeEngineBuilder::populateModelParameters() {
         }
         params_.regressionVarianceCutoff = parseRealOrNull(
             engineParameter("RegressionVarianceCutoff", getModelEngineQualifiers(), false, std::string()));
+        params_.marketPriceOfRiskMode =
+            parseMarketPriceOfRiskMode(
+                engineParameter("MarketPriceOfRiskMode", getModelEngineQualifiers(), false, "NumeraireChange"));
         params_.externalDeviceCompatibilityMode = externalDeviceCompatibilityMode_;
     } else if (engineParam_ == "FD") {
         params_.stateGridPoints = parseInteger(engineParameter("StateGridPoints", getModelEngineQualifiers()));
@@ -1619,6 +1622,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
     std::vector<QuantLib::ext::shared_ptr<FxData>> fxConfigs;
     std::vector<QuantLib::ext::shared_ptr<EqBsData>> eqConfigs;
     std::vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>> comConfigs;
+    std::vector<QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenData>> com2fAndersenConfigs = {};
 
     // calibration expiries and terms for IR, INF, FX, EQ parametrisations (this will only work for a fixed reference
     // date, due to the way the cam builder and nested builders work, see ticket #940)
@@ -1884,7 +1888,7 @@ void ScriptedTradeEngineBuilder::buildGaussianCam(
 
     // COMM configs
     for (auto const& comm : commIndices_) {
-        auto config = QuantLib::ext::make_shared<CommoditySchwartzData>();
+        auto config = QuantLib::ext::make_shared<CommoditySchwartz1fData>();
         config->currency() = getCommCcy(comm);
         config->name() = comm.commName();
         if (calibrationExpiries.empty() || zeroVolatility_) {

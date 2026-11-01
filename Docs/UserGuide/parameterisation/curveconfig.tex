@@ -111,7 +111,7 @@ Allowable values: {\tt Normal, Lognormal, ShiftedLognormal} \\
 In the case of {\tt ShiftedLognormal}, a matrix of shifts (by option and swap tenor) has to be provided in the market data input.
 \item Interpolation: Optional. Possible values: Linear, Hagan2002Lognormal, Hagan2002Normal, Hagan2002NormalZeroBeta,
   Antonov2015FreeBoundaryNormal, KienitzLawsonSwaynePde, FlochKennedy\footnote{FlochKennedy shows unstable results and
-  is considered experimental. More work is needed.}. If not given, defaults to Linear.
+    is diabled therefore for the time being. More work is needed.}. If not given, defaults to Linear.
 \item ParametricSmileConfiguration: Optional. Applies to SABR only. If not given, default values are used. Allows to
   specify initial values for calibrated parameters, to exclude single parameters from calibration and to set calibration
   parameters. See Example 59 for how to configure single value and termstructures of sabr parameters for swaption and cap curve configs.
@@ -781,6 +781,7 @@ floor price surface.
           <QuoteType>Price</QuoteType>
           <VolatilityType>Normal</VolatilityType>
           <Extrapolation>Y</Extrapolation>
+          <ExtrapolateFlat>true</ExtrapolateFlat>
           <DayCounter>ACT</DayCounter>
           <Calendar>TARGET</Calendar>
           <BusinessDayConvention>MF</BusinessDayConvention>
@@ -807,6 +808,9 @@ floor price surface.
 \item {\tt QuoteType}: The type of the quotes used to build the surface, {\tt Volatility} for volatility quotes, {\tt Price} for bootstrap from option premia.
 \item {\tt VolatilityType}: If QuoteType is {\tt Volatility}, this specifies whether the input is {\tt Normal}, {\tt Lognormal} or {\tt ShiftedLognormal}.
 \item {\tt Extrapolation}: Boolean to indicate whether the surface should allow extrapolation.
+\item {\tt ExtrapolateFlat} [Optional]: For zero coupon surfaces, {\tt true} gives flat volatility extrapolation in
+  the time and strike directions; {\tt false} uses the surface interpolation for extrapolation. Defaults to
+  {\tt true}. Extrapolation must be enabled using {\tt Extrapolation}.
 \item {\tt DayCounter}: The term structure's day counter
 \item {\tt Calendar}: The term structure's calendar
 \item {\tt BusinessDayConvention}: The term structure's business day convention

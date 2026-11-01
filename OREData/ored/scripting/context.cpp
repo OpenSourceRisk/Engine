@@ -52,7 +52,7 @@ std::ostream& operator<<(std::ostream& out, const Context& context) {
     constexpr Size wd1 = 30, wd2 = 10;
     for (auto const& v : context.scalars) {
         out << std::setw(wd1) << std::left << v.first;
-        out << "(" << std::setw(wd2) << valueTypeLabels.at(v.second.which()) << ")";
+        out << "(" << std::setw(wd2) << valueTypeLabels.at(v.second.index()) << ")";
         if (std::find(context.constants.begin(), context.constants.end(), v.first) != context.constants.end())
             out << "    const    ";
         else
@@ -63,7 +63,7 @@ std::ostream& operator<<(std::ostream& out, const Context& context) {
         Size counter = 0;
         for (auto const& d : v.second) {
             out << std::setw(wd1) << std::left << (v.first + "[" + std::to_string(counter + 1) + "]");
-            out << "(" << std::setw(wd2) << valueTypeLabels.at(d.which()) << ")";
+            out << "(" << std::setw(wd2) << valueTypeLabels.at(d.index()) << ")";
             if (std::find(context.constants.begin(), context.constants.end(), v.first) != context.constants.end())
                 out << "    const    ";
             else
@@ -77,24 +77,24 @@ std::ostream& operator<<(std::ostream& out, const Context& context) {
 
 namespace {
 void resetSize(ValueType& v, const Size n) {
-    switch (v.which()) {
+    switch (v.index()) {
     case ValueTypeWhich::Number:
-        boost::get<RandomVariable>(v).resetSize(n);
+        std::get<RandomVariable>(v).resetSize(n);
         break;
     case ValueTypeWhich::Filter:
-        boost::get<Filter>(v).resetSize(n);
+        std::get<Filter>(v).resetSize(n);
         break;
     case ValueTypeWhich::Event:
-        boost::get<EventVec>(v).size = n;
+        std::get<EventVec>(v).size = n;
         break;
     case ValueTypeWhich::Currency:
-        boost::get<CurrencyVec>(v).size = n;
+        std::get<CurrencyVec>(v).size = n;
         break;
     case ValueTypeWhich::Index:
-        boost::get<IndexVec>(v).size = n;
+        std::get<IndexVec>(v).size = n;
         break;
     case ValueTypeWhich::Daycounter:
-        boost::get<DaycounterVec>(v).size = n;
+        std::get<DaycounterVec>(v).size = n;
         break;
     default:
         QL_FAIL("resetSize(): value type not handled. internal error, contact dev.");

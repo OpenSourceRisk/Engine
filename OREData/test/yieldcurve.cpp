@@ -23,7 +23,7 @@
 #include <boost/log/attributes/scoped_attribute.hpp>
 // clang-format on
 #include <ored/marketdata/csvloader.hpp>
-#include <ored/marketdata/loader.hpp>
+#include <ored/marketdata/storedloader.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
@@ -64,59 +64,29 @@ struct ExpectedResult {
     double zero;
 };
 
-class MarketDataLoader : public Loader {
+class MarketDataLoader : public StoredLoader {
 public:
     MarketDataLoader();
     MarketDataLoader(vector<string> data);
-    vector<QuantLib::ext::shared_ptr<MarketDatum>> loadQuotes(const Date&) const override;
-    std::set<QuantLib::Date> asofDates() const override { return {}; }
-    set<Fixing> loadFixings() const override { return fixings_; }
-    set<QuantExt::Dividend> loadDividends() const override { return dividends_; }
-    void add(QuantLib::Date date, const string& name, QuantLib::Real value) {}
-    void addFixing(QuantLib::Date date, const string& name, QuantLib::Real value) {}
-    void addDividend(const QuantExt::Dividend& div) {}
-
-private:
-    map<Date, vector<QuantLib::ext::shared_ptr<MarketDatum>>> data_;
-    set<Fixing> fixings_;
-    set<QuantExt::Dividend> dividends_;
 };
 
-vector<QuantLib::ext::shared_ptr<MarketDatum>> MarketDataLoader::loadQuotes(const Date& d) const {
-    auto it = data_.find(d);
-    QL_REQUIRE(it != data_.end(), "Loader has no data for date " << d);
-    return it->second;
-}
-
 MarketDataLoader::MarketDataLoader() {
-
-    vector<string> data{"20150831 IR_SWAP/RATE/JPY/2D/6M/2Y 0.0022875"};
-
-    for (auto s : data) {
-        vector<string> tokens;
-        boost::trim(s);
-        boost::split(tokens, s, boost::is_any_of(" "), boost::token_compress_on);
-
-        QL_REQUIRE(tokens.size() == 3, "Invalid market data line, 3 tokens expected " << s);
-        Date date = parseDate(tokens[0]);
-        const string& key = tokens[1];
-        Real value = parseReal(tokens[2]);
-        data_[date].push_back(parseMarketDatum(date, key, value));
-    }
+    Date date{31, August, 2015};
+    data_[date].insert(parseMarketDatum(date, "IR_SWAP/RATE/JPY/2D/6M/2Y", 0.0022875));
 }
 
 MarketDataLoader::MarketDataLoader(vector<string> data) {
 
-    for (auto s : data) {
+    for (string s : data) {
         vector<string> tokens;
         boost::trim(s);
         boost::split(tokens, s, boost::is_any_of(" "), boost::token_compress_on);
-        
+
         QL_REQUIRE(tokens.size() == 3, "Invalid market data line, 3 tokens expected " << s);
         Date date = parseDate(tokens[0]);
         const string& key = tokens[1];
         Real value = parseReal(tokens[2]);
-        data_[date].push_back(parseMarketDatum(date, key, value));
+        data_[date].insert(parseMarketDatum(date, key, value));
     }
 }
 

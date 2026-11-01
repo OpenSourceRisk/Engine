@@ -58,6 +58,11 @@ public:
                                 const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                     Handle<YieldTermStructure>()) const override;
 
+    bool supportsDiscountBondPrecomputation() const override { return true; }
+    Array precomputeDiscountBondParameters(
+        Time t, Time T, const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const override;
+    Real discountBond(const Array& parameters, const Array& x) const override;
+
     QuantLib::Real numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
                                   const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                       Handle<YieldTermStructure>()) const override;
@@ -96,8 +101,6 @@ public:
 
     /*! linked calibrated model interface */
     void generateArguments() override;
-
-    ext::shared_ptr<IrModel> clone() const override;
 
 private:
     QuantLib::ext::shared_ptr<IrHwParametrization> parametrization_;

@@ -37,6 +37,7 @@
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+#include <atomic>
 
 namespace QuantLib {
 class IborIndex;
@@ -201,10 +202,10 @@ private:
 
     mutable std::map<QuantLib::Date, QuantLib::ext::shared_ptr<ore::data::Conventions>> conventions_;
     mutable boost::shared_mutex mutex_;
-    mutable std::size_t numberOfEmittedWarnings_ = 0;
+    mutable std::atomic<std::size_t> numberOfEmittedWarnings_{0};
 
 public:
-    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions(QuantLib::Date d = QuantLib::Date()) const;
+    QuantLib::ext::shared_ptr<ore::data::Conventions> conventions(QuantLib::Date d = QuantLib::Date()) const;
     void setConventions(const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions,
                         QuantLib::Date d = QuantLib::Date()) const;
     void clear() const;
@@ -831,6 +832,9 @@ public:
     QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> bmaIndex() const;
     const string& indexName() const { return strIndex_; }
     const string& bmaIndexName() const { return strBmaIndex_; }
+    const Calendar& bmaLegCalendar() const { return bmaLegCalendar_; }
+    Natural bmaSettlementDays() const { return bmaSettlementDays_; }
+    const DayCounter& bmaLegDayCounter() const { return bmaLegDayCounter_; }
     const Calendar& bmaPaymentCalendar() const { return bmaPaymentCalendar_; }
     BusinessDayConvention bmaPaymentConvention() const { return bmaPaymentConvention_; }
     Natural bmaPaymentLag() const { return bmaPaymentLag_; }
@@ -851,6 +855,9 @@ public:
     //@}
 
 private:
+    Calendar bmaLegCalendar_;
+    Natural bmaSettlementDays_;
+    DayCounter bmaLegDayCounter_;
     Calendar bmaPaymentCalendar_;
     BusinessDayConvention bmaPaymentConvention_;
     Natural bmaPaymentLag_;
@@ -865,6 +872,9 @@ private:
     // Strings to store the inputs
     string strIndex_;
     string strBmaIndex_;
+    string strBmaLegCalendar_;
+    string strBmaSettlementDays_;
+    string strBmaLegDayCounter_;
     string strBmaPaymentCalendar_;
     string strBmaPaymentConvention_;
     string strBmaPaymentLag_;
@@ -1163,10 +1173,11 @@ public:
                                    const std::string& index, const std::string& eom = "",
                                    const std::string& strIsResettable = "",
                                    const std::string& strFloatIndexIsResettable = "",
-                                   const string& strIncludeSpread = "", const string& strLookback = "",
-                                   const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "",
-                                   string strFloatTenor = "");
+                                   const std::string& strIncludeSpread = "", const std::string& strLookback = "",
+                                   const std::string& strFixingDays = "", const std::string& strRateCutoff = "",
+                                   const std::string& strIsAveraged = "", const std::string& strObservationShift = "",
+                                   std::string strFloatTenor = "", std::string strFixedPaymentLag = "",
+                                   std::string strFloatPaymentLag = "");
     //@}
 
     //! \name Inspectors
@@ -1193,6 +1204,8 @@ public:
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
 
     QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
+    QuantLib::Integer fixedPaymentLag() const { return fixedPaymentLag_; }
+    QuantLib::Integer floatPaymentLag() const { return floatPaymentLag_; }
     //@}
 
     //! \name Serialisation interface
@@ -1207,16 +1220,16 @@ public:
     //@}
 
 private:
-    QuantLib::Natural settlementDays_;
+    QuantLib::Natural settlementDays_ = 0;
     QuantLib::Calendar settlementCalendar_;
-    QuantLib::BusinessDayConvention settlementConvention_;
+    QuantLib::BusinessDayConvention settlementConvention_ = QuantLib::Following;
     QuantLib::Currency fixedCurrency_;
-    QuantLib::Frequency fixedFrequency_;
-    QuantLib::BusinessDayConvention fixedConvention_;
+    QuantLib::Frequency fixedFrequency_ = QuantLib::NoFrequency;
+    QuantLib::BusinessDayConvention fixedConvention_ = QuantLib::Following;
     QuantLib::DayCounter fixedDayCounter_;
-    bool eom_;
-    bool isResettable_;
-    bool floatIndexIsResettable_;
+    bool eom_ = false;
+    bool isResettable_ = false;
+    bool floatIndexIsResettable_ = false;
 
     // Strings to store the inputs
     std::string strSettlementDays_;
@@ -1243,6 +1256,9 @@ private:
     // If not given, the tenor is taken from the index.
     std::string strFloatTenor_;
 
+    std::string strFixedPaymentLag_;
+    std::string strFloatPaymentLag_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1252,6 +1268,9 @@ private:
     QuantLib::ext::optional<bool> observationShift_;
 
     QuantLib::ext::optional<QuantLib::Period> floatTenor_;
+
+    QuantLib::Integer fixedPaymentLag_ = 0;
+    QuantLib::Integer floatPaymentLag_ = 0;
 };
 
 //! Container for storing Credit Default Swap quote conventions

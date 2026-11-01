@@ -131,7 +131,8 @@ BOOST_AUTO_TEST_CASE(testCompositeInstrumentWrapperPrice) {
         totalNPV += iw.back()->NPV() * fxRates.back()->value();
     }
     QuantLib::ext::shared_ptr<InstrumentWrapper> instrument =
-        QuantLib::ext::shared_ptr<InstrumentWrapper>(new ore::data::CompositeInstrumentWrapper(iw, fxRates, vars.asof));
+        QuantLib::ext::shared_ptr<InstrumentWrapper>(
+            new ore::data::CompositeInstrumentWrapper(iw, "USD", "", fxRates, vars.asof));
 
     BOOST_TEST_MESSAGE(instrument->NPV());
 

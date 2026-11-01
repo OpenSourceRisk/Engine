@@ -39,8 +39,6 @@ using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 // Struct to hold cached expected results
 struct RiskFactorCorrelationData {

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/scenario/deltascenario.hpp>
 #include <orea/scenario/scenariosimmarket.hpp>
@@ -41,7 +42,6 @@
 #include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
-
 
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
@@ -73,6 +73,7 @@
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/termstructures/pricetermstructureadapter.hpp>
 #include <qle/termstructures/proxyswaptionvolatility.hpp>
+#include <qle/termstructures/rolleddownyieldtermstructure.hpp>
 #include <qle/termstructures/sabrstrippedoptionletadapter.hpp>
 #include <qle/termstructures/spreadedblackvolatilitycurve.hpp>
 #include <qle/termstructures/spreadedblackvolatilitysurfacemoneyness.hpp>
@@ -123,7 +124,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/topological_sort.hpp>
-#include <boost/timer/timer.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -1196,7 +1196,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
     bool gotException = false;
     for (const auto& param : parameters_->parameters()) {
         try {
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             // Name the parameters for readability in the case statements below.
             const RiskFactorKey::KeyType rfKeyType = param.first;
@@ -1440,7 +1440,7 @@ void ScenarioSimMarket::createMarketStructures(const BuildContext& bc) {
             if (!names.empty()) {
                 DLOG("built " << std::left << std::setw(25) << rfKeyType << std::right << std::setw(10)
                     << names.size() << std::setprecision(3) << std::setw(15)
-                    << static_cast<double>(timer.elapsed().wall) / 1E6 << " ms");
+                    << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) / 1E6 << " ms");
             }
 
         } catch (const std::exception& e) {
@@ -1591,11 +1591,9 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         index = Handle<IborIndex>(fallbackIndex->originalIndex());
 
     // Clone the index linked to the new SSM yield term structure handle as forwarding term structure.
-    // Note: if `linkedToRfr` is true, ych is still empty and the creation of the fallback index in the if branch below 
-    //       fails due to calls like `originalIndex->forwardingTermStructure()->dayCounter()` in 
-    //       `SpreadedIndexYieldCurve`. So set `ssmIndex` to `index` in this case. It then gets replaced in the if 
-    //        branch below in any case.
-    ext::shared_ptr<IborIndex> ssmIndex = linkedToRfr ? *index : index->clone(ych);
+    // Note: if `linkedToRfr` is true, `ych` is still empty. However, if `linkedToRfr` is true, then 
+    //       `iborFallbackActive` is `true` and we deal with this in the `if (iborFallbackActive)` branch below.
+    ext::shared_ptr<IborIndex> ssmIndex = index->clone(ych);
 
     // Handle Ibor fallback indices.
     if (iborFallbackActive) {
@@ -1609,6 +1607,14 @@ void ScenarioSimMarket::createIndexCurve(RiskFactorKey::KeyType rfKeyType, const
         auto ssmRfrIndex = ext::dynamic_pointer_cast<OvernightIndex>(*ssmRfrIndexIt->second);
         QL_REQUIRE(ssmRfrIndex, "Could not cast '" << fallbackData.rfrIndex << "' to overnight index when "
             "building the ibor fallback index '" << name << "'");
+
+        // In this case, we don't care about the forwarding term structure of the original index because we have 
+        // iborFallbackActive = true. We just set it to the forwarding term structure of the RFR index. We do this so 
+        // that construction of the fallback index below does not fail due to calls like
+        // `originalIndex->forwardingTermStructure()->dayCounter()`,
+        // `originalIndex->forwardingTermStructure()->maxDate()`, etc. in `SpreadedIndexYieldCurve`.
+        if (linkedToRfr)
+            ssmIndex = ssmIndex->clone(ssmRfrIndex->forwardingTermStructure());
 
         bool useRfr = linkedToRfr || iborFallbackConfig_->useRfrCurveInSimulationMarket();
         if (auto onIndex = ext::dynamic_pointer_cast<OvernightIndex>(ssmIndex))
@@ -2855,7 +2861,7 @@ void ScenarioSimMarket::createZeroInflationCapFloorVol(RiskFactorKey::KeyType rf
         bool quotedInstsInterpolated = false;
         ssmCpiVol = ext::make_shared<InterpolatedCPIVolatilitySurface<Bilinear>>(expiryTenors, strikes, quotes,
             *ziIndex, quotedInstsInterpolated, initCpiVol->settlementDays(), initCpiVol->calendar(),
-            initCpiVol->businessDayConvention(), initCpiVol->dayCounter(), obsLag, initCpiVolQle->capFloorStartDate(),
+            initCpiVol->businessDayConvention(), initCpiVol->dayCounter(), obsLag, true, initCpiVolQle->capFloorStartDate(),
             Bilinear(), initCpiVolQle->volatilityType(), initCpiVolQle->displacement());
     }
 
@@ -3625,6 +3631,11 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
 
     const auto& ycd = ycdResult.data.get();
 
+    // Wrap the yield curve handle to allow for theta if it is specified in an associated sensitivity configuration.
+    auto ycrd = parseYieldCurveRollDown(parameters_->yieldCurveRollDown());
+    Handle<YieldTermStructure> wrappedYtsh(ext::make_shared<RolledDownYieldTermStructure>(
+        ycd.ytsh, ycd.flattenedYtsh, ycrd));
+
     // If this is a linked yield curve, we don't write any quotes for it. The quotes that will be bumped will be 
     // written for the top-level parent curve from ParMarket. We return the yield curve handle and it will be added to
     // the yieldCurves_ container or linked to an IR index and added to iborIndices_ at the call site so that SSM can 
@@ -3637,7 +3648,7 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     // RiskFactorKey's { DiscountCurve, USD, <RiskFactorIndex> }. Bumping these quotes will impact both the USD 
     // discount curve and the USD-SOFR forwarding term structure.
     if (ycdResult.linked)
-        return ycd.ytsh;
+        return wrappedYtsh;
 
     // Containers to store the simulation data, i.e., discount factor quote and value for each tenor.
     map<RiskFactorKey, ext::shared_ptr<SimpleQuote>> simDataTmp;
@@ -3673,7 +3684,7 @@ Handle<YieldTermStructure> ScenarioSimMarket::createParYts(const string& name, R
     // Record this risk factor type and name as having par rates.
     parRiskFactors_.insert(RiskFactorKey{rfKeyType, name});
 
-    return ycd.ytsh;
+    return wrappedYtsh;
 }
 
 ext::shared_ptr<SwaptionVolatilityStructure> ScenarioSimMarket::createNonSimYieldSwaptionVol(const string& name,

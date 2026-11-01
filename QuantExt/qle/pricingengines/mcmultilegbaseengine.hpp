@@ -28,9 +28,8 @@
 #include <qle/models/crossassetmodel.hpp>
 #include <qle/models/lgmvectorised.hpp>
 #include <qle/pricingengines/amccalculator.hpp>
-#include <qle/pricingengines/mcenginecashflowinfo.hpp>
-#include <qle/pricingengines/mcengineregression.hpp>
-#include <qle/utilities/mcstats.hpp>
+#include <qle/pricingengines/mccashflowinfo.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 
 #include <ql/indexes/interestrateindex.hpp>
 #include <ql/instruments/swaption.hpp>
@@ -49,7 +48,6 @@ namespace QuantExt {
 
 class McMultiLegBaseEngine {
 public:
-    // protected:
     /*! The npv is computed in the model's base currency, discounting curves are taken from the model. simulationDates
         are additional simulation dates. The cross asset model here must be consistent with the multi path that is the
         input to AmcCalculator::simulatePath().
@@ -74,6 +72,8 @@ public:
         const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
         const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
         const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange,
         const bool generateAdditionalResults = false);
 
     //! Destructor
@@ -108,6 +108,7 @@ public:
 
     // data members
     Handle<CrossAssetModel> model_;
+    mutable ext::shared_ptr<StochasticProcess> stateProcess_;
     SequenceType calibrationPathGenerator_, pricingPathGenerator_;
     Size calibrationSamples_, pricingSamples_, calibrationSeed_, pricingSeed_;
     Size polynomOrder_;
@@ -129,6 +130,7 @@ public:
     Size regressionMaxSimTimesFx_;
     Size regressionMaxSimTimesEq_;
     McRegressionModel::VarGroupMode regressionVarGroupMode_;
+    McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode_;
     bool generateAdditionalResults_;
 
     // set from global settings
@@ -158,31 +160,44 @@ public:
     // the implementation of the amc calculator interface used by the amc valuation engine
     class MultiLegBaseAmcCalculator : public AmcCalculator {
     public:
+        // Amount calculators capture non-serializable pricing data. Loaded calculators support NPVs only.
+        struct CashflowData {
+            std::vector<McCashflowInfo> cashflows, rpaFees;
+            QuantLib::ext::shared_ptr<Exercise> exercise;
+            std::vector<Date> cashSettlementDates, rpaDates;
+            std::vector<Real> rpaWeights, rpaFeeSurvival;
+            Handle<CrossAssetModel> model;
+            Handle<YieldTermStructure> discountCurve;
+            bool exerciseIntoIncludeSameDayFlows = false;
+        };
+
         MultiLegBaseAmcCalculator() = default;
         MultiLegBaseAmcCalculator(const std::vector<Size>& externalModelIndices, const Settlement::Type settlement,
-                                  const std::vector<Real>& cashSettlementTimes,
-                                  const std::set<Real>& exerciseXvaRpaTimes, const std::set<Real>& exerciseTimes,
-                                  const std::set<Real>& xvaTimes, const std::set<Real>& rpaTimes,
-                                  const bool haveExercise, const bool nakedOption, const bool exerciseLong,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelUndDirty,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelUndExInto,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelRebate,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelContinuationValue,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelOption,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelRpaUndDirty,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelRpaOption,
-                                  const std::array<std::vector<McRegressionModel>, 2>& regModelRpaFee,
-                                  const Real resultValue, const Array& initialState, const Currency& baseCurrency,
-                                  const bool reevaluateExerciseInStickyRun, const bool includeTodaysCashflows,
-                                  const bool includeReferenceDateEvents, const bool isRpa,
-                                  const bool rpaProtectionFeePayer, const Real rpaParticiationRate);
+            const std::vector<Real>& cashSettlementTimes, const std::set<Real>& exerciseXvaRpaTimes,
+            const std::set<Real>& exerciseTimes, const std::set<Real>& xvaTimes, const std::set<Real>& rpaTimes,
+            const bool haveExercise, const bool nakedOption, const bool exerciseLong,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelUndDirty,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelUndExInto,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelRebate,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelContinuationValue,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelOption,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelRpaUndDirty,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelRpaOption,
+            const std::array<std::vector<McRegressionModel>, 2>& regModelRpaFee, const Real resultValue,
+            const Array& initialState, const Currency& baseCurrency, const bool reevaluateExerciseInStickyRun,
+            const bool includeTodaysCashflows, const bool includeReferenceDateEvents, const bool isRpa,
+            const bool rpaProtectionFeePayer, const Real rpaParticiationRate,
+            const QuantLib::ext::shared_ptr<CashflowData>& cashflowData = nullptr);
 
         Currency npvCurrency() override { return baseCurrency_; }
-        std::vector<QuantExt::RandomVariable>
-        simulatePath(const std::vector<QuantLib::Real>& pathTimes,
-                     const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-                     const std::vector<size_t>& relevantPathIndex,
-                     const std::vector<size_t>& relevantTimeIndex) override;
+        std::vector<QuantExt::RandomVariable> simulatePath(const std::vector<QuantLib::Real>& pathTimes,
+            const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
+            const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex,
+            bool retainCashflows = false) override;
+
+        std::vector<Flow> simulateFlows(const std::vector<Real>& pathTimes,
+            const std::vector<std::vector<RandomVariable>>& paths,
+            const std::vector<size_t>& relevantPathIndex) override;
 
     protected:
         std::vector<Size> externalModelIndices_;
@@ -217,16 +232,19 @@ public:
         Real rpaParticipationRate_;
 
         std::vector<Filter> exercised_;
+        QuantLib::ext::shared_ptr<CashflowData> cashflowData_;
+        bool lastSimulationUnshifted_ = false;
+        Size lastSimulationSamples_ = 0;
+        std::vector<size_t> lastSimulationPathIndex_;
 
-        // used for serialisation of amc trianing
+        // used for serialisation of amc training
         friend class boost::serialization::access;
         template <class Archive> void serialize(Archive& ar, const unsigned int version);
     };
 
     // generate the cashflow info
     std::vector<McCashflowInfo> generateCashflowInfo(const std::vector<Leg>& legs,
-                                                     const std::vector<Currency>& currencies,
-                                                     const std::vector<bool>& payers) const;
+        const std::vector<Currency>& currencies, const std::vector<bool>& payers) const;
 
     // generate the mc path values of the model process
     void generatePathValues(const std::vector<Real>& simulationTimes,

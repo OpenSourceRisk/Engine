@@ -23,6 +23,7 @@
 %include std_set.i
 
 %shared_ptr(ore::data::Loader)
+%shared_ptr(ore::data::StoredLoader)
 %shared_ptr(ore::data::CSVLoader)
 %shared_ptr(ore::data::InMemoryLoader)
 %shared_ptr(ore::data::CompositeLoader)
@@ -55,9 +56,13 @@ class Loader {
   public:
     std::vector<ext::shared_ptr<ore::data::MarketDatum>> loadQuotes(const QuantLib::Date&) const;
     ext::shared_ptr<ore::data::MarketDatum> get(const std::string& name, const QuantLib::Date&) const;
-    ext::shared_ptr<ore::data::MarketDatum> get(const std::pair<std::string, bool>& name, const QuantLib::Date& d) const;
-    std::set<ext::shared_ptr<ore::data::MarketDatum>> get(const std::set<std::string>& names, const QuantLib::Date& asof) const;
-    std::set<ext::shared_ptr<ore::data::MarketDatum>> get(const ore::data::Wildcard& wildcard, const QuantLib::Date& asof) const;
+    ext::shared_ptr<ore::data::MarketDatum> tryGet(const std::string& name, const QuantLib::Date& d) const;
+    ext::shared_ptr<ore::data::MarketDatum> get(const std::pair<std::string, bool>& name,
+        const QuantLib::Date& d) const;
+    std::set<ext::shared_ptr<ore::data::MarketDatum>> get(const std::set<std::string>& names,
+        const QuantLib::Date& asof) const;
+    std::set<ext::shared_ptr<ore::data::MarketDatum>> get(const ore::data::Wildcard& wildcard,
+        const QuantLib::Date& asof) const;
     bool has(const std::string& name, const QuantLib::Date& d) const;
     bool hasQuotes(const QuantLib::Date& d) const;
     std::set<ore::data::Fixing> loadFixings() const;
@@ -75,6 +80,12 @@ class Loader {
       }
     }
 };
+
+class StoredLoader : public ore::data::Loader {
+  private:
+    StoredLoader();
+};
+
 } // namespace data
 } // namespace ore
 
@@ -91,7 +102,8 @@ class Loader {
 
 namespace ore {
 namespace data {
-class CSVLoader : public ore::data::Loader {
+
+class CSVLoader : public ore::data::StoredLoader {
   public:
     CSVLoader(bool implyTodaysFixings = false, QuantLib::Date fixingCutOffDate = QuantLib::Date());
     void fromFiles(const std::string& marketFilename, const std::string& fixingFilename,
@@ -101,7 +113,7 @@ class CSVLoader : public ore::data::Loader {
     void fromBuffers(const std::string& marketData, const std::string& fixingData = "");
 };
 
-class InMemoryLoader : public ore::data::Loader {
+class InMemoryLoader : public ore::data::StoredLoader {
   public:
     InMemoryLoader();
     void add(QuantLib::Date date, const std::string& name, QuantLib::Real value);

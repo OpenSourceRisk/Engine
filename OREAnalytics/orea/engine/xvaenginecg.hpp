@@ -50,6 +50,7 @@
 
 #include <ql/types.hpp>
 
+
 namespace ore {
 namespace data {
 class EngineData;
@@ -344,7 +345,7 @@ private:
 
     QuantLib::ext::shared_ptr<DoublePrecisionSensiCube> sensiResultCube_;
 
-    boost::timer::nanosecond_type timing_t0_ = 0, timing_ssm_ = 0, timing_parta_ = 0, timing_pf_ = 0, timing_partb_ = 0,
+    unsigned long long timing_t0_ = 0, timing_ssm_ = 0, timing_parta_ = 0, timing_pf_ = 0, timing_partb_ = 0,
                                   timing_partc_ = 0, timing_partc2_ = 0, timing_partd_ = 0, timing_popparam_ = 0,
                                   timing_poprv_ = 0, timing_fwd_ = 0, timing_dynamicIM_ = 0, timing_dynamicIM_bwd_ = 0,
                                   timing_dynamicIM_addToPath_ = 0, timing_dynamicIM_condExp_ = 0,

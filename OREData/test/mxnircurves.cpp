@@ -159,10 +159,10 @@ BOOST_AUTO_TEST_CASE(testCapFloorStrip) {
     // Price the same cap using the constant volatility from the market
     auto trade = portfolio->trades().begin()->second;
     BOOST_REQUIRE(trade);
-    BOOST_REQUIRE(trade->legs().size() == 1);
+    BOOST_REQUIRE(trade->instrument()->legInfo().size() == 1);
     auto pricer = QuantLib::ext::make_shared<BlackIborCouponPricer>(Handle<OptionletVolatilityStructure>(
         QuantLib::ext::make_shared<ConstantOptionletVolatility>(0, NullCalendar(), Unadjusted, 0.20320, Actual365Fixed())));
-    Leg leg = trade->legs().front();
+    Leg leg = trade->instrument()->legInfo().front().leg;
     setCouponPricer(leg, pricer);
     Real npvMarketVol = CashFlows::npv(leg, **market->discountCurve("MXN"), false);
     BOOST_TEST_MESSAGE("NPV using the constant market volatility is: " << npvMarketVol);

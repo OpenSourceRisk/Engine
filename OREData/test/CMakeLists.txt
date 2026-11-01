@@ -71,7 +71,6 @@ strike.cpp
 swaption.cpp
 testsuite.cpp
 todaysmarket.cpp
-tradecashflowvalues.cpp
 value.cpp
 xmlmanipulation.cpp
 yieldcurve.cpp

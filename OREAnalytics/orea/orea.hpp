@@ -82,14 +82,17 @@
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/app/structuredanalyticswarning.hpp>
 #include <orea/app/zerosensitivityloader.hpp>
+#include <orea/cube/cashflowcube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/cube_io_utils.hpp>
 #include <orea/cube/cubecsvreader.hpp>
 #include <orea/cube/cubeinterpretation.hpp>
 #include <orea/cube/cubewriter.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/inmemorycubeopt.hpp>
 #include <orea/cube/jaggedcube.hpp>
+#include <orea/cube/jointcashflowcube.hpp>
 #include <orea/cube/jointnpvcube.hpp>
 #include <orea/cube/jointnpvsensicube.hpp>
 #include <orea/cube/npvcube.hpp>
@@ -166,6 +169,7 @@
 #include <orea/scenario/clonedscenariogenerator.hpp>
 #include <orea/scenario/clonescenariofactory.hpp>
 #include <orea/scenario/commodityscenariocurvepillar.hpp>
+#include <orea/scenario/commodityscenariocurvepillar.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
 #include <orea/scenario/csvscenariogenerator.hpp>
 #include <orea/scenario/cvascenario.hpp>
@@ -232,6 +236,7 @@
 #include <orea/simm/simmconcentrationisdav2_8_2506.hpp>
 #include <orea/simm/simmconcentrationisdav2_8_2512.hpp>
 #include <orea/simm/simmconcentrationisdav2_9_2512.hpp>
+#include <orea/simm/simmconcentrationisdav2_9_2606.hpp>
 #include <orea/simm/simmconfiguration.hpp>
 #include <orea/simm/simmconfigurationbase.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
@@ -251,6 +256,7 @@
 #include <orea/simm/simmconfigurationisdav2_8_2506.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2512.hpp>
 #include <orea/simm/simmconfigurationisdav2_9_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2606.hpp>
 #include <orea/simm/simmnamemapper.hpp>
 #include <orea/simm/simmresults.hpp>
 #include <orea/simm/simmtradedata.hpp>

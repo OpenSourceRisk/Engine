@@ -73,6 +73,7 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/marketdata/security.hpp>
+#include <ored/marketdata/storedloader.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/swaptionvolcurve.hpp>
@@ -93,6 +94,9 @@
 #include <ored/model/calibrationinstruments/yoyswap.hpp>
 #include <ored/model/calibrationpointcache.hpp>
 #include <ored/model/camcorrelationsfromindexcorrelations.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
+#include <ored/model/commodityschwartz2fandersenmodelbuilder.hpp>
+#include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/model/commodityschwartzmodelbuilder.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
 #include <ored/model/crcirbuilder.hpp>
@@ -439,6 +443,7 @@
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
 #include <ored/utilities/calendarparser.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
@@ -467,6 +472,8 @@
 #include <ored/utilities/riskfactorbasedbuilder.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
+#include <ored/utilities/stdvariantserializationfallback.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/timeperiod.hpp>
 #include <ored/utilities/timer.hpp>

@@ -29,7 +29,7 @@
 #include <ql/termstructures/yield/piecewisezerospreadedtermstructure.hpp>
 
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -88,16 +88,6 @@ bool check(const Real reference, const Real value) {
     }
 }
 
-class Timer {
-    boost::timer::cpu_timer timer_;
-    double elapsed_;
-
-public:
-    void start() { timer_ = boost::timer::cpu_timer(); }
-    void stop() { elapsed_ = timer_.elapsed().wall * 1e-9; }
-    double elapsed() const { return elapsed_; }
-};
-
 void performTest(const TestData& d, const QuantLib::ext::shared_ptr<PricingEngine>& engine0,
                  const QuantLib::ext::shared_ptr<PricingEngine>& engine, const bool receiveFixed, const Real spread,
                  const std::string& config) {
@@ -110,19 +100,12 @@ void performTest(const TestData& d, const QuantLib::ext::shared_ptr<PricingEngin
                            .withFloatingLegSpread(spread);
 
     swap.setPricingEngine(engine0);
-    Timer timer;
-    timer.start();
     Real npvRef = swap.NPV();
-    timer.stop();
-    // BOOST_TEST_MESSAGE("ql engine took " << timer.elapsed() * 1E6 << " mus");
     Real bps1Ref = swap.legBPS(0) * 10000.0;
     Real bps2Ref = swap.legBPS(1) * 10000.0;
 
     swap.setPricingEngine(engine);
-    timer.start();
     Real npv = swap.NPV();
-    timer.stop();
-    // BOOST_TEST_MESSAGE("dg engine took " << timer.elapsed() * 1E6 << " mus");
     Real bps1 = swap.legBPS(0);
     Real bps2 = swap.legBPS(1);
 

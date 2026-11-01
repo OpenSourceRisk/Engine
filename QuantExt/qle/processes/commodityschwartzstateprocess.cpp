@@ -34,37 +34,80 @@ CommoditySchwartzStateProcess::CommoditySchwartzStateProcess(
 Real CommoditySchwartzStateProcess::drift(Time t, Real x0) const {
     if (p_->driftFreeState())
         return 0.0;
-    else
-        return -x0 * p_->kappaParameter();
+    Real kappa;
+    if (!driftCache_.ready()) {
+        kappa = p_->kappaParameter();
+        driftCache_.add(kappa, t);
+    } else {
+        kappa = driftCache_.get(t);
+    }
+    return -x0 * kappa;
 }
 
-Real CommoditySchwartzStateProcess::diffusion(Time t, Real) const { return p_->sigma(t); }
+Real CommoditySchwartzStateProcess::diffusion(Time t, Real) const {
+    Real result;
+    if (!diffusionCache_.ready()) {
+        result = p_->sigma(t);
+        diffusionCache_.add(result, t);
+    } else {
+        result = diffusionCache_.get(t);
+    }
+    return result;
+}
+
+void CommoditySchwartzStateProcess::resetCache(Size timeSteps) const {
+    driftCache_ = PathIndependentCache<Real>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Real>(timeSteps);
+    if (auto exact = QuantLib::ext::dynamic_pointer_cast<ExactDiscretization>(discretization_))
+        exact->resetCache(timeSteps);
+    p_->updateParametrization();
+}
+
+void CommoditySchwartzStateProcess::ExactDiscretization::resetCache(Size timeSteps) const {
+    driftCache_ = PathIndependentCache<Real>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Real>(timeSteps);
+}
 
 Real CommoditySchwartzStateProcess::ExactDiscretization::drift(const StochasticProcess1D& p, Time t, Real x0,
                                                                Time dt) const {
     if (p_->driftFreeState())
         return 0.0;
     else {
-        // Ornstein-Uhlenbeck expectation
-        return x0 * (exp(-p_->kappaParameter() * dt) - 1.0);
+        Real coefficient;
+        if (!driftCache_.ready()) {
+            coefficient = exp(-p_->kappaParameter() * dt) - 1.0;
+            driftCache_.add(coefficient, t, dt);
+        } else {
+            coefficient = driftCache_.get(t, dt);
+        }
+        return x0 * coefficient;
     }
 }
 
 Real CommoditySchwartzStateProcess::ExactDiscretization::variance(const StochasticProcess1D& p, Time t0, Real x0,
                                                                   Time dt) const {
-    if (p_->driftFreeState())
-        return p_->variance(t0 + dt) - p_->variance(t0);
-    else {
-        // Ornstein-Uhlenbeck variance
-        Real kappa = p_->kappaParameter();
-        Real sigma = p_->sigmaParameter();
-        return sigma * sigma * (1.0 - std::exp(-2.0 * kappa * dt)) / (2.0 * kappa);
-    }
+    const Real stdDev = diffusion(p, t0, x0, dt);
+    return stdDev * stdDev;
 }
 
 Real CommoditySchwartzStateProcess::ExactDiscretization::diffusion(const StochasticProcess1D& p, Time t0, Real x0,
                                                                    Time dt) const {
-    return std::sqrt(variance(p, t0, x0, dt));
+    Real result;
+    if (!diffusionCache_.ready()) {
+        Real variance;
+        if (p_->driftFreeState()) {
+            variance = p_->variance(t0 + dt) - p_->variance(t0);
+        } else {
+            const Real kappa = p_->kappaParameter();
+            const Real sigma = p_->sigmaParameter();
+            variance = sigma * sigma * (1.0 - std::exp(-2.0 * kappa * dt)) / (2.0 * kappa);
+        }
+        result = std::sqrt(variance);
+        diffusionCache_.add(result, t0, dt);
+    } else {
+        result = diffusionCache_.get(t0, dt);
+    }
+    return result;
 }
 
 } // namespace QuantExt

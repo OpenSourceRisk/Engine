@@ -32,7 +32,7 @@
 #include <ql/termstructures/yield/piecewisezerospreadedtermstructure.hpp>
 
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -99,16 +99,6 @@ bool check(const Real reference, const Real value) {
         return std::fabs(reference - value) < 5E-5;
     }
 }
-
-class Timer {
-    boost::timer::cpu_timer timer_;
-    double elapsed_;
-
-public:
-    void start() { timer_ = boost::timer::cpu_timer(); }
-    void stop() { elapsed_ = timer_.elapsed().wall * 1e-9; }
-    double elapsed() const { return elapsed_; }
-};
 
 void performTest(const TestData& d, const QuantLib::ext::shared_ptr<PricingEngine>& engine0,
                  const QuantLib::ext::shared_ptr<PricingEngine>& engine, const bool receiveFixed, const Real spread,

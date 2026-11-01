@@ -320,4 +320,5 @@
   </FxVolatilities>
   <ComputeGamma>true</ComputeGamma>
   <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+  <ThetaPeriod>1D</ThetaPeriod>
 </SensitivityAnalysis>

@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/engine/cpuaffinity.hpp>
@@ -30,8 +31,6 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/dategrid.hpp>
-
-#include <boost/timer/timer.hpp>
 
 #include <future>
 
@@ -68,7 +67,10 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
         cptyCubeFactory,
     const QuantLib::ext::shared_ptr<FixingManager>& fixingManager, const bool resetAfterEachPath,
     const std::string& context, const QuantLib::ext::shared_ptr<ore::analytics::Scenario>& offSetScenario,
-    const bool useAtParCouponsCurves, const bool useAtParCouponsTrades)
+    const bool useAtParCouponsCurves, const bool useAtParCouponsTrades,
+    const std::vector<QuantLib::Date>& cfDates,
+    const std::function<QuantLib::ext::shared_ptr<ore::analytics::CashflowCube>(
+        const std::set<std::string>&, const std::vector<QuantLib::Date>&, const QuantLib::Size)>& cashflowCubeFactory)
     : nThreads_(nThreads), today_(today), dateGrid_(dateGrid), nSamples_(nSamples), loader_(loader),
       scenarioGenerator_(scenarioGenerator), engineData_(engineData), curveConfigs_(curveConfigs),
       todaysMarketParams_(todaysMarketParams), configuration_(configuration), simMarketData_(simMarketData),
@@ -77,8 +79,8 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
       handlePseudoCurrenciesTodaysMarket_(handlePseudoCurrenciesTodaysMarket),
       handlePseudoCurrenciesSimMarket_(handlePseudoCurrenciesSimMarket), recalibrateModels_(recalibrateModels),
       cubeFactory_(cubeFactory), nettingSetCubeFactory_(nettingSetCubeFactory), cptyCubeFactory_(cptyCubeFactory),
-      fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath), context_(context),
-      offsetScenario_(offSetScenario), useAtParCouponsCurves_(useAtParCouponsCurves),
+      cashflowCubeFactory_(cashflowCubeFactory), cfDates_(cfDates), fixingManager_(fixingManager), resetAfterEachPath_(resetAfterEachPath),
+      context_(context), offsetScenario_(offSetScenario), useAtParCouponsCurves_(useAtParCouponsCurves),
       useAtParCouponsTrades_(useAtParCouponsTrades) {
 
     QL_REQUIRE(nThreads_ != 0, "MultiThreadedValuationEngine: nThreads must be > 0");
@@ -104,6 +106,10 @@ MultiThreadedValuationEngine::MultiThreadedValuationEngine(
     if (!cptyCubeFactory_)
         cptyCubeFactory_ = [](const QuantLib::Date& asof, const std::set<std::string>& ids,
                               const std::vector<QuantLib::Date>& dates, const Size samples) { return nullptr; };
+
+    if (!cashflowCubeFactory_)
+        cashflowCubeFactory_ = [](const std::set<std::string>& ids, const std::vector<QuantLib::Date>& dates,
+                            const Size samples) { return nullptr; };
 }
 
 void MultiThreadedValuationEngine::setAggregationScenarioData(
@@ -118,9 +124,11 @@ void MultiThreadedValuationEngine::buildCube(
     const ValuationEngine::ErrorPolicy errorPolicy,
     const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CounterpartyCalculator>>()>&
         cptyCalculators,
-    bool mporStickyDate, bool dryRun) {
+    bool mporStickyDate, bool dryRun,
+    const std::function<std::vector<QuantLib::ext::shared_ptr<ore::analytics::CashflowCalculator>>(
+        const QuantLib::Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)>& cashflowCalculators) {
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     LOG("MultiThreadedValuationEngine::buildCube() was called");
 
@@ -245,11 +253,14 @@ void MultiThreadedValuationEngine::buildCube(
     miniCubes_.clear();
     miniNettingSetCubes_.clear();
     miniCptyCubes_.clear();
+    miniCashflowCubes_.clear();
     for (Size i = 0; i < eff_nThreads; ++i) {
         miniCubes_.push_back(cubeFactory_(today_, portfolios[i]->ids(), dateGrid_->valuationDates(), nSamples_));
         miniNettingSetCubes_.push_back(nettingSetCubeFactory_(today_, dateGrid_->valuationDates(), nSamples_));
         miniCptyCubes_.push_back(
             cptyCubeFactory_(today_, portfolios[i]->counterparties(), dateGrid_->valuationDates(), nSamples_));
+        miniCashflowCubes_.push_back(cashflowCubeFactory_(portfolios[i]->nettingSetIds(),
+                                              cfDates_.empty() ? dateGrid_->valuationDates() : cfDates_, nSamples_));
     }
 
     // build progress indicator consolidating the results from the threads
@@ -285,8 +296,8 @@ void MultiThreadedValuationEngine::buildCube(
     for (Size i = 0; i < eff_nThreads; ++i) {
 
         auto job = [this, &cpuIds, obsMode, includeTodaysCashFlows, localIncRefDateEvents, dryRun, &calculators,
-                    errorPolicy, &cptyCalculators, mporStickyDate, &portfoliosAsString, &scenarioGenerators, &loaders,
-                    &workerPricingStats, &progressIndicator](int id) -> resultType {
+                    errorPolicy, &cptyCalculators, &cashflowCalculators, mporStickyDate, &portfoliosAsString,
+                    &scenarioGenerators, &loaders, &workerPricingStats, &progressIndicator](int id) -> resultType {
 
             setThreadCpuAffinity(id, cpuIds, "[MULTITHREADING]");
 
@@ -363,10 +374,14 @@ void MultiThreadedValuationEngine::buildCube(
 
                 // build valuation engine
 
+                QuantLib::ext::shared_ptr<FixingManager> threadFixingManager;
+                if (fixingManager_) {
+                    threadFixingManager = QuantLib::ext::make_shared<FixingManager>(fixingManager_->anchor(), fixingManager_->mode(), engineFactory);
+                }
+
                 auto valEngine = QuantLib::ext::make_shared<ore::analytics::ValuationEngine>(
                     today_, dateGrid_, simMarket, engineFactory->modelBuilders(), recalibrateModels_,
-                    fixingManager_ ? QuantLib::ext::make_shared<FixingManager>(*fixingManager_) : nullptr,
-                    resetAfterEachPath_);
+                    threadFixingManager, resetAfterEachPath_);
                 valEngine->registerProgressIndicator(progressIndicator);
 
                 // build mini-cube
@@ -375,7 +390,9 @@ void MultiThreadedValuationEngine::buildCube(
                                      miniNettingSetCubes_[id], miniCptyCubes_[id],
                                      cptyCalculators ? cptyCalculators()
                                                      : std::vector<QuantLib::ext::shared_ptr<CounterpartyCalculator>>(),
-                                     dryRun);
+                                     dryRun, nullptr, miniCashflowCubes_[id],
+                                     cashflowCalculators ? cashflowCalculators(id, portfolio)
+                                                         : std::vector<QuantLib::ext::shared_ptr<CashflowCalculator>>());
 
                 // set pricing stats for val engine run
 
@@ -454,9 +471,7 @@ void MultiThreadedValuationEngine::buildCube(
     // log timings and return the result mini-cubes
 
     LOG("MultiThreadedValuationEngine::buildCube() successfully finished, timings: "
-        << static_cast<double>(timer.elapsed().wall) / 1.0E9 << "s Wall, "
-        << static_cast<double>(timer.elapsed().user) / 1.0E9 << "s User, "
-        << static_cast<double>(timer.elapsed().system) / 1.0E9 << "s System.");
+        << static_cast<double>(QuantExt::os::nanosecondsClock() - timer) / 1.0E9 << "s Wall.");
 }
 
 } // namespace analytics

@@ -144,6 +144,13 @@
       <ShiftScheme>Forward</ShiftScheme>
       <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
     </IndexCurve>
+    <!-- We don't want this here because it is linked via curve algebra to USD-SOFR -->
+    <!--IndexCurve index="USD-FedFunds">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>2W, 1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 10Y, 15Y, 20Y, 30Y</ShiftTenors>
+    </IndexCurve -->
     <IndexCurve index="USD-SIFMA">
       <ShiftType>Absolute</ShiftType>
       <ShiftSize>0.0001</ShiftSize>
@@ -219,4 +226,5 @@
   </FxVolatilities>
   <ComputeGamma>true</ComputeGamma>
   <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+  <ThetaPeriod>1D</ThetaPeriod>
 </SensitivityAnalysis>

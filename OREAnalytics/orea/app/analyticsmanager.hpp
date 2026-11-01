@@ -68,6 +68,7 @@ public:
     
     Analytic::analytic_reports const reports();
     Analytic::analytic_npvcubes const npvCubes();
+    Analytic::analytic_cashflowcubes const cashflowCubes();
     Analytic::analytic_mktcubes const mktCubes();
     Analytic::analytic_stresstests const stressTests();
     

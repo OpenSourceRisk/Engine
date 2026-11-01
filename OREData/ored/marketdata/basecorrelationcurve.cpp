@@ -26,6 +26,7 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
