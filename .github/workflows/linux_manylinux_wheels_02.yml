@@ -27,8 +27,6 @@ jobs:
             python-version: "3.13"
           - python-wheel: "cp314"
             python-version: "3.14"
-          - python-wheel: "cp315"
-            python-version: "3.15"
     steps:
     - name: Free Disk Space on Runner 
       run: |
