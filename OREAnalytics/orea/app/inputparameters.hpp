@@ -1527,7 +1527,7 @@ protected:
 };
 
 std::vector<std::string> getFileNames(const std::string& fileString, const std::filesystem::path& path);
-    
+
 //! Traditional ORE input via ore.xml and various files, output into files
 class OutputParameters {
 public:
@@ -1535,50 +1535,12 @@ public:
     //! map internal report name to the configured external file name
     const std::map<std::string, std::string>& fileNameMap() { return fileNameMap_; }
     std::string outputFileName(const std::string& internalName, const std::string& suffix);
-    
+
 private:
-    std::map<std::string, std::string> fileNameMap_;    
-    std::string npvOutputFileName_;
-    std::string cashflowOutputFileName_;
-    std::string curvesOutputFileName_;
-    std::string scenarioDumpFileName_;
-    std::string scenarioOutputName_;
-    std::string cubeFileName_;
-    std::string mktCubeFileName_;
-    std::string rawCubeFileName_;
-    std::string netCubeFileName_;
-    std::string cashflowCubeFileName_;
-    std::string cashflowCubeReportFileName_;
-    std::string dimEvolutionFileName_;
-    std::vector<std::string> dimRegressionFileNames_;
-    std::string sensitivityFileName_;
-    std::string sensitivityScenarioFileName_;
-    std::string parSensitivityFileName_;
-    std::string jacobiFileName_;
-    std::string jacobiInverseFileName_;
-    std::string stressTestFileName_;
-    std::string stressTestCashflowFileName_;
-    std::string xvaStressTestFileName_;
-    std::string sensitivityStressTestFileName_;
-    std::string stressZeroScenarioDataFileName_;
-    std::string varFileName_;
-    std::string parConversionOutputFileName_;
-    std::string parConversionJacobiFileName_;
-    std::string parConversionJacobiInverseFileName_;
-    std::string pnlOutputFileName_;
-    std::string parStressTestConversionFile_;
-    std::string pnlExplainOutputFileName_; 
-    std::string correlationOutputFileName_;
-    std::string riskFactorsOutputFileName_;
-    std::string marketObjectsOutputFileName_;
-    std::string zeroToParShiftFile_;
-    std::string scenarioNpvOutputFileName_;
-    std::string calibrationOutputFileName_;
-    std::string pcaOutputFileName_;
-    std::string meanReversionOutputFileName_;
-    std::string xvaSensiJacobiFileName_;
-    std::string xvaSensiJacobiInverseFileName_;
-    std::string timeAveragedNettedExposureFileName_;
+    std::map<std::string, std::string> fileNameMap_;
+
+    void populateDimRegressionFileNames(const QuantLib::ext::shared_ptr<Parameters>& params);
+    void populateCreditMigrationFileNames(const QuantLib::ext::shared_ptr<Parameters>& params);
 };
 
 void scaleUpPortfolio(QuantLib::ext::shared_ptr<ore::data::Portfolio>& p);

@@ -31,6 +31,7 @@
 #include <ored/marketdata/adjustmentfactors.hpp>
 #include <ored/marketdata/adjustedinmemoryloader.hpp>
 #include <ored/report/inmemoryreport.hpp>
+#include <boost/algorithm/string.hpp>
 
 using namespace ore::data;
 using namespace std::filesystem;
@@ -143,8 +144,8 @@ void VarAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
 
     varReport_->calculate(reports);
     CONSOLE("OK");
-    
-    analytic()->addReport(label_, "var", varReport);
+
+    analytic()->addReport(label_, boost::to_lower_copy(label_), varReport);
 
     LOG("VaR completed");
     MEM_LOG;

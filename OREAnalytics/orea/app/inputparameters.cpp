@@ -39,10 +39,12 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ql/indexes/iborindex.hpp>
 
-using namespace QuantLib;
-
 namespace ore {
 namespace analytics {
+
+using namespace QuantLib;
+using std::string;
+using std::vector;
 
 void SetupVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) {
 
@@ -926,118 +928,108 @@ void InputParameters::setRiskFactorLevel(bool b) {
 }
 
 OutputParameters::OutputParameters(const ext::shared_ptr<Parameters>& params) {
-    LOG("OutputFileNameMap called");
-    npvOutputFileName_ = params->getString("npv", "outputFileName", false);
-    cashflowOutputFileName_ = params->getString("cashflow", "outputFileName", false);
-    curvesOutputFileName_ = params->getString("curves", "outputFileName", false);
-    scenarioDumpFileName_ = params->getString("simulation", "scenariodump", false);
-    scenarioOutputName_ = params->getString("scenario", "scenarioOutputFile", false);
-    if (scenarioOutputName_.empty())
-        scenarioOutputName_ = params->getString("scenarioGeneration", "scenarioOutputFile", false);
-    cubeFileName_ = params->getString("simulation", "cubeFile", false);
-    mktCubeFileName_ = params->getString("simulation", "aggregationScenarioDataFileName", false);
-    rawCubeFileName_ = params->getString("xva", "rawCubeOutputFile", false);
-    netCubeFileName_ = params->getString("xva", "netCubeOutputFile", false);
-    cashflowCubeFileName_ = params->getString("simulation", "cashflowCubeFile", false);
-    cashflowCubeReportFileName_ = params->getString("xva", "cashflowCubeOutputFile", false);
-    timeAveragedNettedExposureFileName_ = params->getString("xva", "timeAveragedNettedExposureOutputFile", false);
-    dimEvolutionFileName_ = params->getString("xva", "dimEvolutionFile", false);    
-    std::string tmp = params->getString("xva", "dimRegressionFiles", false);
-    if (tmp != "")
-        dimRegressionFileNames_ = parseListOfValues(tmp);
-    sensitivityFileName_ = params->getString("sensitivity", "sensitivityOutputFile", false);    
-    parSensitivityFileName_ = params->getString("sensitivity", "parSensitivityOutputFile", false);    
-    jacobiFileName_ = params->getString("sensitivity", "jacobiOutputFile", false);    
-    jacobiInverseFileName_ = params->getString("sensitivity", "jacobiInverseOutputFile", false);    
-    sensitivityScenarioFileName_ = params->getString("sensitivity", "scenarioOutputFile", false);    
-    stressTestFileName_ = params->getString("stress", "scenarioOutputFile", false);
-    stressTestCashflowFileName_ = params->getString("stress", "scenarioCashflowOutputFile", false);
-    stressZeroScenarioDataFileName_ = params->getString("stress", "stressZeroScenarioDataFile", false);
-    xvaStressTestFileName_ = params->getString("xvaStress", "scenarioOutputFile", false);
-    sensitivityStressTestFileName_ = params->getString("sensitivityStress", "scenarioOutputFile", false);
-    varFileName_ = params->getString("parametricVar", "outputFile", false);
-    if (varFileName_.empty())
-        varFileName_ = params->getString("historicalSimulationVar", "outputFile", false);
-    parConversionOutputFileName_ = params->getString("zeroToParSensiConversion", "outputFile", false);
-    parConversionJacobiFileName_ = params->getString("zeroToParSensiConversion", "jacobiOutputFile", false);
-    parConversionJacobiInverseFileName_ = params->getString("zeroToParSensiConversion", "jacobiInverseOutputFile", false);
-    pnlOutputFileName_ = params->getString("pnl", "outputFileName", false);
-    parStressTestConversionFile_ = params->getString("parStressConversion", "stressZeroScenarioDataFile", false);
-    correlationOutputFileName_ = params->getString("correlation", "outputFileName", false);
-    pnlExplainOutputFileName_ = params->getString("pnlExplain", "outputFileName", false);
-    riskFactorsOutputFileName_ = params->getString("portfolioDetails", "riskFactorFileName", false);
-    marketObjectsOutputFileName_ = params->getString("portfolioDetails", "marketObjectFileName", false);
-    calibrationOutputFileName_ = params->getString("calibration", "outputFile", false);
-    zeroToParShiftFile_ = params->getString("zeroToParShift", "parShiftsFile", false);
-    xvaSensiJacobiFileName_ = params->getString("xvaSensitivity", "jacobiOutputFile", false);    
-    xvaSensiJacobiInverseFileName_ = params->getString("xvaSensitivity", "jacobiInverseOutputFile", false);    
-    // map internal report name to output file name
-    fileNameMap_["npv"] = npvOutputFileName_;
-    fileNameMap_["cashflow"] = cashflowOutputFileName_;
-    fileNameMap_["curves"] = curvesOutputFileName_;
-    fileNameMap_["cube"] = cubeFileName_;
-    fileNameMap_["cashflowcube"] = cashflowCubeFileName_;
-    fileNameMap_["cashflowcubereport"] = cashflowCubeReportFileName_;
-    fileNameMap_["scenariodata"] = mktCubeFileName_;
-    fileNameMap_["scenario"] = !scenarioOutputName_.empty() ? scenarioOutputName_ : scenarioDumpFileName_;
-    fileNameMap_["rawcube"] = rawCubeFileName_;
-    fileNameMap_["netcube"] = netCubeFileName_;
-    fileNameMap_["timeAveragedNettedExposure"] = timeAveragedNettedExposureFileName_;
-    fileNameMap_["dim_evolution"] = dimEvolutionFileName_;
-    fileNameMap_["sensitivity"] = sensitivityFileName_;
-    fileNameMap_["sensitivity_scenario"] = sensitivityScenarioFileName_;
-    fileNameMap_["par_sensitivity"] = parSensitivityFileName_;
-    fileNameMap_["jacobi"] = jacobiFileName_;
-    fileNameMap_["jacobi_inverse"] = jacobiInverseFileName_;
-    fileNameMap_["stress"] = stressTestFileName_;
-    fileNameMap_["stress_cashflows"] = stressTestCashflowFileName_;
-    fileNameMap_["stress_ZeroStressData"] = stressZeroScenarioDataFileName_;
-    fileNameMap_["xva_stress"] = xvaStressTestFileName_;
-    fileNameMap_["sensitivity_stress"] = sensitivityStressTestFileName_;
-    fileNameMap_["var"] = varFileName_;
-    fileNameMap_["parConversionSensitivity" ] = parConversionOutputFileName_;
-    fileNameMap_["parConversionJacobi" ] = parConversionJacobiFileName_;
-    fileNameMap_["parConversionJacobi_inverse" ] = parConversionJacobiInverseFileName_;
-    fileNameMap_["pnl"] = pnlOutputFileName_;
-    fileNameMap_["parStress_ZeroStressData"] = parStressTestConversionFile_;
-    fileNameMap_["pnl_explain"] = pnlExplainOutputFileName_;
-    fileNameMap_["correlation"] = correlationOutputFileName_;
-    fileNameMap_["risk_factors"] = riskFactorsOutputFileName_;
-    fileNameMap_["market_objects"] = marketObjectsOutputFileName_;
-    fileNameMap_["calibration"] = calibrationOutputFileName_;
-    fileNameMap_["xva_sensi_jacobi"] = jacobiFileName_;
-    fileNameMap_["xva_sensi_jacobi_inverse"] = jacobiInverseFileName_;
-    fileNameMap_["parshifts"] = zeroToParShiftFile_;
+
+    // Helper function to add a file name to the map if it exists in the parameters.
+    auto addFileName = [&](const string& internalName, const string& group, const string& parameter) {
+        auto fileName = params->getString(group, parameter, false);
+        if (!fileName.empty())
+            fileNameMap_.emplace(internalName, std::move(fileName));
+    };
+
+    // Entries that can use the lambda above.
+    addFileName("npv", "npv", "outputFileName");
+    addFileName("cashflow", "cashflow", "outputFileName");
+    addFileName("curves", "curves", "outputFileName");
+    addFileName("cube", "simulation", "cubeFile");
+    addFileName("cashflowcube", "simulation", "cashflowCubeFile");
+    addFileName("sensitivity", "sensitivity", "sensitivityOutputFile");
+    addFileName("par_sensitivity", "sensitivity", "parSensitivityOutputFile");
+    addFileName("scenariodata", "simulation", "aggregationScenarioDataFileName");
+    addFileName("cashflowcubereport", "xva", "cashflowCubeOutputFile");
+    addFileName("rawcube", "xva", "rawCubeOutputFile");
+    addFileName("netcube", "xva", "netCubeOutputFile");
+    addFileName("timeAveragedNettedExposure", "xva", "timeAveragedNettedExposureOutputFile");
+    addFileName("dim_evolution", "xva", "dimEvolutionFile");
+    addFileName("sensitivity_scenario", "sensitivity", "scenarioOutputFile");
+    addFileName("jacobi", "sensitivity", "jacobiOutputFile");
+    addFileName("jacobi_inverse", "sensitivity", "jacobiInverseOutputFile");
+    addFileName("stress", "stress", "scenarioOutputFile");
+    addFileName("stress_cashflows", "stress", "scenarioCashflowOutputFile");
+    addFileName("stress_ZeroStressData", "stress", "stressZeroScenarioDataFile");
+    addFileName("xva_stress", "xvaStress", "scenarioOutputFile");
+    addFileName("sensitivity_stress", "sensitivityStress", "scenarioOutputFile");
+    addFileName("parConversionSensitivity", "zeroToParSensiConversion", "outputFile");
+    addFileName("parConversionJacobi", "zeroToParSensiConversion", "jacobiOutputFile");
+    addFileName("parConversionJacobi_inverse", "zeroToParSensiConversion", "jacobiInverseOutputFile");
+    addFileName("pnl", "pnl", "outputFileName");
+    addFileName("parStress_ZeroStressData", "parStressConversion", "stressZeroScenarioDataFile");
+    addFileName("pnl_explain", "pnlExplain", "outputFileName");
+    addFileName("correlation", "correlation", "outputFileName");
+    addFileName("risk_factors", "portfolioDetails", "riskFactorFileName");
+    addFileName("market_objects", "portfolioDetails", "marketObjectFileName");
+    addFileName("calibration", "calibration", "outputFile");
+    addFileName("xva_sensi_jacobi", "xvaSensitivity", "jacobiOutputFile");
+    addFileName("xva_sensi_jacobi_inverse", "xvaSensitivity", "jacobiInverseOutputFile");
+    addFileName("parshifts", "zeroToParShift", "parShiftsFile");
+    addFileName("parametric_var", "parametricVar", "outputFile");
+    addFileName("histsim_var", "historicalSimulationVar", "outputFile");
+
+    // For backward compatibility, we check multiple possible parameter names for the scenario output file.
+    auto scenarioFileName = params->getString("scenario", "scenarioOutputFile", false);
+    if (scenarioFileName.empty())
+        scenarioFileName = params->getString("scenarioGeneration", "scenarioOutputFile", false);
+    if (scenarioFileName.empty())
+        scenarioFileName = params->getString("simulation", "scenariodump", false);
+    if (!scenarioFileName.empty())
+        fileNameMap_.emplace("scenario", std::move(scenarioFileName));
+
+    // Special cases that need a little more work.
+    populateDimRegressionFileNames(params);
+    populateCreditMigrationFileNames(params);
+}
+
+void OutputParameters::populateDimRegressionFileNames(const ext::shared_ptr<Parameters>& params) {
+
+    vector<string> dimRegFilenames;
+    if (string dimRegFiles = params->getString("xva", "dimRegressionFiles", false); !dimRegFiles.empty())
+        dimRegFilenames = parseListOfValues(dimRegFiles);
+
     vector<Size> dimOutputGridPoints;
-    tmp = params->getString("xva", "dimOutputGridPoints", false);
-    if (tmp != "")
-        dimOutputGridPoints = parseListOfValues<Size>(tmp, parseInteger);
-    QL_REQUIRE(dimOutputGridPoints.size() == dimRegressionFileNames_.size(),
-               "dim regression output grid points size (" << dimOutputGridPoints.size() << ") "
-               << "and file names size (" << dimRegressionFileNames_.size() << ") do not match");
-    for (Size i = 0; i < dimRegressionFileNames_.size(); ++i)
-        fileNameMap_["dim_regression_" + std::to_string(i)] = dimRegressionFileNames_[i];
+    if (string dimOutputGrid = params->getString("xva", "dimOutputGridPoints", false); !dimOutputGrid.empty())
+        dimOutputGridPoints = parseListOfValues<Size>(dimOutputGrid, parseInteger);
 
-    tmp = params->getString("xva", "creditMigrationTimeSteps", false);
-    if (tmp != "") {
-        auto ts = parseListOfValues<Size>(tmp, &parseInteger);
-        for (auto const& t : ts) {
-            fileNameMap_["credit_migration_" + std::to_string(t)] =
-                params->getString("xva", "creditMigrationOutputFiles") + "_" + std::to_string(t);
-        }
-    }
+    QL_REQUIRE(dimOutputGridPoints.size() == dimRegFilenames.size(), "OutputParameters: dim regression output grid "
+        "points size (" << dimOutputGridPoints.size() << ") and file names size ("
+        << dimRegFilenames.size() << ") do not match");
 
-    LOG("OutputFileNameMap complete");
-}
-    
-std::string OutputParameters::outputFileName(const std::string& internalName, const std::string& suffix) {
-    auto it = fileNameMap_.find(internalName);
-    if (it == fileNameMap_.end() || it->second == "")
-        return internalName + "." + suffix;
-    else        
-        return it->second; // contains suffix
+    for (Size i = 0; i < dimRegFilenames.size(); ++i)
+        fileNameMap_.try_emplace("dim_regression_" + std::to_string(i), dimRegFilenames[i]);
 }
 
+void OutputParameters::populateCreditMigrationFileNames(const ext::shared_ptr<Parameters>& params) {
+
+    string creditMigSteps = params->getString("xva", "creditMigrationTimeSteps", false);
+    if (creditMigSteps.empty())
+        return;
+
+    auto timesteps = parseListOfValues<Size>(creditMigSteps, &parseInteger);
+    if (timesteps.empty())
+        return;
+
+    // Mandatory, will throw.
+    string creditMigFilePrefix = params->getString("xva", "creditMigrationOutputFiles");
+    QL_REQUIRE(!creditMigFilePrefix.empty(), "OutputParameters: credit migration output file prefix is empty");
+
+    for (const auto& timestep : timesteps)
+        fileNameMap_.try_emplace("credit_migration_" + std::to_string(timestep),
+            creditMigFilePrefix + "_" + std::to_string(timestep));
+}
+
+string OutputParameters::outputFileName(const string& internalName, const string& suffix) {
+    if (auto it = fileNameMap_.find(internalName); it != fileNameMap_.end())
+        return it->second;
+    return internalName + "." + suffix;
+}
 
 void InputParameters::setParConversionSimMarketParams(const std::string& xml) {
     parConversionSimMarketParams_ = ext::make_shared<ScenarioSimMarketParameters>();
