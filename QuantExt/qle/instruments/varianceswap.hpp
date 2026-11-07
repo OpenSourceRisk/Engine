@@ -67,7 +67,8 @@ protected:
 //! %Arguments for forward fair-variance calculation
 class VarianceSwap2::arguments : public virtual QuantLib::VarianceSwap::arguments {
 public:
-    arguments() : calendar(NullCalendar()), addPastDividends(false), cap(0.0), floor(0.0), nakedOption(false) {}
+    arguments()
+        : calendar(NullCalendar()), addPastDividends(false), cap(0.0), floor(0.0), nakedOption(false), isVariance(true) {}
     void validate() const override;
     Calendar calendar;
     bool addPastDividends;

@@ -105,6 +105,8 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
     // From the basket data or reference data, we need a vector of notionals and a vector of creditCurves
     vector<Real> basketNotionals;
     vector<string> basketCreditCurves;
+    // must match the default curve name used by the pricing engine (and hence the sensitivity keys)
+    const string indexCurveId = swap_.creditCurveIdWithTerm();
 
     if (!swap_.basket().constituents().empty()) {
 
@@ -127,7 +129,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
                 if (std::find(basketCreditCurves.begin(), basketCreditCurves.end(), creditCurve) ==
                     basketCreditCurves.end()) {
                     DLOG("Adding underlying " << creditCurve << " with notional " << ntl);
-                    constituents_[entity][creditCurve] = ntl;
+                    constituents_[indexCurveId][creditCurve] = ntl;
                     basketCreditCurves.push_back(creditCurve);
                     basketNotionals.push_back(ntl);
                     totalNtl += ntl;
@@ -182,7 +184,7 @@ void IndexCreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory
 
             if (!close(0.0, weight) && weight > 0.0) {
                 DLOG("Adding underlying " << name << " with weight " << weight);
-                constituents_[entity][name] = notional_ * weight;
+                constituents_[indexCurveId][name] = notional_ * weight;
                 basketCreditCurves.push_back(name);
                 basketNotionals.push_back(notional_ * weight);
                 totalWeight += weight;

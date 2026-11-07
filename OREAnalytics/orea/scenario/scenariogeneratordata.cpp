@@ -76,7 +76,7 @@ void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) {
 
 void ScenarioGeneratorData::setCashflowGrid(QuantLib::ext::shared_ptr<DateGrid> cashflowGrid) {
     cashflowGrid_ = std::move(cashflowGrid);
-    cashflowGridString_ = getGridString(cashflowGrid);
+    cashflowGridString_ = getGridString(cashflowGrid_);
 }
 
 void ScenarioGeneratorData::fromXML(XMLNode* root) {

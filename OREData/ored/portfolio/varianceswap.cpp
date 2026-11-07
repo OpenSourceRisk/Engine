@@ -150,16 +150,13 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
     setSensitivityTemplate(*varSwapBuilder);
     addProductModelEngine(*varSwapBuilder);
 
-    Real mult = (longShort == QuantLib::Position::Long ? 1.0 : -1.0);
-
     string discountCurve = envelope().additionalField("discount_curve", false, string());
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap,
-        currency_, envelope().additionalField("discount_curve", false), mult));
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
+        new ore::data::VanillaInstrument(varSwap, currency_, envelope().additionalField("discount_curve", false), 1.0));
     maturity_ = endDate;
     maturityType_ = "End Date";
-    Date lastPremiumDate = instrument_->addPremiums(mult, premium_,
-                                       -mult, ccy, discountCurve,
-                                       engineFactory, configuration, varSwapBuilder);
+    Date lastPremiumDate = instrument_->addPremiums(1.0, premium_, longShort == QuantLib::Position::Long ? -1.0 : 1.0,
+        ccy, discountCurve, engineFactory, configuration, varSwapBuilder);
     maturity_ = max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";

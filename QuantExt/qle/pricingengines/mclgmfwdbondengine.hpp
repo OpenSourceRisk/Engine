@@ -22,6 +22,7 @@
 */
 
 #pragma once
+#include <ql/errors.hpp>
 #include <ql/shared_ptr.hpp>
 #include <qle/instruments/forwardbond.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
@@ -79,7 +80,11 @@ public:
 
     void calculate() const override;
     void setMember() const;
-    double conversionFactor() const { return conversionFactor_->value(); } ;
+    double conversionFactor() const {
+        const double factor = conversionFactor_->value();
+        QL_REQUIRE(factor != 0.0, "McLgmFwdBondEngine: conversion factor must be nonzero");
+        return factor;
+    }
 
     RandomVariable
     overwritePathValueUndDirty(double t, const RandomVariable& pathValueUndDirty,

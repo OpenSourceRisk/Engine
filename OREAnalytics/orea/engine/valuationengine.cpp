@@ -86,10 +86,29 @@ void ValuationEngine::buildCube(const QuantLib::ext::shared_ptr<data::Portfolio>
                                 vector<QuantLib::ext::shared_ptr<CashflowCalculator>> cashflowCalculators) {
 
     struct SimMarketResetter {
-        ~SimMarketResetter() {
-            simMarket_->reset();
-            if (fixingManager_)
-                fixingManager_->reset();
+        ~SimMarketResetter() noexcept {
+            auto logFailure = [](const char* component, const char* message) noexcept {
+                try {
+                    ALOG("ValuationEngine: failed to reset " << component << ": " << message);
+                } catch (...) {
+                }
+            };
+            try {
+                simMarket_->reset();
+            } catch (const std::exception& e) {
+                logFailure("simulation market", e.what());
+            } catch (...) {
+                logFailure("simulation market", "unknown exception");
+            }
+            if (fixingManager_) {
+                try {
+                    fixingManager_->reset();
+                } catch (const std::exception& e) {
+                    logFailure("fixing manager", e.what());
+                } catch (...) {
+                    logFailure("fixing manager", "unknown exception");
+                }
+            }
         }
         QuantLib::ext::shared_ptr<SimMarket> simMarket_;
         QuantLib::ext::shared_ptr<FixingManager> fixingManager_;
