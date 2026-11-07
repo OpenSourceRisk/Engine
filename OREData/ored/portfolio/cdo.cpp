@@ -471,16 +471,15 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     string indexCurveId = creditCurveIdWithTerm();
+
     if (cdoEngineBuilder->optimizedSensitivityCalculation()) {
         dpts = buildPerformanceOptimizedDefaultCurves(dpts);
-        indexCurveId = creditCurves[0];
     }
 
     // Create the instruments.
     auto pool = QuantLib::ext::make_shared<Pool>();
 
-    CreditPortfolioSensitivityDecomposition sensitivityDecomposition = cdoEngineBuilder->sensitivityDecomposition();
-    useSensitivitySimplification_ = sensitivityDecomposition != CreditPortfolioSensitivityDecomposition::Underlying;
+    sensitivityDecomposition_ = cdoEngineBuilder->sensitivityDecomposition();
     Handle<DefaultProbabilityTermStructure> clientCurve;
     Handle<DefaultProbabilityTermStructure> baseCurve;
     vector<Time> baseCurveTimes;
@@ -504,7 +503,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     basketConstituents_.clear();
     auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
     auto* indexWeights = &indexWeightsIt->second;
-    if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::LossWeighted) {
+    if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::LossWeighted) {
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
@@ -515,7 +514,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                 (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
-    } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
+    } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
         Real totalWeight = std::accumulate(basketNotionals.begin(), basketNotionals.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];
@@ -526,7 +525,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                 (*indexWeights)[creditCurve] += weight / totalWeight;
             }
         }
-    } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
+    } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
         Real totalWeight = 0;
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
             string& creditCurve = creditCurves[basketIdx];

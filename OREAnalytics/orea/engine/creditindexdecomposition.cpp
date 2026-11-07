@@ -41,13 +41,6 @@ void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& tra
         return;
     }
 
-    if (cdo) {
-        decompose = cdo->useSensitivitySimplification();
-        sensitivityDecompositionWeights.clear();
-        sensitivityDecompositionWeights = cdo->basketConstituents();
-        return;
-    }
-
     try {
         ore::data::CreditPortfolioSensitivityDecomposition sensitivityDecomposition;
         map<string, map<string, QuantLib::Real>> tradeConstituents;
@@ -58,6 +51,10 @@ void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& tra
         if (indexCDSwapOption) {
             sensitivityDecomposition = indexCDSwapOption->sensitivityDecomposition();
             tradeConstituents = indexCDSwapOption->constituents();
+        }
+        if (cdo) {
+            sensitivityDecomposition = cdo->sensitivityDecomposition();
+            tradeConstituents = cdo->basketConstituents();
         }
 
         // Decomposition Weights in case of index pricing
