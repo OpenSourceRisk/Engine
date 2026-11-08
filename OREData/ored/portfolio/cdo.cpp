@@ -394,12 +394,11 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
 
     // Calibrate the underlying constituent curves so that the index cds pricing with underlying curves matches the
     // prices of the index cds with flat index curve.
-
+    string creditCrvIdWithTerm = creditCurveIdWithTerm();
     Date indexCdsStartDate = indexStartDateHint() == Date() ? schedule.dates().front() : indexStartDateHint();
     Date indexCdsMaturity = schedule.dates().back();
     if (isIndexTranche) {
-        auto nameWithTenor = creditCurveIdWithTerm();
-        const auto& [_, tenor] = splitCurveIdWithTenor(nameWithTenor);
+        const auto& [_, tenor] = splitCurveIdWithTenor(creditCrvIdWithTerm);
         indexCdsMaturity = cdsMaturity(indexCdsStartDate, tenor, DateGeneration::CDS2015);
     }
 
@@ -412,15 +411,14 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Chapter 10.6
     if (calibrateConstituentCurves) {
         // Load the curve (also for portfolio analyser runs)
-        const auto indexCurveName = creditCurveIdWithTerm();
-        auto indexCurve = market->defaultCurve(indexCurveName, config);
+        auto indexCurve = market->defaultCurve(creditCrvIdWithTerm, config);
         // Perform the calibration only if not running the Portfolio Analyser (using a real market)
         if (runType != "PortfolioAnalyser") {
             try {
                 TLOG("CDO: Calibrating constituent curves to index spread for index curve "
-                     << indexCurveName << " maturity " << indexCdsMaturity);
-                QL_REQUIRE(!indexCurveName.empty(), "CDO: cannot calibrate constituent curves to index spread "
-                                                    "if index credit curve ID is not set");
+                    << creditCrvIdWithTerm << " maturity " << indexCdsMaturity);
+                QL_REQUIRE(!creditCrvIdWithTerm.empty(), "CDO: cannot calibrate constituent curves to index spread "
+                    "if index credit curve ID is not set");
                 QL_REQUIRE(
                     indexCurve->refData().startDate != Null<Date>(),
                     "CDO: cannot calibrate constituent curves to index spread "
@@ -447,7 +445,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                         auto uncalibratedCurve = dpts.front();
                         auto calibratedCurve = result.curves.front();
 
-                        DLOG("Calibration results for creditCurve:" << creditCurveIdWithTerm());
+                        DLOG("Calibration results for creditCurve:" << creditCrvIdWithTerm);
                         DLOG("Expiry;CalibrationFactor;MarketNpv;ImpliedNpv;Error");
                         for (size_t i = 0; i < result.cdsMaturity.size(); ++i) {
                             DLOG(io::iso_date(result.cdsMaturity[i])
@@ -457,7 +455,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                         }
                         dpts = std::move(result.curves);
                     } else {
-                        WLOG("Calibration failed for creditCurve:" << creditCurveIdWithTerm() << " got "
+                        WLOG("Calibration failed for creditCurve:" << creditCrvIdWithTerm << " got "
                                                                    << result.errorMessage
                                                                    << " continue without index curve calibration");
                     }
@@ -467,8 +465,6 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             }
         }
     }
-
-    string indexCurveId = creditCurveIdWithTerm();
 
     if (cdoEngineBuilder->optimizedSensitivityCalculation()) {
         dpts = buildPerformanceOptimizedDefaultCurves(dpts);
@@ -498,49 +494,46 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // If we use the simplification, we need a list of all credit curves and their weight to the basket
-    basketConstituents_.clear();
-    auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
-    auto* indexWeights = &indexWeightsIt->second;
+    // auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
+    // auto* indexWeights = &indexWeightsIt->second;
+    map<string, Real> indexWeights;
     if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::LossWeighted) {
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real weight = expLoss[basketIdx];
-            if (indexWeights->count(creditCurve) == 0) {
-                indexWeights->emplace(creditCurve, weight / totalWeight);
-            } else {
-                (*indexWeights)[creditCurve] += weight / totalWeight;
-            }
+            indexWeights[creditCurve] += weight / totalWeight;
         }
     } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
         Real totalWeight = std::accumulate(basketNotionals.begin(), basketNotionals.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real weight = basketNotionals[basketIdx];
-            if (indexWeights->count(creditCurve) == 0) {
-                indexWeights->emplace(creditCurve, weight / totalWeight);
-            } else {
-                (*indexWeights)[creditCurve] += weight / totalWeight;
-            }
+            indexWeights[creditCurve] += weight / totalWeight;
         }
     } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
         Real totalWeight = 0;
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real notional = basketNotionals[basketIdx];
             auto defaultCurve = market->defaultCurve(creditCurve, config)->curve();
             Real constituentSurvivalProb = defaultCurve->survivalProbability(maturity_);
             Time t = defaultCurve->timeFromReference(maturity_);
             Real CR01 = t * constituentSurvivalProb * notional;
-            if (indexWeights->find(creditCurve) == indexWeights->end())
-                indexWeights->emplace(creditCurve, CR01);
+            indexWeights[creditCurve] += CR01;
             totalWeight += CR01;
         }
         // Normalize
-        for (auto& decompWeight : *indexWeights) {
+        for (auto& decompWeight : indexWeights) {
             decompWeight.second /= totalWeight;
         }
     }
+
+    // Now add the weights to the basketConstituents_ map.
+    basketConstituents_.clear();
+    if (cdoEngineBuilder->optimizedSensitivityCalculation())
+        basketConstituents_.emplace(creditCurves.front(), indexWeights);
+    basketConstituents_.emplace(creditCrvIdWithTerm, std::move(indexWeights));
 
     // We will use a homogeneous pool loss model below if all notionals and recoveries are the same.
     bool homogeneous = all_of(basketNotionals.begin(), basketNotionals.end(),
@@ -568,7 +561,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         auto basket = QuantLib::ext::make_shared<QuantExt::Basket>(
             schedule[0], creditCurves, basketNotionals, pool, 0.0, adjDetachPoint,
             QuantLib::ext::shared_ptr<Claim>(new FaceValueClaim()));
-        basket->setLossModel(cdoEngineBuilder->lossModel(creditCurveIdWithTerm(), recoveryRates, adjDetachPoint, indexCdsMaturity,
+        basket->setLossModel(cdoEngineBuilder->lossModel(creditCrvIdWithTerm, recoveryRates, adjDetachPoint, indexCdsMaturity,
                                                          homogeneous, creditCurves, indexSubFamily,
                                                          enforceExpectedRecoveryEqualsMarketRecovery));
 
@@ -602,11 +595,11 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             auto cdsEngineBuilder = QuantLib::ext::dynamic_pointer_cast<IndexCreditDefaultSwapEngineBuilder>(
                 engineFactory->builder("IndexCreditDefaultSwap"));
             QL_REQUIRE(cdsEngineBuilder, "Trade " << id() << " needs a IndexCreditDefaultSwapEngineBuilder.");
-            cds->setPricingEngine(cdsEngineBuilder->engine(ccy, creditCurveIdWithTerm(), creditCurves, string("Index"),
+            cds->setPricingEngine(cdsEngineBuilder->engine(ccy, creditCrvIdWithTerm, creditCurves, string("Index"),
                                                         false, basketNotionals, fixedRecovery, false));
                                                            
         } else {
-            cds->setPricingEngine(cdoEngineBuilder->engine(ccy, true, creditCurveIdWithTerm(), creditCurves, dpts,
+            cds->setPricingEngine(cdoEngineBuilder->engine(ccy, true, creditCrvIdWithTerm, creditCurves, dpts,
                                                            recoveryRates, calibrateConstituentCurves, fixedRecovery));
         }
 
@@ -631,7 +624,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         auto basket = QuantLib::ext::make_shared<QuantExt::Basket>(
             schedule[0], creditCurves, basketNotionals, pool, 0.0, adjAttachPoint,
             QuantLib::ext::shared_ptr<Claim>(new FaceValueClaim()));
-        basket->setLossModel(cdoEngineBuilder->lossModel(creditCurveIdWithTerm(), recoveryRates, adjAttachPoint, indexCdsMaturity,
+        basket->setLossModel(cdoEngineBuilder->lossModel(creditCrvIdWithTerm, recoveryRates, adjAttachPoint, indexCdsMaturity,
                                                          homogeneous, creditCurves, indexSubFamily,
                                                          enforceExpectedRecoveryEqualsMarketRecovery));
 
