@@ -494,8 +494,6 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // If we use the simplification, we need a list of all credit curves and their weight to the basket
-    // auto [indexWeightsIt, inserted] = basketConstituents_.try_emplace(indexCurveId, map<string, QuantLib::Real>());
-    // auto* indexWeights = &indexWeightsIt->second;
     map<string, Real> indexWeights;
     if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::LossWeighted) {
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
