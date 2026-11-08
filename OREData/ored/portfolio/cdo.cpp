@@ -35,13 +35,11 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/dateparsers.hpp>
-#include <ored/utilities/conventionparsers.hpp>
 
 #include <algorithm>
 #include <iterator>
 #include <numeric>
 #include <ored/utilities/credit.hpp>
-#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/instruments/compositeinstrument.hpp>

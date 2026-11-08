@@ -24,9 +24,9 @@
 #pragma once
 
 #include <ored/portfolio/basketdata.hpp>
-
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/trade.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 namespace ore {
 namespace data {
