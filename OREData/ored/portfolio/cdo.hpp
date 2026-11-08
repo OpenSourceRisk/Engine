@@ -39,7 +39,9 @@ public:
     SyntheticCDO()
         : Trade("SyntheticCDO"), attachmentPoint_(Null<Real>()), detachmentPoint_(Null<Real>()), settlesAccrual_(true),
           protectionPaymentTime_(QuantExt::CreditDefaultSwap::ProtectionPaymentTime::atDefault),
-          upfrontFee_(Null<Real>()), rebatesAccrual_(true), recoveryRate_(Null<Real>()) {}
+          upfrontFee_(Null<Real>()), rebatesAccrual_(true), recoveryRate_(Null<Real>()),
+          sensitivityDecomposition_(CreditPortfolioSensitivityDecomposition::Underlying) {}
+
     SyntheticCDO(const Envelope& env, const LegData& leg, const string& qualifier, const BasketData& basketData,
         double attachmentPoint, double detachmentPoint, const bool settlesAccrual = true,
         const QuantExt::CreditDefaultSwap::ProtectionPaymentTime protectionPaymentTime =
@@ -49,7 +51,8 @@ public:
         : Trade("SyntheticCDO", env), qualifier_(qualifier), legData_(leg), basketData_(basketData),
           attachmentPoint_(attachmentPoint), detachmentPoint_(detachmentPoint), settlesAccrual_(settlesAccrual),
           protectionPaymentTime_(protectionPaymentTime), protectionStart_(protectionStart), upfrontDate_(upfrontDate),
-          upfrontFee_(upfrontFee), rebatesAccrual_(rebatesAccrual), recoveryRate_(recoveryRate) {}
+          upfrontFee_(upfrontFee), rebatesAccrual_(rebatesAccrual), recoveryRate_(recoveryRate),
+          sensitivityDecomposition_(CreditPortfolioSensitivityDecomposition::Underlying) {}
 
     virtual void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
 
