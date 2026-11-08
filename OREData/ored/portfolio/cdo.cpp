@@ -528,10 +528,11 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // Now add the weights to the basketConstituents_ map.
+    // We also add the weights for the index curve itself below, only if necessary, i.e. if we have a [0, 1] tranche
+    // and it is being priced with the index curve.
     basketConstituents_.clear();
-    if (cdoEngineBuilder->optimizedSensitivityCalculation())
+    if (cdoEngineBuilder->optimizedSensitivityCalculation() && !indexWeights.empty())
         basketConstituents_.emplace(creditCurves.front(), indexWeights);
-    basketConstituents_.emplace(creditCrvIdWithTerm, std::move(indexWeights));
 
     // We will use a homogeneous pool loss model below if all notionals and recoveries are the same.
     bool homogeneous = all_of(basketNotionals.begin(), basketNotionals.end(),
@@ -595,7 +596,10 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             QL_REQUIRE(cdsEngineBuilder, "Trade " << id() << " needs a IndexCreditDefaultSwapEngineBuilder.");
             cds->setPricingEngine(cdsEngineBuilder->engine(ccy, creditCrvIdWithTerm, creditCurves, string("Index"),
                                                         false, basketNotionals, fixedRecovery, false));
-                                                           
+
+            if (!indexWeights.empty())
+                basketConstituents_.emplace(creditCrvIdWithTerm, std::move(indexWeights));
+
         } else {
             cds->setPricingEngine(cdoEngineBuilder->engine(ccy, true, creditCrvIdWithTerm, creditCurves, dpts,
                                                            recoveryRates, calibrateConstituentCurves, fixedRecovery));
