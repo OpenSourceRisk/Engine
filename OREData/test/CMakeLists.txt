@@ -27,6 +27,7 @@ cpicapfloor.cpp
 cpiswap.cpp
 creditdefaultswapdata.cpp
 crossassetmodeldata.cpp
+csvfilereader.cpp
 curveconfig.cpp
 curvespecparser.cpp
 digitalcms.cpp

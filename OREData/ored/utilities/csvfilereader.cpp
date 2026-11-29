@@ -22,6 +22,7 @@
 #include <ql/utilities/null.hpp> 
 
 #include <boost/algorithm/string.hpp>
+#include <memory>
 
 using QuantLib::Null;
 
@@ -43,6 +44,8 @@ void CSVReader::setStream(std::istream* stream) {
          QL_REQUIRE(!stream_->eof(), "CSVReader: stream is empty");
          std::string line;
          getline(*stream_, line, eolMarker_);
+         QL_REQUIRE(!stream_->bad() && (!stream_->fail() || stream_->eof()),
+                    "CSVReader: error reading CSV header");
          boost::trim(line);
          // remove comment charactor if present
          if (boost::starts_with(line, "#"))
@@ -67,11 +70,14 @@ Size CSVReader::numberOfColumns() const {
 }
 
 bool CSVReader::next() {
-    //QL_REQUIRE(stream_->is_open(), "CSVFileReader: file is not open, can not move to next line");
+    QL_REQUIRE(!stream_->bad() && (!stream_->fail() || stream_->eof()),
+               "CSVReader: error reading CSV stream");
     std::string line = "";
     // skip empty lines
     while (line.size() == 0 && !stream_->eof()) {
         getline(*stream_, line, eolMarker_);
+        QL_REQUIRE(!stream_->bad() && (!stream_->fail() || stream_->eof()),
+                   "CSVReader: error reading CSV stream");
         boost::trim(line);
     }
     if (stream_->eof() && line.empty()) {
@@ -126,10 +132,12 @@ CSVFileReader::CSVFileReader(const std::string& fileName, const bool firstLineCo
       fileName_(fileName) {
 
     // set file name
-    file_ = new std::ifstream(fileName);
+    auto file = std::make_unique<std::ifstream>(fileName);
+    QL_REQUIRE(file->is_open() && !file->fail(), "CSVFileReader: cannot open file \"" << fileName << "\"");
 
     // pass stream to function set stream
-    setStream(file_);
+    setStream(file.get());
+    file_ = file.release();
 
 }
 
