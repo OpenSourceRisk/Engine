@@ -24,10 +24,9 @@
 #pragma once
 
 #include <ored/portfolio/basketdata.hpp>
-#include <ored/portfolio/referencedata.hpp>
-
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/trade.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 namespace ore {
 namespace data {
@@ -41,19 +40,19 @@ public:
         : Trade("SyntheticCDO"), attachmentPoint_(Null<Real>()), detachmentPoint_(Null<Real>()), settlesAccrual_(true),
           protectionPaymentTime_(QuantExt::CreditDefaultSwap::ProtectionPaymentTime::atDefault),
           upfrontFee_(Null<Real>()), rebatesAccrual_(true), recoveryRate_(Null<Real>()),
-          useSensitivitySimplification_(false) {}
+          sensitivityDecomposition_(CreditPortfolioSensitivityDecomposition::Underlying) {}
+
     SyntheticCDO(const Envelope& env, const LegData& leg, const string& qualifier, const BasketData& basketData,
-                 double attachmentPoint, double detachmentPoint, const bool settlesAccrual = true,
-                 const QuantExt::CreditDefaultSwap::ProtectionPaymentTime protectionPaymentTime =
-                     QuantExt::CreditDefaultSwap::ProtectionPaymentTime::atDefault,
-                 const string& protectionStart = string(), const string& upfrontDate = string(),
-                 const Real upfrontFee = Null<Real>(), const bool rebatesAccrual = true,
-                 Real recoveryRate = Null<Real>())
+        double attachmentPoint, double detachmentPoint, const bool settlesAccrual = true,
+        const QuantExt::CreditDefaultSwap::ProtectionPaymentTime protectionPaymentTime =
+            QuantExt::CreditDefaultSwap::ProtectionPaymentTime::atDefault,
+        const string& protectionStart = string(), const string& upfrontDate = string(),
+        const Real upfrontFee = Null<Real>(), const bool rebatesAccrual = true, Real recoveryRate = Null<Real>())
         : Trade("SyntheticCDO", env), qualifier_(qualifier), legData_(leg), basketData_(basketData),
           attachmentPoint_(attachmentPoint), detachmentPoint_(detachmentPoint), settlesAccrual_(settlesAccrual),
           protectionPaymentTime_(protectionPaymentTime), protectionStart_(protectionStart), upfrontDate_(upfrontDate),
           upfrontFee_(upfrontFee), rebatesAccrual_(rebatesAccrual), recoveryRate_(recoveryRate),
-          useSensitivitySimplification_(false) {}
+          sensitivityDecomposition_(CreditPortfolioSensitivityDecomposition::Underlying) {}
 
     virtual void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
 
@@ -71,8 +70,8 @@ public:
     bool settlesAccrual() const { return settlesAccrual_; }
     bool rebatesAccrual() const { return rebatesAccrual_; }
     const Real& recoveryRate() const { return recoveryRate_; }
-    bool useSensitivitySimplification() const { return useSensitivitySimplification_; }
-    const std::map<std::string, Real>& basketConstituents() const { return basketConstituents_; }
+    CreditPortfolioSensitivityDecomposition sensitivityDecomposition() const { return sensitivityDecomposition_; }
+    const std::map<std::string, std::map<std::string, Real>>& basketConstituents() const { return basketConstituents_; }
     //@}
 
     virtual void fromXML(XMLNode* node) override;
@@ -128,8 +127,8 @@ private:
 
     // Need these stored in case we use the simplification and need to recontribute the total sensitivities
     // to the underlyings in the basket.
-    std::map<std::string, double> basketConstituents_;
-    bool useSensitivitySimplification_;
+    std::map<std::string, std::map<std::string, double>> basketConstituents_;
+    CreditPortfolioSensitivityDecomposition sensitivityDecomposition_;
     mutable QuantLib::Date indexStartDateHint_;
 };
 } // namespace data

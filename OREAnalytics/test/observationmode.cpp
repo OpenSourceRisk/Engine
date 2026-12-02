@@ -18,7 +18,7 @@
 
 #include "testmarket.hpp"
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/filteredsensitivitystream.hpp>
@@ -62,8 +62,6 @@ using namespace boost::unit_test_framework;
 using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 using testsuite::TestMarket;
 
@@ -266,8 +264,8 @@ void simulation(string dateGridString, bool checkFixings) {
                                                      sigmaTimes, sigmaValues, optionExpiries, optionStrikes));
 
     map<CorrelationKey, Handle<Quote>> corr;
-    CorrelationFactor f_1{CrossAssetModel::AssetType::IR, "EUR", 0};
-    CorrelationFactor f_2{CrossAssetModel::AssetType::IR, "USD", 0};
+    RiskFactor f_1{CrossAssetModel::AssetType::IR, "EUR", 0};
+    RiskFactor f_2{CrossAssetModel::AssetType::IR, "USD", 0};
     corr[make_pair(f_1, f_2)] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.6));
 
     QuantLib::ext::shared_ptr<CrossAssetModelData> config(QuantLib::ext::make_shared<CrossAssetModelData>(irConfigs, fxConfigs, corr));
@@ -317,15 +315,15 @@ void simulation(string dateGridString, bool checkFixings) {
                               QuantLib::ext::make_shared<FixingManager>(today, FixingManager::Mode::BackwardFlat));
 
     // Calculate Cube
-    cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube =
         QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(today, portfolio->ids(), dg->dates(), samples);
     vector<QuantLib::ext::shared_ptr<ValuationCalculator>> calculators;
     calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(baseCcy));
     valEngine.buildCube(portfolio, cube, calculators);
-    t.stop();
+    t = QuantExt::os::nanosecondsClock() - t;
 
-    BOOST_TEST_MESSAGE("Cube generated in " << t.format(default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("Cube generated in " << t * 1e-9 << " seconds");
 
     map<string, vector<Real>> referenceFixings;
     // First 10 EUR-EURIBOR-6M fixings at dateIndex 5, date grid 11,1Y

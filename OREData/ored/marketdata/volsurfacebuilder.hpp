@@ -26,6 +26,7 @@
 #include <ored/configuration/parametricsmileconfiguration.hpp>
 #include <qle/termstructures/parametricvolatility.hpp>
 #include <qle/termstructures/sviparametricvolatility.hpp>
+#include <qle/time/fxdategeneration.hpp>
 #include <ql/handle.hpp>
 #include <ql/option.hpp>
 #include <ql/quote.hpp>
@@ -61,6 +62,8 @@ namespace data {
   \param interpolationModel           String name of the model variant; used for log/error messages.
   \param inputMarketQuoteType         Quote type of the input vols (shifted-lognormal or normal).
   \param logPerStrikeFit              If true, logs market vs fitted vol for every (expiry, strike) slice.
+  \param fxSettlementConvention       Optional FX settlement convention if spotDays and spotCalendar do not provide 
+                                      accurate enough spot dates.
 */
 QuantLib::ext::shared_ptr<QuantLib::BlackVolTermStructure> buildSviSurface(
     const std::string& curveLabel,
@@ -81,7 +84,8 @@ QuantLib::ext::shared_ptr<QuantLib::BlackVolTermStructure> buildSviSurface(
     const std::string& interpolationModel,
     QuantExt::ParametricVolatility::MarketQuoteType inputMarketQuoteType =
         QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility,
-    bool logPerStrikeFit = false);
+    bool logPerStrikeFit = false,
+    QuantLib::ext::optional<QuantExt::FxSettlementConvention> fxSettlementConvention = QuantLib::ext::nullopt);
 
 } // namespace data
 } // namespace ore

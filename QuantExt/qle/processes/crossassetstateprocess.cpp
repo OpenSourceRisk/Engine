@@ -19,9 +19,13 @@
 #include <qle/models/crossassetanalytics.hpp>
 #include <qle/models/crossassetmodel.hpp>
 #include <qle/processes/irhwstateprocess.hpp>
+#include <qle/processes/irlgm1fbastateprocess.hpp>
+#include <qle/processes/irlgm1fstateprocess.hpp>
+#include <qle/processes/irqgstateprocess.hpp>
 #include <qle/utilities/inflation.hpp>
 #include <qle/utilities/time.hpp>
 
+#include <ql/experimental/math/moorepenroseinverse.hpp>
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
 #include <ql/processes/eulerdiscretization.hpp>
 
@@ -56,8 +60,16 @@ inline void setValue2(Matrix& m, const Real& value,
     m[i][j] = value;
 }
 
+inline void setSubMatrix(Matrix& m, const Matrix& tmp,
+                         const QuantLib::ext::shared_ptr<const QuantExt::CrossAssetModel>& model,
+                         const QuantExt::CrossAssetModel::AssetType& t, const Size& i) {
+    for (Size i2 = 0; i2 < tmp.rows(); ++i2)
+        for (Size j2 = 0; j2 < tmp.columns(); ++j2)
+            setValue2(m, tmp(i2, j2), model, t, i, t, i, i2, j2);
+}
+
 inline Array getProjectedArray(const Array& source, Size start, Size length) {
-    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal errors: source size "
+    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal error: source size "
                                                     << source.size() << ", start" << start << ", length " << length);
     return Array(std::next(source.begin(), start), std::next(source.begin(), start + length));
 }
@@ -65,8 +77,48 @@ inline Array getProjectedArray(const Array& source, Size start, Size length) {
 } // namespace
 
 CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const CrossAssetModel> model,
-                                               const std::optional<DayCounter>& gridDayCounter)
-    : StochasticProcess(), model_(std::move(model)), gridDayCounter_(gridDayCounter), cirppCount_(0) {
+                                               const std::optional<DayCounter>& gridDayCounter,
+                                               const bool ignoreMarketPriceOfRisk)
+    : StochasticProcess(), model_(std::move(model)), ignoreMarketPriceOfRisk_(ignoreMarketPriceOfRisk),
+      gridDayCounter_(gridDayCounter), cirppCount_(0) {
+
+    /* Determine processing path: We have two paths of processing
+
+       - Legacy: This was implemented first, it is lgm based and does not support any other interest rate model types.
+                 Some model types for other components are also not supported, e.g. FX Heston
+                 Exact evolution is supported here (and only here), but in this case the other asset classes are
+                 restricted to a fixed set of model types, e.g. fx must be "bs", etc.
+                 The only alternative is Euler for all components, i.e. there are no better marginal discretizations
+                 usable, e.g. PC for LV or QEM for Heston
+
+       - New   : Supports all interest rate components, but is restricted to Euler or BestMarginalDiscretization, i.e.,
+                 it does not support (global) exact evolution.  It does support specific schemes for components like
+                 PC for LV or QEM for Heston though. Supports all model types for other model components.
+                 Not fully implemented yet, though.
+    */
+
+    useLegacyPath_ = true;
+    useLegacyPath_ =
+        useLegacyPath_ && model_->discretization() != CrossAssetModel::Discretization::BestMarginalDiscretization;
+    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::IR); ++c) {
+        useLegacyPath_ =
+            useLegacyPath_ && model_->modelType(CrossAssetModel::AssetType::IR, c) == CrossAssetModel::ModelType::LGM1F;
+    }
+    for (Size c = 0; c < model_->components(CrossAssetModel::AssetType::FX); ++c) {
+        useLegacyPath_ = useLegacyPath_ &&
+                         model_->modelType(CrossAssetModel::AssetType::FX, c) != CrossAssetModel::ModelType::HESTON;
+    }
+
+    QL_REQUIRE(useLegacyPath_ || model_->discretization() != CrossAssetModel::Discretization::Exact,
+               "CrossAssetStateProcess: new code path does not support exact discretization.");
+
+    QL_REQUIRE(useLegacyPath_ || model_->components(CrossAssetModel::AssetType::IR) +
+                                         model_->components(CrossAssetModel::AssetType::FX) +
+                                         model_->components(CrossAssetModel::AssetType::COM) ==
+                                     model_->parametrizations().size(),
+               "CrossAssetStateProcess: currently only IR, FX, COM supported in new evolve-path");
+
+    // set discretization
 
     if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
         discretization_ = QuantLib::ext::make_shared<EulerDiscretization>();
@@ -75,9 +127,20 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
             model_, gridDayCounter_, model_->salvagingAlgorithm());
     }
 
+    // set sqrt correlation
+
     updateSqrtCorrelation();
 
-    // set up CR CIR++ processes, defer the euler discretisation check to evolve()
+    // precalc for market price of risk
+
+    QL_REQUIRE(
+        model_->discretization() != CrossAssetModel::Discretization::Exact || !model_->hasNonZeroMarketPriceOfRisk(),
+        "CrossAssetStateProcess: non-zero market price of risk is not supported with global exact discretization.");
+
+    updateMarketPriceOfRisk();
+
+    // set up CR CIR++ processes
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::CR); ++i) {
         if (model_->modelType(CrossAssetModel::AssetType::CR, i) == CrossAssetModel::ModelType::CIRPP) {
             crCirpp_.push_back(model_->crcirppModel(i)->stateProcess());
@@ -87,35 +150,46 @@ CrossAssetStateProcess::CrossAssetStateProcess(QuantLib::ext::shared_ptr<const C
         }
     }
 
-    /* Check whether we can cache path-independent parts for drift and diffusion. To keep it simple, we disable the cache for all components
-       as soon as we find one component that does not allow path-independent caching. The cache is for the legacy evolution of the process
-       anyway, the new model-component based evolution handles its own caching. */
-    cacheApplicable_ = true;
+    QL_REQUIRE(cirppCount_ == 0 || model_->discretization() != CrossAssetModel::Discretization::Exact,
+               "CrossAssetStateProcess: exact discretization is not supported if CIR++ components ("
+                   << cirppCount_ << ") are present");
+
+    /* Check whether we can cache path-independent parts for drift and diffusion. To keep it simple, we disable the
+       cache for all components as soon as we find one component that does not allow path-independent caching. The cache
+       is for the legacy path of the process evoluation anyway, the new model-component based evolution handles its own
+       caching. */
+
+    cacheApplicableGlobalLegacyPath_ = useLegacyPath_;
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
-        cacheApplicable_ =
-            cacheApplicable_ && model_->modelType(CrossAssetModel::AssetType::FX, i) != CrossAssetModel::ModelType::LV;
+        cacheApplicableGlobalLegacyPath_ =
+            cacheApplicableGlobalLegacyPath_ &&
+            model_->modelType(CrossAssetModel::AssetType::FX, i) == CrossAssetModel::ModelType::BS;
     }
 }
 
-Size CrossAssetStateProcess::size() const { return model_->dimension(); }
+Size CrossAssetStateProcess::size() const {
+    // one additional state for log(dQdP) if market price of risk is given
+    return model_->dimension() + (model_->hasNonZeroMarketPriceOfRisk() ? 1 : 0);
+}
 
 Size CrossAssetStateProcess::factors() const { return model_->brownians() + model_->auxBrownians(); }
 
 void CrossAssetStateProcess::resetCache(const Size timeSteps) const {
     updateSqrtCorrelation();
-    if (!cacheApplicable_)
+    updateMarketPriceOfRisk();
+
+    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+        model_->irModel(i)->stateProcess()->resetCache(timeSteps);
+    }
+
+    if (!cacheApplicableGlobalLegacyPath_)
         return;
-    cacheNotReady_m_ = cacheNotReady_d_ = true;
-    timeStepsToCache_m_ = timeStepsToCache_d_ = timeSteps;
-    timeStepCache_m_ = timeStepCache_d_ = 0;
-    cache_m_.clear();
-    cache_d_.clear();
+
+    driftCache_ = PathIndependentCache<Array>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
+
     if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess::ExactDiscretization>(discretization_))
         tmp->resetCache(timeSteps);
-    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-        if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwStateProcess>(model_->irModel(i)->stateProcess()))
-            p->resetCache(timeSteps);
-    }
 }
 
 void CrossAssetStateProcess::updateSqrtCorrelation() const {
@@ -124,18 +198,44 @@ void CrossAssetStateProcess::updateSqrtCorrelation() const {
     sqrtCorrelation_ = pseudoSqrt(model_->correlation(), model_->salvagingAlgorithm());
 }
 
-Array CrossAssetStateProcess::initialValues() const {
-    Array res(model_->dimension(), 0.0);
-    /* irlgm1f / irhw processes have initial value 0 */
-    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
-        /* fx processes are in log spot */
-        res[model_->pIdx(CrossAssetModel::AssetType::FX, i, 0)] = std::log(model_->fxModel(i)->fxSpotToday()->value());
+void CrossAssetStateProcess::updateMarketPriceOfRisk() const {
+    if (model_->hasNonZeroMarketPriceOfRisk()) {
+        if (ignoreMarketPriceOfRisk_) {
+            lambda_ = Array(model_->brownians(), 0.0);
+        } else {
+            Matrix inv;
+            try {
+                inv = inverse(sqrtCorrelation_);
+            } catch (...) {
+                inv = QuantLib::moorePenroseInverse(sqrtCorrelation_);
+            }
+            /* market price of risk vector w.r.t. decorrelated brownians */
+            lambda_ = inv * model_->marketPriceOfRisk();
+        }
     }
+}
+
+Array CrossAssetStateProcess::initialValues() const {
+
+    Array res(size(), 0.0);
+
+    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+        auto v = model_->irModel(i)->initialValues();
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::IR, i)));
+    }
+
+    for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
+        auto v = model_->fxModel(i)->initialValues();
+        std::copy(v.begin(), v.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::FX, i)));
+    }
+
+    // no component model interface yet for the rest of the asset classes
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::EQ); ++i) {
         /* eqbs processes are in log spot */
         res[model_->pIdx(CrossAssetModel::AssetType::EQ, i, 0)] = std::log(model_->eqbs(i)->eqSpotToday()->value());
     }
-    // CR CIR++ components
+
     for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::CR); ++i) {
         if (model_->modelType(CrossAssetModel::AssetType::CR, i) != CrossAssetModel::ModelType::CIRPP)
             continue;
@@ -152,20 +252,23 @@ Array CrossAssetStateProcess::initialValues() const {
                 std::log(model_->infjy(i)->index()->fxSpotToday()->value());
         }
     }
-    /* infdk, crlgm1f, commodity, crstate processes have initial value 0 */
+    // infdk, crlgm1f, commodity, crstate processes have initial value 0
+
+    /* if a market price of risk is simulated, the last component holds the log of the Radon-Nikodym derivative,
+       which is zero at t=0, so nothing to set in the result */
+
     return res;
 }
 
 Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
-    Array res(model_->dimension(), 0.0);
+    Array res;
     Size n = model_->components(CrossAssetModel::AssetType::IR);
     Size n_eq = model_->components(CrossAssetModel::AssetType::EQ);
     Size n_com = model_->components(CrossAssetModel::AssetType::COM);
-    Real H0 = model_->irlgm1f(0)->H(t);
-    Real Hprime0 = model_->irlgm1f(0)->Hprime(t);
-    Real alpha0 = model_->irlgm1f(0)->alpha(t);
-    Real zeta0 = model_->irlgm1f(0)->zeta(t);
-    if (cacheNotReady_m_) {
+    if (!driftCache_.ready()) {
+        res = Array(size(), 0.0);
+        Real H0 = model_->irlgm1f(0)->H(t);
+        Real alpha0 = model_->irlgm1f(0)->alpha(t);
         /* z0 has drift 0 in the LGM measure but non-zero drift in the bank account measure, so start loop at i = 0 */
         for (Size i = 0; i < n; ++i) {
             Real Hi = model_->irlgm1f(i)->H(t);
@@ -177,9 +280,9 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
                 res[model_->pIdx(CrossAssetModel::AssetType::IR, i, 1)] = 0.0;
             }
             if (i > 0) {
-                Real sigmai = model_->fxModel(i - 1)->volatility(
+                Real sigmai = model_->fxModel(i - 1)->diffusion(
                     t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                         model_->fxModel(i - 1)->n()));
+                                         model_->fxModel(i - 1)->n()))(0, 0);
                 // ir-ir
                 Real rhozz0i =
                     model_->correlation(CrossAssetModel::AssetType::IR, 0, CrossAssetModel::AssetType::IR, i);
@@ -215,9 +318,9 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             // fx vol (eq ccy / base ccy)
             Real sigmaxi = (i == 0)
                                ? 0.0
-                               : model_->fxModel(i - 1)->volatility(
+                               : model_->fxModel(i - 1)->diffusion(
                                      t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                          model_->fxModel(i - 1)->n()));
+                                                          model_->fxModel(i - 1)->n()))(0, 0);
             // ir-eq corr
             // Real rhozsik = model_->correlation(EQ, k, CrossAssetModel::AssetType::IR, i); // eq cur
             Real rhozs0k =
@@ -242,22 +345,22 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             Real rhozc0k =
                 model_->correlation(CrossAssetModel::AssetType::IR, 0, CrossAssetModel::AssetType::COM, k); // base cur
             // fx-com corr
-            Real rhoxcik = (i == 0) ? 0.0 : // no fx process for base-ccy
-                model_->correlation(CrossAssetModel::AssetType::FX, i - 1, CrossAssetModel::AssetType::COM, k);
+            Real rhoxcik =
+                (i == 0) ? 0.0 : // no fx process for base-ccy
+                    model_->correlation(CrossAssetModel::AssetType::FX, i - 1, CrossAssetModel::AssetType::COM, k);
             // com vol
             Real sigmack = cm->parametrization()->sigma(t);
             // fx vol (eq ccy / base ccy)
             Real sigmaxi = (i == 0)
                                ? 0.0
-                               : model_->fxModel(i - 1)->volatility(
+                               : model_->fxModel(i - 1)->diffusion(
                                      t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                          model_->fxModel(i - 1)->n()));
+                                                          model_->fxModel(i - 1)->n()))(0, 0);
 
             Real eps_ccy = (i == 0) ? 0.0 : 1.0;
-            res[model_->pIdx(CrossAssetModel::AssetType::COM, k, 0)] = 
-                (rhozc0k * H0 * alpha0 * sigmack)
-                -(eps_ccy * rhoxcik * sigmaxi * sigmack);
-            }
+            res[model_->pIdx(CrossAssetModel::AssetType::COM, k, 0)] =
+                (rhozc0k * H0 * alpha0 * sigmack) - (eps_ccy * rhoxcik * sigmaxi * sigmack);
+        }
 
         // State independent pieces of JY inflation model, if there is a CAM JY component.
         for (Size j = 0; j < model_->components(CrossAssetModel::AssetType::INF); ++j) {
@@ -292,9 +395,9 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
                                rho_yc_ij * alpha_y_j * sigma_c_j;
 
                 if (i_j > 0) {
-                    Real sigma_x_i_j = model_->fxModel(i_j - 1)->volatility(
+                    Real sigma_x_i_j = model_->fxModel(i_j - 1)->diffusion(
                         t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i_j - 1, 0),
-                                             model_->fxModel(i_j - 1)->n()));
+                                             model_->fxModel(i_j - 1)->n()))(0, 0);
                     Real rho_yx_j_i_j = model_->correlation(CrossAssetModel::AssetType::INF, j,
                                                             CrossAssetModel::AssetType::FX, i_j - 1, 0, 0);
                     rrDrift -= rho_yx_j_i_j * alpha_y_j * sigma_x_i_j;
@@ -318,7 +421,7 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
                 const auto& infDayCounter = ts->dayCounter();
                 Time laggedt = infDayCounter.yearFraction(ts->referenceDate(), laggedObservationDate);
                 Time tau = infDayCounter.yearFraction(ts->baseDate(), laggedObservationDate);
-                // Use unadjusted zero rates (no seasonality) - seasonality is applied when 
+                // Use unadjusted zero rates (no seasonality) - seasonality is applied when
                 // computing CPI fixings from the simulated state. This avoids issues with
                 // discontinuous seasonality factors in the discrete Euler scheme.
                 Time dt = 0.0001;
@@ -330,9 +433,9 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
                 indexDrift += std::log(1 + z_t) + (tau / (1 + z_t)) * ((z_t2 - z_t1) / dt);
 
                 if (i_j > 0) {
-                    Real sigma_x_i_j = model_->fxModel(i_j - 1)->volatility(
+                    Real sigma_x_i_j = model_->fxModel(i_j - 1)->diffusion(
                         t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i_j - 1, 0),
-                                             model_->fxModel(i_j - 1)->n()));
+                                             model_->fxModel(i_j - 1)->n()))(0, 0);
                     Real rho_cx_j_i_j = model_->correlation(CrossAssetModel::AssetType::INF, j,
                                                             CrossAssetModel::AssetType::FX, i_j - 1, 1, 0);
                     indexDrift -= rho_cx_j_i_j * sigma_c_j * sigma_x_i_j;
@@ -342,25 +445,24 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             }
         }
 
-        if (timeStepsToCache_m_ > 0) {
-            cache_m_.push_back(res);
-            if (cache_m_.size() == timeStepsToCache_m_)
-                cacheNotReady_m_ = false;
-        }
+        driftCache_.add(res, t);
     } else {
-        res = cache_m_[timeStepCache_m_++];
-        if (timeStepCache_m_ == timeStepsToCache_m_)
-            timeStepCache_m_ = 0;
+        res = driftCache_.get(t);
     }
     // non-cacheable sections of drifts
-    for (Size i = 1; i < n; ++i) {
-        // log spot fx drifts (z0, zi dependent parts)
-        Real Hi = model_->irlgm1f(i)->H(t);
-        Real Hprimei = model_->irlgm1f(i)->Hprime(t);
-        Real zetai = model_->irlgm1f(i)->zeta(t);
-        res[model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0)] +=
-            x[model_->pIdx(CrossAssetModel::AssetType::IR, 0, 0)] * Hprime0 + zeta0 * Hprime0 * H0 -
-            x[model_->pIdx(CrossAssetModel::AssetType::IR, i, 0)] * Hprimei - zetai * Hprimei * Hi;
+    if (n > 1) {
+        Real H0 = model_->irlgm1f(0)->H(t);
+        Real Hprime0 = model_->irlgm1f(0)->Hprime(t);
+        Real zeta0 = model_->irlgm1f(0)->zeta(t);
+        for (Size i = 1; i < n; ++i) {
+            // log spot fx drifts (z0, zi dependent parts)
+            Real Hi = model_->irlgm1f(i)->H(t);
+            Real Hprimei = model_->irlgm1f(i)->Hprime(t);
+            Real zetai = model_->irlgm1f(i)->zeta(t);
+            res[model_->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0)] +=
+                x[model_->pIdx(CrossAssetModel::AssetType::IR, 0, 0)] * Hprime0 + zeta0 * Hprime0 * H0 -
+                x[model_->pIdx(CrossAssetModel::AssetType::IR, i, 0)] * Hprimei - zetai * Hprimei * Hi;
+        }
     }
     for (Size k = 0; k < n_eq; ++k) {
         // log equity spot drifts (path-dependent parts)
@@ -406,7 +508,7 @@ Array CrossAssetStateProcess::drift(Time t, const Array& x) const {
             // zero drift
         }
     }
-    /* no drift for infdk, crlgm1f, crstate components */
+    /* no drift for infdk, crlgm1f, crstate components; log(dQ/dP) is handled in evolve() */
     return res;
 }
 
@@ -415,127 +517,219 @@ Matrix CrossAssetStateProcess::diffusion(Time t, const Array& x) const {
 }
 
 Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrownians(Time t, const Array& x) const {
-    if (cacheNotReady_d_) {
-        Matrix tmp = diffusionOnCorrelatedBrowniansImpl(t, x);
-        if (timeStepsToCache_d_ > 0) {
-            cache_d_.push_back(tmp);
-            if (cache_d_.size() == timeStepsToCache_d_)
-                cacheNotReady_d_ = false;
-        }
-        return tmp;
+    Matrix tmp;
+    if (!diffusionCache_.ready()) {
+        tmp = diffusionOnCorrelatedBrowniansImpl(t, x);
+        diffusionCache_.add(tmp,t);
     } else {
-        Matrix tmp = cache_d_[timeStepCache_d_++];
-        if (timeStepCache_d_ == timeStepsToCache_d_)
-            timeStepCache_d_ = 0;
-        return tmp;
+        tmp = diffusionCache_.get(t);
     }
+    return tmp;
 }
 
 Matrix CrossAssetStateProcess::diffusionOnCorrelatedBrowniansImpl(Time t, const Array& x) const {
-    Matrix res(model_->dimension(), model_->brownians(), 0.0);
-    Size n = model_->components(CrossAssetModel::AssetType::IR);
-    Size m = model_->components(CrossAssetModel::AssetType::FX);
-    Size d = model_->components(CrossAssetModel::AssetType::INF);
-    Size c = model_->components(CrossAssetModel::AssetType::CR);
-    Size e = model_->components(CrossAssetModel::AssetType::EQ);
-    Size com = model_->components(CrossAssetModel::AssetType::COM);
-    Size crstates = model_->components(CrossAssetModel::AssetType::CrState);
-    // ir-ir
-    for (Size i = 0; i < n; ++i) {
-        Real alphai = model_->irlgm1f(i)->alpha(t);
-        setValue2(res, alphai, model_, CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::IR, i, 0, 0);
-    }
-    // fx-fx
-    for (Size i = 0; i < m; ++i) {
-        Real sigmai = model_->fxModel(i)->volatility(
-            t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i, 0), model_->fxModel(i)->n()));
-        setValue2(res, sigmai, model_, CrossAssetModel::AssetType::FX, i, CrossAssetModel::AssetType::FX, i, 0, 0);
-    }
-    // inf-inf
-    for (Size i = 0; i < d; ++i) {
-        if (model_->modelType(CrossAssetModel::AssetType::INF, i) == CrossAssetModel::ModelType::DK) {
-            Real alphai = model_->infdk(i)->dkLgmParam()->alpha(t);
-            Real Hi = model_->infdk(i)->dkLgmParam()->H(t);
-            // DK z diffusion coefficient
-            setValue2(res, alphai, model_, CrossAssetModel::AssetType::INF, i, CrossAssetModel::AssetType::INF, i, 0,
-                      0);
-            // DK y diffusion coefficient
-            setValue2(res, alphai * Hi, model_, CrossAssetModel::AssetType::INF, i, CrossAssetModel::AssetType::INF, i,
-                      1, 0);
-        } else {
-            auto p = model_->infjy(i);
-            // JY z diffusion coefficient
-            setValue2(res, p->realRate()->alpha(t), model_, CrossAssetModel::AssetType::INF, i,
-                      CrossAssetModel::AssetType::INF, i, 0, 0);
-            // JY I diffusion coefficient
-            setValue2(res, p->index()->sigma(t), model_, CrossAssetModel::AssetType::INF, i,
-                      CrossAssetModel::AssetType::INF, i, 1, 1);
+    Matrix res(size(), model_->brownians(), 0.0);
+
+    if (useLegacyPath_) {
+
+        // legacy path implementation
+
+        Size n = model_->components(CrossAssetModel::AssetType::IR);
+        Size m = model_->components(CrossAssetModel::AssetType::FX);
+        Size d = model_->components(CrossAssetModel::AssetType::INF);
+        Size c = model_->components(CrossAssetModel::AssetType::CR);
+        Size e = model_->components(CrossAssetModel::AssetType::EQ);
+        Size com = model_->components(CrossAssetModel::AssetType::COM);
+        Size crstates = model_->components(CrossAssetModel::AssetType::CrState);
+        // ir-ir
+        for (Size i = 0; i < n; ++i) {
+            Real alphai = model_->irlgm1f(i)->alpha(t);
+            setValue2(res, alphai, model_, CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::IR, i, 0, 0);
         }
-    }
-    for (Size i = 0; i < c; ++i) {
-        // Skip CR components that are not LGM
-        if (model_->modelType(CrossAssetModel::AssetType::CR, i) != CrossAssetModel::ModelType::LGM1F)
-            continue;
-        Real alphai = model_->crlgm1f(i)->alpha(t);
-        Real Hi = model_->crlgm1f(i)->H(t);
-        // crz-crz
-        setValue2(res, alphai, model_, CrossAssetModel::AssetType::CR, i, CrossAssetModel::AssetType::CR, i, 0, 0);
-        // cry-cry
-        setValue2(res, alphai * Hi, model_, CrossAssetModel::AssetType::CR, i, CrossAssetModel::AssetType::CR, i, 1, 0);
-    }
-    // eq-eq
-    for (Size i = 0; i < e; ++i) {
-        Real sigmai = model_->eqbs(i)->sigma(t);
-        setValue2(res, sigmai, model_, CrossAssetModel::AssetType::EQ, i, CrossAssetModel::AssetType::EQ, i, 0, 0);
-    }
-    // com-com
-    for (Size i = 0; i < com; ++i) {
-        Real sigmai = model_->combs(i)->sigma(t);
-        setValue2(res, sigmai, model_, CrossAssetModel::AssetType::COM, i, CrossAssetModel::AssetType::COM, i, 0, 0);
-    }
-    // creditstate-creditstate
-    for (Size i = 0; i < crstates; ++i) {
-        setValue2(res, 1.0, model_, CrossAssetModel::AssetType::CrState, i, CrossAssetModel::AssetType::CrState, i, 0,
-                  0);
+        // fx-fx
+        for (Size i = 0; i < m; ++i) {
+            Real sigmai = model_->fxModel(i)->diffusion(
+                t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i, 0), model_->fxModel(i)->n()))(
+                0, 0);
+            setValue2(res, sigmai, model_, CrossAssetModel::AssetType::FX, i, CrossAssetModel::AssetType::FX, i, 0, 0);
+        }
+        // inf-inf
+        for (Size i = 0; i < d; ++i) {
+            if (model_->modelType(CrossAssetModel::AssetType::INF, i) == CrossAssetModel::ModelType::DK) {
+                Real alphai = model_->infdk(i)->dkLgmParam()->alpha(t);
+                Real Hi = model_->infdk(i)->dkLgmParam()->H(t);
+                // DK z diffusion coefficient
+                setValue2(res, alphai, model_, CrossAssetModel::AssetType::INF, i, CrossAssetModel::AssetType::INF, i,
+                          0, 0);
+                // DK y diffusion coefficient
+                setValue2(res, alphai * Hi, model_, CrossAssetModel::AssetType::INF, i, CrossAssetModel::AssetType::INF,
+                          i, 1, 0);
+            } else {
+                auto p = model_->infjy(i);
+                // JY z diffusion coefficient
+                setValue2(res, p->realRate()->alpha(t), model_, CrossAssetModel::AssetType::INF, i,
+                          CrossAssetModel::AssetType::INF, i, 0, 0);
+                // JY I diffusion coefficient
+                setValue2(res, p->index()->sigma(t), model_, CrossAssetModel::AssetType::INF, i,
+                          CrossAssetModel::AssetType::INF, i, 1, 1);
+            }
+        }
+        for (Size i = 0; i < c; ++i) {
+            // Skip CR components that are not LGM
+            if (model_->modelType(CrossAssetModel::AssetType::CR, i) != CrossAssetModel::ModelType::LGM1F)
+                continue;
+            Real alphai = model_->crlgm1f(i)->alpha(t);
+            Real Hi = model_->crlgm1f(i)->H(t);
+            // crz-crz
+            setValue2(res, alphai, model_, CrossAssetModel::AssetType::CR, i, CrossAssetModel::AssetType::CR, i, 0, 0);
+            // cry-cry
+            setValue2(res, alphai * Hi, model_, CrossAssetModel::AssetType::CR, i, CrossAssetModel::AssetType::CR, i, 1,
+                      0);
+        }
+        // eq-eq
+        for (Size i = 0; i < e; ++i) {
+            Real sigmai = model_->eqbs(i)->sigma(t);
+            setValue2(res, sigmai, model_, CrossAssetModel::AssetType::EQ, i, CrossAssetModel::AssetType::EQ, i, 0, 0);
+        }
+        // com-com
+        for (Size i = 0; i < com; ++i) {
+            Real sigmai = model_->combs(i)->sigma(t);
+            setValue2(res, sigmai, model_, CrossAssetModel::AssetType::COM, i, CrossAssetModel::AssetType::COM, i, 0,
+                      0);
+        }
+        // creditstate-creditstate
+        for (Size i = 0; i < crstates; ++i) {
+            setValue2(res, 1.0, model_, CrossAssetModel::AssetType::CrState, i, CrossAssetModel::AssetType::CrState, i,
+                      0, 0);
+        }
+
+        if (model_->measure() == IrModel::Measure::BA) {
+            // aux-aux
+            Real H0 = model_->irlgm1f(0)->H(t);
+            Real alpha0 = model_->irlgm1f(0)->alpha(t);
+            setValue2(res, alpha0 * H0, model_, CrossAssetModel::AssetType::IR, 0, CrossAssetModel::AssetType::IR, 0, 1,
+                      0);
+        }
+
+    } else {
+
+        // modern path implementation
+
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+            setSubMatrix(res,
+                         model_->irModel(i)->diffusion(
+                             t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::IR, i, 0),
+                                                  model_->irModel(i)->n() + model_->irModel(i)->n_aux())),
+                         model_, CrossAssetModel::AssetType::IR, i);
+        }
+
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
+            setSubMatrix(res,
+                         model_->fxModel(i)->diffusion(
+                             t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::FX, i, 0),
+                                                  model_->fxModel(i)->n() + model_->fxModel(i)->n_aux())),
+                         model_, CrossAssetModel::AssetType::FX, i);
+        }
+
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+            setSubMatrix(res,
+                         model_->comModel(i)->diffusion(
+                             t, getProjectedArray(x, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0),
+                                                  model_->comModel(i)->n() + model_->comModel(i)->n_aux())),
+                         model_, CrossAssetModel::AssetType::COM, i);
+        }
+
+        // .. more components here
     }
 
-    if (model_->measure() == IrModel::Measure::BA) {
-        // aux-aux
-        Real H0 = model_->irlgm1f(0)->H(t);
-        Real alpha0 = model_->irlgm1f(0)->alpha(t);
-        setValue2(res, alpha0 * H0, model_, CrossAssetModel::AssetType::IR, 0, CrossAssetModel::AssetType::IR, 0, 1, 0);
-    }
+    // last row contains 0.0 for log(dQ/dP) -> this is handled in evolve()
 
     return res;
 }
 
 namespace {
-void applyFxDriftAdjustment(Array& state, const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i,
-                            Time t0, Time dt) {
+void applyFxDriftAdjustment(Array& state, const Array& x0,
+                            const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0, Time dt) {
 
-    // the specifics depend on the ir and fx model types and their discretizations
+    QL_REQUIRE(model->measure() == IrModel::Measure::BA, "CrossAssetStateProcess::applyFxDriftAdjustment(): measure ("
+                                                             << static_cast<int>(model->measure())
+                                                             << ") must be bank account");
 
-    if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
+    Real fxVol = model->fxModel(i - 1)->diffusion(
+        t0,
+        getProjectedArray(x0, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0), model->fxModel(i - 1)->n()))(0, 0);
 
-        QL_REQUIRE(model->discretization() != CrossAssetModel::Discretization::Exact,
-                   "applyFxDrifAdjustment(): can not handle exact discretization.");
-        Matrix corrTmp(model->irModel(i)->m(), 1);
-        for (Size k = 0; k < model->irModel(i)->m(); ++k) {
+    if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::LGM1F) {
+        auto m = model->lgm(i);
+        Real corrTmp =
+            model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, 0, 0);
+        Real driftAdj = dt * fxVol * m->parametrization()->alpha(t0) * corrTmp;
+        auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
+        *s -= driftAdj;
+    } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::HW) {
+        auto m = model->hw(i);
+        Matrix corrTmp(m->m(), 1);
+        for (Size k = 0; k < m->m(); ++k) {
             corrTmp(k, 0) =
                 model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
         }
-        Matrix driftAdj = dt *
-                          model->fxModel(i - 1)->volatility(
-                              t0, getProjectedArray(state, model->pIdx(CrossAssetModel::AssetType::FX, i - 1, 0),
-                                                    model->fxModel(i - 1)->n())) *
-                          (transpose(model->irhw(i)->sigma_x(t0)) * corrTmp);
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma_x(t0)) * corrTmp);
         auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
         for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
-            *s += *c;
+            *s -= *c;
         }
-
+    } else if (model->modelType(CrossAssetModel::AssetType::IR, i) == CrossAssetModel::ModelType::QG) {
+        auto m = model->QG(i);
+        Matrix corrTmp(m->m() + 1, 1);
+        for (Size k = 0; k < m->m() + 1; ++k) {
+            corrTmp(k, 0) =
+                model->correlation(CrossAssetModel::AssetType::IR, i, CrossAssetModel::AssetType::FX, i - 1, k, 0);
+        }
+        Matrix driftAdj = dt * fxVol * (transpose(m->parametrization()->sigma(t0)) * corrTmp);
+        auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::IR, i, 0));
+        for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s) {
+            *s -= *c;
+        }
     } else {
-        QL_FAIL("applyFxDriftAdjustment(): can only handle ir model type HW currently.");
+        QL_FAIL("applyFxDriftAdjustment(): ir model type not handled, expected LGM1F, HW or QG.");
+    }
+}
+
+void applyComFxDriftAdjustment(Array& state, const Array& x0,
+                               const QuantLib::ext::shared_ptr<const CrossAssetModel>& model, Size i, Time t0,
+                               Time dt) {
+    // commodity currency
+    ext::shared_ptr<Parametrization> para = model->com(i);
+    Size j = model->ccyIndex(para->currency()); // j is the index of the currency for this commodity
+    if (j != 0) {
+        Real fxVol = model->fxModel(j - 1)->diffusion(
+            t0, getProjectedArray(x0, model->pIdx(CrossAssetModel::AssetType::FX, j - 1, 0),
+                                  model->fxModel(j - 1)->n()))(0, 0);
+        if (model->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::SCHWARTZNF) {
+
+            QL_REQUIRE(model->discretization() == CrossAssetModel::Discretization::Euler,
+                       "applyFxDrifAdjustment(): can only handle discretization Euler at the moment.");
+            Matrix corrTmp(model->comModel(i)->m(), 1);
+            for (Size k = 0; k < model->comModel(i)->m(); ++k) {
+                corrTmp(k, 0) =
+                    model->correlation(CrossAssetModel::AssetType::COM, i, CrossAssetModel::AssetType::FX, j - 1, k, 0);
+            }
+            Matrix driftAdj;
+            if (auto para2f = ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                bool driftFreeState = para2f->driftFreeState();
+                // see section 2.6.2 equations (2.54) and (2.55) in the Schwartz model paper
+                Matrix diffusionCoefficient = driftFreeState ? para2f->g(t0) : para2f->sigma_x(t0);
+                driftAdj = dt * fxVol * (transpose(diffusionCoefficient) * corrTmp);
+            } else if (auto para1f = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                // see section 2.6.1 equation (2.53) in the Schwartz model paper
+                driftAdj = dt * fxVol * para1f->sigma(t0) * corrTmp;
+            } else {
+                QL_FAIL("applyComFxDriftAdjustment(): unsupported commodity parametrization type.");
+            }
+            auto s = std::next(state.begin(), model->pIdx(CrossAssetModel::AssetType::COM, i, 0));
+            for (auto c = driftAdj.column_begin(0); c != driftAdj.column_end(0); ++c, ++s)
+                *s -= *c;
+        }
     }
 }
 } // namespace
@@ -544,16 +738,19 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
 
     Array res;
 
-    // handle HW based model
+    if (model_->discretization() == CrossAssetModel::Discretization::Exact) {
+        // we know from prior checks in the ctor that we are on the legacy code path and no market price of risk is
+        // present
+        return StochasticProcess::evolve(t0, x0, dt, dw);
+    }
 
-    if (model_->modelType(CrossAssetModel::AssetType::IR, 0) == CrossAssetModel::ModelType::HW) {
+    const Array dz = sqrtCorrelation_ * dw;
 
-        QL_REQUIRE(model_->discretization() != CrossAssetModel::Discretization::Exact,
-                   "CrossAssetStateProcess::evolve(): hw-based model does not support exact discretization.");
+    if (!useLegacyPath_) {
 
-        const Array dz = sqrtCorrelation_ * dw;
+        // modern code path
 
-        res = Array(model_->dimension());
+        res = Array(size());
 
         // eolve ir processes and store current short rates which are needed to evolve the fx components below
 
@@ -574,14 +771,16 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // apply drift adjustment to ir processes in non-domestic currency
 
         for (Size i = 1; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
-            applyFxDriftAdjustment(res, model_, i, t0, dt);
+            applyFxDriftAdjustment(res, x0, model_, i, t0, dt);
         }
 
-        // eolve fx processes
+        // evolve fx processes
 
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
             auto r = model_->fxModel(i)->marginalStep(
-                t0, getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::FX, i, 0), model_->fxModel(i)->n()),
+                t0,
+                getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::FX, i, 0),
+                                  model_->fxModel(i)->n() + model_->fxModel(i)->n_aux()),
                 dt, getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::FX, i, 0), model_->fxModel(i)->m()),
                 shortRates[0], shortRates[i + 1]);
             std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::FX, i, 0)));
@@ -590,32 +789,69 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
         // evolve com processes
 
         for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
-            auto p = model_->comModel(i)->stateProcess();
-            auto r = p->evolve(
-                t0,
-                getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->n()),
-                dt,
-                getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0), model_->comModel(i)->m()));
-            std::copy(r.begin(), r.end(), std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+
+            if (model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS) {
+                auto p = model_->comModel(i)->stateProcess();
+                auto r = p->evolve(t0,
+                                   getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0),
+
+                                                     model_->comModel(i)->n() + model_->comModel(i)->n_aux()),
+                                   dt,
+                                   getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0),
+                                                     model_->comModel(i)->m()));
+                std::copy(r.begin(), r.end(),
+                          std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+            } else if (model_->modelType(CrossAssetModel::AssetType::COM, i) ==
+                       CrossAssetModel::ModelType::SCHWARTZNF) {
+                auto p = model_->comschwartznf(i)->stateProcess();
+                auto r = p->evolve(t0,
+                                   getProjectedArray(x0, model_->pIdx(CrossAssetModel::AssetType::COM, i, 0),
+                                                     model_->comschwartznf(i)->n() + model_->comschwartznf(i)->n_aux()),
+                                   dt,
+                                   getProjectedArray(dz, model_->wIdx(CrossAssetModel::AssetType::COM, i, 0),
+                                                     model_->comschwartznf(i)->m()));
+                std::copy(r.begin(), r.end(),
+                          std::next(res.begin(), model_->pIdx(CrossAssetModel::AssetType::COM, i, 0)));
+            } else {
+                QL_FAIL("CrossAssetStateProcess::evolve(): unsupported commodity model type.");
+            }
         }
 
-        // TODO other components ...
-        QL_REQUIRE(model_->components(CrossAssetModel::AssetType::IR) +
-                           model_->components(CrossAssetModel::AssetType::FX) +
-                           model_->components(CrossAssetModel::AssetType::COM) ==
-                       model_->parametrizations().size(),
-                   "CrossAssetStateProcess::evolve(): currently only IR, FX, COM supported.");
+        // apply drift adjustment to com processes in non-domestic currency
 
-        return res;
-    }
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+            applyComFxDriftAdjustment(res, x0, model_, i, t0, dt);
+        }
 
-    // handle LGM1F based model
+        // apply drift adjustment to com processes in non-domestic currency
+        // TODO, also add measure to com model class
 
-    if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
+        // TODO other components including drift adjustments if not in domestic currency ...
 
-        const Array dz = sqrtCorrelation_ * dw;
+        // apply market price of risk adjustments
+
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            const Matrix diff = diffusion(t0, x0);
+            res += diff * lambda_ * dt;
+            res[model_->pIdxDqDp()] = x0[model_->pIdxDqDp()] - DotProduct(lambda_, dw * std::sqrt(dt)) -
+                                      0.5 * DotProduct(lambda_, lambda_) * dt;
+        }
+
+    } else {
+
+        // legacy code path
+        if (model_->discretization() != CrossAssetModel::Discretization::Exact) {
+
+            for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::COM); ++i) {
+                QL_REQUIRE(model_->modelType(CrossAssetModel::AssetType::COM, i) == CrossAssetModel::ModelType::BS,
+                           "CrossAssetStateProcess::evolve(): LGM1F based model only supports BS commodity model type "
+                           "for name "
+                               << model_->comschwartznf(i)->parametrization()->name());
+            }
+        }
+
         const Matrix df = diffusionOnCorrelatedBrownians(t0, x0);
-        res = apply(expectation(t0, x0, dt), df * dz * std::sqrt(dt));
+        res = axpy(df, dz, std::sqrt(dt), x0 + drift(t0, x0) * dt);
 
         // CR CIRPP components
         if (cirppCount_ > 0) {
@@ -638,9 +874,15 @@ Array CrossAssetStateProcess::evolve(Time t0, const Array& x0, Time dt, const Ar
                 res[idx2] = r[1]; // S(0,T)
             }
         }
-    } else {
-        QL_REQUIRE(cirppCount_ == 0, "only euler discretization is supported for CIR++");
-        res = StochasticProcess::evolve(t0, x0, dt, dw);
+
+        // apply market price of risk adjustments
+
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            // same formula as in modern path above, but reusing df in order not to interfere with caching
+            res += df * sqrtCorrelation_ * lambda_ * dt;
+            res[model_->pIdxDqDp()] = x0[model_->pIdxDqDp()] - DotProduct(lambda_, std::sqrt(dt) * dw) -
+                                      0.5 * DotProduct(lambda_, lambda_) * dt;
+        }
     }
 
     return res;
@@ -658,17 +900,11 @@ CrossAssetStateProcess::ExactDiscretization::ExactDiscretization(QuantLib::ext::
 Array CrossAssetStateProcess::ExactDiscretization::drift(const StochasticProcess& p, Time t0, const Array& x0,
                                                          Time dt) const {
     Array res;
-    if (cacheNotReady_m_) {
+    if (!driftCache_.ready()) {
         res = driftImpl1(p, t0, x0, dt);
-        if (timeStepsToCache_m_ > 0) {
-            cache_m_.push_back(res);
-            if (cache_m_.size() == timeStepsToCache_m_)
-                cacheNotReady_m_ = false;
-        }
+        driftCache_.add(res, t0, dt);
     } else {
-        res = cache_m_[timeStepCache_m_++];
-        if (timeStepCache_m_ == timeStepsToCache_m_)
-            timeStepCache_m_ = 0;
+        res = driftCache_.get(t0, dt);
     }
     Array res2 = driftImpl2(p, t0, x0, dt);
     for (Size i = 0; i < res.size(); ++i) {
@@ -679,39 +915,26 @@ Array CrossAssetStateProcess::ExactDiscretization::drift(const StochasticProcess
 
 Matrix CrossAssetStateProcess::ExactDiscretization::diffusion(const StochasticProcess& p, Time t0, const Array& x0,
                                                               Time dt) const {
-    if (cacheNotReady_d_) {
-        Matrix res = pseudoSqrt(covariance(p, t0, x0, dt), salvaging_);
-        // note that covariance actually does not depend on x0
-        if (timeStepsToCache_d_ > 0) {
-            cache_d_.push_back(res);
-            if (cache_d_.size() == timeStepsToCache_d_)
-                cacheNotReady_d_ = false;
-        }
-        return res;
+    Matrix res;
+    if (!diffusionCache_.ready()) {
+        res = pseudoSqrt(covariance(p, t0, x0, dt), salvaging_);
+        diffusionCache_.add(res, t0, dt);
     } else {
-        Matrix res = cache_d_[timeStepCache_d_++];
-        if (timeStepCache_d_ == timeStepsToCache_d_)
-            timeStepCache_d_ = 0;
-        return res;
+        res = diffusionCache_.get(t0, dt);
     }
+    return res;
 }
 
 Matrix CrossAssetStateProcess::ExactDiscretization::covariance(const StochasticProcess& p, Time t0, const Array& x0,
-                                                               Time dt) const {
-    if (cacheNotReady_v_) {
-        Matrix res = covarianceImpl(p, t0, x0, dt);
-        if (timeStepsToCache_v_ > 0) {
-            cache_v_.push_back(res);
-            if (cache_v_.size() == timeStepsToCache_v_)
-                cacheNotReady_v_ = false;
-        }
-        return res;
+    Time dt) const {
+    Matrix res;
+    if (!covarianceCache_.ready()) {
+        res = covarianceImpl(p, t0, x0, dt);
+        covarianceCache_.add(res, t0, dt);
     } else {
-        Matrix res = cache_v_[timeStepCache_v_++];
-        if (timeStepCache_v_ == timeStepsToCache_v_)
-            timeStepCache_v_ = 0;
-        return res;
+        res = covarianceCache_.get(t0, dt);
     }
+    return res;
 }
 
 Array CrossAssetStateProcess::ExactDiscretization::driftImpl1(const StochasticProcess&, Time t0, const Array&,
@@ -1056,12 +1279,9 @@ Matrix CrossAssetStateProcess::ExactDiscretization::covarianceImpl(const Stochas
 }
 
 void CrossAssetStateProcess::ExactDiscretization::resetCache(const Size timeSteps) const {
-    cacheNotReady_m_ = cacheNotReady_d_ = cacheNotReady_v_ = true;
-    timeStepsToCache_m_ = timeStepsToCache_d_ = timeStepsToCache_v_ = timeSteps;
-    timeStepCache_m_ = timeStepCache_d_ = timeStepCache_v_ = 0;
-    cache_m_.clear();
-    cache_v_.clear();
-    cache_d_.clear();
+    driftCache_ = PathIndependentCache<Array>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
+    covarianceCache_ = PathIndependentCache<Matrix>(timeSteps);
 }
 
 } // namespace QuantExt

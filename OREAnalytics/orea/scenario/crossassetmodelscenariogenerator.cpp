@@ -16,12 +16,18 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/scenario/crossassetmodelscenariogenerator.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 
+#include <ored/configuration/conventions.hpp>
+#include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/osutils.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/utilities/inflation.hpp>
@@ -288,10 +294,16 @@ void CrossAssetModelScenarioGenerator::init() {
         for (Size j = 0; j < n_com_; j++) {
             std::string name = model_->com(j)->name();
             ten_com_.push_back(simMarketConfig_->commodityCurveTenors(name));
-            Size n_ten = ten_com_.back().size();
+            Size n_ten = 0;
+            if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_.back())) {
+                n_ten = periods->size();
+            } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_.back())) {
+                n_ten = contPillars->size();
+                comExpiryCalculators_.insert({j, commodityFutureExpiryCalculatorFromConvention(name)});
+            }
             for (Size k = 0; k < n_ten; k++) {
-            sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
-            sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
+                sharedData->keys.emplace_back(RiskFactorKey::KeyType::CommodityCurve, name, k);
+                sharedData->keyIndex[sharedData->keys.back()] = sharedData->keys.size() - 1;
             }
         }
     }
@@ -321,18 +333,11 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // cache curves
 
-    // we need a copy of the ir models to enable the cache for the purpose of this path generator
-    std::vector<Handle<IrModel>> irModel(n_ccy_);
-    for (Size j = 0; j < n_ccy_; ++j) {
-        irModel[j] = Handle<IrModel>(model_->irModel(j)->clone());
-    }
-
-    std::vector<Size> curvesCacheLoopSize(n_ccy_, 0);
-
     for (Size j = 0; j < n_ccy_; ++j) {
         curves_.push_back(
-            QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(irModel[j], dc, true));
-        curvesCacheLoopSize[j] += dates_.size() * time_dsc_[j][0].size();
+            QuantLib::ext::make_shared<QuantExt::ModelImpliedYieldTermStructure>(
+                Handle<IrModel>(model_->irModel(j)), dc, true));
+        curves_.back()->enableCache(dates_.size());
     }
 
     indexCcyIdx_.resize(n_indices_);
@@ -342,10 +347,11 @@ void CrossAssetModelScenarioGenerator::init() {
         indexCcyIdx_[j] = model_->ccyIndex(index->currency());
         Handle<YieldTermStructure> fts = index->forwardingTermStructure();
         auto impliedFwdCurve =
-            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(irModel[indexCcyIdx_[j]], fts, dc, true);
+            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                Handle<IrModel>(model_->irModel(indexCcyIdx_[j])), fts, dc, true);
+        impliedFwdCurve->enableCache(dates_.size());
         fwdCurves_.push_back(impliedFwdCurve);
         indices_.push_back(index->clone(Handle<YieldTermStructure>(impliedFwdCurve)));
-        curvesCacheLoopSize[indexCcyIdx_[j]] += dates_.size() * time_idx_[j][0].size();
     }
 
     yieldCurveCcyIndex_.resize(n_curves_);
@@ -355,20 +361,16 @@ void CrossAssetModelScenarioGenerator::init() {
         yieldCurveCcyIndex_[j] = model_->ccyIndex(ccy);
         Handle<YieldTermStructure> yts = initMarket_->yieldCurve(curveName, configuration_);
         auto impliedYieldCurve =
-            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(irModel[yieldCurveCcyIndex_[j]], yts, dc, true);
+            QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(
+                Handle<IrModel>(model_->irModel(yieldCurveCcyIndex_[j])), yts, dc, true);
+        impliedYieldCurve->enableCache(dates_.size());
         yieldCurves_.push_back(impliedYieldCurve);
-        curvesCacheLoopSize[yieldCurveCcyIndex_[j]] += dates_.size() * time_yc_[j][0].size();
     }
 
     for (Size j = 0; j < n_com_; ++j) {
         QuantLib::ext::shared_ptr<CommodityModel> cm = model_->comModel(j);
         auto pts = QuantLib::ext::make_shared<QuantExt::ModelImpliedPriceTermStructure>(model_->comModel(j), dc, true);
         comCurves_.push_back(pts);
-    }
-
-    for (Size j = 0; j < n_ccy_; ++j) {
-        // numeraire cache loop size is dates_.size(), only relevant for j == 0
-        irModel[j]->enableCache(true, {curvesCacheLoopSize[j], dates_.size()});
     }
 
     // Cache data regarding the zero inflation curves to avoid repeating in date loop below.
@@ -429,10 +431,18 @@ void CrossAssetModelScenarioGenerator::init() {
 
     // if we have an amcPathDataOutput create the PathData
     if (!amcPathDataOutput_.empty()) {
-        pathData_.fxBuffer.resize(
-            n_fx_, std::vector<std::vector<Real>>(dateGrid_->size() + 1, std::vector<Real>(totalSamples_)));
-        pathData_.irStateBuffer.resize(
-            n_ccy_, std::vector<std::vector<Real>>(dateGrid_->dates().size() + 1, std::vector<Real>(totalSamples_)));
+        pathData_.samples = totalSamples_;
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::FX); ++i) {
+            pathData_.fxIndices.push_back(model_->pIdx(CrossAssetModel::AssetType::FX, i));
+        }
+        for (Size i = 0; i < model_->components(CrossAssetModel::AssetType::IR); ++i) {
+            pathData_.irIndices.push_back(model_->pIdx(CrossAssetModel::AssetType::IR, i));
+        }
+        if (model_->hasNonZeroMarketPriceOfRisk())
+            pathData_.logdqdpIndex = model_->pIdxDqDp();
+        pathData_.initialValues.resize(model_->stateProcess()->size());
+        for (Size i = 0; i < model_->stateProcess()->size(); ++i)
+            pathData_.initialValues[i] = model_->stateProcess()->initialValues()[i];
         pathData_.pathTimes =
             std::vector<Real>(std::next(dateGrid_->timeGrid().begin(), 1), dateGrid_->timeGrid().end());
         pathData_.paths.resize(pathData_.pathTimes.size(),
@@ -472,28 +482,14 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
     DayCounter dc = model_->irModel(0)->termStructure()->dayCounter();
 
     if (!amcPathDataOutput_.empty()) {
-        for (Size k = 0; k < n_fx_; ++k) {
-            for (Size j = 0; j < timeGrid_.size(); ++j) {
-                pathData_.fxBuffer[k][j][currentSample_ - 1] =
-                    std::exp(sample.value[model_->pIdx(CrossAssetModel::AssetType::FX, k)][j]);
-            }
-        }
-
-        for (Size k = 0; k < n_ccy_; ++k) {
-            for (Size j = 0; j < timeGrid_.size(); ++j) {
-                pathData_.irStateBuffer[k][j][currentSample_ - 1] =
-                    sample.value[model_->pIdx(CrossAssetModel::AssetType::IR, k)][j];
-            }
-        }
-
         for (Size k = 0; k < n_states_; ++k) {
             for (Size j = 0; j < pathData_.pathTimes.size(); ++j) {
-                pathData_.paths[j][k].set(currentSample_ - 1, sample.value[k][j + 1]);
+                pathData_.paths[j][k].set(currentSample_ - 1, sample.value[k][gridIndexInPath_[j + 1]]);
             }
         }
     }
 
-    auto timingStart = data::os::nanosecondsClock();
+    auto timingStart = QuantExt::os::nanosecondsClock();
 
     std::vector<Array> ir_state(n_ccy_);
     for (Size j = 0; j < n_ccy_; ++j) {
@@ -513,8 +509,18 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
             copyPathToArray(sample.value, gridIndexInPath_[i + 1], model_->pIdx(CrossAssetModel::AssetType::IR, j),
                             ir_state[j]);
 
-        // Set numeraire from domestic ir process
-        scenarios[i]->setNumeraire(model_->numeraire(0, t, ir_state[0], Handle<YieldTermStructure>()));
+        // Set logdqdp, if part of the state process, and set numeraire adjustment if applicable
+        Real numAdj = 1.0;
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            Real logdqdp =
+                sample.value[model_->pIdxDqDp()][gridIndexInPath_[i + 1]];
+            scenarios[i]->setLogdqdp(logdqdp);
+            numAdj = std::exp(-logdqdp);
+        }
+
+        // Set numeraire from domestic ir process, adjusted by logdqdp if that is non-zero
+        scenarios[i]->setNumeraireRatio(model_->numeraireRatio(0, t, ir_state[0], Handle<YieldTermStructure>()) *
+                                        numAdj);
 
         // Discount curves
         for (Size j = 0; j < n_ccy_; j++) {
@@ -716,15 +722,43 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
         }
 
         // Commodity curves
-        Array comState(1, 0.0); // FIXME: single-factor for now
+
+        Array comState(2, 0.0); // FIXME: supports single-factor or two-factor. Visit this later.
         for (Size j = 0; j < n_com_; j++) {
-            comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
-            comCurves_[j]->move(t, comState);
-            for (Size k = 0; k < ten_com_[j].size(); k++) {
-                Date d = dates_[i] + ten_com_[j][k];
-                Time T = dc.yearFraction(dates_[i], d);
-                Real price = std::max(comCurves_[j]->price(T), 0.00001);
-                scenarios[i]->add(rfKeyCounter++, price);
+            ext::shared_ptr<Parametrization> para = model_->com(j);
+            if (ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, {comState[0]});
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+                }
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(rfKeyCounter++, price);
+                }
+            }
+            if (ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                comState[0] = sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j)][gridIndexInPath_[i + 1]];
+                comState[1] =
+                    sample.value[model_->pIdx(CrossAssetModel::AssetType::COM, j, 1)][gridIndexInPath_[i + 1]];
+                comCurves_[j]->move(t, comState);
+                std::vector<Period> tenors;
+                if (auto periods = std::get_if<std::vector<QuantLib::Period>>(&ten_com_[j])) {
+                    tenors = *periods;
+                } else if (auto contPillars = std::get_if<std::vector<QuantLib::Natural>>(&ten_com_[j])) {
+                    tenors = comExpiryCalculators_.at(j)->tenorsFromContinuationIndices(dates_[i], *contPillars, false);
+                }
+                for (Size k = 0; k < tenors.size(); k++) {
+                    Date d = dates_[i] + tenors[k];
+                    Time T = dc.yearFraction(dates_[i], d);
+                    Real price = std::max(comCurves_[j]->price(T), 0.00001);
+                    scenarios[i]->add(rfKeyCounter++, price);
+                }
             }
         }
 
@@ -744,9 +778,10 @@ std::vector<QuantLib::ext::shared_ptr<Scenario>> CrossAssetModelScenarioGenerato
                               survivalWeightsDefaultCurves_[k]->curve()->survivalProbability(dates_[i]));
             scenarios[i]->add(rfKeyCounter++, rr);
         }
+
     }
 
-    timing_ += data::os::nanosecondsClock() - timingStart;
+    timing_ += QuantExt::os::nanosecondsClock() - timingStart;
 
     if (totalSamples_ == currentSample_ && !amcPathDataOutput_.empty()) {
         LOG("Serialize paths, fx and irState buffers to'" << amcPathDataOutput_ << "'");

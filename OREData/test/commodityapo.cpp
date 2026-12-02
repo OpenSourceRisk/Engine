@@ -29,11 +29,13 @@
 
 #include <ored/utilities/toplevelfixture.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <ql/currencies/america.hpp>
 #include <ql/exercise.hpp>
 #include <ql/math/interpolations/linearinterpolation.hpp>
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <set>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/unitedstates.hpp>
 #include <qle/instruments/commodityapo.hpp>
@@ -51,6 +53,24 @@ typedef struct {
 } ApoTestCase;
 
 BOOST_FIXTURE_TEST_SUITE(OREPlusCommodityTestSuite, ore::data::TopLevelFixture)
+
+namespace {
+class RecordingSkewedVol : public QuantLib::BlackVolatilityTermStructure {
+public:
+    RecordingSkewedVol(const Date& ref, const Calendar& cal, const DayCounter& dc)
+        : BlackVolatilityTermStructure(ref, cal, Following, dc) {}
+    Date maxDate() const override { return Date::maxDate(); }
+    Real minStrike() const override { return 0.0; }
+    Real maxStrike() const override { return QL_MAX_REAL; }
+    mutable std::set<Real> strikes;
+
+protected:
+    Volatility blackVolImpl(Time, Real strike) const override {
+        strikes.insert(strike);
+        return 0.2 + 0.005 * std::abs(strike - 95.0);
+    }
+};
+} // namespace
 
 BOOST_AUTO_TEST_SUITE(CommodityApoTest)
 
@@ -120,16 +140,15 @@ BOOST_AUTO_TEST_CASE(testCommodityAPO) {
             QuantLib::ext::shared_ptr<CommodityAveragePriceOption> apo =
                 QuantLib::ext::make_shared<CommodityAveragePriceOption>(flow, exercise, quantity, strikePrice, optionType);
 
-            boost::timer::cpu_timer tan;
+            unsigned long long tan = QuantExt::os::nanosecondsClock();
             apo->setPricingEngine(analyticalEngine);
             Real anPrice = apo->NPV();
-            tan.stop();
-            Real anTime = tan.elapsed().wall * 1e-6;
-
-            boost::timer::cpu_timer tmc;
+            tan = QuantExt::os::nanosecondsClock() - tan;
+            Real anTime = tan * 1e-6;
+            unsigned long long tmc = QuantExt::os::nanosecondsClock();
             apo->setPricingEngine(mcEngine);
             Real mcPrice = apo->NPV();
-            Real mcTime = tmc.elapsed().wall * 1e-6;
+            Real mcTime = (QuantExt::os::nanosecondsClock() - tmc) * 1e-6;
 
             Real error1 = 100.0 * fabs(mcPrice - anPrice) / mcPrice;
             Real error2 = 100.0 * fabs(mcPrice - anPrice) / anPrice;
@@ -142,6 +161,75 @@ BOOST_AUTO_TEST_CASE(testCommodityAPO) {
             BOOST_CHECK_CLOSE(anPrice, mcPrice, 1.0); // accept 1% relative error
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(testCommodityAPOVolLookupStrikeUsesUnderlyingScale) {
+
+    BOOST_TEST_MESSAGE("Testing Commodity APO vol surface is queried at the underlying price scale strike");
+
+    SavedSettings backup;
+
+    Date today(5, Feb, 2019);
+    Settings::instance().evaluationDate() = today;
+    Calendar cal = UnitedStates(UnitedStates::Settlement);
+    DayCounter dc = Actual365Fixed();
+
+    std::vector<Date> dates = {today + 1 * Years, today + 5 * Years};
+    std::vector<Real> prices = {95.0, 95.0};
+    Handle<QuantExt::PriceTermStructure> priceCurve(
+        QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(today, dates, prices, dc, USDCurrency()));
+    priceCurve->enableExtrapolation();
+    Handle<YieldTermStructure> discountCurve(QuantLib::ext::make_shared<FlatForward>(today, 0.01, dc));
+
+    // Skewed surface that records the strikes it is queried at
+    auto skewedVol = QuantLib::ext::make_shared<RecordingSkewedVol>(today, cal, dc);
+    Handle<QuantLib::BlackVolTermStructure> vol(skewedVol);
+
+    Date startDate(1, Feb, 2019);
+    Date endDate(28, Feb, 2019);
+    auto index = QuantLib::ext::make_shared<CommoditySpotIndex>("CL", cal, priceCurve);
+    auto flow = QuantLib::ext::make_shared<CommodityIndexedAverageCashFlow>(1.0, startDate, endDate, endDate, index);
+    for (const auto& kv : flow->indices()) {
+        if (kv.first <= today)
+            kv.second->addFixing(kv.first, 90.0);
+    }
+    auto exercise = QuantLib::ext::make_shared<EuropeanExercise>(endDate);
+    Real strikePrice = 97.0;
+    auto apo = QuantLib::ext::make_shared<CommodityAveragePriceOption>(flow, exercise, 1.0, strikePrice, Option::Call);
+
+    Size n = flow->indices().size();
+    Size remaining = 0;
+    for (const auto& kv : flow->indices())
+        if (kv.first > today)
+            ++remaining;
+    BOOST_REQUIRE(remaining > 0 && remaining < n);
+
+    Real w = Real(remaining) / n;
+    Real accrued = apo->accrued(today);
+    Real expected = (strikePrice - accrued) / w;
+    BOOST_CHECK_CLOSE(apo->remainingWeight(today), w, 1e-10);
+    BOOST_CHECK_CLOSE(apo->seasonedStrike(today), expected, 1e-10);
+    // Underlying scale: close to the forward level of 95, nowhere near the remaining-average strike
+    BOOST_CHECK(expected > 90.0 && expected < 110.0);
+
+    auto analytical = QuantLib::ext::make_shared<CommodityAveragePriceOptionAnalyticalEngine>(discountCurve, vol, 0.0);
+    apo->setPricingEngine(analytical);
+    apo->NPV();
+    BOOST_CHECK_CLOSE(QuantLib::ext::any_cast<Real>(apo->additionalResults().at("seasoned_strike")), expected, 1e-10);
+    BOOST_CHECK_CLOSE(QuantLib::ext::any_cast<Real>(apo->additionalResults().at("effective_strike")),
+                      strikePrice - accrued,
+                      1e-10);
+    BOOST_REQUIRE(!skewedVol->strikes.empty());
+    for (Real k : skewedVol->strikes)
+        BOOST_CHECK_CLOSE(k, expected, 1e-8);
+
+    skewedVol->strikes.clear();
+    auto mc = QuantLib::ext::make_shared<CommodityAveragePriceOptionMonteCarloEngine>(discountCurve, vol, 1000, 0.0);
+    apo->setPricingEngine(mc);
+    apo->NPV();
+    BOOST_REQUIRE(!skewedVol->strikes.empty());
+    for (Real k : skewedVol->strikes)
+        BOOST_CHECK_CLOSE(k, expected, 1e-8);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

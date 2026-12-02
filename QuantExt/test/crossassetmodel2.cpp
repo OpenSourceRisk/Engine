@@ -45,7 +45,6 @@
 #include <qle/models/irlgm1fpiecewiselinearparametrization.hpp>
 #include <qle/models/lgm.hpp>
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
@@ -1141,7 +1140,7 @@ BOOST_AUTO_TEST_CASE(testLgm31fMoments) {
     const Size dim = 31;
 
     if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(p_euler)) {
-        tmp->resetCache(grid.size() - 1 - 1);
+        tmp->resetCache(grid.size() - 1);
     }
     MultiPathGeneratorSobolBrownianBridge pgen(p_euler, grid, SobolBrownianGenerator::Steps, seed);
 
@@ -1275,11 +1274,11 @@ BOOST_AUTO_TEST_CASE(testLgm31fMartingaleProperty) {
         for (Size ii = 0; ii < nIr; ++ii) {
             if (ii == 0) {
                 // domestic currency
-                e_eu2[ii](1.0 / d.xmodelExact->numeraire(0, T, path.value[0].back()));
+                e_eu2[ii](1.0 / d.xmodelExact->numeraireRatio(0, T, path.value[0].back()));
             } else {
                 // foreign currencies
                 e_eu2[ii](std::exp(path.value[nIr + (ii - 1)].back()) /
-                          d.xmodelExact->numeraire(0, T, path.value[0].back()));
+                          d.xmodelExact->numeraireRatio(0, T, path.value[0].back()));
             }
         }
     }

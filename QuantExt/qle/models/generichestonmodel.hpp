@@ -1,0 +1,62 @@
+/*
+ Copyright (C) 2026 Quaternion Risk Management Ltd
+ All rights reserved.
+
+ This file is part of ORE, a free-software/open-source library
+ for transparent pricing and risk analysis - http://opensourcerisk.org
+
+ ORE is free software: you can redistribute it and/or modify it
+ under the terms of the Modified BSD License.  You should have received a
+ copy of the license along with this program.
+ The license is also available online at <http://opensourcerisk.org>
+
+ This program is distributed on the basis that it will form a useful
+ contribution to risk analytics and model standardisation, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
+*/
+
+/*! \file generichestonmodel.hpp
+    \brief Generic Heston model
+    \ingroup models
+*/
+
+#pragma once
+
+#include <qle/models/linkablecalibratedmodel.hpp>
+
+#include <ql/handle.hpp>
+#include <ql/quote.hpp>
+
+namespace QuantLib {
+class HestonModel;
+class PiecewiseTimeDependentHestonModel;
+}; // namespace QuantLib
+
+namespace QuantExt {
+using namespace QuantLib;
+
+/* Single interface for HestonModel, PiecewiseTimeDependentHestonModel, derived from LinkableCalibratedModel.
+   The parameters within the LinkableCalibratedModel are references to the source model's arguments. */
+class GenericHestonModel : public LinkableCalibratedModel {
+public:
+    explicit GenericHestonModel(const ext::shared_ptr<HestonModel>& model);
+    explicit GenericHestonModel(const ext::shared_ptr<PiecewiseTimeDependentHestonModel>& model);
+
+    Real theta(Time t) const;
+    Real kappa(Time t) const;
+    Real sigma(Time t) const;
+    Real rho(Time t) const;
+    Real v0() const;
+    Real s0() const;
+
+    explicit operator ext::shared_ptr<HestonModel>();
+    explicit operator ext::shared_ptr<PiecewiseTimeDependentHestonModel>();
+
+private:
+    void generateArguments();
+    using Model = std::variant<ext::shared_ptr<HestonModel>, ext::shared_ptr<PiecewiseTimeDependentHestonModel>>;
+    Model model_;
+};
+
+} // namespace QuantExt

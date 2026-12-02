@@ -31,7 +31,7 @@ using namespace QuantLib;
 
 namespace {
 inline Array getProjectedArray(const Array& source, Size start, Size length) {
-    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal errors: source size "
+    QL_REQUIRE(source.size() >= start + length, "getProjectedArray(): internal error: source size "
                                                     << source.size() << ", start" << start << ", length " << length);
     return Array(std::next(source.begin(), start), std::next(source.begin(), start + length));
 }
@@ -58,7 +58,7 @@ SimpleMcLocalVolStochasticRatesCorrection::SimpleMcLocalVolStochasticRatesCorrec
         atmVarianceData_[i] = i == 0 ? 0.0 : blackVol_->blackVariance(timeGrid_[i], F);
     }
 
-    correctionData_ = Matrix(nStrikes_ - 1, timeGrid_.size() - 2, 0.0);
+    correctionData_ = Matrix(nStrikes_ - 1, timeGrid_.size() - 1, 0.0);
 
     logStrikes_.resize(nStrikes_);
 
@@ -111,13 +111,13 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
 
     // mc simulation to determine correction term
 
-    std::vector<Array> rState(nPaths_, r_->initialValue());
-    std::vector<Array> qState(nPaths_, q_->initialValue());
-    std::vector<Array> sState(nPaths_, S_->initialValue());
-    std::vector<Array> sStateProv(nPaths_, S_->initialValue());
-    std::vector<Array> rState_u(nPaths_, r_->initialValue());
-    std::vector<Array> qState_u(nPaths_, q_->initialValue());
-    std::vector<Array> sState_u(nPaths_, S_->initialValue());
+    std::vector<Array> rState(nPaths_, r_->initialValues());
+    std::vector<Array> qState(nPaths_, q_->initialValues());
+    std::vector<Array> sState(nPaths_, S_->initialValues());
+    std::vector<Array> sStateProv(nPaths_, S_->initialValues());
+    std::vector<Array> rState_u(nPaths_, r_->initialValues());
+    std::vector<Array> qState_u(nPaths_, q_->initialValues());
+    std::vector<Array> sState_u(nPaths_, S_->initialValues());
 
     std::vector<Real> r(nPaths_);
     std::vector<Real> q(nPaths_);
@@ -150,20 +150,20 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
                     qState[p] = q_->marginalStep(t0, qState[p], dt, getProjectedArray(dw, m_r, m_q));
                     r[p] = -std::log(r_->discountBond(t0, t1, rState[p], r0_)) / dt;
                     q[p] = -std::log(q_->discountBond(t0, t1, qState[p], q0_)) / dt;
-                    n[p] = r_->numeraire(t1, rState[p], r0_);
+                    n[p] = r_->numeraireRatio(t1, rState[p], r0_);
 
                     rState_u[p] = r_->marginalStep(t0, rState_u[p], dt, Array(m_r, 0.0));
                     qState_u[p] = q_->marginalStep(t0, qState_u[p], dt, Array(m_q, 0.0));
                     r_u[p] = -std::log(r_->discountBond(t0, t1, rState_u[p], r0_)) / dt;
                     q_u[p] = -std::log(q_->discountBond(t0, t1, qState_u[p], q0_)) / dt;
-                    n_u[p] = r_->numeraire(t1, rState_u[p], r0_);
+                    n_u[p] = r_->numeraireRatio(t1, rState_u[p], r0_);
 
                     sState_u[p] = S_->marginalStep(t0, sState_u[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r_u[p],
-                                                   q_u[p], FxModel::Discretization::Euler);
+                                                   q_u[p], true);
                 }
 
                 sStateProv[p] = S_->marginalStep(t0, sState[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r[p], q[p],
-                                                 FxModel::Discretization::Euler);
+                                                 true);
             }
 
             // iterate over strikes and accumulate results
@@ -220,7 +220,7 @@ void SimpleMcLocalVolStochasticRatesCorrection::performCalculations() const {
         for (Size p = 0; p < nPaths_; ++p) {
             Array dw = variates[p][i] * sqrtCorrelation;
             sState[p] = S_->marginalStep(t0, sState[p], dt, getProjectedArray(dw, m_r + m_q, m_s), r[p], q[p],
-                                         FxModel::Discretization::Euler);
+                                         true);
         }
 
     } // loop over time grid

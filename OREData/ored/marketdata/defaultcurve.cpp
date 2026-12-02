@@ -16,7 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/marketdata/defaultcurve.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/marketdata/yieldcurve.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/wildcard.hpp>

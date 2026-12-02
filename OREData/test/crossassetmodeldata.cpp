@@ -72,13 +72,13 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<IrModelData>>> irConf
     lgmData1->aParamType() = parseParamType("PIECEWISE");
     lgmData1->aTimes() = aTimes;
     lgmData1->aValues() = aValues;
-    lgmData1->shiftHorizon() = 1.0;
+    lgmData1->setShiftHorizon(1.0);
 
     lgmData1->optionExpiries() = expiries;
     lgmData1->optionTerms() = terms;
     lgmData1->optionStrikes() = strikes;
 
-    lgmData1->scaling() = 1.0;
+    lgmData1->setScaling(1.0);
 
     // Second instance
     lgmData2->qualifier() = "USD";
@@ -97,13 +97,13 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<IrModelData>>> irConf
 
     lgmData2->aTimes() = aTimes;
     lgmData2->aValues() = aValues;
-    lgmData2->shiftHorizon() = 1.0;
+    lgmData2->setShiftHorizon(1.0);
 
     lgmData2->optionExpiries() = expiries;
     lgmData2->optionTerms() = terms;
     lgmData2->optionStrikes() = strikes;
 
-    lgmData2->scaling() = 1.0;
+    lgmData2->setScaling(1.0);
 
     // Third instance
     lgmData3->qualifier() = "JPY";
@@ -122,13 +122,13 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<IrModelData>>> irConf
 
     lgmData3->aTimes() = aTimes;
     lgmData3->aValues() = aValues;
-    lgmData3->shiftHorizon() = 1.0;
+    lgmData3->setShiftHorizon(1.0);
 
     lgmData3->optionExpiries() = expiries;
     lgmData3->optionTerms() = terms;
     lgmData3->optionStrikes() = strikes;
 
-    lgmData3->scaling() = 1.0;
+    lgmData3->setScaling(1.0);
 
     QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<IrModelData>>> lgmDataVector(new vector<QuantLib::ext::shared_ptr<IrModelData>>);
     *lgmDataVector = {lgmData1, lgmData2, lgmData3};
@@ -227,7 +227,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrLgmData>>> crLgmCon
     // Create three instances
     QuantLib::ext::shared_ptr<CrLgmData> lgmData(new data::CrLgmData());
 
-    lgmData->name() = "ItraxxEuropeS9V1";
+    lgmData->qualifier() = "ItraxxEuropeS9V1";
 
     lgmData->calibrationType() = parseCalibrationType("BOOTSTRAP");
     lgmData->reversionType() = parseReversionType("HULLWHITE");
@@ -248,9 +248,9 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrLgmData>>> crLgmCon
     lgmData->aParamType() = parseParamType("CONSTANT");
     lgmData->aTimes() = aTimes;
     lgmData->aValues() = aValues;
-    lgmData->shiftHorizon() = 1.0;
+    lgmData->setShiftHorizon(1.0);
 
-    lgmData->scaling() = 1.0;
+    lgmData->setScaling(1.0);
 
     QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrLgmData>>> lgmDataVector(new vector<QuantLib::ext::shared_ptr<CrLgmData>>);
     *lgmDataVector = {lgmData};
@@ -262,7 +262,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrCirData>>> crCirCon
     // Create three instances
     QuantLib::ext::shared_ptr<CrCirData> cirData(new data::CrCirData());
 
-    cirData->name() = "CDX.NA.S33v1";
+    cirData->qualifier() = "CDX.NA.S33v1";
 
     cirData->currency() = "USD";
     cirData->calibrationType() = parseCalibrationType("None");
@@ -283,7 +283,7 @@ QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CrCirData>>> crCirCon
 QuantLib::ext::shared_ptr<vector<QuantLib::ext::shared_ptr<CommoditySchwartzData>>> comConfigsData() {
 
     // Create two instances
-    QuantLib::ext::shared_ptr<CommoditySchwartzData> comData(new data::CommoditySchwartzData());
+    QuantLib::ext::shared_ptr<CommoditySchwartz1fData> comData(new data::CommoditySchwartz1fData());
 
     vector<std::string> expiries = {"1Y", "2Y", "36M"};
     vector<std::string> strikes = {"ATMF", "ATMF", "ATMF"}; 

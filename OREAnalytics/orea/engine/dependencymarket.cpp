@@ -16,7 +16,15 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/engine/dependencymarket.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ored/configuration/capfloorvolcurveconfig.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/intradaypowercurveconfig.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
+#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
 
 #include <orea/scenario/scenariosimmarket.hpp>
 
@@ -26,13 +34,18 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/fallbackovernightindex.hpp>
 #include <qle/indexes/inflationindexwrapper.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
 #include <qle/termstructures/commoditybasispricecurvewrapper.hpp>
 #include <qle/termstructures/flatcorrelation.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <qle/termstructures/intradayshapetermstructure.hpp>
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/termstructures/zeroinflationcurveobservermoving.hpp>
 #include <qle/termstructures/yoyinflationcurveobservermoving.hpp>
@@ -320,10 +333,11 @@ QuantLib::Handle<QuantExt::FxIndex> DependencyMarket::fxIndexImpl(const string& 
     auto tarTS = discountCurve(ccy2, config);
 
     // use correct conventions so correct fixings are picked up
-    auto [spotDays, calendar, bdc] = getFxIndexConventions(adjpair);
+    auto fxConv = getFxConvention(adjpair);
 
-    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, spotDays, parseCurrency(ccy1), parseCurrency(ccy2),
-        calendar, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), sorTS, tarTS));
+    return Handle<FxIndex>(QuantLib::ext::make_shared<FxIndex>(famName, fxConv->spotDays(), parseCurrency(ccy1),
+        parseCurrency(ccy2), fxConv->advanceCalendar(), Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)),
+        sorTS, tarTS, true, fxConv->settlementConvention()));
 }
 
 Handle<Quote> DependencyMarket::fxRateImpl(const string& ccypair, const string& config) const {
@@ -508,7 +522,7 @@ Handle<QuantLib::CPIVolatilitySurface> DependencyMarket::cpiInflationCapFloorVol
     return flatRateCPIvs(this->zeroInflationIndex(name, config));
 }
 
-Handle<QuantExt::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
+Handle<QuantLib::YoYOptionletVolatilitySurface> DependencyMarket::yoyCapFloorVol(const string& name,
                                                                                  const string& config) const {
     addRiskFactor(RiskFactorKey::KeyType::YoYInflationCapFloorVolatility, name);
     addMarketObject(MarketObject::YoYInflationCapFloorVol, name, config);
@@ -551,7 +565,7 @@ Handle<EquityIndex2> DependencyMarket::equityCurve(const string& name, const str
         auto ccyStr = curveConfigs_->equityCurveConfig(name)->currency();
         auto calStr = curveConfigs_->equityCurveConfig(name)->calendar();
         equityCal = parseCalendar(calStr.empty() ? ccyStr : calStr);
-        equityCcy = parseCurrencyWithMinors(ccyStr);
+        equityCcy = CurrencyParser::instance().parseCurrencyWithMinors(ccyStr);
     } else {
         equityCal = WeekendsOnly();
         equityCcy = Currency();

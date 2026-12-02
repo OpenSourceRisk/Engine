@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxswap.hpp>
@@ -39,8 +41,8 @@ void FxSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory
     additionalData_["isdaSubProduct"] = string("");
     additionalData_["isdaTransaction"] = string("");  
 
-    Currency nearBoughtCcy = data::parseCurrency(nearBoughtCurrency_);
-    Currency nearSoldCcy = data::parseCurrency(nearSoldCurrency_);
+    Currency nearBoughtCcy = parseCurrency(nearBoughtCurrency_);
+    Currency nearSoldCcy = parseCurrency(nearSoldCurrency_);
     Date nearDate = data::parseDate(nearDate_);
     Date farDate = data::parseDate(farDate_);
     maturity_ = farDate;
@@ -76,31 +78,19 @@ void FxSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory
         QuantLib::ext::shared_ptr<CompositeInstrument> composite(new CompositeInstrument());
         composite->add(instNear_, -1.0);
         composite->add(instFar_, 1.0);
-        instrument_.reset(new VanillaInstrument(composite));
+        instrument_.reset(
+            new VanillaInstrument(composite, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     } catch (std::exception&) {
         instrument_.reset();
         throw;
     }
     // Set up Legs
-    legs_.clear();
-    legs_.resize(4);
-    legCurrencies_.resize(4);
-    legPayers_.resize(4);
-    legs_[0].push_back(QuantLib::ext::shared_ptr<CashFlow>(new SimpleCashFlow(nearBoughtAmount_, nearDate)));
-    legs_[1].push_back(QuantLib::ext::shared_ptr<CashFlow>(new SimpleCashFlow(nearSoldAmount_, nearDate)));
-    legs_[2].push_back(QuantLib::ext::shared_ptr<CashFlow>(new SimpleCashFlow(farBoughtAmount_, farDate)));
-    legs_[3].push_back(QuantLib::ext::shared_ptr<CashFlow>(new SimpleCashFlow(farSoldAmount_, farDate)));
-
-    legCurrencies_[0] = nearBoughtCurrency_;
-    legCurrencies_[1] = nearSoldCurrency_;
-    legCurrencies_[2] = nearSoldCurrency_;
-    legCurrencies_[3] = nearBoughtCurrency_;
-
-    legPayers_[0] = false;
-    legPayers_[1] = true;
-    legPayers_[2] = false;
-    legPayers_[3] = true;
+    std::vector<LegInfo> legInfo{
+        {{QuantLib::ext::make_shared<SimpleCashFlow>(nearBoughtAmount_, nearDate)}, nearBoughtCurrency_, false},
+        {{QuantLib::ext::make_shared<SimpleCashFlow>(nearSoldAmount_, nearDate)}, nearSoldCurrency_, true},
+        {{QuantLib::ext::make_shared<SimpleCashFlow>(farBoughtAmount_, farDate)}, nearSoldCurrency_, false},
+        {{QuantLib::ext::make_shared<SimpleCashFlow>(farSoldAmount_, farDate)}, nearBoughtCurrency_, true}};
 
     additionalData_["farSoldCurrency"] = nearBoughtCurrency_;
     additionalData_["farBoughtCurrency"] = nearSoldCurrency_;
@@ -111,10 +101,11 @@ void FxSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory
     additionalData_["nearSoldAmount"] = nearSoldAmount_;
     additionalData_["nearBoughtAmount"] = nearBoughtAmount_;
 
-    DLOG("FxSwap leg 0: " << nearDate_ << " " << legs_[0][0]->amount());
-    DLOG("FxSwap leg 1: " << nearDate_ << " " << legs_[1][0]->amount());
-    DLOG("FxSwap leg 2: " << farDate_ << " " << legs_[2][0]->amount());
-    DLOG("FxSwap leg 3: " << farDate_ << " " << legs_[3][0]->amount());
+    DLOG("FxSwap leg 0: " << nearDate_ << " " << legInfo[0].leg[0]->amount());
+    DLOG("FxSwap leg 1: " << nearDate_ << " " << legInfo[1].leg[0]->amount());
+    DLOG("FxSwap leg 2: " << farDate_ << " " << legInfo[2].leg[0]->amount());
+    DLOG("FxSwap leg 3: " << farDate_ << " " << legInfo[3].leg[0]->amount());
+    instrument_->setLegInfo(std::move(legInfo));
 }
 
   

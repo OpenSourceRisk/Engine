@@ -22,7 +22,12 @@
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/configuration/conventions.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/xmlutils.hpp>
+#include <qle/indexes/bmaindexwrapper.hpp>
 #include <ql/currencies/all.hpp>
+#include <ql/indexes/iborindex.hpp>
 #include <ql/time/calendars/all.hpp>
 #include <ql/time/daycounters/all.hpp>
 #include <qle/calendars/ice.hpp>
@@ -59,6 +64,44 @@ void testIborIndexConvention(const string& id, const string& fixingCalendar, con
 BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(ConventionsTests)
+
+BOOST_AUTO_TEST_CASE(testFutureConventionMmFutureDates) {
+
+    using MmFutureDate = FutureConvention::MmFutureDate;
+
+    auto convention = QuantLib::ext::make_shared<FutureConvention>();
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(
+        "<Future><Id>USD-LIBOR-3M-FUTURES</Id><Index>USD-LIBOR-3M</Index></Future>"));
+    BOOST_CHECK(convention->mmFutureRateHelperEndDate() == MmFutureDate::IndexMaturity);
+    BOOST_CHECK(convention->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    string defaultXml = convention->toXMLString();
+    BOOST_CHECK(defaultXml.find("<MmFutureRateHelperEndDate>IndexMaturity</MmFutureRateHelperEndDate>") != string::npos);
+    BOOST_CHECK(defaultXml.find("<MmFuturePillarDate>IndexMaturity</MmFuturePillarDate>") != string::npos);
+
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(
+        "<Future>"
+        "<Id>USD-LIBOR-3M-FUTURES</Id>"
+        "<Index>USD-LIBOR-3M</Index>"
+        "<MmFutureRateHelperEndDate>NextFutureDate</MmFutureRateHelperEndDate>"
+        "<MmFuturePillarDate>IndexMaturity</MmFuturePillarDate>"
+        "</Future>"));
+    BOOST_CHECK(convention->mmFutureRateHelperEndDate() == MmFutureDate::NextFutureDate);
+    BOOST_CHECK(convention->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    auto roundTripped = QuantLib::ext::make_shared<FutureConvention>();
+    BOOST_CHECK_NO_THROW(roundTripped->fromXMLString(convention->toXMLString()));
+    BOOST_CHECK(roundTripped->mmFutureRateHelperEndDate() == MmFutureDate::NextFutureDate);
+    BOOST_CHECK(roundTripped->mmFuturePillarDate() == MmFutureDate::IndexMaturity);
+
+    BOOST_CHECK_THROW(convention->fromXMLString(
+        "<Future>"
+        "<Id>USD-LIBOR-3M-FUTURES</Id>"
+        "<Index>USD-LIBOR-3M</Index>"
+        "<MmFutureRateHelperEndDate>Unknown</MmFutureRateHelperEndDate>"
+        "</Future>"),
+                      QuantLib::Error);
+}
 
 BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionConstruction) {
 
@@ -137,6 +180,65 @@ BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionFromXml) {
     xml = replace_all_copy(xml, "<EOM>false</EOM>", "<EOM>true</EOM>");
     convention->fromXMLString(xml);
     BOOST_CHECK(convention->eom());
+}
+
+BOOST_AUTO_TEST_CASE(testCrossCcyFixOnFloatSwapConventionFromXml) {
+
+    BOOST_TEST_MESSAGE("Testing parsing of cross currency fix vs. overnight convention from XML");
+
+    // XML string convention
+    string xml;
+    xml.append("<CrossCurrencyFixFloat>");
+    xml.append("  <Id>USD-TRY-ON-XCCY-FIX-FLOAT-CONVENTIONS</Id>");
+    xml.append("  <SettlementDays>2</SettlementDays>");
+    xml.append("  <SettlementCalendar>TRY,US</SettlementCalendar>");
+    xml.append("  <SettlementConvention>F</SettlementConvention>");
+    xml.append("  <FixedCurrency>TRY</FixedCurrency>");
+    xml.append("  <FixedFrequency>Annual</FixedFrequency>");
+    xml.append("  <FixedConvention>F</FixedConvention>");
+    xml.append("  <FixedDayCounter>A360</FixedDayCounter>");
+    xml.append("  <Index>USD-SOFR</Index>");
+    xml.append("  <EOM>true</EOM>");
+    xml.append("  <IsResettable>true</IsResettable>");
+    xml.append("  <FloatIndexIsResettable>false</FloatIndexIsResettable>");
+    xml.append("  <IncludeSpread>true</IncludeSpread>");
+    xml.append("  <Lookback>2D</Lookback>");
+    xml.append("  <FixingDays>3</FixingDays>");
+    xml.append("  <RateCutoff>2</RateCutoff>");
+    xml.append("  <IsAveraged>true</IsAveraged>");
+    xml.append("  <ObservationShift>true</ObservationShift>");
+    xml.append("  <FloatTenor>1Y</FloatTenor>");
+    xml.append("  <FixedPaymentLag>2</FixedPaymentLag>");
+    xml.append("  <FloatPaymentLag>-1</FloatPaymentLag>");
+    xml.append("</CrossCurrencyFixFloat>");
+
+    // Parse convention from XML
+    auto convention = ext::make_shared<CrossCcyFixFloatSwapConvention>();
+    BOOST_CHECK_NO_THROW(convention->fromXMLString(xml));
+
+    // Check parsed object
+    BOOST_CHECK_EQUAL(convention->id(), "USD-TRY-ON-XCCY-FIX-FLOAT-CONVENTIONS");
+    BOOST_CHECK_EQUAL(convention->settlementDays(), 2);
+    JointCalendar calendar{Turkey(), UnitedStates(UnitedStates::Settlement)};
+    BOOST_CHECK_EQUAL(convention->settlementCalendar(), calendar);
+    BOOST_CHECK_EQUAL(convention->settlementConvention(), Following);
+    BOOST_CHECK_EQUAL(convention->fixedCurrency(), TRYCurrency());
+    BOOST_CHECK_EQUAL(convention->fixedFrequency(), Annual);
+    BOOST_CHECK_EQUAL(convention->fixedConvention(), Following);
+    BOOST_CHECK_EQUAL(convention->fixedDayCounter(), Actual360());
+    BOOST_CHECK_EQUAL(convention->index()->name(), "SOFRON Actual/360");
+    BOOST_CHECK(convention->eom());
+    BOOST_CHECK(convention->isResettable());
+    BOOST_CHECK(!convention->floatIndexIsResettable());
+    BOOST_CHECK(convention->includeSpread());
+    BOOST_CHECK(convention->lookback() == 2*Days);
+    BOOST_CHECK(convention->fixingDays() == 3);
+    BOOST_CHECK(convention->rateCutoff() == 2);
+    BOOST_CHECK(convention->isAveraged());
+    BOOST_CHECK(convention->observationShift());
+    BOOST_CHECK(convention->floatTenor() == 1*Years);
+    BOOST_CHECK(convention->fixedPaymentLag() == 2);
+    BOOST_CHECK(convention->floatPaymentLag() == -1);
 }
 
 BOOST_AUTO_TEST_CASE(testCrossCcyFixFloatSwapConventionToXml) {
@@ -349,6 +451,82 @@ BOOST_AUTO_TEST_CASE(testIborConventionConstructionWithoutTenor) {
 BOOST_AUTO_TEST_CASE(testIborConventionConstruction7D) {
     BOOST_TEST_MESSAGE("Testing Ibor Index convention construction with Tenor");
     testIborIndexConvention("CNY-REPO-7D", "CNY", "A365F", 2, "MF", true, "CNY-REPO-1W");
+}
+
+BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegDefaults) {
+    BOOST_TEST_MESSAGE("Testing BMABasisSwap convention BMA leg defaults");
+    BMABasisSwapConvention noLeg;
+    string xml = "<BMABasisSwap><Id>C</Id><Index>USD-LIBOR-3M</Index><BMAIndex>USD-SIFMA</BMAIndex></BMABasisSwap>";
+    XMLDocument doc;
+    doc.fromXMLString(xml);
+    noLeg.fromXML(doc.getFirstNode("BMABasisSwap"));
+    BOOST_CHECK_EQUAL(noLeg.bmaLegCalendar(), UnitedStates(UnitedStates::GovernmentBond));
+    BOOST_CHECK_EQUAL(noLeg.bmaSettlementDays(), 1);
+    BOOST_CHECK_EQUAL(noLeg.bmaLegDayCounter(), ActualActual(ActualActual::ISDA));
+    BOOST_CHECK_EQUAL(noLeg.bmaPaymentCalendar(), noLeg.bmaLegCalendar());
+    BOOST_CHECK_EQUAL(noLeg.bmaIndex()->fixingCalendar(), UnitedStates(UnitedStates::GovernmentBond));
+    BOOST_CHECK_EQUAL(noLeg.bmaIndex()->fixingDays(), 1);
+
+    XMLDocument out;
+    XMLNode* n = noLeg.toXML(out);
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMALegCalendar"));
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMASettlementDays"));
+    BOOST_CHECK(!XMLUtils::getChildNode(n, "BMALegDayCounter"));
+}
+
+BOOST_AUTO_TEST_CASE(testBmaBasisSwapConventionLegFields) {
+    BOOST_TEST_MESSAGE("Testing BMABasisSwap convention BMA leg fields, round trip and errors");
+    auto make = [](const string& extra) {
+        string xml = "<BMABasisSwap><Id>C</Id><Index>USD-LIBOR-3M</Index><BMAIndex>USD-SIFMA</BMAIndex>" + extra +
+                     "</BMABasisSwap>";
+        XMLDocument doc;
+        doc.fromXMLString(xml);
+        BMABasisSwapConvention c;
+        c.fromXML(doc.getFirstNode("BMABasisSwap"));
+        return c;
+    };
+    string legs = "<BMALegCalendar>NYB</BMALegCalendar><BMASettlementDays>2</BMASettlementDays>"
+                  "<BMALegDayCounter>Actual/Actual (AFB)</BMALegDayCounter>";
+    auto c = make(legs);
+    BOOST_CHECK_EQUAL(c.bmaLegCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaSettlementDays(), 2);
+    BOOST_CHECK_EQUAL(c.bmaLegDayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(c.bmaPaymentCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(c.bmaIndex()->fixingDays(), 1);
+    auto cloned = c.bmaIndex()->clone(Handle<YieldTermStructure>());
+    BOOST_CHECK_EQUAL(cloned->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(cloned->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(cloned->fixingDays(), 1);
+    auto w = QuantLib::ext::dynamic_pointer_cast<BMAIndexWrapper>(cloned);
+    BOOST_REQUIRE(w);
+    BOOST_CHECK_EQUAL(w->bma()->fixingCalendar(), parseCalendar("NYB"));
+    BOOST_CHECK_EQUAL(w->bma()->dayCounter(), ActualActual(ActualActual::AFB));
+    BOOST_CHECK_EQUAL(w->bma()->fixingDays(), 1);
+
+    auto z = make("<BMASettlementDays>0</BMASettlementDays>");
+    BOOST_CHECK_EQUAL(z.bmaSettlementDays(), 0);
+
+    // explicit payment calendar wins
+    auto p = make(legs + "<BMAPaymentCalendar>TARGET</BMAPaymentCalendar>");
+    BOOST_CHECK_EQUAL(p.bmaPaymentCalendar(), parseCalendar("TARGET"));
+    BOOST_CHECK_EQUAL(p.bmaLegCalendar(), parseCalendar("NYB"));
+
+    // round trip
+    XMLDocument out;
+    XMLNode* n = c.toXML(out);
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMALegCalendar", true), "NYB");
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMASettlementDays", true), "2");
+    BOOST_CHECK_EQUAL(XMLUtils::getChildValue(n, "BMALegDayCounter", true), "Actual/Actual (AFB)");
+    BMABasisSwapConvention c2;
+    c2.fromXML(n);
+    BOOST_CHECK_EQUAL(c2.bmaSettlementDays(), 2);
+
+    BOOST_CHECK_THROW(make("<BMALegCalendar>NOTACAL</BMALegCalendar>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMALegDayCounter>NOTADC</BMALegDayCounter>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMASettlementDays>abc</BMASettlementDays>"), std::exception);
+    BOOST_CHECK_THROW(make("<BMASettlementDays>-1</BMASettlementDays>"), std::exception);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

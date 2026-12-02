@@ -21,14 +21,16 @@
 
 #pragma once
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/optiondata.hpp>
+#include <qle/indexes/equityindex.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/fxderivative.hpp>
 #include <ored/portfolio/equityderivative.hpp>
 #include <ored/portfolio/tradestrike.hpp>
-
-#include <ql/instruments/barriertype.hpp>
 
 namespace ore {
 namespace data {

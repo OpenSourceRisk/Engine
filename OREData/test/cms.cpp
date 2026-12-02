@@ -229,7 +229,7 @@ struct CommonVars {
 };
 
 void outputCoupons(QuantLib::ext::shared_ptr<ore::data::Swap> cmsSwap) {
-    Leg leg = cmsSwap->legs().at(1);
+    Leg leg = cmsSwap->instrument()->legInfo().at(1).leg;
     for (auto cf : leg) {
         QuantLib::ext::shared_ptr<FloatingRateCoupon> frc = QuantLib::ext::dynamic_pointer_cast<FloatingRateCoupon>(cf);
         BOOST_TEST_MESSAGE("Coupon Date: " << frc->date() << "; Rate: " << frc->rate()

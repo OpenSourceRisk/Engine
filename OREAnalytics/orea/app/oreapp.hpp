@@ -29,7 +29,7 @@
 #include <ored/marketdata/csvloader.hpp>
 
 #include <boost/make_shared.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 namespace ore {
 namespace analytics {
@@ -46,8 +46,11 @@ public:
 
     //! Constructor that assumes we have already assembled input parameters via API
     OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile = "",
-           Size logLevel = 31, bool console = false, bool clearLog = true,
+           Size logLevel = 31, bool console = false, bool clearLog = true, bool bufferLog = false,
            const std::filesystem::path& logRootPath = std::filesystem::path());
+    OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
+           bool console, bool clearLog,
+           const std::filesystem::path& logRootPath);
 
     //! Destructor
     virtual ~OREApp();
@@ -120,7 +123,9 @@ protected:
 
     QuantLib::ext::shared_ptr<AnalyticsManager> analyticsManager_;
     QuantLib::ext::shared_ptr<StructuredLogger> structuredLogger_;
-    boost::timer::cpu_timer runTimer_;
+    unsigned long long runStart_ = QuantExt::os::nanosecondsClock();
+    unsigned long long runTime_ = 0;
+    bool runTimerRunning_ = true;
 
     //! Logging
     string logFile_;
@@ -128,6 +133,7 @@ protected:
     bool console_;
     string outputPath_;
     bool clearLog_ = true;
+    bool bufferLog_ = false;
     std::filesystem::path logRootPath_;
     string progressLogFile_ = "";
     QuantLib::Size progressLogRotationSize_ = 100 * 1024 * 1024;
@@ -147,8 +153,8 @@ public:
     virtual void loadParameters() override;
 
     //! write out parameters
-    virtual void writeOutParameters() override{};
-          
+    virtual void writeOutParameters() override {}
+
     std::string loadParameterString(const std::string& analytic, const std::string& param, bool mandatory) override;
     std::vector<std::string> loadParameterXMLString(const std::string& rawString) override;
     std::vector<std::string> loadParameterCSVString(const std::string& rawString) override;
@@ -156,6 +162,11 @@ public:
 
 protected:
     QuantLib::ext::shared_ptr<Parameters> params_;
+
+private:
+    using CurveConfigSetter =
+        void (InputParameters::*)(const QuantLib::ext::shared_ptr<ore::data::CurveConfigurations>&);
+    void loadParCurveConfigurations(const std::string& analytic, CurveConfigSetter setter);
 };
 
 } // namespace analytics

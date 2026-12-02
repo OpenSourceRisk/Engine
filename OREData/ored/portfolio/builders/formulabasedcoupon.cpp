@@ -27,7 +27,9 @@
 #include <ored/configuration/correlationcurveconfig.hpp>
 
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <boost/algorithm/string.hpp>
 

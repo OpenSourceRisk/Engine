@@ -16,7 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
+#include <qle/indexes/commodityindex.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <ql/experimental/inflation/cpicapfloortermpricesurface.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include <ql/currencies/america.hpp>
@@ -43,6 +50,7 @@
 #include <qle/indexes/inflationindexwrapper.hpp>
 #include <qle/indexes/equityindex.hpp>
 #include <qle/termstructures/blackvariancecurve3.hpp>
+#include <qle/termstructures/crossccyfixfloatswaphelper.hpp>
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/termstructures/swaptionvolcube2.hpp>
 #include <qle/termstructures/swaptionvolcubewithatm.hpp>
@@ -148,6 +156,24 @@ parRateCurveHelpers(const string& ccy, const vector<string>& parInst, const vect
                 parRateQuote, fxSpot, basisConv->settlementDays(), basisConv->settlementCalendar(), tenor,
                 basisConv->rollConvention(), flatIndex, spreadIndex, fgnDiscount, exDiscount, true, true, true, false,
                 basisConv->eom(), flatIsDomestic);
+        } else if (parInst[i] == "XFF") {
+            QuantLib::ext::shared_ptr<Convention> conv = conventions->get(ccy + "-XCCY-FIX-FLOAT-CONVENTIONS");
+            QuantLib::ext::shared_ptr<CrossCcyFixFloatSwapConvention> fixFloatConv =
+                QuantLib::ext::dynamic_pointer_cast<CrossCcyFixFloatSwapConvention>(conv);
+            BOOST_ASSERT(fixFloatConv);
+            BOOST_ASSERT(market);
+            QuantLib::ext::shared_ptr<IborIndex> floatIndex =
+                *market->iborIndex(fixFloatConv->indexName(), Market::defaultConfiguration);
+            BOOST_ASSERT(floatIndex);
+            BOOST_ASSERT(*floatIndex->forwardingTermStructure());
+            BOOST_ASSERT(*fgnDiscount);
+            Handle<Quote> fixFloatFxSpot = market->fxRate(
+                floatIndex->currency().code() + fixFloatConv->fixedCurrency().code(), Market::defaultConfiguration);
+            rateHelper = QuantLib::ext::make_shared<CrossCcyFixFloatSwapHelper>(
+                parRateQuote, fixFloatFxSpot, fixFloatConv->settlementDays(), fixFloatConv->settlementCalendar(),
+                fixFloatConv->settlementConvention(), tenor, fixFloatConv->fixedCurrency(),
+                fixFloatConv->fixedFrequency(), fixFloatConv->fixedConvention(), fixFloatConv->fixedDayCounter(),
+                floatIndex, fgnDiscount, Handle<Quote>(), fixFloatConv->eom(), true);
         } else {
             BOOST_ERROR("Unrecognised par rate instrument in curve construction - " << i);
         }
@@ -771,7 +797,7 @@ TestMarketParCurves::TestMarketParCurves(const Date& asof) : MarketImpl(false) {
         string ccy = it.first;
         Real parRate = it.second;
         vector<string> parInst;
-        parInst = {"FXF", "FXF", "FXF", "FXF", "FXF", "XBS", "XBS", "XBS", "XBS", "XBS", "XBS", "XBS", "XBS"};
+        parInst = {"FXF", "FXF", "FXF", "FXF", "FXF", "XBS", "XBS", "XBS", "XBS", "XBS", "XFF", "XBS", "XBS"};
         vector<Real> parRates(parInst.size(), parRate);
         BOOST_ASSERT(ccy != baseCcy);
         createXccyDiscountCurve(ccy, baseCcy, parInst, parTenor, parRates);
@@ -1275,6 +1301,9 @@ void TestConfigurationObjects::setConventions() {
 
     conventions->add(QuantLib::ext::make_shared<ore::data::CrossCcyBasisSwapConvention>(
         "CHF-XCCY-BASIS-CONVENTIONS", "2", "CHF,EUR", "MF", "EUR-EURIBOR-6M", "CHF-LIBOR-6M", "false"));
+    conventions->add(QuantLib::ext::make_shared<ore::data::CrossCcyFixFloatSwapConvention>(
+        "CHF-XCCY-FIX-FLOAT-CONVENTIONS", "2", "CHF,EUR", "MF", "CHF", "Annual", "F", "30/360",
+        "EUR-EURIBOR-6M"));
 
     conventions->add(QuantLib::ext::make_shared<ore::data::InflationSwapConvention>("UKRPI", "UK", "MF", "A365", "UKRPI",
                                                                             "false", "3M", "false", "UK", "MF"));
@@ -1402,7 +1431,7 @@ TestConfigurationObjects::setupSensitivityScenarioData(bool hasSwapVolCube, bool
     vector<string> oisInstruments = {"OIS", "OIS", "OIS", "OIS", "OIS", "OIS", "OIS",
                                      "OIS", "OIS", "OIS", "OIS", "OIS", "OIS"};
     vector<string> xbsInstruments = {"FXF", "FXF", "FXF", "FXF", "FXF", "XBS", "XBS",
-                                     "XBS", "XBS", "XBS", "XBS", "XBS", "XBS"};
+                                     "XBS", "XBS", "XBS", "XFF", "XBS", "XBS"};
 
     ore::analytics::SensitivityScenarioData::SpotShiftData fxsData;
     fxsData.shiftType = ShiftType::Relative;
@@ -1534,6 +1563,7 @@ TestConfigurationObjects::setupSensitivityScenarioData(bool hasSwapVolCube, bool
         cvsData.parInstrumentConventions["IRS"] = "CHF-6M-SWAP-CONVENTIONS";
         cvsData.parInstrumentConventions["FXF"] = "CHF-FX-CONVENTIONS";
         cvsData.parInstrumentConventions["XBS"] = "CHF-XCCY-BASIS-CONVENTIONS";
+        cvsData.parInstrumentConventions["XFF"] = "CHF-XCCY-FIX-FLOAT-CONVENTIONS";
         cvsData.parInstruments = xbsInstruments; // aligned with market setup
         sensiData->discountCurveShiftData()["CHF"] =
             QuantLib::ext::make_shared<ore::analytics::SensitivityScenarioData::CurveShiftParData>(cvsData);

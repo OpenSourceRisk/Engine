@@ -65,7 +65,7 @@
 #include <ql/time/daycounters/thirty360.hpp>
 #include "testmarket.hpp"
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -73,8 +73,6 @@ using namespace boost::unit_test_framework;
 using namespace ore::analytics;
 using namespace ore::data;
 using namespace ore;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using testsuite::TestMarket;
 
 namespace {
@@ -264,15 +262,22 @@ void test_measure(std::string measureName, Real shiftHorizon, std::string discNa
     Real usdExpected = d.market->fxRate("USDEUR")->value() * d.market->discountCurve("USD")->discount(d2);
     Real usdExpected2 = d.market->fxRate("USDEUR")->value() * d.market->discountCurve("USD")->discount(d1);
 
-    cpu_timer timer, timer2;
+    unsigned long long timer = 0;
+    unsigned long long timerStart = QuantExt::os::nanosecondsClock();
+    bool timerRunning = true;
+    unsigned long long timer2 = QuantExt::os::nanosecondsClock();
     BOOST_TEST_MESSAGE("running " << samples << " samples simulation over " << grid->dates().size() << " time steps");
     for (Size i = 0; i < samples; i++) {
         for (Date d : grid->dates()) {
-            timer.resume();
+            if (!timerRunning) {
+                timerStart = QuantExt::os::nanosecondsClock();
+                timerRunning = true;
+            }
             simMarket->update(d);
-            timer.stop();
+            timer += QuantExt::os::nanosecondsClock() - timerStart;
+            timerRunning = false;
             if (d == grid->dates().back()) {
-                Real numeraire = simMarket->numeraire();
+                Real numeraire = simMarket->numeraireRatio();
                 Real usdeurFX = simMarket->fxRate("USDEUR")->value();
                 Real gbpeurFX = simMarket->fxRate("GBPEUR")->value();
                 Real eurDiscount = simMarket->discountCurve("EUR")->discount(1.0 * horizon);
@@ -301,7 +306,7 @@ void test_measure(std::string measureName, Real shiftHorizon, std::string discNa
         }
     }
 
-    timer2.stop();
+    timer2 = QuantExt::os::nanosecondsClock() - timer2;
 
     eur /= samples;
     gbp /= samples;
@@ -354,8 +359,7 @@ void test_measure(std::string measureName, Real shiftHorizon, std::string discNa
                               << " (" << gbp2Diff << ")");
     BOOST_TEST_MESSAGE("USD " << QuantLib::io::iso_date(d1) << " Discount in EUR: " << usd2 << " vs " << usdExpected2
                               << " (" << usd2Diff << ")");
-    BOOST_TEST_MESSAGE("Simulation time " << timer.format(default_places, "%w") << ", total "
-                                          << timer2.format(default_places, "%w"));
+    BOOST_TEST_MESSAGE("Simulation time " << timer * 1e-9 << ", total " << timer2 * 1e-9);
 }
 
 BOOST_AUTO_TEST_CASE(testLgmExact) { test_measure("LGM", 0.0, "exact"); }

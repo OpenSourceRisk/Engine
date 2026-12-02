@@ -9,6 +9,9 @@ via getter methods — covering the acceptance criteria for the SWIG
 trade representation ticket.
 """
 
+import unittest
+from typing import Optional
+
 from ORE import (
     ScheduleRules,
     ScheduleDates,
@@ -17,10 +20,11 @@ from ORE import (
     FloatingLegData,
     LegData,
     OptionData,
+    OptionPaymentData,
+    PremiumData,
     LegType_Fixed,
     LegType_Floating,
 )
-import unittest
 
 
 class ScheduleRulesAccessorTest(unittest.TestCase):
@@ -194,10 +198,9 @@ class LegDataAccessorTest(unittest.TestCase):
 
 
 class OptionDataAccessorTest(unittest.TestCase):
-    """Tests for OptionData getter methods.
+    """Tests for OptionData accessors and setters.
 
-    Covers acceptance criteria: longShort(), callPut(), style(),
-    exerciseDates(), and settlement().
+    Covers constructor value semantics and the exposed OptionData mutators.
     """
 
     def setUp(self) -> None:
@@ -263,6 +266,149 @@ class OptionDataAccessorTest(unittest.TestCase):
     def test_bermudan_style(self) -> None:
         """style() returns Bermudan for the second option."""
         self.assertEqual(self.bermudan_put.style(), "Bermudan")
+
+    def test_exercise_fee_currencies_accepts_string_vector(self) -> None:
+        """The constructor accepts string collections for fee currencies."""
+        option = OptionData(
+            "Long",
+            "Call",
+            "European",
+            True,
+            ["2029-01-15"],
+            "Cash",
+            "",
+            PremiumData(),
+            [0.5],
+            [],
+            "",
+            "",
+            "",
+            ["2028-01-15"],
+            ["Absolute"],
+            ["EUR"],
+        )
+
+        self.assertEqual(list(option.exerciseFeeCurrencies()), ["EUR"])
+        self.assertIn('currency="EUR"', option.toXMLString())
+
+    @staticmethod
+    def _make_option_with_automatic_exercise(
+        automatic_exercise: Optional[bool],
+    ) -> OptionData:
+        """Construct an OptionData with the requested optional bool value."""
+        return OptionData(
+            "Long",
+            "Call",
+            "European",
+            True,
+            ["2029-01-15"],
+            "Cash",
+            "",
+            PremiumData(),
+            [],
+            [],
+            "",
+            "",
+            "",
+            [],
+            [],
+            [],
+            "",
+            "",
+            "",
+            "",
+            "",
+            automatic_exercise,
+        )
+
+    def test_automatic_exercise_preserves_all_three_states(self) -> None:
+        """None, false, and true retain their distinct XML representations."""
+        expected_values = ((None, None), (False, "false"), (True, "true"))
+        for automatic_exercise, xml_value in expected_values:
+            with self.subTest(automatic_exercise=automatic_exercise):
+                option = self._make_option_with_automatic_exercise(
+                    automatic_exercise
+                )
+                self.assertEqual(
+                    option.automaticExercise(), automatic_exercise
+                )
+                xml = option.toXMLString()
+                if xml_value is None:
+                    self.assertNotIn("<AutomaticExercise>", xml)
+                else:
+                    self.assertIn(
+                        f"<AutomaticExercise>{xml_value}</AutomaticExercise>",
+                        xml,
+                    )
+
+    def test_exercise_date_and_fee_setters_update_serialized_values(
+        self,
+    ) -> None:
+        """Exercise date and fee setters update OptionData XML."""
+        self.option.setExerciseDates(["2030-01-15"])
+        self.assertEqual(list(self.option.exerciseDates()), ["2030-01-15"])
+
+        rules = ScheduleRules(
+            "2028-01-15",
+            "2030-01-15",
+            "6M",
+            "TARGET",
+            "MF",
+            "MF",
+            "Forward",
+        )
+        self.option.setExerciseDates(ScheduleData(rules))
+        self.option.setExerciseFees([1.25])
+        self.option.setExerciseFeeTypes(["Absolute"])
+        self.option.setExerciseFeeDates(["2028-01-15"])
+        self.option.setExerciseFeeCurrencies(["EUR"])
+
+        xml = self.option.toXMLString()
+        self.assertEqual(
+            list(self.option.exerciseFeeCurrencies()), ["EUR"]
+        )
+        self.assertIn("<ExerciseSchedule>", xml)
+        self.assertIn("<StartDate>2028-01-15</StartDate>", xml)
+        self.assertIn("<ExerciseFee", xml)
+        self.assertIn(">1.25</ExerciseFee>", xml)
+        self.assertIn('type="Absolute"', xml)
+        self.assertIn('startDate="2028-01-15"', xml)
+        self.assertIn('currency="EUR"', xml)
+
+    def test_option_term_setters_update_accessors_and_xml(self) -> None:
+        """Option direction, style, payoff, notice, and settlement are mutable."""
+        self.option.setCallPut("Put")
+        self.option.setLongShort("Short")
+        self.option.setStyle("Bermudan")
+        self.option.setPayoffAtExpiry(False)
+        self.option.setSettlement("Physical")
+        self.option.setAutomaticExercise(False)
+        self.option.setNoticePeriod("5D")
+
+        self.assertEqual(self.option.callPut(), "Put")
+        self.assertEqual(self.option.longShort(), "Short")
+        self.assertEqual(self.option.style(), "Bermudan")
+        self.assertFalse(self.option.payoffAtExpiry())
+        self.assertEqual(self.option.settlement(), "Physical")
+        self.assertFalse(self.option.automaticExercise())
+
+        xml = self.option.toXMLString()
+        self.assertIn("<AutomaticExercise>false</AutomaticExercise>", xml)
+        self.assertIn("<NoticePeriod>5D</NoticePeriod>", xml)
+
+    def test_payment_and_cash_settlement_setters_update_xml(self) -> None:
+        """Payment and cash settlement setters update serialized OptionData."""
+        self.option.setPaymentData(OptionPaymentData(["2030-01-20"]))
+        self.option.setCashSettlementCurrency("GBP")
+        self.option.setCashSettlementFxIndex("GBP-USD")
+        self.option.setCashSettlementFixingDate("2029-01-16")
+
+        xml = self.option.toXMLString()
+        self.assertIn("<PaymentData>", xml)
+        self.assertIn("<Date>2030-01-20</Date>", xml)
+        self.assertIn("<PayCurrency>GBP</PayCurrency>", xml)
+        self.assertIn("<FXIndex>GBP-USD</FXIndex>", xml)
+        self.assertIn("<FixingDate>2029-01-16</FixingDate>", xml)
 
 
 if __name__ == "__main__":

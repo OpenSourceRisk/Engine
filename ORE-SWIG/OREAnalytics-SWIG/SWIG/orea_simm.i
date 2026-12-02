@@ -34,6 +34,8 @@
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_7_2412)
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_8_2506)
 %shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_8_2512)
+%shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_9_2512)
+%shared_ptr(ore::analytics::SimmConfiguration_ISDA_V2_9_2606)
 %shared_ptr(ore::analytics::SimmBucketMapper)
 %shared_ptr(ore::analytics::SimmBucketMapperBase)
 %shared_ptr(ore::analytics::SimmCalculator)
@@ -215,31 +217,35 @@ class CrifRecord {
     QuantLib::Real saccrEndDate;
     SaccrRegulation regulation;
 
-    // saccrLabel1/saccrLabel2 are boost::variant — not directly wrappable.
+    // saccrLabel1/saccrLabel2 are std::variant — not directly wrappable.
     // Use the %extend helpers below: saccrLabel1Type(), saccrLabel1AsReal(),
     // saccrLabel1AsString(), saccrLabel1AsSize(), and the saccrLabel2 equivalents.
     %extend {
-        // saccrLabel1: boost::variant<Real, string, Size>
-        // Returns which() index: 0 = Real, 1 = string, 2 = Size
-        int saccrLabel1Type() const { return $self->saccrLabel1.which(); }
+        // saccrLabel1: std::variant<Real, string, Size>
+        // Returns which index: 0 = Real, 1 = string, 2 = Size
+        int saccrLabel1Type() const {
+            return static_cast<int>($self->saccrLabel1.index());
+        }
         QuantLib::Real saccrLabel1AsReal() const {
-            return boost::get<QuantLib::Real>($self->saccrLabel1);
+            return std::get<QuantLib::Real>($self->saccrLabel1);
         }
         std::string saccrLabel1AsString() const {
-            return boost::get<std::string>($self->saccrLabel1);
+            return std::get<std::string>($self->saccrLabel1);
         }
         QuantLib::Size saccrLabel1AsSize() const {
-            return boost::get<QuantLib::Size>($self->saccrLabel1);
+            return std::get<QuantLib::Size>($self->saccrLabel1);
         }
 
-        // saccrLabel2: boost::variant<Real, string>
-        // Returns which() index: 0 = Real, 1 = string
-        int saccrLabel2Type() const { return $self->saccrLabel2.which(); }
+        // saccrLabel2: std::variant<Real, string>
+        // Returns which index: 0 = Real, 1 = string
+        int saccrLabel2Type() const {
+            return static_cast<int>($self->saccrLabel2.index());
+        }
         QuantLib::Real saccrLabel2AsReal() const {
-            return boost::get<QuantLib::Real>($self->saccrLabel2);
+            return std::get<QuantLib::Real>($self->saccrLabel2);
         }
         std::string saccrLabel2AsString() const {
-            return boost::get<std::string>($self->saccrLabel2);
+            return std::get<std::string>($self->saccrLabel2);
         }
     }
 };
@@ -380,6 +386,48 @@ class SimmConfiguration_ISDA_V2_8_2512 : public SimmConfigurationBase {
   }
 };
 
+class SimmConfiguration_ISDA_V2_9_2512 : public SimmConfigurationBase {
+  public:
+    SimmConfiguration_ISDA_V2_9_2512(const ext::shared_ptr<SimmBucketMapper>& simmBucketMapper,
+                                const QuantLib::Size& mporDays = 10,
+                                const std::string& name = "SIMM ISDA 2.9+2512 (11 July 2026)",
+                                const std::string version = "2.9+2512");
+  %extend {
+    SimmConfiguration_ISDA_V2_9_2512() {
+      auto mapper = QuantLib::ext::make_shared<ore::analytics::SimmBucketMapperBase>();
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2512(mapper);
+    }
+    SimmConfiguration_ISDA_V2_9_2512(const ext::shared_ptr<ore::analytics::SimmBucketMapperBase>& simmBucketMapper,
+                  const QuantLib::Size& mporDays = 10,
+                  const std::string& name = "SIMM ISDA 2.9+2512 (11 July 2026)",
+                  const std::string version = "2.9+2512") {
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2512(
+        QuantLib::ext::static_pointer_cast<ore::analytics::SimmBucketMapper>(simmBucketMapper), mporDays, name, version);
+    }
+  }
+};
+
+class SimmConfiguration_ISDA_V2_9_2606 : public SimmConfigurationBase {
+  public:
+    SimmConfiguration_ISDA_V2_9_2606(const ext::shared_ptr<SimmBucketMapper>& simmBucketMapper,
+                                const QuantLib::Size& mporDays = 10,
+                                const std::string& name = "SIMM ISDA 2.9+2606 (05 December 2026)",
+                                const std::string version = "2.9+2606");
+  %extend {
+    SimmConfiguration_ISDA_V2_9_2606() {
+      auto mapper = QuantLib::ext::make_shared<ore::analytics::SimmBucketMapperBase>();
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2606(mapper);
+    }
+    SimmConfiguration_ISDA_V2_9_2606(const ext::shared_ptr<ore::analytics::SimmBucketMapperBase>& simmBucketMapper,
+                  const QuantLib::Size& mporDays = 10,
+                  const std::string& name = "SIMM ISDA 2.9+2606 (05 December 2026)",
+                  const std::string version = "2.9+2606") {
+      return new ore::analytics::SimmConfiguration_ISDA_V2_9_2606(
+        QuantLib::ext::static_pointer_cast<ore::analytics::SimmBucketMapper>(simmBucketMapper), mporDays, name, version);
+    }
+  }
+};
+
 %extend Crif {
     std::vector<ore::analytics::CrifRecord> records() const {
         std::vector<ore::analytics::CrifRecord> result;
@@ -422,6 +470,27 @@ class SimmConfiguration_ISDA_V2_8_2512 : public SimmConfigurationBase {
             eol, delim, quoteChar, escapeChar, nullString);
     }
     void setCsvLoaderConfig(const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_8_2512>& configuration,
+                            const std::vector<std::set<std::string>>& additionalHeaders = {}, bool updateMapper = false,
+                            bool aggregateTrades = true, bool allowUseCounterpartyTrade = true, char eol = '\n',
+                            char delim = '\t', char quoteChar = '\0', char escapeChar = '\\',
+                            const std::string& nullString = "#N/A") {
+        $self->setCsvLoaderConfig(
+            QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(configuration),
+            additionalHeaders, updateMapper, aggregateTrades, allowUseCounterpartyTrade,
+            eol, delim, quoteChar, escapeChar, nullString);
+    }
+    void setCsvLoaderConfig(const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2512>& configuration,
+                            const std::vector<std::set<std::string>>& additionalHeaders = {}, bool updateMapper = false,
+                            bool aggregateTrades = true, bool allowUseCounterpartyTrade = true, char eol = '\n',
+                            char delim = '\t', char quoteChar = '\0', char escapeChar = '\\',
+                            const std::string& nullString = "#N/A") {
+        $self->setCsvLoaderConfig(
+            QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(configuration),
+            additionalHeaders, updateMapper, aggregateTrades, allowUseCounterpartyTrade,
+            eol, delim, quoteChar, escapeChar, nullString);
+    }
+
+    void setCsvLoaderConfig(const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2606>& configuration,
                             const std::vector<std::set<std::string>>& additionalHeaders = {}, bool updateMapper = false,
                             bool aggregateTrades = true, bool allowUseCounterpartyTrade = true, char eol = '\n',
                             char delim = '\t', char quoteChar = '\0', char escapeChar = '\\',
@@ -592,6 +661,16 @@ class SimmCalculator {
         }
         SimmCalculator(const ext::shared_ptr<ore::analytics::Crif>& crif,
              const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_8_2512>& simmConfiguration) {
+      return new ore::analytics::SimmCalculator(
+        crif, QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(simmConfiguration));
+        }
+        SimmCalculator(const ext::shared_ptr<ore::analytics::Crif>& crif,
+             const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2512>& simmConfiguration) {
+      return new ore::analytics::SimmCalculator(
+        crif, QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(simmConfiguration));
+        }
+        SimmCalculator(const ext::shared_ptr<ore::analytics::Crif>& crif,
+             const ext::shared_ptr<ore::analytics::SimmConfiguration_ISDA_V2_9_2606>& simmConfiguration) {
       return new ore::analytics::SimmCalculator(
         crif, QuantLib::ext::static_pointer_cast<ore::analytics::SimmConfiguration>(simmConfiguration));
         }

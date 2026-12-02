@@ -23,20 +23,19 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/pricingengines/analyticeuropeanenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingcurrencyswapenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingfxforwardenginedeltagamma.hpp>
 #include <qle/pricingengines/discountingswapenginedeltagamma.hpp>
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/swaption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/marketdata/market.hpp>
-#include <ored/utilities/log.hpp>
 #include <ql/pricingengines/swap/discountingswapengine.hpp>
 
 namespace ore {

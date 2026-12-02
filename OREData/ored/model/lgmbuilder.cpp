@@ -16,11 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/irlgm1fpiecewiseconstanthullwhiteadaptor.hpp>
@@ -43,12 +44,12 @@ LgmBuilder::LgmBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& marke
                        const std::string& referenceCalibrationGrid, const bool setCalibrationInfo,
                        const std::string& id, BlackCalibrationHelper::CalibrationErrorType calibrationErrorType,
                        const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks,
-                       const bool dontCalibrate)
+                       const bool dontCalibrate, const Real maxAtmStdDev)
     : IrModelBuilder(market, data, data->optionExpiries(), data->optionTerms(), data->optionStrikes(), configuration,
                      bootstrapTolerance, continueOnError, referenceCalibrationGrid, calibrationErrorType,
                      allowChangingFallbacksUnderScenarios, allowModelFallbacks,
                      (data->calibrateA() || data->calibrateH()) && data->calibrationType() != CalibrationType::None,
-                     dontCalibrate, "LGM", id),
+                     dontCalibrate, "LGM", id, maxAtmStdDev),
       setCalibrationInfo_(setCalibrationInfo) {}
 
 QuantLib::Handle<QuantExt::LGM> LgmBuilder::modelAsLgm() const {

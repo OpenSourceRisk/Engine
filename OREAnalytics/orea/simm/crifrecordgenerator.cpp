@@ -16,7 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/simm/crifrecordgenerator.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/simm/simmbucketmapper.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/utilities.hpp>
@@ -33,6 +38,7 @@
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ored/configuration/yieldcurveconfig.hpp>
 #include <ql/errors.hpp>
 
 #include <qle/utilities/inflation.hpp>
@@ -46,7 +52,6 @@
 
 using namespace ore::analytics;
 
-using ore::data::checkCurrency;
 using ore::data::futureContractName;
 using ore::data::parseIborIndex;
 using ore::data::parseZeroInflationIndex;
@@ -700,11 +705,18 @@ std::optional<double> CrifRecordGenerator::CdsAtmVol(const std::string& tradeId,
     return atmVol;
 }
 
-CrifRecordData CrifRecordGenerator::bondFutureVolatilityImpl(const ore::analytics::SensitivityRecord& sr,
-    const std::vector<std::string>& rfTokens) {
+CrifRecordData CrifRecordGenerator::bondFutureVolatilityImpl(const SensitivityRecord& sr,
+    const vector<string>& rfTokens) {
 
-    CrifRecordData data;
-    ALOG("CrifRecordGenerator: Bond future volatility sensitivity not covered, returning empty CRIF record data");
+    auto data = defaultRecord(sr, rfTokens, true, false);
+
+    // Use the bond future currency as qualifier.
+    data.qualifier = sr.tradeCurrency;
+
+    // For bond future volatility, we expect rfTokens to be of the form rfTokens[0] = a CRIF IR expiry tenor
+    // and rfTokens[1] = ATM. For example, rfTokens[0] = "2W" and rfTokens[1] = "ATM".
+    data.sensitivity = volatilityData_.vegaTimesVol(sr.key_1.keytype, sr.key_1.name, sr.delta, rfTokens.front());
+
     return data;
 }
 

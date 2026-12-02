@@ -14,6 +14,10 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equitydigitaloption.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
@@ -83,15 +87,12 @@ void EquityDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(vanilla, payoffCurrency_,
+        envelope().additionalField("discount_curve", false), mult * quantity_));
     Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, mult * quantity_, option_.premiumData(), -bsInd, ccy,
+        instrument_->addPremiums(mult * quantity_, option_.premiumData(), -bsInd, ccy,
                     discountCurve, engineFactory, eqOptBuilder->configuration(MarketContext::pricing));
-
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(vanilla, mult*quantity_, additionalInstruments, additionalMultipliers));
 
     notional_ = payoffAmount_;
     notionalCurrency_ = payoffCurrency_; 

@@ -16,13 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/callablebondreferencedata.hpp>
 #include <ored/portfolio/convertiblebondreferencedata.hpp>
+#include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/portfolio/builders/bondfuture.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/pricingengines/forwardenabledbondengine.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 

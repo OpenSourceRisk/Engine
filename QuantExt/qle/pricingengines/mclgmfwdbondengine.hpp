@@ -22,6 +22,7 @@
 */
 
 #pragma once
+#include <ql/errors.hpp>
 #include <ql/shared_ptr.hpp>
 #include <qle/instruments/forwardbond.hpp>
 #include <qle/pricingengines/mcmultilegbaseengine.hpp>
@@ -31,30 +32,28 @@ namespace QuantExt {
 class McLgmFwdBondEngine : public GenericEngine<QuantExt::ForwardBond::arguments, QuantExt::ForwardBond::results>,
                            public McMultiLegBaseEngine {
 public:
-    McLgmFwdBondEngine(const QuantLib::ext::shared_ptr<LinearGaussMarkovModel>& model,
-                       const SequenceType calibrationPathGenerator, const SequenceType pricingPathGenerator,
-                       const Size calibrationSamples, const Size pricingSamples, const Size calibrationSeed,
-                       const Size pricingSeed, const Size polynomOrder,
-                       const LsmBasisSystem::PolynomialType polynomType,
-                       const SobolBrownianGenerator::Ordering ordering = SobolBrownianGenerator::Steps,
-                       const SobolRsg::DirectionIntegers directionIntegers = SobolRsg::JoeKuoD7,
-                       const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>(),
-                       const Handle<YieldTermStructure>& incomeCurve = Handle<YieldTermStructure>(),
-                       const Handle<YieldTermStructure>& contractCurve = Handle<YieldTermStructure>(),
-                       const Handle<Quote>& conversionFactor = Handle<Quote>(),
-                       const std::vector<Date> simulationDates = std::vector<Date>(),
-                       const std::vector<Date>& stickyCloseOutDates = std::vector<Date>(),
-                       const std::vector<Size> externalModelIndices = std::vector<Size>(),
-                       const bool minimalObsDate = true, const McRegressionModel::RegressorModel regressorModel = McRegressionModel::RegressorModel::Simple,
-                       const Real regressionVarianceCutoff = Null<Real>(),
-                       const bool recalibrateOnStickyCloseOutDates = false,
-                       const bool reevaluateExerciseInStickyRun = false,
-                       const Size cfOnCpnMaxSimTimes = 1,
-                       const Period& cfOnCpnAddSimTimesCutoff = Period(),
-                       const Size regressionMaxSimTimesIr = 0,
-                       const Size regressionMaxSimTimesFx = 0,
-                       const Size regressionMaxSimTimesEq = 0,
-                       const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global)
+    McLgmFwdBondEngine(
+        const QuantLib::ext::shared_ptr<LinearGaussMarkovModel>& model, const SequenceType calibrationPathGenerator,
+        const SequenceType pricingPathGenerator, const Size calibrationSamples, const Size pricingSamples,
+        const Size calibrationSeed, const Size pricingSeed, const Size polynomOrder,
+        const LsmBasisSystem::PolynomialType polynomType,
+        const SobolBrownianGenerator::Ordering ordering = SobolBrownianGenerator::Steps,
+        const SobolRsg::DirectionIntegers directionIntegers = SobolRsg::JoeKuoD7,
+        const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>(),
+        const Handle<YieldTermStructure>& incomeCurve = Handle<YieldTermStructure>(),
+        const Handle<YieldTermStructure>& contractCurve = Handle<YieldTermStructure>(),
+        const Handle<Quote>& conversionFactor = Handle<Quote>(),
+        const std::vector<Date> simulationDates = std::vector<Date>(),
+        const std::vector<Date>& stickyCloseOutDates = std::vector<Date>(),
+        const std::vector<Size> externalModelIndices = std::vector<Size>(), const bool minimalObsDate = true,
+        const McRegressionModel::RegressorModel regressorModel = McRegressionModel::RegressorModel::Simple,
+        const Real regressionVarianceCutoff = Null<Real>(), const bool recalibrateOnStickyCloseOutDates = false,
+        const bool reevaluateExerciseInStickyRun = false, const Size cfOnCpnMaxSimTimes = 1,
+        const Period& cfOnCpnAddSimTimesCutoff = Period(), const Size regressionMaxSimTimesIr = 0,
+        const Size regressionMaxSimTimesFx = 0, const Size regressionMaxSimTimesEq = 0,
+        const McRegressionModel::VarGroupMode regressionVarGroupMode = McRegressionModel::VarGroupMode::Global,
+        const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            McRegressionModel::MarketPriceOfRiskMode::NumeraireChange)
         : GenericEngine<QuantExt::ForwardBond::arguments, QuantExt::ForwardBond::results>(),
           McMultiLegBaseEngine(Handle<CrossAssetModel>(QuantLib::ext::make_shared<CrossAssetModel>(
                                    std::vector<QuantLib::ext::shared_ptr<IrModel>>(1, model),
@@ -62,10 +61,10 @@ public:
                                calibrationPathGenerator, pricingPathGenerator, calibrationSamples, pricingSamples,
                                calibrationSeed, pricingSeed, polynomOrder, polynomType, ordering, directionIntegers,
                                {discountCurve}, simulationDates, stickyCloseOutDates, externalModelIndices,
-                               minimalObsDate, regressorModel, regressionVarianceCutoff, recalibrateOnStickyCloseOutDates,
-                               reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff,
-                               regressionMaxSimTimesIr, regressionMaxSimTimesFx, regressionMaxSimTimesEq,
-                               regressionVarGroupMode) {
+                               minimalObsDate, regressorModel, regressionVarianceCutoff,
+                               recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes,
+                               cfOnCpnAddSimTimesCutoff, regressionMaxSimTimesIr, regressionMaxSimTimesFx,
+                               regressionMaxSimTimesEq, regressionVarGroupMode, marketPriceOfRiskMode) {
 
         incomeCurve_ = incomeCurve;
         contractCurve_ = contractCurve;
@@ -81,7 +80,11 @@ public:
 
     void calculate() const override;
     void setMember() const;
-    double conversionFactor() const { return conversionFactor_->value(); } ;
+    double conversionFactor() const {
+        const double factor = conversionFactor_->value();
+        QL_REQUIRE(factor != 0.0, "McLgmFwdBondEngine: conversion factor must be nonzero");
+        return factor;
+    }
 
     RandomVariable
     overwritePathValueUndDirty(double t, const RandomVariable& pathValueUndDirty,
@@ -99,7 +102,7 @@ public:
         simulatePath(const std::vector<QuantLib::Real>& pathTimes,
                      const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
                      const std::vector<size_t>& relevantPathIndex,
-                     const std::vector<size_t>& relevantTimeIndex) override;
+                     const std::vector<size_t>& relevantTimeIndex, bool retainCashflows = false) override;
 
         Currency npvCurrency() override { return baseCurrency_; }
 

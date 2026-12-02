@@ -24,6 +24,8 @@
 #pragma warning(disable : 4503)
 #endif
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/cleanupsingletons.hpp>
 #include <orea/app/marketdatabinaryloader.hpp>
@@ -56,32 +58,34 @@
 
 #include <boost/algorithm/string.hpp>
 #include <filesystem>
-#include <boost/timer/timer.hpp>
 
 #include <mutex>
 
 using namespace std;
 using namespace ore::data;
 using namespace ore::analytics;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 namespace ore {
 namespace analytics {
 
 //! Constructor that uses ORE parameters and input data from files
-OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console, const std::filesystem::path& logRootPath)
+OREApp::OREApp(QuantLib::ext::shared_ptr<Parameters> params, bool console,
+               const std::filesystem::path& logRootPath)
     : params_(params), inputs_(nullptr), console_(console), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
 
 //! Constructor that assumes we have already assembled input parameters via API
 OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
-               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+               bool console, bool clearLog, bool bufferLog, const std::filesystem::path& logRootPath)
     : params_(nullptr), inputs_(inputs), logFile_(logFile), logMask_(logLevel), console_(console), clearLog_(clearLog),
-      logRootPath_(logRootPath) {
+      bufferLog_(bufferLog || logFile.empty()), logRootPath_(logRootPath) {
     ore::data::os::setAssertHandler();
 }
+
+OREApp::OREApp(const QuantLib::ext::shared_ptr<InputParameters>& inputs, const std::string& logFile, Size logLevel,
+               bool console, bool clearLog, const std::filesystem::path& logRootPath)
+    : OREApp(inputs, logFile, logLevel, console, clearLog, false, logRootPath) {}
 
 std::set<std::string> OREApp::getAnalyticTypes() {
     QL_REQUIRE(analyticsManager_, "analyticsManager_ not set yet, call analytics first");
@@ -185,8 +189,7 @@ QuantLib::ext::shared_ptr<AggregationScenarioData> OREApp::getMarketCube(std::st
 std::vector<std::string> OREApp::getErrors() { return errorMessages_; }
 
 Real OREApp::getRunTime() {
-    boost::chrono::duration<double> seconds = boost::chrono::nanoseconds(runTimer_.elapsed().wall);
-    return seconds.count();
+    return (runTimerRunning_ ? QuantExt::os::nanosecondsClock() - runStart_ : runTime_) * 1e-9;
 }
 
 QuantLib::ext::shared_ptr<BufferLogger> OREApp::getLogger(const std::string& name) {
@@ -314,6 +317,18 @@ void OREApp::analytics() {
                     inputs_->resultsPath().string() + "/" + outputs_->outputFileName(reportName, "csv.gz");
                 LOG("write npv cube " << reportName << " to file " << fileName);
                 saveCube(fileName, *b.second, inputs_->gzipCompressionLevel());
+            }
+        }
+
+        // Write cashflow cube(s)
+        for (auto a : analyticsManager_->cashflowCubes()) {
+            for (auto b : a.second) {
+                LOG("write cashflow cube " << b.first);
+                string reportName = b.first;
+                std::string fileName =
+                    inputs_->resultsPath().string() + "/" + outputs_->outputFileName(reportName, "csv.gz");
+                LOG("write cashflow cube " << reportName << " to file " << fileName);
+                saveCashflowCube(fileName, *b.second, inputs_->gzipCompressionLevel());
             }
         }
 
@@ -459,6 +474,7 @@ void OREApp::run() {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -481,23 +497,27 @@ void OREApp::run() {
     LOG("Global IncludeTodaysCashFlows is set " << (inc ? "true" : "false")
                                                 << ", value: " << (inc ? (*inc ? "true" : "false") : "na"));
 
-    runTimer_.start();
+    runStart_ = QuantExt::os::nanosecondsClock();
+    runTime_ = 0;
+    runTimerRunning_ = true;
 
     try {
         structuredLogger_->clear();
         analytics();
     } catch (std::exception& e) {
         StructuredAnalyticsWarningMessage("OREApp::run()", "Error", e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         CONSOLE("Error: " << e.what());
         return;
     }
 
-    runTimer_.stop();
+    runTime_ = QuantExt::os::nanosecondsClock() - runStart_;
+    runTimerRunning_ = false;
 
     // cache the error messages because we reset the loggers
     errorMessages_ = structuredLogger_->messages();
 
-    CONSOLE("run time: " << runTimer_.format(default_places, "%w") << " sec");
+    CONSOLE("run time: " << getRunTime() << " sec");
     CONSOLE("ORE done.");
     LOG("ORE done.");
 }
@@ -514,6 +534,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
     // Only one thread at a time should call run
     static std::mutex _s_mutex;
     std::lock_guard<std::mutex> lock(_s_mutex);
+    errorMessages_.clear();
 
     // Clean start, but leave Singletons intact after run is completed
     {
@@ -532,7 +553,9 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         return;
     }
 
-    runTimer_.start();
+    runStart_ = QuantExt::os::nanosecondsClock();
+    runTime_ = 0;
+    runTimerRunning_ = true;
 
     try {
         LOG("ORE analytics starting");
@@ -572,6 +595,7 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
 
         // Run the requested analytics
         analyticsManager_->runAnalytics(mcr);
+        errorMessages_ = structuredLogger_->messages();
 
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         // Leave any report writing to the calling aplication
@@ -579,13 +603,15 @@ void OREApp::run(const QuantLib::ext::shared_ptr<MarketDataLoader> loader) {
         ostringstream oss;
         oss << "Error in ORE analytics: " << e.what();
         StructuredAnalyticsWarningMessage("OREApp::run()", oss.str(), e.what()).log();
+        errorMessages_ = structuredLogger_->messages();
         MEM_LOG_USING_LEVEL(ORE_WARNING, "Finishing OREApp::run()");
         CONSOLE(oss.str());
         QL_FAIL(oss.str());
         return;
     }
 
-    runTimer_.stop();
+    runTime_ = QuantExt::os::nanosecondsClock() - runStart_;
+    runTimerRunning_ = false;
 
     LOG("ORE analytics done");
 }
@@ -613,7 +639,10 @@ void OREApp::setupLog(Size mask, const std::string& path, const std::string& fil
     }
     QL_REQUIRE(std::filesystem::is_directory(p), "output path '" << path << "' is not a directory.");
 
-    Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    if (!file.empty())
+        Log::instance().registerLogger(QuantLib::ext::make_shared<FileLogger>(file));
+    if (bufferLog_)
+        Log::instance().registerLogger(QuantLib::ext::make_shared<BufferLogger>(mask));
     std::filesystem::path oreRootPath =
         logRootPath.empty() ? std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path()
                             : logRootPath;
@@ -788,7 +817,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setSensiPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for sensitivity analysis, using global");
+            LOG("Pricing engine data not found for sensitivity analysis, using global");
             // FIXME
             setSensiPricingEngine(pricingEngine());
         }
@@ -812,6 +841,8 @@ void OREAppInputParameters::loadParameters() {
         tmp = params_->getString("sensitivity", "outputPrecision", false);
         if (tmp != "")
             setSensiOutputPrecision(parseInteger(tmp));
+
+        loadParCurveConfigurations("sensitivity", &InputParameters::setSensiParCurveConfigurations);
     }
 
     /************
@@ -874,16 +905,12 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setStressPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for stress testing, using global");
+            LOG("Pricing engine data not found for stress testing, using global");
         }
 
         tmp = params_->getString("stress", "outputThreshold", false);
         if (tmp != "")
             setStressThreshold(parseReal(tmp));
-
-        tmp = params_->getString("stress", "optimiseRiskFactors", false);
-        if (tmp != "")
-            setStressOptimiseRiskFactors(parseBool(tmp));
 
         tmp = params_->getString("stress", "sensitivityConfigFile", false);
         if (tmp != "") {
@@ -891,37 +918,9 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load sensitivity scenario data from file: " << file);
             setStressSensitivityScenarioDataFromFile(file);
         } else {
-            WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
+            LOG("Sensitivity scenario data not loaded, don't support par stress tests");
         }
 
-        tmp = params_->getString("stress", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("stress", "accuracy", false);
-        if (tmp != "") {
-            setStressAccurary(parseReal(tmp));
-        }
         tmp = params_->getString("stress", "precision", false);
         if (tmp != "") {
             setStressPrecision((Size)parseReal(tmp));
@@ -930,6 +929,8 @@ void OREAppInputParameters::loadParameters() {
         if (tmp != "") {
             setStressGenerateCashflows(parseBool(tmp));
         }
+
+        loadParCurveConfigurations("stress", &InputParameters::setStressParCurveConfigurations);
     }
 
     /****************
@@ -964,7 +965,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setParStressPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for stress testing, using global");
+            LOG("Pricing engine data not found for stress testing, using global");
         }
 
         tmp = params_->getString("parStressConversion", "sensitivityConfigFile", false);
@@ -974,35 +975,6 @@ void OREAppInputParameters::loadParameters() {
             setParStressSensitivityScenarioDataFromFile(file);
         } else {
             WLOG("Sensitivity scenario data not loaded, don't support par stress tests");
-        }
-
-        tmp = params_->getString("parStressConversion", "lowerBoundCapVols", false);
-        if (tmp != "") {
-            setParStressLowerBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundCapVols", false);
-        if (tmp != "") {
-            setParStressUpperBoundCapFloorVolatility(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressLowerBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundDiscountFactors", false);
-        if (tmp != "") {
-            setParStressUpperBoundRatesDiscountFactor(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "lowerBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressLowerBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "upperBoundSurvivalProb", false);
-        if (tmp != "") {
-            setParStressUpperBoundSurvivalProb(parseReal(tmp));
-        }
-        tmp = params_->getString("parStressConversion", "accuracy", false);
-        if (tmp != "") {
-            setParStressAccurary(parseReal(tmp));
         }
     }
 
@@ -1038,7 +1010,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setZeroToParShiftPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for Zero to par shift conversion, using global");
+            LOG("Pricing engine data not found for Zero to par shift conversion, using global");
         }
 
         tmp = params_->getString("zeroToParShift", "sensitivityConfigFile", false);
@@ -1394,47 +1366,6 @@ void OREAppInputParameters::loadParameters() {
     }
 
     /*************
-     * XVA Sensi
-     *************/
-
-    if (analytics().find("XVA_SENSITIVITY") != analytics().end() ||
-	analytics().find("SA_CVA") != analytics().end()) {
-        tmp = params_->getString("xvaSensitivity", "marketConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Loading xva sensitivity scenario sim market parameters from file: " << file);
-            setXvaSensiSimMarketParamsFromFile(file);
-        } else {
-            WLOG("ScenarioSimMarket parameters for xva sensitivity not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "sensitivityConfigFile", false);
-        if (!tmp.empty()) {
-            string file = (setupVariables_.inputPath_ / tmp).generic_string();
-            LOG("Load xva sensitivity scenario data from file: " << file);
-            setXvaSensiScenarioDataFromFile(file);
-        } else {
-            WLOG("Xva sensitivity scenario data not loaded");
-        }
-
-        tmp = params_->getString("xvaSensitivity", "parSensitivity", false);
-        if (tmp != "")
-            setXvaSensiParSensi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputJacobi", false);
-        if (tmp != "")
-            setXvaSensiOutputJacobi(parseBool(tmp));
-
-        tmp = params_->getString("xvaSensitivity", "outputSensitivityThreshold", false);
-        if (tmp != "")
-            setXvaSensiThreshold(parseReal(tmp));
-
-	tmp = params_->getString("xvaSensitivity", "outputPrecision", false);
-        if (tmp != "")
-            setXvaSensiOutputPrecision(parseInteger(tmp));
-    }
-
-    /*************
      * XVA Explain
      *************/
 
@@ -1706,7 +1637,7 @@ void OREAppInputParameters::loadParameters() {
             LOG("Load pricing engine data from file: " << file);
             setParConversionPricingEngineFromFile(file);
         } else {
-            WLOG("Pricing engine data not found for par conversion, using global");
+            LOG("Pricing engine data not found for par conversion, using global");
         }
 
         tmp = params_->getString("zeroToParSensiConversion", "outputThreshold", false);
@@ -1798,6 +1729,31 @@ void OREAppInputParameters::loadParameters() {
         LOG("analytic: " << a);
 
     LOG("buildInputParameters done");
+}
+
+void OREAppInputParameters::loadParCurveConfigurations(const string& analytic, CurveConfigSetter setter) {
+
+    // If a par curve configuration is provided, use it as an override to the base curve configurations.
+    const auto& baseCurveConfigs = curveConfig();
+
+    // Try to load the par curve configuration overrides.
+    ext::shared_ptr<CurveConfigurations> parCurveConfigOverrides;
+    loadParameterXML<CurveConfigurations>(parCurveConfigOverrides, analytic, "parCurveConfigFile", false,
+        setupVariables_.refDataManager_, setupVariables_.iborFallbackConfig_);
+
+    if (parCurveConfigOverrides) {
+        LOG("Using the " << analytic << " par curve configurations provided in 'parCurveConfigFile'.");
+        // Make a copy of the base curve configurations to use for par sensitivities.
+        auto parCurveConfig = ext::make_shared<CurveConfigurations>(*baseCurveConfigs);
+        // Replace the override on the copy with the par curve configuration overrides.
+        // If the base configuration already had an override, any required entries from it
+        // must also be present in parCurveConfigOverrides, either as a copy or a true par override.
+        parCurveConfig->setCurveConfigOverride(parCurveConfigOverrides);
+        (this->*setter)(parCurveConfig);
+    } else {
+        LOG("The " << analytic << " par curve configurations are not provided in 'parCurveConfigFile', using global");
+        (this->*setter)(baseCurveConfigs);
+    }
 }
 
 } // namespace analytics

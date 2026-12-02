@@ -18,10 +18,12 @@
 
 #include <filesystem>
 #include <boost/test/unit_test.hpp>
+#include <orea/cube/inmemorycashflowcube.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/cube_io.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/cube/jaggedcube.hpp>
+#include <orea/cube/jointcashflowcube.hpp>
 #include <orea/engine/filteredsensitivitystream.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parametricvar.hpp>
@@ -65,6 +67,11 @@ using std::string;
 using std::vector;
 
 namespace {
+
+struct FileCleanup {
+    string filename;
+    ~FileCleanup() { std::filesystem::remove(filename); }
+};
 
 void initCube(NPVCube& cube) {
     // Set every (i,j,k,d) node to be i*1000000 + j + (k/1000000) + d*3
@@ -408,6 +415,243 @@ BOOST_FIXTURE_TEST_SUITE(OREAnalyticsTestSuite, ore::test::OreaTopLevelFixture)
 
 BOOST_AUTO_TEST_SUITE(CubeTest)
 
+BOOST_AUTO_TEST_CASE(testInMemoryCashflowCube) {
+    const Date firstDate(1, QuantLib::Jan, 2025);
+    const Date secondDate(1, QuantLib::Jan, 2026);
+    const std::set<string> ids{"trade-b", "trade-a"};
+    const vector<Date> dates{firstDate, secondDate};
+    InMemoryCashflowCube cube(ids, dates, 2);
+
+    BOOST_CHECK_EQUAL(cube.numIds(), 2);
+    BOOST_CHECK_EQUAL(cube.numDates(), 2);
+    BOOST_CHECK_EQUAL(cube.samples(), 2);
+    BOOST_CHECK_EQUAL(cube.index("trade-a"), 0);
+    BOOST_CHECK_EQUAL(cube.index("trade-b"), 1);
+    BOOST_CHECK_EQUAL(cube.index(firstDate), 0);
+    BOOST_CHECK_EQUAL(cube.index(secondDate), 1);
+    BOOST_CHECK_EQUAL(cube.index(firstDate - 1), 0);
+    BOOST_CHECK_EQUAL(cube.index(firstDate + 1), 1);
+    BOOST_CHECK_EQUAL(cube.index(secondDate - 1), 1);
+    BOOST_CHECK_EQUAL(cube.index(secondDate + 1), 2);
+    const CashflowCube& baseCube = cube;
+    BOOST_CHECK_EQUAL(baseCube.index(firstDate + 1), 1);
+    InMemoryCashflowCube noDates(ids, {}, 2);
+    BOOST_CHECK_EQUAL(noDates.index(firstDate), 0);
+    BOOST_CHECK(cube.dates() == dates);
+    BOOST_CHECK_THROW(InMemoryCashflowCube(ids, vector<Date>({secondDate, firstDate}), 2), std::exception);
+    BOOST_CHECK_THROW(InMemoryCashflowCube(ids, vector<Date>({firstDate, firstDate}), 2), std::exception);
+    BOOST_CHECK(cube.ids() == ids);
+    BOOST_CHECK_EQUAL(cube.get(0, 0, 0).size(), 0);
+
+    cube.set({"USD", 10.0}, 0, 0, 0);
+    cube.set({"USD", 5.0}, 0, 0, 0);
+    cube.set({"USD", -3.0}, 0, 0, 0);
+    cube.set({"EUR", 2.0}, 0, 0, 0);
+    cube.set({"JPY", 0.0}, 0, 0, 0);
+    cube.set({"GBP", 4.0}, 1, 1, 1);
+
+    const auto& flows = cube.get(0, 0, 0);
+    BOOST_CHECK_EQUAL(flows.size(), 3);
+    const auto positiveUsd = flows.find({"USD", 1.0});
+    BOOST_REQUIRE(positiveUsd != flows.end());
+    BOOST_CHECK_EQUAL(positiveUsd->amount, 15.0);
+    const auto negativeUsd = flows.find({"USD", -1.0});
+    BOOST_REQUIRE(negativeUsd != flows.end());
+    BOOST_CHECK_EQUAL(negativeUsd->amount, -3.0);
+    cube.set({"USD", -4.0}, 0, 0, 0);
+    BOOST_CHECK_EQUAL(negativeUsd->amount, -7.0);
+    BOOST_CHECK_EQUAL(flows.size(), 3);
+    const auto positiveEur = flows.find({"EUR", 1.0});
+    BOOST_REQUIRE(positiveEur != flows.end());
+    BOOST_CHECK_EQUAL(positiveEur->amount, 2.0);
+    const auto& otherFlows = cube.get(1, 1, 1);
+    BOOST_REQUIRE_EQUAL(otherFlows.size(), 1);
+    BOOST_CHECK_EQUAL(otherFlows.begin()->ccy, "GBP");
+    BOOST_CHECK_EQUAL(otherFlows.begin()->amount, 4.0);
+
+    const Size lastBucket = cube.index(secondDate + 1);
+    BOOST_CHECK_EQUAL(lastBucket, cube.numDates());
+    BOOST_CHECK(cube.get(0, lastBucket, 0).empty());
+    cube.set({"CHF", 6.0}, 0, lastBucket, 0);
+    cube.set({"CHF", 2.0}, 0, lastBucket, 0);
+    const auto& lastBucketFlows = cube.get(0, lastBucket, 0);
+    BOOST_REQUIRE_EQUAL(lastBucketFlows.size(), 1);
+    BOOST_CHECK_EQUAL(lastBucketFlows.begin()->ccy, "CHF");
+    BOOST_CHECK_EQUAL(lastBucketFlows.begin()->amount, 8.0);
+    BOOST_CHECK(cube.get(0, lastBucket, 1).empty());
+    BOOST_CHECK(cube.get(0, cube.index(secondDate), 0).empty());
+
+    BOOST_CHECK_THROW(cube.index("missing"), std::exception);
+    BOOST_CHECK_THROW(cube.get(cube.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(cube.get(0, cube.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(cube.get(0, 0, cube.samples()), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, cube.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, cube.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(cube.set({"USD", 1.0}, 0, 0, cube.samples()), std::exception);
+}
+
+BOOST_AUTO_TEST_CASE(testJointCashflowCube) {
+    const Date date(1, QuantLib::Jan, 2026);
+    const vector<Date> dates{date};
+    auto cube1 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b", "d"}, dates, 2);
+    auto cube2 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "c"}, dates, 2);
+    JointCashflowCube joint(cube1, cube2);
+    BOOST_CHECK_EQUAL(joint.numIds(), 4);
+    BOOST_CHECK_EQUAL(joint.numDates(), 1);
+    BOOST_CHECK_EQUAL(joint.samples(), 2);
+    BOOST_CHECK(joint.dates() == dates);
+    BOOST_CHECK_EQUAL(joint.index("a"), 0);
+    BOOST_CHECK_EQUAL(joint.index("b"), 1);
+    BOOST_CHECK_EQUAL(joint.index("c"), 2);
+    BOOST_CHECK_EQUAL(joint.index("d"), 3);
+
+    for (const auto& [id, index] : joint.idsAndIndexes()) {
+        const auto& source = (id == "b" || id == "d") ? cube1 : cube2;
+        for (Size j = 0; j <= joint.numDates(); ++j) {
+            for (Size k = 0; k < joint.samples(); ++k) {
+                source->set({"USD", 10.0}, source->index(id), j, k);
+                joint.set({"USD", 5.0}, index, j, k);
+                joint.set({"USD", -3.0}, index, j, k);
+                const auto& flows = joint.get(index, j, k);
+                BOOST_CHECK(&flows == &source->get(source->index(id), j, k));
+                BOOST_REQUIRE_EQUAL(flows.size(), 2);
+                BOOST_CHECK_EQUAL(flows.find({"USD", 1.0})->amount, 15.0);
+                BOOST_CHECK_EQUAL(flows.find({"USD", -1.0})->amount, -3.0);
+            }
+        }
+    }
+    JointCashflowCube subset(cube1, cube2, {"c", "d"});
+    BOOST_CHECK(subset.ids() == (std::set<string>{"c", "d"}));
+    BOOST_CHECK(&subset.get(0, 1, 1) == &cube2->get(cube2->index("c"), 1, 1));
+    BOOST_CHECK(&subset.get(1, 1, 1) == &cube1->get(cube1->index("d"), 1, 1));
+
+    auto cube3 = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"e"}, dates, 2);
+    JointCashflowCube three(std::vector<QuantLib::ext::shared_ptr<CashflowCube>>{cube1, cube2, cube3});
+    three.set({"EUR", 7.0}, three.index("e"), three.index(date + 1), 1);
+    BOOST_CHECK_EQUAL(cube3->get(0, 1, 1).begin()->amount, 7.0);
+
+    BOOST_CHECK_THROW(joint.get(joint.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, joint.numIds(), 0, 0), std::exception);
+    BOOST_CHECK_THROW(joint.get(0, joint.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, 0, joint.numDates() + 1, 0), std::exception);
+    BOOST_CHECK_THROW(joint.get(0, 0, joint.samples()), std::exception);
+    BOOST_CHECK_THROW(joint.set({"USD", 1.0}, 0, 0, joint.samples()), std::exception);
+}
+
+BOOST_AUTO_TEST_CASE(testJointCashflowCubeErrors) {
+    const Date date(1, QuantLib::Jan, 2026);
+    const vector<Date> dates{date};
+    auto cube = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a"}, dates, 2);
+    auto duplicate = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"a", "b"}, dates, 2);
+    auto differentDates =
+        QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, vector<Date>{date + 1}, 2);
+    auto differentSamples = QuantLib::ext::make_shared<InMemoryCashflowCube>(std::set<string>{"b"}, dates, 3);
+    const std::vector<QuantLib::ext::shared_ptr<CashflowCube>> noCubes;
+    BOOST_CHECK_THROW(JointCashflowCube joint(noCubes), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(nullptr, cube), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, nullptr), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {}, true), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"a"}, true), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, duplicate, {"missing"}), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentDates), std::exception);
+    BOOST_CHECK_THROW(JointCashflowCube joint(cube, differentSamples), std::exception);
+    JointCashflowCube subset(cube, duplicate, {"b"});
+    BOOST_CHECK_EQUAL(subset.numIds(), 1);
+    BOOST_CHECK_EQUAL(subset.index("b"), 0);
+
+    cube->set({"USD", 10.0}, cube->index("a"), 0, 0);
+    duplicate->set({"USD", 5.0}, duplicate->index("a"), 0, 0);
+    duplicate->set({"USD", -3.0}, duplicate->index("a"), 0, 0);
+    duplicate->set({"EUR", 2.0}, duplicate->index("a"), 0, 0);
+    JointCashflowCube merged(cube, duplicate);
+    const auto& flows = merged.get(merged.index("a"), 0, 0);
+    BOOST_REQUIRE_EQUAL(flows.size(), 3);
+    BOOST_CHECK_EQUAL(flows.find({"USD", 1.0})->amount, 15.0);
+    BOOST_CHECK_EQUAL(flows.find({"USD", -1.0})->amount, -3.0);
+    BOOST_CHECK_EQUAL(flows.find({"EUR", 1.0})->amount, 2.0);
+
+    JointCashflowCube custom(
+        cube, duplicate, {}, false,
+        [](CashflowCube::Flows& accumulated, const CashflowCube::Flows& input) {
+            double total = 0.0;
+            for (const auto& flow : input)
+                total += flow.amount;
+            if (total != 0.0) {
+                if (auto it = accumulated.find({"TOTAL", total}); it != accumulated.end())
+                    it->amount += total;
+                else
+                    accumulated.insert({"TOTAL", total});
+            }
+        });
+    BOOST_CHECK_EQUAL(custom.get(custom.index("a"), 0, 0).begin()->amount, 14.0);
+}
+
+BOOST_AUTO_TEST_CASE(testCashflowCubeFileIO) {
+    const Date firstDate(1, QuantLib::Jan, 2025);
+    const std::set<string> ids{"trade-b", "trade-a"};
+    for (const auto& dates : {vector<Date>{firstDate, firstDate + 365}, vector<Date>{}}) {
+        InMemoryCashflowCube cube(ids, dates, 2);
+        for (Size j = 0; j <= cube.numDates(); ++j) {
+            cube.set({"USD", 0.12345678901234567 * (j + 1)}, 0, j, 0);
+            cube.set({"USD", -987.6543210987654 * (j + 1)}, 0, j, 0);
+            cube.set({"EUR", 3.0}, 0, j, 0);
+            cube.set({"GBP", 4.0}, 1, j, 1);
+        }
+        for (const string extension : {".csv", ".txt", ".csv.gz"}) {
+            const string filename = unique_path().string() + extension;
+            FileCleanup cleanup{filename};
+            for (unsigned int level : {1u, 9u}) {
+                saveCashflowCube(filename, cube, level);
+                const auto loaded = loadCashflowCube(filename);
+                BOOST_CHECK(loaded->ids() == cube.ids());
+                BOOST_CHECK(loaded->dates() == cube.dates());
+                BOOST_CHECK_EQUAL(loaded->numDates(), cube.numDates());
+                BOOST_CHECK_EQUAL(loaded->samples(), cube.samples());
+                for (const auto& [id, i] : cube.idsAndIndexes()) {
+                    for (Size j = 0; j <= cube.numDates(); ++j) {
+                        for (Size k = 0; k < cube.samples(); ++k) {
+                            const auto& expected = cube.get(i, j, k);
+                            const auto& actual = loaded->get(loaded->index(id), j, k);
+                            BOOST_REQUIRE_EQUAL(actual.size(), expected.size());
+                            for (const auto& flow : expected) {
+                                const auto it = actual.find(flow);
+                                BOOST_REQUIRE(it != actual.end());
+                                BOOST_CHECK_EQUAL(it->amount, flow.amount);
+                            }
+                        }
+                    }
+                }
+            }
+            InMemoryCashflowCube emptyCube(ids, dates, 2);
+            saveCashflowCube(filename, emptyCube);
+            const auto empty = loadCashflowCube(filename);
+            BOOST_CHECK(empty->get(0, empty->numDates(), 0).empty());
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testCashflowCubeFileIOErrors) {
+    const string filename = unique_path().string() + ".csv";
+    FileCleanup cleanup{filename};
+    BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+    InMemoryCashflowCube cube({"trade"}, {}, 1);
+    BOOST_CHECK_THROW(saveCashflowCube(filename + "/cube.csv", cube), std::exception);
+    for (const string record : {"0,0,0,USD,invalid", "1,0,0,USD,1", "0,1,0,USD,1", "0,0,1,USD,1",
+                               "0,0,0USD,1", "0,0,0,USD,1,"}) {
+        saveCashflowCube(filename, cube);
+        {
+            std::ofstream out(filename, std::ios::app);
+            out << record << '\n';
+        }
+        BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+    }
+    {
+        std::ofstream out(filename);
+        out << "# numIds     : 1\n";
+    }
+    BOOST_CHECK_THROW(loadCashflowCube(filename), std::exception);
+}
+
 BOOST_AUTO_TEST_CASE(testSinglePrecisionInMemoryCube) {
     // trades, dates, samples
     std::set<string> ids {string("id")}; // the overlap doesn't matter
@@ -594,10 +838,8 @@ BOOST_AUTO_TEST_CASE(testCubeCompressionLevel) {
     string filename1 = unique_path().string() + ".csv.gz";
     string filename9 = unique_path().string() + ".csv.gz";
 
-    auto cleanup = std::shared_ptr<void>(nullptr, [&](void*) {
-        std::filesystem::remove(filename1);
-        std::filesystem::remove(filename9);
-    });
+    FileCleanup cleanup1{filename1};
+    FileCleanup cleanup9{filename9};
 
     // Save with level 1 (fastest, largest)
     saveCube(filename1, NPVCubeWithMetaData{cube, nullptr, QuantLib::ext::nullopt, QuantLib::ext::nullopt}, 1);

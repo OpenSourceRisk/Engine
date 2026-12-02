@@ -149,7 +149,7 @@ BOOST_AUTO_TEST_CASE(test2FAgainstMC) {
     MultiPathGeneratorSobolBrownianBridge pgen(process, grid, SobolBrownianGenerator::Steps, 42);
 
     MultiPath p;
-    Array x(4);
+    Array x(3);
 
     boost::accumulators::accumulator_set<
         double, boost::accumulators::stats<boost::accumulators::tag::mean,
@@ -164,10 +164,9 @@ BOOST_AUTO_TEST_CASE(test2FAgainstMC) {
         x[0] = p[0].back();
         x[1] = p[1].back();
         x[2] = p[2].back();
-        x[3] = p[3].back();
         modelDiscount->state(x);
         modelForward->state(x);
-        acc(std::max(swap->NPV(), 0.0) / hwModel->numeraire(T, x, discount));
+        acc(std::max(swap->NPV(), 0.0) / hwModel->numeraireRatio(T, x, discount));
     }
 
     Real mcNpv = boost::accumulators::mean(acc);

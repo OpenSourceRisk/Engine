@@ -44,9 +44,10 @@ public:
         // valuation date
         asof_ = Date(22, Aug, 2016);
 
-        QuantLib::ext::shared_ptr<ore::data::Conventions> conventions = QuantLib::ext::make_shared<Conventions>();
-        conventions->add(QuantLib::ext::make_shared<ore::data::FXConvention>("EUR-USD-FX", "0", "EUR", "USD", "10000",
-                                                                     "USD,EUR", "true"));
+        auto conventions = ext::make_shared<Conventions>();
+        FXConvention::SettlementData usdEurSd{ "USD,EUR", {} };
+        auto usdEurConv = ext::make_shared<FXConvention>("EUR-USD-FX", usdEurSd, "EUR", "USD", "10000");
+        conventions->add(usdEurConv);
         InstrumentConventions::instance().setConventions(conventions);
 
         // build vectors with dates and discount factors
@@ -244,7 +245,7 @@ BOOST_AUTO_TEST_CASE(testCcySwapWithResetsPrice) {
 
     // check if sum(XNL) on resetting leg is zero
     Real sumXNL = 0;
-    const vector<Leg>& legs = swap2->legs();
+    const vector<Leg>& legs = ore::data::getLegs(swap2->instrument()->legInfo());
     for (Size i = 3; i < legs.size(); i++) {
         const QuantLib::Leg& leg = legs[i];
         for (Size j = 0; j < leg.size(); j++) {
@@ -361,7 +362,7 @@ BOOST_AUTO_TEST_CASE(testCcySwapWithResetsStartDatePrice) {
 
     // check if sum(XNL) on resetting leg is zero
     Real sumXNL = 0;
-    const vector<Leg>& legs = swap2->legs();
+    const vector<Leg>& legs = ore::data::getLegs(swap2->instrument()->legInfo());
     for (Size i = 3; i < legs.size(); i++) {
         const QuantLib::Leg& leg = legs[i];
         for (Size j = 0; j < leg.size(); j++) {

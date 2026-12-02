@@ -24,7 +24,10 @@
 #pragma once
 
 #include <ored/model/assetmodelbuilderbase.hpp>
+
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
+#include <qle/models/irmodel.hpp>
+
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/models/equity/piecewisetimedependenthestonmodel.hpp>
 
@@ -32,6 +35,7 @@ namespace ore {
 namespace data {
 
 using namespace QuantLib;
+using namespace QuantExt;
 
 /*! This class provides three Heston Model calibration approaches
 
@@ -71,6 +75,7 @@ public:
     HestonModelCalibration(
         const std::string& indexName, const ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::vector<Period>& expiries = {3 * Months, 6 * Months, 1 * Years, 2 * Years, 3 * Years, 5 * Years},
+        const std::set<Date>& effectiveSimulationDates = {}, const std::string& referenceCalibrationGrid = {},
         const std::vector<Real>& moneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::vector<Period>& varianceTerms = {1 * Months, 2 * Months, 3 * Months, 6 * Months, 9 * Months,
                                                     1 * Years, 15 * Months, 18 * Months, 21 * Months, 2 * Years,
@@ -82,13 +87,18 @@ public:
         const std::vector<Real>& maximumInitialValues = {0.1, 20, 3, 0.9, 0.1}, Real relaxedFellerConstraint = 1.0,
         Size maxCalibrationAttempts = 0, Real earlyExitThreshold = 0.005, Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
-        const bool dontCalibrate = false)
-        : indexName_(indexName), process_(process), expiries_(expiries), moneyness_(moneyness),
-          varianceTerms_(varianceTerms), initialValues_(initialValues), fixedValues_(fixedValues),
-          calibrationMethod_(calibrationMethod), maximumInitialValues_(maximumInitialValues),
+        const ext::shared_ptr<IrModel>& ir_r = {}, const ext::shared_ptr<IrModel>& ir_q = {},
+        const Matrix& ir_h_corr = {}, const std::size_t genericMcEngineSamples = 8192,
+        const std::size_t genericMcEngineTimeStepsPerYear = 24, const bool dontCalibrate = false)
+        : indexName_(indexName), process_(process), expiries_(expiries),
+          effectiveSimulationDates_(effectiveSimulationDates), referenceCalibrationGrid_(referenceCalibrationGrid),
+          moneyness_(moneyness), varianceTerms_(varianceTerms), initialValues_(initialValues),
+          fixedValues_(fixedValues), calibrationMethod_(calibrationMethod), maximumInitialValues_(maximumInitialValues),
           relaxedFellerConstraint_(relaxedFellerConstraint), maxCalibrationAttempts_(maxCalibrationAttempts),
           earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError),
-          discretization_(discretization), dontCalibrate_(dontCalibrate) {}
+          discretization_(discretization), ir_r_(ir_r), ir_q_(ir_q), ir_h_corr_(ir_h_corr),
+          genericMcEngineSamples_(genericMcEngineSamples),
+          genericMcEngineTimeStepsPerYear_(genericMcEngineTimeStepsPerYear), dontCalibrate_(dontCalibrate) {}
 
     ext::shared_ptr<HestonModel> model();
 
@@ -104,8 +114,8 @@ public:
 private:
     class VarianceCalculator : public GeneralisedReplicatingVarianceSwapEngine {
     public:
-        VarianceCalculator(const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process)
-            : GeneralisedReplicatingVarianceSwapEngine(QuantLib::ext::shared_ptr<QuantLib::Index>(), process,
+        VarianceCalculator(const ext::shared_ptr<GeneralizedBlackScholesProcess>& process)
+            : GeneralisedReplicatingVarianceSwapEngine(ext::shared_ptr<Index>(), process,
                                                        process->riskFreeRate()) {
 	    settings_.bounds = VarSwapSettings::Bounds::Fixed;
             settings_.fixedMinStdDevs = -3.0;
@@ -123,7 +133,7 @@ private:
     // Randomised initial values, calibrate the model repeatedly and keep best result  
     ext::shared_ptr<HestonModel> model2();
 
-    void buildHelpers(const QuantLib::ext::shared_ptr<PricingEngine>& engine);
+    void buildHelpers();
     void buildExpectedVariances();
     void logCalibration(AssetModelCalibrationResults& results);
     Real getRMSE();
@@ -131,8 +141,9 @@ private:
     // Inputs
     std::string indexName_;
     ext::shared_ptr<GeneralizedBlackScholesProcess> process_;
-    std::set<Date> effectiveSimulationDates_;
     std::vector<Period> expiries_;
+    std::set<Date> effectiveSimulationDates_;
+    std::string referenceCalibrationGrid_;
     std::vector<Date> expiryDates_;
     std::vector<Real> moneyness_;
     std::vector<Real> strikes_; // expiryDates * moneyness
@@ -146,9 +157,13 @@ private:
     Size maxCalibrationAttempts_;
     Real earlyExitThreshold_;
     Real maxAcceptableError_;
-    Period minimumPiecewiseCalibrationExpiry_ = 1*Months;
-    Period minimumPiecewiseCalibrationStepSize_ = 1*Months;
     HestonProcess::Discretization discretization_;
+    // for stoch ir calibration (and only for this case)
+    ext::shared_ptr<IrModel> ir_r_,ir_q_;
+    Matrix ir_h_corr_;
+    std::size_t genericMcEngineSamples_ = 8192;
+    std::size_t genericMcEngineTimeStepsPerYear_ = 24;
+    //
     bool dontCalibrate_;
 
     // Results

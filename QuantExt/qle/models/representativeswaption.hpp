@@ -24,7 +24,7 @@
 #pragma once
 
 #include <qle/models/lgm.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 
 #include <ql/cashflows/floatingratecoupon.hpp>
 #include <ql/indexes/swapindex.hpp>
@@ -80,8 +80,8 @@ private:
     Leg modelLinkedUnderlying_;
     std::vector<bool> modelLinkedUnderlyingIsPayer_;
 
-    std::map<std::string, QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected>> modelForwardCurves_;
-    QuantLib::ext::shared_ptr<LgmImpliedYtsFwdFwdCorrected> modelDiscountCurve_, modelSwapIndexForwardCurve_,
+    std::map<std::string, QuantLib::ext::shared_ptr<ModelImpliedYtsFwdFwdCorrected>> modelForwardCurves_;
+    QuantLib::ext::shared_ptr<ModelImpliedYtsFwdFwdCorrected> modelDiscountCurve_, modelSwapIndexForwardCurve_,
         modelSwapIndexDiscountCurve_;
     QuantLib::ext::shared_ptr<SwapIndex> swapIndexBaseFinal_, modelSwapIndexBase_;
 };

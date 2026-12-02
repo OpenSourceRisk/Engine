@@ -16,15 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/creditdefaultswapoption.hpp>
+#include <ored/portfolio/builders/payment.hpp>
 #include <ored/portfolio/creditdefaultswapoption.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/time/daycounters/actual360.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
+#include <qle/instruments/payment.hpp>
+#include <qle/cashflows/typedcashflow.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -284,15 +289,10 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     addProductModelEngine(*cdsOptionEngineBuilder);
 
     // Set Trade members.
-    legs_ = { cds->coupons() };
-    legCurrencies_ = { npvCurrency_ };
-    legPayers_ = { legData.isPayer() };
+    std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
 
     // Include premium if enough information is provided
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string marketConfig = cdsOptionEngineBuilder->configuration(MarketContext::pricing);
-    addPremium(engineFactory, ccy, marketConfig, additionalInstruments, additionalMultipliers);
 
     // Instrument wrapper depends on the settlement type.
     Position::Type positionType = parsePositionType(option_.longShort());
@@ -302,14 +302,20 @@ void CreditDefaultSwapOption::buildNoDefault(const QuantLib::ext::shared_ptr<Eng
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
         Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(cdsOption, indicatorLongShort,
-            additionalInstruments, additionalMultipliers);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(cdsOption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), indicatorLongShort,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
-        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(cdsOption, isLong, exerciseDate, exerciseDate, 
-            isPhysical, cds, 1.0, 1.0, additionalInstruments, additionalMultipliers);
+        auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(cds, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(cdsOption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, exerciseDate, exerciseDate, isPhysical,
+            underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
+    addPremium(engineFactory, ccy, marketConfig);
 
     additionalData_["exerciseDate"] = to_string(exerciseDate);
     Date today = Settings::instance().evaluationDate();
@@ -337,44 +343,41 @@ void CreditDefaultSwapOption::buildDefaulted(const QuantLib::ext::shared_ptr<Eng
     Position::Type positionType = parsePositionType(option_.longShort());
     Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
 
-    // Use the add premiums method to add the payment.
+    // The front-end protection payment is the main instrument after default.
     string marketConfig = Market::defaultConfiguration;
     auto ccy = parseCurrency(notionalCurrency_);
-    vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date premiumPayDate =
-        addPremiums(additionalInstruments, additionalMultipliers, indicatorLongShort,
-                    PremiumData(amount, notionalCurrency_, paymentDate), 1.0, ccy, discountCurve, engineFactory, marketConfig);
+    auto qlInst = QuantLib::ext::make_shared<QuantExt::Payment>(amount, ccy, paymentDate);
+    auto builder = QuantLib::ext::dynamic_pointer_cast<PaymentEngineBuilder>(engineFactory->builder("Payment"));
+    QL_REQUIRE(builder, "Expected a Payment engine builder for CDS option " << id() << ".");
+    qlInst->setPricingEngine(builder->engine(ccy, ccy, discountCurve));
     DLOG("FEP payment (date = " << paymentDate << ", amount = " << amount << ") added for CDS option " << id() << ".");
 
-    // Use the instrument added as the main instrument and clear the vectors
-    auto qlInst = additionalInstruments.back();
-    QL_REQUIRE(qlInst, "Expected a FEP payment to have been added for CDS option " << id() << ".");
-    maturity_ = std::max(paymentDate, premiumPayDate);
-    maturityType_ = maturity_ == paymentDate ? "Payment Date" : "Premium Pay Date";
-    additionalInstruments.clear();
-    additionalMultipliers.clear();
-
-    // Include premium if enough information is provided
-    addPremium(engineFactory, ccy, marketConfig, additionalInstruments, additionalMultipliers);
+    maturity_ = paymentDate;
+    maturityType_ = "Payment Date";
+    std::vector<LegInfo> legInfo{{{QuantLib::ext::make_shared<TypedCashFlow>(amount / indicatorLongShort,
+                                      qlInst->cashFlow()->date(), TypedCashFlow::Type::Premium)},
+        notionalCurrency_, false, LegCashflowInclusion::Always}};
 
     // Instrument wrapper.
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, indicatorLongShort,
-        additionalInstruments, additionalMultipliers);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), indicatorLongShort,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+    Date lastPremiumDate = addPremium(engineFactory, ccy, marketConfig);
+    maturity_ = std::max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
 }
 
 Date CreditDefaultSwapOption::addPremium(const QuantLib::ext::shared_ptr<EngineFactory>& ef,
     const Currency& tradeCurrency,
-    const string& marketConfig,
-    vector<QuantLib::ext::shared_ptr<Instrument>>& additionalInstruments,
-    vector<Real>& additionalMultipliers) {
+    const string& marketConfig) {
         // The premium amount is always provided as a non-negative amount. Assign the correct sign here i.e.
         // pay the premium if long the option and receive the premium if short the option.
         Position::Type positionType = parsePositionType(option_.longShort());
         Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        return addPremiums(additionalInstruments, additionalMultipliers, indicatorLongShort, option_.premiumData(),
+        return instrument_->addPremiums(indicatorLongShort, option_.premiumData(),
                            -indicatorLongShort, tradeCurrency, discountCurve, ef, marketConfig);
 }
 

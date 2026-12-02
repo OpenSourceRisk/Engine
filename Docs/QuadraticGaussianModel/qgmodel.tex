@@ -1,0 +1,444 @@
+\documentclass{amsart}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage[miktex]{gnuplottex}
+\usepackage{epstopdf}
+\usepackage{minted}
+\usepackage{color,soul}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\newtheorem{theorem}{Theorem}
+\theoremstyle{plain}
+\newtheorem{acknowledgement}{Acknowledgement}
+\newtheorem{algorithm}{Algorithm}
+\newtheorem{axiom}{Axiom}
+\newtheorem{case}{Case}
+\newtheorem{claim}{Claim}
+\newtheorem{conclusion}{Conclusion}
+\newtheorem{condition}{Condition}
+\newtheorem{conjecture}{Conjecture}
+\newtheorem{corollary}{Corollary}
+\newtheorem{criterion}{Criterion}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+\newtheorem{exercise}{Exercise}
+\newtheorem{lemma}{Lemma}
+\newtheorem{notation}{Notation}
+\newtheorem{problem}{Problem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newtheorem{solution}{Solution}
+\newtheorem{summary}{Summary}
+\numberwithin{equation}{section}
+%--------------------------------------------------------
+
+\begin{document}
+
+\title{Quadratic Gaussian (QG) n-factor model}
+
+\date{9 July 2026}
+
+\begin{abstract}
+Specification of quadratic Gaussian n-factor model.
+\end{abstract}
+\maketitle
+
+\tableofcontents
+
+\section{Quadratic Gaussian multi-factor Interest Rate Model}\label{sec:general_qg_model}
+
+\subsection{Basic Setup}
+
+We follow \cite{Andersen_Piterbarg_2010}, 12.3. We use a $(m+1) \times (n+1)$ matrix $g(t)$ with of the form
+
+\begin{equation}
+g(t) = \begin{pmatrix}
+       g_r(t) & 0      \\
+            0 & g_v(t)
+       \end{pmatrix}
+\end{equation}
+
+with an $m \times n$ matrix $g_r(t)$ and an $1 \times 1$ matrix $g_v(t)$. $g_r(t)$ is the volatility of the curve
+factors and $g_v(t)$ is the volatility of the (single) volatility factor. Note that our set up is slightly more general
+than that in \cite{Andersen_Piterbarg_2010}, where $m=n$.
+
+
+The driftess state $z(t)$ evolves according to
+
+\begin{equation}
+dz(t) = g(t)^T dW(t)
+\end{equation}
+
+with a $(m+1)$ dimensional Brownian motion $W(t)$ in risk neutral measure $Q$. We rewrite the state as
+$x(t) = H(t) z(t)$ with an $(n+1) \times (n+1)$ matrix $H(t)$
+
+\begin{equation}
+H(t) = \begin{pmatrix}
+       h_1(t) & 0 & \ldots & 0 \\
+       0 & h_2(t) & \ldots & 0 \\
+       \vdots & & \ddots   & \vdots \\
+       0 & 0 & \ldots & h_{n+1}(t)
+       \end{pmatrix}
+\end{equation}
+
+and
+
+\begin{equation}
+  h_i(t) = e^{-\int_0^t \kappa_i(u) du}
+\end{equation}
+
+where $\kappa_i(t)$ is a mean reversion, $i = 1, \ldots, n+1$. Ito's lemma yields the dynamics
+
+\begin{equation}\label{dynamics}
+dx(t) = -\kappa(t) x(t) dt + ( g(t)H(t) )^T dW(t) = -\kappa(t) x(t) dt + \sigma^T(t) dW(t)
+\end{equation}
+
+under $Q$, with the $(m+1) \times (n+1)$ matrix $\sigma = g(t)H(t)$ and with the mean reversion matrix
+
+\begin{equation}
+\kappa(t) = \begin{pmatrix}
+       \kappa_1(t) & 0 & \ldots & 0 \\
+       0 & \kappa_2(t) & \ldots & 0 \\
+       \vdots & & \ddots   & \vdots \\
+       0 & 0 & \ldots & \kappa_{n+1}(t)
+       \end{pmatrix}
+\end{equation}
+
+The short rate $r(t)$ is defined as
+
+\begin{equation}\label{shortrate}
+r(t) = x(t)^T \gamma(t) x(t) + {\bar x}(t) + a(t) + f(0,t)
+\end{equation}
+
+with
+
+\begin{equation}
+{\bar x}(t) := (1, \ldots, 1, 0) x(t)
+\end{equation}
+
+with a $(n+1) \times (n+1)$ matrix $\gamma(t)$, and a $n+1$ deterministic, but time dependent vector $a(t)$, which is
+used to fit the initial rate curve. Note that the last component of $x(t)$ does not contribute to $r(t)$ via ${\bar x}$
+in \ref{shortrate}, but only via the quadratic term.
+
+The matrix $\gamma(t)$ is parametrized as follows, with additional parameters $\eta(t) > 0$, $\omega(t) \in [-1,1]$ and
+${\bar \omega}(t) := \sqrt{1-\omega(t)^2}$.
+
+\begin{equation}
+\gamma(t) = \begin{pmatrix}
+      \ddots     & \vdots                                 &           &   \vdots                         \\
+      \ldots     & \eta(t)\omega(t)                       &           &   \frac{1}{2}\eta(t){\bar \omega}(t)   \\
+                 &                                        &  \ddots   &    \vdots                        \\
+      \ldots     & \frac{1}{2}\eta(t){\bar \omega}(t)     &  \ldots   &  0                               \\
+      \end{pmatrix}
+\end{equation}
+
+
+Note that $\gamma(t)$ is symmetric and constant in time if and only if $\eta$ and $\omega$ are constant in time. We can
+rewrite \ref{shortrate} as
+
+\begin{equation}\label{shortrate2}
+r(t) = \left( 1 + \eta(t) \left( \omega {\bar x}(t) + {\bar \omega}(t) x_{n+1}(t) \right) \right) {\bar x}(t) + a(t) + f(0,t)
+\end{equation}
+
+Comparing \ref{shortrate2} with (12.82) in \cite{Andersen_Piterbarg_2010} we see that \ref{shortrate2} reduces to
+(12.82) when we set $\kappa_{n+1} = 0$, since then $h_{n+1} \equiv 1$ and $x_{n+1} = h_{n+1}z_{n+1} = z_{n+1}$.
+
+\subsection{Zero Bond Pricing}
+
+We aim to derive a formula for the conditional zero bond price. We normalize the conditional zero bond price to an
+initial curve with constant discount factor $1$ by subtracting $f(0,t)$ in the integral over the short rate:
+
+\begin{equation}\label{zeroBondFormula}
+P(t,T,x) = E\left( e^{-\int_t^T (r(u)-f(0,u)) du}  \mid  x(t) = x \right)
+\end{equation}
+
+where the expectation is taken in the risk neutral measure $Q$. The Feynman-Kac formula in $(n+1)$ dimensions yields
+
+\begin{equation}\label{feynman_kac}
+P_t - \sum_{i=1}^{n+1} \kappa_i x_i P_{x_i} + \frac{1}{2} \sum_{i,j=1}^{n+1} \Sigma_{i,j} P_{x_i x_j} = r P
+\end{equation}
+
+where we omit the arguments $t, T, x$ and denote partial differentiation by subscripts. Here,
+
+\begin{equation}
+\Sigma_{i,j} = \sigma^T \sigma = \sum_{k=1}^{m+1} \sigma_{k,i} \sigma_{k,j}
+\end{equation}
+
+We use the ansatz
+
+\begin{equation}\label{ansatz}
+P(t,T,x) = e^{ x^T C(t,T) x + B(t,T)^T x + A(t,T)}
+\end{equation}
+
+with unknown functions $C: \mathbb{R}^2 \rightarrow \mathbb{R}^{n+1,n+1}$,
+$B: \mathbb{R}^2 \rightarrow \mathbb{R}^{n+1}$, $A:\mathbb{R}^2 \rightarrow \mathbb{R}$. Note that $C(t,T)$ can always
+be chosen as a symmetric matrix, which we assume from here on out.
+
+The partial derivatives of $P = P(t,T,x)$ are calculated as follows. The time derivative is
+
+\begin{equation}\label{partialP_t}
+P_t = P \left( x^T C_t x + B_t^T x + A_t \right)
+.\end{equation}
+
+The partial derivative w.r.t. $x_i$ is
+
+\begin{equation}\label{partialP_x}
+P_{x_i} = P \left( 2 \sum_{k=1}^{n+1} C_{i,k} x_k + B_i \right)
+\end{equation}
+
+The second partial derivative w.r.t. $x_i$, $x_j$ is
+
+\begin{equation}\label{partialP_xx}
+P_{x_i x_j} = 2 P \left( C_{i,j} + \sum_{k,l}^{n+1} C_{i,k}C_{j,l} x_k x_l + B_i \sum_{k=1}^{n+1} C_{j,k} x_k + B_j \sum_{k=1}^{n+1} C_{i,k} x_k \right)
+\end{equation}
+
+Inserting \ref{partialP_t}, \ref{partialP_x}, \ref{partialP_xx} and \ref{shortrate2} into \ref{feynman_kac} and comparing
+  the coefficients of $x_ix_j$, $x_i$ and $1$, we get an ODE system:
+
+\begin{eqnarray}\label{ricatti1}
+\frac{\partial}{\partial t} C_{i,j} - (\kappa_i + \kappa_j) C_{i,j} + 2 \sum_{a,b=1}^{n+1} \Sigma_{a,b} C_{a,i} C_{b,j}       &=& \gamma_{i,j}(t)  \\
+\label{ricatti2}
+\frac{\partial}{\partial t} B_i - \kappa_i B_i + 2 \sum_{a,b=1}^{n+1} \Sigma_{a,b} B_a C_{b,i}                                &=& 1_{i\leq n} \\
+\label{ricatti3}
+\frac{\partial}{\partial t} A   + \sum_{a,b=1}^{n+1} \Sigma_{a,b} (C_{a,b}+ \frac{1}{2} B_aB_b)                               &=& a(t)
+\end{eqnarray}
+
+for $i,j = 1, \ldots, n+1$. The initial condition for the ODE at $t=T$ is $C(T,T) = B(T,T) = A(T,T) = 0$.
+
+We note that if $\kappa, \sigma$ (and thus $\Sigma$) and $\gamma$ are constant in time, then $B, C$ will be functions of
+$\tau := T-t$, which allows to speed up the calculation of $B,C$ dramatically (linear vs. quadratic complexity in number
+of grid points). Since $a(t)$ is not constant in $t$, there is no such simplification for $A$ though.
+
+\ref{ricatti3} contains the unknown deterministic function $a(t)$ which serves as a convexity adjustment to match the
+initial yield curve, see \ref{shortrate}. Since
+
+
+\begin{equation}
+\frac{\partial}{\partial t} A(t,T) = a(t) - \sum_{a,b=1}^{n+1}  \Sigma_{a,b}(t) \left( C_{a,b}(t,T)+ \frac{1}{2} B_a(t,T)B_b(t,T) \right) =: a(t) - \Lambda(t,T)
+\end{equation}
+
+and using $A(T,T)=0$ we can write
+
+\begin{equation}
+A(t,T) = - \int_t^T a(u) du + \int_t^T \Lambda(u,T) du
+\end{equation}
+
+Since $x(0)=0$ we know from \ref{ansatz} that $A(0,T) = 0$, because $P(0,T,x(0)) = 1$ for all $T$ (remember we have
+normalized $P$). Therefore,
+
+\begin{equation}
+A(0,T) = - \int_0^T a(u) du + \int_0^T \Lambda(u,T) du = 0
+\end{equation}
+
+or
+
+\begin{equation}\label{impl_a}
+\int_0^T a(u) du = \int_0^T \Lambda(u,T) du
+\end{equation}
+
+Differentiating w.r.t. $T$ (using the Leibniz rule for differentiation of parameter integrals) gives
+
+\begin{equation}
+a(T) = \Lambda(T,T) + \int_t^T \frac{\partial}{\partial T}\Lambda(u,T) du
+\end{equation}
+
+Inserting the definition of $\Lambda$ and using
+$\Lambda(T,T)=0$ we get
+
+\begin{equation}\label{explicit_a}
+a(T) = \int_0^T \frac{\partial}{\partial T} \Lambda(u,T) du
+\end{equation}
+
+In practice, we do not implement the explicit expression \ref{explicit_a} for $a(t)$, but rather \ref{impl_a} to
+determine
+
+\begin{equation}
+{\bar a}_i := \frac{1}{t_{i+1} - t_i} \left( \int_{0}^{t_{i+1}} \Lambda(u,t_{i+1}) du - \int_{0}^{t_{i}} \Lambda(u,t_{i}) du \right)
+\end{equation}
+
+on a discrete grid $t_0, \ldots, t_N$ and interpolate ${\bar a}_i$ linearly between the midpoints $(t_{i+1}+t_i)/2$,
+which will reproduce the correct average of $a(t)$ over each interval of the grid.
+
+\subsection{Swaption Pricing}
+
+Although we do not use this, we note for completeness that $A(t,T)$ can be computed from $B(t,T)$, $C(t,T)$
+
+\begin{equation}
+A(t,T) = -\ln E^t \left(e^{x(t)^T C(t,T)x(t) + B(t,T)^T x(t)}\right)
+\end{equation}
+
+with the expectation is taken in the $t$ forward measure. This compares to \cite{Andersen_Piterbarg_2010}, (12.69).
+
+We now derive the drift of the measure change from bank account to $T$ forward. From \ref{ansatz} we get
+
+\begin{equation}
+\frac{dP(t,T)}{P(t,T)} = (...) dt + (2x(t)^TC(t,T) + B(t,T))\sigma(t)^T dW
+\end{equation}
+
+and from that and the Girsanov theorem
+
+\begin{equation}
+dW^T(t) = dW(t) - \sigma(t)(2C(t,T)x(t) + B(t,T)) dt
+\end{equation}
+
+(which compares to 12.70 in \cite{Andersen_Piterbarg_2010}). The state process in the $T$ forward measure evolves as follows:
+
+\begin{equation}
+dx(t) = (m^T(t) - k^T(t) x(t)) dt + \sigma(t)^T dW^T(t)
+\end{equation}
+
+with
+
+\begin{eqnarray}
+k^T(t) &=& -2\sigma(t)^T\sigma(t)C(t,T) + \kappa(t) \\
+m^T(t) &=& \sigma(t)^T\sigma(t)B(t,T)
+\end{eqnarray}
+
+which compares to proposition 12.3.3 in \cite{Andersen_Piterbarg_2010}. The conditional expectation of $x(s)$ given
+$x(t)=x$ under the $T-$ forward measure, cf. \cite{Andersen_Piterbarg_2010}, 12.3.4, becomes
+
+\begin{equation}
+m^T(t,s,x)   = J_{k^T}(s)J_{k^T}(t)^{-1}x + J_{k^T}(s)\int_t^s J_{k^T}(u)^{-1}\sigma(u)^T\sigma(u)B(u,T)du \\
+\end{equation}
+
+and the conditional variance
+
+\begin{equation}
+\nu^T(t,s,x) = J_{k^T}(s) \left( \int_t^s J_{k^T}(u)^{-1} \sigma^T(u)\sigma(u) \left(J_{k^T}(u)^{-1}\right)^T du \right) J_{k^T}(s)^T
+\end{equation}
+
+with $J_{k^T}(t)$ defined by $J_{k^T}(0) = I$ and then matrix valued ODE
+
+\begin{equation}
+\frac{d}{dt} J_{k^T}(t) = -k^T(t) J_{k^T}(t)
+\end{equation}
+
+in our notation. Lemma 12.3.6 in \cite{Andersen_Piterbarg_2010} carries over unchanged, i.e. the density $\psi(x)$ of
+$x(T_0)$ in the annuity measure is given by
+
+\begin{equation}
+\psi^A(x) = \sum_{i=0}^{N-1} w_i^A \phi\left( x,  m^{T_{i+1}}(0,T_0,0), \nu^{T_{i+1}}(0,T_0,0) \right)
+\end{equation}
+
+with
+
+\begin{equation}
+w_i^A = \frac{\tau_iP(0,T_{i+1})}{A(0)}
+\end{equation}
+
+where we assume $N$ payments on the fixed leg of the underlying swap with accrual fractions $\tau_i$, $i=0,\ldots,N-1$
+and payment times $T_1,\ldots,T_N$. $T_0$ denotes the accrual start date of the underlying swap.
+
+To see this, note that for any scalar function $g$ we have
+
+\begin{equation}
+  E^A\left( g(x(T_0) \right) = E^{T_0}\left( g(x(T_0)) \frac{A(T_0)P(0,T_0)}{A(0)}\right)
+\end{equation}
+
+by measure change from the annuity to the $T_0$ forward measure. Writing out the annuity on the rhs we get
+
+\begin{equation}
+  E^A\left( g(x(T_0) \right) = \frac{P(0,T_0)}{A(0)} \sum_i E^{T_0}\left( g(x(T_0)) \tau_i P(T_0,T_{i+1}) \right)
+\end{equation}
+
+and changing the measure from $T_0$ to $T_{i+1}$ for each term in the sum we arrive at
+
+\begin{equation}
+  E^A\left( g(x(T_0) \right) = \sum_i \frac{P(0,T_{i+1}) \tau_i}{A(0)}  E^{T_{i+1}}\left( g(x(T_0)) \right)
+\end{equation}
+
+Writing the lhs and rhs as integrals
+
+\begin{equation}
+  \int g(x) \psi^A(x) dx =  \sum_i \frac{P(0,T_{i+1}) \tau_i}{A(0)} \int g(x) \phi\left( x,  m^{T_{i+1}}, \nu^{T_{i+1}} \right) dx
+\end{equation}
+
+and noting that this equality holds for any measurable function $g$ we see that the densities against we integrate on
+the lhs and rhs must be indentical almost everywhere.
+
+The next step is to express all $m^{T_{i+1}}(0,T_0,0)$ in terms of $m^{T_0}(0,T_0,0)$. The measure change formula gives
+
+\begin{equation}
+E^{T_{i+1}}( x(T_0) ) = E^{T_0}\left( x(T_0) \frac{P(T_0, T_{i+1})P(0,T_0)}{P(0,T_{i+1})}\right)
+\end{equation}
+
+which is
+
+\begin{equation}
+E^{T_{i+1}}( x(T_0) ) = \frac{E^{T_0}\left( x(T_0) P(T_0, T_{i+1}) \right) P(0,T_0)}{P(0,T_{i+1})}
+\end{equation}
+
+and since $P(t,T_{i+1}) / P(t,T_0)$ is a martingale in the $T_0$ forward measure we have
+
+\begin{equation}
+\frac{P(0,T_{i+1})}{P(0,T_0)} = E^{T_0}( P(T_0,T_{i+1} ) )
+\end{equation}
+
+in other words, then mean
+
+\begin{equation}\label{m_t_ip1}
+m^{T_{i+1}} = E^{T^{i+1}}(x(T_0)) = \frac{E^{T_0}(x(T_0)P(T_0,T_{i+1}))}{E^{T_0}(P(T_0,T_{i+1}))}
+\end{equation}
+
+and variance
+
+\begin{equation}
+\nu^{T_{i+1}} = E^{T^{i+1}}\left(x(T_0) x(T_0)^T\right) - \left[m^{T_{i+1}}m^{T_{i+1}}\right]^T
+\end{equation}
+
+which is
+
+\begin{equation}\label{nut_ip1}
+\nu^{T_{i+1}} = \frac{E^{T_0}(x(T_0)x(T_0)^TP(T_0,T_{i+1}))}{E^{T_0}(P(T_0,T_{i+1}))} - \left[m^{T_{i+1}}m^{T_{i+1}}\right]^T
+\end{equation}
+
+and which corresponds to 12.89 in \cite{Andersen_Piterbarg_2010}.
+
+12.A.3 in \cite{Andersen_Piterbarg_2010} allows to compute the rhs of \ref{m_t_ip1}:
+
+For any Gaussian vector $Z$ with mean $m$ and variance $\nu$ and any matrix $Q$ and vector $u$ let
+
+\begin{equation}
+m^* = \frac{E(Z \exp( Z^T Q Z + u^T Z ))}{E(\exp( Z^T Q Z + u^T Z ))}
+\end{equation}
+
+and
+
+\begin{equation}
+\nu^* = \frac{E(ZZ^T \exp( Z^T Q Z + u^T Z ))}{E(\exp( Z^T Q Z + u^T Z ))} - m^* [m^*]^T
+\end{equation}
+
+Then:
+
+\begin{equation}
+m^* = m + \nu( I - 2Q\nu )^{-1} (2Qm - u)
+\end{equation}
+
+and
+
+\begin{equation}
+\nu^* = \nu( I - 2Q\nu )^{-1}
+\end{equation}
+
+Note that we state 12.A.3 in terms of $-Q$ compared to \cite{Andersen_Piterbarg_2010} because this fits our expression
+for zero bond in \ref{ansatz}.
+
+12.3.4.2 \cite{Andersen_Piterbarg_2010} describes a one-step MC pricing for swaptions: Since the swaption value
+
+\begin{equation}
+V(0) = A(0) E^A( \max(0, S(T, x(T_0)) - K ) )
+\end{equation}
+
+we can evaluate the expectation by drawing samples for $x(T_0)$ and perform a MC integration.
+
+\begin{thebibliography}{1}
+
+\bibitem{Andersen_Piterbarg_2010} Andersen, L., and Piterbarg, V. (2010): Interest Rate Modeling, Volume I-III
+
+\end{thebibliography}
+
+
+\end{document}

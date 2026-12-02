@@ -66,6 +66,8 @@ public:
 
     Size n() const override { return 1; }
     Size m() const override { return 1; }
+    Size n_aux() const override { return 0;}
+    Size m_aux() const override { return 0;}
 
     QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const override { return stateProcess_; }
 
@@ -77,7 +79,6 @@ public:
     const QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> parametrization() const { return parametrization_; }
 
     //! observer and linked calibrated model interface
-    void update() override;
     void generateArguments() override;
 
 private:

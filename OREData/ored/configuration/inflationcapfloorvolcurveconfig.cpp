@@ -19,7 +19,10 @@
 #include <ored/configuration/inflationcapfloorvolcurveconfig.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/errors.hpp>
@@ -70,13 +73,14 @@ InflationCapFloorVolatilityCurveConfig::InflationCapFloorVolatilityCurveConfig(
     const vector<string>& capStrikes, const vector<string>& floorStrikes, const vector<string>& strikes,
     const DayCounter& dayCounter, Natural settleDays, const Calendar& calendar,
     const BusinessDayConvention& businessDayConvention, const string& index, const string& indexCurve,
-    const string& yieldTermStructure, const Period& observationLag, const string& quoteIndex, const string& conventions)
+    const string& yieldTermStructure, const Period& observationLag, const string& quoteIndex, const string& conventions,
+    const bool extrapolateFlat)
     : CurveConfig(curveID, curveDescription), type_(type), quoteType_(quoteType), volatilityType_(volatilityType),
       extrapolate_(extrapolate), tenors_(tenors), capStrikes_(capStrikes), floorStrikes_(floorStrikes),
       strikes_(strikes), dayCounter_(dayCounter), settleDays_(settleDays), calendar_(calendar),
       businessDayConvention_(businessDayConvention), index_(index), indexCurve_(indexCurve),
       yieldTermStructure_(yieldTermStructure), observationLag_(observationLag), quoteIndex_(quoteIndex),
-      conventions_(conventions) {}
+      conventions_(conventions), extrapolateFlat_(extrapolateFlat) {}
 
 void InflationCapFloorVolatilityCurveConfig::populateRequiredIds() const {
     if (!yieldTermStructure().empty())
@@ -203,6 +207,7 @@ void InflationCapFloorVolatilityCurveConfig::fromXML(XMLNode* node) {
     observationLag_ = parsePeriod(XMLUtils::getChildValue(node, "ObservationLag", true));
     quoteIndex_ = XMLUtils::getChildValue(node, "QuoteIndex", false);
     conventions_ = XMLUtils::getChildValue(node, "Conventions", false, "");
+    extrapolateFlat_ = parseBool(XMLUtils::getChildValue(node, "ExtrapolateFlat", false, "true"));
     if (XMLUtils::getChildNode(node, "UseLastFixingDate"))
         WLOG("UseLastFixingDate in InflationCapFloorVolatility is deprecated and ignored.");
 
@@ -253,6 +258,7 @@ XMLNode* InflationCapFloorVolatilityCurveConfig::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "QuoteIndex", quoteIndex_);
     if (!conventions_.empty())
         XMLUtils::addChild(doc, node, "Conventions", conventions_);
+    XMLUtils::addChild(doc, node, "ExtrapolateFlat", extrapolateFlat_);
     XMLUtils::appendNode(node, reportConfig_.toXML(doc));
     XMLUtils::appendNode(node, bootstrapConfig_.toXML(doc));
     return node;

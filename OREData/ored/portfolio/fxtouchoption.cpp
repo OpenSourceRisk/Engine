@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxtouchoption.hpp>
@@ -25,12 +26,14 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ql/errors.hpp>
 #include <ql/exercise.hpp>
 #include <ql/instruments/barrieroption.hpp>
+#include <ql/instruments/barriertype.hpp>
 #include <ql/instruments/compositeinstrument.hpp>
 #include <ql/instruments/swap.hpp>
 #include <ql/instruments/vanillaoption.hpp>
@@ -85,6 +88,18 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
     QL_REQUIRE(barrier_.levels().size() == 1, "Double barriers not supported for FxTouchOptions");
     QL_REQUIRE(barrier_.style().empty() || barrier_.style() == "American", "Only american barrier style suppported");
+    if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxTouchOptionScriptedEngineBuilder>(
+            engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
 
     // Parse trade data
     Currency fgnCcy = parseCurrency(foreignCurrency_);
@@ -222,20 +237,21 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
 
         bool isLong = (positionType == Position::Long) ? true : false;
 
-        std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-        std::vector<Real> additionalMultipliers;
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        Date lastPremiumDate =
-            addPremiums(additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_,
-                        option_.premiumData(), isLong ? -1.0 : 1.0, parseCurrency(payoffCurrency_), discountCurve,
-                        engineFactory, builder->configuration(MarketContext::pricing));
-
         Handle<Quote> spot = market->fxRate(fgnCcy.code() + domCcy.code());
+        auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(underlying, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
+            std::vector<LegInfo>{{{}, domCcy.code(), true}, {leg, domCcy.code(), false}});
 
-        auto barrierOptionWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
-            barrier, isLong, expiryDate, payDate, false, underlying, barrierType, spot, level, rebate, domCcy, start,
-            fxIndex, cal, payoffAmount_, payoffAmount_, additionalInstruments, additionalMultipliers,
-            overrideTriggered, fxIndexLows, fxIndexHighs, strictBarrier);
+        auto barrierOptionWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(barrier, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, expiryDate, payDate, false, underlyingWrapper,
+            barrierType, spot, level, rebate, domCcy, start, fxIndex, cal, payoffAmount_, payoffAmount_,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, overrideTriggered, fxIndexLows,
+            fxIndexHighs, strictBarrier);
+        Date lastPremiumDate = barrierOptionWrapper->addPremiums(
+            (isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(), isLong ? -1.0 : 1.0,
+            parseCurrency(payoffCurrency_), discountCurve, engineFactory, builder->configuration(MarketContext::pricing));
 
         maturity_ = std::max(lastPremiumDate, payDate);
         maturityType_ = maturity_ == lastPremiumDate ? "Last Premium Date" : "Pay Date";
@@ -261,19 +277,22 @@ void FxTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // Check if the barrier has been triggered already. If payoff-at-hit, and barrier was touched in the past, then
     // create instrument again, with expiry date and pay date corresponding to that past barrier exercise date
     if (auto rt = engineFactory->engineData()->globalParameters().find("RunType");
-        rt != engineFactory->engineData()->globalParameters().end() && rt->second != "PortfolioAnalyser" &&
-        barrierOptionWrapper->exercise()) {
-        QL_REQUIRE(barrierOptionWrapper->exerciseDate() != Date(), "Option is exercised but exercise date was not defined");
-        expiryDate = barrierOptionWrapper->exerciseDate();
-        additionalData_["exerciseDate"] = expiryDate;
+        rt != engineFactory->engineData()->globalParameters().end() && rt->second != "PortfolioAnalyser") {
+        barrierOptionWrapper->NPV(); // trigger exercise()
+        if (barrierOptionWrapper->exercised()) {
+            QL_REQUIRE(barrierOptionWrapper->exerciseDate() != Date(),
+                "Option is exercised but exercise date was not defined");
+            expiryDate = barrierOptionWrapper->exerciseDate();
+            additionalData_["exerciseDate"] = expiryDate;
 
-        maturityTriggerDate_ = expiryDate;
-        maturityPayoffTiming_ = payoffAtExpiry ? "expiry" : "touch/exercise";
+            maturityTriggerDate_ = expiryDate;
+            maturityPayoffTiming_ = payoffAtExpiry ? "expiry" : "touch/exercise";
 
-        if (!payoffAtExpiry && type_ == "One-Touch") {
-            payDate = payCalendar.advance(expiryDate, payLag, Days, payConvention);
-            barrierOptionWrapper = buildBarrierOptionWrapperInstr(expiryDate, payDate);
-            additionalData_["settlementDate"] = payDate;
+            if (!payoffAtExpiry && type_ == "One-Touch") {
+                payDate = payCalendar.advance(expiryDate, payLag, Days, payConvention);
+                barrierOptionWrapper = buildBarrierOptionWrapperInstr(expiryDate, payDate);
+                additionalData_["settlementDate"] = payDate;
+            }
         }
     }
 

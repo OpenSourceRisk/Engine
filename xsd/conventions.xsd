@@ -85,6 +85,8 @@
       <xs:element type="xs:string" name="Id" minOccurs="1" maxOccurs="1"/>
       <xs:element type="xs:string" name="Index" minOccurs="1" maxOccurs="1"/>
       <xs:element type="futureDateGenerationRule" name="DateGenerationRule" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="mmFutureDate" name="MmFutureRateHelperEndDate" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="mmFutureDate" name="MmFuturePillarDate" minOccurs="0" maxOccurs="1"/>
       <xs:element type="overnightIndexFutureNettingType" name="OvernightIndexFutureNettingType" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="Calendar" minOccurs="0" maxOccurs="1"/>
       <xs:element type="xs:string" name="OvernightIndexTenor" minOccurs="0" maxOccurs="1"/>
@@ -187,6 +189,9 @@
       <xs:element type="xs:string" name="Id"/>
       <xs:element type="xs:string" name="Index"/>
       <xs:element type="xs:string" name="BMAIndex"/>
+      <xs:element type="xs:string" name="BMALegCalendar" minOccurs="0"/>
+      <xs:element type="xs:nonNegativeInteger" name="BMASettlementDays" minOccurs="0"/>
+      <xs:element type="dayCounter" name="BMALegDayCounter" minOccurs="0"/>
       <xs:element type="xs:string" name="BMAPaymentCalendar" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="BMAPaymentConvention" minOccurs="0"/>
       <xs:element type="xs:integer" name="BMAPaymentLag" minOccurs="0"/>
@@ -199,10 +204,32 @@
     </xs:all>
   </xs:complexType>
 
+  <xs:complexType name="fxSettlementRuleType">
+    <xs:all>
+      <xs:element type="currencyCode" name="Currency" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:nonNegativeInteger" name="Lag" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:string" name="Calendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="bool" name="DelaysIfIntervening" minOccurs="0" maxOccurs="1"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="fxSettlementDataType">
+    <xs:all>
+      <xs:element type="xs:string" name="SettlementCalendar" minOccurs="1" maxOccurs="1"/>
+      <xs:element name="SettlementRules" minOccurs="1" maxOccurs="1">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="SettlementRule" type="fxSettlementRuleType" minOccurs="1" maxOccurs="2"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
+  </xs:complexType>
+
   <xs:complexType name="fxType">
     <xs:all>
       <xs:element type="xs:string" name="Id" minOccurs="1" maxOccurs="1"/>
-      <xs:element type="xs:integer" name="SpotDays" minOccurs="1" maxOccurs="1"/>
+      <xs:element type="xs:integer" name="SpotDays" minOccurs="0" maxOccurs="1"/>
       <xs:element type="currencyCode" name="SourceCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="currencyCode" name="TargetCurrency" minOccurs="1" maxOccurs="1"/>
       <xs:element type="xs:decimal" name="PointsFactor" minOccurs="1" maxOccurs="1"/>
@@ -210,6 +237,7 @@
       <xs:element type="bool" name="SpotRelative" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="EOM" minOccurs="0"/>
       <xs:element type="businessDayConvention" name="Convention" minOccurs="0"/>
+      <xs:element type="fxSettlementDataType" name="SettlementData" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 
@@ -263,6 +291,9 @@
       <xs:element type="xs:integer" name="RateCutoff" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="IsAveraged" minOccurs="0" maxOccurs="1"/>
       <xs:element type="bool" name="ObservationShift" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:string" name="FloatTenor" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:integer" name="FixedPaymentLag" minOccurs="0" maxOccurs="1"/>
+      <xs:element type="xs:integer" name="FloatPaymentLag" minOccurs="0" maxOccurs="1"/>
     </xs:all>
   </xs:complexType>
 

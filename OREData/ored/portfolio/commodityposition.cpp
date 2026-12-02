@@ -16,11 +16,15 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/commodityposition.hpp>
 #include <ored/portfolio/tradefactory.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <qle/indexes/commodityindex.hpp>
 
 namespace ore {
 namespace data {
@@ -119,7 +123,8 @@ void CommodityPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineF
         QuantLib::ext::make_shared<CommodityPositionInstrumentWrapper>(data_.quantity(), indices_, weights_, fxConversion_);
     qlInstr->setPricingEngine(QuantLib::ext::make_shared<CommodityPositionInstrumentWrapperEngine>());
     setSensitivityTemplate(std::string());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     // no sensible way to set these members
     maturity_ = Date::maxDate();
@@ -131,6 +136,7 @@ void CommodityPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineF
 
 void CommodityPosition::setNpvCurrencyConversion(const std::string& ccy, const Handle<Quote>& conversion) {
     npvCurrency_ = ccy;
+    instrument_->setNpvCurrency(ccy);
     QuantLib::ext::static_pointer_cast<CommodityPositionInstrumentWrapper>(instrument_->qlInstrument())
         ->setNpvCurrencyConversion(conversion);
 }

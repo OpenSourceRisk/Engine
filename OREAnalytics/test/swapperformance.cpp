@@ -17,7 +17,7 @@
 */
 
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/filteredsensitivitystream.hpp>
@@ -374,8 +374,8 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
                                                      sigmaTimes, sigmaValues, optionExpiries, optionStrikes));
 
     map<CorrelationKey, Handle<Quote>> corr;
-    CorrelationFactor f_1{ CrossAssetModel::AssetType::IR, "EUR", 0 };
-    CorrelationFactor f_2{ CrossAssetModel::AssetType::IR, "USD", 0 };
+    RiskFactor f_1{ CrossAssetModel::AssetType::IR, "EUR", 0 };
+    RiskFactor f_2{ CrossAssetModel::AssetType::IR, "USD", 0 };
     corr[make_pair(f_1, f_2)] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.6));
 
     QuantLib::ext::shared_ptr<CrossAssetModelData> config(QuantLib::ext::make_shared<CrossAssetModelData>(irConfigs, fxConfigs, corr));
@@ -419,14 +419,14 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
                               QuantLib::ext::make_shared<FixingManager>(today, FixingManager::Mode::BackwardFlat));
 
     // Calculate Cube
-    boost::timer::cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube =
         QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(today, portfolio->ids(), dg->dates(), samples);
     vector<QuantLib::ext::shared_ptr<ValuationCalculator>> calculators;
     calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(baseCcy));
     valEngine.buildCube(portfolio, cube, calculators);
-    t.stop();
-    double elapsed = t.elapsed().wall * 1e-9;
+    t = QuantExt::os::nanosecondsClock() - t;
+    double elapsed = t * 1e-9;
 
     BOOST_TEST_MESSAGE("Cube generated in " << elapsed << " seconds");
 
@@ -451,7 +451,7 @@ void test_performance(Size portfolioSize, ObservationMode::Mode om, double nonZe
     BOOST_TEST_MESSAGE("Avg Pricing time (for non-expired trades) = " << pricingTimeMicroSeconds * 100 / nonZeroPerc
                                                                       << " microseconds");
 
-    // BOOST_TEST_MESSAGE(os::getSystemDetails());
+    // BOOST_TEST_MESSAGE(ore::data::os::getSystemDetails());
 
     // Compute portfolio EPE and ENE
     vector<Real> eeVec, eneVec;

@@ -22,8 +22,8 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/convertiblebonddata.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 

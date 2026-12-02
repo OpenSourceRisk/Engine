@@ -52,10 +52,41 @@ QuantLib::Real HwModel::discountBond(const QuantLib::Time t, const QuantLib::Tim
            std::exp(-dp - 0.5 * QuantLib::DotProduct(gt, yt * gt));
 }
 
-QuantLib::Real HwModel::numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
+Array HwModel::precomputeDiscountBondParameters(
+    Time t, Time T, const Handle<YieldTermStructure>& discountCurve) const {
+    // Discount ratio, constant exponent, then linear state coefficients.
+    Array parameters(2 + n(), 0.0);
+    parameters[0] = 1.0;
+    if (QuantLib::close_enough(t, T))
+        return parameters;
+    QL_REQUIRE(T >= t && t >= 0.0,
+               "T(" << T << ") >= t(" << t << ") >= 0 required in HwModel::precomputeDiscountBondParameters");
+    const Array gt = parametrization_->g(t, T);
+    const Matrix yt = parametrization_->y(t);
+    const auto& curve = discountCurve.empty() ? parametrization_->termStructure() : discountCurve;
+    parameters[0] = curve->discount(T) / curve->discount(t);
+    parameters[1] = -0.5 * DotProduct(gt, yt * gt);
+    for (Size i = 0; i < n(); ++i)
+        parameters[2 + i] = gt[i];
+    return parameters;
+}
+
+Real HwModel::discountBond(const Array& parameters, const Array& x) const {
+    const Size dimension = n();
+    QL_REQUIRE(parameters.size() == 2 + dimension,
+               "HwModel::discountBond(): expected " << 2 + dimension << " precomputed parameters");
+    QL_REQUIRE(x.size() >= dimension,
+               "HwModel::discountBond(): expected a state of at least dimension " << dimension);
+    Real dp = 0.0;
+    for (Size i = 0; i < dimension; ++i)
+        dp += parameters[2 + i] * x[i];
+    return parameters[0] * std::exp(-dp + parameters[1]);
+}
+
+QuantLib::Real HwModel::numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                       const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve) const {
     QL_REQUIRE(measure_ == IrModel::Measure::BA, "HwModel::numeraire() supports BA measure only currently.");
-    return std::exp(std::accumulate(std::next(x.begin(), n()), x.end(), 0.0)) /
+    return std::exp(x[parametrization_->n()]) /
            (discountCurve.empty() ? parametrization_->termStructure()->discount(t) : discountCurve->discount(t));
 }
 
@@ -70,17 +101,14 @@ Array HwModel::marginalStep(const Time t0, const Array& x0, const Time dt, const
     return stateProcess_->evolve(t0, x0, dt, dw);
 }
 
-void HwModel::update() {
-    parametrization_->update();
-    notifyObservers();
+void HwModel::generateArguments() {
+    parametrization_->updateParametrization();
 }
-
-void HwModel::generateArguments() { update(); }
 
 Size HwModel::n() const { return parametrization_->n(); }
 Size HwModel::m() const { return parametrization_->m(); }
-Size HwModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? n() : 0; }
-Size HwModel::m_aux() const { return 0.0; }
+Size HwModel::n_aux() const { return evaluateBankAccount_ && measure_ == Measure::BA ? 1 : 0; }
+Size HwModel::m_aux() const { return 0; }
 
 void HwModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
     const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
@@ -90,13 +118,6 @@ void HwModel::calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility
         calibrate(h, method, endCriteria, constraint, weights, MoveVolatilityRaw(i));
     }
     update();
-}
-
-ext::shared_ptr<IrModel> HwModel::clone() const {
-    // do not flatten parametrization_
-    auto tmp = ext::make_shared<HwModel>(*this);
-    tmp->enableCache(false, {});
-    return tmp;
 }
 
 } // namespace QuantExt

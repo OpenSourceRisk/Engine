@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/aggregation/collatexposurehelper.hpp>
 #include <orea/aggregation/creditmigrationcalculator.hpp>
 #include <orea/aggregation/dimcalculator.hpp>
@@ -284,6 +285,10 @@ public:
     Real allocatedTradeCVA(const string& tradeId);
     //! Return allocated trade DVA (trade DVAs add up to netting set DVA)
     Real allocatedTradeDVA(const string& tradeId);
+    //! Return allocated trade FBA (trade FBAs add up to netting set FBA)
+    Real allocatedTradeFBA(const string& tradeId);
+    //! Return allocated trade FCA (trade FCAs add up to netting set FCA)
+    Real allocatedTradeFCA(const string& tradeId);
     //! Return netting set CVA
     Real nettingSetCVA(const string& nettingSetId);
     //! Return netting set DVA

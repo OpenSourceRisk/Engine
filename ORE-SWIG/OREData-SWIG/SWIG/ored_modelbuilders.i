@@ -100,7 +100,7 @@ public:
                    BlackCalibrationHelper::RelativePriceError,
                const bool allowChangingFallbacksUnderScenarios = false,
                const bool allowModelFallbacks = false,
-               const bool dontCalibrate = false);
+               const bool dontCalibrate = false, const Real maxAtmStdDev = 3.0);
     QuantLib::Handle<QuantExt::LGM> modelAsLgm() const;
 };
 
@@ -127,7 +127,7 @@ public:
                   BlackCalibrationHelper::RelativePriceError,
               const bool allowChangingFallbacksUnderScenarios = false,
               const bool allowModelFallbacks = false,
-              const bool dontCalibrate = false);
+              const bool dontCalibrate = false, const Real maxAtmStdDev = 3.0);
     QuantLib::Handle<QuantExt::HwModel> modelAsHw() const;
 };
 
@@ -191,6 +191,8 @@ public:
         const std::string& indexName,
         const ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
         const std::vector<QuantLib::Period>& expiries = {},
+        const std::set<QuantLib::Date>& effectiveSimulationDates = {},
+        const std::string& referenceCalibrationGrid = {},
         const std::vector<QuantLib::Real>& moneyness = {-2.0, -1.0, 0.0, 1.0, 2.0},
         const std::vector<QuantLib::Period>& varianceTerms = {},
         const std::vector<QuantLib::Real>& initialValues = {0.04, 1.0, 0.5, -0.9, 0.04},
@@ -202,7 +204,9 @@ public:
         QuantLib::Real earlyExitThreshold = 0.005,
         QuantLib::Real maxAcceptableError = 0.05,
         const HestonProcess::Discretization& discretization = HestonProcess::QuadraticExponential,
-        const bool dontCalibrate = false);
+        const ext::shared_ptr<QuantExt::IrModel>& ir_r = {}, const ext::shared_ptr<QuantExt::IrModel>& ir_q = {},
+        const Matrix& ir_h_corr = {}, const std::size_t genericMcEngineSamples = 8192,
+        const std::size_t genericMcEngineTimeStepsPerYear = 24, const bool dontCalibrate = false);
 
     ext::shared_ptr<QuantLib::HestonModel> model();
 };
@@ -243,6 +247,9 @@ public:
 
     std::vector<ext::shared_ptr<QuantLib::StochasticProcess>> getCalibratedProcesses() const;
     void forceRecalculate() override;
+    void setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r, ext::shared_ptr<QuantExt::IrModel> ir_q,
+                                   Matrix ir_h_corr, const std::size_t genericMcEngineSamples = 8192,
+                                   const std::size_t genericMcEngineTimeStepsPerYear = 24, );
     bool requiresRecalibration() const override;
 };
 } // namespace data
@@ -286,7 +293,7 @@ class CommoditySchwartzModelBuilder : public QuantExt::ModelBuilder {
 public:
     CommoditySchwartzModelBuilder(
         const ext::shared_ptr<ore::data::Market>& market,
-        const ext::shared_ptr<CommoditySchwartzData>& data,
+        const ext::shared_ptr<ore::data::CommoditySchwartz1fData>& data,
         const Currency& baseCcy,
         const std::string& configuration = Market::defaultConfiguration,
         const std::string& referenceCalibrationGrid = "");

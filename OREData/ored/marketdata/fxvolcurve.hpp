@@ -33,6 +33,7 @@
 #include <ored/utilities/wildcard.hpp>
 
 #include <qle/termstructures/fxvoltimeweighting.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 #include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
 
@@ -88,6 +89,8 @@ private:
     std::optional<FxOptionTimeWeightingConvention> timeWeighting_;
 
     QuantLib::ext::shared_ptr<FxEqCommVolCalibrationInfo> calibrationInfo_;
+
+    QuantLib::ext::shared_ptr<FXConvention> fxConvention_;
 
     void init(Date asof, FXVolatilityCurveSpec spec, const Loader& loader, const CurveConfigurations& curveConfigs,
               const FXTriangulation& fxSpots, const map<string, QuantLib::ext::shared_ptr<YieldCurve>>& yieldCurves,

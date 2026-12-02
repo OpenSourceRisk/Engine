@@ -23,10 +23,13 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
 
-#include <qle/indexes/equityindex.hpp>
+namespace QuantExt {
+class EquityIndex2;
+}
 
 namespace ore {
 namespace data {

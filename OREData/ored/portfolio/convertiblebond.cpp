@@ -21,8 +21,11 @@
 #include <ored/portfolio/convertiblebondreferencedata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <qle/cashflows/bondtrscashflow.hpp>
 #include <qle/instruments/convertiblebond2.hpp>
@@ -617,14 +620,15 @@ void ConvertibleBond::build(const QuantLib::ext::shared_ptr<ore::data::EngineFac
 
     // set up other trade member variables
 
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlConvertible, multiplier);
+    std::vector<LegInfo> legInfo{
+        {qlUnderlyingBond->cashflows(), data_.bondData().currency(), data_.bondData().isPayer()}};
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlConvertible, data_.bondData().currency(),
+        envelope().additionalField("discount_curve", false), multiplier,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     npvCurrency_ = notionalCurrency_ = data_.bondData().currency();
     maturity_ = qlUnderlyingBond->maturityDate();
     maturityType_ = "Underlying Bond's Maturity Date";
     notional_ = underlyingBond.notional();
-    legs_ = {qlUnderlyingBond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {data_.bondData().isPayer()};
 }
 
 void ConvertibleBond::fromXML(XMLNode* node) {

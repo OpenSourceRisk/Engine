@@ -28,18 +28,26 @@
 #include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/powerloadprofiledata.hpp>
 #include <ql/quotes/deltavolquote.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <ql/instruments/overnightindexfuture.hpp>
+#include <ql/cashflows/rateaveraging.hpp>
+#include <ql/indexes/region.hpp>
 #include <ql/instruments/bond.hpp>
 #include <ql/option.hpp>
 #include <qle/cashflows/subperiodscoupon.hpp> // SubPeriodsCouponType
-#include <qle/indexes/bmaindexwrapper.hpp>
-#include <qle/indexes/commodityindex.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 #include <boost/thread/shared_mutex.hpp>
 #include <boost/thread/lock_types.hpp>
+#include <atomic>
+
+namespace QuantLib {
+class IborIndex;
+class OvernightIndex;
+class ZeroInflationIndex;
+} // namespace QuantLib
+
+namespace QuantExt {
+class BMAIndexWrapper;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {
@@ -49,6 +57,9 @@ using std::map;
 using std::string;
 using QuantExt::SubPeriodsCoupon1;
 using namespace QuantLib;
+
+// Forward declaration needed because FXConvention is used in Conventions::getFxConventionSafe().
+class FXConvention;
 
 //! Abstract base class for convention objects
 /*!
@@ -121,9 +132,9 @@ public:
 
     /*! add an override to the conventions */
     void setConventionsOverride(const QuantLib::ext::shared_ptr<Conventions>& conventionsOverride) {
-		boost::unique_lock<boost::shared_mutex> lock(mutex_);
-		conventionsOverride_ = conventionsOverride;
-	}
+        boost::unique_lock<boost::shared_mutex> lock(mutex_);
+        conventionsOverride_ = conventionsOverride;
+    }
 
     /*! Returns the convention if found and throws if not */
     QuantLib::ext::shared_ptr<Convention> get(const string& id) const;
@@ -140,6 +151,9 @@ public:
 
     /*! Find a convention for an FX pair */
     QuantLib::ext::shared_ptr<Convention> getFxConvention(const string& ccy1, const string& ccy2) const;
+
+    //! Find a convention for an FX pair. If not found, return a nullptr instead of throwing an exception.
+    QuantLib::ext::shared_ptr<FXConvention> getFxConventionSafe(const string& ccy1, const string& ccy2) const;
 
     //! Checks if we have a convention with the given \p id
     bool has(const std::string& id) const;
@@ -160,6 +174,16 @@ public:
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     //@}
 
+    //! Get convention with ID `id` of specific type `T`.
+    template <class T>
+    QuantLib::ext::shared_ptr<T> get(const std::string& id) const {
+        auto conv = get(id);
+        QL_REQUIRE(conv, "No convention found with ID: " << id);
+        auto result = QuantLib::ext::dynamic_pointer_cast<T>(conv);
+        QL_REQUIRE(result, "Convention with ID '" << id << "' has type " << conv->type() << ", not the expected type");
+        return result;
+    }
+
 private:
     mutable map<string, QuantLib::ext::shared_ptr<Convention>> data_;
     mutable map<string, std::pair<string, string>> unparsed_;
@@ -178,10 +202,10 @@ private:
 
     mutable std::map<QuantLib::Date, QuantLib::ext::shared_ptr<ore::data::Conventions>> conventions_;
     mutable boost::shared_mutex mutex_;
-    mutable std::size_t numberOfEmittedWarnings_ = 0;
+    mutable std::atomic<std::size_t> numberOfEmittedWarnings_{0};
 
 public:
-    const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions(QuantLib::Date d = QuantLib::Date()) const;
+    QuantLib::ext::shared_ptr<ore::data::Conventions> conventions(QuantLib::Date d = QuantLib::Date()) const;
     void setConventions(const QuantLib::ext::shared_ptr<ore::data::Conventions>& conventions,
                         QuantLib::Date d = QuantLib::Date()) const;
     void clear() const;
@@ -316,6 +340,7 @@ class FutureConvention : public Convention {
 public:
     //! SecondThursday is kept as a backward-compatible alias for IMMAUD.
     enum class DateGenerationRule { IMM, FirstDayOfMonth, IMMAUD, IMMNZD, IMMCAD, IMMEUR };
+    enum class MmFutureDate { IndexMaturity, NextFutureDate };
     //! \name Constructors
     //@{
     //! Default constructor
@@ -326,7 +351,9 @@ public:
     FutureConvention(const string& id, const string& index,
                      const QuantLib::RateAveraging::Type overnightIndexFutureNettingType,
                      const DateGenerationRule dateGeneration, const string& calendar,
-                     const string& strOvernightIndexTenor_ = "");
+                     const string& strOvernightIndexTenor_ = "",
+                     const MmFutureDate mmFutureRateHelperEndDate = MmFutureDate::IndexMaturity,
+                     const MmFutureDate mmFuturePillarDate = MmFutureDate::IndexMaturity);
     //@}
     //! \name Inspectors
     //@{
@@ -337,6 +364,8 @@ public:
         return overnightIndexTenor_;
     }
     DateGenerationRule dateGenerationRule() const { return dateGenerationRule_; }
+    MmFutureDate mmFutureRateHelperEndDate() const { return mmFutureRateHelperEndDate_; }
+    MmFutureDate mmFuturePillarDate() const { return mmFuturePillarDate_; }
     QuantLib::Calendar calendar() const { return calendar_; }
     bool isOvernightIndexFuture() const { return isOisIndex_; }
     std::string indexName() const { return strIndex_; }
@@ -358,6 +387,8 @@ private:
     QuantLib::Calendar calendar_;
     std::optional<QuantLib::Period> overnightIndexTenor_ = std::nullopt;
     bool isOisIndex_;
+    MmFutureDate mmFutureRateHelperEndDate_ = MmFutureDate::IndexMaturity;
+    MmFutureDate mmFuturePillarDate_ = MmFutureDate::IndexMaturity;
 };
 
 //! Container for storing Forward rate Agreement conventions
@@ -801,6 +832,9 @@ public:
     QuantLib::ext::shared_ptr<QuantExt::BMAIndexWrapper> bmaIndex() const;
     const string& indexName() const { return strIndex_; }
     const string& bmaIndexName() const { return strBmaIndex_; }
+    const Calendar& bmaLegCalendar() const { return bmaLegCalendar_; }
+    Natural bmaSettlementDays() const { return bmaSettlementDays_; }
+    const DayCounter& bmaLegDayCounter() const { return bmaLegDayCounter_; }
     const Calendar& bmaPaymentCalendar() const { return bmaPaymentCalendar_; }
     BusinessDayConvention bmaPaymentConvention() const { return bmaPaymentConvention_; }
     Natural bmaPaymentLag() const { return bmaPaymentLag_; }
@@ -821,6 +855,9 @@ public:
     //@}
 
 private:
+    Calendar bmaLegCalendar_;
+    Natural bmaSettlementDays_;
+    DayCounter bmaLegDayCounter_;
     Calendar bmaPaymentCalendar_;
     BusinessDayConvention bmaPaymentConvention_;
     Natural bmaPaymentLag_;
@@ -835,6 +872,9 @@ private:
     // Strings to store the inputs
     string strIndex_;
     string strBmaIndex_;
+    string strBmaLegCalendar_;
+    string strBmaSettlementDays_;
+    string strBmaLegDayCounter_;
     string strBmaPaymentCalendar_;
     string strBmaPaymentConvention_;
     string strBmaPaymentLag_;
@@ -853,14 +893,87 @@ private:
  */
 class FXConvention : public Convention {
 public:
+    /*! Class giving settlement rule data for a given currency.
+     *
+     *  This data is stored in the `FXConvention` class such that FX settlement dates can be calculated in line with 
+     *  the EBS value date rules outlined in the document:
+     *  https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf.
+     */
+    class SettlementRule : public XMLSerializable {
+    public:
+        SettlementRule() = default;
+        SettlementRule(std::string currency, QuantLib::Natural lag, std::string calendar,
+            bool delaysIfIntervening = true);
+
+        //! \name Inspectors
+        //@{
+        const std::string& currency() const;
+        QuantLib::Natural lag() const;
+        const std::string& calendar() const;
+        bool delaysIfIntervening() const;
+        bool isValid() const;
+        //@}
+
+        //! \name Serialisation
+        //@{
+        void fromXML(XMLNode* node) override;
+        ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+        //@}
+
+        // Build the corresponding QuantExt FX currency settlement rule.
+        QuantExt::FxCurrencySettlementRule buildRule() const;
+    private:
+        std::string currency_;
+        QuantLib::Natural lag_ = 0;
+        std::string calendar_;
+        QuantLib::ext::optional<bool> delaysIfIntervening_;
+        bool isValid_ = false;
+    };
+
+    /*! Simple class wrapping a collection of `SettlementRule` values.
+     *
+     *  In general, an `FXConvention` instance will store an instance of this class with either one or two settlement 
+     *  rules. It will generally be one rule when one of the currencies in the pair is USD, the implicit reference 
+     *  currency for FX settlement. It will be two rules if neither currency is USD.
+     */
+    class SettlementData : public XMLSerializable {
+    public:
+        SettlementData();
+        SettlementData(std::string settlementCalendar, std::vector<SettlementRule> rules);
+        //! \name Inspectors
+        //@{
+        const QuantLib::Calendar& settlementCalendar() const;
+        const std::vector<SettlementRule>& rules() const;
+        // Return the number of rules.
+        QuantLib::Size size() const;
+        //@}
+
+        //! \name Serialisation
+        //@{
+        void fromXML(XMLNode* node) override;
+        ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
+        //@}
+    private:
+        void validate();
+
+        std::string strSettlementCalendar_;
+        std::vector<SettlementRule> rules_;
+        QuantLib::Calendar settlementCalendar_;
+    };
+
     //! \name Constructors
     //@{
     //! Default constructor
     FXConvention() {}
-    //! Detailed constructor
+    //! Constructor taking a `SettlementData` instance to specify settlement rules for the currencies in the pair.
+    FXConvention(const std::string& id, SettlementData settlementData, std::string sourceCurrency,
+        std::string targetCurrency, std::string pointsFactor, std::string spotRelative = "",
+        std::string endOfMonth = "", std::string convention = "");
+    //! \deprecated Use the constructor taking SettlementData instead.
+    [[deprecated("Use the constructor taking SettlementData instead")]]
     FXConvention(const string& id, const string& spotDays, const string& sourceCurrency, const string& targetCurrency,
-                 const string& pointsFactor, const string& advanceCalendar = "", const string& spotRelative = "",
-                 const string& endOfMonth = "", const string& convention = "");
+        const string& pointsFactor, const string& advanceCalendar = "", const string& spotRelative = "",
+        const string& endOfMonth = "", const string& convention = "");
     //@}
 
     //! \name Inspectors
@@ -873,24 +986,35 @@ public:
     bool spotRelative() const { return spotRelative_; }
     bool endOfMonth() const { return endOfMonth_; }
     BusinessDayConvention convention() const { return convention_; }
+    const QuantLib::ext::optional<SettlementData>& settlementData() const { return settlementData_; }
+    // Contains a `QuantExt::FxSettlementConvention` built from `SettlementData` if the `SettlementData` ctor is used.
+    const QuantLib::ext::optional<QuantExt::FxSettlementConvention>& settlementConvention() const {
+        return settlementConvention_;
+    }
     //@}
 
     //! \name Serialisation
-    //
+    //@{
     virtual void fromXML(XMLNode* node) override;
     virtual XMLNode* toXML(XMLDocument& doc) const override;
     virtual void build() override;
     //@}
 
 private:
-    Natural spotDays_;
+    // Old style build before SettlementData constructor was added. This is kept for backward compatibility.
+    void buildLegacy();
+    // New style build using SettlementData constructor. This is the preferred way to build an FXConvention.
+    void buildWithSettlementData();
+
+    Natural spotDays_ = 0;
     Currency sourceCurrency_;
     Currency targetCurrency_;
-    Real pointsFactor_;
+    Real pointsFactor_ = 1.0;
     Calendar advanceCalendar_;
-    bool spotRelative_;
-    bool endOfMonth_;
-    BusinessDayConvention convention_;
+    QuantLib::ext::optional<SettlementData> settlementData_;
+    bool spotRelative_ = true;
+    bool endOfMonth_ = true;
+    BusinessDayConvention convention_ = ModifiedFollowing;
 
     // Strings to store the inputs
     string strSpotDays_;
@@ -901,7 +1025,18 @@ private:
     string strSpotRelative_;
     string strEndOfMonth_;
     string strConvention_;
+
+    // Created if this convention is built using SettlementData.
+    QuantLib::ext::optional<QuantExt::FxSettlementConvention> settlementConvention_;
 };
+
+// Given an FXConvention instance and a `date`, return the short FX swap date periods.
+QuantExt::ShortFxSwapDates generateShortFxDates(const FXConvention& fxConvention,
+    QuantLib::ext::optional<QuantLib::Date> date = QuantLib::ext::nullopt);
+
+// Given an FXConvention instance and a `date`, return the spot date.
+QuantLib::Date spotDate(const FXConvention& fxConvention,
+    QuantLib::ext::optional<QuantLib::Date> date = QuantLib::ext::nullopt);
 
 //! Container for storing Cross Currency Basis Swap quote conventions
 /*!
@@ -1038,9 +1173,11 @@ public:
                                    const std::string& index, const std::string& eom = "",
                                    const std::string& strIsResettable = "",
                                    const std::string& strFloatIndexIsResettable = "",
-                                   const string& strIncludeSpread = "", const string& strLookback = "",
-                                   const string& strFixingDays = "", const string& strRateCutoff = "",
-                                   const string& strIsAveraged = "", const string& strObservationShift = "");
+                                   const std::string& strIncludeSpread = "", const std::string& strLookback = "",
+                                   const std::string& strFixingDays = "", const std::string& strRateCutoff = "",
+                                   const std::string& strIsAveraged = "", const std::string& strObservationShift = "",
+                                   std::string strFloatTenor = "", std::string strFixedPaymentLag = "",
+                                   std::string strFloatPaymentLag = "");
     //@}
 
     //! \name Inspectors
@@ -1052,6 +1189,7 @@ public:
     QuantLib::Frequency fixedFrequency() const { return fixedFrequency_; }
     QuantLib::BusinessDayConvention fixedConvention() const { return fixedConvention_; }
     const QuantLib::DayCounter& fixedDayCounter() const { return fixedDayCounter_; }
+    const std::string& indexName() const { return strIndex_; }
     QuantLib::ext::shared_ptr<QuantLib::IborIndex> index() const;
     bool eom() const { return eom_; }
     bool isResettable() const { return isResettable_; }
@@ -1064,6 +1202,10 @@ public:
     QuantLib::ext::optional<Size> rateCutoff() const { return rateCutoff_; }
     QuantLib::ext::optional<bool> isAveraged() const { return isAveraged_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor() const { return floatTenor_; }
+    QuantLib::Integer fixedPaymentLag() const { return fixedPaymentLag_; }
+    QuantLib::Integer floatPaymentLag() const { return floatPaymentLag_; }
     //@}
 
     //! \name Serialisation interface
@@ -1078,16 +1220,16 @@ public:
     //@}
 
 private:
-    QuantLib::Natural settlementDays_;
+    QuantLib::Natural settlementDays_ = 0;
     QuantLib::Calendar settlementCalendar_;
-    QuantLib::BusinessDayConvention settlementConvention_;
+    QuantLib::BusinessDayConvention settlementConvention_ = QuantLib::Following;
     QuantLib::Currency fixedCurrency_;
-    QuantLib::Frequency fixedFrequency_;
-    QuantLib::BusinessDayConvention fixedConvention_;
+    QuantLib::Frequency fixedFrequency_ = QuantLib::NoFrequency;
+    QuantLib::BusinessDayConvention fixedConvention_ = QuantLib::Following;
     QuantLib::DayCounter fixedDayCounter_;
-    bool eom_;
-    bool isResettable_;
-    bool floatIndexIsResettable_;
+    bool eom_ = false;
+    bool isResettable_ = false;
+    bool floatIndexIsResettable_ = false;
 
     // Strings to store the inputs
     std::string strSettlementDays_;
@@ -1110,6 +1252,13 @@ private:
     std::string strIsAveraged_;
     std::string strObservationShift_;
 
+    // Added later and mostly applicable to OIS. Optional to give the tenor on the floating leg.
+    // If not given, the tenor is taken from the index.
+    std::string strFloatTenor_;
+
+    std::string strFixedPaymentLag_;
+    std::string strFloatPaymentLag_;
+
     // OIS Only
     QuantLib::ext::optional<bool> includeSpread_;
     QuantLib::ext::optional<QuantLib::Period> lookback_;
@@ -1117,6 +1266,11 @@ private:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+
+    QuantLib::ext::optional<QuantLib::Period> floatTenor_;
+
+    QuantLib::Integer fixedPaymentLag_ = 0;
+    QuantLib::Integer floatPaymentLag_ = 0;
 };
 
 //! Container for storing Credit Default Swap quote conventions

@@ -24,6 +24,7 @@
 #pragma once
 
 #include <orea/scenario/scenario.hpp>
+#include <set>
 
 namespace ore {
 namespace analytics {
@@ -44,8 +45,8 @@ public:
 
     SimpleScenario() {}
     //! if sharedData is not provided, the instance will create its own shared data block
-    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraire = 0,
-                   const QuantLib::ext::shared_ptr<SharedData>& sharedData = nullptr);
+    SimpleScenario(QuantLib::Date asof, const std::string& label = std::string(), QuantLib::Real numeraireRatio = 1.0,
+                   QuantLib::Real logdqdp = 0.0, const QuantLib::ext::shared_ptr<SharedData>& sharedData = nullptr);
 
     const QuantLib::Date& asof() const override { return asof_; }
     void setAsof(const QuantLib::Date& d) override { asof_ = d; }
@@ -53,8 +54,10 @@ public:
     const std::string& label() const override { return label_; }
     void label(const string& s) override { label_ = s; }
 
-    QuantLib::Real getNumeraire() const override { return numeraire_; }
-    void setNumeraire(QuantLib::Real n) override { numeraire_ = n; }
+    QuantLib::Real getNumeraireRatio() const override { return numeraireRatio_; }
+    void setNumeraireRatio(QuantLib::Real n) override { numeraireRatio_ = n; }
+    QuantLib::Real getLogdqdp() const override { return logdqdp_; }
+    void setLogdqdp(QuantLib::Real v) override { logdqdp_ = v; }
 
     const bool isAbsolute() const override { return isAbsolute_; }
     const bool isPar() const override { return isPar_; }
@@ -88,14 +91,23 @@ public:
     //! get data, order is the same as in keys()
     const std::vector<QuantLib::Real>& data() const { return data_; }
 
+    bool isPar(RiskFactorKey::KeyType rfType, const std::string& rfName) const override;
+    void setPar(RiskFactorKey::KeyType rfType, const std::string& rfName, bool isPar = true) override;
+
 private:
     QuantLib::ext::shared_ptr<SharedData> sharedData_;
     bool isAbsolute_ = true;
     bool isPar_ = false;
     QuantLib::Date asof_;
     std::string label_;
-    QuantLib::Real numeraire_ = 0.0;
+    QuantLib::Real numeraireRatio_ = 1.0;
+    QuantLib::Real logdqdp_ = 0.0;
     std::vector<QuantLib::Real> data_;
+
+    // parOverrides_ contains `RiskFactorKey(keytype, name, 0)` if and only if that risk factor structure has the 
+    // opposite par/non-par interpretation to the scenario-wide default. For example, if isPar_ is false, and we have
+    // par rates for USD discount curve then parOverrides_ should contain `{ DiscountCurve, "USD", 0 }`.
+    std::set<RiskFactorKey> parOverrides_;
 };
 
 } // namespace analytics

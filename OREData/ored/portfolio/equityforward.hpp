@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <ored/portfolio/optiondata.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/underlying.hpp>
 

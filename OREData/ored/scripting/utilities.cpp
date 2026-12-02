@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/scripting/scriptparser.hpp>
 #include <ored/scripting/utilities.hpp>
 
@@ -27,19 +29,22 @@
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/models/marketmodels/browniangenerators/mtbrowniangenerator.hpp>
-#include <ql/settings.hpp>
 #include <ql/optional.hpp>
+#include <ql/settings.hpp>
 
 #include <boost/algorithm/string.hpp>
+#include <regex>
 #include <set>
+#include <string>
 
 namespace ore {
 namespace data {
 using namespace QuantLib;
 using namespace QuantExt;
-    
+
 std::pair<std::vector<Date>, std::vector<Date>> coarsenDateGrid(const std::vector<Date>& dates, const std::string& rule,
-    const Date& referenceDate, const std::vector<Date>& unadjDates) {
+                                                                const Date& referenceDate,
+                                                                const std::vector<Date>& unadjDates) {
 
     // if rule is empty return original grid
 
@@ -47,8 +52,9 @@ std::pair<std::vector<Date>, std::vector<Date>> coarsenDateGrid(const std::vecto
         return {dates, unadjDates};
 
     // An initial check that if `unadjDates` is non-empty, it is the same size as `dates`.
-    QL_REQUIRE(unadjDates.empty() || unadjDates.size() == dates.size(), "coarsenDateGrid: if unadjusted dates are "
-        "provided, they should be the same size as the original date grid");
+    QL_REQUIRE(unadjDates.empty() || unadjDates.size() == dates.size(),
+               "coarsenDateGrid: if unadjusted dates are "
+               "provided, they should be the same size as the original date grid");
 
     // get ref date and prepare result vector
 
@@ -159,19 +165,18 @@ void checkDuplicateName(const QuantLib::ext::shared_ptr<Context> context, const 
                "variable '" << name << "' already declared.");
 }
 
-QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& gridCoarsening,
-                                       const std::vector<std::string>& schedulesEligibleForCoarsening,
-                                       const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
-                                       const std::vector<ScriptedTradeEventData>& events,
-                                       const std::vector<ScriptedTradeValueTypeData>& numbers,
-                                       const std::vector<ScriptedTradeValueTypeData>& indices,
-                                       const std::vector<ScriptedTradeValueTypeData>& currencies,
-                                       const std::vector<ScriptedTradeValueTypeData>& daycounters) {
+QuantLib::ext::shared_ptr<Context> makeContext(
+    Size nPaths, const std::string& gridCoarsening, const std::vector<std::string>& schedulesEligibleForCoarsening,
+    const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
+    const std::vector<ScriptedTradeEventData>& events, const std::vector<ScriptedTradeValueTypeData>& numbers,
+    const std::vector<ScriptedTradeScriptData::OptionalVariableData>& optionalVariables,
+    const std::vector<ScriptedTradeValueTypeData>& indices, const std::vector<ScriptedTradeValueTypeData>& currencies,
+    const std::vector<ScriptedTradeValueTypeData>& daycounters) {
 
-    // In make context below, if we hit a derived schedule that has `ShiftAnchor` set to `Unadjusted`, we need to have 
-    // an unadjusted version of the base schedule available. We do a first pass here over the events to identify the 
-    // names of the base schedules that appear in a derived schedule with `ShiftAnchor` set to `Unadjusted`. We store 
-    // the base schedule name as a key in the `unadjustedBaseSchedules` map and populate the vector of dates below in 
+    // In make context below, if we hit a derived schedule that has `ShiftAnchor` set to `Unadjusted`, we need to have
+    // an unadjusted version of the base schedule available. We do a first pass here over the events to identify the
+    // names of the base schedules that appear in a derived schedule with `ShiftAnchor` set to `Unadjusted`. We store
+    // the base schedule name as a key in the `unadjustedBaseSchedules` map and populate the vector of dates below in
     // the main pass if necessary.
     map<string, vector<Date>> unadjustedBaseSchedules;
     for (const auto& event : events) {
@@ -214,8 +219,8 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
                 schedulesEligibleForCoarsening.end()) {
 
                 if (itUnadj != unadjustedBaseSchedules.end()) {
-                    std::tie(c, itUnadj->second) = coarsenDateGrid(s.dates(), gridCoarsening,
-                        Null<Date>(), itUnadj->second);
+                    std::tie(c, itUnadj->second) =
+                        coarsenDateGrid(s.dates(), gridCoarsening, Null<Date>(), itUnadj->second);
                 } else {
                     std::tie(c, std::ignore) = coarsenDateGrid(s.dates(), gridCoarsening);
                 }
@@ -258,19 +263,22 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
             if (anchor && *anchor == DateDeltaAnchor::Unadjusted) {
                 auto itUnadj = unadjustedBaseSchedules.find(evData.baseSchedule());
                 QL_REQUIRE(itUnadj != unadjustedBaseSchedules.end() && !itUnadj->second.empty(),
-                    "makeContext: unadjusted version of base schedule '" << evData.baseSchedule() <<
-                    "' not found for derived schedule '" << evData.name() << "'");
+                           "makeContext: unadjusted version of base schedule '"
+                               << evData.baseSchedule() << "' not found for derived schedule '" << evData.name()
+                               << "'");
                 anchorDates = itUnadj->second;
             } else {
                 const auto& ctxArrs = context->arrays;
                 auto itBase = ctxArrs.find(evData.baseSchedule());
-                QL_REQUIRE(itBase != ctxArrs.end(), "makeContext: base schedule '" << evData.baseSchedule() <<
-                    "' not found for derived schedule '" << evData.name() << "'");
+                QL_REQUIRE(itBase != ctxArrs.end(), "makeContext: base schedule '"
+                                                        << evData.baseSchedule() << "' not found for derived schedule '"
+                                                        << evData.name() << "'");
                 anchorDates.reserve(itBase->second.size());
                 for (auto const& d : itBase->second) {
-                    QL_REQUIRE(d.which() == ValueTypeWhich::Event, "makeContext: expected event in base "
-                        "schedule, but got " << valueTypeLabels.at(d.which()));
-                    anchorDates.push_back(boost::get<EventVec>(d).value);
+                    QL_REQUIRE(d.index() == ValueTypeWhich::Event, "makeContext: expected event in base "
+                                                                   "schedule, but got "
+                                                                       << valueTypeLabels.at(d.index()));
+                    anchorDates.push_back(std::get<EventVec>(d).value);
                 }
             }
 
@@ -285,14 +293,15 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
                 shift = parsePeriod(evData.shift());
                 if (suIsCalDays) {
                     QL_REQUIRE(shift.units() == Days, "makeContext: when making derived schedule, the shift unit "
-                        "is calendar days but the shift does not have day units, it has " << shift.units() << ".");
+                                                      "is calendar days but the shift does not have day units, it has "
+                                                          << shift.units() << ".");
                 }
 
                 for (auto const& d : anchorDates) {
                     if (suIsCalDays) {
-                        thisBuiltSched.push_back(EventVec{ nPaths, cal.adjust(d + shift, conv) });
+                        thisBuiltSched.push_back(EventVec{nPaths, cal.adjust(d + shift, conv)});
                     } else {
-                        thisBuiltSched.push_back(EventVec{ nPaths, cal.advance(d, shift, conv) });
+                        thisBuiltSched.push_back(EventVec{nPaths, cal.advance(d, shift, conv)});
                     }
                 }
 
@@ -302,22 +311,22 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
                 QL_FAIL("makeContext: failed building derived schedule '" << evData.name() << "': " << e.what());
             }
 
-            // We may want an unadjusted version of this schedule also if it is a base schedule for another 
+            // We may want an unadjusted version of this schedule also if it is a base schedule for another
             // derived schedule with `ShiftAnchor` set to `Unadjusted`, so we store the unadjusted version in
             // the map if needed.
             auto itUnadjThis = unadjustedBaseSchedules.find(evData.name());
             if (itUnadjThis != unadjustedBaseSchedules.end()) {
                 vector<Date> unadjDatesThis;
-                // If in this derived schedule, the shift period unit is days and the shift unit is business 
-                // days, then it is not clear what the unadjusted version of the derived schedule should be. In 
+                // If in this derived schedule, the shift period unit is days and the shift unit is business
+                // days, then it is not clear what the unadjusted version of the derived schedule should be. In
                 // this case, we log a warning and just use the possibly adjusted version above.
                 if (shift.length() != 0 && shift.units() == Days && !suIsCalDays) {
                     WLOG("makeContext: cannot create an unadjusted version of the derived schedule '"
-                            << evData.name() << "', using the adjusted version instead. Any derived schedule "
-                            << "depending on this unadjusted version may be affected.");
+                         << evData.name() << "', using the adjusted version instead. Any derived schedule "
+                         << "depending on this unadjusted version may be affected.");
                     unadjDatesThis.reserve(thisBuiltSched.size());
                     for (const auto& d : thisBuiltSched)
-                        unadjDatesThis.push_back(boost::get<EventVec>(d).value);
+                        unadjDatesThis.push_back(std::get<EventVec>(d).value);
                 } else {
                     NullCalendar nullCal;
                     unadjDatesThis.reserve(anchorDates.size());
@@ -380,6 +389,50 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
         context->constants.insert(x.name());
     }
 
+    vector<pair<string, string>> pointerVariables = {};
+    std::regex pattern(R"(\$\{([^}]*)\})");
+    for (auto const& variable : optionalVariables) {
+        if (context->scalars.find(variable.name) == context->scalars.end() &&
+            context->arrays.find(variable.name) == context->arrays.end()) {
+            std::smatch match;
+            string pointer;
+            if (std::regex_match(variable.value, match, pattern)) {
+                pointerVariables.push_back({variable.name, match[1]});
+            } else {
+                TLOG("adding default value for " << variable.name << " with value " << variable.value);
+                if (variable.type == "number") {
+                    double d = parseReal(variable.value);
+                    context->scalars[variable.name] = RandomVariable(nPaths, d);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "bool") {
+                    bool b = parseBool(variable.value);
+                    context->scalars[variable.name] = RandomVariable(nPaths, b ? 1 : -1);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "index") {
+                    context->scalars[variable.name] = IndexVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "currency") {
+                    context->scalars[variable.name] = CurrencyVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "daycounter") {
+                    context->scalars[variable.name] = DaycounterVec(nPaths, variable.value);
+                    context->constants.insert(variable.name);
+                } else if (variable.type == "event") {
+                    Date d;
+                    if (tryParse<Date>(variable.value, d, parseDate)){
+                        context->scalars[variable.name] = EventVec(nPaths, d);
+                        context->constants.insert(variable.name);
+                    }
+                    else {
+                        TLOG("failed to parse " << variable.value << " as type date" << std::endl)
+                    }
+                } else {
+                    TLOG("failed to parse " << variable.value << std::endl);
+                }
+            }
+        }
+    }
+
     for (auto const& x : daycounters) {
         TLOG("adding daycounter " << x.name());
         checkDuplicateName(context, x.name());
@@ -395,8 +448,61 @@ QuantLib::ext::shared_ptr<Context> makeContext(Size nPaths, const std::string& g
         context->constants.insert(x.name());
     }
 
+    for (auto const& [name, pointer] : pointerVariables) {
+        std::regex array_check(R"((.*)\[([^\]]*)\])");
+        std::smatch match;
+        if (std::regex_match(pointer, match, array_check)) {
+            string value = match[2];
+            string array = pointer.substr(0, pointer.find('['));
+            if (context->arrays.find(array) != context->arrays.end()) {
+                ValueType pointerValue;
+                auto my_array = context->arrays[array];
+                if (value == "first") {
+                    pointerValue = my_array[0];
+                } else if (value == "last") {
+                    pointerValue = my_array[my_array.size() - 1];
+                } else {
+                    continue;
+                }
+                context->scalars[name] = pointerValue;
+                context->constants.insert(name);
+            }
+        } else {
+            if (context->scalars.find(pointer) != context->scalars.end()) {
+                auto pointer_value = context->scalars[pointer];
+                TLOG("adding default value for " << name << " with value " << pointer_value << " taken from "
+                                                 << pointer);
+                context->scalars[name] = pointer_value;
+                context->constants.insert(name);
+            }
+        }
+    }
+
     DLOG("context built with " << context->scalars.size() << " scalars and " << context->arrays.size() << " arrays.");
     return context;
+}
+
+namespace {
+std::string getStringRepresentation(const ValueType& v) {
+    if (v.index() == ValueTypeWhich::Number) {
+        auto r = std::get<RandomVariable>(v);
+        return boost::lexical_cast<std::string>(r.at(0)); // only handle deterministic rvs
+    } else {
+        return ore::data::to_string(v);
+    }
+}
+} // namespace
+
+std::map<std::string, std::vector<std::string>> context2dict(const Context& c) {
+    std::map<std::string, std::vector<std::string>> res;
+    for (auto const& [k, v] : c.scalars) {
+        res[k] = {getStringRepresentation(v)};
+    }
+    for (auto const& [k, v] : c.arrays) {
+        for (auto const& v2 : v)
+            res[k].push_back(getStringRepresentation(v2));
+    }
+    return res;
 }
 
 void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
@@ -418,8 +524,8 @@ void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
             Size n = 0;
             for (auto const& s : sources) {
                 for (auto const& d : s) {
-                    tmp.insert(boost::get<EventVec>(d).value);
-                    n = boost::get<EventVec>(d).size;
+                    tmp.insert(std::get<EventVec>(d).value);
+                    n = std::get<EventVec>(d).size;
                 }
             }
             for (auto const& d : tmp) {
@@ -435,7 +541,7 @@ void addNewSchedulesToContext(QuantLib::ext::shared_ptr<Context> context,
 
 namespace {
 
-struct SizeSetter : public boost::static_visitor<void> {
+struct SizeSetter {
     explicit SizeSetter(const Size newSize) : newSize_(newSize) {}
     void operator()(RandomVariable& v) const {
         QL_REQUIRE(v.deterministic(), "can only change size of determinstic random variables");
@@ -459,10 +565,10 @@ private:
 void amendContextVariablesSizes(QuantLib::ext::shared_ptr<Context> context, const Size newSize) {
     SizeSetter setter(newSize);
     for (auto& x : context->scalars)
-        boost::apply_visitor(setter, x.second);
+        std::visit(setter, x.second);
     for (auto& v : context->arrays)
         for (auto& x : v.second)
-            boost::apply_visitor(setter, x);
+            std::visit(setter, x);
 }
 
 std::string scriptedIndexName(const QuantLib::ext::shared_ptr<Underlying>& underlying) {
@@ -521,25 +627,25 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
         // set up index
         auto index = context->scalars.find(c.index());
         if (index != context->scalars.end()) {
-            QL_REQUIRE(index->second.which() == ValueTypeWhich::Index,
-                "calibration index variable '" << c.index() << "' must evaluate to an index");
-            std::string indexName = boost::get<IndexVec>(index->second).value;
+            QL_REQUIRE(index->second.index() == ValueTypeWhich::Index,
+                       "calibration index variable '" << c.index() << "' must evaluate to an index");
+            std::string indexName = std::get<IndexVec>(index->second).value;
             // replace fixing source tag in FX indices by GENERIC, since this is what is passed to the model
             // TODO FX indices might be reorganised vs. a base ccy != their original target ccy, is there anything
             // we can do to get an effective calibration at the specified deal strike?
             IndexInfo info(indexName);
             if (info.isFx())
                 indexName =
-                    "FX-GENERIC-" + info.fx()->sourceCurrency().code() + "-" + info.fx()->targetCurrency().code();            
+                    "FX-GENERIC-" + info.fx()->sourceCurrency().code() + "-" + info.fx()->targetCurrency().code();
             indexNames.push_back(indexName);
         } else {
             auto indexes = context->arrays.find(c.index());
             if (indexes != context->arrays.end()) {
                 for (Size i = 0; i < indexes->second.size(); ++i) {
-                    QL_REQUIRE(indexes->second[i].which() == ValueTypeWhich::Index,
+                    QL_REQUIRE(indexes->second[i].index() == ValueTypeWhich::Index,
                                "calibration strike variable '" << c.index() << "[" << i
                                                                << "]' must evaluate to an index");
-                    auto indexName = boost::get<IndexVec>(indexes->second[i]).value;
+                    auto indexName = std::get<IndexVec>(indexes->second[i]).value;
                     IndexInfo info(indexName);
                     if (info.isFx())
                         indexName = "FX-GENERIC-" + info.fx()->sourceCurrency().code() + "-" +
@@ -548,50 +654,48 @@ getCalibrationStrikes(const std::vector<ScriptedTradeScriptData::CalibrationData
                 }
             } else
                 QL_FAIL("did not find calibration index variable '" << c.index()
-                    << "' (as scalar or array) in context");
+                                                                    << "' (as scalar or array) in context");
         }
-        
-        
+
         // loop over calibration strikes for index
         for (auto const& strikeStr : c.strikes()) {
             auto strike = context->scalars.find(strikeStr);
             if (strike != context->scalars.end()) {
-                QL_REQUIRE(strike->second.which() == ValueTypeWhich::Number,
-                            "calibration strike variable '" << strikeStr << "' must evaluate to a number");
-                auto strikeNum = boost::get<RandomVariable>(strike->second);
+                QL_REQUIRE(strike->second.index() == ValueTypeWhich::Number,
+                           "calibration strike variable '" << strikeStr << "' must evaluate to a number");
+                auto strikeNum = std::get<RandomVariable>(strike->second);
                 QL_REQUIRE(strikeNum.deterministic(), "calibration strike variable '"
-                                                            << strikeStr << "' must be deterministic, got "
-                                                            << strikeNum);
+                                                          << strikeStr << "' must be deterministic, got " << strikeNum);
                 QL_REQUIRE(indexNames.size() == 1, "Can only have one index if one strike provided");
                 result[indexNames.at(0)].push_back(strikeNum.at(0));
                 DLOG("add calibration strike for index '" << indexNames.at(0) << "': " << strikeNum.at(0));
             } else {
                 auto strikeVec = context->arrays.find(strikeStr);
                 if (strikeVec != context->arrays.end()) {
-                    QL_REQUIRE(strikeVec->second.size() % indexNames.size() == 0, 
-                        "StrikeVec must contain the same number of strikes for each index");
+                    QL_REQUIRE(strikeVec->second.size() % indexNames.size() == 0,
+                               "StrikeVec must contain the same number of strikes for each index");
                     auto strikeSize = strikeVec->second.size() / indexNames.size();
                     Size ind = 0;
                     for (Size j = 0; j < indexNames.size(); j++) {
                         for (Size i = 0; i < strikeSize; ++i) {
-                            QL_REQUIRE(strikeVec->second[ind].which() == ValueTypeWhich::Number,
-                                        "calibration strike variable '" << strikeStr << "[" << i
-                                                                        << "]' must evaluate to a number");
-                            auto strikeNum = boost::get<RandomVariable>(strikeVec->second[ind]);
+                            QL_REQUIRE(strikeVec->second[ind].index() == ValueTypeWhich::Number,
+                                       "calibration strike variable '" << strikeStr << "[" << i
+                                                                       << "]' must evaluate to a number");
+                            auto strikeNum = std::get<RandomVariable>(strikeVec->second[ind]);
                             QL_REQUIRE(strikeNum.deterministic(), "calibration strike variable '"
-                                                                    "calibration strike variable '"
-                                                                        << strikeStr << "[" << i
-                                                                        << "]' must be deterministic, got "
-                                                                        << strikeNum);
+                                                                  "calibration strike variable '"
+                                                                      << strikeStr << "[" << i
+                                                                      << "]' must be deterministic, got " << strikeNum);
                             result[indexNames[j]].push_back(strikeNum.at(0));
                             DLOG("add calibration strike for index '" << indexNames[j] << "' from : '" << strikeStr
-                                                                        << "[" << i << "]'  " << strikeNum.at(0));
+                                                                      << "[" << i << "]'  " << strikeNum.at(0));
                             ind++;
                         }
                     }
                 } else {
-                    WLOG("getCalibrationStrikes: did not find calibration strike variable '" << strikeStr
-                        << "' (as scalar or array) in context forcalibration index variable '" << c.index());
+                    WLOG("getCalibrationStrikes: did not find calibration strike variable '"
+                         << strikeStr << "' (as scalar or array) in context forcalibration index variable '"
+                         << c.index());
                 }
             }
         }

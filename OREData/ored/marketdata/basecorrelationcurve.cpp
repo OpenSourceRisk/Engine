@@ -16,13 +16,17 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/marketdata/basecorrelationcurve.hpp>
+#include <ored/configuration/basecorrelationcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
@@ -177,7 +181,7 @@ BaseCorrelationCurve::BaseCorrelationCurve(
             } else if (quoteType == MarketDatum::QuoteType::PRICE) {
                 buildFromUpfronts(asof, config, qData);
             } else {
-                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or TRANCHE_UPFRONT");
+                QL_FAIL("Unexpected quoteType, expect BASE_CORRELATION or PRICE");
             }
             break;
         } catch (std::exception& e) {
@@ -299,6 +303,18 @@ BaseCorrelationCurve::adjustForLosses(const vector<Real>& detachPoints) const {
         Real newTranche = tranche - std::max(std::min(recovered - above, tranche), 0.0) -
                           std::max(std::min(lost - below, tranche), 0.0);
         Real newDetach = (newBelow + newTranche) / totalRemainingWeight;
+        if (newDetach > 1.0) {
+            // Log a warning if being greater than 1 is not just numerical noise.
+            if (!close(newDetach, 1.0)) {
+                std::ostringstream detail;
+                detail << std::fixed << std::setprecision(9) << "Adjusted detachment point " << newDetach
+                   << " exceeded 1.0 and was clamped to 1.0. This can happen when the constituent "
+                   << "weights in the CreditIndexReferenceDatum do not sum to 1.";
+                StructuredCurveWarningMessage(spec_.curveConfigID(), "Clamped adjusted detachment point",
+                    detail.str()).log();
+            }
+            newDetach = 1.0;
+        }
 
         TLOG("Quoted detachment point " << detachPoints[i] << " adjusted to " << newDetach << ".");
 

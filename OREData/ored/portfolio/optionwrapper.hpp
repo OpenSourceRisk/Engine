@@ -25,6 +25,8 @@
 
 #include <ored/portfolio/instrumentwrapper.hpp>
 
+#include <ql/instrument.hpp>
+
 namespace ore {
 namespace data {
 
@@ -39,42 +41,44 @@ namespace data {
 class OptionWrapper : public InstrumentWrapper {
 public:
     //! Constructor
-    OptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                  const std::vector<QuantLib::Date>& exerciseDate,
-		  const std::vector<QuantLib::Date>& settlementDate,
-		  const bool isPhysicalDelivery,
-                  const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& undInst,
-                  // multiplier as seen from the option holder
-                  const Real multiplier = 1.0,
-                  // undMultiplier w.r.t. underlying as seen from the option holder
-                  const Real undMultiplier = 1.0,
-                  const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                      std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                  const std::vector<Real>& additionalMultipliers = std::vector<Real>());
+    OptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const std::vector<QuantLib::Date>& exerciseDate,
+        const std::vector<QuantLib::Date>& settlementDate, const bool isPhysicalDelivery,
+        const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInst,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {});
+
     //! \name InstrumentWrapper interface
     //@{
     void initialise(const std::vector<QuantLib::Date>& dates) override;
     void reset() override;
     QuantLib::Real NPV() const override;
-    Real multiplier2() const override { return multiplier2_; }
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
     void updateQlInstruments() override {
         for (QuantLib::Size i = 0; i < underlyingInstruments_.size(); ++i)
-            underlyingInstruments_[i]->update();
+            underlyingInstruments_[i]->updateQlInstruments();
         InstrumentWrapper::updateQlInstruments();
     }
     bool isOption() override { return true; }
+    std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
+        const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+        const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode) const override;
     //@}
 
-    //! return the underlying instruments
-    const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& underlyingInstruments() const {
+    //! return the underlying wrappers
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& underlyingInstruments() const {
         return underlyingInstruments_;
     }
 
     /*! return the active underlying instrument
         Pass true if you trigger a calculation on the returned instrument and want to record
         the timing for that calculation. If in doubt whether a calculation is triggered, pass false. */
-    const QuantLib::ext::shared_ptr<QuantLib::Instrument>& activeUnderlyingInstrument(const bool calculate = false) const {
+    const QuantLib::ext::shared_ptr<InstrumentWrapper>& activeUnderlyingInstrument(const bool calculate = false) const {
         if (calculate && activeUnderlyingInstrument_ != nullptr) {
             getTimedNPV(activeUnderlyingInstrument_);
         }
@@ -90,11 +94,8 @@ public:
     //! return true for physical delivery, false for cash settlement
     bool isPhysicalDelivery() const { return isPhysicalDelivery_; }
 
-    //! the underlying multiplier
+    //! the underlying multiplier, this does not contain a sign from being the option long or short
     Real underlyingMultiplier() const { return undMultiplier_; }
-
-    //! the (actual) date the option was exercised
-    const QuantLib::Date& exerciseDate() const { return exerciseDate_; }
 
     //! disable exercise decisions
     void enableExercise() { exercisable_ = true; }
@@ -102,26 +103,35 @@ public:
     //! enable exercise decisions
     void disableExercise() { exercisable_ = false; }
 
+    //! can be null or filled with potential exercise value even if not exercised
+    Real exerciseValue() const { return exerciseValue_; }
+
+    //! is the option exercised?
+    bool exercised() const { return exercised_; }
+
+    //! the exercise date, if exercised
+    const QuantLib::Date& exerciseDate() const { return exerciseDate_; }
+
+    //! the exercise settlement date, if exercised
+    const QuantLib::Date& exerciseSettlementDate() const { return exerciseSettlementDate_; }
+
+protected:
     virtual bool exercise() const = 0;
 
-    Real cachedExerciseValue() const { return cachedExerciseValue_; }
-  
-protected:
-    bool isLong_;
-    bool isPhysicalDelivery_;
+    bool isLong_ = true;
+    bool isPhysicalDelivery_ = true;
     std::vector<QuantLib::Date> contractExerciseDates_;
     std::vector<QuantLib::Date> effectiveExerciseDates_;
     std::vector<QuantLib::Date> settlementDates_;
-    std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>> underlyingInstruments_;
-    mutable QuantLib::ext::shared_ptr<QuantLib::Instrument> activeUnderlyingInstrument_;
-    mutable Real multiplier2_;
-    Real undMultiplier_;
-    mutable bool exercised_;
-    bool exercisable_;
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> underlyingInstruments_;
+    mutable QuantLib::ext::shared_ptr<InstrumentWrapper> activeUnderlyingInstrument_;
+    Real undMultiplier_ = 1.0;
+    mutable bool exercised_ = false;
+    bool exercisable_ = true;
+    QuantLib::Date initialisationDate_;
     mutable QuantLib::Date exerciseDate_;
-    mutable QuantLib::Date settlementDate_;
-    mutable Real cachedNpv_;
-    mutable Real cachedExerciseValue_ = QuantLib::Null<Real>();
+    mutable QuantLib::Date exerciseSettlementDate_;
+    mutable Real exerciseValue_ = QuantLib::Null<Real>();
 };
 
 //! European Option Wrapper
@@ -129,22 +139,23 @@ protected:
  */
 class EuropeanOptionWrapper : public OptionWrapper {
 public:
-    EuropeanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                          const QuantLib::Date& exerciseDate,
-			  const QuantLib::Date& settlementDate,
-			  const bool isPhysicalDelivery,
-                          const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
-                          // multiplier as seen from the option holder
-                          const Real multiplier = 1.0,
-                          // undMultiplier w.r.t. underlying as seen from the option holder
-                          const Real undMultiplier = 1.0,
-                          const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                              std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
-        : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate), std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {}
+    EuropeanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const QuantLib::Date& exerciseDate,
+        const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {})
+        : OptionWrapper(inst, npvCurrency, discountCurve, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
+              std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
+              std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
+              additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
+protected:
     bool exercise() const override;
 };
 
@@ -154,20 +165,23 @@ public:
  */
 class AmericanOptionWrapper : public OptionWrapper {
 public:
-    AmericanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                          const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-                          const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
-                          // multiplier as seen from the option holder
-                          const Real multiplier = 1.0,
-                          // undMultiplier w.r.t. underlying as seen from the option holder
-                          const Real undMultiplier = 1.0,
-                          const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                              std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
-        : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),  std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {}
+    AmericanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const QuantLib::Date& exerciseDate,
+        const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {})
+        : OptionWrapper(inst, npvCurrency, discountCurve, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
+              std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
+              std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
+              additionalInstruments, additionalMultipliers, std::move(legInfo)) {}
 
+protected:
     bool exercise() const override;
 };
 
@@ -177,30 +191,31 @@ public:
  */
 class BermudanOptionWrapper : public OptionWrapper {
 public:
-    BermudanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                          const std::vector<QuantLib::Date>& exerciseDates,
-			  const std::vector<QuantLib::Date>& settlementDates,
-			  const bool isPhysicalDelivery,
-                          const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& undInsts,
-                          // multiplier as seen from the option holder
-                          const Real multiplier = 1.0,
-                          // undMultiplier w.r.t. underlying as seen from the option holder
-                          const Real undMultiplier = 1.0,
-                          const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                              std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                          const std::vector<Real>& additionalMultipliers = std::vector<Real>())
-    : OptionWrapper(inst, isLongOption, exerciseDates, settlementDates, isPhysicalDelivery, undInsts, multiplier, undMultiplier,
-                        additionalInstruments, additionalMultipliers) {
+    BermudanOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const std::vector<QuantLib::Date>& exerciseDates,
+        const std::vector<QuantLib::Date>& settlementDates, const bool isPhysicalDelivery,
+        const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInsts,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(), std::vector<LegInfo> legInfo = {})
+        : OptionWrapper(inst, npvCurrency, discountCurve, isLongOption, exerciseDates, settlementDates,
+              isPhysicalDelivery, undInsts, multiplier, undMultiplier, additionalInstruments, additionalMultipliers,
+              std::move(legInfo)) {
         QL_REQUIRE(exerciseDates.size() == undInsts.size(),
                    "sizes of exercise date and underlying instrument vectors do not match");
     }
 
+protected:
     bool exercise() const override;
 
 private:
     /*! Check if European engine can be used */
     bool convertToEuropean() const;
-    QuantLib::ext::shared_ptr<QuantLib::Instrument> getUnderlying() const;
+    QuantLib::ext::shared_ptr<InstrumentWrapper> getUnderlying() const;
 };
 } // namespace data
 } // namespace ore

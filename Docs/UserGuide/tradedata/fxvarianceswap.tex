@@ -46,18 +46,21 @@ The structure of an example \lstinline!VarianceSwapData! node for an FX variance
 	%\hrule\medskip
 	\begin{minted}[fontsize=\footnotesize]{xml}
 <FxVarianceSwapData>
-        <StartDate>2018-05-10</StartDate>
-        <EndDate>2018-11-12</EndDate>
-        <Currency>EUR</Currency>
-        <Underlying>
-          <Type>FX</Type>
-          <Name>ECB-EUR-JPY</Name>
-        </Underlying>
-        <LongShort>Long</LongShort>
-        <Strike>0.05</Strike>
-        <Notional>200000</Notional>
-        <Calendar>EUR</Calendar>
-        <MomentType>Variance</MomentType>
+    <StartDate>2018-05-10</StartDate>
+    <EndDate>2018-11-12</EndDate>
+    <Currency>EUR</Currency>
+    <Underlying>
+    	<Type>FX</Type>
+		<Name>ECB-EUR-JPY</Name>
+	</Underlying>
+	<LongShort>Long</LongShort>
+	<Strike>0.05</Strike>
+	<Notional>200000</Notional>
+	<Calendar>EUR</Calendar>
+	<MomentType>Variance</MomentType>
+	<Cap>1.25</Cap>
+	<Floor>1.00</Floor>
+	<NakedOption>false</NakedOption>
 </FxVarianceSwapData>
 	\end{minted}
 	\caption{Variance Swap data}
@@ -86,6 +89,14 @@ The meanings and allowable values of the elements in the \lstinline!FxVarianceSw
 	Allowable values: See Table \ref{tab:calendar}.	
 	\item MomentType[Optional]: A flag to distinguish if the swap is struck in terms of volatility or variance. The MomentType should be set to \emph{Volatility} or \emph{Variance} depending on the payoff.  Note that MomentType does not necessarily need to be equivalent to the way the Strike is quoted which is always as a Volatility.\\
 	Allowable values: \emph{Volatility} or \emph{Variance}. Defaults to \emph{Variance} if left blank or omitted.
+	\item Cap[Optional]: The cap on the realised variance expressed as a non-negative volatility multiplier of the strike. \\
+	Allowable values: Any non-negative real number. Defaults to no cap if left blank or omitted.
+	\item Floor[Optional]: The floor on the realised variance expressed as a non-negative volatility multiplier of the strike. \\
+	Allowable values: Any non-negative real number. Defaults to no floor if left blank or omitted.
+	\item NakedOption[Optional]: A flag to indicate if only the cap/floor component should be priced. \\
+	Allowable values: \emph{true} or \emph{false}. Defaults to \emph{false} if left blank or omitted.
+	\item Premium [Optional]: Option premium amounts paid by the option buyer to the option seller.
+	Allowable values:  See section \ref{ss:premiums}
 \end{itemize}
 
 Note that FX Variance and Volatility Swaps also cover Precious Metals, i.e. with

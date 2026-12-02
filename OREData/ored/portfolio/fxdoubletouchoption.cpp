@@ -14,6 +14,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/builders/fxdoubletouchoption.hpp>
@@ -24,7 +25,8 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ql/errors.hpp>
 #include <ql/exercise.hpp>
 #include <ql/instruments/barrieroption.hpp>
@@ -81,6 +83,18 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
     QL_REQUIRE(barrier_.levels().size() == 2, "Invalid number of barrier levels");
     QL_REQUIRE(barrier_.style().empty() || barrier_.style() == "American", "Only american barrier style suppported");
+    if (auto scriptedBuilder = QuantLib::ext::dynamic_pointer_cast<FxDoubleTouchOptionScriptedEngineBuilder>(
+            engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
 
     // Parse trade data
     Currency fgnCcy = parseCurrency(foreignCurrency_);
@@ -118,7 +132,9 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
     Real levelLow = barrier_.levels()[0].value();
     Real levelHigh = barrier_.levels()[1].value();
-    QL_REQUIRE(levelLow < levelHigh, "barrier levels are not in ascending order");
+    QL_REQUIRE(levelLow > 0.0 && !close_enough(levelLow, 0.0) && levelHigh > 0.0 &&
+                   !close_enough(levelHigh, 0.0) && levelLow < levelHigh,
+               "barrier levels must be positive and in ascending order");
 
     // Handle PayoffCurrency, we might have to flip the trade here
     bool flipResults = false;
@@ -174,18 +190,19 @@ void FxDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
 
     bool isLong = (positionType == Position::Long) ? true : false;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_,
-                option_.premiumData(), isLong ? -1.0 : 1.0, parseCurrency(payoffCurrency_), discountCurve,
-                engineFactory, builder->configuration(MarketContext::pricing));
-
     Handle<Quote> spot = market->fxSpot(fgnCcy.code() + domCcy.code());
-    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-        doubleTouch, isLong, expiryDate, payDate, false, underlying, barrierType, spot, levelLow, levelHigh, 0, domCcy,
-        start, fxIndex, cal, payoffAmount_, payoffAmount_, additionalInstruments, additionalMultipliers,
-        barrier_.overrideTriggered(), nullptr, nullptr, barrierStrict);
+    auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(underlying, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::vector<LegInfo>{{{}, payoffCurrency_, true}, {leg, payoffCurrency_, false}});
+    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(doubleTouch, npvCurrency_,
+        envelope().additionalField("discount_curve", false), isLong, expiryDate, payDate, false, underlyingWrapper,
+        barrierType, spot, levelLow, levelHigh, 0, domCcy, start, fxIndex, cal, payoffAmount_, payoffAmount_,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
+        nullptr, nullptr, barrierStrict);
+    instrument_->addPremiums((isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(), isLong ? -1.0 : 1.0,
+                             parseCurrency(payoffCurrency_), discountCurve, engineFactory,
+                             builder->configuration(MarketContext::pricing));
 
     Calendar fixingCal = fxIndex ? fxIndex->fixingCalendar() : cal;
     if (start != Date()) {

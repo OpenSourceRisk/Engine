@@ -22,11 +22,13 @@ aggregation/simmhelper.cpp
 aggregation/staticcreditxvacalculator.cpp
 aggregation/xvacalculator.cpp
 app/analytic.cpp
+app/analytics/addbermudanclones.cpp
 app/analytics/analyticfactory.cpp
 app/analytics/bacvaanalytic.cpp
 app/analytics/calibrationanalytic.cpp
 app/analytics/correlationanalytic.cpp
 app/analytics/crifanalytic.cpp
+app/analytics/frtbanalytic.cpp
 app/analytics/imscheduleanalytic.cpp
 app/analytics/parconversionanalytic.cpp
 app/analytics/parscenarioanalytic.cpp
@@ -71,12 +73,16 @@ app/reportwriters/scenarioreportwriter.cpp
 app/reportwriters/simmreportwriter.cpp
 app/reportwriters/xvareportwriter.cpp
 app/zerosensitivityloader.cpp
+cube/cashflowcube.cpp
+engine/cashflowcalculator.cpp
 cube/cube_io.cpp
 cube/cubecsvreader.cpp
 cube/cubeinterpretation.cpp
 cube/cubewriter.cpp
+cube/inmemorycashflowcube.cpp
 cube/inmemorycubeopt.cpp
 cube/jaggedcube.cpp
+cube/jointcashflowcube.cpp
 cube/jointnpvcube.cpp
 cube/jointnpvsensicube.cpp
 cube/overlaynpvcube.cpp
@@ -105,6 +111,7 @@ engine/multistatenpvcalculator.cpp
 engine/multithreadedvaluationengine.cpp
 engine/npvrecord.cpp
 engine/parametricvar.cpp
+engine/parmarket.cpp
 engine/parsensitivityanalysis.cpp
 engine/parsensitivitycubestream.cpp
 engine/parsensitivityinstrumentbuilder.cpp
@@ -139,6 +146,11 @@ engine/varcalculator.cpp
 engine/xvaenginecg.cpp
 engine/zerotoparcube.cpp
 engine/zerotoparshift.cpp
+frtb/frtbcalculator.cpp
+frtb/frtbdrc.cpp
+frtb/frtbparameters.cpp
+frtb/frtbriskweights.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/clonedscenariogenerator.cpp
 scenario/clonescenariofactory.cpp
 scenario/crossassetmodelscenariogenerator.cpp
@@ -151,7 +163,9 @@ scenario/historicalscenariogenerator.cpp
 scenario/historicalscenarioreturn.cpp
 scenario/lgmscenariogenerator.cpp
 scenario/scenario.cpp
+scenario/commodityscenariocurvepillar.cpp
 scenario/scenariocurvepillar.cpp
+scenario/scenariodatautilities.cpp
 scenario/filteredscenarioreader.cpp
 scenario/scenariofilereader.cpp
 scenario/scenariogenerator.cpp
@@ -200,6 +214,8 @@ simm/simmconcentrationisdav2_6_5.cpp
 simm/simmconcentrationisdav2_7_2412.cpp
 simm/simmconcentrationisdav2_8_2506.cpp
 simm/simmconcentrationisdav2_8_2512.cpp
+simm/simmconcentrationisdav2_9_2512.cpp
+simm/simmconcentrationisdav2_9_2606.cpp
 simm/simmconfiguration.cpp
 simm/simmconfigurationbase.cpp
 simm/simmconfigurationcalibration.cpp
@@ -218,6 +234,8 @@ simm/simmconfigurationisdav2_6_5.cpp
 simm/simmconfigurationisdav2_7_2412.cpp
 simm/simmconfigurationisdav2_8_2506.cpp
 simm/simmconfigurationisdav2_8_2512.cpp
+simm/simmconfigurationisdav2_9_2512.cpp
+simm/simmconfigurationisdav2_9_2606.cpp
 simm/simmresults.cpp
 simm/simmtradedata.cpp
 simm/utilities.cpp
@@ -248,11 +266,13 @@ aggregation/simmhelper.hpp
 aggregation/staticcreditxvacalculator.hpp
 aggregation/xvacalculator.hpp
 app/analytic.hpp
+app/analytics/addbermudanclones.hpp
 app/analytics/analyticfactory.hpp
 app/analytics/bacvaanalytic.hpp
 app/analytics/calibrationanalytic.hpp
 app/analytics/correlationanalytic.hpp
 app/analytics/crifanalytic.hpp
+app/analytics/frtbanalytic.hpp
 app/analytics/imscheduleanalytic.hpp
 app/analytics/parconversionanalytic.hpp
 app/analytics/parscenarioanalytic.hpp
@@ -302,14 +322,17 @@ app/structuredanalyticserror.hpp
 app/structuredanalyticswarning.hpp
 app/zerosensitivityloader.hpp
 auto_link.hpp
+cube/cashflowcube.hpp
 cube/cube_io.hpp
 cube/cube_io_utils.hpp
 cube/cubecsvreader.hpp
 cube/cubeinterpretation.hpp
 cube/cubewriter.hpp
 cube/inmemorycube.hpp
+cube/inmemorycashflowcube.hpp
 cube/inmemorycubeopt.hpp
 cube/jaggedcube.hpp
+cube/jointcashflowcube.hpp
 cube/jointnpvcube.hpp
 cube/jointnpvsensicube.hpp
 cube/npvcube.hpp
@@ -341,6 +364,7 @@ engine/multithreadedvaluationengine.hpp
 engine/npvrecord.hpp
 engine/observationmode.hpp
 engine/parametricvar.hpp
+engine/parmarket.hpp
 engine/parsensitivityanalysis.hpp
 engine/parsensitivitycubestream.hpp
 engine/parsensitivityinstrumentbuilder.hpp
@@ -377,7 +401,12 @@ engine/varcalculator.hpp
 engine/xvaenginecg.hpp
 engine/zerotoparcube.hpp
 engine/zerotoparshift.hpp
+frtb/frtbcalculator.hpp
+frtb/frtbdrc.hpp
+frtb/frtbparameters.hpp
+frtb/frtbriskweights.hpp
 scenario/aggregationscenariodata.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/clonedscenariogenerator.hpp
 scenario/clonescenariofactory.hpp
 scenario/crossassetmodelscenariogenerator.hpp
@@ -390,7 +419,9 @@ scenario/historicalscenariogenerator.hpp
 scenario/historicalscenarioreturn.hpp
 scenario/lgmscenariogenerator.hpp
 scenario/scenario.hpp
+scenario/commodityscenariocurvepillar.hpp
 scenario/scenariocurvepillar.hpp
+scenario/scenariodatautilities.hpp
 scenario/scenariofactory.hpp
 scenario/filteredscenarioreader.hpp
 scenario/scenariofilereader.hpp
@@ -444,6 +475,8 @@ simm/simmconcentrationisdav2_6_5.hpp
 simm/simmconcentrationisdav2_7_2412.hpp
 simm/simmconcentrationisdav2_8_2506.hpp
 simm/simmconcentrationisdav2_8_2512.hpp
+simm/simmconcentrationisdav2_9_2512.hpp
+simm/simmconcentrationisdav2_9_2606.hpp
 simm/simmconfiguration.hpp
 simm/simmconfigurationbase.hpp
 simm/simmconfigurationcalibration.hpp
@@ -462,6 +495,8 @@ simm/simmconfigurationisdav2_6_5.hpp
 simm/simmconfigurationisdav2_7_2412.hpp
 simm/simmconfigurationisdav2_8_2506.hpp
 simm/simmconfigurationisdav2_8_2512.hpp
+simm/simmconfigurationisdav2_9_2512.hpp
+simm/simmconfigurationisdav2_9_2606.hpp
 simm/simmnamemapper.hpp
 simm/simmresults.hpp
 simm/simmtradedata.hpp
@@ -495,11 +530,23 @@ if(ORE_MULTITHREADING_CPU_AFFINITY)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${OREA_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+    set(OREA_PCH_HEADERS
+        $<BUILD_INTERFACE:<orea/app/inputparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/scenario/scenariosimmarketparameters.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifrecord.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crif.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmbucketmapper.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/crifconfiguration.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<orea/simm/simmconfiguration.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND OREA_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${OREA_LIB_NAME} PUBLIC ${OREA_PCH_HEADERS})
 endif()
 
 # Installation properties.

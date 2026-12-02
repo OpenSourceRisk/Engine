@@ -62,39 +62,39 @@ std::ostream& operator<<(std::ostream& oss, const CrCirData::CalibrationStrategy
 void CrCirData::fromXML(XMLNode* node) {
 
     name_ = XMLUtils::getAttribute(node, "name");
-    LOG("CIR with attribute (name) = " << name_);
+    DLOG("CIR with attribute (name) = " << name_);
 
     currency_ = XMLUtils::getChildValue(node, "Currency", true);
-    LOG("CIR currency = " << currency_);
+    DLOG("CIR currency = " << currency_);
 
     std::string calibTypeString = XMLUtils::getChildValue(node, "CalibrationType", true);
     calibrationType_ = parseCalibrationType(calibTypeString);
-    LOG("CIR calibration type = " << calibTypeString);
+    DLOG("CIR calibration type = " << calibTypeString);
 
     std::string calibStratString = XMLUtils::getChildValue(node, "CalibrationStrategy", true);
     calibrationStrategy_ = parseCirCalibrationStrategy(calibStratString);
-    LOG("CIR calibration strategy = " << calibStratString);
+    DLOG("CIR calibration strategy = " << calibStratString);
 
     startValue_ = XMLUtils::getChildValueAsDouble(node, "StartValue", true);
-    LOG("CIR start value_ = " << startValue_);
+    DLOG("CIR start value_ = " << startValue_);
 
     reversionValue_ = XMLUtils::getChildValueAsDouble(node, "ReversionValue", true);
-    LOG("CIR reversion value = " << reversionValue_);
+    DLOG("CIR reversion value = " << reversionValue_);
 
     longTermValue_ = XMLUtils::getChildValueAsDouble(node, "LongTermValue", true);
-    LOG("CIR long term value = " << longTermValue_);
+    DLOG("CIR long term value = " << longTermValue_);
 
     volatility_ = XMLUtils::getChildValueAsDouble(node, "Volatility", true);
-    LOG("CIR volatility = " << volatility_);
+    DLOG("CIR volatility = " << volatility_);
 
     relaxedFeller_ = XMLUtils::getChildValueAsBool(node, "RelaxedFeller", true);
-    LOG("CIR relaxed feller = " << relaxedFeller_);
+    DLOG("CIR relaxed feller = " << relaxedFeller_);
 
     fellerFactor_ = XMLUtils::getChildValueAsDouble(node, "FellerFactor", true);
-    LOG("CIR feller factor = " << fellerFactor_);
+    DLOG("CIR feller factor = " << fellerFactor_);
 
     tolerance_ = XMLUtils::getChildValueAsDouble(node, "Tolerance", true);
-    LOG("CIR tolerance = " << tolerance_);
+    DLOG("CIR tolerance = " << tolerance_);
 
     // Calibration Swaptions
 
@@ -114,12 +114,12 @@ void CrCirData::fromXML(XMLNode* node) {
             optionStrikes().resize(optionExpiries().size(), "ATM");
 
         for (Size i = 0; i < optionExpiries().size(); i++) {
-            LOG("CrCir calibration cds option " << optionExpiries()[i] << " x " << optionTerms()[i] << " "
+            DLOG("CrCir calibration cds option " << optionExpiries()[i] << " x " << optionTerms()[i] << " "
                                                 << optionStrikes()[i]);
         }
     }
 
-    LOG("CrCirData done");
+    DLOG("CrCirData done");
 }
 
 XMLNode* CrCirData::toXML(XMLDocument& doc) const {

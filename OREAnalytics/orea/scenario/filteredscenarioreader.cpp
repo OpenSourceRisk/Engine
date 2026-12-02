@@ -52,8 +52,9 @@ QuantLib::ext::shared_ptr<Scenario> FilteredScenarioReader::scenario() const {
     if (!fullScenario)
         return nullptr;
 
-    auto filtered = factory_->buildScenario(fullScenario->asof(), fullScenario->isAbsolute(), fullScenario->isPar(),
-                                            fullScenario->label(), fullScenario->getNumeraire());
+    auto filtered =
+        factory_->buildScenario(fullScenario->asof(), fullScenario->isAbsolute(), fullScenario->isPar(),
+                                fullScenario->label(), fullScenario->getNumeraireRatio(), fullScenario->getLogdqdp());
 
     for (const auto& key : fullScenario->keys()) {
         if (allowedKeys_.count(key) > 0) {
@@ -223,8 +224,15 @@ void TenorFilteredScenarioReader::buildAllowedKeys() {
             [&](const std::string& n) { return simParams_->yoyInflationTenors(n); });
 
     // CommodityCurve
-    allow1D(KT::CommodityCurve, simParams_->commodityNames(),
-            [&](const std::string& n) { return simParams_->commodityCurveTenors(n); });
+    allow1D(KT::CommodityCurve, simParams_->commodityNames(), [&](const std::string& n) {
+        auto commodityPillars = simParams_->commodityCurveTenors(n);
+        if (auto periods = std::get_if<std::vector<Period>>(&commodityPillars)) {
+            return *periods;
+        } else {
+            QL_FAIL("TenorFilteredScenarioReader: commodity curve "
+                    << n << " has continuation values, that is not supported for tenor filtering");
+        }
+    });
 
     // --- No-tenor types (always include) ---
 

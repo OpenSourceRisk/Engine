@@ -16,11 +16,16 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/equityoptionposition.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 
 #include <qle/indexes/genericindex.hpp>
+
+#include <ql/instruments/vanillaoption.hpp>
 
 namespace ore {
 namespace data {
@@ -164,9 +169,10 @@ void EquityOptionPosition::build(const QuantLib::ext::shared_ptr<ore::data::Engi
 
     // set instrument
     auto qlInstr =
-        QuantLib::ext::make_shared<EquityOptionPositionInstrumentWrapper>(data_.quantity(), options_, weights_, positions_, fxConversion_);
+        QuantLib::ext::make_shared<EquityOptionPositionInstrumentWrapper>(data_.quantity(), options_, positions_, weights_, fxConversion_);
     qlInstr->setPricingEngine(QuantLib::ext::make_shared<EquityOptionPositionInstrumentWrapperEngine>());
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     // no sensible way to set these members
     maturity_ = Date::maxDate();
@@ -178,6 +184,7 @@ void EquityOptionPosition::build(const QuantLib::ext::shared_ptr<ore::data::Engi
 
 void EquityOptionPosition::setNpvCurrencyConversion(const std::string& ccy, const Handle<Quote>& conversion) {
     npvCurrency_ = ccy;
+    instrument_->setNpvCurrency(ccy);
     QuantLib::ext::static_pointer_cast<EquityOptionPositionInstrumentWrapper>(instrument_->qlInstrument())
         ->setNpvCurrencyConversion(conversion);
 }
@@ -204,7 +211,7 @@ EquityOptionPosition::underlyingIndices(const QuantLib::ext::shared_ptr<Referenc
 
 EquityOptionPositionInstrumentWrapper::EquityOptionPositionInstrumentWrapper(
     const Real quantity, const std::vector<QuantLib::ext::shared_ptr<QuantLib::VanillaOption>>& options,
-    const std::vector<Real>& weights, const std::vector<Real>& positions, const std::vector<Handle<Quote>>& fxConversion)
+    const std::vector<Real>& positions, const std::vector<Real>& weights, const std::vector<Handle<Quote>>& fxConversion)
     : quantity_(quantity), options_(options), weights_(weights), positions_(positions), fxConversion_(fxConversion) {
     QL_REQUIRE(options_.size() == weights_.size(), "EquityOptionPositionInstrumentWrapper: options size ("
                                                        << options_.size() << ") must match weights size ("

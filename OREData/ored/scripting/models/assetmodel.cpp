@@ -136,43 +136,25 @@ AssetModel::AssetModel(
                        << indices_.size() << " indices and can not apply quanto-adjustment to reduce dimension to 1");
     }
 
-    // both FD and MC: set volTimesStrikes and curve times functors
+    // set volTimesStrikes and curve times functors
 
-    volTimesStrikes_ = [this](const TimeGrid timeGrid) {
+    volTimesStrikes_ = [this]() {
         std::vector<std::set<std::pair<Real, Real>>> result(indices_.size());
-        if (type_ == Type::FD) {
-            if (!params_.staticMesher) {
-                auto calibrationStrikes = getCalibrationStrikes();
-                for (Size i = 0; i < indices_.size(); ++i)
-                    result[i].insert({{timeGrid.back(), calibrationStrikes[0]}});
-            }
-            if (applyQuantoAdjustment_) {
-                std::set<std::pair<Real, Real>> tmp;
-                for (Size i = 0; i < timeGrid_.size(); ++i) {
-                    tmp.insert(std::make_pair(timeGrid[i], Null<Real>()));
-                }
-                for (Size i = 0; i < indices_.size(); ++i)
-                    result[i].insert(tmp.begin(), tmp.end());
-            }
-        }
+        this->addToVolTimesStrikes(result);
         return result;
     };
 
-    curveTimes_ = [this](const TimeGrid& timeGrid) {
-        std::set<Real> curveTimes;
-        for (auto const& d : addDates_) {
-            if (d > curves_.front()->referenceDate()) {
-                curveTimes.insert(curves_.front()->timeFromReference(d));
-            }
-        }
-        return curveTimes;
+    curveTimes_ = [this]() {
+        std::set<Real> result;
+        this->addToCurveTimes(result);
+        return result;
     };
 
 } // AssetModel ctor
 
-const std::function<std::set<Real>(const TimeGrid&)> AssetModel::curveTimes() const { return curveTimes_; }
+const std::function<std::set<Real>()> AssetModel::curveTimes() const { return curveTimes_; }
 
-const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> AssetModel::volTimesStrikes() const {
+const std::function<std::vector<std::set<std::pair<Real, Real>>>()> AssetModel::volTimesStrikes() const {
     return volTimesStrikes_;
 };
 
@@ -223,6 +205,11 @@ void AssetModel::performCalculations() const {
     // do the model specific calculations
 
     performModelCalculations();
+}
+
+const ScriptedTradeMarketData& AssetModel::marketData() const {
+    calculate();
+    return model_->marketData();
 }
 
 void AssetModel::initUnderlyingPathsMc() const {
@@ -530,7 +517,7 @@ RandomVariable AssetModel::npv(const RandomVariable& amount, const Date& obsdate
             coeff = regressionCoefficients(
                 amount, state,
                 multiPathBasisSystem(state.size(), params_.regressionOrder, params_.polynomType, {}, minSize), filter,
-                RandomVariableRegressionMethod::QR);
+                {}, RandomVariableRegressionMethod::QR);
             DLOG("AssetModel::npv(" << ore::data::to_string(obsdate) << "): regression coefficients are " << coeff
                                     << " (got model state size " << nModelStates << " and " << nAddReg
                                     << " additional regressors, coordinate transform " << coordinateTransform.columns()

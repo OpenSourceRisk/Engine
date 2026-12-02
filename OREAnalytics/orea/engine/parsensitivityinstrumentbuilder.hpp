@@ -59,7 +59,7 @@ public:
     struct YoYCapFloorInstrumentData final {
         QuantLib::ext::shared_ptr<QuantLib::YoYInflationCapFloor> cap;
         QuantLib::Handle<QuantLib::YieldTermStructure> yts;
-        QuantLib::Handle<QuantExt::YoYOptionletVolatilitySurface> vts;
+        QuantLib::Handle<QuantLib::YoYOptionletVolatilitySurface> vts;
         QuantLib::Handle<QuantLib::YoYInflationIndex> index;
         QuantLib::Period obsLag;
     };
@@ -110,6 +110,7 @@ private:
                    const QuantLib::ext::shared_ptr<ore::data::Convention>& convention, bool singleCurve,
                    std::set<ore::analytics::RiskFactorKey>& parHelperDependencies,
                    std::set<std::string>& removeTodaysFixingIndices, const std::string& expDiscountCurve,
+                   const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketParams,
                    const std::string& marketConfiguration) const;
     //! Create Deposit for implying par rate sensitivity from zero rate sensitivity
     std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, QuantLib::Date>
@@ -192,6 +193,16 @@ private:
                           std::set<ore::analytics::RiskFactorKey>& parHelperDependencies,
                           std::set<std::string>& removeTodaysFixingIndices,
                           const std::string& marketConfiguration = ore::data::Market::defaultConfiguration) const;
+
+    //! Create Cross Ccy Fix Float Swap for implying par rate sensitivity from zero rate sensitivity
+    std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, QuantLib::Date>
+    makeCrossCcyFixFloatSwap(const QuantLib::ext::shared_ptr<ore::data::Market>& market, std::string floatCcy,
+                            std::string fixedCcy, QuantLib::Period term,
+                            const QuantLib::ext::shared_ptr<ore::data::Convention>& conventions,
+                            std::set<ore::analytics::RiskFactorKey>& parHelperDependencies,
+                            std::set<std::string>& removeTodaysFixingIndices,
+                            const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketParams,
+                            const std::string& marketConfiguration = ore::data::Market::defaultConfiguration) const;
 
     //! Create FX Forwrad for implying par rate sensitivity from zero rate sensitivity
     std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, QuantLib::Date>

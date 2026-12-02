@@ -165,6 +165,25 @@ future quotes, for example futures on Euribor 3M or SOFR 3M underlyings. The str
     index calendar - or if given the calendar given in the field `Calendar'. This tenor is
     derived from the market quote, see \ref{ss:market_data_oi_index_future_prices}.
   \end{itemize}
+\item MmFutureRateHelperEndDate [Optional]: Only applicable to MM futures. Controls the end date used by the MM future
+    rate helper for its accrual period, implied quote and calibration cashflow reporting. The allowable values are:
+    \begin{itemize}
+    \item \lstinline!IndexMaturity!: The MM future start date is advanced by the tenor of the underlying index using the
+      index fixing calendar and business day convention. This is the default.
+    \item \lstinline!NextFutureDate!: The existing MM future date-generation rule is applied in the delivery month plus
+      three months.
+    \end{itemize}
+\item MmFuturePillarDate [Optional]: Only applicable to MM futures. Controls the end-date bootstrap pillar selected from
+    the MM future convention. The allowable values are \lstinline!IndexMaturity! and \lstinline!NextFutureDate!, with
+    \lstinline!IndexMaturity! as the default. This setting is independent of \lstinline!MmFutureRateHelperEndDate!.
+    It is used when the yield curve segment has a \lstinline!PillarChoice! of \lstinline!MaturityDate!,
+    \lstinline!LastRelevantDate!, \lstinline!StartDateAndMaturityDate! or
+    \lstinline!StartDateAndLastRelevantDate!. The \lstinline!StartDate! and \lstinline!NoPillar! choices remain
+    authoritative and do not use this convention setting. For \lstinline!StartDateAndMaturityDate! and
+    \lstinline!StartDateAndLastRelevantDate!, the start date remains the additional pillar.
+\item For overnight index futures, \lstinline!MmFutureRateHelperEndDate! and \lstinline!MmFuturePillarDate! are
+    ignored. Overnight index future date generation remains controlled by \lstinline!DateGenerationRule! and the other
+    overnight-index-specific fields described above.
 \item Calendar: Only applicable to overnight index futures with date generation rule `FirstDayOfMonth'. Overwrites the
     calendar used to adjust the start and end date of the future. Optional, if not given, the overnight index publishing
     calendar will be used to adjust the future start and end date.
@@ -189,12 +208,37 @@ AUD-BBSW-3M, NZD-BKBM-3M, CAD-CORRA-3M, SOFR-3M and SOFR-1M future conventions.
   <Id> </Id>
   <Index> </Index>
   <DateGenerationRule> </DateGenerationRule>
+  <MmFutureRateHelperEndDate> </MmFutureRateHelperEndDate>
+  <MmFuturePillarDate> </MmFuturePillarDate>
   <OvernightIndexFutureNettingType> </OvernightIndexFutureNettingType>
 </Future>
 \end{minted}
 \caption{Future conventions}
 \label{lst:future_conventions}
 \end{listing}
+
+For example, the following convention uses the index maturity for the MM future rate-helper end date but the date
+generated from the delivery month three months later for the bootstrap pillar:
+
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+<Future>
+  <Id>SEK-STIBOR-3M-FUTURES</Id>
+  <Index>SEK-STIBOR-3M</Index>
+  <DateGenerationRule>IMM</DateGenerationRule>
+  <MmFutureRateHelperEndDate>IndexMaturity</MmFutureRateHelperEndDate>
+  <MmFuturePillarDate>NextFutureDate</MmFuturePillarDate>
+</Future>
+\end{minted}
+\caption{SEK STIBOR 3M MM Future convention with independent end-date and pillar-date settings}
+\label{lst:future_conventions_sek_stibor}
+\end{listing}
+
+The two MM-future date settings are independent, so all four combinations of \lstinline!IndexMaturity! and
+\lstinline!NextFutureDate! are valid. If either element is omitted, that element defaults to
+\lstinline!IndexMaturity!, preserving the historical behaviour. The rate-helper end date remains the actual end of the
+accrual period even when the selected bootstrap pillar is a different date.
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -552,6 +596,9 @@ node is shown in Listing \ref{lst:ois_conventions}.
   <Id> </Id>
   <Index> </Index>
   <BMAIndex> </BMAIndex>
+  <BMALegCalendar> </BMALegCalendar>
+  <BMASettlementDays> </BMASettlementDays>
+  <BMALegDayCounter> </BMALegDayCounter>
   <BMAPaymentCalendar> </BMAPaymentCalendar>
   <BMAPaymentConvention> </BMAPaymentConvention>
   <BMAPaymentLag> </BMAPaymentLag>
@@ -572,15 +619,17 @@ The meanings of the various elements in this node are as follows:
 \begin{itemize}
 \item Index: The name of an ibor, term rate or overnight index, e.g. USD-LIBOR-3M, USD-SOFR-3M, USD-SOFR
 \item BMAIndex: The name of a BMA / SIFMA index, e.g. USD-SIFMA
-\item BmaPaymentCalendar [Optional]: The payment calendar of the BMA / SIFMA leg. If not specified, defaults to BMA index fixing calendar.
+\item BMALegCalendar [Optional]: The calendar used to generate the accrual schedule of the BMA / SIFMA leg. If not specified, defaults to the BMA index fixing calendar (US government bond).
+\item BMASettlementDays [Optional]: The number of business days from the as-of date to the swap start. Must be a non-negative integer, $0$ is allowed. If not specified, defaults to the BMA index fixing days ($1$). This is the market settlement convention of the swap and is independent of the BMA index fixing days, which are always $1$.
+\item BMALegDayCounter [Optional]: The accrual day counter of the BMA / SIFMA leg. If not specified, defaults to the BMA index day counter (Actual/Actual (ISDA)).
+\item BmaPaymentCalendar [Optional]: The payment calendar of the BMA / SIFMA leg. If not specified, defaults to the BMA leg calendar.
 \item BmaPaymentConvention [Optional]: The payment convention of the BMA / SIFMA leg. If not specified, defaults to Following.
 \item BmaPaymentLag [Optional]: The payment lag of the BMA / SIFMA leg. If not specified, defaults to $0$.
 \item IndexPaymentCalendar [Optional]: The payment calendar of the reference leg. If not specified, defaults to index fixing calendar.
 \item IndexPaymentConvention [Optional]: The payment convention of the reference leg. If not specified, defaults to Following.
 \item IndexPaymentLag [Optional]: The payment lag of the reference leg. If not specified, defaults to $0$.
-\item IndexSettlementDays [Optional]: The settlement days of the reference leg. If not specified, defaults to bma index fixing days.
-\item IndexPaymentPeriod [Optional]: The payment period of the reference leg. If not specified, defaults to bma index
-  tenor if reference index is overnight, otherwise to reference index tenor.
+\item IndexSettlementDays [Optional]: The settlement days of the reference leg. If not specified, defaults to BMA index fixing days.
+\item IndexPaymentPeriod [Optional]: The payment period of the reference leg. If not specified, defaults to BMA index tenor if reference index is overnight, otherwise to reference index tenor.
 \item OvernightLockoutDays [Optional]: Lockout days (rate cutoff) for the reference leg, if index is overnight.
 \end{itemize}
 
@@ -626,6 +675,168 @@ defaults to \emph{True}.
 \item EOM [Optional]: A flag indicating whether the end of month roll convention is to be used for FX forward quotes. If not provided, it defaults to \emph{False}.
 \item Convention [Optional]: The business day convention used when advancing dates. If not provided, it defaults to \emph{Following}.
 \end{itemize}
+
+The \lstinline!FX! convention described above can be considered a legacy approach to specifying FX conventions.
+The new approach updates the \lstinline!FX! structure in Listing \ref{lst:fx_conventions} to align more closely with
+the EBS value date calendar rules described in the document
+\href{https://www.cmegroup.com/content/dam/cmegroup/documents/ebs_value-date-calendar.pdf}{EBS Value Date Calendar}.
+This allows for more accurate spot date calculations around holidays and also for more accurate ON and TN date
+generation.
+In this updated approach, the same fields as listed above are used except for \lstinline!SpotDays! and
+\lstinline!AdvanceCalendar!. They are not used and should not be provided.
+Instead, an additional \lstinline!SettlementData! node, given below in Listing \ref{lst:fx_conventions_new_eur_cad},
+is provided.
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>EUR-CAD-FX</Id>
+          <SourceCurrency>EUR</SourceCurrency>
+          <TargetCurrency>CAD</TargetCurrency>
+          <PointsFactor>10000</PointsFactor>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>TARGET,CA,US-FED</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>EUR</Currency>
+                <Lag>2</Lag>
+                <Calendar>TARGET</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+              <SettlementRule>
+                <Currency>CAD</Currency>
+                <Lag>1</Lag>
+                <Calendar>CA</Calendar>
+                <!-- Defaults to true but specify explicitly here. -->
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{New FX conventions EUR/CAD}
+    \label{lst:fx_conventions_new_eur_cad}
+\end{listing}
+
+The meanings of the various elements in this \lstinline!SettlementData! node are as follows:
+\begin{itemize}
+    \item \lstinline!SettlementCalendar!:
+    A date must be a business date on this calendar to be a valid settlement date for the currency pair.
+    For any currency pair, it is generally the relevant settlement calendar for each currency
+    and the USD settlement calendar if USD is not one of the currencies in the pair.
+
+    \item SettlementRules:
+    This node can be omitted for the degenerate case. In other words, for a given reference date, the spot date
+    is the next available good business date on the \lstinline!SettlementCalendar!.
+    In practice, this node has either one or two \lstinline!SettlementRule! nodes for the currencies in the pair.
+    To be explicit, one can always provide two nodes, i.e., one for each currency in the pair.
+    The \lstinline!SettlementRule! node fields are described in the bullet points below.
+
+    \item \lstinline!Currency!:
+    The currency for which you are providing the settlement rule.
+
+    \item \lstinline!Lag!:
+    The settlement lag for the given currency. Most pairs use a settlement lag of 2 days but the following pairs
+    , taken from the EBS document, have a settlement lag of 1: CNH/RUB, EUR/RUB, GBP/RUZ, JPY/RUB, USD/CAD,
+    USD/CTZ, USD/KZT, USD/PHP (NDF only), USD/RUB, USD/TRY. So for these pairs, both \lstinline!SettlementRule!
+    nodes would have their \lstinline!Lag! set to \lstinline!1!.
+
+    \item \lstinline!Calendar!:
+    The settlement calendar used for the currency.
+
+    \item \lstinline!DelaysIfIntervening! [Optional]:
+    This flag indicates if a holiday occurs on the \lstinline!Calendar! for the given \lstinline!Currency! in the
+    days between the trade date, i.e.\ reference date, and the value date, i.e.\ spot date, whether or not it
+    delays the value date. In most cases, a USD holiday intervening the trade and value date does not delay the
+    value date. So, in general, for a currency pair involving USD there is no need to provide the
+    \lstinline!SettlementRule! for USD since providing it with \lstinline!DelaysIfIntervening! set to
+    \lstinline!false! has no impact on the spot date calculation. However, USD/MXN and South American currencies
+    are an exception in that USD holidays between trade date and value date do postpone the value date.
+    So, in these cases, one needs to provide the USD \lstinline!SettlementRule! with \lstinline!DelaysIfIntervening!
+    set to \lstinline!true! or not provided as it defaults to \lstinline!true!.
+    The USD/MXN example is provided in Listing \ref{lst:fx_conventions_new_usd_mxn}.
+
+\end{itemize}
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>USD-MXN-FX</Id>
+          <SourceCurrency>USD</SourceCurrency>
+          <TargetCurrency>MXN</TargetCurrency>
+          <PointsFactor>1</PointsFactor>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>US-FED,MXN</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>MXN</Currency>
+                <Lag>2</Lag>
+                <Calendar>MXN</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+              <SettlementRule>
+                <Currency>USD</Currency>
+                <Lag>2</Lag>
+                <Calendar>USD</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{New FX conventions USD/MXN}
+    \label{lst:fx_conventions_new_usd_mxn}
+\end{listing}
+
+These FX conventions are also used when creating FX indices.
+FX indices are used to convey the concept of a published FX fixing rate on a publication or fixing date.
+In the legacy FX conventions, the \lstinline!AdvanceCalendar! and \lstinline!SpotDays! were used to determine the
+spot date from a given publication reference date.
+The \lstinline!AdvanceCalendar! also served as the publication date calendar, i.e., for the given FX ``index'',
+FX rates are only available on dates that are good business days on the \lstinline!AdvanceCalendar!.
+This meant that the calendar used for spot generation must be the same as the publication calendar.
+In the new FX conventions, the \lstinline!SettlementData! node contains the details used to determine the spot date
+from a given publication reference date.
+The \lstinline!AdvanceCalendar! retains its meaning as the FX ``index'' publication calendar, if given.
+If not provided, the FX ``index'' publication calendar is set equal to the \lstinline!SettlementCalendar! from the
+\lstinline!SettlementData! node.
+An example of this setup for the Bank of England published USD/JPY rate is given in
+Listing \ref{lst:fx_conventions_boe_usd_jpy}.
+
+\begin{listing}[H]
+    %\hrule\medskip
+    \begin{minted}[fontsize=\footnotesize]{xml}
+        <FX>
+          <Id>FX-BOE-USD-JPY</Id>
+          <SourceCurrency>USD</SourceCurrency>
+          <TargetCurrency>JPY</TargetCurrency>
+          <PointsFactor>100</PointsFactor>
+          <!-- United Kingdom calendar for publication dates -->
+          <AdvanceCalendar>UK</AdvanceCalendar>
+          <SpotRelative>true</SpotRelative>
+          <Convention>MF</Convention>
+          <SettlementData>
+            <SettlementCalendar>JP,US-FED</SettlementCalendar>
+            <SettlementRules>
+              <SettlementRule>
+                <Currency>JPY</Currency>
+                <Lag>2</Lag>
+                <Calendar>JPY</Calendar>
+                <DelaysIfIntervening>true</DelaysIfIntervening>
+              </SettlementRule>
+            </SettlementRules>
+          </SettlementData>
+        </FX>
+    \end{minted}
+    \caption{BOE FX USD/JPY published rate}
+    \label{lst:fx_conventions_boe_usd_jpy}
+\end{listing}
 
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 \subsubsection{Cross Currency Basis Swap Conventions}
@@ -727,6 +938,8 @@ The structure of this node is shown in Listing \ref{lst:xccy_fix_float_conventio
   <RateCutoff> </RateCutoff>
   <IsAveraged> </IsAveraged>
   <ObservationShift> </ObservationShift>
+  <!-- Important to provide this if the floating leg is an overnight index -->
+  <FloatTenor> </FloatTenor>
 </CrossCurrencyFixFloat>
 \end{minted}
 \caption{Cross currency fix float swap conventions}
@@ -745,15 +958,20 @@ The meanings of the various elements in this node are as follows:
 \item \lstinline!FixedDayCounter!: The day count convention for the fixed leg.
 \item \lstinline!Index!: The name of the index on the floating leg.
 \item \lstinline!EOM! [Optional]:
-    \lstinline!true! if the end of month convention is to be used when generating the schedule on both legs, 
+    \lstinline!true! if the end of month convention is to be used when generating the schedule on both legs,
     and \lstinline!false! if not. If not provided, it defaults to \lstinline!false!.
-\item \lstinline!IsResettable! [Optional]: \lstinline!true! if the swap is mark-to-market resetting, 
+\item \lstinline!IsResettable! [Optional]: \lstinline!true! if the swap is mark-to-market resetting,
     and \lstinline!false! otherwise. If not provided, it defaults to \lstinline!false!.
-\item \lstinline!FloatIndexIsResettable! [Optional]: If the swap is mark-to-market resetting, 
+\item \lstinline!FloatIndexIsResettable! [Optional]: If the swap is mark-to-market resetting,
     then this field indicates which leg's notional resets.
-    It is \lstinline!true! if it is the notional on the floating leg that resets, 
+    It is \lstinline!true! if it is the notional on the floating leg that resets,
     and \lstinline!false! if it is the notional on the fixed leg that resets.
     If not provided, it defaults to \lstinline!true!.
+\item \lstinline!FloatTenor! [Optional]: The tenor of coupon periods on the floating leg.
+    If not provided, it defaults to the natural tenor of the index e.g.\ 3 months for \lstinline!EUR-EURIBOR-3M!.
+    It is important to provide this if the floating leg is an overnight index.
+    If you do not provide it and the index is an overnight index,
+    the floating leg is set up with coupon periods of 1 business day which is generally not what is intended.
 \end{itemize}
 
 The following fields are only relevant if the floating leg is an overnight indexed leg:

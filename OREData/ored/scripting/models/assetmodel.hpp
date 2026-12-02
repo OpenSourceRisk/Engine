@@ -115,8 +115,10 @@ public:
 
     void setModel(const Handle<AssetModelWrapper>& model);
 
-    const std::function<std::set<Real>(const TimeGrid&)> curveTimes() const;
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikes() const;
+    const std::function<std::set<Real>()> curveTimes() const;
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes() const;
+
+    const ScriptedTradeMarketData& marketData() const override;
 
 protected:
     // to be implemented by derived classes
@@ -124,6 +126,8 @@ protected:
     virtual Real initialValue(const Size indexNo) const = 0;
     virtual Real atmForward(const Size indexNo, const Real t) const = 0;
     virtual Real compoundingFactor(const Size indexNo, const Date& d1, const Date& d2) const = 0;
+    virtual void addToVolTimesStrikes(std::vector<std::set<std::pair<Real, Real>>>& volTimesStrikes) const {}
+    virtual void addToCurveTimes(std::set<Real>& curveTimes) const {}
 
     // ModelImpl interface implementation
     void performCalculations() const override;
@@ -165,8 +169,8 @@ protected:
     std::map<std::string, std::vector<Real>> calibrationStrikes_;
 
     // model provided curve times and volTimesStrikes for notification filtering
-    std::function<std::set<Real>(const TimeGrid&)> curveTimes_;
-    std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)> volTimesStrikes_;
+    std::function<std::set<Real>()> curveTimes_;
+    std::function<std::vector<std::set<std::pair<Real, Real>>>()> volTimesStrikes_;
 
     // quanto adjustment parameters (used for model type FD only)
     bool applyQuantoAdjustment_ = false;

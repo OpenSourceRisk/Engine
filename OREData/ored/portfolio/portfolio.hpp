@@ -25,7 +25,7 @@
 
 #include <ql/shared_ptr.hpp>
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ql/time/date.hpp>
 #include <ql/types.hpp>
@@ -105,6 +105,9 @@ public:
 
     //! Build a map from trade Ids to NettingSet
     std::map<std::string, std::string> nettingSetMap() const;
+
+    //! Build a set of all netting set ids
+    std::set<std::string> nettingSetIds() const;
 
     //! Build a set of all counterparties in the portfolio
     std::set<std::string> counterparties() const;

@@ -23,11 +23,12 @@
 
 #pragma once
 
+#include <ored/utilities/dateparsers.hpp>
 #include <qle/pricingengines/blackbondoptionengine.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/termstructures/pricetermstructureadapter.hpp>

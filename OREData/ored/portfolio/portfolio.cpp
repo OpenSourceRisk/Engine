@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/failedtrade.hpp>
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/portfolio/portfolio.hpp>
@@ -138,10 +140,10 @@ void Portfolio::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     auto trade = trades_.begin();
     Size initialSize = trades_.size();
     Size failedTrades = 0;
-    std::map<std::string, std::pair<std::size_t, boost::timer::nanosecond_type>> buildTimes;
+    std::map<std::string, std::pair<std::size_t, unsigned long long>> buildTimes;
     while (trade != trades_.end()) {
         std::string tradeType = trade->second->tradeType();
-        boost::timer::cpu_timer timer;
+        auto timer = QuantExt::os::nanosecondsClock();
         auto [ft, success] = buildTrade((*trade).second, engineFactory, context, ignoreTradeBuildFail(),
                                         buildFailedTrades(), emitStructuredError, useAtParCoupons);
         if (success) {
@@ -153,7 +155,7 @@ void Portfolio::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
         } else {
             trade = trades_.erase(trade);
         }
-        boost::timer::nanosecond_type t = timer.elapsed().wall;
+        unsigned long long t = (QuantExt::os::nanosecondsClock() - timer);
         if (auto f = buildTimes.find(tradeType); f != buildTimes.end()) {
             f->second.first++;
             f->second.second += t;
@@ -209,6 +211,13 @@ map<string, string> Portfolio::nettingSetMap() const {
     for (const auto& t : trades_)
         nettingSetMap[t.second->id()] = t.second->envelope().nettingSetId();
     return nettingSetMap;
+}
+
+std::set<std::string> Portfolio::nettingSetIds() const {
+    std::set<std::string> nettingSetIds;
+    for (const auto& [tradeId, trade] : trades_)
+        nettingSetIds.insert(trade->envelope().nettingSetId());
+    return nettingSetIds;
 }
 
 std::set<std::string> Portfolio::counterparties() const {

@@ -23,7 +23,9 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
+#include <qle/pricingengines/genericmcirfxoptionengine.hpp>
 
 #include <ql/exercise.hpp>
 #include <ql/instruments/payoffs.hpp>
@@ -36,11 +38,7 @@
 #include <ql/pricingengines/vanilla/analyticeuropeanengine.hpp>
 #include <ql/pricingengines/vanilla/analytichestonengine.hpp>
 #include <ql/pricingengines/vanilla/analyticptdhestonengine.hpp>
-#include <ql/pricingengines/vanilla/exponentialfittinghestonengine.hpp>
-#include <ql/pricingengines/vanilla/fdblackscholesvanillaengine.hpp>
-#include <ql/pricingengines/vanilla/fdhestonvanillaengine.hpp>
 #include <ql/processes/hestonprocess.hpp>
-#include <ql/processes/hestonslvprocess.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <ql/shared_ptr.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
@@ -114,7 +112,7 @@ private:
     std::vector<bool> fixed_;
 };
 
-void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<PricingEngine>& engine) {
+void HestonModelCalibration::buildHelpers() {
 
     Handle<Quote> s0 = process_->stateVariable();
     Handle<YieldTermStructure> yts = process_->riskFreeRate();
@@ -125,7 +123,7 @@ void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<Pricin
     // The NullCalendar is needed below to convert Periods in Days into Dates
     Calendar cal = NullCalendar(); 
     Date refDate = yts->referenceDate();
-    
+
     expiryDates_.clear();
     if (expiries_.size() > 0) {
         // explicit expiries provided: use these to compile expiry date vector
@@ -133,10 +131,21 @@ void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<Pricin
             expiryDates_.push_back(cal.advance(refDate, e));
     } else {
         // explicit expiries missing: use effective simulation dates
-        // FIXME: This may need to be cut down, e.g. imagine daily observation/simulation dates in a barrier option
-        for (auto d : effectiveSimulationDates_)
-            if (d > refDate)
+        std::vector<Date> referenceCalibrationDates;
+        if (!referenceCalibrationGrid_.empty())
+            referenceCalibrationDates = ore::data::DateGrid(referenceCalibrationGrid_).dates();
+        Date lastRefCalDate = Date::minDate();
+        for (auto d : effectiveSimulationDates_) {
+            if (d <= refDate)
+                continue;
+            auto refCalDate = std::lower_bound(referenceCalibrationDates.begin(), referenceCalibrationDates.end(), d);
+            if (refCalDate == referenceCalibrationDates.end() || *refCalDate > lastRefCalDate) {
                 expiryDates_.push_back(d);
+                if (refCalDate != referenceCalibrationDates.end()) {
+                    lastRefCalDate = *refCalDate;
+                }
+            }
+        }
     }
 
     // FIXME: Expose the error type ?
@@ -163,10 +172,9 @@ void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<Pricin
         DLOG("atm: strike " << fwdPrice << " vol " << atmVol);
         for (const auto& m : moneyness_) {
             const Real strikePrice = fwdPrice * std::exp(-m * atmVol * std::sqrt(tau));
-            Handle<Quote> vol(QuantLib::ext::make_shared<SimpleQuote>(vts->blackVol(mat, strikePrice, true)));
-            auto helper = QuantLib::ext::make_shared<HestonModelHelper>(period, cal, s0, strikePrice, vol, yts,
+            Handle<Quote> vol(ext::make_shared<SimpleQuote>(vts->blackVol(mat, strikePrice, true)));
+            auto helper = ext::make_shared<HestonModelHelper>(period, cal, s0, strikePrice, vol, yts,
                                                                         dts, errorType);
-            helper->setPricingEngine(engine);
             helpers_.push_back(helper);
 	    strikes_.push_back(strikePrice);
             weights_.push_back(helper->marketValue() > premiumThreshold ? 1.0 : 0.0);
@@ -175,6 +183,7 @@ void HestonModelCalibration::buildHelpers(const QuantLib::ext::shared_ptr<Pricin
             volTimesStrikes_.push_back(std::make_pair(vts->timeFromReference(mat),strikePrice));
             curveTimes_.push_back(vts->timeFromReference(mat));
         }
+        // add atm point used for calculating the strikes (usually included above anyway)
         volTimesStrikes_.push_back(std::make_pair(vts->timeFromReference(mat), Null<Real>()));
     }
 }
@@ -187,7 +196,7 @@ void HestonModelCalibration::buildExpectedVariances() {
     DayCounter dc = vts->dayCounter();
     Calendar cal = vts->calendar();
     Real current, previous = 0.0;
-    auto varianceCalculator = QuantLib::ext::make_shared<VarianceCalculator>(process_);
+    auto varianceCalculator = ext::make_shared<VarianceCalculator>(process_);
     for (auto p : varianceTerms_) {
         Date mat = cal.advance(vts->referenceDate(), p);
         Time t = dc.yearFraction(vts->referenceDate(), mat);
@@ -207,13 +216,13 @@ void HestonModelCalibration::logCalibration(AssetModelCalibrationResults& result
     results.clear();
     Size count = 0;
     DLOG("helperCount,expiry,moneyness,strike,error,marketValue,modelValue,diffValue,marketVol,modelVol");
-    for (Size j = 0; j < expiries_.size(); j++) {
+    for (Size j = 0; j < expiryDates_.size(); j++) {
         for (Size k = 0; k < moneyness_.size(); k++) {
-            auto option = QuantLib::ext::dynamic_pointer_cast<BlackCalibrationHelper>(helpers_[count]);
+            auto option = ext::dynamic_pointer_cast<BlackCalibrationHelper>(helpers_[count]);
             const Real err = option->calibrationError();
             results.rmse += err * err;
 	    AssetModelCalibrationResults::InstrumentResults result;
-            result.expiry = expiries_[j];
+            result.expiry = expiryDates_[j];
             result.moneyness = moneyness_[k];
             result.strike = strikes_[moneyness_.size() * j + k];
             result.marketValue = option->marketValue();
@@ -221,10 +230,10 @@ void HestonModelCalibration::logCalibration(AssetModelCalibrationResults& result
             result.marketVol = option->volatility()->value();
             result.modelVol =
                 option->impliedVolatility(result.modelValue, 1e-8, 1000, 1e-4, 3.0); // FIXME: expose parameters?
-            DLOG(++count << "/" << helpers_.size() << "," << result.expiry << "," << result.moneyness << ","
-                         << result.strike << "," << err << "," << result.marketValue << "," << result.modelValue << ","
-                         << result.modelValue - result.marketValue << "," << result.marketVol << "," << result.modelVol
-                         << "," << result.marketVol - result.modelVol);
+            DLOG(++count << "/" << helpers_.size() << "," << ore::data::to_string(result.expiry) << ","
+                         << result.moneyness << "," << result.strike << "," << err << "," << result.marketValue << ","
+                         << result.modelValue << "," << result.modelValue - result.marketValue << ","
+                         << result.marketVol << "," << result.modelVol << "," << result.marketVol - result.modelVol);
             results.data.push_back(result);
         }
     }
@@ -233,14 +242,14 @@ void HestonModelCalibration::logCalibration(AssetModelCalibrationResults& result
     DLOG("rmse: " << results.rmse);
 }
 
-QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model() {
+ext::shared_ptr<HestonModel> HestonModelCalibration::model() {
     DLOG("dontCalibrate: " << dontCalibrate_);
     DLOG("initial values: " << to_string(initialValues_));
     DLOG("fixed values: " << to_string(fixedValues_));
     DLOG("discretization: " << to_string(discretization_));
 
     results_.clear();
-    QuantLib::ext::shared_ptr<HestonModel> model;
+    ext::shared_ptr<HestonModel> model;
 
     QL_REQUIRE(initialValues_.size() == 5, "5 initial values expected, found " << initialValues_.size());
     QL_REQUIRE(fixedValues_.size() == 5, "5 fixed values flags expected, found " << fixedValues_.size());
@@ -253,10 +262,10 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model() {
     bool allFixed = fixedValues_[0] && fixedValues_[1] && fixedValues_[2] && fixedValues_[3] && fixedValues_[4];
 
     if (dontCalibrate_ || allFixed || calibrationMethod_ == "None") {
-        auto hestonProcess = QuantLib::ext::make_shared<HestonProcess>(
+        auto hestonProcess = ext::make_shared<HestonProcess>(
             process_->riskFreeRate(), process_->dividendYield(), process_->stateVariable(), v0, kappa, theta, sigma,
             rho, discretization_);
-        model = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
+        model = ext::make_shared<HestonModel>(hestonProcess);
     } else {
         if (maxCalibrationAttempts_ > 0)
             model = model2();
@@ -289,7 +298,8 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model() {
     return model;
 }
 
-QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
+ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
+
     DLOG("model1 called");
 
     Real theta = initialValues_[0];
@@ -365,33 +375,50 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
     /**********************************************************
      * 3. Calibrate the full model to the Equity option surface
      **********************************************************/
+
     Handle<Quote> s0 = process_->stateVariable();
     Handle<YieldTermStructure> yts = process_->riskFreeRate();
     Handle<YieldTermStructure> dts = process_->dividendYield();
 
     auto hestonProcess =
-        QuantLib::ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
-    auto hestonModel = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
-    auto hestonEngine = QuantLib::ext::make_shared<AnalyticHestonEngine>(hestonModel, 64);
-    // auto hestonEngine = QuantLib::ext::make_shared<COSHestonEngine>(hestonModel, 12, 75);
-    // auto hestonEngine = QuantLib::ext::make_shared<ExponentialFittingHestonEngine>(hestonModel);
-    Constraint fellerConstraint = HestonModel::FellerConstraint();
-    // Constraint hestonConstraint = NoConstraint();
-    // Constraint hestonConstraint = fellerConstraint;
-    Constraint hestonConstraint = RelaxedFellerConstraint(relaxedFellerConstraint_);
+        ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
+    auto model = ext::make_shared<HestonModel>(hestonProcess);
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
+
+    buildHelpers();
+
+    ext::shared_ptr<PricingEngine> pricingEngine;
+    if(ir_r_ != nullptr) {
+        // mc pricing, because we have stochastic (and generic) ir models
+        std::set<Date> expiries;
+        std::for_each(helpers_.begin(), helpers_.end(), [&expiries](auto& h) {
+            expiries.insert(ext::static_pointer_cast<HestonModelHelper>(h)->option()->exercise()->lastDate());
+        });
+        pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+            ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, expiries);
+    } else {
+        // anaytical pricing
+        pricingEngine = ext::make_shared<AnalyticHestonEngine>(model, 64);
+    }
+
+    std::for_each(helpers_.begin(), helpers_.end(), [&pricingEngine](auto& h) {
+        ext::static_pointer_cast<HestonModelHelper>(h)->setPricingEngine(pricingEngine);
+    });
+
+    RelaxedFellerConstraint hestonConstraint(relaxedFellerConstraint_);
     LevenbergMarquardt om;
     EndCriteria hestonEndCriteria(400, 40, 1.0e-8, 1.0e-8, 1.0e-8);
     std::vector<Real> weights;
 
-    buildHelpers(hestonEngine);
-
-    DLOG("heston initial: " << hestonModel->params());
+    DLOG("heston initial: " << hmodel->params());
     try {
-        hestonModel->calibrate(helpers_, om, hestonEndCriteria, hestonConstraint, weights, fixedValues_);
+        hmodel->calibrate(helpers_, om, hestonEndCriteria, hestonConstraint, weights, fixedValues_);
     } catch (std::exception& e) {
         ALOG("heston calibration error: " << e.what());
     }
-    DLOG("heston final: " << hestonModel->params());
+    DLOG("heston final: " << hmodel->params());
 
     logCalibration(results_);
 
@@ -402,13 +429,13 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model1() {
         StructuredModelWarningMessage("Failed to calibrate Heston model", msg, indexName_).log();
     }
 
-    return hestonModel;
+    return model;
 }
 
 Real HestonModelCalibration::getRMSE() {
     Real rmse = 0.0;
     for (Size i = 0; i < helpers_.size(); ++i) {
-        auto option = QuantLib::ext::dynamic_pointer_cast<BlackCalibrationHelper>(helpers_[i]);
+        auto option = ext::dynamic_pointer_cast<BlackCalibrationHelper>(helpers_[i]);
         Real diff = option->calibrationError();
         rmse += diff * diff;
     }
@@ -416,7 +443,7 @@ Real HestonModelCalibration::getRMSE() {
     return rmse;
 }
 
-QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
+ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
 
     DLOG("HestonModelCalibration::model2() called");
 
@@ -427,45 +454,59 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
     Real v0 = initialValues_[4];
 
     int restarts = maxCalibrationAttempts_;
-    // FIXME: Move to configuration
-    int seed = 42;
+
+    buildHelpers();
 
     Handle<Quote> s0 = process_->stateVariable();
     Handle<YieldTermStructure> yts = process_->riskFreeRate();
     Handle<YieldTermStructure> dts = process_->dividendYield();
 
     auto hestonProcess =
-        QuantLib::ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
-    auto model = QuantLib::ext::make_shared<HestonModel>(hestonProcess);
-    auto hestonEngine = QuantLib::ext::make_shared<AnalyticHestonEngine>(model, 64);
-    // auto hestonEngine = QuantLib::ext::make_shared<COSHestonEngine>(model, 12, 75);
-    // auto hestonEngine = QuantLib::ext::make_shared<ExponentialFittingHestonEngine>(model);
-    // Constraint constraint = HestonModel::FellerConstraint();
-    // Constraint constraint = NoConstraint();
-    Constraint constraint = RelaxedFellerConstraint(relaxedFellerConstraint_);
+        ext::make_shared<HestonProcess>(yts, dts, s0, v0, kappa, theta, sigma, rho, discretization_);
+    auto model = ext::make_shared<HestonModel>(hestonProcess);
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(model))));
+    ext::shared_ptr<PricingEngine> pricingEngine;
+    if(ir_r_ != nullptr) {
+        // mc pricing, because we have stochastic (and generic) ir models
+        std::set<Date> expiries;
+        std::for_each(helpers_.begin(), helpers_.end(), [&expiries](auto& h) {
+            expiries.insert(ext::static_pointer_cast<HestonModelHelper>(h)->option()->exercise()->lastDate());
+        });
+        pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+            ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, expiries);
+    } else {
+        // anaytical pricing
+        pricingEngine = ext::make_shared<AnalyticHestonEngine>(model, 64);
+    }
+
+    std::for_each(helpers_.begin(), helpers_.end(), [&pricingEngine](auto& h) {
+        ext::static_pointer_cast<HestonModelHelper>(h)->setPricingEngine(pricingEngine);
+    });
+
+    RelaxedFellerConstraint constraint(relaxedFellerConstraint_);
     LevenbergMarquardt method;
     EndCriteria hestonEndCriteria(400, 40, 1.0e-8, 1.0e-8, 1.0e-8);
 
-    buildHelpers(hestonEngine);
-
     Array bestParams(5);
     Real bestRmse = QL_MAX_REAL;
-    HaltonRsg halton(4, seed);
+    HaltonRsg halton(4, 42);
     do {
         // DLOG("starting with parameters " << model->params() << " (" << restarts << " restarts to go)");
         Real rmse = QL_MAX_REAL;
         try {
-            model->calibrate(helpers_, method, hestonEndCriteria, constraint);
+            hmodel->calibrate(helpers_, method, hestonEndCriteria, constraint);
         } catch (std::exception& e) {
             ALOG("heston calibration error: " << e.what());
         }
         rmse = getRMSE();
         if (rmse < bestRmse) {
             bestRmse = rmse;
-            bestParams = model->params();
+            bestParams = hmodel->params();
         }
 
-        DLOG("rmse = " << rmse << " params = " << model->params() << " (" << restarts << " restarts to go)");
+        DLOG("rmse = " << rmse << " params = " << hmodel->params() << " (" << restarts << " restarts to go)");
 
         // if below acceptTolerance, no more restarts
         if (rmse < earlyExitThreshold_)
@@ -494,11 +535,11 @@ QuantLib::ext::shared_ptr<HestonModel> HestonModelCalibration::model2() {
             // FIXME: equal to theta or random?
 	    //newParams[4] = 0.0001 + maximumInitialValues_[0] * sample[4];                      // v0
             newParams[4] = newParams[0];                                                         // v0
-            model->setParams(newParams);
+            hmodel->setParams(newParams);
         }
     } while (restarts-- > 0);
 
-    model->setParams(bestParams);
+    hmodel->setParams(bestParams);
 
     DLOG("best rmse   = " << bestRmse);
     DLOG("best params = " << bestParams);
@@ -567,18 +608,45 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
     ext::shared_ptr<PiecewiseTimeDependentHestonModel> ptdModel =
         ext::make_shared<PiecewiseTimeDependentHestonModel>(yts, dts, s0, m->v0(), ptdTheta, ptdKappa,
                                                               ptdSigma, ptdRho, timeGrid);
-    ext::shared_ptr<PricingEngine> ptdEngine = ext::make_shared<AnalyticPTDHestonEngine>(
-        ext::static_pointer_cast<PiecewiseTimeDependentHestonModel>(ptdModel));
+    auto hmodel = ext::make_shared<FxHestonModel>(ext::make_shared<FxHestonParametrization>(
+        ir_q_ != nullptr ? ir_q_->parametrizationBase()->currency() : Currency(), s0,
+        Handle<GenericHestonModel>(ext::make_shared<GenericHestonModel>(ptdModel))));
 
-    DLOG("Piecewise Heston Model and Engine constructed");
+    std::set<Date> allExpiries;
+    std::for_each(helpers_.begin(), helpers_.end(), [&allExpiries](auto& h) {
+        allExpiries.insert(ext::static_pointer_cast<HestonModelHelper>(h)->option()->exercise()->lastDate());
+    });
 
-    for (Size i = 0; i < helpers_.size(); ++i) {
-        auto h = ext::dynamic_pointer_cast<HestonModelHelper>(helpers_[i]);
-	QL_REQUIRE(h, "cast to HestonModelHelper failed for i=" << i); 
-	h->setPricingEngine(ptdEngine);
+    ext::shared_ptr<PricingEngine> pricingEngine;
+    for (Size i = 0; i < times.size(); ++i) {
+        for (Size k = 0; k < moneyness_.size(); ++k) {
+            auto idx = moneyness_.size() * i + k;
+            if (ir_r_ != nullptr) {
+                // mc pricing, because we have stochastic (and generic) ir models
+                if (calibrationMethod_ == "PiecewiseBootstrap") {
+                    // engine can assume one maturity and fix model params until previous expiry
+                    pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+                        ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_,
+                        std::set<Date>{ext::static_pointer_cast<HestonModelHelper>(helpers_[idx])
+                                           ->option()
+                                           ->exercise()
+                                           ->lastDate()},
+                        i == 0 ? 0.0
+                               : ext::static_pointer_cast<HestonModelHelper>(helpers_[moneyness_.size() * (i - 1) + k])
+                                     ->maturity());
+                } else {
+                    pricingEngine = ext::make_shared<GenericMcIrFxOptionEngine>(
+                        ir_r_, ir_q_, hmodel, ir_h_corr_, genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_,
+                        allExpiries);
+                }
+            } else {
+                // anaytical pricing
+                pricingEngine = ext::make_shared<AnalyticPTDHestonEngine>(
+                    ext::static_pointer_cast<PiecewiseTimeDependentHestonModel>(ptdModel));
+            }
+            ext::static_pointer_cast<HestonModelHelper>(helpers_[idx])->setPricingEngine(pricingEngine);
+        }
     }
-
-    DLOG("Helpers updated");
 
     LevenbergMarquardt method;
     EndCriteria endCriteria(5000, 100, 1E-8, 1E-8, 1E-8);
@@ -598,7 +666,7 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
 	        Size idx = moneyness_.size() * i + k;
                 QL_REQUIRE(idx < helpers_.size(), "index " << idx << " out of range");
 	        localHelper.push_back(helpers_[idx]);
-		auto helper = QuantLib::ext::dynamic_pointer_cast<HestonModelHelper>(helpers_[idx]);
+		auto helper = ext::dynamic_pointer_cast<HestonModelHelper>(helpers_[idx]);
 		QL_REQUIRE(helper, "dynamic cast to HestonModelHelper failed");
                 DLOG("time[" << i << "]=" << times[i]
 		     << " strike[" << k << "]=" << strikes_[idx]
@@ -613,7 +681,7 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
             fixed[i + (times.size() + 1) * 3] = false; // vary rho
             if (nonZeroInstr >= 2) {
                 DLOG("calibrate smile section at time " << times[i]);
-                ptdModel->calibrate(localHelper, method, endCriteria, constraint, localWeights, fixed);
+                hmodel->calibrate(localHelper, method, endCriteria, constraint, localWeights, fixed);
             } else {
                 ALOG("not enough helpers to calibrate sigma/rho");
             }
@@ -637,8 +705,8 @@ ext::shared_ptr<PiecewiseTimeDependentHestonModel> HestonModelCalibration::ptdMo
         //     // fixed[i + (times.size() + 1) * 2] = false; // sigma
         //     // fixed[i + (times.size() + 1) * 3] = false; // rho
         // }
-        ptdModel->calibrate(helpers_, method, endCriteria, constraint, weights_, fixed);
-	DLOG("PiecewiseBestFit done");
+        hmodel->calibrate(helpers_, method, endCriteria, constraint, weights_, fixed);
+        DLOG("PiecewiseBestFit done");
     } else {
         QL_FAIL("unknown calibration method \"" << calibrationMethod_ << "\"");
     }

@@ -22,6 +22,11 @@
   \ingroup portfolio
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equityforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -53,19 +58,19 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     additionalData_["underlyingSecurityId"] = eqName();
 
     // Payment Currency
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     Currency strikeCcy = ccy;
     Real strike;
     npvCurrency_ = ccy.code();
     
     // convert strike to the major currency if needed
     if (!strikeCurrency_.empty()) {
-        strikeCcy = parseCurrencyWithMinors(strikeCurrency_);
-        strike = convertMinorToMajorCurrency(strikeCurrency_, strike_);
+        strikeCcy = CurrencyParser::instance().parseCurrencyWithMinors(strikeCurrency_);
+        strike = CurrencyParser::instance().convertMinorToMajorCurrency(strikeCurrency_, strike_);
     } else {
         strikeCcy = ccy;
         WLOG("No Strike Currency provided for trade " << id() << ", assuming payment currency " << currency_);
-        strike = convertMinorToMajorCurrency(currency_, strike_);
+        strike = CurrencyParser::instance().convertMinorToMajorCurrency(currency_, strike_);
     }
     additionalData_["strike"] = strike;
     // Notional - we really need todays spot to get the correct notional.
@@ -78,15 +83,10 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     maturityType_ = "Given Maturity Date";
     Date paymentDate = maturity;
     if (payDate_.empty()) {
-        Natural conventionalLag = 0;
+        PaymentLag paymentLag = payLag_.empty() ? PaymentLag(0) : parsePaymentLag(payLag_);
+        Period payLag = paymentLagPeriod(paymentLag);
         Calendar conventionalCalendar = NullCalendar();
         BusinessDayConvention conventionalBdc = Unadjusted;
-        PaymentLag paymentLag;
-        if (payLag_.empty())
-            paymentLag = conventionalLag;
-        else
-            paymentLag = parsePaymentLag(payLag_);
-        Period payLag = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
         Calendar payCalendar = payCalendar_.empty() ? conventionalCalendar : parseCalendar(payCalendar_);
         BusinessDayConvention payConvention =
             payConvention_.empty() ? conventionalBdc : parseBusinessDayConvention(payConvention_);
@@ -124,8 +124,9 @@ void EquityForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         eqName(), equityCcy, longShort, quantity_, maturity, strike, paymentDate, ccy, fxIndex, fixingDate);
 
     // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(inst));
-    
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(inst, npvCurrency_, envelope().additionalField("discount_curve", false)));
+
     // Pricing engine
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder(tradeType_);
     auto eqFwdBuilder = QuantLib::ext::dynamic_pointer_cast<EquityForwardEngineBuilderBase>(builder);

@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/builders/equityforward.hpp>
 
 #include <qle/models/projectedcrossassetmodel.hpp>
@@ -84,7 +87,8 @@ QuantLib::ext::shared_ptr<PricingEngine> CamAmcEquityForwardEngineBuilder::engin
         parseInteger(engineParameter("Regression.MaxSimTimesIR", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
-        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")));
+        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")));
 }
 
 } // namespace data

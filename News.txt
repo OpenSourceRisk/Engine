@@ -1,3 +1,48 @@
+Changes for the 18th ORE release:
+=================================
+
+ORE v18 includes the following notable changes (August 2026 to October 2026)
+
+ORE v18 contains a breaking change regarding the premium input for swaption straddles. See below.
+
+Analytics:
+
+- introduce par curves in scenario simulation market for sensitivity calculation and stress testing
+- add support for SIMM 2.9+2606
+- add AllocatedFBA,FCA to xva report
+- add quadratic Gaussian model for exposure simulation
+- add commodity 2f model for exposure simulation
+- add Heston model to exposure simulation
+- speed up in some areas of exposure simulation
+- support calibration of LGM Credit calibration for exposure simulation
+- configurable window to exclude cashflows from npv
+- support P measure in exposure simulation
+- support FRTB-SBM aggregation
+
+Instrument Coverage and Pricing:
+
+- swaption straddle to be constructed with full premium for the whole straddle (breaking change, ore expected
+  the halved premium before)
+- swaption straddle is now generating flows in the cashflow report
+- support cap / floor in non-standard ibor legs
+- support indexing node for cashflow legs
+- lagged volatility swap
+- optional variables in scripted trades
+- capped floored variance swap, Heston pricing of variance swaps
+
+Market Data:
+
+- support convexity adjustments in future segments of rate curve configuration
+- improve representation of FX settlement conventions
+
+Interfaces and Reports:
+
+- Support Linux ARM Python Wheels
+- Package ORE schema files in Python Wheels
+- Allow python callers to inspect full ORE log
+
+
+
 Changes for the 17th ORE release:
 =================================
 

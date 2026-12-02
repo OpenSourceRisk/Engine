@@ -61,6 +61,7 @@ class StressTestScenarioData;
 class ScenarioSimMarketParameters;
 class SensitivityScenarioData;
 class ScenarioGeneratorData;
+class CashflowCube;
 class ParSensitivityCubeStream;
 class AggregationScenarioData;
 class MarketCalibrationReportBase;
@@ -75,6 +76,8 @@ public:
 
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<NPVCubeWithMetaData>>>
         analytic_npvcubes;
+
+    typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<CashflowCube>>> analytic_cashflowcubes;
 
     typedef std::map<std::string, std::map<std::string, QuantLib::ext::shared_ptr<AggregationScenarioData>>>
         analytic_mktcubes;
@@ -165,6 +168,7 @@ public:
     void releaseMemory();
 
     analytic_npvcubes& npvCubes() { return npvCubes_; };
+    analytic_cashflowcubes& cashflowCubes() { return cashflowCubes_; };
     analytic_mktcubes& mktCubes() { return mktCubes_; };
     analytic_stresstests& stressTests() { return stressTests_;}
     QuantLib::ext::shared_ptr<ParSensitivityCubeStream>& parCvaSensiCubeStream() { return parCvaSensiCubeStream_; }
@@ -185,7 +189,7 @@ public:
     
     const ore::data::Timer& getTimer();
     void startTimer(const std::string& key) { timer_.start(key); }
-    QuantLib::ext::optional<boost::timer::cpu_timer> stopTimer(const std::string& key, const bool returnTimer = false) {
+    QuantLib::ext::optional<unsigned long long> stopTimer(const std::string& key, const bool returnTimer = false) {
         return timer_.stop(key, returnTimer);
     }
     void addTimer(const std::string& key, const ore::data::Timer& timer) { timer_.addTimer(key, timer); }
@@ -224,6 +228,7 @@ protected:
 
     analytic_reports reports_;
     analytic_npvcubes npvCubes_;
+    analytic_cashflowcubes cashflowCubes_;
     analytic_mktcubes mktCubes_;
     analytic_stresstests stressTests_;
     QuantLib::ext::shared_ptr<ParSensitivityCubeStream> parCvaSensiCubeStream_;

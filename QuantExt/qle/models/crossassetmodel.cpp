@@ -18,8 +18,6 @@
 
 #include <qle/models/crossassetanalytics.hpp>
 #include <qle/models/crossassetmodel.hpp>
-#include <qle/models/hwmodel.hpp>
-#include <qle/models/fxlvmodel.hpp>
 #include <qle/models/pseudoparameter.hpp>
 #include <qle/utilities/inflation.hpp>
 
@@ -61,10 +59,14 @@ std::ostream& operator<<(std::ostream& out, const CrossAssetModel::ModelType& v)
         return out << "LGM1F";
     case CrossAssetModel::ModelType::HW:
         return out << "HW";
+    case CrossAssetModel::ModelType::QG:
+        return out << "QG";
     case CrossAssetModel::ModelType::BS:
         return out << "BS";
     case CrossAssetModel::ModelType::LV:
         return out << "LV";
+    case CrossAssetModel::ModelType::HESTON:
+        return out << "HESTON";
     case CrossAssetModel::ModelType::DK:
         return out << "DK";
     case CrossAssetModel::ModelType::CIRPP:
@@ -105,16 +107,24 @@ static std::map<std::pair<DI, MT>, int> discMap{
     {{DI::BestMarginalDiscretization, MT::LGM1F}, static_cast<int>(LinearGaussMarkovModel::Discretization::Exact)},
     {{DI::Exact, MT::LGM1F}, static_cast<int>(LinearGaussMarkovModel::Discretization::ExactGlobal)},
     // HW
-    {{DI::Euler, MT::HW}, static_cast<int>(LinearGaussMarkovModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::HW}, static_cast<int>(LinearGaussMarkovModel::Discretization::Euler)},
+    {{DI::Euler, MT::HW}, static_cast<int>(HwModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::HW}, static_cast<int>(HwModel::Discretization::Euler)},
+    // {{DI::Exact, MT::HW}, /* no impl */},
+    // QG
+    {{DI::Euler, MT::QG}, static_cast<int>(QGModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::QG}, static_cast<int>(QGModel::Discretization::Euler)},
     // {{DI::Exact, MT::HW}, /* no impl */},
     // BS
-    {{DI::Euler, MT::BS}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxModel::Discretization::Exact)},
-    {{DI::Exact, MT::BS}, static_cast<int>(FxModel::Discretization::ExactGlobal)},
+    {{DI::Euler, MT::BS}, static_cast<int>(FxBsModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::BS}, static_cast<int>(FxBsModel::Discretization::Exact)},
+    {{DI::Exact, MT::BS}, static_cast<int>(FxBsModel::Discretization::ExactGlobal)},
     // LV
-    {{DI::Euler, MT::LV}, static_cast<int>(FxModel::Discretization::Euler)},
-    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxModel::Discretization::PC)},
+    {{DI::Euler, MT::LV}, static_cast<int>(FxLvModel::Discretization::Euler)},
+    {{DI::BestMarginalDiscretization, MT::LV}, static_cast<int>(FxLvModel::Discretization::PC)},
+    // {{DI::Exact, MT::LV}, /* no impl */)},
+    // Heston
+    {{DI::Euler, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::PartialTruncation)},
+    {{DI::BestMarginalDiscretization, MT::HESTON}, static_cast<int>(FxHestonModel::Discretization::QuadraticExponentialMartingale)},
     // {{DI::Exact, MT::LV}, /* no impl */)},
     // DK
     // {{DI::Euler, MT::DK}, /* TODO */},
@@ -137,15 +147,30 @@ template <class E> E getDiscretization(const DI disc, const MT mt) {
             << disc << "' to a suitable marginal discretization for model type '" << mt << ".");
     }
 
+CommoditySchwartzModel::Discretization getComSchwartzDiscretization(CrossAssetModel::Discretization discretization) {
+    if (discretization == CrossAssetModel::Discretization::Euler)
+        return CommoditySchwartzModel::Discretization::Euler;
+    else
+        return CommoditySchwartzModel::Discretization::Exact;
+}
+
+CommoditySchwartzNfModel::Discretization getComSchwartzNfDiscretization(CrossAssetModel::Discretization discretization) {
+    if (discretization == CrossAssetModel::Discretization::Euler)
+        return CommoditySchwartzNfModel::Discretization::Euler;
+    else
+        QL_FAIL("N-factor commodity schwarz model supports only Euler disc");
+}
+
 } // namespace
 
 CrossAssetModel::CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<Parametrization>>& parametrizations,
                                  const Matrix& correlation, const SalvagingAlgorithm::Type salvaging,
                                  const IrModel::Measure measure, const Discretization discretization,
                                  const QuantLib::ext::shared_ptr<Integrator>& integrator,
-                                 const bool piecewiseIntegrationWrapper)
-    : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), salvaging_(salvaging), measure_(measure),
-      discretization_(discretization), piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
+                                 const bool piecewiseIntegrationWrapper, const Array& marketPriceOfRisk)
+    : LinkableCalibratedModel(), p_(parametrizations), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
+      salvaging_(salvaging), measure_(measure), discretization_(discretization),
+      piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
     initialize(integrator);
 }
 
@@ -154,9 +179,10 @@ CrossAssetModel::CrossAssetModel(const std::vector<QuantLib::ext::shared_ptr<IrM
                                  const Matrix& correlation, const SalvagingAlgorithm::Type salvaging,
                                  const IrModel::Measure measure, const Discretization discretization,
                                  const QuantLib::ext::shared_ptr<Integrator>& integrator,
-                                 const bool piecewiseIntegrationWrapper)
-    : LinkableCalibratedModel(), irModels_(currencyModels), rho_(correlation), salvaging_(salvaging), measure_(measure),
-      discretization_(discretization), piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
+                                 const bool piecewiseIntegrationWrapper, const Array& marketPriceOfRisk)
+    : LinkableCalibratedModel(), irModels_(currencyModels), rho_(correlation), marketPriceOfRisk_(marketPriceOfRisk),
+      salvaging_(salvaging), measure_(measure), discretization_(discretization),
+      piecewiseIntegrationWrapper_(piecewiseIntegrationWrapper) {
     for (Size i = 0; i < currencyModels.size(); ++i) {
         p_.push_back(currencyModels[i]->parametrizationBase());
     }
@@ -220,17 +246,14 @@ Size CrossAssetModel::crName(const std::string& name) const {
     return i;
 }
 
-void CrossAssetModel::update() {
+void CrossAssetModel::generateArguments() {
     cache_crlgm1fS_.clear();
     cache_infdkI_.clear();
     for (Size i = 0; i < p_.size(); ++i) {
-        p_[i]->update();
+        p_[i]->updateParametrization();
     }
     stateProcess()->resetCache(0); // disable cache
-    notifyObservers();
 }
-
-void CrossAssetModel::generateArguments() { update(); }
 
 Size CrossAssetModel::brownians(const AssetType t, const Size i) const {
     QL_REQUIRE(brownians_[(Size)t].size() > i,
@@ -277,7 +300,7 @@ Size CrossAssetModel::cIdx(const AssetType t, const Size i, const Size offset) c
 }
 
 Size CrossAssetModel::wIdx(const AssetType t, const Size i, const Size offset) const {
-    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "c-offset (" << offset << ") for asset class " << t
+    QL_REQUIRE(offset < brownians(t, i) + auxBrownians(t, i), "w-offset (" << offset << ") for asset class " << t
                                                                            << " and index " << i << " must be in 0..."
                                                                            << brownians(t, i) + auxBrownians(t, i) - 1);
     QL_REQUIRE(wIdx_[(Size)t].size() > i,
@@ -291,6 +314,12 @@ Size CrossAssetModel::pIdx(const AssetType t, const Size i, const Size offset) c
     QL_REQUIRE(pIdx_[(Size)t].size() > i,
                "CrossAssetModel::pIdx(): asset class " << t << ", component " << i << " not known.");
     return pIdx_[(Size)t][i] + offset;
+}
+
+Size CrossAssetModel::pIdxDqDp() const {
+    QL_REQUIRE(hasNonZeroMarketPriceOfRisk(), "p-idx for dqdp does not exist, because no non-zero market price of risk is present");
+    // by convention, the last component for the state process array contains log(dqdp)
+    return dimension();
 }
 
 Size CrossAssetModel::aIdx(const AssetType t, const Size i, const Size offset) const {
@@ -320,9 +349,14 @@ void CrossAssetModel::setCorrelation(const AssetType s, const Size i, const Asse
     update();
 }
 
+Real CrossAssetModel::marketPriceOfRisk(const AssetType s, const Size i, const Size iOffset) const {
+    return marketPriceOfRisk_[cIdx(s, i, iOffset)];
+}
+
 void CrossAssetModel::initialize(const QuantLib::ext::shared_ptr<Integrator>& integrator) {
     initializeParametrizations();
     initializeCorrelation();
+    initializeMarketPriceOfRisk();
     initializeArguments();
     finalizeArguments();
     checkModelConsistency();
@@ -355,12 +389,16 @@ std::pair<CrossAssetModel::AssetType, CrossAssetModel::ModelType>
 CrossAssetModel::getComponentType(const Size i) const {
     if (QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::IR, CrossAssetModel::ModelType::HW);
+    if (QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::IR, CrossAssetModel::ModelType::QG);
     if (QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::IR, CrossAssetModel::ModelType::LGM1F);
     if (QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::BS);
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::LV);
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::FX, CrossAssetModel::ModelType::HESTON);
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::INF, CrossAssetModel::ModelType::DK);
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -373,6 +411,8 @@ CrossAssetModel::getComponentType(const Size i) const {
         return std::make_pair(CrossAssetModel::AssetType::EQ, CrossAssetModel::ModelType::BS);
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::COM, CrossAssetModel::ModelType::BS);
+    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfParametrization>(p_[i]))
+        return std::make_pair(CrossAssetModel::AssetType::COM, CrossAssetModel::ModelType::SCHWARTZNF);
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return std::make_pair(CrossAssetModel::AssetType::CrState, CrossAssetModel::ModelType::GENERIC);
     QL_REQUIRE(p_[i] != nullptr, "parametrization " << i << " is nullptr.");
@@ -385,6 +425,9 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i])) {
         return p->m();
     }
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
+        return p->m() + 1;
+    }
     if (QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i])) {
         return 1;
     }
@@ -392,6 +435,8 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -404,6 +449,8 @@ Size CrossAssetModel::getNumberOfBrownians(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return p->m();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -413,6 +460,12 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i])) {
         return HwModel(p, measure_,
                        getDiscretization<HwModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW),
+                       i == 0)
+            .m_aux();
+    }
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
+        return QGModel(p, measure_,
+                       getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG),
                        i == 0)
             .m_aux();
     }
@@ -426,9 +479,10 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
     if (QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]))
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i])) {
-        getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV);
         return 0;
     }
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return discretization_ == Discretization::Exact ? 1 : 0;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -441,6 +495,8 @@ Size CrossAssetModel::getNumberOfAuxBrownians(const Size i) const {
         return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 0;
+    if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return 0;
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 0;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -450,6 +506,11 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i])) {
         HwModel m(p, measure_,
                   getDiscretization<HwModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW), i == 0);
+        return m.n() + m.n_aux();
+    }
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i])) {
+        QGModel m(p, measure_,
+                  getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG), i == 0);
         return m.n() + m.n_aux();
     }
     if (auto p = QuantLib::ext::dynamic_pointer_cast<IrLgm1fParametrization>(p_[i])) {
@@ -463,6 +524,8 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]))
         return 1;
+    if (QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]))
+        return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfDkParametrization>(p_[i]))
         return 2;
     if (QuantLib::ext::dynamic_pointer_cast<InfJyParameterization>(p_[i]))
@@ -475,6 +538,8 @@ Size CrossAssetModel::getNumberOfStateVariables(const Size i) const {
         return 1;
     if (QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]))
         return 1;
+    if (auto p = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(p_[i]))
+        return p->n();
     if (QuantLib::ext::dynamic_pointer_cast<CrStateParametrization>(p_[i]))
         return 1;
     QL_FAIL("parametrization " << i << " has unknown type");
@@ -517,8 +582,6 @@ void CrossAssetModel::initializeParametrizations() {
     bool genericCtor = irModels_.empty();
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::IR) {
-        QL_REQUIRE(j == 0 || getComponentType(i).second == getComponentType(0).second,
-                   "All IR models must be of the same type (HW, LGM can not be mixed)");
         // initialize ir model, if generic constructor was used, evaluate bank account for j = 0 (domestic process
         if (genericCtor) {
             if (getComponentType(i).second == ModelType::LGM1F) {
@@ -531,6 +594,11 @@ void CrossAssetModel::initializeParametrizations() {
                 irModels_.push_back(QuantLib::ext::make_shared<HwModel>(
                     QuantLib::ext::dynamic_pointer_cast<IrHwParametrization>(p_[i]), measure_,
                     getDiscretization<HwModel::Discretization>(discretization_, CrossAssetModel::ModelType::HW),
+                    j == 0));
+            } else if (getComponentType(i).second == ModelType::QG) {
+                irModels_.push_back(QuantLib::ext::make_shared<QGModel>(
+                    QuantLib::ext::dynamic_pointer_cast<IrQGParametrization>(p_[i]), measure_,
+                    getDiscretization<QGModel::Discretization>(discretization_, CrossAssetModel::ModelType::QG),
                     j == 0));
             } else {
                 irModels_.push_back(nullptr);
@@ -551,12 +619,16 @@ void CrossAssetModel::initializeParametrizations() {
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::FX) {
         if (getComponentType(i).second == ModelType::BS) {
-            fxModels_.push_back(
-                QuantLib::ext::make_shared<FxBsModel>(QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i])));
+            fxModels_.push_back(QuantLib::ext::make_shared<FxBsModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxBsParametrization>(p_[i]), measure_));
         } else if (getComponentType(i).second == ModelType::LV) {
             fxModels_.push_back(QuantLib::ext::make_shared<FxLvModel>(
-                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]),
-                getDiscretization<FxModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+                QuantLib::ext::dynamic_pointer_cast<FxLvParametrization>(p_[i]), measure_,
+                getDiscretization<FxLvModel::Discretization>(discretization_, CrossAssetModel::ModelType::LV)));
+        } else if (getComponentType(i).second == ModelType::HESTON) {
+            fxModels_.push_back(QuantLib::ext::make_shared<FxHestonModel>(
+                QuantLib::ext::dynamic_pointer_cast<FxHestonParametrization>(p_[i]), measure_,
+                getDiscretization<FxHestonModel::Discretization>(discretization_, CrossAssetModel::ModelType::HESTON)));
         } else {
             fxModels_.push_back(nullptr);
         }
@@ -674,14 +746,17 @@ void CrossAssetModel::initializeParametrizations() {
 
     j = 0;
     while (i < p_.size() && getComponentType(i).first == CrossAssetModel::AssetType::COM) {
-        QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> csp =
-            QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]);
-        QuantLib::ext::shared_ptr<CommoditySchwartzModel> csm =
-            csp ? QuantLib::ext::make_shared<CommoditySchwartzModel>(
-                      csp, getDiscretization<CommoditySchwartzModel::Discretization>(discretization_,
-                                                                                     CrossAssetModel::ModelType::BS))
-                : nullptr;
-        comModels_.push_back(csm);
+        if (getComponentType(i).second == ModelType::BS) {
+            QuantLib::ext::shared_ptr<CommoditySchwartzParametrization> csp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(p_[i]);
+            QuantLib::ext::shared_ptr<CommoditySchwartzModel> csm = csp ? 
+                QuantLib::ext::make_shared<CommoditySchwartzModel>(csp, getComSchwartzDiscretization(discretization_)) : nullptr;
+            comModels_.push_back(csm);
+        } else if (getComponentType(i).second == ModelType::SCHWARTZNF) {
+            QuantLib::ext::shared_ptr<CommoditySchwartzNfParametrization> csp = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfParametrization>(p_[i]);
+            QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> csm = csp ? 
+                QuantLib::ext::make_shared<CommoditySchwartzNfModel>(csp, getComSchwartzNfDiscretization(discretization_)) : nullptr;
+            comModels_.push_back(csm);
+        }
         updateIndices(CrossAssetModel::AssetType::COM, i, cIdxTmp, wIdxTmp, pIdxTmp, aIdxTmp);
         cIdxTmp += getNumberOfBrownians(i);
         wIdxTmp += getNumberOfBrownians(i) + getNumberOfAuxBrownians(i);
@@ -709,12 +784,17 @@ void CrossAssetModel::initializeParametrizations() {
     // check the equity currencies to ensure they are covered by CrossAssetModel
     for (Size i = 0; i < components(CrossAssetModel::AssetType::COM); ++i) {
         Currency comCcy = com(i)->currency();
+        std::string comName;
         try {
+            if (getComponentType(i).second == ModelType::BS)
+                comName = combs(i)->name();
+            else if (getComponentType(i).second == ModelType::SCHWARTZNF)
+                comName = comschwartznf(i)->parametrization()->name();
             Size comCcyIdx = ccyIndex(comCcy);
-            QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
-                       "Invalid currency for commodity " << combs(i)->name());
+                QL_REQUIRE(comCcyIdx < components_[(Size)CrossAssetModel::AssetType::IR],
+                       "Invalid currency for commodity " << comName);
         } catch (...) {
-            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << combs(i)->name());
+            QL_FAIL("Invalid currency (" << comCcy.code() << ") for commodity " << comName);
         }
     }
 
@@ -766,6 +846,19 @@ void CrossAssetModel::checkCorrelationMatrix() const {
                        "correlation matrix has negative eigenvalue at " << i << " (" << ssd.eigenvalues()[i] << ")");
         }
     }
+}
+
+void CrossAssetModel::initializeMarketPriceOfRisk() {
+    Size n = brownians();
+    if (marketPriceOfRisk_.empty()) {
+        marketPriceOfRisk_ = Array(n, 0.0);
+    } else {
+        QL_REQUIRE(marketPriceOfRisk_.size() == n,
+                   "CrossAssetModel::initializeMarketPriceOfRisk(): market price of risk size ("
+                       << marketPriceOfRisk_.size() << ") must match number of Brownians (" << n << ")");
+    }
+    hasNonZeroMarketPriceOfRisk_ =
+        std::any_of(marketPriceOfRisk_.begin(), marketPriceOfRisk_.end(), [](Real v) { return !close_enough(v, 0.0); });
 }
 
 void CrossAssetModel::initializeArguments() {
@@ -833,15 +926,29 @@ void CrossAssetModel::calibrateIrHwVolatilitiesIterativeStatisticalWithRiskNeutr
     update();
 }
 
+void CrossAssetModel::calibrateIrQGVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
+    const Size ccy, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
+    const std::vector<Real>& weights) {
+    QG(ccy)->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(helpers, method, endCriteria,
+                                                                                constraint, weights);
+    update();
+}
+
 void CrossAssetModel::calibrateBsVolatilitiesIterative(
     const AssetType& assetType, const Size idx, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
     OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    for (Size i = 0; i < helpers.size(); ++i) {
-        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
-        calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(idx)->calibrateVolatilitiesIterative(helpers, method, endCriteria, constraint, weights);
+    } else {
+        // for equity we want to delegate to fxeq(idx) as well, once we have that
+        for (Size i = 0; i < helpers.size(); ++i) {
+            std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+            calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, idx, i));
+        }
     }
     update();
 }
@@ -852,7 +959,39 @@ void CrossAssetModel::calibrateBsVolatilitiesGlobal(
     const std::vector<Real>& weights) {
     QL_REQUIRE(assetType == CrossAssetModel::AssetType::FX || assetType == CrossAssetModel::AssetType::EQ,
                "Unsupported AssetType for BS calibration");
-    calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    if (assetType == CrossAssetModel::AssetType::FX) {
+        fxbsModel(aIdx)->calibrateVolatilitiesGlobal(helpers, method, endCriteria, constraint, weights);
+    } else {
+        calibrate(helpers, method, endCriteria, constraint, weights, MoveParameter(assetType, 0, aIdx, Null<Size>()));
+    }
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenSeasonalityIterative(
+    const AssetType& assetType, const Size name, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
+    const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
+    comschwartznf(name)->calibrateAndersenSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenPeriodicSeasonalityIterative(
+    const AssetType& assetType, const Size name,
+    const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers, OptimizationMethod& method,
+    const EndCriteria& endCriteria, const Constraint& constraint, const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
+               "Unsupported AssetType for SCHWARTZNF periodic seasonality calibration");
+    comschwartznf(name)->calibrateAndersenPeriodicSeasonalityIterative(helpers, method, endCriteria, constraint, weights);
+    update();
+}
+
+void CrossAssetModel::calibrateAndersenGlobal(
+    const AssetType& assetType, const Size name, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const std::map<Size, bool>& toCalibrate,
+    const Constraint& constraint, const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM, "Unsupported AssetType for SCHWARTZNF calibration");
+    comschwartznf(name)->calibrateAndersenGlobal(helpers, method, endCriteria, toCalibrate, constraint, weights);
     update();
 }
 
@@ -864,6 +1003,20 @@ void CrossAssetModel::calibrateComSchwartz1fSeasonalityIterative(
     for (Size i = 0; i < helpers.size(); ++i) {
         std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
         calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 2, adx, i));
+    }
+    update();
+}
+
+void CrossAssetModel::calibrateComSchwartz1fPeriodicSeasonalityIterative(
+    const AssetType& assetType, const Size aIdx, const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& helpers,
+    OptimizationMethod& method, const EndCriteria& endCriteria, const Constraint& constraint,
+    const std::vector<Real>& weights) {
+    QL_REQUIRE(assetType == CrossAssetModel::AssetType::COM,
+               "Unsupported AssetType for COM cyclic seasonality calibration");
+    // helper k calibrates cyclic seasonality pillar k (parameter block 3)
+    for (Size i = 0; i < helpers.size(); ++i) {
+        std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>> h(1, helpers[i]);
+        calibrate(h, method, endCriteria, constraint, weights, MoveParameter(assetType, 3, aIdx, i));
     }
     update();
 }

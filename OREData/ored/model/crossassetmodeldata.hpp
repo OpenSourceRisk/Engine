@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/types.hpp>
 
@@ -38,9 +36,13 @@
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/inflation/inflationmodeldata.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
+#include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/model/irmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/xmlutils.hpp>
+
+#include <vector>
 
 namespace ore {
 namespace data {
@@ -103,6 +105,26 @@ private:
     std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>> correlations_;
 };
 
+//! Market price of risk
+class MarketPriceOfRisk : public XMLSerializable {
+public:
+    MarketPriceOfRisk() = default;
+    explicit MarketPriceOfRisk(const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk)
+        : marketPriceOfRisk_(marketPriceOfRisk) {}
+
+    const std::map<RiskFactor, QuantLib::Real>& marketPriceOfRisk() const { return marketPriceOfRisk_; }
+    void clear() { marketPriceOfRisk_.clear(); }
+
+    void fromXML(XMLNode* node) override;
+    XMLNode* toXML(XMLDocument& doc) const override;
+
+    bool operator==(const MarketPriceOfRisk& rhs);
+    bool operator!=(const MarketPriceOfRisk& rhs);
+
+private:
+    std::map<RiskFactor, QuantLib::Real> marketPriceOfRisk_;
+};
+
 //! Cross Asset Model Parameters
 /*! CrossAssetModelData comprises the specification of how to build and calibrate
   the CrossAssetModel. It contains
@@ -117,7 +139,10 @@ public:
     //! \name Constructors
     //@{
     //! Default constructor
-    CrossAssetModelData() { correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>(); }
+    CrossAssetModelData() {
+        correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>();
+        marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
+    }
 
     //! Detailed constructor (IR/FX only)
     CrossAssetModelData( //! Vector of IR model specifications
@@ -143,6 +168,7 @@ public:
           salvagingAlgorithm_(salvagingAlgorithm), integrationPolicy_(integrationPolicy),
           piecewiseIntegration_(piecewiseIntegration) {
         correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>(c);
+        marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
         domesticCurrency_ = irConfigs_[0]->ccy();
         currencies_.clear();
         for (Size i = 0; i < irConfigs_.size(); ++i)
@@ -175,6 +201,7 @@ public:
           measure_(measure), discretization_(discretization), salvagingAlgorithm_(salvagingAlgorithm),
           integrationPolicy_(integrationPolicy), piecewiseIntegration_(piecewiseIntegration) {
         correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>(c);
+        marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
         domesticCurrency_ = irConfigs_[0]->ccy();
         currencies_.clear();
         for (Size i = 0; i < irConfigs_.size(); ++i)
@@ -219,6 +246,7 @@ public:
           discretization_(discretization), salvagingAlgorithm_(salvagingAlgorithm),
           integrationPolicy_(integrationPolicy), piecewiseIntegration_(piecewiseIntegration) {
         correlations_ = QuantLib::ext::make_shared<InstantaneousCorrelations>(c);
+        marketPriceOfRisk_ = QuantLib::ext::make_shared<MarketPriceOfRisk>();
         domesticCurrency_ = irConfigs_[0]->ccy();
         currencies_.clear();
         for (Size i = 0; i < irConfigs_.size(); ++i)
@@ -252,6 +280,7 @@ public:
     const std::map<CorrelationKey, QuantLib::Handle<QuantLib::Quote>>& correlations() const {
         return correlations_->correlations();
     }
+    const std::map<RiskFactor, Real>& marketPriceOfRisk() const { return marketPriceOfRisk_->marketPriceOfRisk(); }
     Real bootstrapTolerance() const { return bootstrapTolerance_; }
     const std::string& measure() const { return measure_; }
     CrossAssetModel::Discretization discretization() const { return discretization_; }
@@ -311,7 +340,6 @@ public:
                         std::map<std::string, QuantLib::ext::shared_ptr<CrCirData>>& crCirMap);
     //! helper to convert COM data, possibly including defaulta, into a COM config vector
     void buildComConfigs(std::map<std::string, QuantLib::ext::shared_ptr<CommoditySchwartzData>>& comMap);
-
 private:
     struct HandleComp {
         bool operator()(const Handle<Quote>& x, const Handle<Quote>& y) const {
@@ -335,6 +363,7 @@ private:
     Size numberOfCreditStates_ = 0;
 
     QuantLib::ext::shared_ptr<InstantaneousCorrelations> correlations_;
+    QuantLib::ext::shared_ptr<MarketPriceOfRisk> marketPriceOfRisk_;
     Real bootstrapTolerance_ = 0.0;
     std::string measure_;
     CrossAssetModel::Discretization discretization_ = CrossAssetModel::Discretization::Exact;

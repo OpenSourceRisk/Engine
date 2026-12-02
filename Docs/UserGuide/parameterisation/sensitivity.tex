@@ -25,14 +25,19 @@ ORE currently supports sensitivity analysis with respect to
 \end{itemize}
 
 The {\tt sensitivity.xml} file specifies how sensitivities are computed for each market component.
-The general structure is shown in listing \ref{lst:sensitivity_config}, for a more comprehensive case see {\tt Examples/Example\_15}. A subset of the following parameters is used in each market component to specify the sensitivity analysis:
+The general structure is shown in listing \ref{lst:sensitivity_config}.
+For a full configuration see {\tt Examples/MarketRisk} and {\tt Examples/MarketRiskParRates}.
+In particular, the {\tt Examples/MarketRiskParRates/Readme.md} file specifies, with detailed examples,
+how the standard sensitivity specification described here can be modified to use par rates.
 
+A subset of the following parameters is used in each market component to specify the sensitivity analysis:
 \begin{itemize}
 \item {\tt ShiftType:} Both absolute or relative shifts can be used to compute a sensitivity, specified by the key words
   {\tt Absolute} resp. {\tt Relative}.
 \item {\tt ShiftSize:} The size of the shift to apply.
 \item {\tt ShiftScheme:} The finite difference scheme to use ({\tt Forward}, {\tt Backward}, {\tt Central}), if not given, this parameter defaults to {\tt Forward}
-\item {\tt ShiftTenors:} For curves, the tenor buckets to apply shifts to, given as a comma separated list of periods.
+\item {\tt ShiftTenors:}
+For curves, the tenor buckets to apply shifts to, given as a comma separated list of periods.
 \item {\tt ShiftExpiries:} For volatility surfaces, the option expiry buckets to apply shifts to, given as a comma
   separated list of periods.
 \item {\tt ShiftStrikes:} For cap/floor, FX option and equity option volatility surfaces, the strikes to apply shifts to, given as a comma separated
@@ -308,7 +313,7 @@ Using DiscountCurves as an example, the full sensitivity specification including
       <ShiftSize>0.0001</ShiftSize>
       <ShiftTenors>2W,1M,3M,6M,9M,1Y,2Y,3Y,4Y,5Y,7Y,10Y,15Y,20Y,25Y,30Y</ShiftTenors>
       <ParConversion>
-        <!--DEP, FRA, FUT, IRS, OIS, FXF, XBS -->
+        <!--DEP, FRA, FUT, IRS, OIS, FXF, XBS, XFF -->
 	<Instruments>OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS,OIS</Instruments>
 	<SingleCurve>true</SingleCurve>
   <Conventions>
@@ -362,11 +367,14 @@ Note
 \begin{itemize}
 \item The list of shift tenors needs to match the list of tenors matches the corresponding grid in the simulation (market) configuration
 \item The length of list of (par) instruments needs to match the length of the list of shift tenors
+\item XFF supports non-resettable CrossCurrencyFixFloat conventions only. The shifted curve currency must be the
+  fixed-leg currency. Set \textbf{OtherCurrency} to the floating-leg currency when it differs from the simulation
+  market base currency.
 \item Permissible codes for the assumed par instruments:
 	\begin{itemize}
-	\item DEP, FRA, FUT, IRS, OIS, TBS, FXF, XBS in the case of DiscountCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, FXF, XBS, XFF in the case of DiscountCurves
 	\item DEP, FRA, FUT, IRS, OIS, TBS in the case of IndexCurves
-	\item DEP, FRA, FUT, IRS, OIS, TBS, XBS in the case of YieldCurves
+	\item DEP, FRA, FUT, IRS, OIS, TBS, XBS, XFF in the case of YieldCurves
 	\item ZIS, YYS for YYInflationIndexCurves, interpreted as Year-on-Year Inflation Swaps linked to Zero Inflation resp. YoY Inflation curves
 	\item ZIS, YYS for YYCapFloorVolatilities, interpreted as Year-on-Year Inflation Cap Floor linked to Zero Inflation resp. YoY Inflation curves
 	\item Any code for CreditCurves, interpreted as CDS
@@ -375,3 +383,116 @@ Note
 	\end{itemize}
 \item One convention needs to be referenced for each of the instrument codes
 \end{itemize}
+
+\phantomsection
+\subsubsection*{Direct Par Sensitivity Analysis}
+\label{sec:direct-par-sensitivity}
+As mentioned in \autoref{sec:sensitivity}, sensitivities to direct par rate shifts can be configured.
+The curve types that currently support par rates are \lstinline!DiscountCurve!, \lstinline!IndexCurve!,
+\lstinline!YieldCurve! and \lstinline!DividendYieldCurve!.
+Usage examples are given under \lstinline!Examples/MarketRiskParRates/Input/Sensi! and
+\lstinline!Examples/MarketRiskParRates/Readme.md! provides a detailed explanation for each of the examples.
+
+The usage of par rates for a particular curve is indicated by supplying a \lstinline!ParShift! node in the sensitivity 
+configuration for that curve.
+Again, refer to \lstinline!Examples/MarketRiskParRates/Readme.md! for detailed usage examples.
+\autoref{lst:par_sensitivity_config} gives the outline configuration for a curve that is 
+configured with par shifts.
+The optional \lstinline!key! attribute for sensitivity templates discussed above is supported below for 
+the \lstinline!ShiftType!, \lstinline!ShiftSize! and \lstinline!ShiftScheme! nodes.
+The various fields are described below.
+
+\begin{itemize}
+
+\item \lstinline!ShiftType!:
+If there is no \lstinline!Groupings! node then the single \lstinline!ShiftType! for all par rates is supplied here.
+It has the allowable values \lstinline!Absolute!, \lstinline!Relative! and \lstinline!EqualTo!.
+If there is a \lstinline!Groupings! node, the \lstinline!ShiftType! should not be supplied here 
+and should instead be supplied in the \lstinline!Definition! nodes in each \lstinline!Grouping!.
+
+\item \lstinline!ShiftSize!:
+If there is no \lstinline!Groupings! node then the single \lstinline!ShiftSize! for all par rates is supplied here.
+If there is a \lstinline!Groupings! node, the \lstinline!ShiftSize! should not be supplied here 
+and should instead be supplied in the \lstinline!Definition! nodes in each \lstinline!Grouping!.
+
+\item \lstinline!ShiftScheme!:
+The \lstinline!ShiftScheme! has the meaning and allowable values given in \autoref{sec:sensitivity}.
+Note that for the par rate configuration, the \lstinline!ShiftScheme! should only be provided here.
+A warning is logged if there is a \lstinline!Groupings! node and a \lstinline!ShiftScheme! is provided in a 
+\lstinline!Definition! node there.
+In practice, this means that one shift scheme applies for all par rates in the configured curve.
+You cannot have for example have \lstinline!Forward! for one set of par rates 
+and \lstinline!Backward! for another set of par rates within the same curve.
+
+\item \lstinline!ShiftTenors!:
+In general, this is omitted for par curves because the tenors used are the configured par curve pillars.
+If \lstinline!ShiftTenors! is provided, no \lstinline!Groupings! node should be provided.
+As a consequence, the single \lstinline!ShiftType! and \lstinline!ShiftSize! must be provided as outlined in the 
+previous bullet points.
+\lstinline!ShiftTenors! are supplied when the user wants a ``gridded'' par sensitivity calculation.
+This ``gridded'' approach is explained in \lstinline!Examples/MarketRiskParRates/Readme.md! 
+as part of the \lstinline!Mixed! example.
+
+\item \lstinline!CurveId!:
+This field is required when a \lstinline!ParShift! node is provided.
+It gives the name of the curve configuration that we are using from the main curve configuration file.
+If no \lstinline!ParCurveId! is given, the \lstinline!CurveId! also gives the name of the curve configuration to be 
+used for the par shifts.
+This curve configuration is looked up in the par curve configuration file.
+If it is not present in the par curve configuration file or no par curve configuration file is supplied,
+the curve configuration is taken from the main curve configuration file.
+The method of supplying a par curve configuration file is given in \lstinline!Examples/MarketRiskParRates/Readme.md! 
+and how the main curve configuration and par curve configuration are used is described there also.
+
+\item \lstinline!ParCurveId!:
+Optional node providing the name of the curve configuration to be used for the par shifts.
+This curve configuration is looked up in the par curve configuration file.
+If it is not present in the par curve configuration file or no par curve configuration file is supplied,
+the curve configuration is looked up in the main curve configuration file.
+As noted under \lstinline!CurveId!, if \lstinline!ParCurveId! is not provided \lstinline!CurveId! is used.
+
+\end{itemize}
+
+The usage of the \lstinline!Grouping! and \lstinline!Definition! nodes is covered in detail in the examples at 
+\lstinline!Examples/MarketRiskParRates! and in the \lstinline!Readme.md! and is not repeated here.
+
+\begin{longlisting}
+\begin{minted}[fontsize=\scriptsize]{xml}
+<DiscountCurve ccy="...">
+  <ShiftType>...</ShiftType>
+  <ShiftSize>...</ShiftSize>
+  <ShiftScheme>...</ShiftScheme>
+  <ShiftTenors>...</ShiftTenors>
+  <ParShift>
+    <CurveId>...</CurveId>
+    <ParCurveId>...</ParCurveId>
+    <Groupings>
+      <Grouping name="...">
+        <Definitions>
+          <Definition name="...">
+            <ShiftType>...</ShiftType>
+            <ShiftSize>...</ShiftSize>
+            <QuoteRegex>...</QuoteRegex>
+          </Definition>
+          <Definition name="...">
+            <ShiftType>...</ShiftType>
+            <ShiftSize>...</ShiftSize>
+            <Quotes>
+              <Quote>...</Quote>
+              <Quote>...</Quote>
+            </Quotes>
+          </Definition>
+          <!-- More Definition nodes -->
+        </Definitions>
+      </Grouping>
+      <Grouping name="...">
+        <!-- Definitions for this Grouping -->
+      </Grouping>
+      <!-- More Grouping nodes -->
+    </Groupings>
+  </ParShift>
+</DiscountCurve>
+\end{minted}
+\caption{Par sensitivity definition}
+\label{lst:par_sensitivity_config}
+\end{longlisting}

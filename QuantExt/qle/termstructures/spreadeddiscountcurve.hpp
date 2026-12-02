@@ -60,7 +60,6 @@ public:
 private:
     void performCalculations() const override;
     DiscountFactor discountImpl(Time t) const override;
-    void updateBasesOffsets() const;
     Real getDiscount(Time t, bool includeSpread) const;
 
     Handle<YieldTermStructure> referenceCurve_;
@@ -75,8 +74,6 @@ private:
 
     std::vector<Handle<YieldTermStructure>> bases_;
     std::vector<double> multiplier_;
-    mutable Date basesReferenceDate_;
-    mutable std::vector<std::vector<Real>> basesOffset_;
 };
 
 } // namespace QuantExt

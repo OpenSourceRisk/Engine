@@ -14,7 +14,10 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/equitydoubletouchoption.hpp>
 #include <ored/portfolio/equitydoubletouchoption.hpp>
@@ -134,18 +137,19 @@ void EquityDoubleTouchOption::build(const QuantLib::ext::shared_ptr<EngineFactor
 
     bool isLong = (positionType == Position::Long) ? true : false;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(
-        additionalInstruments, additionalMultipliers, (isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(),
-        isLong ? -1.0 : 1.0, ccy, discountCurve, engineFactory, builder->configuration(MarketContext::pricing));
-
     Handle<Quote> spot = market->equitySpot(assetName);
-    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-        doubleTouch, isLong, expiryDate, expiryDate, false, underlying, barrierType, spot, levelLow, levelHigh, 0, ccy,
-        start, eqIndex, cal, payoffAmount_, payoffAmount_, additionalInstruments, additionalMultipliers,
-        barrier_.overrideTriggered(), nullptr, nullptr, strictBarrier);
+    auto underlyingWrapper = QuantLib::ext::make_shared<VanillaInstrument>(underlying, payoffCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::vector<LegInfo>{{{}, payoffCurrency_, true}, {leg, payoffCurrency_, false}});
+    instrument_ = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(doubleTouch, payoffCurrency_,
+        envelope().additionalField("discount_curve", false), isLong, expiryDate, expiryDate, false, underlyingWrapper,
+        barrierType, spot, levelLow, levelHigh, 0, ccy, start, eqIndex, cal, payoffAmount_, payoffAmount_,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
+        nullptr, nullptr, strictBarrier);
+    Date lastPremiumDate = instrument_->addPremiums(
+        (isLong ? 1.0 : -1.0) * payoffAmount_, option_.premiumData(), isLong ? -1.0 : 1.0, ccy, discountCurve,
+        engineFactory, builder->configuration(MarketContext::pricing));
     npvCurrency_ = payoffCurrency_;
     notional_ = payoffAmount_;
     notionalCurrency_ = payoffCurrency_;

@@ -10,6 +10,7 @@
 #include <ored/marketdata/market.hpp>
 #include <ored/portfolio/commodityforward.hpp>
 #include <ored/portfolio/commodityswap.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/portfolio/envelope.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityoptionposition.hpp>
@@ -29,7 +30,7 @@
 #include <ored/portfolio/trs.hpp>
 #include <ored/report/inmemoryreport.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/cashflows/commodityindexedaveragecashflow.hpp>
@@ -105,6 +106,9 @@ void SaccrCalculator::clear() {
     addOn_.clear();
     addOnAssetClass_.clear();
     addOnHedgingSet_.clear();
+    effectiveNotional_.clear();
+    irBucketEffectiveNotional_.clear();
+    subsetEffectiveNotional_.clear();
     nettingSets_.clear();
     isIndex_.clear();
     basisHedgingSets_.clear();
@@ -174,20 +178,20 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
 
     } else if (record.riskType == RiskType::COLL) {
         if (record.hedgingSet == "SettlementType") {
-            auto saccrLabel1 = boost::get<string>(record.saccrLabel1);
+            auto saccrLabel1 = std::get<string>(record.saccrLabel1);
             QL_REQUIRE(saccrLabel1 == "STM" || saccrLabel1 == "NOM",
                        "SaccrCalculator::processCrifRecord() : Only SettlementType 'STM' is supported");
         } else if (record.hedgingSet == "Direction") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel1) == "Mutual",
+            QL_REQUIRE(std::get<string>(record.saccrLabel1) == "Mutual",
                        "SaccrCalculator::processCrifRecord() : Only Direction 'Mutual' is supported");
         } else if (record.hedgingSet == "MPOR") {
-            MPOR_[record.nettingSetDetails] = boost::get<Size>(record.saccrLabel1);
+            MPOR_[record.nettingSetDetails] = std::get<Size>(record.saccrLabel1);
         } else if (record.hedgingSet == "IM") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel2) == "Cash",
+            QL_REQUIRE(std::get<string>(record.saccrLabel2) == "Cash",
                        "SaccrCalculator::processCrifRecord() : Only 'Cash' IM is currently supported");
             amountsBase_[record.nettingSetDetails].im += record.amountUsd * usdBaseRate;
         } else if (record.hedgingSet == "VM") {
-            QL_REQUIRE(boost::get<string>(record.saccrLabel2) == "Cash",
+            QL_REQUIRE(std::get<string>(record.saccrLabel2) == "Cash",
                        "SaccrCalculator::processCrifRecord() : Only 'Cash' VM is currently supported");
             amountsBase_[record.nettingSetDetails].vm += record.amountUsd * usdBaseRate;
         } else if (record.hedgingSet == "IA") {
@@ -225,14 +229,24 @@ void SaccrCalculator::processCrifRecord(const CrifRecord& record) {
         //     addOnHedgingSet_[hedgingSetKey] = 0.0;
         string hedgingSubset = assetClass == AssetClass::Commodity ? record.bucket : record.qualifier;
         HedgingSetKey hedgingSetKey(record.nettingSetDetails, assetClass, record.hedgingSet);
-        if (effectiveNotional_.find(hedgingSetKey) == effectiveNotional_.end()) {
-            effectiveNotional_[hedgingSetKey] = 0.0;
+        if (addOnHedgingSet_.find(hedgingSetKey) == addOnHedgingSet_.end())
             addOnHedgingSet_[hedgingSetKey] = 0.0;
-        }
         AssetClassKey assetClassKey(record.nettingSetDetails, assetClass);
         if (addOnAssetClass_.find(assetClassKey) == addOnAssetClass_.end())
             addOnAssetClass_[assetClassKey] = 0.0;
-        effectiveNotional_[hedgingSetKey] += effectiveNotionalBase;
+
+        if (record.riskType == RiskType::IR) {
+            QL_REQUIRE(record.bucket == "1" || record.bucket == "2" || record.bucket == "3",
+                       "SaccrCalculator::processCrifRecord(): IR maturity bucket must be 1, 2 or 3, got '"
+                           << record.bucket << "'");
+            const Size bucketIndex = parseNatural(&record.bucket[0]) - 1;
+            // Explicitly zero-initialize on first insertion
+            if (irBucketEffectiveNotional_.find(hedgingSetKey) == irBucketEffectiveNotional_.end())
+                irBucketEffectiveNotional_[hedgingSetKey] = IrBucketNotionals{};
+            irBucketEffectiveNotional_[hedgingSetKey][bucketIndex] += effectiveNotionalBase;
+        } else {
+            effectiveNotional_[hedgingSetKey] += effectiveNotionalBase;
+        }
 
         HedgingSubsetKey hedgingSubsetKey(record.nettingSetDetails, assetClass, record.hedgingSet, hedgingSubset);
         if (subsetEffectiveNotional_.find(hedgingSubsetKey) == subsetEffectiveNotional_.end())
@@ -274,10 +288,20 @@ void SaccrCalculator::aggregate() {
         const AssetClass& assetClass = std::get<1>(it->first);
         const string& hedgingSet = std::get<2>(it->first);
         if (assetClass == AssetClass::IR) {
-            // effectiveNotional_[it->first] =
-            //     sqrt(D1 * D1 + D2 * D2 + D3 * D3 + 1.4 * (D1 * D2 + D2 * D3) + 0.6 * D1 * D3);
-            Real supervisoryFactor = 0.005; // 0.5%
-            addOnHedgingSet_[it->first] = supervisoryFactor * effectiveNotional_[it->first];
+            const auto bucketNotionals = irBucketEffectiveNotional_.at(it->first);
+            const Real D1 = bucketNotionals[0];
+            const Real D2 = bucketNotionals[1];
+            const Real D3 = bucketNotionals[2];
+            const Real radicand = D1 * D1 + D2 * D2 + D3 * D3 + 1.4 * (D1 * D2 + D2 * D3) + 0.6 * D1 * D3;
+            const Real tolerance = 100.0 * QL_EPSILON *
+                                   std::max({1.0, D1 * D1, D2 * D2, D3 * D3});
+            QL_REQUIRE(radicand >= -tolerance,
+                       "SaccrCalculator::aggregate(): negative IR SA-CCR aggregation radicand "
+                           << radicand << " for [" << nettingSetDetails << "]/" << hedgingSet);
+
+            const Real effectiveNotional = std::sqrt(std::max(radicand, 0.0));
+            const Real supervisoryFactor = 0.005; // 0.5%
+            addOnHedgingSet_[it->first] = supervisoryFactor * effectiveNotional;
             DLOG("AddOn for [" << nettingSetDetails << "]/" << assetClass << "/" << hedgingSet << ": "
                                << addOnHedgingSet_[it->first]);
         } else if (assetClass == AssetClass::FX) {
@@ -346,6 +370,10 @@ void SaccrCalculator::aggregate() {
 
         if (volatilityHedgingSets_.find(hedgingSet) != volatilityHedgingSets_.end())
             addOnHedgingSet_[it->first] *= 5;
+
+        QL_REQUIRE(addOnHedgingSet_[it->first] >= 0.0,
+                   "SaccrCalculator::aggregate(): negative SA-CCR hedging set add-on for ["
+                       << nettingSetDetails << "]/" << assetClass << "/" << hedgingSet);
     }
 
     // Asset class AddOn calculation, pure aggregation across matching hedging sets

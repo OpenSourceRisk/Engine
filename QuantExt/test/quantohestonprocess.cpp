@@ -28,7 +28,6 @@
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/models/equity/hestonmodel.hpp>
 #include <ql/pricingengines/vanilla/analytichestonengine.hpp>
- #include <boost/timer/timer.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -144,14 +143,11 @@ BOOST_AUTO_TEST_CASE(testMartingales) {
 	// locate the equity price and fx rate in the state array
 	Size eqIndex = 0; 
 	Size fxIndex = 2;
-	Matrix parsimonious, sqrtCorr;
 	std::vector<QuantLib::ext::shared_ptr<HestonProcess>> hestonProcesses;
 	std::vector<Size> indices;
         if (testData[d].process == 0) {
             // single EQ+FX version
             auto quantoProcess = QuantLib::ext::make_shared<QuantoHestonProcess>(eqProcess, fxProcess, spotCorrelation);
-	    sqrtCorr = quantoProcess->sqrtCorrelation();
-	    parsimonious = quantoProcess->parsimoniousCorrelation();
 	    hestonProcesses = {eqProcess, fxProcess};
 	    indices = {1, Null<Size>()};
 	    process = quantoProcess;
@@ -168,8 +164,6 @@ BOOST_AUTO_TEST_CASE(testMartingales) {
                 fxIndex = 0;
             }
             auto quantoProcess = QuantLib::ext::make_shared<MultiAssetQuantoHestonProcess>(hestonProcesses, indices, c);
-	    sqrtCorr = quantoProcess->sqrtCorrelation();
-	    parsimonious = quantoProcess->parsimoniousCorrelation();
 	    process = quantoProcess;
         }
 
@@ -181,7 +175,6 @@ BOOST_AUTO_TEST_CASE(testMartingales) {
 	Real eq = 0, fx = 0, eqfx = 0;
         std::vector<Real> strike = {eqForward * 0.95, eqForward, eqForward * 1.05};
         std::vector<Real> call(3, 0.0), put(3, 0.0), callfx(3, 0.0), putfx(3, 0.0);
-	std::vector<Matrix> cor(timeGrid.size() - 1, Matrix(process->size(), process->size(), 0.0));
 
 	for (Size path = 0; path < paths; ++path) {
 
@@ -193,13 +186,6 @@ BOOST_AUTO_TEST_CASE(testMartingales) {
                 Real dt = timeGrid[i + 1] - t0;
                 const Array& dW = p.value[i];		
 		state = process->evolve(t0, state, dt, dW);
-
-		// test consistency with the parsimonious matrix and the internal rho's below
-                Array dwc = sqrtCorr * dW;
-                for (Size j = 0; j < dwc.size(); ++j) {
-                    for (Size k = 0; k < dwc.size(); ++k)
-                        cor[i][j][k] += dwc[j] * dwc[k];
-                }
             }
 
             Real e = state[eqIndex];
@@ -216,27 +202,6 @@ BOOST_AUTO_TEST_CASE(testMartingales) {
         }
 
 	Real tolerance = 3.0 / sqrt(paths);
-
-	// Check consistency of simulated correlations
-        for (Size i = 0; i < timeGrid.size() - 1; ++i) {
-            for (Size j = 0; j < parsimonious.rows(); j++) {
-                for (Size k = 0; k < parsimonious.columns(); k++) {
-                    Real c = cor[i][j][k] / paths;
-                    // BOOST_TEST_MESSAGE("timeStep " << i << " correlation(" << j << "," << k << ") = " << c << " vs "
-                    //                                << parsimonious[j][k]);
-                    BOOST_CHECK_SMALL(fabs(c - parsimonious[j][k]), tolerance);
-                }
-            }
-            for (Size j = 0; j < hestonProcesses.size(); ++j) {
-                Real c = cor[i][2 * j][2 * j + 1] / paths;
-                // BOOST_TEST_MESSAGE("timeStep " << i << "correlation(" << 2 * j << "," << 2 * j + 1 << ") = " << c
-                //                                << " vs " << hestonProcesses[j]->rho());
-                BOOST_CHECK_SMALL(fabs(c - hestonProcesses[j]->rho()), tolerance);
-            }
-
-	    // TODO: Add a test of the decorrelated variates here
-	    
-	}
 
         // Check consistency of forwards
         BOOST_TEST_MESSAGE("EQ: " << std::fixed << std::setprecision(8) << eq << " vs " << eqForward

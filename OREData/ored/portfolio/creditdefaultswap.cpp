@@ -16,12 +16,15 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/creditdefaultswap.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <ored/portfolio/creditdefaultswap.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/time/daycounters/actual360.hpp>
 
@@ -166,11 +169,9 @@ void CreditDefaultSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     setSensitivityTemplate(*cdsBuilder);
     addProductModelEngine(*cdsBuilder);
 
-    instrument_.reset(new VanillaInstrument(cds));
-
-    legs_ = {cds->coupons()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {legData.isPayer()};
+    std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
+    instrument_.reset(new VanillaInstrument(cds, npvCurrency_, envelope().additionalField("discount_curve", false), 1.0,
+        {}, {}, std::move(legInfo)));
 
     if (swap_.protectionStart() != Date())
         additionalData_["startDate"] = to_string(swap_.protectionStart());
@@ -202,9 +203,9 @@ const std::map<std::string, QuantLib::ext::any>& CreditDefaultSwap::additionalDa
 QuantLib::Real CreditDefaultSwap::notional(NotionalType type) const {
     Date asof = Settings::instance().evaluationDate();
     // get the current notional from CDS premium leg
-    if (!legs_.empty()) {
-        for (Size i = 0; i < legs_[0].size(); ++i) {
-            QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legs_[0][i]);
+    if (instrument_ && !instrument_->legInfo().empty()) {
+        for (const auto& cf : instrument_->legInfo()[0].leg) {
+            QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(cf);
             if (coupon->date() > asof)
                 return coupon->nominal();
         }

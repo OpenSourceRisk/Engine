@@ -53,10 +53,13 @@ Natural SpreadedIndexYieldCurve::settlementDays() const {
 Real SpreadedIndexYieldCurve::discountImpl(QuantLib::Time t) const {
     Date today = Settings::instance().evaluationDate();
     Date endDate = today + (spreadOnReference_ ? originalIndex_->tenor() : referenceIndex_->tenor());
-    auto dc = spreadOnReference_ ? originalIndex_->dayCounter() : referenceIndex_->dayCounter();
+    const auto& dc = spreadOnReference_ ? originalIndex_->dayCounter() : referenceIndex_->dayCounter();
     Real couponTime = dc.yearFraction(today, endDate);
-    Real curveTime = timeFromReference(endDate);
-    //Real sp = spreadOnReference_ ? spread_ : -spread_;
+    // Using `timeFromReference(endDate)` can cause issues here if `originalIndex_->forwardingTermStructure()` has a
+    // non-moving reference date and the evaluation date has changed (e.g. in theta calculations). It is safer to use
+    // this term structure's day counter, populated from the forwarding term structure of the original index to compute
+    // the time from today to the end date.
+    Real curveTime = dayCounter().yearFraction(today, endDate);
     Real s = std::log(1.0 + couponTime * spread_) / curveTime;
     return referenceIndex_->forwardingTermStructure()->discount(t) * std::exp(t * (spreadOnReference_ ? -s : s));
 }

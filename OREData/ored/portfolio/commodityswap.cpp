@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/commodityswap.hpp>
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityswap.hpp>
@@ -24,7 +25,8 @@
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/cashflows.hpp>
 #include <qle/cashflows/commodityindexedaveragecashflow.hpp>
@@ -84,6 +86,7 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     map<string, Leg> floatingLegs;
     map<string, string> tagToForeignCcy;
     std::vector<Size> legsIdx(legData_.size());
+    std::vector<LegInfo> legInfo;
     for (Size t = 0; t < legData_.size(); t++) {
         const auto& legDatum = legData_.at(t);
 
@@ -91,17 +94,16 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         if (type == LegType::CommodityFixed)
             continue;
         floatingLegIds_.insert(t);
-        // Build the leg and add it to legs_
-        buildLeg(engineFactory, legDatum, configuration);
-        legsIdx[t] = legs_.size() - 1;
+        legInfo.push_back(buildLeg(engineFactory, legDatum, configuration));
+        legsIdx[t] = legInfo.size() - 1;
 
         // Only add to map if CommodityFloatingLegData
         if (auto cfld = QuantLib::ext::dynamic_pointer_cast<CommodityFloatingLegData>(legDatum.concreteLegData())) {
-            floatingLegs[cfld->tag()] = legs_.back();
+            floatingLegs[cfld->tag()] = legInfo.back().leg;
             if (!cfld->foreignCurrency().empty())
                 tagToForeignCcy[cfld->tag()] = cfld->foreignCurrency();
         } else if (auto ipf = QuantLib::ext::dynamic_pointer_cast<IntradayPowerFloatingLegData>(legDatum.concreteLegData())) {
-            floatingLegs[ipf->tag()] = legs_.back();
+            floatingLegs[ipf->tag()] = legInfo.back().leg;
             if (!ipf->priceCurrency().empty())
                 tagToForeignCcy[ipf->tag()] = ipf->priceCurrency();
         }
@@ -166,48 +168,41 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
         if (it != tagToForeignCcy.end())
             cfld->setForeignCurrency(it->second);
 
-        // Build the leg and add it to legs_
-        buildLeg(engineFactory, effLegDatum, configuration);
-        legsIdx[t] = legs_.size() - 1;
+        legInfo.push_back(buildLeg(engineFactory, effLegDatum, configuration));
+        legsIdx[t] = legInfo.size() - 1;
     }
-    DLOG("CommoditySwap::build() built " << legs_.size() << " legs for trade " << id());
+    DLOG("CommoditySwap::build() built " << legInfo.size() << " legs for trade " << id());
     // Reposition the leg-based data to match the original order according to legData_
-    vector<Leg> legsTmp;
-    vector<bool> legPayersTmp;
-    vector<string> legCurrenciesTmp;
+    std::vector<LegInfo> orderedLegInfo;
     for (const Size idx : legsIdx) {
-        legsTmp.push_back(legs_.at(idx));
-        legPayersTmp.push_back(legPayers_.at(idx));
-        legCurrenciesTmp.push_back(legCurrencies_.at(idx));
+        orderedLegInfo.push_back(std::move(legInfo.at(idx)));
     }
-    legs_.swap(legsTmp);
-    legPayers_.swap(legPayersTmp);
-    legCurrencies_.swap(legCurrenciesTmp);
+    legInfo = std::move(orderedLegInfo);
 
     // If leg has SettlementData, do the fx conversion
     for (Size i = 0; i < legData_.size(); ++i) {
-        legs_[i] = fxSettledLeg(legs_[i], legData_[i], engineFactory, configuration);
+        legInfo[i].leg = fxSettledLeg(legInfo[i].leg, legData_[i], engineFactory, configuration);
     }
 
     if (roundNettedFloatingLegs_) {
-        buildNettedLegs(engineFactory, configuration);
+        buildNettedLegs(engineFactory, configuration, legInfo);
     }
 
     std::vector<Currency> currencies;
-    for (const auto& legCurrency : legCurrencies_) {
-        currencies.push_back(parseCurrencyWithMinors(legCurrency));
+    for (const auto& info : legInfo) {
+        currencies.push_back(CurrencyParser::instance().parseCurrencyWithMinors(info.legCurrency));
     }
 
     // Create the instrument and assign pricing engine
     QuantLib::ext::shared_ptr<QuantLib::Instrument> swap;
     QuantLib::ext::shared_ptr<PricingEngine> engine;
     if (isXCCY_) {
-        swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(legs_, legPayers_, currencies);
+        swap = QuantLib::ext::make_shared<QuantExt::CurrencySwap>(getLegs(legInfo), getLegPayers(legInfo), currencies);
         auto xccyBuilder = QuantLib::ext::dynamic_pointer_cast<CrossCurrencyCommoditySwapEngineBuilder>(builder);
         QL_REQUIRE(xccyBuilder, "No builder found for CrossCurrencyCommoditySwap " << id());
-        engine = xccyBuilder->engine(currencies, npvCurrency, parseCurrencyWithMinors(notionalCurrency_));
+        engine = xccyBuilder->engine(currencies, npvCurrency, CurrencyParser::instance().parseCurrencyWithMinors(notionalCurrency_));
     } else {
-        swap = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, legPayers_);
+        swap = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), getLegPayers(legInfo));
         auto engineBuilder = QuantLib::ext::dynamic_pointer_cast<CommoditySwapEngineBuilder>(builder);
         QL_REQUIRE(engineBuilder, "No builder found for CommoditySwap " << id());
         engine = engineBuilder->engine(currencies[0], npvCurrency,
@@ -216,7 +211,9 @@ void CommoditySwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     swap->setPricingEngine(engine);
     setSensitivityTemplate(*builder);
     addProductModelEngine(*builder);
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swap, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 }
 
 const std::map<std::string,QuantLib::ext::any>& CommoditySwap::additionalData() const {
@@ -225,7 +222,7 @@ const std::map<std::string,QuantLib::ext::any>& CommoditySwap::additionalData() 
     Date asof = Settings::instance().evaluationDate();
     QuantLib::ext::shared_ptr<QuantLib::Swap> swap = QuantLib::ext::dynamic_pointer_cast<QuantLib::Swap>(instrument_->qlInstrument());
     QuantLib::ext::shared_ptr<QuantExt::CurrencySwap> cswap = QuantLib::ext::dynamic_pointer_cast<QuantExt::CurrencySwap>(instrument_->qlInstrument());
-    const auto& legs = roundNettedFloatingLegs_ ? originalLegsBeforeNetting_ : legs_;
+    const auto legs = getLegs(roundNettedFloatingLegs_ ? originalLegInfoBeforeNetting_ : instrument_->legInfo());
     
     additionalData_["npvCurrency"] = npvCurrency_;
     additionalData_["isXCCY"] = isXCCY_;
@@ -421,6 +418,9 @@ const std::map<std::string,QuantLib::ext::any>& CommoditySwap::additionalData() 
 }
 
 QuantLib::Real CommoditySwap::notional(NotionalType type) const {
+    if (!instrument_)
+        return Null<Real>();
+
     if (isXCCY_) {
         const string key = (type == NotionalType::IMSchedule) ? "aggregatedNotional" : "currentNotional";
         try {
@@ -434,12 +434,13 @@ QuantLib::Real CommoditySwap::notional(NotionalType type) const {
     Date asof = Settings::instance().evaluationDate();
     Real result = QL_MIN_REAL;
     bool found = false;
+    const auto legs = getLegs(instrument_->legInfo());
 
     if (type == NotionalType::IMSchedule) {
         // if fixed float let, most participants use the fixed leg notional IM Schedule calculation,
         // based on a survey, so we follow this
         if (!fixedLegIds_.empty()) {
-            auto legs = roundNettedFloatingLegs_ ? originalLegsBeforeNetting_ : legs_;
+            auto legs = getLegs(roundNettedFloatingLegs_ ? originalLegInfoBeforeNetting_ : instrument_->legInfo());
             for (const auto& i : fixedLegIds_) {
                 Real legAmount = 0.0;
                 for (auto cf = CashFlows::nextCashFlow(legs[i], false, asof); cf != legs[i].end(); ++cf) {
@@ -450,9 +451,9 @@ QuantLib::Real CommoditySwap::notional(NotionalType type) const {
             }
         } else {
             // only floating legs, use the max of the leg amounts, use the netted legs if netting is on.
-            for (Size i = 0; i < legs_.size(); ++i) {
+            for (Size i = 0; i < legs.size(); ++i) {
                 Real legAmount = 0.0;
-                for (auto cf = CashFlows::nextCashFlow(legs_[i], false, asof); cf != legs_[i].end(); ++cf) {
+                for (auto cf = CashFlows::nextCashFlow(legs[i], false, asof); cf != legs[i].end(); ++cf) {
                     legAmount += (*cf)->amount();
                     found = true;
                 }
@@ -461,9 +462,9 @@ QuantLib::Real CommoditySwap::notional(NotionalType type) const {
         }
     } else {
         // default is max current period notional accros all legs (qty * strike/price)
-        for (Size i = 0; i < legs_.size(); ++i) {
-            auto nextFlow = CashFlows::nextCashFlow(legs_[i], false, asof);
-            if (nextFlow != legs_[i].end()) {
+        for (Size i = 0; i < legs.size(); ++i) {
+            auto nextFlow = CashFlows::nextCashFlow(legs[i], false, asof);
+            if (nextFlow != legs[i].end()) {
                 auto amount = (*nextFlow)->amount();
                 found = true;
                 result = std::max(result, amount);
@@ -543,40 +544,31 @@ void CommoditySwap::check() const {
     QL_REQUIRE(legData_.size() >= 2, "Expected at least two commodity legs but found " << legData_.size());
 }
 
-void CommoditySwap::buildLeg(const QuantLib::ext::shared_ptr<EngineFactory>& ef,
+LegInfo CommoditySwap::buildLeg(const QuantLib::ext::shared_ptr<EngineFactory>& ef,
     const LegData& legDatum, const string& configuration) {
 
     auto legBuilder = ef->legBuilder(legDatum.legType());
     Leg leg = legBuilder->buildLeg(legDatum, ef, requiredFixings_, configuration);
-    legs_.push_back(leg);
-    legPayers_.push_back(legDatum.isPayer());
-    legCurrencies_.push_back(legDatum.currency());
 
     // Update maturity
     maturity_ = std::max(CashFlows::maturityDate(leg), maturity_);
     if (maturity_ == CashFlows::maturityDate(leg))
         maturityType_ = "Leg Maturity Date";
-
+    return {std::move(leg), legDatum.currency(), legDatum.isPayer()};
 }
 
-void CommoditySwap::buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const string& configuration) {
+void CommoditySwap::buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const string& configuration,
+                                    std::vector<LegInfo>& legInfo) {
     DLOG("CommoditySwap::netFloatingFlows() applying netting logic for trade " << id());
     QL_REQUIRE(!floatingLegIds_.empty(), "No floating legs found to net for trade " << id());
     // Backup original legs before netting for transparency
-    originalLegsBeforeNetting_.swap(legs_);
-    originalLegPayersBeforeNetting_.swap(legPayers_);
-    originalLegCurrenciesBeforeNetting_.swap(legCurrencies_);
-
-    vector<Leg> legs;
-    vector<bool> legPayers;
-    vector<string> legCurrencies;
+    originalLegInfoBeforeNetting_ = std::move(legInfo);
+    legInfo.clear();
     
     // Collect fixed legs directly to the result
     for (const auto& fixedLegId: fixedLegIds_) {
-        fixedLegIdxAfterNetting_[fixedLegId] = legs.size();
-        legs.push_back(originalLegsBeforeNetting_[fixedLegId]);
-        legPayers.push_back(originalLegPayersBeforeNetting_[fixedLegId]);
-        legCurrencies.push_back(originalLegCurrenciesBeforeNetting_[fixedLegId]);
+        fixedLegIdxAfterNetting_[fixedLegId] = legInfo.size();
+        legInfo.push_back(originalLegInfoBeforeNetting_[fixedLegId]);
     }
 
     // Group floating legs by currency
@@ -590,7 +582,7 @@ void CommoditySwap::buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactor
         // Validate legs within this currency group are compatible for netting
         const Size firstId = legIds.front();
         for (const auto& i : legIds) {
-            QL_REQUIRE(originalLegsBeforeNetting_[i].size() == originalLegsBeforeNetting_[firstId].size(),
+            QL_REQUIRE(originalLegInfoBeforeNetting_[i].leg.size() == originalLegInfoBeforeNetting_[firstId].leg.size(),
                        "All floating legs in currency " << ccy << " to be netted must have the same number of cashflows");
             QL_REQUIRE(legData_[i].settlementFxIndex() == legData_[firstId].settlementFxIndex(),
                        "All floating legs in currency " << ccy << " to be netted must have the same FX settlement configuration");
@@ -598,35 +590,30 @@ void CommoditySwap::buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactor
 
         // Net cashflows for this currency group
         Leg nettedLeg;
-        size_t numberCashflows = originalLegsBeforeNetting_[firstId].size();
+        size_t numberCashflows = originalLegInfoBeforeNetting_[firstId].leg.size();
         for (Size i = 0; i < numberCashflows; ++i) {
             vector<ext::shared_ptr<CommodityCashFlow>> cfs;
             vector<bool> payers;
             for (const auto& legId : legIds) {
-                if (auto cf = QuantLib::ext::dynamic_pointer_cast<CommodityCashFlow>(unpackIndexWrappedCashFlow(originalLegsBeforeNetting_[legId][i]))) {
+                if (auto cf = QuantLib::ext::dynamic_pointer_cast<CommodityCashFlow>(
+                        unpackIndexWrappedCashFlow(originalLegInfoBeforeNetting_[legId].leg[i]))) {
                     cfs.push_back(cf);
                 } else{
                     QL_FAIL("NettedCommodityCashFlow: is only supported for commodity cashflows (not intraday power cashflows) for trade " << id() << ".");
                 }
-                payers.push_back(originalLegPayersBeforeNetting_[legId]);
+                payers.push_back(originalLegInfoBeforeNetting_[legId].legPayer);
             }
             nettedLeg.push_back(ext::make_shared<NettedCommodityCashFlow>(cfs, payers, nettingPrecision_));
         }
         // Apply FX Settlement if any
         nettedLeg = fxSettledLeg(nettedLeg, legData_[firstId], ef, configuration);
-        legs.push_back(nettedLeg);
-        nettedLegIds_.insert(legs.size() - 1);
-        legPayers.push_back(false); // Payer flag not relevant for netted leg
-        legCurrencies.push_back(ccy);
+        legInfo.push_back({std::move(nettedLeg), ccy, false});
+        nettedLegIds_.insert(legInfo.size() - 1);
         DLOG("CommoditySwap::netFloatingFlows() created netted leg for currency " << ccy
              << " from " << legIds.size() << " floating legs");
     }
     
-    legs_.swap(legs);
-    legPayers_.swap(legPayers);
-    legCurrencies_.swap(legCurrencies);
-
-    DLOG("CommoditySwap::netFloatingFlows() completed netting: " << legs_.size() << " final legs for trade " << id());
+    DLOG("CommoditySwap::netFloatingFlows() completed netting: " << legInfo.size() << " final legs for trade " << id());
 }
 
 

@@ -25,6 +25,7 @@
 #include <orea/cube/npvcube.hpp>
 #include <orea/engine/observationmode.hpp>
 #include <orea/engine/parsensitivityanalysis.hpp>
+#include <orea/engine/parsensitivityinstrumentbuilder.hpp>
 #include <orea/engine/sensitivityanalysis.hpp>
 #include <orea/engine/valuationcalculator.hpp>
 #include <orea/engine/valuationengine.hpp>
@@ -47,10 +48,13 @@
 #include <ored/portfolio/swap.hpp>
 #include <ored/portfolio/swaption.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <qle/instruments/moneymarketfuture.hpp>
 #include <ql/termstructures/yield/piecewiseyieldcurve.hpp>
 #include <ql/time/calendars/target.hpp>
 #include <ql/time/date.hpp>
@@ -58,7 +62,7 @@
 
 #include <test/oreatoplevelfixture.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace std;
 using namespace QuantLib;
@@ -672,11 +676,11 @@ void ParSensitivityAnalysisTest::testPortfolioZeroSensitivity() {
     calculators.push_back(QuantLib::ext::make_shared<NPVCalculator>(simMarketData->baseCcy()));
     ValuationEngine engine(today, dg, simMarket);
     // run scenarios and fill the cube
-    boost::timer::cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<InMemoryCubeOpt<double>>(
         today, portfolio->ids(), vector<Date>(1, today), scenarioGenerator->samples());
     engine.buildCube(portfolio, cube, calculators);
-    double elapsed = t.elapsed().wall * 1e-9;
+    double elapsed = (QuantExt::os::nanosecondsClock() - t) * 1e-9;
 
     struct Results {
         string id;
@@ -1378,6 +1382,37 @@ void ParSensitivityAnalysisTest::testParConversionUnregisterObs() {
     testParConversion(ObservationMode::Mode::Unregister);
 }
 
+void ParSensitivityAnalysisTest::testCrossCcyFixFloatDependencies() {
+    SavedSettings backup;
+    Date today(14, April, 2016);
+    Settings::instance().evaluationDate() = today;
+    auto initMarket = QuantLib::ext::make_shared<TestMarket>(today);
+    BOOST_REQUIRE(initMarket);
+
+    auto simMarketData = setupSimMarketData5();
+    simMarketData->addParamsName(RiskFactorKey::KeyType::YieldCurve, {"__XCCY__-CHF"});
+    simMarketData->yieldCurveCurrencies()["__XCCY__-CHF"] = "CHF";
+    auto sensiData = QuantLib::ext::make_shared<SensitivityScenarioData>(true);
+    auto chfData = QuantLib::ext::make_shared<SensitivityScenarioData::CurveShiftParData>();
+    chfData->shiftTenors = {15 * Years};
+    chfData->shiftType = ShiftType::Absolute;
+    chfData->shiftSize = 0.0001;
+    chfData->parInstruments = {"XFF"};
+    chfData->parInstrumentConventions["XFF"] = "CHF-XCCY-FIX-FLOAT-CONVENTIONS";
+    chfData->otherCurrency = "EUR";
+    sensiData->discountCurveShiftData()["CHF"] = chfData;
+
+    ParSensitivityInstrumentBuilder::Instruments instruments;
+    const std::set<RiskFactorKey::KeyType> parTypes = {RiskFactorKey::KeyType::DiscountCurve};
+    ParSensitivityInstrumentBuilder().createParInstruments(instruments, today, simMarketData, *sensiData, {}, parTypes);
+
+    RiskFactorKey helperKey(RiskFactorKey::KeyType::DiscountCurve, "CHF", 0);
+    const auto& dependencies = instruments.parHelperDependencies_.at(helperKey);
+    BOOST_CHECK(dependencies.count(
+                    RiskFactorKey(RiskFactorKey::KeyType::YieldCurve, "__XCCY__-CHF", 0)) == 1);
+    BOOST_CHECK(dependencies.count(RiskFactorKey(RiskFactorKey::KeyType::DiscountCurve, "CHF", 0)) == 0);
+}
+
 void ParSensitivityAnalysisTest::test1dZeroShifts() {
     BOOST_TEST_MESSAGE("Testing 1d shifts");
 
@@ -1621,6 +1656,28 @@ BOOST_AUTO_TEST_CASE(ParConversionDeferObs) {
 BOOST_AUTO_TEST_CASE(ParConversionUnregisterObs) {
     BOOST_TEST_MESSAGE("Testing Par Conversion UnregisterObs");
     ParSensitivityAnalysisTest::testParConversionUnregisterObs();
+}
+
+BOOST_AUTO_TEST_CASE(CrossCcyFixFloatDependencies) {
+    BOOST_TEST_MESSAGE("Testing XFF dependencies with a separate cross-currency curve");
+    ParSensitivityAnalysisTest::testCrossCcyFixFloatDependencies();
+}
+
+BOOST_AUTO_TEST_CASE(MmFutureParSensitivityEndDates) {
+    auto index = parseIborIndex("SEK-STIBOR-3M");
+    Date startDate = getMmFutureExpiryDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM);
+    Date indexMaturity = index->maturityDate(startDate);
+    Date nextFutureDate = getMmFutureNextDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM);
+
+    auto indexMaturityFuture = ext::make_shared<MoneyMarketFuture>(index, startDate, indexMaturity);
+    auto nextFutureFuture = ext::make_shared<MoneyMarketFuture>(index, startDate, nextFutureDate);
+
+    BOOST_CHECK_EQUAL(indexMaturityFuture->maturityDate(), Date(16, Mar, 2027));
+    BOOST_CHECK_EQUAL(nextFutureFuture->maturityDate(), Date(17, Mar, 2027));
+    BOOST_CHECK_EQUAL(getMmFutureNextDate(Jan, 2027, FutureConvention::DateGenerationRule::IMMAUD),
+                      Date(8, Apr, 2027));
+    BOOST_CHECK_EQUAL(getMmFutureNextDate(Dec, 2026, FutureConvention::DateGenerationRule::IMM, 1 * Months),
+                      Date(20, Jan, 2027));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

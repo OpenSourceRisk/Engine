@@ -16,8 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/portfolio/cashflowutils.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <ored/portfolio/swaptionstraddle.hpp>
+
+#include <algorithm>
 
 namespace ore {
 namespace data {
@@ -40,7 +44,10 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
         newLeg.isPayer() = !ld.isPayer(); //Reverse each legs payer/receiver
         receiverLegData.push_back(newLeg);
     }
-    swaption2_ = QuantLib::ext::make_shared<Swaption>(envelope(), optionData_, receiverLegData);
+    // the premium applies to the whole straddle and is booked on swaption 1 only
+    OptionData optionData2 = optionData_;
+    optionData2.setPremiumData(PremiumData());
+    swaption2_ = QuantLib::ext::make_shared<Swaption>(envelope(), optionData2, receiverLegData);
     // we need to do set the id manually because it otherwise remains blank - it is essential because the engine is stored by id if the option style is Bermudan
     swaption2_->setId(id() + "_2");
     swaption2_->build(engineFactory);
@@ -50,10 +57,13 @@ void SwaptionStraddle::build(const QuantLib::ext::shared_ptr<EngineFactory>& eng
     notionalCurrency_ = swaption1_->notionalCurrency();
     npvCurrency_ = swaption1_->notionalCurrency();
     maturityType_ = swaption1_->maturityType();
+    setSensitivityTemplate(swaption1_->sensitivityTemplate());
 
     // Combine both swaptions in a composite instrument
-    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(
-        std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>{swaption1_->instrument(), swaption2_->instrument()});
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers{swaption1_->instrument(),
+        swaption2_->instrument()};
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(wrappers, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
 
     requiredFixings_.addData(swaption1_->requiredFixings());
     requiredFixings_.addData(swaption2_->requiredFixings());

@@ -36,6 +36,10 @@
 #include <ostream>
 #include <vector>
 
+namespace QuantLib {
+class SimpleQuote;
+}
+
 namespace ore {
 namespace data {
 
@@ -46,10 +50,6 @@ class IrModelBuilder : public QuantExt::ModelBuilder {
 public:
     // We apply certain fallback rules to ensure a robust calibration:
     enum class FallbackType { NoFallback, FallbackRule1 };
-
-    /* Rule 1 If the helper's strike is too far away from the ATM level in terms of the relevant std dev, we move the
-              calibration strike closer to the ATM level */
-    static constexpr Real maxAtmStdDev = 3.0;
 
     /*! The configuration refers to the configuration to read swaption vol and swap index from the market.
         The discounting curve to price calibrating swaptions is derived from the swap index directly though,
@@ -64,7 +64,7 @@ public:
         BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
         const bool allowChangingFallbacksUnderScenarios = false, const bool allowModelFallbacks = false,
         const bool requiresCalibration = true, const bool dontCalibrate = false,
-        const std::string& modelLabel = "unknown", const std::string& id = "unknown");
+        const std::string& modelLabel = "unknown", const std::string& id = "unknown", const Real& maxAtmStdDev = 3.0);
 
     //! Return calibration error
     Real error() const;
@@ -166,6 +166,8 @@ protected:
 
     // Market Observer
     QuantLib::ext::shared_ptr<QuantExt::MarketObserver> marketObserver_;
+
+    Real maxAtmStdDev_;
 };
 
 } // namespace data

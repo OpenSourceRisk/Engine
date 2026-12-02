@@ -18,14 +18,15 @@
 
 #include <ored/model/crlgmdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
 
 void CrLgmData::fromXML(XMLNode* node) {
-    name_ = XMLUtils::getAttribute(node, "name");
-    LOG("LGM with attribute (name) = " << name_);
+
+    LgmData::fromXML(node);
+
+    qualifier_ = XMLUtils::getAttribute(node, "name");
 
     // Calibration Swaptions
 
@@ -50,24 +51,28 @@ void CrLgmData::fromXML(XMLNode* node) {
         }
     }
     
-    currencyStr_ = XMLUtils::getChildValue(node, "Currency", false, "");
-
-    LgmData::fromXML(node);
+    ccy_ = XMLUtils::getChildValue(node, "Currency", false, "");
 }
 
 XMLNode* CrLgmData::toXML(XMLDocument& doc) const {
     XMLNode* node = LgmData::toXML(doc);
-    XMLUtils::addAttribute(doc, node, "name", name_);
+    XMLUtils::addAttribute(doc, node, "name", qualifier_);
 
     // swaption calibration
     XMLNode* calibrationSwaptionsNode = XMLUtils::addChild(doc, node, "CalibrationCdsOptions");
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Expiries", optionExpiries());
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Terms", optionTerms());
     XMLUtils::addGenericChildAsList(doc, calibrationSwaptionsNode, "Strikes", optionStrikes());
-    if (!currencyStr_.empty()) {
-        XMLUtils::addChild(doc, node, "Currency", currencyStr_);
+    if (!ccy_.empty()) {
+        XMLUtils::addChild(doc, node, "Currency", ccy_);
     }
     return node;
 }
+
+void CrLgmData::reset() {
+    LgmData::reset();
+    ccy_.clear();
+}
+
 } // namespace data
 } // namespace ore

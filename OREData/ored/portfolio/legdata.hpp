@@ -31,7 +31,7 @@
 #include <ored/portfolio/simmcreditqualifiermapping.hpp>
 #include <ored/portfolio/underlying.hpp>
 #include <ored/utilities/indexparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/cashflow.hpp>
@@ -230,7 +230,8 @@ public:
                     const string& backStubRoundingType = std::string(), const string& backStubRoundingPrecision = std::string(),
                     bool stubUseOriginalCurve = false,
                     QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
-                    const string& roundingPrecision = std::string())
+                    const string& roundingPrecision = std::string(),
+                    ScheduleData rateComputationSchedule = ScheduleData())
 
         : LegAdditionalData(LegType::Floating), index_(ore::data::internalIndexName(index)),
           fixingDays_(fixingDays), lookback_(lookback), rateCutoff_(rateCutoff), isInArrears_(isInArrears),
@@ -243,7 +244,8 @@ public:
           frontStubRoundingType_(frontStubRoundingType), frontStubRoundingPrecision_(frontStubRoundingPrecision),
           backStubShortIndex_(backStubShortIndex), backStubLongIndex_(backStubLongIndex),
           backStubRoundingType_(backStubRoundingType), backStubRoundingPrecision_(backStubRoundingPrecision),
-          stubUseOriginalCurve_(stubUseOriginalCurve), observationShift_(observationShift), roundingPrecision_(roundingPrecision) {
+          stubUseOriginalCurve_(stubUseOriginalCurve), observationShift_(observationShift), roundingPrecision_(roundingPrecision),
+          rateComputationSchedule_(std::move(rateComputationSchedule)) {
         indices_.insert(index_);
     }
 
@@ -285,6 +287,7 @@ public:
     bool stubUseOriginalCurve() const { return stubUseOriginalCurve_; }
     QuantLib::ext::optional<bool> observationShift() const { return observationShift_; }
     const string& roundingPrecision() const { return roundingPrecision_; }
+    const ScheduleData& rateComputationSchedule() const { return rateComputationSchedule_; }
     //@}
 
     //! \name Modifiers
@@ -341,6 +344,7 @@ private:
     bool stubUseOriginalCurve_ = false;
     QuantLib::ext::optional<bool> observationShift_;
     string roundingPrecision_;
+    ScheduleData rateComputationSchedule_;
 };
 
 //! Serializable Range Accrual Leg Data
@@ -1340,7 +1344,8 @@ Leg buildNotionalLeg(const LegData& data, const Leg& leg, RequiredFixings& requi
 void applyStubInterpolation(Leg::iterator c, const std::string& shortIndexStr, const std::string& longIndexStr,
                             const std::string& roundingTypeStr, const std::string& roundingPrecisionStr,
                             const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
-                            const bool useOriginalIndexCurve, const Size accrualDays = Null<Size>());
+                            const bool useOriginalIndexCurve, const Size accrualDays = Null<Size>(),
+                            const Size fixingDays = Null<Size>());
 
 } // namespace data
 } // namespace ore

@@ -14,6 +14,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxdigitaloption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -51,6 +54,22 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     QL_REQUIRE(tradeActions().empty(), "TradeActions not supported for FxDigitalOption");
     QL_REQUIRE(strike_ > 0.0 && strike_ != Null<Real>(), "Invalid strike " << strike_);
 
+    notional_ = payoffAmount_;
+    notionalCurrency_ = payoffCurrency_ != "" ? payoffCurrency_ : domesticCurrency_; // see logic below
+
+    if (auto scriptedBuilder =
+            QuantLib::ext::dynamic_pointer_cast<FxDigitalOptionScriptedEngineBuilder>(engineFactory->builder(tradeType_))) {
+        auto delegatedTrade = scriptedBuilder->build(this, engineFactory);
+        instrument_ = delegatedTrade->instrument();
+        maturity_ = delegatedTrade->maturity();
+        npvCurrency_ = delegatedTrade->npvCurrency();
+        additionalData_ = delegatedTrade->additionalData();
+        requiredFixings_ = delegatedTrade->requiredFixings();
+        setSensitivityTemplate(delegatedTrade->sensitivityTemplate());
+        addProductModelEngine(delegatedTrade->productModelEngine());
+        return;
+    }
+
     Currency domCcy = parseCurrency(domesticCurrency_);
     Currency forCcy = parseCurrency(foreignCurrency_);
 
@@ -75,8 +94,6 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     DLOG("Setting up FxDigitalOption with strike " << strike << " foreign " << forCcy << " domestic " << domCcy);
 
     npvCurrency_ = domCcy.code(); // don't use domesticCurrency_ as it might be flipped
-    notional_ = payoffAmount_;
-    notionalCurrency_ = payoffCurrency_ != "" ? payoffCurrency_ : domesticCurrency_; // see logic above
 
     // Exercise
     Date expiryDate = parseDate(option_.exerciseDates().front());
@@ -136,13 +153,11 @@ void FxDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engi
     Position::Type positionType = parsePositionType(option_.longShort());
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = bsInd;
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(), -bsInd, domCcy,
-                discountCurve, engineFactory, fxOptBuilder->configuration(MarketContext::pricing));
     instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(vanilla, mult, additionalInstruments, additionalMultipliers));
+        new VanillaInstrument(vanilla, npvCurrency_, envelope().additionalField("discount_curve", false), mult));
+    instrument_->addPremiums(mult, option_.premiumData(), -bsInd, domCcy, discountCurve, engineFactory,
+                             fxOptBuilder->configuration(MarketContext::pricing));
 }
 
 void FxDigitalOption::fromXML(XMLNode* node) {
@@ -155,6 +170,7 @@ void FxDigitalOption::fromXML(XMLNode* node) {
     payoffAmount_ = XMLUtils::getChildValueAsDouble(fxNode, "PayoffAmount", true);
     foreignCurrency_ = XMLUtils::getChildValue(fxNode, "ForeignCurrency", true);
     domesticCurrency_ = XMLUtils::getChildValue(fxNode, "DomesticCurrency", true);
+    fxIndex_ = XMLUtils::getChildValue(fxNode, "FXIndex", false);
 }
 
 XMLNode* FxDigitalOption::toXML(XMLDocument& doc) const {
@@ -167,6 +183,8 @@ XMLNode* FxDigitalOption::toXML(XMLDocument& doc) const {
     XMLUtils::addChild(doc, fxNode, "PayoffAmount", payoffAmount_);
     XMLUtils::addChild(doc, fxNode, "ForeignCurrency", foreignCurrency_);
     XMLUtils::addChild(doc, fxNode, "DomesticCurrency", domesticCurrency_);
+    if (!fxIndex_.empty())
+        XMLUtils::addChild(doc, fxNode, "FXIndex", fxIndex_);
 
     return node;
 }

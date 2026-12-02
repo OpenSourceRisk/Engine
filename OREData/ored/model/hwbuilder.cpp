@@ -16,11 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/hwbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/models/hwconstantparametrization.hpp>
 #include <qle/models/hwpiecewisestatisticalparametrization.hpp>
@@ -40,13 +42,13 @@ HwBuilder::HwBuilder(const QuantLib::ext::shared_ptr<ore::data::Market>& market,
                      const std::string& referenceCalibrationGrid, const bool setCalibrationInfo, const std::string& id,
                      BlackCalibrationHelper::CalibrationErrorType calibrationErrorType,
                      const bool allowChangingFallbacksUnderScenarios, const bool allowModelFallbacks,
-                     const bool dontCalibrate)
+                     const bool dontCalibrate, const Real maxAtmStdDev)
     : IrModelBuilder(market, data, data->optionExpiries(), data->optionTerms(), data->optionStrikes(), configuration,
                      bootstrapTolerance, continueOnError, referenceCalibrationGrid, calibrationErrorType,
                      allowChangingFallbacksUnderScenarios, allowModelFallbacks,
                      (data->calibrateSigma() || data->calibrateKappa() || data->calibratePcaSigma0()) &&
                          data->calibrationType() != CalibrationType::None,
-                     dontCalibrate, "HW", "HW"),
+                     dontCalibrate, "HW", "HW", maxAtmStdDev),
       setCalibrationInfo_(setCalibrationInfo), measure_(measure), discretization_(discretization),
       evaluateBankAccount_(evaluateBankAccount) {}
 
@@ -104,12 +106,15 @@ void HwBuilder::initParametrization() const {
         DLOG("HwBuilder: building a HwPiecewiseParametrization.");
 
         QL_REQUIRE(hwData->sigmaTimes() == hwData->kappaTimes() || hwData->kappaTimes().empty(),
-                   "HwBuilder: sigma and kapp time grid must be identical or kappa must be constant");
+                   "HwBuilder: sigma and kappa time grid must be identical or kappa must be constant");
 
         Array times(hwData->sigmaTimes().begin(), hwData->sigmaTimes().end());
 
         std::vector<Matrix> sigma(hwData->sigmaValues().begin(), hwData->sigmaValues().end());
         std::vector<Array> kappa(hwData->kappaValues().begin(), hwData->kappaValues().end());
+
+        QL_REQUIRE(!sigma.empty(), "HwBuilder: sigma empty");
+        QL_REQUIRE(!kappa.empty(), "HwBuilder: kappa empty");
 
         sigma.resize(times.size() + 1, sigma.back());
         kappa.resize(times.size() + 1, kappa.back());
@@ -149,13 +154,13 @@ void HwBuilder::calibrate() const {
 
         if (hwData->calibratePcaSigma0()) {
 
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             modelHw_->calibrateVolatilitiesIterativeStatisticalWithRiskNeutralVolatility(
                 swaptionBasket_, *optimizationMethod_, endCriteria_);
 
             DLOG("HwBuilder: Calibration for qualifier " << hwData->qualifier() << " done in "
-                                                         << timer.elapsed().wall / 1E6 << " ms. Calibration errors:");
+                                                         << (QuantExt::os::nanosecondsClock() - timer) / 1E6 << " ms. Calibration errors:");
             error_ = getCalibrationError(swaptionBasket_);
         }
 

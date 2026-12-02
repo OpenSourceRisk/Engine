@@ -31,9 +31,13 @@
 #include <ored/marketdata/market.hpp>
 
 #include <map>
+#include <set>
 
 namespace ore {
 namespace analytics {
+
+class ParMarket;
+
 using namespace data;
 
 //! Sensitivity Scenario Generator
@@ -111,9 +115,8 @@ public:
                                  const QuantLib::ext::shared_ptr<ScenarioFactory>& sensiScenarioFactory,
                                  const bool overrideTenors, const std::string& sensitivityTemplate = std::string(),
                                  const bool continueOnError = false,
-                                 const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute = nullptr);
-    //! Default destructor
-    ~SensitivityScenarioGenerator(){};
+                                 const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute = nullptr,
+                                 QuantLib::ext::shared_ptr<const ParMarket> parMarket = nullptr);
 
     /*! Return the map of absolute shift sizes by risk factor key for this generator
 
@@ -135,6 +138,9 @@ public:
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute() const { return baseScenarioAbsolute_; }
 
+    //! Return the set of risk factor keys for which par shifts have been generated.
+    const std::set<RiskFactorKey>& parRiskFactors() const { return parRiskFactors_; }
+
 private:
     ShiftType getShiftType(const SensitivityScenarioData::ShiftData& data) const;
     Real getShiftSize(const SensitivityScenarioData::ShiftData& data) const;
@@ -143,12 +149,11 @@ private:
     void storeShiftData(const RiskFactorKey& key, const Real rate, const Real newRate);
 
     void generateScenarios();
-    void generateYieldCurveScenarios(bool up);
-    void generateDiscountCurveScenarios(bool up);
-    void generateIndexCurveScenarios(bool up);
+    void generateYieldScenarios(QuantExt::RiskFactorKey::KeyType rfType,
+        const std::map<std::string, QuantLib::ext::shared_ptr<SensitivityScenarioData::CurveShiftData>>& sensiShiftData,
+        const std::vector<std::string>& simMarketNames);
     void generateFxScenarios(bool up);
     void generateEquityScenarios(bool up);
-    void generateDividendYieldScenarios(bool up);
     void generateSwaptionVolScenarios(bool up);
     void generateYieldVolScenarios(bool up);
     void generateFxVolScenarios(bool up);
@@ -171,9 +176,6 @@ private:
     // common helper for generateSwaptionVolScenarios(), generateYieldVolScenarios()
     void generateGenericYieldVolScenarios(bool up, RiskFactorKey::KeyType rfType);
 
-    ScenarioDescription discountScenarioDescription(string ccy, Size bucket, bool up, ShiftScheme shiftScheme);
-    ScenarioDescription indexScenarioDescription(string index, Size bucket, bool up, ShiftScheme shiftScheme);
-    ScenarioDescription yieldScenarioDescription(string name, Size bucket, bool up, ShiftScheme shiftScheme);
     ScenarioDescription fxScenarioDescription(string ccypair, bool up, ShiftScheme shiftScheme);
     ScenarioDescription fxVolScenarioDescription(string ccypair, Size expiryBucket, Size strikeBucket, bool up,
                                                  ShiftScheme shiftScheme);
@@ -211,6 +213,38 @@ private:
     ScenarioDescription bondFutureVolScenarioDescription(const std::string& contractName, QuantLib::Size expiryBucket,
         QuantLib::Size strikeBucket, bool up, ShiftScheme shiftScheme);
 
+    // Scenario generation with direct par yield curve shift data.
+    void generateParYieldScenarios(const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType,
+        const std::string& rfName);
+    void generateParPointwiseYieldScenarios(bool up,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues);
+    void generateParGroupedYieldScenarios(bool up,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues);
+    void generateParGriddedYieldScenarios(bool generateUp,
+        bool generateDown,
+        const SensitivityScenarioData::CurveShiftDirectParData& parShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType,
+        const std::string& rfName,
+        const std::vector<std::string>& quoteNames,
+        const std::vector<QuantLib::Real>& baseQuoteValues,
+        const std::vector<QuantLib::Time>& baseTimes);
+
+    // Get effective yield curve shift tenors.
+    std::vector<QuantLib::Period> getYieldShiftTenors(const SensitivityScenarioData::CurveShiftData& curveShiftData,
+        QuantExt::RiskFactorKey::KeyType rfType, const std::string& rfName,
+        const std::vector<QuantLib::Period>& simMarketTenors) const;
+
+    void checkSimVsSensiYieldCurveConsistency() const;
+
     QuantLib::ext::shared_ptr<SensitivityScenarioData> sensitivityData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> sensiScenarioFactory_;
     std::string sensitivityTemplate_;
@@ -220,10 +254,21 @@ private:
     std::map<RiskFactorKey, QuantLib::Real> shiftSizes_;
     //! Holds the delta shift schemes for each risk factor key
     std::map<RiskFactorKey, ShiftScheme> shiftSchemes_;
-    //! Holds the base valuesfor each risk factor key
+    //! Holds the base values for each risk factor key
     std::map<RiskFactorKey, QuantLib::Real> baseValues_;
 
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
+
+    //! Provides information on par quotes if direct par quotes are configured.
+    QuantLib::ext::shared_ptr<const ParMarket> parMarket_;
+
+    //! Holds the set of risk factor keys for which par shifts have been generated.
+    std::set<RiskFactorKey> parRiskFactors_;
+
+    //! Track settlement decisions that have already been logged across up/down generation.
+    std::set<std::pair<std::string, QuantLib::Date>> settledCommodityBuckets_;
+    //! Avoid repeating warnings when a commodity index cannot be resolved.
+    std::set<std::string> unresolvedCommodityIndexWarnings_;
 };
 } // namespace analytics
 } // namespace ore

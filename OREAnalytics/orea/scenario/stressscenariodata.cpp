@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/scenario/stressscenariodata.hpp>
 
 #include <ored/utilities/log.hpp>
@@ -24,14 +26,269 @@
 
 #include <qle/termstructures/scenario.hpp>
 
+using ore::data::parseListOfValues;
+using ore::data::to_string;
+using ore::data::XMLNode;
+using QuantExt::parseShiftType;
 using namespace QuantLib;
 using namespace std;
 
 namespace ore {
 namespace analytics {
 
+using RFKT = RiskFactorKey::KeyType;
+
+namespace {
+
+void curveShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
+    const map<string, ext::shared_ptr<StressTestScenarioData::CurveShiftData>>& data, const string& identifier,
+    const string& nodeName, const string& parentNodeName) {
+
+    if (data.empty())
+        return;
+
+    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
+    for (const auto& [key, csd] : data) {
+
+        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+        XMLUtils::addAttribute(doc, childNode, identifier, key);
+
+        if (csd->parData) {
+
+            // Linked curves only applicable for par curves for now.
+            linkedCurvesToXml(doc, childNode, csd->linkedCurves);
+
+            const auto& pd = *csd->parData;
+            auto psNode = XMLUtils::addChild(doc, childNode, "ParShift");
+            XMLUtils::addChild(doc, psNode, "CurveId", pd.curveId);
+            if (!pd.parCurveId.empty())
+                XMLUtils::addChild(doc, psNode, "ParCurveId", pd.parCurveId);
+            if (pd.shiftType)
+                XMLUtils::addChild(doc, psNode, "ShiftType", ore::data::to_string(*pd.shiftType));
+
+            auto shiftsNode = XMLUtils::addChild(doc, psNode, "Shifts");
+            for (const auto& shift : pd.shifts) {
+                auto shiftNode = XMLUtils::addChild(doc, shiftsNode, "Shift");
+                if (shift.shiftType)
+                    XMLUtils::addChild(doc, shiftNode, "ShiftType", ore::data::to_string(*shift.shiftType));
+                if (!shift.quoteRegexStr.empty())
+                    XMLUtils::addChild(doc, shiftNode, "QuoteRegex", shift.quoteRegexStr);
+                if (!shift.quotes.empty()) {
+                    XMLNode* quotesNode = XMLUtils::addChild(doc, shiftNode, "Quotes");
+                    for (const string& quote : shift.quotes)
+                        XMLUtils::addChild(doc, quotesNode, "Quote", quote);
+                }
+                XMLUtils::addChild(doc, shiftNode, "Shift", shift.shift);
+            }
+
+        } else {
+            XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(csd->shiftType));
+            XMLUtils::addChild(doc, childNode, "ShiftingZeros", csd->shiftingZeros);
+            XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", csd->shifts);
+            XMLUtils::addGenericChildAsList(doc, childNode, "ShiftTenors", csd->shiftTenors);
+        }
+    }
+}
+
+void volShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
+    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::VolShiftData>>& data,
+    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
+    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
+    for (const auto& [key, data] : data) {
+        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+        XMLUtils::addAttribute(doc, childNode, identifier, key);
+        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
+        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
+        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
+    }
+}
+
+void commodityVolShiftDataToXml(
+    ore::data::XMLDocument& doc, XMLNode* node,
+    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::CommodityVolShiftData>>& data,
+    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
+    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
+    for (const auto& [key, data] : data) {
+        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+        XMLUtils::addAttribute(doc, childNode, identifier, key);
+        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
+        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
+        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
+        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftMoneyness", data->shiftMoneyness);
+    }
+}
+
+void intradayPowerShiftDataToXml(
+    ore::data::XMLDocument& doc, XMLNode* node,
+    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::IntradayPowerShiftData>>& data,
+    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
+    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
+    for (const auto& [key, data] : data) {
+        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+        XMLUtils::addAttribute(doc, childNode, identifier, key);
+        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
+        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
+        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftTenors", data->shiftTenors);
+    }
+}
+
+void fxVolDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
+    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::FXVolShiftData>>& shiftdata,
+    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
+    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
+    for (const auto& [key, data] : shiftdata) {
+        if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Explicit) {
+            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+            XMLUtils::addAttribute(doc, childNode, identifier, key);
+            XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
+            XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
+            XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
+        }
+        else if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Unadjusted) {
+            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+            XMLUtils::addAttribute(doc, childNode, identifier, key);
+            auto weightedShiftsNode = XMLUtils::addChild(doc, childNode, "WeightedShifts");
+            XMLUtils::addChild(doc, weightedShiftsNode, "WeightingSchema", "Unadjusted");
+            XMLUtils::addChild(doc, weightedShiftsNode, "Shift", data->shifts.front());
+            XMLUtils::addChild(doc, weightedShiftsNode, "Tenor", data->shiftExpiries.front());
+        }
+        else if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Weighted) {
+            QL_REQUIRE(data->shifts.size() == 1, "Internal Error: WeightedShift should have only one shift, please "
+                "check construction of FxVolShiftData");
+            QL_REQUIRE(data->shiftExpiries.size() == 1, "Internal Error: WeightedShift should have only one shift, "
+                "please check construction of FxVolShiftData");
+            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+            XMLUtils::addAttribute(doc, childNode, identifier, key);
+            auto weightedShiftsNode = XMLUtils::addChild(doc, childNode, "WeightedShifts");
+            XMLUtils::addChild(doc, weightedShiftsNode, "WeightingSchema", "Weighted");
+            XMLUtils::addChild(doc, weightedShiftsNode, "Shift", data->shifts.front());
+            XMLUtils::addChild(doc, weightedShiftsNode, "Tenor", data->shiftExpiries.front());
+            XMLUtils::addGenericChildAsList(doc, weightedShiftsNode, "ShiftWeights", data->weights);
+            XMLUtils::addGenericChildAsList(doc, weightedShiftsNode, "WeightTenors", data->weightTenors);
+        }
+        else {
+            QL_FAIL("internal error: unexpected FxVolShiftData, expected Explicit Shifts, Unadjusted or weighted "
+                "shifts, contact dev");
+        }
+    }
+}
+
+void spotShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
+    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::SpotShiftData>>& data,
+    const std::string& identifier, const std::string& nodeName) {
+    auto parentNode = XMLUtils::addChild(doc, node, nodeName + "s");
+    for (const auto& [key, data] : data) {
+        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
+        XMLUtils::addAttribute(doc, childNode, identifier, key);
+        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
+        XMLUtils::addChild(doc, childNode, "ShiftSize", data->shiftSize);
+    }
+}
+
+} // namespace
+
+StressTestScenarioData::ParShift::ParShift(string quoteRegexStr, Real shift, ext::optional<ShiftType> shiftType)
+    : quoteRegexStr(std::move(quoteRegexStr)), shift(shift), shiftType(std::move(shiftType)) {
+
+    try {
+        quoteRegex.emplace(this->quoteRegexStr);
+    } catch (const std::regex_error& e) {
+        QL_FAIL("ParShift: invalid quote regex '" << this->quoteRegexStr << "' (" << e.what() << "). "
+            "Please correct the configuration.");
+    }
+}
+
+bool StressTestScenarioData::ParShift::appliesToQuote(const std::string& quoteName) const {
+    if (quoteRegex)
+        return std::regex_match(quoteName, *quoteRegex);
+    else if (!quotes.empty())
+        return quotes.contains(quoteName);
+    else
+        return true;
+}
+
+ShiftDetails StressTestScenarioData::CurveShiftParData::getShift(const string& quoteName) const {
+
+    // If quoteName is matched by a ParShift that has neither a quoteRegexStr nor quotes, store it here.
+    ext::optional<ShiftDetails> resultDefault;
+    // If quoteName is matched by a quote in ParShift quotes, store it here.
+    ext::optional<ShiftDetails> resultQuotes;
+    // If quoteName is matched by a ParShift regex, store it here.
+    ext::optional<ShiftDetails> resultRegex;
+
+    // Store an already matched regex for better error messages in case of multiple matches.
+    string matchedRegex;
+
+    // Small helper to resolve the shift type for a given ParShift.
+    auto resolveShiftType = [&](const ParShift& parShift) -> ext::optional<ShiftType> {
+        return parShift.shiftType ? parShift.shiftType : shiftType;
+    };
+
+    for (const auto& parShift : shifts) {
+
+        if (!parShift.appliesToQuote(quoteName))
+            continue;
+
+        auto resolvedShiftType = resolveShiftType(parShift);
+
+        if (!parShift.quoteRegexStr.empty()) {
+            QL_REQUIRE(!resultRegex, "getShift: quote '" << quoteName << "' matched by multiple regexes. "
+                "Current: " << parShift.quoteRegexStr << ", previous: " << matchedRegex << ".");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' is matched by regex " << parShift.quoteRegexStr
+                    << " but there is no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultRegex = ShiftDetails{ *resolvedShiftType, parShift.shift, true};
+            matchedRegex = parShift.quoteRegexStr;
+
+        } else if (!parShift.quotes.empty()) {
+            QL_REQUIRE(!resultQuotes, "getShift: quote '" << quoteName << "' appears in multiple sets of quotes.");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' appears in a set of quotes"
+                    " but there is no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultQuotes = ShiftDetails{ *resolvedShiftType, parShift.shift, true};
+
+        } else {
+            QL_REQUIRE(!resultDefault, "getShift: quote '" << quoteName << "' already matched by a default shift.");
+
+            if (!resolvedShiftType) {
+                WLOG("getShift: quote '" << quoteName << "' is matched by a default shift but it has"
+                    " no shift type and no default is provided. Need to skip this match.");
+                continue;
+            }
+
+            resultDefault = ShiftDetails{ *resolvedShiftType, parShift.shift, true };
+        }
+    }
+
+    // Exact quote beats a regex match which in turn beats a default match. This is the order of precedence.
+    if (resultQuotes)
+        return *resultQuotes;
+    else if (resultRegex)
+        return *resultRegex;
+    else if (resultDefault)
+        return *resultDefault;
+    else
+        // Users can legitimately ignore quotes in a stress test configuration so just use a 0 shift in this case.
+        return ShiftDetails{ShiftType::Absolute, 0.0, true};
+}
+
+bool StressTestScenarioData::containsParCurves() const {
+    return !parShiftCurves_.empty();
+}
+
 void StressTestScenarioData::fromXML(XMLNode* root) {
+
     data_.clear();
+    parShiftCurves_.clear();
+    nonParShiftCurves_.clear();
 
     XMLNode* node = XMLUtils::locateNode(root, "StressTesting");
     XMLUtils::checkNode(node, "StressTesting");
@@ -39,19 +296,18 @@ void StressTestScenarioData::fromXML(XMLNode* root) {
     useSpreadedTermStructures_ =
         ore::data::parseBool(XMLUtils::getChildValue(node, "UseSpreadedTermStructures", false, "false"));
 
-    for (XMLNode* testCase = XMLUtils::getChildNode(node, "StressTest"); testCase;
-         testCase = XMLUtils::getNextSibling(testCase)) {
+    for (XMLNode* testCase : XMLUtils::children(node, "StressTest")) {
 
         StressTestData test;
         test.label = XMLUtils::getAttribute(testCase, "id");
-        // XMLUtils::getChildValue(testCase, "Label", true);
-
         DLOG("Load stress test label " << test.label);
 
         DLOG("Get date / date shift");
         auto date = XMLUtils::getChildValue(testCase, "Date", false);
-        if (!date.empty())
-            test.date = data::parseDateOrPeriod(date);
+        if (!date.empty()) {
+            auto parsed = data::parseDateOrPeriod(date);
+            std::visit([&test](const auto& value) { test.date = value; }, parsed);
+        }
 
         DLOG("Get par shift parameters");
         XMLNode* parShiftsNode = XMLUtils::getChildNode(testCase, "ParShifts");
@@ -100,76 +356,9 @@ void StressTestScenarioData::fromXML(XMLNode* root) {
             }
         }
 
-        DLOG("Get discount curve shift parameters");
-        test.discountCurveShifts.clear();
-        XMLNode* discountCurves = XMLUtils::getChildNode(testCase, "DiscountCurves");
-        if (discountCurves) {
-            for (XMLNode* child = XMLUtils::getChildNode(discountCurves, "DiscountCurve"); child;
-                 child = XMLUtils::getNextSibling(child)) {
-                string ccy = XMLUtils::getAttribute(child, "ccy");
-                DLOG("Loading stress parameters for discount curve for ccy " << ccy);
-                CurveShiftData data;
-                data.shiftType = QuantExt::parseShiftType(XMLUtils::getChildValue(child, "ShiftType", true));
-                data.shiftingZeros = XMLUtils::getChildValueAsBool(child, "ShiftingZeros", data.shiftType == ShiftType::EqualTo ? true : false, true);
-                data.shifts = XMLUtils::getChildrenValuesAsDoublesCompact(child, "Shifts", true);
-                data.shiftTenors = ore::data::parseListOfValues<ScenarioCurvePillar>(
-                    XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
-                QL_REQUIRE(data.shifts.size() == data.shiftTenors.size(),
-                           "number of tenors (" << data.shiftTenors.size() << ")and shifts (" << data.shifts.size()
-                                                << ") does not match in discount curve stress data for ccy = " << ccy);
-                QL_REQUIRE(data.shifts.size() > 0,
-                           "no shifts provided in discount curve stress data for ccy = " << ccy);
-                test.discountCurveShifts[ccy] = ext::make_shared<CurveShiftData>(data);
-            }
-        }
-
-        DLOG("Get index curve stress parameters");
-        test.indexCurveShifts.clear();
-        XMLNode* indexCurves = XMLUtils::getChildNode(testCase, "IndexCurves");
-        if (indexCurves) {
-            for (XMLNode* child = XMLUtils::getChildNode(indexCurves, "IndexCurve"); child;
-                 child = XMLUtils::getNextSibling(child)) {
-                string index = XMLUtils::getAttribute(child, "index");
-                DLOG("Loading stress parameters for index " << index);
-                // same as discount curve sensitivity loading from here ...
-                CurveShiftData data;
-                data.shiftType = QuantExt::parseShiftType(XMLUtils::getChildValue(child, "ShiftType", true));
-                data.shiftingZeros = XMLUtils::getChildValueAsBool(
-                    child, "ShiftingZeros", data.shiftType == ShiftType::EqualTo ? true : false, true);
-                data.shifts = XMLUtils::getChildrenValuesAsDoublesCompact(child, "Shifts", true);
-                data.shiftTenors = ore::data::parseListOfValues<ScenarioCurvePillar>(
-                    XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
-                QL_REQUIRE(data.shifts.size() == data.shiftTenors.size(),
-                           "number of tenors (" << data.shiftTenors.size() << ")and shifts (" << data.shifts.size()
-                                                << ") does not match in index curve stress data curve = " << index);
-                QL_REQUIRE(data.shifts.size() > 0, "no shifts provided in index curve stress data curve = " << index);
-                test.indexCurveShifts[index] = ext::make_shared<CurveShiftData>(data);
-            }
-        }
-
-        DLOG("Get yield curve stress parameters");
-        test.yieldCurveShifts.clear();
-        XMLNode* yieldCurves = XMLUtils::getChildNode(testCase, "YieldCurves");
-        if (yieldCurves) {
-            for (XMLNode* child = XMLUtils::getChildNode(yieldCurves, "YieldCurve"); child;
-                 child = XMLUtils::getNextSibling(child)) {
-                string name = XMLUtils::getAttribute(child, "name");
-                DLOG("Loading stress parameters for yield curve " << name);
-                // same as discount curve sensitivity loading from here ...
-                CurveShiftData data;
-                data.shiftType = QuantExt::parseShiftType(XMLUtils::getChildValue(child, "ShiftType", true));
-                data.shiftingZeros = XMLUtils::getChildValueAsBool(
-                    child, "ShiftingZeros", data.shiftType == ShiftType::EqualTo ? true : false, true);
-                data.shifts = XMLUtils::getChildrenValuesAsDoublesCompact(child, "Shifts", true);
-                data.shiftTenors = ore::data::parseListOfValues<ScenarioCurvePillar>(
-                    XMLUtils::getChildValue(child, "ShiftTenors", true), &parseScenarioCurvePillar);
-                QL_REQUIRE(data.shifts.size() == data.shiftTenors.size(),
-                           "number of tenors (" << data.shiftTenors.size() << ")and shifts (" << data.shifts.size()
-                                                << ") does not match in yield curve stress data curve = " << name);
-                QL_REQUIRE(data.shifts.size() > 0, "no shifts provided in yield curve stress data curve = " << name);
-                test.yieldCurveShifts[name] = ext::make_shared<CurveShiftData>(data);
-            }
-        }
+        yieldCurveShiftDataFromXML(testCase, "DiscountCurves", "DiscountCurve", "ccy", test.discountCurveShifts);
+        yieldCurveShiftDataFromXML(testCase, "IndexCurves", "IndexCurve", "index", test.indexCurveShifts);
+        yieldCurveShiftDataFromXML(testCase, "YieldCurves", "YieldCurve", "name", test.yieldCurveShifts);
 
         DLOG("Get FX spot stress parameters");
         test.fxShifts.clear();
@@ -445,114 +634,10 @@ void StressTestScenarioData::fromXML(XMLNode* root) {
         data_.push_back(test);
         DLOG("Loading stress test label " << test.label << " done");
     }
+
+    validate(data_);
+
     DLOG("Loading stress tests done");
-}
-
-void curveShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
-                         const std::map<std::string, ext::shared_ptr<StressTestScenarioData::CurveShiftData>>& data,
-                         const std::string& identifier, const std::string& nodeName,
-                         const std::string& parentNodeName = std::string()) {
-    std::string name = parentNodeName.empty() ? nodeName + "s" : parentNodeName;
-    auto parentNode = XMLUtils::addChild(doc, node, name);
-    for (const auto& [key, data] : data) {
-        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-        XMLUtils::addAttribute(doc, childNode, identifier, key);
-        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
-        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftTenors", data->shiftTenors);
-    }
-}
-
-void volShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
-                       const std::map<std::string, ext::shared_ptr<StressTestScenarioData::VolShiftData>>& data,
-                       const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
-    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
-    for (const auto& [key, data] : data) {
-        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-        XMLUtils::addAttribute(doc, childNode, identifier, key);
-        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
-        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
-    }
-}
-
-void commodityVolShiftDataToXml(
-    ore::data::XMLDocument& doc, XMLNode* node,
-    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::CommodityVolShiftData>>& data,
-    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
-    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
-    for (const auto& [key, data] : data) {
-        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-        XMLUtils::addAttribute(doc, childNode, identifier, key);
-        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
-        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
-        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftMoneyness", data->shiftMoneyness);
-    }
-}
-
-void intradayPowerShiftDataToXml(
-    ore::data::XMLDocument& doc, XMLNode* node,
-    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::IntradayPowerShiftData>>& data,
-    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
-    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
-    for (const auto& [key, data] : data) {
-        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-        XMLUtils::addAttribute(doc, childNode, identifier, key);
-        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-        XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
-        XMLUtils::addGenericChildAsList(doc, childNode, "ShiftTenors", data->shiftTenors);
-    }
-}
-
-void fxVolDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
-                    const std::map<std::string, ext::shared_ptr<StressTestScenarioData::FXVolShiftData>>& shiftdata,
-                    const std::string& identifier, const std::string& nodeName, const std::string& parentNodeName) {
-    auto parentNode = XMLUtils::addChild(doc, node, parentNodeName);
-    for (const auto& [key, data] : shiftdata) {
-        if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Explicit) {
-            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-            XMLUtils::addAttribute(doc, childNode, identifier, key);
-            XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-            XMLUtils::addGenericChildAsList(doc, childNode, "Shifts", data->shifts);
-            XMLUtils::addGenericChildAsList(doc, childNode, "ShiftExpiries", data->shiftExpiries);
-        } else if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Unadjusted) {
-            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-            XMLUtils::addAttribute(doc, childNode, identifier, key);
-            auto weightedShiftsNode = XMLUtils::addChild(doc, childNode, "WeightedShifts");
-            XMLUtils::addChild(doc, weightedShiftsNode, "WeightingSchema", "Unadjusted");
-            XMLUtils::addChild(doc, weightedShiftsNode, "Shift", data->shifts.front());
-            XMLUtils::addChild(doc, weightedShiftsNode, "Tenor", data->shiftExpiries.front());
-        } else if (data->mode == StressTestScenarioData::FXVolShiftData::AtmShiftMode::Weighted) {
-            QL_REQUIRE(data->shifts.size() == 1, "Internal Error: WeightedShift should have only one shift, please "
-                                                 "check construction of FxVolShiftData");
-            QL_REQUIRE(data->shiftExpiries.size() == 1, "Internal Error: WeightedShift should have only one shift, "
-                                                        "please check construction of FxVolShiftData");
-            auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-            XMLUtils::addAttribute(doc, childNode, identifier, key);
-            auto weightedShiftsNode = XMLUtils::addChild(doc, childNode, "WeightedShifts");
-            XMLUtils::addChild(doc, weightedShiftsNode, "WeightingSchema", "Weighted");
-            XMLUtils::addChild(doc, weightedShiftsNode, "Shift", data->shifts.front());
-            XMLUtils::addChild(doc, weightedShiftsNode, "Tenor", data->shiftExpiries.front());
-            XMLUtils::addGenericChildAsList(doc, weightedShiftsNode, "ShiftWeights", data->weights);
-            XMLUtils::addGenericChildAsList(doc, weightedShiftsNode, "WeightTenors", data->weightTenors);
-        } else {
-            QL_FAIL("internal error: unexpected FxVolShiftData, expected Explicit Shifts, Unadjusted or weighted "
-                    "shifts, contact dev");
-        }
-    }
-}
-
-void spotShiftDataToXml(ore::data::XMLDocument& doc, XMLNode* node,
-                        const std::map<std::string, ext::shared_ptr<StressTestScenarioData::SpotShiftData>>& data,
-                        const std::string& identifier, const std::string& nodeName) {
-    auto parentNode = XMLUtils::addChild(doc, node, nodeName + "s");
-    for (const auto& [key, data] : data) {
-        auto childNode = XMLUtils::addChild(doc, parentNode, nodeName);
-        XMLUtils::addAttribute(doc, childNode, identifier, key);
-        XMLUtils::addChild(doc, childNode, "ShiftType", ore::data::to_string(data->shiftType));
-        XMLUtils::addChild(doc, childNode, "ShiftSize", data->shiftSize);
-    }
 }
 
 XMLNode* StressTestScenarioData::toXML(ore::data::XMLDocument& doc) const {
@@ -568,13 +653,14 @@ XMLNode* StressTestScenarioData::toXML(ore::data::XMLDocument& doc) const {
         XMLUtils::addChild(doc, parShiftsNode, "IRCurves", test.irCurveParShifts);
         XMLUtils::addChild(doc, parShiftsNode, "CapFloorVolatilities", test.irCapFloorParShifts);
         XMLUtils::addChild(doc, parShiftsNode, "SurvivalProbability", test.creditCurveParShifts);
+
         // IR
         if (!test.discountCurveShifts.empty())
-            curveShiftDataToXml(doc, testNode, test.discountCurveShifts, "ccy", "DiscountCurve");
+            curveShiftDataToXml(doc, testNode, test.discountCurveShifts, "ccy", "DiscountCurve", "DiscountCurves");
         if (!test.indexCurveShifts.empty())
-            curveShiftDataToXml(doc, testNode, test.indexCurveShifts, "index", "IndexCurve");
+            curveShiftDataToXml(doc, testNode, test.indexCurveShifts, "index", "IndexCurve", "IndexCurves");
         if (!test.yieldCurveShifts.empty())
-            curveShiftDataToXml(doc, testNode, test.yieldCurveShifts, "name", "YieldCurve");
+            curveShiftDataToXml(doc, testNode, test.yieldCurveShifts, "name", "YieldCurve", "YieldCurves");
 
         if (!test.capVolShifts.empty()) {
             DLOG("Write capFloor vol stress parameters");
@@ -657,5 +743,174 @@ XMLNode* StressTestScenarioData::toXML(ore::data::XMLDocument& doc) const {
     }
     return node;
 }
+
+void StressTestScenarioData::setData(const vector<StressTestData>& data) {
+    parShiftCurves_.clear();
+    nonParShiftCurves_.clear();
+    data_ = data;
+    populateLinkedCurves(data_);
+    validate(data_);
+}
+
+void StressTestScenarioData::setData(const StressTestData& data) {
+    populateLinkedCurves(data);
+    validate(data);
+    data_.push_back(data);
+}
+
+void StressTestScenarioData::yieldCurveShiftDataFromXML(XMLNode* testCaseNode, const string& containerName,
+    const string& childName, const string& keyAttr, map<string, ext::shared_ptr<CurveShiftData>>& shiftDataMap) {
+
+    DLOG("Get " << childName << " shift parameters.");
+
+    shiftDataMap.clear();
+
+    // `containerName` is DiscountCurves, IndexCurves or YieldCurves.
+    XMLNode* curvesNode = XMLUtils::getChildNode(testCaseNode, containerName);
+    if (!curvesNode)
+        return;
+
+    // Each DiscountCurve under DiscountCurves, IndexCurve under IndexCurves or YieldCurve under YieldCurves.
+    for (XMLNode* curveNode : XMLUtils::children(curvesNode, childName)) {
+
+        string key = XMLUtils::getAttribute(curveNode, keyAttr);
+        DLOG("Loading stress parameters for " << childName << " " << key);
+
+        ext::shared_ptr<CurveShiftData> data;
+        if (XMLNode* psNode = XMLUtils::getChildNode(curveNode, "ParShift"); psNode) {
+            shiftDataMap[key] = yieldCurveParShiftDataFromXML(curveNode, psNode, childName, key);
+        } else {
+            shiftDataMap[key] = yieldCurveZeroShiftDataFromXML(curveNode, childName, key);
+        }
+    }
+}
+
+ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::yieldCurveZeroShiftDataFromXML(
+    XMLNode* curveNode, const string& curveType, const string& curveName) {
+
+    auto data = ext::make_shared<CurveShiftData>();
+    data->shiftType = parseShiftType(XMLUtils::getChildValue(curveNode, "ShiftType", true));
+    bool shiftingZerosMandatory = data->shiftType == ShiftType::EqualTo ? true : false;
+    data->shiftingZeros = XMLUtils::getChildValueAsBool(curveNode, "ShiftingZeros", shiftingZerosMandatory, true);
+    data->shifts = XMLUtils::getChildrenValuesAsDoublesCompact(curveNode, "Shifts", true);
+    string shiftTenorsStr = XMLUtils::getChildValue(curveNode, "ShiftTenors", true);
+    data->shiftTenors = parseListOfValues<ScenarioCurvePillar>(shiftTenorsStr, &parseScenarioCurvePillar);
+    QL_REQUIRE(data->shifts.size() == data->shiftTenors.size(), "number of tenors (" << data->shiftTenors.size()
+        << ") and shifts (" << data->shifts.size() << ") does not match in stress data for "
+        << curveType << " " << curveName);
+    QL_REQUIRE(!data->shifts.empty(), "no shifts provided in stress data for " << curveType << " " << curveName);
+
+    return data;
+}
+
+ext::shared_ptr<StressTestScenarioData::CurveShiftData> StressTestScenarioData::yieldCurveParShiftDataFromXML(
+    XMLNode* curveNode, XMLNode* parShiftNode, const string& curveType, const string& curveName) {
+
+    // Create and populate the CurveShiftParData.
+    auto cspd = ext::make_shared<CurveShiftParData>();
+
+    // Must supply a curve ID. This is the curve ID that is used to look up the curve defn. in curve configurations.
+    cspd->curveId = XMLUtils::getChildValue(parShiftNode, "CurveId");
+    QL_REQUIRE(!cspd->curveId.empty(), "ParShift node for " << curveType << " " << curveName
+        << " does not provide a non-empty 'CurveId' value.");
+
+    cspd->parCurveId = XMLUtils::getChildValue(parShiftNode, "ParCurveId");
+
+    if (XMLNode* shiftTypeNode = XMLUtils::getChildNode(parShiftNode, "ShiftType"); shiftTypeNode)
+        cspd->shiftType = parseShiftType(XMLUtils::getNodeValue(shiftTypeNode));
+
+    XMLNode* shiftsNode = XMLUtils::getChildNode(parShiftNode, "Shifts");
+    QL_REQUIRE(shiftsNode, "StressTestScenarioData: 'Shifts' node not found in 'ParShift' for "
+        << curveType << " " << curveName);
+
+    for (XMLNode* shiftNode : XMLUtils::children(shiftsNode, "Shift")) {
+
+        auto quotes = XMLUtils::getChildrenValues(shiftNode, "Quotes", "Quote");
+        string quoteRegexStr = XMLUtils::getChildValue(shiftNode, "QuoteRegex");
+        QL_REQUIRE(quotes.empty() || quoteRegexStr.empty(), "StressTestScenarioData: 'Shift' node "
+            "cannot specify both 'Quotes' and 'QuoteRegex' for " << curveType << " " << curveName);
+
+        ext::optional<ShiftType> shiftType;
+        if (XMLNode* shiftTypeNode = XMLUtils::getChildNode(shiftNode, "ShiftType"); shiftTypeNode)
+            shiftType = parseShiftType(XMLUtils::getNodeValue(shiftTypeNode));
+        QL_REQUIRE(cspd->shiftType || shiftType, "StressTestScenarioData: 'Shift' node does not specify a "
+            "'ShiftType' for " << curveType << " " << curveName << " and there is no default provided.");
+
+        Real shift = XMLUtils::getChildValueAsDouble(shiftNode, "Shift", true);
+
+        if (!quoteRegexStr.empty())
+            cspd->shifts.emplace_back(quoteRegexStr, shift, shiftType);
+        else if (!quotes.empty())
+            cspd->shifts.emplace_back(set<string>(quotes.begin(), quotes.end()), shift, shiftType);
+        else
+            cspd->shifts.emplace_back(shift, shiftType);
+    }
+
+    // Create the enclosing CurveShiftData, add the CurveShiftParData and populate any linked curves.
+    auto data = ext::make_shared<CurveShiftData>();
+    data->parData = cspd;
+    ore::analytics::populateLinkedCurves(curveNode, curveName, data->linkedCurves, linkedCurveToParentCurve_);
+
+    return data;
+}
+
+void StressTestScenarioData::validate(const vector<StressTestData>& data) {
+    for (const auto& datum : data)
+        validate(datum);
+}
+
+void StressTestScenarioData::validate(const StressTestData& data) {
+
+    auto recordAndValidateCurveShifts = [this](const auto& curveShifts, RFKT rfkt) {
+        for (const auto& [name, shiftData] : curveShifts) {
+
+            // No parent, i.e top level, curve should be a linked curve.
+            QL_REQUIRE(!linkedCurveToParentCurve_.contains({ to_string(rfkt), name }),
+                "StressTestScenarioData: parent curve " << rfkt << " " << name << " can't also be a linked curve.");
+
+            if (shiftData->parData) {
+                auto it = nonParShiftCurves_.find(rfkt);
+                QL_REQUIRE(it == nonParShiftCurves_.end() || !it->second.contains(name),
+                    "StressTestScenarioData: cannot specify par and non-par shifts for " << rfkt << " " << name);
+                parShiftCurves_[rfkt].insert(name);
+            } else {
+                auto it = parShiftCurves_.find(rfkt);
+                QL_REQUIRE(it == parShiftCurves_.end() || !it->second.contains(name),
+                    "StressTestScenarioData: cannot specify par and non-par shifts for " << rfkt << " " << name);
+                nonParShiftCurves_[rfkt].insert(name);
+            }
+        }
+    };
+
+    recordAndValidateCurveShifts(data.discountCurveShifts, RFKT::DiscountCurve);
+    recordAndValidateCurveShifts(data.indexCurveShifts, RFKT::IndexCurve);
+    recordAndValidateCurveShifts(data.yieldCurveShifts, RFKT::YieldCurve);
+}
+
+void StressTestScenarioData::populateLinkedCurves(const vector<StressTestData>& data) {
+    for (const auto& datum : data)
+        populateLinkedCurves(datum);
+}
+
+void StressTestScenarioData::populateLinkedCurves(const StressTestData& data) {
+
+    auto updateLinkedCurves = [this](const auto& curveShifts, const string& curveType) {
+        for (const auto& [name, shiftData] : curveShifts) {
+            // Currently, linked curves are only used with par shifts, so we only process them if parData is present.
+            if (shiftData->parData && !shiftData->linkedCurves.empty()) {
+                for (const auto& linkedCurve : shiftData->linkedCurves) {
+                    QL_REQUIRE(isValidLinkedCurveType(linkedCurve.first), "LinkedCurve " << linkedCurve.first << " "
+                        << linkedCurve.second << " for " << curveType << " " << name << " is an invalid type.");
+                    linkedCurveToParentCurve_[linkedCurve] = {curveType, name};
+                }
+            }
+        }
+    };
+
+    updateLinkedCurves(data.discountCurveShifts, "DiscountCurve");
+    updateLinkedCurves(data.indexCurveShifts, "IndexCurve");
+    updateLinkedCurves(data.yieldCurveShifts, "YieldCurve");
+}
+
 } // namespace analytics
 } // namespace ore

@@ -29,6 +29,7 @@
 #include <ored/portfolio/legdata.hpp>
 
 #include <qle/models/modelbuilder.hpp>
+#include <qle/models/crossassetmodel.hpp>
 
 #include <ql/pricingengine.hpp>
 
@@ -156,6 +157,8 @@ public:
 
     //! convenience function to evaluate global parameters w.r.t. generation of add results
     bool generateAdditionalResults() const;
+    //! convenience function to get settlement lag and calendar
+    std::pair<Period, Calendar> getSettlementLag() const;
 
     //! return model builders
     EngineFactory* engineFactory() const;

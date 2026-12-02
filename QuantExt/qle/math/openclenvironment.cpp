@@ -23,8 +23,9 @@
 
 #include <ql/errors.hpp>
 
+#include <qle/utilities/osutils.hpp>
+
 #include <boost/algorithm/string/join.hpp>
-#include <boost/timer/timer.hpp>
 
 #include <chrono>
 #include <iostream>
@@ -1025,13 +1026,12 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
 
     // create input and values buffers on the device
 
-    boost::timer::cpu_timer timer;
-    boost::timer::nanosecond_type timerBase;
+    unsigned long long timerBase;
 
     std::size_t fpSize = settings_.useDoublePrecision ? sizeof(double) : sizeof(float);
 
     if (settings_.debug) {
-        timerBase = timer.elapsed().wall;
+        timerBase = os::nanosecondsClock();
     }
 
     std::size_t inputBufferSize = gpuCodeGenerator_[currentId_ - 1].inputBufferSize();
@@ -1062,7 +1062,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
     }
 
     if (settings_.debug) {
-        debugInfo_.nanoSecondsDataCopy += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsDataCopy += os::nanosecondsClock() - timerBase;
     }
 
     // build kernel if this is a new calc id
@@ -1103,14 +1103,14 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
         hasKernel_[currentId_ - 1] = true;
 
         if (settings_.debug) {
-            debugInfo_.nanoSecondsProgramBuild += timer.elapsed().wall - timerBase;
+            debugInfo_.nanoSecondsProgramBuild += os::nanosecondsClock() - timerBase;
         }
     }
 
     // write input data to input buffer (asynchronously)
 
     if (settings_.debug) {
-        timerBase = timer.elapsed().wall;
+        timerBase = os::nanosecondsClock();
     }
 
     cl_event inputBufferEvent;
@@ -1126,7 +1126,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
     if (settings_.debug) {
         err = clFinish(queue_);
         QL_REQUIRE(err == CL_SUCCESS, "OpenClContext::clFinish(): error in debug mode: " << errorText(err));
-        debugInfo_.nanoSecondsDataCopy += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsDataCopy += os::nanosecondsClock() - timerBase;
     }
 
     // create the value buffer on the host
@@ -1160,7 +1160,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
 
         if (settings_.debug) {
             err = clFinish(queue_);
-            timerBase = timer.elapsed().wall;
+            timerBase = os::nanosecondsClock();
         }
 
         cl_event runEvent;
@@ -1220,7 +1220,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
                                                 multiPathBasisSystem(trainRegressor.size(), settings_.regressionOrder,
                                                                      QuantLib::LsmBasisSystem::Monomial, {},
                                                                      regressand.size()),
-                                                filter, RandomVariableRegressionMethod::QR, evalRegressor);
+                                                filter, {}, RandomVariableRegressionMethod::QR, evalRegressor);
                 }
 
                 // overwrite the value
@@ -1244,7 +1244,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
         if (settings_.debug) {
             err = clFinish(queue_);
             QL_REQUIRE(err == CL_SUCCESS, "OpenClContext::clFinish(): error in debug mode: " << errorText(err));
-            debugInfo_.nanoSecondsCalculation += timer.elapsed().wall - timerBase;
+            debugInfo_.nanoSecondsCalculation += os::nanosecondsClock() - timerBase;
         }
 
     } // for part (execute kernel part)
@@ -1254,7 +1254,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
     }
 
     if (settings_.debug) {
-        timerBase = timer.elapsed().wall;
+        timerBase = os::nanosecondsClock();
     }
 
     // populate the output
@@ -1280,7 +1280,7 @@ void OpenClContext::finalizeCalculation(std::vector<double*>& output) {
     if (settings_.debug) {
         err = clFinish(queue_);
         QL_REQUIRE(err == CL_SUCCESS, "OpenClContext::clFinish(): error in debug mode: " << errorText(err));
-        debugInfo_.nanoSecondsDataCopy += timer.elapsed().wall - timerBase;
+        debugInfo_.nanoSecondsDataCopy += os::nanosecondsClock() - timerBase;
     }
 }
 

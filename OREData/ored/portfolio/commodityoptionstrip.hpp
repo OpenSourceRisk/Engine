@@ -23,14 +23,17 @@
 
 #pragma once
 
-#include <ored/portfolio/optiondata.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/portfolio/premiumdata.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/commoditylegdata.hpp>
+#include <ored/portfolio/legdata.hpp>
 #include <ql/position.hpp>
 
 namespace ore {
 namespace data {
+
+class CommodityFloatingLegData;
 
 /*! Serializable Commodity option strip
     \ingroup tradedata

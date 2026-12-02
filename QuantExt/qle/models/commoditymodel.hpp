@@ -48,7 +48,17 @@ public:
     /*! number of Brownians to evolve the state */
     virtual Size m() const = 0;
 
-    /*! stochastic process, this has dimension n() and m() Brownian drivers */
+    /*! (effective) dimension of auxiliary state */
+    virtual Size n_aux() const = 0;
+
+    /*! (effective) number of Brownians required to evolve the auxiliary state */
+    virtual Size m_aux() const = 0;
+
+    /*! get diffusion matrix, this is of size (n + n_aux) x (m + m_aux) */
+    virtual Matrix diffusion(const QuantLib::Time t, const QuantLib::Array& x) const;
+
+    /*! state process, this has n() + n_aux() state and m() + m_aux() factors;
+        subclasses must implement, but may QL_FAIL if not yet supported */
     virtual QuantLib::ext::shared_ptr<StochasticProcess> stateProcess() const = 0;
 
     /*! stochastic forward price curve F(t,T) at future time t depending on state (of dimension n()) */
@@ -57,5 +67,11 @@ public:
         const QuantLib::Handle<QuantExt::PriceTermStructure>& priceCurve
         = QuantLib::Handle<QuantExt::PriceTermStructure>()) const = 0;
 };
+
+// inline
+
+inline Matrix CommodityModel::diffusion(const QuantLib::Time t, const QuantLib::Array& x) const {
+    return stateProcess()->diffusion(t,x);
+}
 
 } // namespace QuantExt

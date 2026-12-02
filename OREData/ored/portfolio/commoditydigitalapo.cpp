@@ -16,10 +16,15 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
 
 #include <ored/portfolio/commodityapo.hpp>
 #include <ored/portfolio/commoditydigitalapo.hpp>
@@ -111,20 +116,17 @@ void CommodityDigitalAveragePriceOption::build(const QuantLib::ext::shared_ptr<E
     Position::Type positionType = parsePositionType(optionData_.longShort());
     Real bsIndicator = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real multiplier = digitalCashPayoff_ * bsIndicator / strikeSpread;
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     // FIXME: Do we need to retrieve the engine builder's configuration
     string configuration = Market::defaultConfiguration;
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(composite, currency_, envelope().additionalField("discount_curve", false), multiplier));
     Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(), -bsIndicator,
+        instrument_->addPremiums(multiplier, optionData_.premiumData(), -bsIndicator,
                     ccy, discountCurve, engineFactory, configuration);
     maturity_ = std::max(exDate, lastPremiumDate);
     maturityType_ = maturity_ == exDate ? "Exercise Date" : "Last Premium Date";
-
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-        new VanillaInstrument(composite, multiplier, additionalInstruments, additionalMultipliers));
 
     npvCurrency_ = currency_;
     notional_ = digitalCashPayoff_;

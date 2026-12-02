@@ -17,7 +17,8 @@
 */
 
 #include <ored/model/calibrationinstruments/cpicapfloor.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using QuantLib::CapFloor;
@@ -30,7 +31,7 @@ namespace data {
 CpiCapFloor::CpiCapFloor() : CalibrationInstrument("CpiCapFloor"), type_(CapFloor::Floor) {}
 
 CpiCapFloor::CpiCapFloor(CapFloor::Type type,
-    const boost::variant<QuantLib::Date, Period> & maturity,
+    const std::variant<QuantLib::Date, Period> & maturity,
     const QuantLib::ext::shared_ptr<BaseStrike>& strike)
     : CalibrationInstrument("CpiCapFloor"),
       type_(type),
@@ -41,7 +42,7 @@ CapFloor::Type CpiCapFloor::type() const {
     return type_;
 }
 
-const boost::variant<Date, Period>& CpiCapFloor::maturity() const {
+const std::variant<Date, Period>& CpiCapFloor::maturity() const {
     return maturity_;
 }
 

@@ -25,7 +25,7 @@
 #include <qle/instruments/flexiswap.hpp>
 
 #include <qle/models/lgm.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/pricingengines/lgmconvolutionsolver.hpp>
 
 #include <ql/indexes/iborindex.hpp>
@@ -72,7 +72,7 @@ protected:
     const Real singleSwaptionThreshold_;
     //
     mutable QuantLib::ext::shared_ptr<IborIndex> iborModelIndex_;
-    mutable QuantLib::ext::shared_ptr<LgmImpliedYieldTermStructure> iborModelCurve_;
+    mutable QuantLib::ext::shared_ptr<ModelImpliedYieldTermStructure> iborModelCurve_;
     // arguments to be set by derived pricing engines before calling calculate()
     mutable VanillaSwap::Type type;
     mutable std::vector<Real> fixedNominal, floatingNominal;

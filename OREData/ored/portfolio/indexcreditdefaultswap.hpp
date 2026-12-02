@@ -18,8 +18,7 @@
 
 #pragma once
 
-#include <ored/portfolio/referencedata.hpp>
-#include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/portfolio/indexcreditdefaultswapdata.hpp>
 
 #include <ored/portfolio/trade.hpp>
@@ -46,7 +45,7 @@ public:
 
     CreditPortfolioSensitivityDecomposition sensitivityDecomposition() const { return sensitivityDecomposition_; }
     
-    const std::map<std::string, QuantLib::Real>& constituents() const { return constituents_; };
+    const std::map<std::string, std::map<std::string, QuantLib::Real>>& constituents() const { return constituents_; };
 
     const std::map<std::string,QuantLib::ext::any>& additionalData() const override;
 
@@ -54,7 +53,7 @@ private:
     IndexCreditDefaultSwapData swap_;
     BasketData basket_;
     //! map of all the constituents to notionals
-    std::map<std::string, QuantLib::Real> constituents_;
+    std::map<std::string, std::map<std::string, QuantLib::Real>> constituents_;
     CreditPortfolioSensitivityDecomposition sensitivityDecomposition_;
 };
 

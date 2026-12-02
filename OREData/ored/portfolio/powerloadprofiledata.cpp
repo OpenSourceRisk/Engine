@@ -18,7 +18,8 @@
 
 #include <ored/portfolio/powerloadprofiledata.hpp>
 #include <qle/termstructures/intradaypowerloadtermstructure.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/utilities/intradaypower.hpp>

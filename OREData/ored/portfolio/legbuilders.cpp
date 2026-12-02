@@ -16,13 +16,18 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legbuilders.hpp>
+
+#include <ql/quotes/simplequote.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/utilities/marketdata.hpp>
 
 #include <qle/cashflows/fixedratefxlinkednotionalcoupon.hpp>
 #include <qle/cashflows/floatingratefxlinkednotionalcoupon.hpp>
+#include <qle/indexes/fxindex.hpp>
 #include <qle/indexes/iborindexfixingoverride.hpp>
 
 using namespace QuantExt;
@@ -338,11 +343,11 @@ Leg EquityLegBuilder::buildLeg(
                                  eqCurve->announcedDividendCurve());
     }
 
-    Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+    Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     Currency eqCurrency;
     // Set the equity currency if provided
     if (!eqData->eqCurrency().empty())
-        eqCurrency = parseCurrencyWithMinors(eqData->eqCurrency());
+        eqCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqData->eqCurrency());
 
     if (eqCurve->currency().empty()) {
         WLOG("No equity currency set in EquityIndex for equity " << eqCurve->name());

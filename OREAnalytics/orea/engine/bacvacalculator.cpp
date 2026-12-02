@@ -17,8 +17,8 @@
 */
 
 #include <orea/app/reportwriters/capitalreportwriter.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/report/inmemoryreport.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <orea/engine/bacvacalculator.hpp>
 
 using namespace ore::data;
@@ -160,14 +160,14 @@ void BaCvaCalculator::calculateEffectiveMaturity() {
         if (tt == "Swap") {
             try {
                 TLOG("Trade " << tid << ": adding positive cashflows to effective maturity.");
-                const vector<Leg>& legs = t->legs();
+                const vector<Leg>& legs = ore::data::getLegs(t->instrument()->legInfo());
                 if (legs.size() > 0) {
                     const Real multiplier = t->instrument()->multiplier();
                     for (size_t i = 0; i < legs.size(); i++) {
                         const QuantLib::Leg& leg = legs[i];
-                        bool payer = t->legPayers()[i];
+                        bool payer = t->instrument()->legInfo()[i].legPayer;
 
-                        string ccy = t->legCurrencies()[i];
+                        string ccy = t->instrument()->legInfo()[i].legCurrency;
                         for (size_t j = 0; j < leg.size(); j++) {
                             QuantLib::ext::shared_ptr<QuantLib::CashFlow> ptrFlow = leg[j];
                             Date payDate = ptrFlow->date();

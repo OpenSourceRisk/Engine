@@ -27,6 +27,7 @@
 #include <qle/instruments/rebatedexercise.hpp>
 #include <qle/models/lgmconvolutionsolver2.hpp>
 #include <qle/models/lgmfdsolver.hpp>
+#include <qle/utilities/time.hpp>
 
 #include <ql/cashflows/averagebmacoupon.hpp>
 #include <ql/cashflows/capflooredcoupon.hpp>
@@ -127,7 +128,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                             lgm.fixing(ibor->index(), ibor->fixingDate(), t, x) +
                         RandomVariable(x.size(), ibor->spread())) *
                        RandomVariable(x.size(), ibor->accrualPeriod() * ibor->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto fix = QuantLib::ext::dynamic_pointer_cast<FixedRateCoupon>(cpn)) {
@@ -136,7 +137,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                             const RandomVariable& x,
                                                             const Handle<YieldTermStructure>& discountCurve) {
                 return multiplier * RandomVariable(x.size(), fix->amount() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto ibor = QuantLib::ext::dynamic_pointer_cast<InterpolatedIborCoupon>(cpn)) {
@@ -154,7 +155,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        (RandomVariable(x.size(), ibor->gearing()) * shortW * shortFixing + longW * longFixing +
                         RandomVariable(x.size(), ibor->spread())) *
                        RandomVariable(x.size(), ibor->accrualPeriod() * ibor->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto on = QuantLib::ext::dynamic_pointer_cast<QuantExt::OvernightIndexedCoupon>(cpn)) {
@@ -168,7 +169,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             on->includeSpread(), on->spread(), on->gearing(), on->lookback(),
                                             Null<Real>(), Null<Real>(), false, false, t, x) *
                        RandomVariable(x.size(), on->accrualPeriod() * on->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto on = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndexedCoupon>(cpn)) {
@@ -182,7 +183,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             on->spread(), on->gearing(), 0 * Days, Null<Real>(), Null<Real>(), false,
                                             false, t, x) *
                        RandomVariable(x.size(), on->accrualPeriod() * on->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto av = QuantLib::ext::dynamic_pointer_cast<QuantExt::AverageONIndexedCoupon>(cpn)) {
@@ -196,7 +197,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                           av->spread(), av->gearing(), av->lookback(), Null<Real>(), Null<Real>(),
                                           false, false, t, x) *
                        RandomVariable(x.size(), av->accrualPeriod() * av->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto bma = QuantLib::ext::dynamic_pointer_cast<QuantLib::AverageBMACoupon>(cpn)) {
@@ -209,7 +210,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                            bma->fixingDates(), bma->accrualStartDate(), bma->accrualEndDate(), false,
                                            bma->spread(), bma->gearing(), Null<Real>(), Null<Real>(), false, t, x) *
                        RandomVariable(x.size(), bma->accrualPeriod() * bma->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cf = QuantLib::ext::dynamic_pointer_cast<QuantLib::CappedFlooredCoupon>(cpn)) {
@@ -227,7 +228,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                     lgm.fixing(undibor->index(), undibor->fixingDate(), t, x) +
                                                 RandomVariable(x.size(), undibor->spread())))) *
                            RandomVariable(x.size(), undibor->accrualPeriod() * undibor->nominal() * payrec) *
-                           lgm.reducedDiscountBond(t, T, x, discountCurve);
+                           lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
                 };
                 done = true;
             }
@@ -245,7 +246,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                             cfon->cap(), cfon->floor(), cfon->localCapFloor(), cfon->nakedOption(), t,
                                             x) *
                        RandomVariable(x.size(), cfon->accrualPeriod() * cfon->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cfav =
@@ -262,7 +263,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                           cfav->cap(), cfav->floor(), cfav->localCapFloor(), cfav->nakedOption(), t,
                                           x) *
                        RandomVariable(x.size(), cfav->accrualPeriod() * cfav->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto cfbma = QuantLib::ext::dynamic_pointer_cast<QuantExt::CappedFlooredAverageBMACoupon>(cpn)) {
@@ -277,7 +278,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                            cfbma->includeSpread(), und->spread(), und->gearing(), cfbma->cap(),
                                            cfbma->floor(), cfbma->nakedOption(), t, x) *
                        RandomVariable(x.size(), cfbma->accrualPeriod() * cfbma->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto sub = QuantLib::ext::dynamic_pointer_cast<QuantExt::SubPeriodsCoupon1>(cpn)) {
@@ -289,7 +290,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        lgm.subPeriodsRate(sub->index(), sub->fixingDates(), t, x, sub->accrualFractions(), sub->type(),
                                           sub->includeSpread(), sub->spread(), sub->gearing(), sub->accrualPeriod()) *
                        RandomVariable(x.size(), sub->accrualPeriod() * sub->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         } else if (auto ra = QuantLib::ext::dynamic_pointer_cast<QuantLib::RangeAccrualFloatersCoupon>(cpn)) {
@@ -313,7 +314,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                        lgm.rangeAccrualRate(iborIndex, ra->fixingDate(), ra->observationDates(), ra->lowerTrigger(),
                                             ra->upperTrigger(), ra->gearing(), ra->spread(), T, t, x, raFixedRate) *
                        RandomVariable(x.size(), ra->accrualPeriod() * ra->nominal() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         }
@@ -326,7 +327,7 @@ NumericLgmMultiLegOptionEngineBase::CashflowInfo NumericLgmMultiLegOptionEngineB
                                                           const RandomVariable& x,
                                                           const Handle<YieldTermStructure>& discountCurve) {
                 return RandomVariable(x.size(), multiplier * c->amount() * payrec) *
-                       lgm.reducedDiscountBond(t, T, x, discountCurve);
+                       lgm.reducedDiscountBond(t, T, x, {}, discountCurve);
             };
             done = true;
         }
@@ -370,7 +371,7 @@ RandomVariable getRebatePv(const LgmVectorised& lgm, const Real t, const RandomV
                            exercise->rebatePaymentCalendar().advance(
                                lgm.parametrization()->termStructure()->referenceDate(),
                                exercise->rebateSettlementPeriod(), exercise->rebatePaymentConvention())),
-                   x, discountCurve);
+                   x, {}, discountCurve);
     } else {
         auto f = std::find(exercise->dates().begin(), exercise->dates().end(), d);
         QL_REQUIRE(f != exercise->dates().end(), "NumericLgmMultiLegOptionEngine: internal error: exercise date "
@@ -378,7 +379,7 @@ RandomVariable getRebatePv(const LgmVectorised& lgm, const Real t, const RandomV
         Size index = std::distance(exercise->dates().begin(), f);
         return RandomVariable(x.size(), exercise->rebate(index)) *
                lgm.reducedDiscountBond(
-                   t, lgm.parametrization()->termStructure()->timeFromReference(exercise->rebatePaymentDate(index)), x,
+                   t, lgm.parametrization()->termStructure()->timeFromReference(exercise->rebatePaymentDate(index)), x, {},
                    discountCurve);
     }
 }
@@ -461,6 +462,12 @@ bool NumericLgmMultiLegOptionEngineBase::instrumentIsHandled(
 }
 
 void NumericLgmMultiLegOptionEngineBase::calculate() const {
+
+    // Cash Settlement:
+    // For CollateralizedCashPrice, since we are using a single discounting curve, the additional settlement lag discounting 
+    // cancels out during the conversion of the underlying swap PV into cash amount payable on payment date, so the value is 
+    // identical to physical-settled exercise value.
+    // For ParYieldCurve, we approximate it by taking the physical-settled exercise value.
 
     std::vector<std::string> messages;
     QL_REQUIRE(
@@ -570,6 +577,22 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
     }
     Size europeanOptionCounter = optionTimes.size() - 1;
 
+    /* contingent exercise fee pv, i.e. the exercise fee weighted by the probability that the exercise it
+       attaches to occurs, selected on the same comparison that drives the exercise decision */
+
+    bool generateExerciseFeeNpv = generateAdditionalResults_ && rebatedExercise != nullptr;
+    RandomVariable exerciseFeeNpv(solver_->gridSize(), 0.0);
+
+    /* the same quantity broken down by the exercise date the fee attaches to, so that the parts sum to the
+       scalar above. An American exercise is priced on a synthetic lattice with no named date per step, so
+       the breakdown is produced for Bermudan and European exercises only. */
+
+    bool generateExerciseFeeNpvByDate = generateExerciseFeeNpv && exercise_->type() != Exercise::American;
+    std::vector<RandomVariable> exerciseFeeNpvByDate;
+    if (generateExerciseFeeNpvByDate) {
+        exerciseFeeNpvByDate.resize(optionTimes.size(), RandomVariable(solver_->gridSize(), 0.0));
+    }
+
     std::vector<RandomVariable> cache(cashflows.size());
 
     for (auto it = timeGrid.rbegin(); it != timeGrid.rend(); ++it) {
@@ -622,10 +645,20 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             auto rebateNpv =
                 getRebatePv(lgm, t_from, state, discountCurve_, rebatedExercise,
                             exercise_->type() == Exercise::American ? Null<Date>() : optionDates.at(t_from));
-            optionNpv = max(optionNpv, underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv);
+            RandomVariable exerciseValue = underlyingNpv + provisionalNpv + provisionalNpvNonCached;
+            exerciseValue += rebateNpv;
+            if (generateExerciseFeeNpv) {
+                auto exerciseNow = exerciseValue > optionNpv;
+                exerciseFeeNpv = conditionalResult(exerciseNow, -rebateNpv, exerciseFeeNpv);
+                if (generateExerciseFeeNpvByDate) {
+                    for (Size i = europeanOptionCounter + 1; i < exerciseFeeNpvByDate.size(); ++i)
+                        exerciseFeeNpvByDate[i] = applyInverseFilter(exerciseFeeNpvByDate[i], exerciseNow);
+                    exerciseFeeNpvByDate[europeanOptionCounter] = applyFilter(-rebateNpv, exerciseNow);
+                }
+            }
+            optionNpv = max(optionNpv, exerciseValue);
             if(generateAdditionalResults_) {
-                europeanOptionNpv[europeanOptionCounter--] =
-                    max(0.0, underlyingNpv + provisionalNpv + provisionalNpvNonCached + rebateNpv);
+                europeanOptionNpv[europeanOptionCounter--] = max(0.0, exerciseValue);
             }
         }
 
@@ -636,6 +669,11 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             optionNpv = solver_->rollback(optionNpv, t_from, t_to);
             if (generateAdditionalResults_) {
                 for (auto& e : europeanOptionNpv)
+                    e = solver_->rollback(e, t_from, t_to);
+            }
+            if (generateExerciseFeeNpv) {
+                exerciseFeeNpv = solver_->rollback(exerciseFeeNpv, t_from, t_to);
+                for (auto& e : exerciseFeeNpvByDate)
                     e = solver_->rollback(e, t_from, t_to);
             }
             for (auto& c : cache) {
@@ -667,7 +705,27 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
             for (Size i = 0; i < rebatedExercise->dates().size(); ++i) {
                 std::ostringstream d;
                 d << QuantLib::io::iso_date(rebatedExercise->dates()[i]);
-                additionalResults_["exerciseFee_" + d.str()] = -rebatedExercise->rebate(i);
+                const Real exerciseFee = -rebatedExercise->rebate(i);
+                additionalResults_["exerciseFee_" + d.str()] = exerciseFee;
+                const Date exerciseDate = rebatedExercise->exerciseDate(i);
+                if (exerciseDate > refDate) {
+                    additionalResults_["exerciseFeeDiscounted_" + d.str()] =
+                        exerciseFee * discountCurve_->discount(exerciseDate);
+                }
+            }
+            additionalResults_["exerciseFeeNpv"] = exerciseFeeNpv.at(0);
+            if (generateExerciseFeeNpvByDate) {
+                for (Size i = 0; i < rebatedExercise->dates().size(); ++i) {
+                    std::ostringstream d;
+                    d << QuantLib::io::iso_date(rebatedExercise->dates()[i]);
+                    additionalResults_["exerciseFeeNpv_" + d.str()] = 0.0;
+                }
+                Size i = 0;
+                for (auto const& t : optionTimes) {
+                    std::ostringstream d;
+                    d << QuantLib::io::iso_date(optionDates.at(t));
+                    additionalResults_["exerciseFeeNpv_" + d.str()] = exerciseFeeNpvByDate[i++].at(0);
+                }
             }
         }
 
@@ -675,10 +733,18 @@ void NumericLgmMultiLegOptionEngineBase::calculate() const {
         Real maxEuropeanTime;
         Date maxEuropeanDate;
         for(Size i=0;i<europeanOptionNpv.size();++i) {
-            additionalResults_["europeanOptionNpv_" + std::to_string(i)] = europeanOptionNpv[i].at(0);
-            if(europeanOptionNpv[i].at(0) > maxEuropeanNpv) {
-                maxEuropeanNpv = europeanOptionNpv[i].at(0);
-                maxEuropeanTime = *std::next(optionTimes.begin(), i);
+            Real europeanNpv = europeanOptionNpv[i].at(0);
+            auto const optionTime = *std::next(optionTimes.begin(), i);
+            if (exercise_->type() == Exercise::American) {
+                additionalResults_["europeanOptionNpv_" + std::to_string(i)] = europeanNpv;
+            } else {
+                std::ostringstream d;
+                d << QuantLib::io::iso_date(optionDates.at(optionTime));
+                additionalResults_["europeanOptionNpv_" + d.str()] = europeanNpv;
+            }
+            if(europeanNpv > maxEuropeanNpv) {
+                maxEuropeanNpv = europeanNpv;
+                maxEuropeanTime = optionTime;
                 if (auto f = optionDates.find(maxEuropeanTime); f != optionDates.end()) {
                     maxEuropeanDate = f->second;
                 }

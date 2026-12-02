@@ -112,7 +112,7 @@ public:
     capFloorVolIndexBase(const string& key, const string& configuration = Market::defaultConfiguration) const override;
 
     //! YoY Inflation CapFloor volatilities
-    Handle<QuantExt::YoYOptionletVolatilitySurface>
+    Handle<QuantLib::YoYOptionletVolatilitySurface>
     yoyCapFloorVol(const string& name, const string& configuration = Market::defaultConfiguration) const override;
 
     //! Inflation Indexes
@@ -205,6 +205,11 @@ public:
     //! Send an explicit update() call to all term structures
     void refresh(const string& configuration = Market::defaultConfiguration) override;
 
+    //! Read only access to the FX triangulation object.
+    QuantLib::ext::shared_ptr<const FXTriangulation> fxTriangulation() const {
+        return fx_;
+    }
+
 protected:
     /*! Require a market object, this can be used in derived classes to build objects lazily. If the
         method is not overwritten in a derived class, it is assumed that the class builds all market
@@ -241,7 +246,7 @@ protected:
     mutable map<pair<string, string>, Handle<Quote>> recoveryRates_;
     mutable map<pair<string, string>, Handle<OptionletVolatilityStructure>> capFloorCurves_;
     mutable map<pair<string, string>, std::pair<string, QuantLib::Period>> capFloorIndexBase_;
-    mutable map<pair<string, string>, Handle<YoYOptionletVolatilitySurface>> yoyCapFloorVolSurfaces_;
+    mutable map<pair<string, string>, Handle<QuantLib::YoYOptionletVolatilitySurface>> yoyCapFloorVolSurfaces_;
     mutable map<pair<string, string>, Handle<ZeroInflationIndex>> zeroInflationIndices_;
     mutable map<pair<string, string>, std::map<QuantLib::Period, QuantLib::Period>> zeroInflationObservationLags_;
     mutable map<pair<string, string>, Handle<YoYInflationIndex>> yoyInflationIndices_;

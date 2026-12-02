@@ -44,8 +44,8 @@ LocalVolModelBuilder::LocalVolModelBuilder(
     const std::set<Date>& simulationDates, const std::set<Date>& addDates, const Size timeStepsPerYear,
     const Type lvType, const std::vector<Real>& calibrationMoneyness, const std::string& referenceCalibrationGrid,
     const bool dontCalibrate, const Handle<YieldTermStructure>& baseCurve, const bool observeContinuum,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : AssetModelBuilderBase(curves, processes, simulationDates, addDates, timeStepsPerYear, baseCurve,
                             observeContinuum || lvType == Type::Dupire || lvType == Type::DupireFloored, curveTimes,
                             volTimesStrikes),
@@ -104,9 +104,6 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> LocalVolModelBuilder::
                     for (Size i = 0; i < calibrationMoneyness_.size(); ++i) {
                         Real strike = atmLevel * std::exp(calibrationMoneyness_[i] * atmMarketVol * std::sqrt(t));
                         Real marketVol = processes_[l]->blackVolatility()->blackVol(t, strike);
-                        // skip option with effective moneyness < 0.0001 or > 0.9999 (TODO, hardcoded limits here?)
-                        if (std::fabs(calibrationMoneyness_[i]) > 3.72)
-                            continue;
                         auto option = QuantLib::ext::make_shared<VanillaOption>(
                             QuantLib::ext::make_shared<PlainVanillaPayoff>(Option::Call, strike),
                             QuantLib::ext::make_shared<EuropeanExercise>(d));

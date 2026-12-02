@@ -65,7 +65,7 @@ public:
     Real Hprime2(const Time t) const override;
     const Array& parameterTimes(const Size) const override;
     const QuantLib::ext::shared_ptr<Parameter> parameter(const Size) const override;
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     Real direct(const Size i, const Real x) const override;
@@ -111,7 +111,7 @@ template <class TS> void Lgm1fPiecewiseLinearParametrization<TS>::initialize(con
     for (Size i = 0; i < helper2().p()->size(); ++i) {
         helper2().p()->setParam(i, inverse(1, h[i]));
     }
-    update();
+    updateParametrization();
 }
 
 // inline
@@ -148,8 +148,8 @@ template <class TS> inline Real Lgm1fPiecewiseLinearParametrization<TS>::Hprime2
     return 0.0; // almost everywhere
 }
 
-template <class TS> inline void Lgm1fPiecewiseLinearParametrization<TS>::update() const {
-    Lgm1fParametrization<TS>::update();
+template <class TS> inline void Lgm1fPiecewiseLinearParametrization<TS>::updateParametrization() const {
+    Lgm1fParametrization<TS>::updateParametrization();
     helper1().update();
     helper2().update();
 }

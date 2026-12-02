@@ -29,9 +29,12 @@ Let us discuss this section using the following example
 \begin{minted}[fontsize=\footnotesize]{xml}
 <Parameters>
   <Grid>80,3M</Grid>
+  <CashflowGrid>80,3M</CashflowGrid>
   <TimeStepsPerYear>24</TimeStepsPerYear>
   <Calendar>EUR,USD,GBP,CHF</Calendar>
   <DayCounter>ACT/ACT</DayCounter>
+  <CashflowGridCalendar>NullCalendar</CashflowGridCalendar>
+  <CashflowGridDayCounter>ACT/ACT</CashflowGridDayCounter>
   <Sequence>SobolBrownianBridge</Sequence>
   <Seed>42</Seed>
   <Samples>1000</Samples>
@@ -48,6 +51,7 @@ Let us discuss this section using the following example
 
 \begin{itemize}
 \item {\tt Grid:} Specifies the simulation time grid, here 80 quarterly steps.\footnote{For exposure calculation under DIM, the second parameter has to match the Margin Period of Risk, i.e. if {\tt MarginPeriodOfRisk} is set to for instance {\tt 2W} in a netting set definition in {\tt netting.xml}, then one has to set {\tt Grid} to for instance {\tt 80,2W}.}
+\item {\tt CashflowGrid:} Specifies the date grid used to bucket cash flows in the cashflow cube. Its calendar and day count convention can be set with {\tt CashflowGridCalendar} and {\tt CashflowGridDayCounter}; these are optional and default to NullCalendar and Actual/Actual ISDA, respectively.
 \item {\tt TimeStepsPerYear}: Minimum number of time steps per year to be used to evolve the stochastic process. This is
   useful if Euler discretization with a coarse Grid is used. Optional, defaults to null which means only the points
   specified under Grid are used to evolve the stochastic process.
@@ -223,7 +227,7 @@ The reason for having to specify one more {\tt Volatility/InitialValue} entries 
 
 \medskip
 
-Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configuration_bs} or \ref{lst:simulation_model_fx_configuration_lv}
+Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configuration_bs}, \ref{lst:simulation_model_fx_configuration_lv}, \ref{lst:simulation_model_fx_configuration_heston}
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -244,6 +248,8 @@ Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configu
         <Expiries>1Y,2Y,3Y,4Y,5Y,10Y</Expiries>
         <Strikes/>
       </CalibrationOptions>
+      <GenericMcEngineSamples>8192</GenericMcEngineSamples>
+      <GenericMcEngineTimeStepsPerYear>24</GenericMcEngineTimeStepsPerYear>
     </CrossCcyLGM>
     <CrossCcyLGM foreignCcy="USD">
       <!-- ... -->
@@ -282,6 +288,31 @@ Each FX model is specified by a block as in \ref{lst:simulation_model_fx_configu
 \label{lst:simulation_model_fx_configuration_lv}
 \end{listing}
 
+\begin{listing}[H]
+%\hrule\medskip
+\begin{minted}[fontsize=\footnotesize]{xml}
+<CrossAssetModel>
+  <!-- ... -->
+  <ForeignExchangeModels>
+    <Heston foreignCcy="default">
+      <DomesticCcy>EUR</DomesticCcy>
+        <CalibrationMoneyness>-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0</CalibrationMoneyness>
+        <CalibrationGrid>40,3M</CalibrationGrid>
+        <CalibrationMethod>PiecewiseBootstrap</CalibrationMethod>
+        <InitialValues>0.04,1.0,0.5,-0.5,0.04</InitialValues>
+        <FixedValues>false,false,false,false,false</FixedValues>
+        <GenericMcEngineSamples>8192</GenericMcEngineSamples>
+        <GenericMcEngineTimeStepsPerYear>24</GenericMcEngineTimeStepsPerYear>
+    </Heston>
+    <!-- ... -->
+  </ForeignExchangeModels>
+  <!-- ... -->
+<CrossAssetModel>
+\end{minted}
+\caption{Simulation model FX configuration Heston}
+\label{lst:simulation_model_fx_configuration_heston}
+\end{listing}
+
 CrossCcyLGM sections are defined by foreign currency, but we also support a default configuration as above for the IR
 model parametrisations.  Within each CrossCcyLGM section, the interpretation of elements is as follows:
 
@@ -295,6 +326,8 @@ model parametrisations.  Within each CrossCcyLGM section, the interpretation of 
 \item {\tt CalibrationOptions: } Choice of calibration instruments by expiry and strike, strikes can be empty (implying
 the default, ATMF options), or explicitly specified (in terms of FX rates as absolute strike values, in delta notation
 such as $\pm 25D$, $ATMF$ for at the money). There have to be at least one more calibration options configured than {\tt Sigma/TimeGrid} entries were given
+\item {\tt GenericMcEngineSamples: } If the MC engine is used to calibrate the fx component (because the ir model is not LGM1F), the number of samples to use. Optional, defaults to 8192.
+\item {\tt GenericMcEngineTimeStepsPerYear: } If the MC engine is used to calibrate the fx component, the number of time steps to use. Optional, defaults to 24.
 \end{itemize}
 
 The parameters for the local volatility specification have the following meaning:
@@ -305,6 +338,23 @@ The parameters for the local volatility specification have the following meaning
 \item {\tt StochasticRatesCorrection: } Handling of the stochastic interest rates. Allowed values: None.
 \item {\tt CalibrationMoneyness: } Specification of calibrating options for one expiry in terms of standardized moneyness. For model AndreasenHuge.
 \item {\tt CalibrationGrid: } Specification of the expiries that are used for the calibration. For model AndreasenHuge.
+\end{itemize}
+
+The parameters for the Heston specification have the following meaning:
+
+\begin{itemize}
+\item {\tt DomesticCcy: } Domestic currency completing the FX pair
+\item {\tt CalibrationMoneyness: } Specification of calibrating options for one expiry in terms of standardized
+  moneyness.
+\item {\tt CalibrationGrid: } Specification of the expiries that are used for the calibration.
+\item {\tt CalibrationMethod: } Choices are ``None'', ``ConstantBestFit'', ``PiecewiseBestFit'', ``PiecewiseBootstrap''.
+\item {\tt InitialValues: }Initial values for the five (constant) model parameters in order $\theta$, $\kappa$,
+  $\sigma$, $\rho$, $v_0$, e.g. $0.04, 1.0, 0.5, -0.5, 0.04$
+\item {\tt FixedValues: } Comma-separated list of booleans to indicate which of the five parameters above shall be kept
+  fixed in the ``ConstantBestFit'' calibration (see below), same order as the parmeters above, e.g. none fixed = ``N, N,
+  N, N, N''
+\item {\tt GenericMcEngineSamples: } The number of samples to use in the MC engine used for calibration. Optional, defaults to 8192.
+\item {\tt GenericMcEngineTimeStepsPerYear: } The number of time steps to use in the MC engine used for calibration. Optional, defaults to 24.
 \end{itemize}
 
 \medskip
@@ -561,15 +611,62 @@ be a maturity period e.g.\ \lstinline!5Y!. The \lstinline!Strike! should be an a
 
 % commodity models
 
-For commodity simulation we currently provide one model, as described in the methodology appendix.
-Commodity model components are specified by commodity name, by a block as follows
+For commodity simulation we currently provide two models, as described in the Commodity Model  paper:
+\begin{itemize}
+\item Schwartz model (1-factor model), 
+\item  Schwartz  model with Andersen parametrisation (2-factor model), as outlined in Listing \ref{lst:simulation_model_com_configuration}
+\end{itemize}
+ 
+ %
+CommodityModels sections may contain both model components; CommoditySchwartz and CommoditySchwartz2fAndersen  -as outlined in Listing \ref{lst:simulation_model_com_configuration}-. 
+Model sections are defined by commodity name, but we also support a default configuration as above for the IR and FX model parameterisations. 
+
+The following elements are common for model components:
+
+\begin{itemize}
+\item {\tt Currency: } Currency of denomination
+\item {\tt CalibrationType:} Choose between {\em BestFit},  {\em Bootstrap},  {\em FirstBestFitThanBootstrap}  and {\em None}.  The choice {\em None} will deactivate calibration as usual. {\em BestFit} will attempt to set the model parameter(s) such that the error in matching calibration instrument prices is minimised.  The option {\em Bootstrap} will iteratively attempt to calibrate the time dependent seasonality factor to the calibration instrument prices. The option {\em FirstBestFitThanBootstrap} will first attempt to fit the model parameters (kappa and sigma) as in {\em BestFit} option. Then, time dependent seasonality parameter is bootstrapped as in {\em Bootstrap} option.
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike. Expiry entries can be tenors (e.g. {\tt 1Y}), explicit dates (e.g. {\tt 2027-06-15}) or continuation expiries (e.g. {\tt c1,c2}). Strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
+\item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.        
+\end{itemize}
+%
+
+Further CommoditySchwartz model  is parameterised in terms of two constant (non-time dependent) $\sigma$ and $\kappa$ and a seasonality parameter which can be constant or piecewise constant (see appendix). Within each CommoditySchwartz section, the interpretation of elements is as follows:
+%
+\begin{itemize}
+\item {\tt Sigma/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Sigma/InitialValue:} Initial value of the constant parameter
+\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
+\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Seasonality/ParamType:} Parameter type can be either Constant or Piecewise. It can be left empty if ParamType is Constant
+\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
+\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry	
+\end{itemize}
+%
+
+On the other hand, CommoditySchwartz2fAndersen model is parametrised with four constant parameters  $\sigma_{short}$, $\sigma_{long}$, $\rho$  and $\kappa$ and a piecewise constant seasonality parameter. Within each CommoditySchwartz2fAndersen section, the interpretation of elements is as follows:%
+\begin{itemize}
+\item {\tt SigmaShort/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt SigmaShort/InitialValue:} Initial value of the constant parameter
+\item {\tt SigmaLong/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt SigmaLong/InitialValue:} Initial value of the constant parameter
+\item {\tt Kappa/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Kappa/InitialValue:} Initial value of the constant parameter
+\item {\tt Rho/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Rho/InitialValue:} Initial value of the constant parameter
+\item {\tt Seasonality/Calibrate:} Flag to enable/disable calibration of this particular parameter
+\item {\tt Seasonality/ParamType:} Only parameter type Piecewise is supported. If it is left empty, defaults to Piecewise
+\item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter
+\item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  
+\end{itemize}
 
 \begin{listing}[H]
 \begin{minted}[fontsize=\footnotesize]{xml}
 <CrossAssetModel>
   <!-- ... -->
   <CommodityModels>
-    <CommoditySchwartz name="default">
+    <CommoditySchwartz name="WTI">
       <Currency>EUR</Currency>
       <CalibrationType>None</CalibrationType>
       <Sigma>
@@ -580,18 +677,49 @@ Commodity model components are specified by commodity name, by a block as follow
         <Calibrate>Y</Calibrate>
         <InitialValue>0.1</InitialValue>
       </Kappa>
+      <Seasonality>
+          <Calibrate>true</Calibrate>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid>
+          <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
+        </Seasonality>
       <CalibrationOptions>
-           ...
+        <Expiries>c1,c2,c3,c4,c5,c10</Expiries>
+        <Strikes/>
       </CalibrationOptions>
       <DriftFreeState>false</DriftFreeState>
     </CommoditySchwartz>
-    <CommoditySchwartz name="WTI">
-      <!-- ... -->
-    </CommoditySchwartz>
-    <CommoditySchwartz name="NG">
-      <!-- ... -->
-    </CommoditySchwartz>
-      <!-- ... -->
+    <CommoditySchwartz2fAndersen name="NG">
+      <Currency>EUR</Currency>
+      <CalibrationType>None</CalibrationType>
+      <SigmaShort>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </SigmaShort>
+      <SigmaLong>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </SigmaLong>
+      <Rho>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </Rho>
+      <Kappa>
+        <Calibrate>Y</Calibrate>
+        <InitialValue>0.1</InitialValue>
+      </Kappa>
+      <Seasonality>
+          <Calibrate>true</Calibrate>
+          <ParamType>Piecewise</ParamType>
+          <TimeGrid>1, 2, 3, 4, 5, 10 </TimeGrid>
+          <InitialValue>0.01, 0.01, 0.01, 0.01, 0.01, 0.01 </InitialValue>
+        </Seasonality>
+      <CalibrationOptions>
+        <Expiries>c1,c2,c3,c4,c5,c10</Expiries>
+        <Strikes/>
+      </CalibrationOptions>
+      <DriftFreeState>false</DriftFreeState>
+    </CommoditySchwartz2fAndersen>
   </CommodityModels>
   <!-- ... -->
 <CrossAssetModel>
@@ -615,7 +743,7 @@ Within each CommoditySchwartz section, the interpretation of elements is as foll
 \item {\tt Seasonality/ParamType:} Initial time grid for this parameter, can be left empty if ParamType is Constant
 \item {\tt Seasonality/TimeGrid:} Initial time grid for this parameter. If ParamType is Constant, there should be a single entry
 \item {\tt Seasonality/InitialValue:} Vector of initial values. Size of the vector should be identical to the size of TimeGrid vector.  For {\em Bootstrap} this is ignored.  If ParamType is Constant, there should be a single entry
-\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike, strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
+\item {\tt CalibrationOptions:} Choice of calibration instruments by expiry and strike. Expiry entries can be tenors (e.g. {\tt 1Y}), explicit dates (e.g. {\tt 2027-06-15}) or continuation expiries (e.g. {\tt c1,c2}). Strikes can be empty 	(implying the default, ATMF options), or explicitly specified (in terms of commodity prices as absolute strike values).
 \item {\tt DriftFreeState[Optional]:} Boolean to switch between the two implementations of the state variable, see appendix. By default this is set to {\tt false}.
 \end{itemize}
 
@@ -673,6 +801,16 @@ There are two methods in ORE for commodity volatility simulation:
 \item Simulating ATM volatilities only (and shifting other strikes relative to this using the $T_{0}$ smile). In this case set {\tt <SimulateATMOnly>} to true.
 \item Simulating the full volatility surface. The node {\tt <SimulateATMOnly>} should be omitted or set to false, and explicit moneyness levels for simulation should be provided.
 \end{itemize}
+
+For a commodity volatility surface with normal vols, moneyness is expressed as strike minus forward instead of strike over forward, because commodity prices can be zero or negative. This is enabled per commodity name by setting {\tt <AbsoluteMoneyness>} to true within the corresponding {\tt <Name>} node, defaults to false. The node is ignored for lognormal vols.
+
+For commodity curves in the simulation market, pillars can be specified either as tenors or as continuation expiries:
+\begin{itemize}
+\item {\tt <Tenors name="...">...</Tenors>} uses tenor-based pillars.
+\item {\tt <FutureContinuationIndices name="...">...</FutureContinuationIndices>} uses continuation expiry indices (non-negative integers).
+\end{itemize}
+The optional {\tt name} attribute behaves as for other keyed market configuration entries. If omitted or set to an empty string, the entry is treated as default. For a given key, only one representation can be used.
+If both are present for the same key, this is a configuration error.
 
 Swaption volatilities are taken to be a surface by default.
 There are two methods in ORE for swaption volatility cube simulation:
@@ -751,6 +889,12 @@ multipliers $1$ and $-2$, respectively.
 
 For intraday power use cases, CurveAlgebra can also be used to map an intraday power curve key to the underlying
 commodity curve key, e.g. for consolidated sensitivity reporting.
+
+For yield curves, a base curve is applied at the time being requested on the target curve, so that a shift of a base
+curve pillar lying strictly between two target curve pillars is reflected in the target curve. This requires spreaded
+term structures to be enabled in the scenario sim market. When spreaded term structures are disabled, the target curve
+has no reference curve to divide by and the base curve is instead resampled onto the target curve's own pillar grid, in
+which case a base curve shift between two target curve pillars is interpolated away.
 
 
 \begin{longlisting}
@@ -840,6 +984,16 @@ commodity curve key, e.g. for consolidated sensitivity reporting.
       <TimeExtrapolation>Flat</TimeExtrapolation>
       <StrikeExtrapolation>Flat</StrikeExtrapolation>
   </EquityVolatilities>
+  ...
+  <Commodities>
+    <Simulate>true</Simulate>
+    <Names>
+      <Name>ICE:B</Name>
+      <Name>NYMEX:NG</Name>
+    </Names>
+    <Tenors name="ICE:B">1M,2M,3M,6M,1Y</Tenors>
+    <FutureContinuationIndices name="NYMEX:NG">1,2,3,4,5,6,7,8,9,10,11,12</FutureContinuationIndices>
+  </Commodities>
   ...
   <BenchmarkCurves>
     <BenchmarkCurve>

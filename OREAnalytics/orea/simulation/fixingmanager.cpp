@@ -17,10 +17,15 @@
 */
 
 #include <orea/simulation/fixingmanager.hpp>
+#include <ored/portfolio/bond.hpp>
+#include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/forwardbond.hpp>
+#include <ored/portfolio/swap.hpp>
+#include <ored/utilities/bondindexbuilder.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
 #include <ored/utilities/flowanalysis.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 
@@ -31,6 +36,7 @@
 #include <qle/cashflows/overnightindexedcoupon.hpp>
 #include <qle/indexes/fallbackiborindex.hpp>
 #include <qle/indexes/genericindex.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/utilities/inflation.hpp>
 
 #include <ql/cashflows/averagebmacoupon.hpp>
@@ -61,8 +67,10 @@ inline Date nextValidFixingDate(Date d, const QuantLib::ext::shared_ptr<Index>& 
 
 FixingManager::~FixingManager() { reset(); }
 
-FixingManager::FixingManager(Date anchor, Mode mode)
-    : anchor_(std::move(anchor)), mode_(mode), fixingsEnd_(anchor_), modifiedFixingHistory_(false) {}
+FixingManager::FixingManager(Date anchor, Mode mode,
+                             const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& engineFactory)
+    : anchor_(std::move(anchor)), mode_(mode), engineFactory_(engineFactory), fixingsEnd_(anchor_),
+      modifiedFixingHistory_(false) {}
 
 void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
                                const QuantLib::ext::shared_ptr<Market>& market, const std::string& configuration) {
@@ -85,7 +93,16 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                     fixingMap_[*market->equityCurve(index->familyName(), configuration)].insert(dates.begin(),
                                                                                                 dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<BondIndex>(rawIndex)) {
-                    QL_FAIL("FixingManager: BondIndex not handled");
+                    // The parsed index has no bond or pricing engine.
+                    if (engineFactory_) {
+                        BondIndexBuilder builder(index->securityName(), index->dirty(), index->relative(),
+                                                 index->fixingCalendar(), index->conditionalOnSurvival(), engineFactory_);
+                        fixingMap_[builder.bondIndex()].insert(dates.begin(), dates.end());
+                    } else {
+                        StructuredTradeErrorMessage(t, "FixingManager: no fixings are added for index '" + name + "'",
+                                                    "BondIndex projections require an engine factory, none was provided").log();
+                        continue;
+                    }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<CommodityIndex>(rawIndex)) {
                     // for comm indices with non-daily expiries the expiry date's day of month is 1 always
                     Date safeExpiryDate = index->expiryDate();
@@ -100,7 +117,18 @@ void FixingManager::initialise(const QuantLib::ext::shared_ptr<Portfolio>& portf
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<GenericIndex>(rawIndex)) {
                     QL_FAIL("FixingManager: GenericIndex not handled");
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(rawIndex)) {
-                    QL_FAIL("FixingManager: ConstantMaturityBondIndex not handled");
+                    // Like BondIndex, building the index needs an engine factory. Unlike BondIndex, a CMB index
+                    // can only fix at its bond's start date (forecastFixing requires fixingDate == bondStartDate_),
+                    // so build a separate forward-starting index per required date.
+                    if (engineFactory_) {
+                        CMBIndexBuilder cmbBuilder(index->name(), engineFactory_, true);
+                        for (const auto& d : dates)
+                            fixingMap_[cmbBuilder.bondIndex(d)].insert(d);
+                    } else {
+                        StructuredTradeErrorMessage(t, "FixingManager: no fixings are added for index '" + name + "'",
+                                                    "CMB projections require an engine factory, none was provided").log();
+                        continue;
+                    }
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<IborIndex>(rawIndex)) {
                     fixingMap_[*market->iborIndex(name, configuration)].insert(dates.begin(), dates.end());
                 } else if (auto index = QuantLib::ext::dynamic_pointer_cast<SwapIndex>(rawIndex)) {
@@ -186,6 +214,10 @@ Rate getFixing(const QuantLib::ext::shared_ptr<Index>& index, const Date& curren
     if (auto comm = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityIndex>(index);
         comm != nullptr && comm->expiryDate() < currentFixingDate) {
         currentFixing = comm->priceCurve()->price(currentFixingDate);
+    } else if (auto cmb = QuantLib::ext::dynamic_pointer_cast<QuantExt::ConstantMaturityBondIndex>(index)) {
+        // A CMB index only fixes at its bond start date; forecast there directly rather than at the generic
+        // currentFixingDate (which would route through the historical lookup and fail).
+        currentFixing = cmb->forecastFixing(cmb->bond()->startDate());
     } else {
         currentFixing = index->fixing(currentFixingDate);
     }
@@ -202,34 +234,68 @@ void FixingManager::applyFixingsBackwardFlat(const Date& start, const Date& end)
                "FixingManager::applyFixing(): mode backward flat requires end date ("
                    << end << ") = today (" << today << "). Internal error, check orchestration.");
 
-    for (auto const& [index, dates] : fixingMap_) {
+    auto applyForIndex = [&](const QuantLib::ext::shared_ptr<Index>& index, const std::set<Date>& dates) {
 
         Date fixStart = start;
         Date fixEnd = end;
+        Size initialCorrection = start == anchor_ ? 1 : 0;
         Date currentFixingDate;
-
         getStartEndCurrentDate(index, fixStart, fixEnd, currentFixingDate);
 
-        auto l = dates.lower_bound(fixStart);
-        auto h = dates.lower_bound(fixEnd);
+        // Inflation indices need special treatment: an inflation-linked instrument repriced at an
+        // arbitrary simulation date looks up CPI at the inflation-period start covering (date - lag),
+        // which is generally NOT one of the required coupon/valuation dates. We therefore fill EVERY
+        // inflation-period start spanned by the window.
+        if (auto zii = QuantLib::ext::dynamic_pointer_cast<ZeroInflationIndex>(index)) {
+            if (fixStart < fixEnd) {
+                Rate currentFixing = getFixing(index, currentFixingDate);
+                TimeSeries<Real> history;
+                for (Date p = fixStart; p <= fixEnd; p = inflationPeriod(p + Period(zii->frequency()), zii->frequency()).first) {
+                    history[p] = currentFixing;
+                    modifiedFixingHistory_ = true;
+                }
+                if (!history.empty())
+                    index->addFixings(history, true);
+            }
+            return;
+        }
+
+        // Now handle the non-inflation indices
+
+        auto l = dates.upper_bound(fixStart - initialCorrection);
+        auto h = dates.upper_bound(fixEnd);
 
         if (!dates.empty() && l != h) {
 
             Rate currentFixing = getFixing(index, currentFixingDate);
 
             TimeSeries<Real> history;
-            for (auto const& d : dates) {
-                if (d >= fixStart && d < fixEnd) {
-                    if (index->isValidFixingDate(d)) {
-                        history[d] = currentFixing;
-                        modifiedFixingHistory_ = true;
-                    }
+            for (auto date = l; date != h; date++) {
+                if (index->isValidFixingDate(*date)) {
+                    history[*date] = currentFixing;
+                    modifiedFixingHistory_ = true;
                 }
-                if (d >= fixEnd)
-                    break;
             }
             index->addFixings(history, true);
         }
+    };
+
+    // all non-bond indices first. Computing a BondIndex or CMB fixing reprices the underlying bond,
+    // which may be inflation-linked (or otherwise reference other indices); those underlying fixings
+    // must already be present in the IndexManager before the bond is priced.
+    for (auto const& [index, dates] : fixingMap_) {
+        if (QuantLib::ext::dynamic_pointer_cast<BondIndex>(index) ||
+            QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(index))
+            continue;
+        applyForIndex(index, dates);
+    }
+
+    // bond and CMB indices, now that their underlying fixings (e.g. CPI) are available.
+    for (auto const& [index, dates] : fixingMap_) {
+        if (!QuantLib::ext::dynamic_pointer_cast<BondIndex>(index) &&
+            !QuantLib::ext::dynamic_pointer_cast<ConstantMaturityBondIndex>(index))
+            continue;
+        applyForIndex(index, dates);
     }
 }
 
@@ -242,7 +308,7 @@ void FixingManager::applyFixingsProjected(const Date& start, const Date& end) {
 
     std::map<Date, std::set<QuantLib::ext::shared_ptr<Index>, detail::IndexComparator>> dateMap;
 
-    for(auto const& [index, dates] : fixingMap_) {
+    for (auto const& [index, dates] : fixingMap_) {
 
         Date fixStart = start;
         Date fixEnd = end;
@@ -253,15 +319,9 @@ void FixingManager::applyFixingsProjected(const Date& start, const Date& end) {
         auto l = dates.lower_bound(fixStart);
         auto h = dates.lower_bound(fixEnd);
 
-        if (!dates.empty() && l != h) {
-            for (auto const& d : dates) {
-                if (d >= fixStart && d < fixEnd) {
-                    if (index->isValidFixingDate(d)) {
-                        dateMap[d].insert(index);
-                    }
-                }
-                if (d >= fixEnd)
-                    break;
+        for (auto date = l; date != h; ++date) {
+            if (index->isValidFixingDate(*date)) {
+                dateMap[*date].insert(index);
             }
         }
     }

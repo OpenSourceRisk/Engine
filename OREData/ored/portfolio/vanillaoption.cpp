@@ -21,15 +21,21 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/vanillaoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
+#include <ored/portfolio/optionwrapper.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/instruments/vanillaoption.hpp>
 #include <ql/instruments/quantovanillaoption.hpp>
 #include <qle/instruments/vanillaforwardoption.hpp>
 #include <qle/instruments/cashsettledeuropeanoption.hpp>
 #include <qle/instruments/cashsettledamericanoption.hpp>
+#include <qle/instruments/cashflowresults.hpp>
 
 using namespace QuantLib;
 using QuantExt::CashSettledEuropeanOption;
@@ -44,7 +50,7 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 
     // If underlying currency is empty, then set to payment currency by default.
     // If non-empty, then check if the currencies are different for a Quanto payoff
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     Currency underlyingCurrency = underlyingCurrency_.empty() ? ccy : underlyingCurrency_;
     bool sameCcy = underlyingCurrency == ccy;
     
@@ -81,8 +87,11 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
     string configuration = Market::defaultConfiguration;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
 
-    Currency npvCurrency = parseCurrencyWithMinors(npvCurrency_);
+    Currency npvCurrency = CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_);
     std::optional<Currency> cashSettlementCurrency;
+    Date cashSettlementPaymentDate;
+    QuantLib::ext::shared_ptr<Instrument> cashSettlementExerciseInstrument;
+    string cashSettlementExerciseTradeType;
 
     if (exerciseType == Exercise::European && settlementType == Settlement::Cash) {
         // We have a European cash settled option.
@@ -102,6 +111,8 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
             }
             QL_REQUIRE(paymentDate >= expiryDate_, "Payment date must be greater than or equal to expiry date.");
         }
+        cashSettlementPaymentDate = paymentDate;
+        cashSettlementExerciseTradeType = tradeType_ + "EuropeanCS";
 
         QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
         std::optional<Date> cashSettlementFixingDate;
@@ -132,47 +143,47 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
 
             cashSettlementCurrency = npvCurrency;
         }
-        // Use cash settlement option if the payment date is after the expiry date or if the cash settlement
-        if (paymentDate > expiryDate_ || ((npvCurrency != ccy) && sameCcy)) {
-            QL_REQUIRE(sameCcy, "Payment date must equal expiry date for a Quanto payoff. Trade: " << id() << ".");
+        const QuantLib::ext::optional<OptionExerciseData>& oed = option_.exerciseData();
+        bool exercised = false;
+        Real exercisePrice = Null<Real>();
+        if (oed) {
+            QL_REQUIRE(oed->date() == expiryDate_, "The supplied exercise date ("
+                                                       << io::iso_date(oed->date())
+                                                       << ") should equal the option's expiry date ("
+                                                       << io::iso_date(expiryDate_) << ").");
+            exercised = true;
+            exercisePrice = oed->price();
+        }
 
-            // Build a QuantExt::CashSettledEuropeanOption if payment date is strictly greater than expiry.
-
-            // Has the option been marked as exercised
-            const QuantLib::ext::optional<OptionExerciseData>& oed = option_.exerciseData();
-            bool exercised = false;
-            Real exercisePrice = Null<Real>();
-            if (oed) {
-                QL_REQUIRE(oed->date() == expiryDate_, "The supplied exercise date ("
-                                                           << io::iso_date(oed->date())
-                                                           << ") should equal the option's expiry date ("
-                                                           << io::iso_date(expiryDate_) << ").");
-                exercised = true;
-                exercisePrice = oed->price();
+        if (option_.isAutomaticExercise()) {
+            QL_REQUIRE(index_, "Option trade " << id() << " has automatic exercise so we need a valid index.");
+            string indexName = indexName_;
+            if (indexName.empty()) {
+                indexName = index_->name();
+                if (assetClassUnderlying_ == AssetClass::EQ)
+                    indexName = "EQ-" + indexName;
             }
+            requiredFixings_.addFixingDate(expiryDate_, indexName, paymentDate);
+        }
 
-            // If automatic exercise, we will need an index fixing on the expiry date.
-            if (option_.isAutomaticExercise()) {
-                QL_REQUIRE(index_, "Option trade " << id() << " has automatic exercise so we need a valid index.");
-                // If index name has not been populated, use logic here to populate it from the index object.
-                string indexName = indexName_;
-                if (indexName.empty()) {
-                    indexName = index_->name();
-                    if (assetClassUnderlying_ == AssetClass::EQ)
-                        indexName = "EQ-" + indexName;
-                }
-                requiredFixings_.addFixingDate(expiryDate_, indexName, paymentDate);
-            }
-
-            // Build the instrument
-            LOG("Build CashSettledEuropeanOption for trade " << id());
-            vanilla = QuantLib::ext::make_shared<CashSettledEuropeanOption>(
+        const bool useCashSettledInstrument =
+            paymentDate > expiryDate_ || ((npvCurrency != ccy) && sameCcy);
+        if (useCashSettledInstrument || engineFactory->engineData()->hasProduct(cashSettlementExerciseTradeType)) {
+            cashSettlementExerciseInstrument = QuantLib::ext::make_shared<CashSettledEuropeanOption>(
                 type, strike_.value(), expiryDate_, paymentDate, option_.isAutomaticExercise(), index_, exercised,
                 exercisePrice, fxIndex, cashSettlementFixingDate);
+        }
+
+        // Use cash settlement option if the payment date is after the expiry date or if the cash settlement
+        if (useCashSettledInstrument) {
+            QL_REQUIRE(sameCcy, "Payment date must equal expiry date for a Quanto payoff. Trade: " << id() << ".");
+
+            LOG("Build CashSettledEuropeanOption for trade " << id());
+            vanilla = cashSettlementExerciseInstrument;
 
             // Allow for a separate pricing engine that takes care of payment on a date after expiry. Do this by
             // appending 'EuropeanCS' to the trade type.
-            tradeTypeBuilder = tradeType_ + "EuropeanCS";
+            tradeTypeBuilder = cashSettlementExerciseTradeType;
 
             // Update the maturity date.
             maturity_ = paymentDate;
@@ -220,6 +231,8 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
             }
             QL_REQUIRE(paymentDate >= expiryDate_, "Payment date must be greater than or equal to expiry date.");
         }
+        cashSettlementPaymentDate = paymentDate;
+        cashSettlementExerciseTradeType = tradeType_ + "AmericanCS";
 
         QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex;
         std::optional<Date> cashSettlementFixingDate;
@@ -254,47 +267,47 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
             cashSettlementCurrency = npvCurrency;
         }
 
-        // Use cash settlement option if the payment date is after the expiry date or if the cash settlement
-        if (paymentDate > expiryDate_ || ((npvCurrency != ccy) && sameCcy)) {
-            QL_REQUIRE(sameCcy, "Payment date must equal expiry date for a Quanto payoff. Trade: " << id() << ".");
+        const QuantLib::ext::optional<OptionExerciseData>& oed = option_.exerciseData();
+        bool exercised = false;
+        Real exercisePrice = Null<Real>();
+        if (oed) {
+            QL_REQUIRE(oed->date() == expiryDate_, "The supplied exercise date ("
+                                                       << io::iso_date(oed->date())
+                                                       << ") should equal the option's expiry date ("
+                                                       << io::iso_date(expiryDate_) << ").");
+            exercised = true;
+            exercisePrice = oed->price();
+        }
 
-            // Build a QuantExt::CashSettledAmericanOption if payment date is strictly greater than expiry.
-
-            // Has the option been marked as exercised
-            const QuantLib::ext::optional<OptionExerciseData>& oed = option_.exerciseData();
-            bool exercised = false;
-            Real exercisePrice = Null<Real>();
-            if (oed) {
-                QL_REQUIRE(oed->date() == expiryDate_, "The supplied exercise date ("
-                                                           << io::iso_date(oed->date())
-                                                           << ") should equal the option's expiry date ("
-                                                           << io::iso_date(expiryDate_) << ").");
-                exercised = true;
-                exercisePrice = oed->price();
+        if (option_.isAutomaticExercise()) {
+            QL_REQUIRE(index_, "Option trade " << id() << " has automatic exercise so we need a valid index.");
+            string indexName = indexName_;
+            if (indexName.empty()) {
+                indexName = index_->name();
+                if (assetClassUnderlying_ == AssetClass::EQ)
+                    indexName = "EQ-" + indexName;
             }
+            requiredFixings_.addFixingDate(expiryDate_, indexName, paymentDate);
+        }
 
-            // If automatic exercise, we will need an index fixing on the expiry date.
-            if (option_.isAutomaticExercise()) {
-                QL_REQUIRE(index_, "Option trade " << id() << " has automatic exercise so we need a valid index.");
-                // If index name has not been populated, use logic here to populate it from the index object.
-                string indexName = indexName_;
-                if (indexName.empty()) {
-                    indexName = index_->name();
-                    if (assetClassUnderlying_ == AssetClass::EQ)
-                        indexName = "EQ-" + indexName;
-                }
-                requiredFixings_.addFixingDate(expiryDate_, indexName, paymentDate);
-            }
-
-            // Build the instrument
-            LOG("Build CashSettledAmericanOption for trade " << id());
-            vanilla = QuantLib::ext::make_shared<QuantExt::CashSettledAmericanOption>(
+        const bool useCashSettledInstrument =
+            paymentDate > expiryDate_ || ((npvCurrency != ccy) && sameCcy);
+        if (useCashSettledInstrument || engineFactory->engineData()->hasProduct(cashSettlementExerciseTradeType)) {
+            cashSettlementExerciseInstrument = QuantLib::ext::make_shared<QuantExt::CashSettledAmericanOption>(
                 type, strike_.value(), expiryDate_, paymentDate, option_.isAutomaticExercise(), index_, exercised,
                 exercisePrice, fxIndex, cashSettlementFixingDate);
+        }
+
+        // Use cash settlement option if the payment date is after the expiry date or if the cash settlement
+        if (useCashSettledInstrument) {
+            QL_REQUIRE(sameCcy, "Payment date must equal expiry date for a Quanto payoff. Trade: " << id() << ".");
+
+            LOG("Build CashSettledAmericanOption for trade " << id());
+            vanilla = cashSettlementExerciseInstrument;
 
             // Allow for a separate pricing engine that takes care of payment on a date after expiry. Do this by
             // appending 'AmericanCS' to the trade type.
-            tradeTypeBuilder = tradeType_ + "AmericanCS";
+            tradeTypeBuilder = cashSettlementExerciseTradeType;
 
             // Update the maturity date.
             maturity_ = paymentDate;
@@ -396,11 +409,20 @@ void VanillaOptionTrade::build(const QuantLib::ext::shared_ptr<ore::data::Engine
         configuration = quantoVanillaOptionBuilder->configuration(MarketContext::pricing);
     }
 
-    setInstrumentWrapper(vanilla, discountCurve, npvCurrency, configuration, engineFactory);
+    if (cashSettlementExerciseInstrument && cashSettlementExerciseInstrument != vanilla) {
+        auto exerciseBuilder = QuantLib::ext::dynamic_pointer_cast<VanillaOptionEngineBuilder>(
+            engineFactory->builder(cashSettlementExerciseTradeType));
+        QL_REQUIRE(exerciseBuilder, "No engine builder found for trade type " << cashSettlementExerciseTradeType);
+        cashSettlementExerciseInstrument->setPricingEngine(
+            exerciseBuilder->engine(assetName_, ccy, discountCurve, expiryDate_, true, cashSettlementCurrency));
+    }
+
+    setInstrumentWrapper(vanilla, discountCurve, npvCurrency, configuration, engineFactory, builder, exerciseType,
+                         cashSettlementPaymentDate, cashSettlementExerciseInstrument);
 }
 
 void VanillaOptionTrade::setNotionalAndCurrencies() {
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     npvCurrency_ = ccy.code();
     // Cash settled option with settlementdata
     Settlement::Type settlementType = parseSettlementType(option_.settlement());
@@ -458,26 +480,40 @@ pair<Option::Type, ext::shared_ptr<StrikedTypePayoff>> VanillaOptionTrade::payof
 }
 
 void VanillaOptionTrade::setInstrumentWrapper(const ext::shared_ptr<Instrument>& mainInstrument,
-    const string& discountCurve, const Currency& npvCurrency, const string& configuration,
-    const ext::shared_ptr<EngineFactory>& engineFactory)
-{
-    Real longShortIndicator = parsePositionType(option_.longShort()) == Position::Long ? 1.0 : -1.0;
+                                              const string& discountCurve, const Currency& npvCurrency,
+                                              const string& configuration,
+                                              const ext::shared_ptr<EngineFactory>& engineFactory,
+                                              const ext::shared_ptr<EngineBuilder>& builder,
+                                              Exercise::Type exerciseType,
+                                              const Date& cashSettlementPaymentDate,
+                                              const ext::shared_ptr<Instrument>& cashSettlementExerciseInstrument) {
+    Position::Type positionType = parsePositionType(option_.longShort());
+    Real longShortIndicator = positionType == Position::Long ? 1.0 : -1.0;
     Real mainMultiplier = quantity_ * longShortIndicator;
 
     // Get any premiums that need to be added to the wrapper.
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mainMultiplier,
-        option_.premiumData(), -longShortIndicator, npvCurrency, discountCurve, engineFactory, configuration);
-
-    // Update maturity if necessary.
+    bool isLong = positionType == Position::Long;
+    if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::European) {
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
+            quantity_);
+    } else if (cashSettlementPaymentDate != Date() && exerciseType == Exercise::American) {
+        auto exerciseValue = cashSettlementExerciseInstrument ? cashSettlementExerciseInstrument : mainInstrument;
+        instrument_ = ext::make_shared<AmericanOptionWrapper>(mainInstrument, npvCurrency.code(), discountCurve, isLong,
+            expiryDate_, cashSettlementPaymentDate, false,
+            ext::make_shared<VanillaInstrument>(exerciseValue, npvCurrency.code(), discountCurve), quantity_,
+            quantity_);
+    } else {
+        instrument_ = ext::make_shared<VanillaInstrument>(mainInstrument, npvCurrency.code(), discountCurve,
+            mainMultiplier);
+    }
+    Date lastPremiumDate = instrument_->addPremiums(mainMultiplier, option_.premiumData(), -longShortIndicator,
+                                                    npvCurrency, discountCurve, engineFactory, configuration, builder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
-
-    // Set the final instrument wrapper.
-    instrument_ = ext::make_shared<VanillaInstrument>(
-        mainInstrument, mainMultiplier, additionalInstruments, additionalMultipliers);
 }
 
 } // namespace data

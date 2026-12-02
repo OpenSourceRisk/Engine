@@ -26,16 +26,16 @@
 #include <ored/portfolio/referencedatafactory.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/underlying.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/utilities/xmlutils.hpp>
-#include <ql/patterns/singleton.hpp>
+#include <ql/instruments/bond.hpp>
 #include <ql/time/date.hpp>
-#include <ql/time/period.hpp>
 #include <set>
 #include <tuple>
 
 namespace ore {
 namespace data {
+
+class Trade;
 
 //! Base class for reference data
 /*! Each reference datum object is a subclass of this base and has it's own accessor functions.
@@ -468,8 +468,12 @@ public:
 
     vector<QuantLib::ext::shared_ptr<Trade>> getTrades() const;
 
+    const std::vector<std::string>& fxTerms() const { return fxTerms_; }
+
 private:
     std::string tradecomponents_;
+    // Optional FX index strings that may be needed by a trade referencing this basket.
+    std::vector<std::string> fxTerms_;
 };
 
 

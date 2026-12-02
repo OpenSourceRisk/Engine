@@ -1,0 +1,29 @@
+<Conventions>
+  <Deposit>
+    <Id>EUR-ON-DEPOSIT-ESTER</Id>
+    <IndexBased>true</IndexBased>
+    <Index>EUR-ESTER</Index>
+  </Deposit>
+  <OIS>
+    <Id>EUR-ESTER-OIS</Id>
+    <SpotLag>1</SpotLag>
+    <Index>EUR-ESTER</Index>
+    <FixedDayCounter>A360</FixedDayCounter>
+    <PaymentLag>1</PaymentLag>
+    <EOM>false</EOM>
+    <FixedFrequency>Annual</FixedFrequency>
+    <FixedConvention>MF</FixedConvention>
+    <FixedPaymentConvention>MF</FixedPaymentConvention>
+    <Rule>Backward</Rule>
+  </OIS>
+  <FX>
+    <Id>EUR-CAD-FX</Id>
+    <SpotDays>2</SpotDays>
+    <SourceCurrency>EUR</SourceCurrency>
+    <TargetCurrency>CAD</TargetCurrency>
+    <PointsFactor>10000</PointsFactor>
+    <AdvanceCalendar>TARGET,CA,US-FED</AdvanceCalendar>
+    <SpotRelative>true</SpotRelative>
+    <Convention>MF</Convention>
+  </FX>
+</Conventions>

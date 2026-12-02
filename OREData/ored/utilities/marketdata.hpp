@@ -30,6 +30,10 @@
 
 #include <string>
 
+namespace QuantLib {
+class IborIndex;
+}
+
 namespace ore {
 namespace data {
 
@@ -110,7 +114,11 @@ QuantLib::ext::shared_ptr<QuantExt::FxIndex> buildFxIndex(const string& fxIndex,
                                                   const QuantLib::ext::shared_ptr<Market>& market, const string& configuration,
                                                   bool useXbsCurves = false);
 
-std::tuple<Natural, Calendar, BusinessDayConvention> getFxIndexConventions(const string& index);
+//! Get an FX convention given an FX index or an FX pair.
+QuantLib::ext::shared_ptr<FXConvention> getFxConvention(const string& indexOrPair);
+
+//! Get subset of details from an FX or commodity forward convention given an FX index or an FX pair.
+std::tuple<Natural, Calendar, BusinessDayConvention> getFxIndexConventions(const string& indexOrPair);
 
 std::pair<QuantLib::Month, QuantLib::Natural> getMonthYear(const std::string& expiry);
 
@@ -120,6 +128,15 @@ std::pair<Date, Date> getOiFutureStartEndDate(QuantLib::Month contractMonth, Qua
 
 Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
                            FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM);
+
+Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
+                         FutureConvention::DateGenerationRule rule = FutureConvention::DateGenerationRule::IMM,
+                         const QuantLib::Period& gapToNextFuture = 3 * QuantLib::Months);
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
+                        const QuantLib::Date& startDate, QuantLib::Month expiryMonth,
+                        QuantLib::Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule);
 
 /*! convert the creditCurveId into the internal name for the index tranche credit curve*/
 std::string indexTrancheSpecificCreditCurveName(const std::string& creditCurveId, const double assumedRecoveryRate);

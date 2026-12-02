@@ -23,12 +23,15 @@
 
 #pragma once
 
+#include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/marketdatum.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
 #include <ql/time/date.hpp>
 #include <ql/types.hpp>
+
 #include <string>
+#include <variant>
 
 namespace ore {
 namespace data {
@@ -58,25 +61,20 @@ Date getDateFromDateOrPeriod(const string& token, Date asof, QuantLib::Calendar 
 /*!
   \ingroup marketdata
  */
-boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date> parseFxPeriod(const string& s);
+FXForwardQuote::Term parseFxPeriod(const string& s);
 
-QuantLib::Period
-fxFwdQuoteTenor(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term);
+QuantLib::Period fxFwdQuoteTenor(const FXForwardQuote::Term& term);
 
-QuantLib::Period
-fxFwdQuoteStartTenor(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                     const QuantLib::ext::shared_ptr<FXConvention>& fxConvention = nullptr);
+QuantLib::Period fxFwdQuoteStartTenor(const FXForwardQuote::Term& term,
+    const QuantLib::ext::shared_ptr<FXConvention>& fxConvention = nullptr);
 
-bool matchFxFwdStringTerm(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                          const FXForwardQuote::FxFwdString& fxfwdString);
+bool matchFxFwdStringTerm(const FXForwardQuote::Term& term, FXForwardQuote::FxFwdString fxfwdString);
 
-QuantLib::Date
-fxFwdQuoteDate(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term);
+QuantLib::Date fxFwdQuoteDate(const FXForwardQuote::Term& term);
 
-bool matchFxFwdDate(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                    const Date& d);
+bool matchFxFwdDate(const FXForwardQuote::Term& term, const Date& d);
 
-bool isFxFwdDateBased(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term);
+bool isFxFwdDateBased(const FXForwardQuote::Term& term);
 
 } // namespace data
 } // namespace ore

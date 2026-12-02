@@ -67,7 +67,7 @@ public:
  */
 class NPVCalculator : public ValuationCalculator {
 public:
-    //! base ccy and index to write to,add aggregate flows between sim dates [d(i), d(i+1)] to npv at d(i+1)
+    //! base ccy and index to write to, add aggregate flows between sim dates (d(i), d(i+1)] to npv at d(i+1)
     NPVCalculator(const std::string& baseCcyCode, Size index = 0, bool laxFxConversion = false,
                   bool includeAggregateFlows = false)
         : baseCcyCode_(baseCcyCode), index_(index), laxFxConversion_(laxFxConversion),
@@ -99,15 +99,15 @@ protected:
     std::vector<Size> tradeCcyIndex_;
 };
 
-//! CashflowCalculator
+//! NpvCubeCashflowCalculator
 /*! Calculates the cashflow, converted to base ccy, from t to t+1, this interval is defined by the provided dategrid
  *  The interval is (t, t+1], i.e. we exclude todays flows and include flows that fall exactly on t+1.
  *  For t0 we do nothing (and so the cube will have a 0 value)
  */
-class CashflowCalculator : public ValuationCalculator {
+class NpvCubeCashflowCalculator : public ValuationCalculator {
 public:
     //! Constructor takes the base ccy, date grid and index of cube to write to.
-    CashflowCalculator(const std::string& baseCcyCode, const Date& t0Date, const QuantLib::ext::shared_ptr<DateGrid>& dateGrid,
+    NpvCubeCashflowCalculator(const std::string& baseCcyCode, const Date& t0Date, const QuantLib::ext::shared_ptr<DateGrid>& dateGrid,
                        Size index)
         : baseCcyCode_(baseCcyCode), t0Date_(t0Date), dateGrid_(dateGrid), index_(index) {}
 
@@ -175,8 +175,8 @@ private:
 class CashflowReportCalculator : public ValuationCalculator {
 public:
     CashflowReportCalculator(const std::string& baseCcyCode, const bool includePastCashflows,
-                             std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cfCube)
-        : baseCcyCode_(baseCcyCode), includePastCashflows_(includePastCashflows), cfCube_(cfCube) {}
+                             std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cashflowCube)
+        : baseCcyCode_(baseCcyCode), includePastCashflows_(includePastCashflows), cashflowCube_(cashflowCube) {}
 
     void calculate(const QuantLib::ext::shared_ptr<Trade>& trade, Size tradeIndex,
                    const QuantLib::ext::shared_ptr<SimMarket>& simMarket,
@@ -196,7 +196,7 @@ public:
 private:
     std::string baseCcyCode_;
     bool includePastCashflows_;
-    std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cfCube_;
+    std::vector<std::vector<std::vector<TradeCashflowReportData>>>& cashflowCube_;
 };
 
 //! ExerciseCalculator

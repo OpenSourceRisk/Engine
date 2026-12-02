@@ -20,9 +20,10 @@
 #include <ql/option.hpp>
 #include <ql/settings.hpp>
 
+#include <algorithm>
+#include <iostream>
 #include <ql/pricingengines/swap/discountingswapengine.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
-#include <iostream>
 
 using namespace QuantLib;
 using namespace std;
@@ -30,34 +31,33 @@ using namespace std;
 namespace ore {
 namespace data {
 
-OptionWrapper::OptionWrapper(const QuantLib::ext::shared_ptr<Instrument>& inst, const bool isLongOption,
-                             const std::vector<Date>& exerciseDate, const std::vector<Date>& settlementDate,
-                             const bool isPhysicalDelivery,
-                             const std::vector<QuantLib::ext::shared_ptr<Instrument>>& undInst, const Real multiplier,
-                             const Real undMultiplier,
-                             const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
-                             const std::vector<Real>& additionalMultipliers)
-    : InstrumentWrapper(inst, multiplier, additionalInstruments, additionalMultipliers), isLong_(isLongOption),
-      isPhysicalDelivery_(isPhysicalDelivery), contractExerciseDates_(exerciseDate),
+OptionWrapper::OptionWrapper(const QuantLib::ext::shared_ptr<Instrument>& inst, const std::string& npvCurrency,
+    const std::string& discountCurve, const bool isLongOption, const std::vector<Date>& exerciseDate,
+    const std::vector<Date>& settlementDate, const bool isPhysicalDelivery,
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>& undInst, const Real multiplier,
+    const Real undMultiplier, const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments,
+    const std::vector<Real>& additionalMultipliers, std::vector<LegInfo> legInfo)
+    : InstrumentWrapper(inst, npvCurrency, discountCurve, multiplier * (isLongOption ? 1.0 : -1.0),
+          additionalInstruments, additionalMultipliers, std::move(legInfo)),
+      isLong_(isLongOption), isPhysicalDelivery_(isPhysicalDelivery), contractExerciseDates_(exerciseDate),
       effectiveExerciseDates_(exerciseDate), settlementDates_(settlementDate), underlyingInstruments_(undInst),
-      activeUnderlyingInstrument_(undInst.at(0)), multiplier2_(isLong_ ? 1.0 : -1.0), undMultiplier_(undMultiplier),
-      exercised_(false), exercisable_(true), exerciseDate_(Date()), settlementDate_(Date()) {
-    QL_REQUIRE(exerciseDate.size() == undInst.size(), "number of exercise dates ("
-                                                          << exerciseDate.size()
-                                                          << ") must be equal to underlying instrument vector size ("
-                                                          << undInst.size() << ")");
-
-    QL_REQUIRE(exerciseDate.size() == settlementDate.size(), "number of exercise dates ("
-                                                          << exerciseDate.size()
-                                                          << ") must be equal to the number of settlement dates ("
-                                                          << settlementDate.size() << ")");
+      activeUnderlyingInstrument_(undInst.at(0)), undMultiplier_(undMultiplier) {
+    QL_REQUIRE(exerciseDate.size() == undInst.size(),
+        "number of exercise dates (" << exerciseDate.size() << ") must be equal to underlying instrument vector size ("
+                                     << undInst.size() << ")");
+    QL_REQUIRE(exerciseDate.size() == settlementDate.size(),
+        "number of exercise dates (" << exerciseDate.size() << ") must be equal to the number of settlement dates ("
+                                     << settlementDate.size() << ")");
 }
 
 void OptionWrapper::initialise(const vector<Date>& dateGrid) {
+    for (const auto& underlying : underlyingInstruments_)
+        underlying->initialise(dateGrid);
     // set "effective" exercise dates which get used to determine exercise during cube valuation
     // this is necessary since there is no guarantee that actual exercise dates are included in
     // the valuation date grid
     Date today = Settings::instance().evaluationDate();
+    initialisationDate_ = today;
     for (Size i = 0; i < contractExerciseDates_.size(); ++i) {
         effectiveExerciseDates_[i] = Null<Date>();
         if (contractExerciseDates_[i] > today && contractExerciseDates_[i] <= dateGrid.back()) {
@@ -73,103 +73,118 @@ void OptionWrapper::initialise(const vector<Date>& dateGrid) {
 }
 
 void OptionWrapper::reset() {
+    for (const auto& underlying : underlyingInstruments_)
+        underlying->reset();
+    activeUnderlyingInstrument_ = underlyingInstruments_.front();
     exercised_ = false;
     exerciseDate_ = Date();
-    settlementDate_ = Date();
-    cachedExerciseValue_ = QuantLib::Null<Real>();
+    exerciseSettlementDate_ = Date();
+    exerciseValue_ = QuantLib::Null<Real>();
 }
 
 Real OptionWrapper::NPV() const {
-    Real addNPV = additionalInstrumentsNPV();
-
+    Real addNpv = additionalInstrumentsNPV();
     Date today = Settings::instance().evaluationDate();
+
+    // make the exercise decision, if the trade was not exercised yet
     if (!exercised_) {
-
-        bool isExerciseDate = false;
-	for (Size i = 0; i < effectiveExerciseDates_.size(); ++i) {
-            if (today == effectiveExerciseDates_[i]) {
-	        isExerciseDate = true;
-		break;
-	    }
-	}
-
-	if (!isExerciseDate) {
-	    // Cache NPV along the path for later exercise with cash settlement,
-	    // i.e. as a proxy for the cash settlement amount if the instrument isn't priced on exercise date anymore
-	    cachedNpv_ = multiplier2() * getTimedNPV(instrument_) * multiplier_;
-	}
-	else {
-	    // now exercise if we are one an exercise date
-	    for (Size i = 0; i < effectiveExerciseDates_.size(); ++i) {
-	        if (today == effectiveExerciseDates_[i]) {
-		    if (exercise()) {
-		        exercised_ = true;
-			exerciseDate_ = today;
-			settlementDate_ = settlementDates_[i];
-                        multiplier2_ *= undMultiplier_;
-			// update the cached NPV if available on exercise date
-			if (!instrument_->isExpired())
-			    cachedNpv_ = multiplier2() * getTimedNPV(instrument_) * multiplier_;
-		    }
-		}
-	    }
-	}
+        auto it = std::lower_bound(effectiveExerciseDates_.begin(), effectiveExerciseDates_.end(), today);
+        bool exerciseToday = it != effectiveExerciseDates_.end() && today == *it;
+        if (exerciseToday && exercise()) {
+            exercised_ = true;
+            exerciseDate_ = today;
+            exerciseSettlementDate_ = settlementDates_[std::distance(effectiveExerciseDates_.begin(), it)];
+        }
     }
-    
-    if (exercised_) {
-        if (isPhysicalDelivery_) {
-            Real npv = multiplier2() * getTimedNPV(activeUnderlyingInstrument_);
-            return npv + addNPV;
-	}
-	else { // cash settlement
-	    ext::optional<bool> inc = Settings::instance().includeTodaysCashFlows();
-	    if (detail::simple_event(settlementDate_).hasOccurred(today, inc))
-	        return 0.0;
-	    else
-	        return cachedNpv_ + addNPV;
-	}
+
+    // return the npv
+    if (!exercised_) {
+        return addNpv + getTimedNPV(instrument_) * multiplier();
     } else {
-        // if not exercised we just return the original option's NPV
-        Real npv = multiplier2() * getTimedNPV(instrument_) * multiplier_;
-        return npv + addNPV;
+        if (isPhysicalDelivery_) {
+            return addNpv + getTimedNPV(activeUnderlyingInstrument_) * (isLong() ? 1.0 : -1.0) * underlyingMultiplier();
+        } else {
+            if (detail::simple_event(exerciseSettlementDate_)
+                    .hasOccurred(today, Settings::instance().includeTodaysCashFlows()))
+                return 0.0;
+            else
+                return exerciseValue_ * (isLong() ? 1.0 : -1.0) + addNpv;
+        }
     }
 }
 
 const std::map<std::string, QuantLib::ext::any>& OptionWrapper::additionalResults() const {
-    static std::map<std::string, QuantLib::ext::any> emptyMap;
     NPV();
-    if (exercised_) {
-        if (activeUnderlyingInstrument_ != nullptr)
-            return activeUnderlyingInstrument_->additionalResults();
-        else
-            return emptyMap;
-    } else {
-        return instrument_->additionalResults();
+    return exercised_ ? activeUnderlyingInstrument_->additionalResults() : instrument_->additionalResults();
+}
+
+
+std::vector<TradeCashflowReportData> OptionWrapper::cashflows(const std::string& baseCurrency,
+    const QuantLib::ext::shared_ptr<ore::data::Market>& market, const std::string& configuration,
+    const bool includePastCashflows, const CashflowWindow* window, const CashflowDataMode mode) const {
+
+    // in mode Report, just fall back on the default implementation of cashflows
+
+    if (mode == CashflowDataMode::Report)
+        return InstrumentWrapper::cashflows(baseCurrency, market, configuration, includePastCashflows, window, mode);
+
+    // in mode Core, add premiums (identified by LegCashflowInclusion::Always), and if exercised either underlying flows
+    // for physical exercise, or cash settlement amount for cash exercise
+
+    Date asof = Settings::instance().evaluationDate();
+
+    std::vector<TradeCashflowReportData> result;
+
+    for(auto const& l : legInfo_) {
+        if(l.legCashflowInclusion == LegCashflowInclusion::Always) {
+            for (auto const& flow : l.leg) {
+                if (window ? !window->contains(flow->date()) : (flow->hasOccurred(asof) && !includePastCashflows))
+                    continue;
+                result.emplace_back();
+                result.back().payDate = flow->date();
+                result.back().amount = (l.legPayer ? -1.0 : 1.0) * flow->amount() * multiplier();
+                result.back().currency = l.legCurrency;
+            }
+        }
     }
+
+    if(exercised_) {
+        if (isPhysicalDelivery_) {
+            auto tmp = activeUnderlyingInstrument_->cashflows(baseCurrency, market, configuration, includePastCashflows,
+                window, mode);
+            result.insert(result.end(), tmp.begin(), tmp.end());
+        } else {
+            if (window ? window->contains(exerciseSettlementDate_)
+                       : !(detail::simple_event(exerciseSettlementDate_).hasOccurred(asof) && !includePastCashflows)) {
+                // FIXME simplification: the exercise value might is not compounded to the settlement date and is not
+                // separated into possible flow contributions (different currencies, different signs)
+                result.emplace_back();
+                result.back().payDate = exerciseSettlementDate_;
+                result.back().amount = exerciseValue_ * (isLong() ? 1.0 : -1.0);
+                result.back().currency = activeUnderlyingInstrument_->npvCurrency();
+            }
+        }
+    }
+
+    return result;
 }
 
 bool EuropeanOptionWrapper::exercise() const {
     if (!exercisable_)
         return false;
-
-    // for European Exercise, we only require that underlying has positive PV
-    Real value = getTimedNPV(activeUnderlyingInstrument_) * undMultiplier_;
-    cachedExerciseValue_ = value;
-    return value > 0.0;
+    exerciseValue_ = getTimedNPV(activeUnderlyingInstrument_) * underlyingMultiplier();
+    return exerciseValue_ > 0.0;
 }
 
 bool AmericanOptionWrapper::exercise() const {
     if (!exercisable_)
         return false;
-
     if (Settings::instance().evaluationDate() == effectiveExerciseDates_.back()) {
-        Real value = getTimedNPV(activeUnderlyingInstrument_) * undMultiplier_;
-	cachedExerciseValue_ = value;
-        return value > 0.0;
+        exerciseValue_ = getTimedNPV(activeUnderlyingInstrument_) * underlyingMultiplier();
+        return exerciseValue_ > 0.0;
     } else {
-        Real value = getTimedNPV(activeUnderlyingInstrument_) * undMultiplier_ - getTimedNPV(instrument_) * multiplier_;
-	cachedExerciseValue_ = value;
-        return value > 0.0;
+        exerciseValue_ = getTimedNPV(activeUnderlyingInstrument_) * underlyingMultiplier();
+        return exerciseValue_ > getTimedNPV(instrument_) * std::abs(multiplier());
     }
 }
 
@@ -182,14 +197,12 @@ bool BermudanOptionWrapper::exercise() const {
     for (Size i = 0; i < effectiveExerciseDates_.size(); ++i) {
         if (today == effectiveExerciseDates_[i]) {
             activeUnderlyingInstrument_ = underlyingInstruments_[i];
-	    break;
+            break;
         }
     }
-
-    Real value = getTimedNPV(activeUnderlyingInstrument_) * undMultiplier_ - getTimedNPV(instrument_) * multiplier_;
-    cachedExerciseValue_ = value;
-    
-    return value > 0.0;
+    exerciseValue_ = getTimedNPV(activeUnderlyingInstrument_) * underlyingMultiplier();
+    return exerciseValue_ > getTimedNPV(instrument_) * std::abs(multiplier());
 }
+
 } // namespace data
 } // namespace ore

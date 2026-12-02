@@ -19,9 +19,8 @@
 #include <ored/portfolio/knockoutswap.hpp>
 #include <ored/scripting/utilities.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/legdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
@@ -195,7 +194,7 @@ void KnockOutSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // clang-format on
 
     script_[""] = ScriptedTradeScriptData(
-	mc_script, "value", {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
+	mc_script, "value", {}, {{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
 	{}, {}, {}, {});
 
     // AMC variant: backward induction keyed on coupon payment dates (FixedSchedule ∪ FloatSchedule).
@@ -273,7 +272,7 @@ void KnockOutSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory
     // clang-format on
 
     script_["AMC"] = ScriptedTradeScriptData(
-	amc_script, "value",
+        amc_script, "value", {}, 
 	{{"currentNotional", "Notional"}, {"notionalCurrency", "PayCurrency"}, {"Alive", "Alive"}},
 	{},
 	{ScriptedTradeScriptData::NewScheduleData("AllPayAndSimDates", "Join", {"_AMC_SimDates", "FixedSchedule", "FloatSchedule"})},

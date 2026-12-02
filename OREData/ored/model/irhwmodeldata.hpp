@@ -23,7 +23,8 @@
 
 #pragma once
 
-#include <vector>
+#include <ql/math/array.hpp>
+#include <ql/math/matrix.hpp>
 
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/types.hpp>
@@ -33,6 +34,7 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/xmlutils.hpp>
+#include <vector>
 
 namespace ore {
 namespace data {
@@ -47,33 +49,31 @@ using namespace QuantLib;
  */
 class HwModelData : public IrModelData {
 public:
+    virtual ~HwModelData() {}
+
     //! Default constructor
     HwModelData()
-        : IrModelData("HwModel", "", CalibrationType::None), calibrateKappa_(false), kappaType_(ParamType::Constant),
-          calibrateSigma_(false), sigmaType_(ParamType::Constant) {}
+        : IrModelData("HWModel", "", CalibrationType::None), calibrateSigma_(false), sigmaType_(ParamType::Constant),
+          calibrateKappa_(false), kappaType_(ParamType::Constant) {}
 
     //! Detailed constructor
-    HwModelData(std::string qualifier, CalibrationType calibrationType, bool calibrateKappa, ParamType kappaType,
-                std::vector<Time> kappaTimes, std::vector<QuantLib::Array> kappaValues, bool calibrateSigma,
-                ParamType sigmaType, std::vector<Time> sigmaTimes, std::vector<QuantLib::Matrix> sigmaValues,
+    HwModelData(std::string qualifier, CalibrationType calibrationType, bool calibrateSigma, ParamType sigmaType,
+                std::vector<Time> sigmaTimes, std::vector<QuantLib::Matrix> sigmaValues, bool calibrateKappa,
+                ParamType kappaType, std::vector<Time> kappaTimes, std::vector<QuantLib::Array> kappaValues,
                 std::vector<std::vector<double>> pcaLoadings = {}, bool calibratePcaSigma0 = false,
                 ParamType pcaSigma0Type = ParamType::Constant, std::vector<double> pcaSigma0Times = {},
                 std::vector<double> pcaSigma0Values = {}, std::vector<double> pcaSigmaRatios = {},
                 std::vector<std::string> optionExpiries = std::vector<std::string>(),
                 std::vector<std::string> optionTerms = std::vector<std::string>(),
                 std::vector<std::string> optionStrikes = std::vector<std::string>())
-        : IrModelData("HwModel", qualifier, calibrationType), calibrateKappa_(calibrateKappa), kappaType_(kappaType),
-          kappaTimes_(std::move(kappaTimes)), kappaValues_(std::move(kappaValues)), calibrateSigma_(calibrateSigma),
-          sigmaType_(sigmaType), sigmaTimes_(std::move(sigmaTimes)), sigmaValues_(std::move(sigmaValues)),
+        : IrModelData("HWModel", qualifier, calibrationType), calibrateSigma_(calibrateSigma), sigmaType_(sigmaType),
+          sigmaTimes_(std::move(sigmaTimes)), sigmaValues_(std::move(sigmaValues)), calibrateKappa_(calibrateKappa),
+          kappaType_(kappaType), kappaTimes_(std::move(kappaTimes)), kappaValues_(std::move(kappaValues)),
           pcaLoadings_(pcaLoadings), calibratePcaSigma0_(calibratePcaSigma0), pcaSigma0Type_(pcaSigma0Type),
           pcaSigma0Times_(std::move(pcaSigma0Times)), pcaSigma0Values_(std::move(pcaSigma0Values)),
           pcaSigmaRatios_(std::move(pcaSigmaRatios)), optionExpiries_(optionExpiries), optionTerms_(optionTerms),
           optionStrikes_(optionStrikes) {}
 
-    //! Clear list of calibration instruments
-    void clear() override;
-
-    //! Reset member variables to defaults
     void reset() override;
 
     //! \name Serialisation
@@ -84,16 +84,15 @@ public:
 
     //! \name Setters/Getters
     //@{
+    bool& calibrateSigma() { return calibrateSigma_; }
+    ParamType& sigmaType() { return sigmaType_; }
+    std::vector<Time>& sigmaTimes() { return sigmaTimes_; }
+    std::vector<QuantLib::Matrix>& sigmaValues() { return sigmaValues_; }
 
     bool& calibrateKappa() { return calibrateKappa_; }
     ParamType& kappaType() { return kappaType_; }
     std::vector<Time>& kappaTimes() { return kappaTimes_; }
     std::vector<Array>& kappaValues() { return kappaValues_; }
-
-    bool& calibrateSigma() { return calibrateSigma_; }
-    ParamType& sigmaType() { return sigmaType_; }
-    std::vector<Time>& sigmaTimes() { return sigmaTimes_; }
-    std::vector<QuantLib::Matrix>& sigmaValues() { return sigmaValues_; }
 
     std::vector<std::vector<double>>& pcaLoadings() { return pcaLoadings_; }
     bool& calibratePcaSigma0() { return calibratePcaSigma0_; }
@@ -109,20 +108,19 @@ public:
 
     //! \name Operators
     //@{
-    bool operator==(const HwModelData& rhs);
-    bool operator!=(const HwModelData& rhs);
+    bool operator==(const HwModelData& rhs) const = default;
     //@}
 
-private:
-    bool calibrateKappa_;
-    ParamType kappaType_;
-    std::vector<Time> kappaTimes_;
-    std::vector<QuantLib::Array> kappaValues_;
-
+protected:
     bool calibrateSigma_;
     ParamType sigmaType_;
     std::vector<Time> sigmaTimes_;
     std::vector<QuantLib::Matrix> sigmaValues_;
+
+    bool calibrateKappa_;
+    ParamType kappaType_;
+    std::vector<Time> kappaTimes_;
+    std::vector<QuantLib::Array> kappaValues_;
 
     std::vector<std::vector<double>> pcaLoadings_;
     bool calibratePcaSigma0_ = false;

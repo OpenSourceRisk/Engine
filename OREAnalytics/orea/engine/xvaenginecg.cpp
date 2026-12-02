@@ -16,7 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/reportwriters/xvareportwriter.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/cube/npvcube.hpp>
 #include <orea/cube/npvsensicube.hpp>
 #include <orea/cube/sensitivitycube.hpp>
@@ -47,7 +49,6 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/weighted_sum.hpp>
 #include <boost/bimap.hpp>
-#include <boost/timer/timer.hpp>
 
 namespace ore {
 namespace analytics {
@@ -140,18 +141,18 @@ XvaEngineCG::XvaEngineCG(const Mode mode, const Size nThreads, const Date& asof,
 
 void XvaEngineCG::buildT0Market() {
     DLOG("XvaEngineCG: build init market");
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     initMarket_ = QuantLib::ext::make_shared<ore::data::TodaysMarket>(
         asof_, todaysMarketParams_, loader_, curveConfigs_, continueOnError_, true, true, referenceData_, false,
         iborFallbackConfig_, false, true, useAtParCouponsCurves_);
-    timing_t0_ = timer.elapsed().wall;
+    timing_t0_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: build init market done");
 }
 
 void XvaEngineCG::buildSsm() {
     DLOG("XvaEngineCG: build sim market");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     // note: set useSpreadedTermStructures == true here even if sensi config does not have that
     simMarket_ = QuantLib::ext::make_shared<ore::analytics::ScenarioSimMarket>(
@@ -160,14 +161,14 @@ void XvaEngineCG::buildSsm() {
 
     simMarketObs_ = static_pointer_cast<ore::data::Market>(simMarket_);
 
-    timing_ssm_ = timer.elapsed().wall;
+    timing_ssm_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: build sim market done");
 }
 
 void XvaEngineCG::buildCam() {
     DLOG("XvaEngineCG: build cam model builder");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     // note: sim market has one config only, no in-ccy config to calibrate IR components
     // TODO: hardcoded "allowChangingFallbacks" to false here, we might want to revisit this when calculating e.g.
@@ -254,14 +255,14 @@ void XvaEngineCG::buildCam() {
 
     model_->calculate();
 
-    timing_parta_ = timer.elapsed().wall;
+    timing_parta_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: build cam cg model done - graph size is " << model_->computationGraph()->size());
 }
 
 void XvaEngineCG::buildPortfolio() {
     DLOG("XvaEngineCG: build trades (" << portfolio_->size() << ").");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     QL_REQUIRE(engineData_, "XvaEngineCG: no engine data given.");
     auto edCopy = QuantLib::ext::make_shared<EngineData>(*engineData_);
@@ -279,7 +280,7 @@ void XvaEngineCG::buildPortfolio() {
 
     portfolio_->build(engineFactory_, "xva engine cg", true, useAtParCouponsTrades_);
 
-    timing_pf_ = timer.elapsed().wall;
+    timing_pf_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: build trades (" << portfolio_->size() << ") done.");
 }
 
@@ -341,7 +342,7 @@ void XvaEngineCG::buildCgPartB() {
     // Build computation graph for all trades ("part B") and
     // - store npv, amc npv nodes
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     tradeExposureValuation_.resize(portfolio_->trades().size(),
@@ -389,7 +390,7 @@ void XvaEngineCG::buildCgPartB() {
                 // store main ql instrument and its multipliers in provisional qlInstruments container
 
                 std::set<std::pair<QuantLib::ext::shared_ptr<QuantLib::Instrument>, Real>> qlInstruments{
-                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier() * wrapper->multiplier2())};
+                    std::make_pair(wrapper->qlInstrument(), wrapper->multiplier())};
 
                 // extract fees resp. store non-fees as al instruments to be processed in qlInstruments container
 
@@ -546,7 +547,7 @@ void XvaEngineCG::buildCgPartB() {
             g->endRedBlock();
     }
 
-    timing_partb_ = timer.elapsed().wall;
+    timing_partb_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: build computation graph for all trades done - graph size is "
          << model_->computationGraph()->size());
 }
@@ -655,7 +656,7 @@ void XvaEngineCG::buildCgPartC() {
 
     // This constitutes part C of the computation graph spanning "trade m range end ... lastExposureNode"
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     if (mode_ == Mode::Full || !tradeLevelBreakDown_ || enableDynamicIM_) {
@@ -680,7 +681,7 @@ void XvaEngineCG::buildCgPartC() {
         }
     }
 
-    timing_partc_ = timer.elapsed().wall;
+    timing_partc_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: add exposure nodes to graph done - graph size is "
          << g->size() << ", generateTradeLevelExposure = " << std::boolalpha << tradeLevelBreakDown_);
 }
@@ -688,7 +689,7 @@ void XvaEngineCG::buildCgPartC() {
 void XvaEngineCG::buildCgDynamicIM() {
     DLOG("XvaEngineCG: add dynamic im nodes to graph (part C2)");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     QL_REQUIRE(pfExposureLocalBaseCcy_.size() == valuationDates_.size() + 1,
@@ -731,14 +732,14 @@ void XvaEngineCG::buildCgDynamicIM() {
         dynamicImInfo_.back().pfExposureLocalBaseCcy = pfExposureLocalBaseCcy_[i];
     }
 
-    timing_partc2_ = timer.elapsed().wall;
+    timing_partc2_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: add dynamic im nodes to graph done - graph size is " << g->size());
 }
 
 void XvaEngineCG::buildCgPP() {
     DLOG("XvaEngineCG: add cg post processor (part D)");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     // Add post processor
@@ -760,7 +761,7 @@ void XvaEngineCG::buildCgPP() {
             cg_add(*g, cvaNode_, cg_mult(*g, defaultProb, cg_max(*g, pfExposureValuation_[i], cg_const(*g, 0.0))));
     }
 
-    timing_partd_ = timer.elapsed().wall;
+    timing_partd_ = (QuantExt::os::nanosecondsClock() - timer);
     DLOG("XvaEngineCG: add cg post processor done - graph size is " << g->size());
 }
 
@@ -812,7 +813,7 @@ void XvaEngineCG::doForwardEvaluation() {
 
     DLOG("XvaEngineCG: do forward evaluation");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     // Populate constants and model parameters
@@ -823,12 +824,12 @@ void XvaEngineCG::doForwardEvaluation() {
     }
     populateConstants(values_, valuesExternal_);
     populateModelParameters(baseModelParams_, values_, valuesExternal_);
-    timing_popparam_ = timer.elapsed().wall;
+    timing_popparam_ = (QuantExt::os::nanosecondsClock() - timer);
 
     // Populate random variates
 
     populateRandomVariates(values_, valuesExternal_);
-    timing_poprv_ = timer.elapsed().wall - timing_popparam_;
+    timing_poprv_ = (QuantExt::os::nanosecondsClock() - timer) - timing_popparam_;
 
     rvMemMax_ = numberOfStochasticRvs(values_) + numberOfStochasticRvs(xvaDerivatives_) +
                 numberOfStochasticRvs(dynamicIMDerivatives_);
@@ -973,7 +974,7 @@ void XvaEngineCG::doForwardEvaluation() {
 
     rvMemMax_ = std::max(rvMemMax_, numberOfStochasticRvs(values_) + numberOfStochasticRvs(xvaDerivatives_)) +
                 numberOfStochasticRvs(dynamicIMDerivatives_);
-    timing_fwd_ = timer.elapsed().wall - timing_poprv_;
+    timing_fwd_ = (QuantExt::os::nanosecondsClock() - timer) - timing_poprv_;
 
     DLOG("XvaEngineCG: do forward evaluation done");
 }
@@ -1036,7 +1037,7 @@ void XvaEngineCG::populateAsd() {
 
     DLOG("XvaEngineCG: populate asd.");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     for (Size k = 0; k < valuationDates_.size(); ++k) {
         // set numeraire
@@ -1065,7 +1066,7 @@ void XvaEngineCG::populateAsd() {
         }
     }
 
-    timing_asd_ = timer.elapsed().wall;
+    timing_asd_ = (QuantExt::os::nanosecondsClock() - timer);
 
     DLOG("XvaEngineCG: populate asd done.");
 }
@@ -1076,7 +1077,7 @@ void XvaEngineCG::populateNpvOutputCube() {
 
     DLOG("XvaEngineCG: populate npv output cube.");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     QL_REQUIRE(npvOutputCube_->samples() == model_->size(),
                "populateNpvOutputCube(): cube sample size ("
@@ -1119,7 +1120,7 @@ void XvaEngineCG::populateNpvOutputCube() {
         ++tradePos;
     }
 
-    timing_outcube_ = timer.elapsed().wall;
+    timing_outcube_ = (QuantExt::os::nanosecondsClock() - timer);
 
     DLOG("XvaEngineCG: populate npv output cube done.");
 }
@@ -1130,7 +1131,7 @@ void XvaEngineCG::populateDynamicIMOutputCube() {
 
     DLOG("XvaEngineCG: populate dynamic IM output cube.");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     for (auto const& [ns, im] : dynamicIM_) {
 
@@ -1148,7 +1149,7 @@ void XvaEngineCG::populateDynamicIMOutputCube() {
         }
     }
 
-    timing_imcube_ = timer.elapsed().wall;
+    timing_imcube_ = (QuantExt::os::nanosecondsClock() - timer);
 
     DLOG("XvaEngineCG: populate dynamic im output cube done.");
 }
@@ -1385,7 +1386,7 @@ void XvaEngineCG::calculateDynamicIM() {
 
     DLOG("XvaEngineCG: calculate dynamic im.");
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     // init result container
@@ -1509,15 +1510,15 @@ void XvaEngineCG::calculateDynamicIM() {
 
             // run backward derivatives from n
 
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             backwardDerivatives(*g, values_, dynamicIMDerivatives_, grads_, RandomVariable::deleter,
                                 keepNodesDerivatives, ops_, opNodeRequirements_, keepNodes_,
                                 RandomVariableOpCode::ConditionalExpectation,
                                 ops_[RandomVariableOpCode::ConditionalExpectation]);
 
-            timing_dynamicIM_bwd_ += timer.elapsed().wall;
-            boost::timer::cpu_timer timer2;
+            timing_dynamicIM_bwd_ += (QuantExt::os::nanosecondsClock() - timer);
+            auto timer2 = QuantExt::os::nanosecondsClock();
 
             if (pathIrDelta[key].empty())
                 pathIrDelta[key] = std::vector<std::vector<RandomVariable>>(
@@ -1539,7 +1540,7 @@ void XvaEngineCG::calculateDynamicIM() {
                                      irVegaConverter, fxVegaConverter, pathIrDelta[key], pathFxDelta[key],
                                      pathIrVega[key], pathFxVega[key]);
 
-            timing_dynamicIM_addToPath_ += timer2.elapsed().wall;
+            timing_dynamicIM_addToPath_ += (QuantExt::os::nanosecondsClock() - timer2);
 
         } // loop over parameter / regressor groups
 
@@ -1569,7 +1570,7 @@ void XvaEngineCG::calculateDynamicIM() {
             model_->currencies().size() - 1,
             std::vector<RandomVariable>(fxVegaTerms.size(), RandomVariable(model_->size())));
 
-        boost::timer::cpu_timer timer;
+        auto timer = QuantExt::os::nanosecondsClock();
 
         auto condExp = [this, i](const RandomVariable* regressand, const std::size_t baseCurrencyConversion,
                                  const std::set<std::size_t>& regressors, const std::set<std::size_t>& evalRegressors,
@@ -1652,8 +1653,8 @@ void XvaEngineCG::calculateDynamicIM() {
             }
         }
 
-        timing_dynamicIM_condExp_ += timer.elapsed().wall;
-        boost::timer::cpu_timer timer2;
+        timing_dynamicIM_condExp_ += (QuantExt::os::nanosecondsClock() - timer);
+        auto timer2 = QuantExt::os::nanosecondsClock();
 
         // add them to the converted sensis
 
@@ -1663,7 +1664,7 @@ void XvaEngineCG::calculateDynamicIM() {
                                           conditionalFxDelta, conditionalIrVega, conditionalFxVega);
         }
 
-        timing_dynamicIM_addToConv_ += timer2.elapsed().wall;
+        timing_dynamicIM_addToConv_ += (QuantExt::os::nanosecondsClock() - timer2);
 
         // handle complex trades
 
@@ -1707,26 +1708,26 @@ void XvaEngineCG::calculateDynamicIM() {
 
                 dynamicIMDerivatives_[n].setAll(1.0);
 
-                boost::timer::cpu_timer timer;
+                auto timer = QuantExt::os::nanosecondsClock();
 
                 backwardDerivatives(*g, values_, dynamicIMDerivatives_, grads_, RandomVariable::deleter,
                                     keepNodesDerivatives, ops_, opNodeRequirements_, keepNodes_,
                                     RandomVariableOpCode::ConditionalExpectation,
                                     ops_[RandomVariableOpCode::ConditionalExpectation]);
 
-                timing_dynamicIM_complexBwd_ += timer.elapsed().wall;
-                boost::timer::cpu_timer timer2;
+                timing_dynamicIM_complexBwd_ += (QuantExt::os::nanosecondsClock() - timer);
+                auto timer2 = QuantExt::os::nanosecondsClock();
 
                 dynamicImAddToPathSensis(parameterGroup, valDate, t, currencyLookup, irDeltaConverter, irVegaConverter,
                                          fxVegaConverter, pathIrDeltaC[comp], pathFxDeltaC[comp], pathIrVegaC[comp],
                                          pathFxVegaC[comp]);
 
-                timing_dynamicIM_complexAddToPath_ = timer2.elapsed().wall;
+                timing_dynamicIM_complexAddToPath_ = (QuantExt::os::nanosecondsClock() - timer2);
             }
 
             // complex trade: run part of the cg that combines the components
 
-            boost::timer::cpu_timer timer;
+            auto timer = QuantExt::os::nanosecondsClock();
 
             std::vector<const RandomVariable*> compDer(nComponents);
 
@@ -1764,8 +1765,8 @@ void XvaEngineCG::calculateDynamicIM() {
                 }
             }
 
-            timing_dynamicIM_complexCombine_ += timer.elapsed().wall;
-            boost::timer::cpu_timer timer2;
+            timing_dynamicIM_complexCombine_ += (QuantExt::os::nanosecondsClock() - timer);
+            auto timer2 = QuantExt::os::nanosecondsClock();
 
             // add them to the converted sensis
 
@@ -1775,7 +1776,7 @@ void XvaEngineCG::calculateDynamicIM() {
                                               conditionalFxDelta, conditionalIrVega, conditionalFxVega);
             }
 
-            timing_dynamicIM_complexAddToConv_ += timer2.elapsed().wall;
+            timing_dynamicIM_complexAddToConv_ += (QuantExt::os::nanosecondsClock() - timer2);
 
         } // loop over complex trades
 
@@ -1812,7 +1813,7 @@ void XvaEngineCG::calculateDynamicIM() {
 
     } // loop over valuation dates
 
-    timing_dynamicIM_ = timer.elapsed().wall;
+    timing_dynamicIM_ = (QuantExt::os::nanosecondsClock() - timer);
 }
 
 void XvaEngineCG::calculateSensitivities() {
@@ -1824,7 +1825,7 @@ void XvaEngineCG::calculateSensitivities() {
     Real cva = expectation(values_[cvaNode_]).at(0);
     DLOG("XvaEngineCG: Calcuated CVA (node " << cvaNode_ << ") = " << cva);
 
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
     auto g = model_->computationGraph();
 
     if (sensitivityData_) {
@@ -1867,7 +1868,7 @@ void XvaEngineCG::calculateSensitivities() {
             DLOG("XvaEngineCG: got " << modelParamDerivatives.size()
                                      << " model parameter derivatives from run backward derivatives");
 
-            timing_bwd_ = timer.elapsed().wall;
+            timing_bwd_ = (QuantExt::os::nanosecondsClock() - timer);
 
             // Delete values and derivatives vectors, they are not needed from this point on
             // except we are doing a full revaluation!
@@ -1966,7 +1967,7 @@ void XvaEngineCG::calculateSensitivities() {
 
         simMarket_->reset();
 
-        timing_sensi_ = timer.elapsed().wall - timing_bwd_;
+        timing_sensi_ = (QuantExt::os::nanosecondsClock() - timer) - timing_bwd_;
 
         DLOG("XvaEngineCG: finished running " << sensiResultCube_->samples() << " sensi scenarios, thereof "
                                               << activeScenarios << " active.");
@@ -2125,7 +2126,7 @@ void XvaEngineCG::outputTimings() {
 void XvaEngineCG::run() {
 
     LOG("XvaEngineCG::run(): firstRun is " << std::boolalpha << firstRun_);
-    boost::timer::cpu_timer timer;
+    auto timer = QuantExt::os::nanosecondsClock();
 
     updateProgress(0, 5);
 
@@ -2200,7 +2201,7 @@ void XvaEngineCG::run() {
 
     updateProgress(5, 5);
 
-    timing_total_ = timer.elapsed().wall;
+    timing_total_ = (QuantExt::os::nanosecondsClock() - timer);
     outputTimings();
 
     cleanUpAfterCalcs();

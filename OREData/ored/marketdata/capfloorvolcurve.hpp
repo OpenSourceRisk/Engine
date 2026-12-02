@@ -27,6 +27,9 @@
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/loader.hpp>
 #include <ored/marketdata/todaysmarketcalibrationinfo.hpp>
+
+#include <qle/termstructures/sabrparametricvolatility.hpp>
+
 #include <ql/termstructures/volatility/optionlet/optionletvolatilitystructure.hpp>
 #include <ql/termstructures/volatility/optionlet/strippedoptionlet.hpp>
 #include <qle/termstructures/capfloortermvolcurve.hpp>
@@ -133,6 +136,12 @@ private:
     void buildCalibrationInfo(const Date& asof, const CurveConfigurations& curveConfigs,
                               const QuantLib::ext::shared_ptr<CapFloorVolatilityCurveConfig> config,
                               const QuantLib::ext::shared_ptr<IborIndex>& iborIndex);
+
+    // SABR parametric volatility
+    QuantLib::ext::shared_ptr<QuantExt::SabrParametricVolatility> sabrParametricVol() const;
+
+    // Add SABR parameters to calibration info
+    void addSabrParameters();
 
     //! Log SABR parameters if that model was used
     void logSABRParameters() const;

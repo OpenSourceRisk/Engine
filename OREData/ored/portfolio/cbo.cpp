@@ -16,14 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cbo.hpp>
 #include <ored/portfolio/cbo.hpp>
-#include <qle/instruments/bondbasket.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/tranche.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <qle/indexes/genericindex.hpp>
+#include <qle/instruments/bondbasket.hpp>
+#include <qle/instruments/cbo.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -118,15 +124,14 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
     cbo->setPricingEngine(cboBuilder->engine(bondbasket_->pool()));
     setSensitivityTemplate(*cboBuilder);
     addProductModelEngine(*cboBuilder);
-    instrument_.reset(new VanillaInstrument(cbo, multiplier_));
+    std::vector<LegInfo> legInfo{{tranches[idx].leg, ccy_, false}};
+    instrument_.reset(new VanillaInstrument(cbo, ccy_, envelope().additionalField("discount_curve", false), multiplier_,
+        {}, {}, std::move(legInfo)));
 
     maturity_ = schedule.endDate();
     maturityType_ = "Final Schedule Date";
     npvCurrency_ = ccy_;
     notional_ = investedNotional_;
-    legs_ = vector<QuantLib::Leg>(1, tranches[idx].leg);
-    legCurrencies_ = vector<string>(1, ccy_);
-    legPayers_ = vector<bool>(1, false);
 
     // sensitivity...
     for (const auto& bond : bondBasketData().bonds()) {
@@ -135,7 +140,7 @@ void CBO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         cbo->registerWith(bond->instrument()->qlInstrument());
 
         // to capture floater...
-        Leg bondleg = bond->legs().front();
+        Leg bondleg = bond->instrument()->legInfo().front().leg;
         for (auto const& c : bondleg)
             cbo->registerWith(c);
     }

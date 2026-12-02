@@ -18,7 +18,9 @@
 
 #include <qle/termstructures/swaptionsabrcube.hpp>
 
-#include <ql/experimental/math/laplaceinterpolation.hpp>
+#include <ql/math/interpolations/bilinearinterpolation.hpp>
+#include <ql/math/interpolations/flatextrapolation2d.hpp>
+
 #include <ql/indexes/swapindex.hpp>
 #include <ql/math/interpolations/linearinterpolation.hpp>
 
@@ -32,8 +34,7 @@ SwaptionSabrCube::SwaptionSabrCube(
     const QuantLib::ext::shared_ptr<SwapIndex>& shortSwapIndexBase,
     const QuantExt::SabrParametricVolatility::ModelVariant modelVariant,
     const QuantLib::ext::optional<QuantLib::VolatilityType> outputVolatilityType,
-    const std::map<std::pair<Period, Period>, std::vector<std::pair<Real, ParametricVolatility::ParameterCalibration>>>&
-        initialModelParameters,
+    const ModelParamData& initialModelParameters,
     const std::vector<Real>& outputShift, const std::vector<Real>& modelShift,
     const QuantLib::Size maxCalibrationAttempts, const QuantLib::Real exitEarlyErrorThreshold,
     const QuantLib::Real maxAcceptableError, bool stickySabr)
@@ -59,17 +60,6 @@ SwaptionSabrCube::SwaptionSabrCube(
     }
 }
 
-namespace {
-void laplaceInterpolationWithErrorHandling(Matrix& m, const std::vector<Real>& x, const std::vector<Real>& y) {
-    try {
-        laplaceInterpolation(m, x, y, 1e-6, 100);
-    } catch (const std::exception& e) {
-        QL_FAIL("Error during laplaceInterpolation() in SwaptionSabrCube: "
-                << e.what() << ", this might be related to the numerical parameters relTol, maxIterMult. Contact dev.");
-    }
-}
-} // namespace
-
 void SwaptionSabrCube::performCalculations() const {
 
     SwaptionVolatilityCube::performCalculations();
@@ -81,7 +71,11 @@ void SwaptionSabrCube::performCalculations() const {
     std::vector<Period> allOptionTenors = atmOptionTenors_.empty() ? optionTenors_ : atmOptionTenors_;
     std::vector<Period> allSwapTenors = atmSwapTenors_.empty() ? swapTenors_ : atmSwapTenors_;
 
-    std::vector<Real> allOptionTimes, allSwapLengths;
+    std::vector<Real> optionTimes, swapLengths, allOptionTimes, allSwapLengths;
+    for (auto const& p : optionTenors_)
+        optionTimes.push_back(timeFromReference(optionDateFromTenor(p)));
+    for (auto const& p : swapTenors_)
+        swapLengths.push_back(swapLength(p));
     for (auto const& p : allOptionTenors)
         allOptionTimes.push_back(timeFromReference(optionDateFromTenor(p)));
     for (auto const& p : allSwapTenors)
@@ -107,21 +101,20 @@ void SwaptionSabrCube::performCalculations() const {
                                                Matrix(allSwapLengths.size(), allOptionTimes.size(), Null<Real>()));
 
     for (Size k = 0; k < strikeSpreads_.size(); ++k) {
-        for (Size i = 0; i < allOptionTenors.size(); ++i) {
-            for (Size j = 0; j < allSwapTenors.size(); ++j) {
-                Size i0 = std::distance(optionTenors_.begin(),
-                                        std::find(optionTenors_.begin(), optionTenors_.end(), allOptionTenors[i]));
-                Size j0 = std::distance(swapTenors_.begin(),
-                                        std::find(swapTenors_.begin(), swapTenors_.end(), allSwapTenors[j]));
-                if (i0 < optionTenors_.size() && j0 < swapTenors_.size()) {
-                    interpolatedVolSpreads[k](j, i) = volSpreads_[i0 * swapTenors_.size() + j0][k]->value();
-                }
+        Matrix volSpreadMatrix(optionTimes.size(), swapLengths.size());
+        for (Size i = 0; i < optionTenors_.size(); ++i) {
+            for (Size j = 0; j < swapTenors_.size(); ++j) {
+                volSpreadMatrix(i, j) = volSpreads_[i * swapTenors_.size() + j][k]->value();
             }
         }
-    }
-
-    for (auto& v : interpolatedVolSpreads) {
-        laplaceInterpolationWithErrorHandling(v, allOptionTimes, allSwapLengths);
+        FlatExtrapolator2D volSpreadInterpolator(ext::make_shared<BilinearInterpolation>(
+            swapLengths.begin(), swapLengths.end(), optionTimes.begin(), optionTimes.end(), volSpreadMatrix));
+        volSpreadInterpolator.enableExtrapolation();
+        for (Size i = 0; i < allOptionTenors.size(); ++i) {
+            for (Size j = 0; j < allSwapTenors.size(); ++j) {
+                interpolatedVolSpreads[k](j, i) = volSpreadInterpolator(allSwapLengths[j], allOptionTimes[i]);
+            }
+        }
     }
 
     // build market smiles on the grid

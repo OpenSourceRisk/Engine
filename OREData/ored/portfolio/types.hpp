@@ -24,24 +24,24 @@
 #pragma once
 
 #include <ql/types.hpp>
-#include <boost/variant.hpp>
+#include <variant>
 
 namespace ore {
 namespace data {
 
-typedef boost::variant<QuantLib::Period, QuantLib::Integer> PaymentLag;
+using PaymentLag = std::variant<QuantLib::Period, QuantLib::Integer>;
 
-struct PaymentLagPeriod : public boost::static_visitor<QuantLib::Period> {
-public:
-    QuantLib::Period operator()(const QuantLib::Integer& n) const { return Period(n, Days); }
-    QuantLib::Period operator()(const QuantLib::Period& p) const { return p; }
-};
+inline QuantLib::Period paymentLagPeriod(const PaymentLag& paymentLag) {
+    if (const auto* p = std::get_if<QuantLib::Period>(&paymentLag))
+        return *p;
+    return QuantLib::Period(std::get<QuantLib::Integer>(paymentLag), QuantLib::Days);
+}
 
-struct PaymentLagInteger : public boost::static_visitor<QuantLib::Integer> {
-public:
-    QuantLib::Integer operator()(const QuantLib::Integer& n) const { return n; }
-    QuantLib::Integer operator()(const QuantLib::Period& p) const { return static_cast<QuantLib::Integer>(days(p)); }
-};
+inline QuantLib::Integer paymentLagDays(const PaymentLag& paymentLag) {
+    if (const auto* n = std::get_if<QuantLib::Integer>(&paymentLag))
+        return *n;
+    return static_cast<QuantLib::Integer>(QuantLib::days(std::get<QuantLib::Period>(paymentLag)));
+}
 
 } // namespace data
 } // namespace ore

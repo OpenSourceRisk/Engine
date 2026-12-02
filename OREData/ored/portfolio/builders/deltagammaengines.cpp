@@ -18,7 +18,8 @@
 
 #include <ored/portfolio/builders/deltagammaengines.hpp>
 #include <qle/pricingengines/blackswaptionenginedeltagamma.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 namespace ore {
 namespace data {

@@ -17,6 +17,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/capfloor.hpp>
 #include <ored/portfolio/builders/cpicapfloor.hpp>
 #include <ored/portfolio/builders/swap.hpp>
@@ -72,7 +77,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         capFloorType = QuantLib::CapFloor::Collar;
     }
 
-    legs_.clear();
+    std::vector<LegInfo> legInfo;
     QuantLib::ext::shared_ptr<EngineBuilder> builder;
     std::string underlyingIndex;
     QuantLib::ext::shared_ptr<QuantLib::Instrument> qlInstrument;
@@ -144,17 +149,17 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                 (mcType->second != "American")
             );
 
-            legs_.push_back(engineFactory->legBuilder(tmpLegData.legType())
+            legInfo.push_back({engineFactory->legBuilder(tmpLegData.legType())
                                 ->buildLeg(tmpLegData, engineFactory, requiredFixings_,
                                            engineFactory->configuration(MarketContext::pricing), Null<Date>(), false,
-                                           attachLegPrcier, &productModelEngines));
+                                           attachLegPrcier, &productModelEngines), legData_.currency(), false});
             addProductModelEngine(productModelEngines);
 
             // if both caps and floors are given, we have to use a payer leg, since in this case
             // the StrippedCappedFlooredCoupon used to extract the naked options assumes a long floor
             // and a short cap while we have documented a collar to be a short floor and long cap
             qlInstrument =
-                QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
+                QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), std::vector<bool>{!floors_.empty() && !caps_.empty()});
             if (swapBuilder) {
                 qlInstrument->setPricingEngine(
                     swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
@@ -164,7 +169,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                 qlInstrument->setPricingEngine(
                     QuantLib::ext::make_shared<DiscountingSwapEngine>(engineFactory->market()->discountCurve(legData_.currency())));
             }
-            maturity_ = CashFlows::maturityDate(legs_.front());
+            maturity_ = CashFlows::maturityDate(legInfo.front().leg);
             maturityType_ = "Leg Maturity Date";
         } else {
             // For the cases where we don't have regular cap / floor support we treat the index approximately as an Ibor
@@ -174,29 +179,30 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             ALOG("CapFloor trade " << id() << " on sub periods Ibor (index = '" << underlyingIndex
                                    << "') built, will ignore sub periods feature");
             builder = engineFactory->builder(tradeType_);
-            legs_.push_back(makeIborLeg(legData_, index, engineFactory, true, Null<Date>(), &productModelEngines));
+            legInfo.push_back({makeIborLeg(legData_, index, engineFactory, true, Null<Date>(), &productModelEngines),
+                               legData_.currency(), false});
             addProductModelEngine(productModelEngines);
 
             // If a vector of cap/floor rates are provided, ensure they align with the number of schedule periods
             if (floors_.size() > 1) {
-                QL_REQUIRE(floors_.size() == legs_[0].size(),
+                QL_REQUIRE(floors_.size() == legInfo[0].leg.size(),
                            "The number of floor rates provided does not match the number of schedule periods");
             }
 
             if (caps_.size() > 1) {
-                QL_REQUIRE(caps_.size() == legs_[0].size(),
+                QL_REQUIRE(caps_.size() == legInfo[0].leg.size(),
                            "The number of cap rates provided does not match the number of schedule periods");
             }
 
             // If one cap/floor rate is given, extend the vector to align with the number of schedule periods
             if (floors_.size() == 1)
-                floors_.resize(legs_[0].size(), floors_[0]);
+                floors_.resize(legInfo[0].leg.size(), floors_[0]);
 
             if (caps_.size() == 1)
-                caps_.resize(legs_[0].size(), caps_[0]);
+                caps_.resize(legInfo[0].leg.size(), caps_[0]);
 
             // Create QL CapFloor instrument
-            qlInstrument = QuantLib::ext::make_shared<QuantLib::CapFloor>(capFloorType, legs_[0], caps_, floors_);
+            qlInstrument = QuantLib::ext::make_shared<QuantLib::CapFloor>(capFloorType, legInfo[0].leg, caps_, floors_);
 
             QuantLib::ext::shared_ptr<CapFloorEngineBuilder> capFloorBuilder =
                 QuantLib::ext::dynamic_pointer_cast<CapFloorEngineBuilder>(builder);
@@ -228,15 +234,15 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         tmpFloatData->capDates() = capDates_;
         tmpFloatData->nakedOption() = true;
         tmpLegData.concreteLegData() = tmpFloatData;
-        legs_.push_back(engineFactory->legBuilder(tmpLegData.legType())
+        legInfo.push_back({engineFactory->legBuilder(tmpLegData.legType())
                             ->buildLeg(tmpLegData, engineFactory, requiredFixings_,
                                        engineFactory->configuration(MarketContext::pricing), Null<Date>(), false, true,
-                                       &productModelEngines));
+                                       &productModelEngines), legData_.currency(), false});
         addProductModelEngine(productModelEngines);
         // if both caps and floors are given, we have to use a payer leg, since in this case
         // the StrippedCappedFlooredCoupon used to extract the naked options assumes a long floor
         // and a short cap while we have documented a collar to be a short floor and long cap
-        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
+        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
                 swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
@@ -246,7 +252,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             qlInstrument->setPricingEngine(QuantLib::ext::make_shared<DiscountingSwapEngine>(
                 engineFactory->market()->discountCurve(legData_.currency())));
         }
-        maturity_ = CashFlows::maturityDate(legs_.front());
+        maturity_ = CashFlows::maturityDate(legInfo.front().leg);
         maturityType_ = "Leg Maturity Date";
 
     } else if (legData_.legType() == LegType::DurationAdjustedCMS) {
@@ -260,15 +266,15 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         tmpCmsData->capDates() = capDates_;
         tmpCmsData->nakedOption() = true;
         tmpLegData.concreteLegData() = tmpCmsData;
-        legs_.push_back(engineFactory->legBuilder(tmpLegData.legType())
+        legInfo.push_back({engineFactory->legBuilder(tmpLegData.legType())
                             ->buildLeg(tmpLegData, engineFactory, requiredFixings_,
                                        engineFactory->configuration(MarketContext::pricing), Null<Date>(), false, true,
-                                       &productModelEngines));
+                                       &productModelEngines), legData_.currency(), false});
         addProductModelEngine(productModelEngines);
         // if both caps and floors are given, we have to use a payer leg, since in this case
         // the StrippedCappedFlooredCoupon used to extract the naked options assumes a long floor
         // and a short cap while we have documented a collar to be a short floor and long cap
-        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
+        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
                 swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
@@ -278,9 +284,8 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             qlInstrument->setPricingEngine(QuantLib::ext::make_shared<DiscountingSwapEngine>(
                 engineFactory->market()->discountCurve(legData_.currency())));
         }
-        maturity_ = CashFlows::maturityDate(legs_.front());
+        maturity_ = CashFlows::maturityDate(legInfo.front().leg);
     } else if (legData_.legType() == LegType::CMSSpread) {
-        builder = engineFactory->builder("Swap");
         QuantLib::ext::shared_ptr<CMSSpreadLegData> cmsSpreadData =
             QuantLib::ext::dynamic_pointer_cast<CMSSpreadLegData>(legData_.concreteLegData());
         QL_REQUIRE(cmsSpreadData, "Wrong LegType, expected CMSSpread");
@@ -292,15 +297,15 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         tmpFloatData->capDates() = capDates_;
         tmpFloatData->nakedOption() = true;
         tmpLegData.concreteLegData() = tmpFloatData;
-        legs_.push_back(engineFactory->legBuilder(tmpLegData.legType())
+        legInfo.push_back({engineFactory->legBuilder(tmpLegData.legType())
                             ->buildLeg(tmpLegData, engineFactory, requiredFixings_,
                                        engineFactory->configuration(MarketContext::pricing), Null<Date>(), false, true,
-                                       &productModelEngines));
+                                       &productModelEngines), legData_.currency(), false});
         addProductModelEngine(productModelEngines);
         // if both caps and floors are given, we have to use a payer leg, since in this case
         // the StrippedCappedFlooredCoupon used to extract the naked options assumes a long floor
         // and a short cap while we have documented a collar to be a short floor and long cap
-        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(legs_, std::vector<bool>{!floors_.empty() && !caps_.empty()});
+        qlInstrument = QuantLib::ext::make_shared<QuantLib::Swap>(getLegs(legInfo), std::vector<bool>{!floors_.empty() && !caps_.empty()});
         if (swapBuilder) {
             qlInstrument->setPricingEngine(
                 swapBuilder->engine(parseCurrency(legData_.currency()), std::string(), std::string(), {}));
@@ -310,7 +315,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             qlInstrument->setPricingEngine(QuantLib::ext::make_shared<DiscountingSwapEngine>(
                 engineFactory->market()->discountCurve(legData_.currency())));
         }
-        maturity_ = CashFlows::maturityDate(legs_.front());
+        maturity_ = CashFlows::maturityDate(legInfo.front().leg);
         maturityType_ = "Leg Maturity Date";
     } else if (legData_.legType() == LegType::CPI) {
         DLOG("CPI CapFloor Type " << capFloorType << " ID " << id());
@@ -378,13 +383,13 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
         QL_REQUIRE(!zeroIndex.empty(), "Zero Inflation Index is empty");
 
-        legs_.push_back(makeCPILeg(legData_, zeroIndex.currentLink(), engineFactory));
+        legInfo.push_back({makeCPILeg(legData_, zeroIndex.currentLink(), engineFactory), legData_.currency(), false});
 
 
         // If any cap/floor rates are provided, ensure they align with the number of schedule periods
         vector < double> effectiveFloors_ = floors_;
         if (floors_.size() > 0) {
-            effectiveFloors_.resize(legs_[0].size(), floors_.back());
+            effectiveFloors_.resize(legInfo[0].leg.size(), floors_.back());
             for (int d = 0; d < floorDates_.size(); d++) {
                 QL_REQUIRE(floorDates_[d] == "",
                            "CPI CapFloor build error, start dates for cap rates or floor rates are not supported");
@@ -393,7 +398,7 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
         vector<double> effectiveCaps_ = caps_;
         if (caps_.size() > 0) {
-            effectiveCaps_.resize(legs_[0].size(), caps_.back());
+            effectiveCaps_.resize(legInfo[0].leg.size(), caps_.back());
             for (int d = 0; d < capDates_.size(); d++) {
                 QL_REQUIRE(capDates_[d] == "",
                            "CPI CapFloor build error, start dates for cap rates or floor rates are not supported");
@@ -406,13 +411,13 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         // Create QL CPI CapFloor instruments and add to a composite
         qlInstrument = QuantLib::ext::make_shared<CompositeInstrument>();
         maturity_ = Date::minDate();
-        for (Size i = 0; i < legs_[0].size(); ++i) {
+        for (Size i = 0; i < legInfo[0].leg.size(); ++i) {
             DLOG("Create composite " << i);
             Real nominal, gearing;
             Date paymentDate;
             QuantLib::ext::shared_ptr<QuantLib::CPICoupon> coupon =
-                QuantLib::ext::dynamic_pointer_cast<QuantLib::CPICoupon>(legs_[0][i]);
-            QuantLib::ext::shared_ptr<CPICashFlow> cashflow = QuantLib::ext::dynamic_pointer_cast<CPICashFlow>(legs_[0][i]);
+                QuantLib::ext::dynamic_pointer_cast<QuantLib::CPICoupon>(legInfo[0].leg[i]);
+            QuantLib::ext::shared_ptr<CPICashFlow> cashflow = QuantLib::ext::dynamic_pointer_cast<CPICashFlow>(legInfo[0].leg[i]);
             if (coupon) {
                 nominal = coupon->nominal();
                 gearing = coupon->fixedRate() * coupon->accrualPeriod();
@@ -477,12 +482,12 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
                 zeroIndex.currentLink()));
         }
 
-        legs_.push_back(makeYoYLeg(legData_, yoyIndex.currentLink(), engineFactory));
+        legInfo.push_back({makeYoYLeg(legData_, yoyIndex.currentLink(), engineFactory), legData_.currency(), false});
 
         // If any cap/floor rates are provided, ensure they align with the number of schedule periods
         vector<double> effectiveFloors_ = floors_;
         if (floors_.size() > 0) {
-            effectiveFloors_.resize(legs_[0].size(), floors_.back());
+            effectiveFloors_.resize(legInfo[0].leg.size(), floors_.back());
             for (int d = 0; d < floorDates_.size(); d++) {
                 QL_REQUIRE(floorDates_[d] == "",
                            "YoY CapFloor build error, start dates for cap rates or floor rates are not supported");
@@ -491,9 +496,9 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
         vector<double> effectiveCaps_ = caps_;
         if (caps_.size() > 0) {
-            effectiveCaps_.resize(legs_[0].size(), caps_.back());
+            effectiveCaps_.resize(legInfo[0].leg.size(), caps_.back());
             DLOG(capDates_.back().c_str());
-            DLOG(legs_[0].size());
+            DLOG(legInfo[0].leg.size());
             for (int d = 0; d < capDates_.size(); d++) {
                 QL_REQUIRE(capDates_[d] == "",
                            "YoY CapFloor build error, start dates for cap rates or floor rates are not supported");
@@ -502,13 +507,13 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
         // Create QL YoY Inflation CapFloor instrument
         if (capFloorType == QuantLib::CapFloor::Cap) {
-            qlInstrument = QuantLib::ext::shared_ptr<YoYInflationCapFloor>(new YoYInflationCap(legs_[0], effectiveCaps_));
+            qlInstrument = QuantLib::ext::shared_ptr<YoYInflationCapFloor>(new YoYInflationCap(legInfo[0].leg, effectiveCaps_));
         } else if (capFloorType == QuantLib::CapFloor::Floor) {
             qlInstrument =
-                QuantLib::ext::shared_ptr<YoYInflationCapFloor>(new YoYInflationFloor(legs_[0], effectiveFloors_));
+                QuantLib::ext::shared_ptr<YoYInflationCapFloor>(new YoYInflationFloor(legInfo[0].leg, effectiveFloors_));
         } else if (capFloorType == QuantLib::CapFloor::Collar) {
             qlInstrument = QuantLib::ext::shared_ptr<YoYInflationCapFloor>(new YoYInflationCapFloor(
-                QuantLib::YoYInflationCapFloor::Collar, legs_[0], effectiveCaps_, effectiveFloors_));
+                QuantLib::YoYInflationCapFloor::Collar, legInfo[0].leg, effectiveCaps_, effectiveFloors_));
         } else {
             QL_FAIL("unknown YoYInflation cap/floor type");
         }
@@ -528,37 +533,33 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 
     // Fill in remaining Trade member data
 
-    QL_REQUIRE(legs_.size() == 1, "internal error, expected one leg in cap floor builder, got " << legs_.size());
-
-    legCurrencies_.push_back(legData_.currency());
-    legPayers_.push_back(false); // already accounted for via the instrument multiplier
+    QL_REQUIRE(legInfo.size() == 1, "internal error, expected one leg in cap floor builder, got " << legInfo.size());
     npvCurrency_ = legData_.currency();
     notionalCurrency_ = legData_.currency();
-    notional_ = currentNotional(legs_[0]);
+    notional_ = currentNotional(legInfo[0].leg);
 
     // add premiums
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, multiplier, premiumData_,
-                                       -multiplier, parseCurrency(legData_.currency()), discountCurve, engineFactory,
-                                       engineFactory->configuration(MarketContext::pricing));
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInstrument, npvCurrency_,
+        envelope().additionalField("discount_curve", false), multiplier,
+        std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+    Date lastPremiumDate =
+        instrument_->addPremiums(multiplier, premiumData_, -multiplier,
+                    parseCurrency(legData_.currency()), discountCurve, engineFactory,
+                    engineFactory->configuration(MarketContext::pricing), builder ? builder : swapBuilder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
 
-    // set instrument
-    instrument_ =
-        QuantLib::ext::make_shared<VanillaInstrument>(qlInstrument, multiplier, additionalInstruments, additionalMultipliers);
-
     // axdd required fixings
     auto fdg = QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings_, engineFactory->market(), maturity_);
-    for (auto const& l : legs_)
-        addToRequiredFixings(l, fdg);
+    for (auto const& info : legInfo)
+        addToRequiredFixings(info.leg, fdg);
 
     Date startDate = Date::maxDate();
-    for (auto const& l : legs_) {
+    for (auto const& info : legInfo) {
+        const auto& l = info.leg;
         if (!l.empty()) {
             startDate = std::min(startDate, l.front()->date());
             QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(l.front());
@@ -590,14 +591,15 @@ void CapFloor::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
 }
 
 const std::map<std::string, QuantLib::ext::any>& CapFloor::additionalData() const {
+    const auto legInfo = instrument_ ? instrument_->legInfo() : std::vector<LegInfo>{};
     // use the build time as of date to determine current notionals
     Date asof = Settings::instance().evaluationDate();
 
     additionalData_["legType"] = ore::data::to_string(legData_.legType());
     additionalData_["isPayer"] = legData_.isPayer();
     additionalData_["notionalCurrency"] = legData_.currency();
-    for (Size j = 0; !legs_.empty() && j < legs_[0].size(); ++j) {
-        QuantLib::ext::shared_ptr<CashFlow> flow = legs_[0][j];
+    for (Size j = 0; !legInfo.empty() && j < legInfo[0].leg.size(); ++j) {
+        QuantLib::ext::shared_ptr<CashFlow> flow = legInfo[0].leg[j];
         QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(flow);
         // pick flow with the earliest future accrual period end date on this leg
         if ((coupon && coupon->accrualEndDate() > asof) || flow->date() > asof) {
@@ -619,8 +621,8 @@ const std::map<std::string, QuantLib::ext::any>& CapFloor::additionalData() cons
             break;
         }
     }
-    if (!legs_.empty() && legs_[0].size() > 0) {
-        QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legs_[0][0]);
+    if (!legInfo.empty() && legInfo[0].leg.size() > 0) {
+        QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(legInfo[0].leg[0]);
         if (coupon) {
             Real originalNotional = 0.0;
             try {
@@ -651,8 +653,8 @@ const std::map<std::string, QuantLib::ext::any>& CapFloor::additionalData() cons
     vector<Real> floorletAmounts;
 
     try {
-        if (!legs_.empty()) {
-            for (const auto& flow : legs_[0]) {
+        if (!legInfo.empty()) {
+            for (const auto& flow : legInfo[0].leg) {
                 QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(flow);
                 // pick flow with the earliest future accrual period end date on this leg
                 auto date = (coupon) ? coupon->accrualEndDate() : flow->date();

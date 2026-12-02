@@ -52,17 +52,38 @@ using std::vector;
 namespace ore {
 namespace analytics {
 
+namespace {
+
+std::vector<RiskFactorKey>
+riskFactorKeys(const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& historicalScenarioGenerator) {
+    std::vector<RiskFactorKey> result = historicalScenarioGenerator->baseScenario()->keys();
+    if (historicalScenarioGenerator->includeTheta())
+        result.emplace_back(RiskFactorKey::KeyType::Theta, std::string());
+    return result;
+}
+
+void configureRiskFactorScenario(
+    const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& historicalScenarioGenerator,
+    const RiskFactorKey& key) {
+    historicalScenarioGenerator->setCurrentKey(key);
+    historicalScenarioGenerator->setIterator(0);
+    historicalScenarioGenerator->setPopulateAllKeysOnBreakdown(true);
+}
+
+} // namespace
+
 HistoricalPnlGenerator::HistoricalPnlGenerator(
     const string& baseCurrency, const QuantLib::ext::shared_ptr<Portfolio>& portfolio,
     const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
     const QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>& hisScenGen,
     const QuantLib::ext::shared_ptr<NPVCube>& cube,
-    const set<std::pair<string, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>& modelBuilders, bool dryRun)
+    const set<std::pair<string, QuantLib::ext::shared_ptr<QuantExt::ModelBuilder>>>& modelBuilders, bool dryRun,
+    bool includePeriodCashflow, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory)
     : useSingleThreadedEngine_(true), portfolio_(portfolio), simMarket_(simMarket), hisScenGen_(hisScenGen),
       cube_(cube), dryRun_(dryRun),
-      npvCalculator_([&baseCurrency](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
+      npvCalculator_([baseCurrency, includePeriodCashflow](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
                          -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
-          return {QuantLib::ext::make_shared<NPVCalculator>(baseCurrency, 0, false, true)};
+          return {QuantLib::ext::make_shared<NPVCalculator>(baseCurrency, 0, false, includePeriodCashflow)};
       }) {
 
     // Check the cube's dimensions
@@ -88,7 +109,8 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     auto grid = QuantLib::ext::make_shared<DateGrid>();
     valuationEngine_ = QuantLib::ext::make_shared<ValuationEngine>(
         simMarket_->asofDate(), grid, simMarket_, modelBuilders, true,
-        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected), false);
+        QuantLib::ext::make_shared<FixingManager>(simMarket->asofDate(), FixingManager::Mode::Projected, engineFactory),
+        false);
 }
 
 HistoricalPnlGenerator::HistoricalPnlGenerator(
@@ -101,14 +123,16 @@ HistoricalPnlGenerator::HistoricalPnlGenerator(
     const std::string& configuration,
     const QuantLib::ext::shared_ptr<ore::analytics::ScenarioSimMarketParameters>& simMarketData,
     const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
-    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun, const std::string& context)
+    const QuantLib::ext::shared_ptr<IborFallbackConfig>& iborFallbackConfig, bool dryRun,
+    const std::string& context, bool useSimulationSpreadedTermStructures, bool includePeriodCashflow)
     : useSingleThreadedEngine_(false), portfolio_(portfolio), hisScenGen_(hisScenGen), engineData_(engineData),
       nThreads_(nThreads), today_(today), loader_(loader), curveConfigs_(curveConfigs),
       todaysMarketParams_(todaysMarketParams), configuration_(configuration), simMarketData_(simMarketData),
       referenceData_(referenceData), iborFallbackConfig_(iborFallbackConfig), dryRun_(dryRun), context_(context),
-      npvCalculator_([&baseCurrency](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
+      useSimulationSpreadedTermStructures_(useSimulationSpreadedTermStructures),
+      npvCalculator_([baseCurrency, includePeriodCashflow](const Size, const QuantLib::ext::shared_ptr<ore::data::Portfolio>&)
                          -> std::vector<QuantLib::ext::shared_ptr<ValuationCalculator>> {
-          return {QuantLib::ext::make_shared<NPVCalculator>(baseCurrency, 0, false, true)};
+          return {QuantLib::ext::make_shared<NPVCalculator>(baseCurrency, 0, false, includePeriodCashflow)};
       }) {}
 
 void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<ScenarioFilter>& filter, const bool runRiskFactorBreakdown) {
@@ -128,19 +152,18 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
         simMarket_->filter() = filter;
         simMarket_->reset();
         simMarket_->scenarioGenerator() = hisScenGen_;
-        hisScenGen_->baseScenario() = simMarket_->baseScenario();
+        // anchor returns to absolute levels; the sim market converts to spreads when useSimulationSpreadedTermStructures is set
+        hisScenGen_->baseScenario() = simMarket_->baseScenarioAbsolute();
         if(hisScenGen_->isRiskFactorBreakdown() && runRiskFactorBreakdown){
             //Run for RiskFactor PnL Breakdown
-            ext::shared_ptr<Scenario> sc = hisScenGen_->baseScenario();
-            std::vector<RiskFactorKey> deltaKeys = sc->keys();
+            std::vector<RiskFactorKey> deltaKeys = riskFactorKeys(hisScenGen_);
             for(auto const& key: deltaKeys){
                 // If we already have a non-empty shared_ptr for this key, skip rebuilding
                 auto it = mapCube_.find(key);
                 if (it != mapCube_.end() && it->second) {
                     continue;
                 }
-                hisScenGen_->setCurrentKey(key);
-                hisScenGen_->setIterator(0);
+                configureRiskFactorScenario(hisScenGen_, key);
                 ext::shared_ptr<NPVCube> newCube = ext::make_shared<InMemoryCubeOpt<double>>(simMarket_->asofDate(), portfolio_->ids(),
                     vector<Date>(1, simMarket_->asofDate()), hisScenGen_->numScenarios());
 
@@ -152,6 +175,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
             //Run for Full report - Remove risk factor key - reset counter
             hisScenGen_->setCurrentKey(RiskFactorKey());
             hisScenGen_->setIterator(0);
+            hisScenGen_->setPopulateAllKeysOnBreakdown(false);
         }
         valuationEngine_->buildCube(portfolio_, cube_, npvCalculator_(0, portfolio_),
                                     ValuationEngine::ErrorPolicy::RemoveAll, true,
@@ -160,7 +184,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
         MultiThreadedValuationEngine engine(
             nThreads_, today_, QuantLib::ext::make_shared<ore::analytics::DateGrid>(), hisScenGen_->numScenarios(),
             loader_, hisScenGen_, engineData_, curveConfigs_, todaysMarketParams_, configuration_, simMarketData_,
-            false, false, filter, referenceData_, iborFallbackConfig_, true, true, true, {}, {}, {},
+            useSimulationSpreadedTermStructures_, false, filter, referenceData_, iborFallbackConfig_, true, true, true, {}, {}, {},
             QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected), false, context_);
         for (auto const& i : this->progressIndicators()) {
             i->reset();
@@ -177,10 +201,9 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
             // make sure curve configs are read-only to avoid data races
             curveConfigs_->parseAll();
 
-            ext::shared_ptr<Scenario> sc = hisScenGen_->baseScenario();
-            QL_REQUIRE(sc != nullptr,
+            QL_REQUIRE(hisScenGen_->baseScenario() != nullptr,
                        "HistoricalPnlGenerator: base scenario must be set for multi-threaded risk factor breakdown");
-            std::vector<RiskFactorKey> deltaKeys = sc->keys();
+            std::vector<RiskFactorKey> deltaKeys = riskFactorKeys(hisScenGen_);
 
             // Collect keys that still need processing
             std::vector<RiskFactorKey> keysToProcess;
@@ -221,6 +244,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                 bool overlapping = hisScenGen_->overlapping();
                 auto labelPrefix = hisScenGen_->labelPrefix();
                 bool genDiffScen = hisScenGen_->generateDifferenceScenarios();
+                bool includeTheta = hisScenGen_->includeTheta();
                 Size numScenarios = hisScenGen_->numScenarios();
 
                 // Per-thread result maps
@@ -232,7 +256,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                     auto job = [this, &threadKeys, &loaders, &portfolioXml, &threadMaps,
                                 obsMode, includeTodaysCashFlows, localIncRefDateEvents,
                                 hisScenLoader, scenFactory, retConfig, cal, adjFactors,
-                                mporDays, overlapping, labelPrefix, genDiffScen, numScenarios,
+                                mporDays, overlapping, labelPrefix, genDiffScen, includeTheta, numScenarios,
                                 &filter](int id) -> int {
                         // Set thread-local QuantLib settings
                         QuantLib::Settings::instance().evaluationDate() = today_;
@@ -252,13 +276,12 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                             // Create per-thread HistoricalScenarioGenerator
                             auto localHisScenGen = QuantLib::ext::make_shared<HistoricalScenarioGenerator>(
                                 hisScenLoader, scenFactory, retConfig, cal, adjFactors,
-                                mporDays, overlapping, labelPrefix, genDiffScen, true);
-                            localHisScenGen->setPopulateAllKeysOnBreakdown(true);
+                                mporDays, overlapping, labelPrefix, genDiffScen, true, includeTheta);
 
                             // Build ScenarioSimMarket (once per thread)
                             auto simMkt = QuantLib::ext::make_shared<ScenarioSimMarket>(
                                 initMarket, simMarketData_, configuration_, *curveConfigs_, *todaysMarketParams_, true,
-                                false, false, false, iborFallbackConfig_, true);
+                                useSimulationSpreadedTermStructures_, false, false, iborFallbackConfig_, true);
 
                             // Link scenario generator and set filter
                             simMkt->scenarioGenerator() = localHisScenGen;
@@ -266,7 +289,7 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                                 simMkt->filter() = filter;
 
                             // Set base scenario from sim market
-                            localHisScenGen->baseScenario() = simMkt->baseScenario();
+                            localHisScenGen->baseScenario() = simMkt->baseScenarioAbsolute();
 
                             // Build portfolio (once per thread)
                             auto threadPortfolio = QuantLib::ext::make_shared<ore::data::Portfolio>();
@@ -281,12 +304,12 @@ void HistoricalPnlGenerator::generateCube(const QuantLib::ext::shared_ptr<Scenar
                             auto grid = QuantLib::ext::make_shared<ore::data::DateGrid>();
                             auto valEngine = QuantLib::ext::make_shared<ValuationEngine>(
                                 simMkt->asofDate(), grid, simMkt, engFactory->modelBuilders(), true,
-                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected));
+                                QuantLib::ext::make_shared<FixingManager>(today_, FixingManager::Mode::Projected, engFactory),
+                                true);
 
                             // Process assigned risk factor keys
                             for (auto const& key : threadKeys[id]) {
-                                localHisScenGen->setCurrentKey(key);
-                                localHisScenGen->setIterator(0);
+                                configureRiskFactorScenario(localHisScenGen, key);
 
                                 auto newCube = QuantLib::ext::make_shared<InMemoryCubeOpt<double>>(
                                     simMkt->asofDate(), threadPortfolio->ids(),
@@ -448,6 +471,15 @@ RiskFactorPnLSeries HistoricalPnlGenerator::riskFactorLevelPnlSeries(const ore::
         return series;
     }
 
+    const RiskFactorKey thetaKey(RiskFactorKey::KeyType::Theta, std::string());
+    ext::shared_ptr<NPVCube> thetaCube;
+    if (hisScenGen_->includeTheta()) {
+        auto theta = mapCube_.find(thetaKey);
+        QL_REQUIRE(theta != mapCube_.end() && theta->second,
+                   "riskFactorLevelPnlSeries: theta cube is required when theta is included");
+        thetaCube = theta->second;
+    }
+
     // Determine how many scenarios we have from any cube in the map
     Size samples = mapCube_.begin()->second->samples();
     series.resize(samples);
@@ -469,7 +501,12 @@ RiskFactorPnLSeries HistoricalPnlGenerator::riskFactorLevelPnlSeries(const ore::
             std::vector<Real> pnlVec(tradeCount, std::numeric_limits<Real>::quiet_NaN());
             bool anyNonZero = false;
             for (Size i = 0; i < tradeCount; ++i) {
-                Real v = rfCube->get(i, dateIdx, s) - rfCube->getT0(i);
+                Real referenceNpv = rfCube->getT0(i);
+                if (thetaCube) {
+                    referenceNpv =
+                        rfKey == thetaKey ? thetaCube->getT0(i) : thetaCube->get(i, dateIdx, s);
+                }
+                Real v = rfCube->get(i, dateIdx, s) - referenceNpv;
                 // Only store actual PnL values, leave NaN for no sensitivity
                 if (v != 0.0) {
                     pnlVec[i] = v;

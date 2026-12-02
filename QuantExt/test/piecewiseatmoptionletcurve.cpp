@@ -21,7 +21,7 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/variant.hpp>
+#include <variant>
 #include <boost/tuple/tuple.hpp>
 
 #include <test/capfloormarketdata.hpp>
@@ -142,7 +142,7 @@ vector<AtmVolData> generateAtmVolData() {
 }
 
 // Interpolation types for the data driven test case
-typedef boost::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
+typedef std::variant<Linear, BackwardFlat, QuantExt::LinearFlat, Cubic, QuantExt::CubicFlat> InterpolationType;
 
 // BackwardFlat does not work well with interpolation on term cap floors so this allows us to exclude it
 class InterpDataset {
@@ -179,7 +179,7 @@ vector<bool> flatFirstPeriodValues = list_of(true)(false);
 // So that I can reuse below
 string to_string(const InterpolationType& interpolationType) {
     string result;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         result = "Linear";
         break;
@@ -294,7 +294,7 @@ BOOST_DATA_TEST_CASE_F(CommonVars, testPiecewiseAtmOptionletStripping,
     Real curveDisplacement = 0.0;
     QuantLib::ext::shared_ptr<CapFloorTermVolCurve> cftvc;
     QuantLib::ext::shared_ptr<OptionletVolatilityStructure> ovCurve;
-    switch (interpolationType.which()) {
+    switch (interpolationType.index()) {
     case 0:
         if (isMoving) {
             BOOST_TEST_MESSAGE("Using Linear interpolation with a moving reference date");

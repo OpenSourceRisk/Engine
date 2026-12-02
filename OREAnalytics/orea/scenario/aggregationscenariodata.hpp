@@ -46,7 +46,8 @@ enum class AggregationScenarioDataType : unsigned int {
     CreditState = 3,
     SurvivalWeight = 4,
     RecoveryRate = 5,
-    Generic = 6
+    Generic = 6,
+    Logdqdp = 7
 };
 
 //! Container for storing simulated market data
@@ -97,9 +98,7 @@ public:
     }
 
     //! raw access to data for given type and qualifier
-    virtual vector<vector<double>>* rawData(const AggregationScenarioDataType type, const string& qualifier) {
-        QL_FAIL("AggregationScenarioData::rawData(): not implemented");
-    }
+    virtual vector<vector<double>>* rawData(const AggregationScenarioDataType type, const string& qualifier) = 0;
     //! set method using raw access
     void set(vector<vector<double>>* rawData, Real value) { (*rawData)[dIndex_][sIndex_] = value; }
 

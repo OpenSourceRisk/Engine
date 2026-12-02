@@ -16,8 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/instrumentparsers.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <orea/app/reportwriter.hpp>
 #include <orea/cube/inmemorycube.hpp>
 #include <orea/cube/sensicube.hpp>
@@ -74,8 +75,6 @@ using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 using testsuite::buildBermudanSwaption;
 using testsuite::buildCap;
 using testsuite::buildCommodityForward;
@@ -100,7 +99,8 @@ struct CommoditySensitivityTestContext {
 
 CommoditySensitivityTestContext makeCommoditySensitivityTestContext(const Date& asof, const string& commodityName,
                                                                      const vector<Period>& simTenors,
-                                                                     const string& sensitivityXml) {
+                                                                     const string& sensitivityXml,
+                                                                     bool addAsOfFixing = false) {
     auto initMarket = QuantLib::ext::make_shared<TestMarket>(asof);
     auto simMarketData = QuantLib::ext::make_shared<analytics::ScenarioSimMarketParameters>();
     simMarketData->baseCcy() = "EUR";
@@ -109,6 +109,8 @@ CommoditySensitivityTestContext makeCommoditySensitivityTestContext(const Date& 
     simMarketData->setCommodityCurveTenors(commodityName, simTenors);
 
     auto simMarket = QuantLib::ext::make_shared<ScenarioSimMarket>(initMarket, simMarketData);
+    if (addAsOfFixing)
+        simMarket->commodityIndex(commodityName)->addFixing(asof, 123.45, true);
     auto baseScenario = simMarket->baseScenario();
     auto scenarioFactory = QuantLib::ext::make_shared<CloneScenarioFactory>(baseScenario);
     auto sensitivityData = QuantLib::ext::make_shared<SensitivityScenarioData>();
@@ -245,11 +247,11 @@ void testPortfolioSensitivity(ObservationMode::Mode om) {
     ValuationEngine engine(today, dg, simMarket,
                            factory->modelBuilders()); // last argument required for model recalibration
     // run scenarios and fill the cube
-    cpu_timer t;
+    unsigned long long t = QuantExt::os::nanosecondsClock();
     QuantLib::ext::shared_ptr<NPVCube> cube = QuantLib::ext::make_shared<DoublePrecisionInMemoryCube>(
         today, portfolio->ids(), vector<Date>(1, today), scenarioGenerator->samples());
     engine.buildCube(portfolio, cube, calculators);
-    t.stop();
+    t = QuantExt::os::nanosecondsClock() - t;
 
     struct Results {
         string id;
@@ -842,7 +844,7 @@ void testPortfolioSensitivity(ObservationMode::Mode om) {
                                                                  << gamma << ", computed=" << gammaMap[p]);
     }
 
-    BOOST_TEST_MESSAGE("Cube generated in " << t.format(default_places, "%w") << " seconds");
+    BOOST_TEST_MESSAGE("Cube generated in " << t * 1e-9 << " seconds");
     ObservationMode::instance().setMode(backupMode);
     IndexManager::instance().clearHistories();
 }
@@ -1174,6 +1176,214 @@ BOOST_AUTO_TEST_CASE(testCommodityFixingCalendarBucketPreceding) {
     IndexManager::instance().clearHistories();
 }
 
+BOOST_AUTO_TEST_CASE(testCommodityFixingCalendarBucketSettled) {
+    BOOST_TEST_MESSAGE("Testing that a published as-of commodity fixing discards its fixing-calendar bucket");
+
+    SavedSettings backup;
+
+    ObservationMode::Mode backupMode = ObservationMode::instance().mode();
+    ObservationMode::instance().setMode(ObservationMode::Mode::None);
+
+    // 17 Jul 2026 is a Friday, so under a WeekendsOnly calendar 0D, 1D and 2D
+    // share the as-of fixing date, while 3D is the following Monday.
+    Date today = Date(17, July, 2026);
+    Settings::instance().evaluationDate() = today;
+
+    string commodityName = "COMDTY_GOLD_USD";
+    vector<Period> simTenors = {0 * Days, 1 * Days, 2 * Days, 3 * Days};
+    string sensiXml = "<SensitivityAnalysis>"
+                      "  <CommodityCurves>"
+                      "    <CommodityCurve name=\"COMDTY_GOLD_USD\">"
+                      "      <Currency>USD</Currency>"
+                      "      <ShiftType>Absolute</ShiftType>"
+                      "      <ShiftSize>0.01</ShiftSize>"
+                      "      <ShiftTenors>0D,1D,2D,3D</ShiftTenors>"
+                      "      <Calendar>WeekendsOnly</Calendar>"
+                      "    </CommodityCurve>"
+                      "  </CommodityCurves>"
+                      "</SensitivityAnalysis>";
+    auto context = makeCommoditySensitivityTestContext(today, commodityName, simTenors, sensiXml, true);
+
+    vector<Size> commodityScenarioIndex;
+    vector<ShiftScenarioGenerator::ScenarioDescription> commodityUpDescriptions;
+    auto const& descriptions = context.scenarioGenerator->scenarioDescriptions();
+    for (Size i = 0; i < descriptions.size(); ++i) {
+        auto const& d = descriptions[i];
+        if (d.key1().keytype == RiskFactorKey::KeyType::CommodityCurve && d.key1().name == commodityName &&
+            d.type() == ShiftScenarioGenerator::ScenarioDescription::Type::Up) {
+            commodityScenarioIndex.push_back(i);
+            commodityUpDescriptions.push_back(d);
+        }
+    }
+
+    BOOST_REQUIRE_EQUAL(commodityUpDescriptions.size(), 1);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().key1().index, 3);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().indexDesc1(), "3D");
+
+    for (Size k = 0; k < 3; ++k) {
+        RiskFactorKey key(RiskFactorKey::KeyType::CommodityCurve, commodityName, k);
+        BOOST_CHECK(context.scenarioGenerator->shiftSizes().find(key) ==
+                    context.scenarioGenerator->shiftSizes().end());
+    }
+
+    auto scenario = context.scenarioGenerator->scenarios()[commodityScenarioIndex.front()];
+    Real shiftSize = 0.01;
+    Real tolerance = 1.0e-10;
+    for (Size k = 0; k < simTenors.size(); ++k) {
+        RiskFactorKey key(RiskFactorKey::KeyType::CommodityCurve, commodityName, k);
+        Real basePrice = context.baseScenario->get(key);
+        Real expected = k == 3 ? basePrice + shiftSize : basePrice;
+        BOOST_CHECK_MESSAGE(std::fabs(scenario->get(key) - expected) < tolerance,
+                            "grid point " << k << " has an unexpected shifted value");
+    }
+
+    ObservationMode::instance().setMode(backupMode);
+    IndexManager::instance().clearHistories();
+}
+
+BOOST_AUTO_TEST_CASE(testCommodityFixingCalendarBucketAsOfFixingMissingKeepsBucket) {
+    BOOST_TEST_MESSAGE("Testing that a missing as-of commodity fixing keeps its fixing-calendar bucket live");
+
+    SavedSettings backup;
+
+    ObservationMode::Mode backupMode = ObservationMode::instance().mode();
+    ObservationMode::instance().setMode(ObservationMode::Mode::None);
+
+    Date today = Date(17, July, 2026);
+    Settings::instance().evaluationDate() = today;
+
+    string commodityName = "COMDTY_GOLD_USD";
+    vector<Period> simTenors = {0 * Days, 1 * Days, 2 * Days, 3 * Days};
+    string sensiXml = "<SensitivityAnalysis>"
+                      "  <CommodityCurves>"
+                      "    <CommodityCurve name=\"COMDTY_GOLD_USD\">"
+                      "      <Currency>USD</Currency>"
+                      "      <ShiftType>Absolute</ShiftType>"
+                      "      <ShiftSize>0.01</ShiftSize>"
+                      "      <ShiftTenors>0D,1D,2D,3D</ShiftTenors>"
+                      "      <Calendar>WeekendsOnly</Calendar>"
+                      "    </CommodityCurve>"
+                      "  </CommodityCurves>"
+                      "</SensitivityAnalysis>";
+    auto context = makeCommoditySensitivityTestContext(today, commodityName, simTenors, sensiXml);
+
+    vector<Size> commodityScenarioIndex;
+    vector<ShiftScenarioGenerator::ScenarioDescription> commodityUpDescriptions;
+    auto const& descriptions = context.scenarioGenerator->scenarioDescriptions();
+    for (Size i = 0; i < descriptions.size(); ++i) {
+        auto const& d = descriptions[i];
+        if (d.key1().keytype == RiskFactorKey::KeyType::CommodityCurve && d.key1().name == commodityName &&
+            d.type() == ShiftScenarioGenerator::ScenarioDescription::Type::Up) {
+            commodityScenarioIndex.push_back(i);
+            commodityUpDescriptions.push_back(d);
+        }
+    }
+
+    BOOST_REQUIRE_EQUAL(commodityUpDescriptions.size(), 2);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions[0].key1().index, 0);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions[0].indexDesc1(), "0D");
+    BOOST_CHECK_EQUAL(commodityUpDescriptions[1].key1().index, 3);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions[1].indexDesc1(), "3D");
+
+    Real shiftSize = 0.01;
+    Real tolerance = 1.0e-10;
+    auto bucketScenario = context.scenarioGenerator->scenarios()[commodityScenarioIndex[0]];
+    for (Size k = 0; k < simTenors.size(); ++k) {
+        RiskFactorKey key(RiskFactorKey::KeyType::CommodityCurve, commodityName, k);
+        Real basePrice = context.baseScenario->get(key);
+        Real expected = k < 3 ? basePrice + shiftSize : basePrice;
+        BOOST_CHECK_MESSAGE(std::fabs(bucketScenario->get(key) - expected) < tolerance,
+                            "grid point " << k << " has an unexpected shifted value");
+    }
+
+    ObservationMode::instance().setMode(backupMode);
+    IndexManager::instance().clearHistories();
+}
+
+BOOST_AUTO_TEST_CASE(testCommoditySettledBucketSkipsFixingTenorValidation) {
+    BOOST_TEST_MESSAGE("Testing that settlement is evaluated before fixing-tenor validation");
+
+    SavedSettings backup;
+
+    ObservationMode::Mode backupMode = ObservationMode::instance().mode();
+    ObservationMode::instance().setMode(ObservationMode::Mode::None);
+
+    Date today = Date(17, July, 2026);
+    Settings::instance().evaluationDate() = today;
+
+    string commodityName = "COMDTY_GOLD_USD";
+    vector<Period> simTenors = {0 * Days, 1 * Days, 2 * Days, 3 * Days};
+    string sensiXml = "<SensitivityAnalysis>"
+                      "  <CommodityCurves>"
+                      "    <CommodityCurve name=\"COMDTY_GOLD_USD\">"
+                      "      <Currency>USD</Currency>"
+                      "      <ShiftType>Absolute</ShiftType>"
+                      "      <ShiftSize>0.01</ShiftSize>"
+                      "      <ShiftTenors>1D,2D,3D</ShiftTenors>"
+                      "      <Calendar>WeekendsOnly</Calendar>"
+                      "    </CommodityCurve>"
+                      "  </CommodityCurves>"
+                      "</SensitivityAnalysis>";
+    auto context = makeCommoditySensitivityTestContext(today, commodityName, simTenors, sensiXml, true);
+
+    vector<ShiftScenarioGenerator::ScenarioDescription> commodityUpDescriptions;
+    for (const auto& d : context.scenarioGenerator->scenarioDescriptions()) {
+        if (d.key1().keytype == RiskFactorKey::KeyType::CommodityCurve && d.key1().name == commodityName &&
+            d.type() == ShiftScenarioGenerator::ScenarioDescription::Type::Up)
+            commodityUpDescriptions.push_back(d);
+    }
+
+    BOOST_REQUIRE_EQUAL(commodityUpDescriptions.size(), 1);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().key1().index, 2);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().indexDesc1(), "3D");
+
+    ObservationMode::instance().setMode(backupMode);
+    IndexManager::instance().clearHistories();
+}
+
+BOOST_AUTO_TEST_CASE(testCommodityFixingCalendarBucketBeforeAsOfSettles) {
+    BOOST_TEST_MESSAGE("Testing that a fixing-calendar bucket before the as-of date is discarded");
+
+    SavedSettings backup;
+
+    ObservationMode::Mode backupMode = ObservationMode::instance().mode();
+    ObservationMode::instance().setMode(ObservationMode::Mode::None);
+
+    // 18 Jul 2026 is a Saturday, so 0D and 1D adjusted preceding both fix on the prior Friday.
+    Date today = Date(18, July, 2026);
+    Settings::instance().evaluationDate() = today;
+
+    string commodityName = "COMDTY_GOLD_USD";
+    vector<Period> simTenors = {0 * Days, 1 * Days, 2 * Days};
+    string sensiXml = "<SensitivityAnalysis>"
+                      "  <CommodityCurves>"
+                      "    <CommodityCurve name=\"COMDTY_GOLD_USD\">"
+                      "      <Currency>USD</Currency>"
+                      "      <ShiftType>Absolute</ShiftType>"
+                      "      <ShiftSize>0.01</ShiftSize>"
+                      "      <ShiftTenors>0D,1D,2D</ShiftTenors>"
+                      "      <Calendar>WeekendsOnly</Calendar>"
+                      "      <BusinessDayConvention>Preceding</BusinessDayConvention>"
+                      "    </CommodityCurve>"
+                      "  </CommodityCurves>"
+                      "</SensitivityAnalysis>";
+    auto context = makeCommoditySensitivityTestContext(today, commodityName, simTenors, sensiXml);
+
+    vector<ShiftScenarioGenerator::ScenarioDescription> commodityUpDescriptions;
+    for (const auto& d : context.scenarioGenerator->scenarioDescriptions()) {
+        if (d.key1().keytype == RiskFactorKey::KeyType::CommodityCurve && d.key1().name == commodityName &&
+            d.type() == ShiftScenarioGenerator::ScenarioDescription::Type::Up)
+            commodityUpDescriptions.push_back(d);
+    }
+
+    BOOST_REQUIRE_EQUAL(commodityUpDescriptions.size(), 1);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().key1().index, 2);
+    BOOST_CHECK_EQUAL(commodityUpDescriptions.front().indexDesc1(), "2D");
+
+    ObservationMode::instance().setMode(backupMode);
+    IndexManager::instance().clearHistories();
+}
+
 BOOST_AUTO_TEST_CASE(testCommodityNoFixingCalendarUnchanged) {
     BOOST_TEST_MESSAGE("Testing that an omitted commodity fixing calendar preserves existing sensitivity "
                        "scenario generation");
@@ -1188,14 +1398,14 @@ BOOST_AUTO_TEST_CASE(testCommodityNoFixingCalendarUnchanged) {
     BOOST_TEST_MESSAGE("Today is " << today);
 
     string commodityName = "COMDTY_GOLD_USD";
-    vector<Period> simTenors = {1 * Days, 2 * Days, 3 * Days, 4 * Days};
+    vector<Period> simTenors = {0 * Days, 1 * Days, 2 * Days, 3 * Days};
     string sensiXml = "<SensitivityAnalysis>"
                       "  <CommodityCurves>"
                       "    <CommodityCurve name=\"COMDTY_GOLD_USD\">"
                       "      <Currency>USD</Currency>"
                       "      <ShiftType>Absolute</ShiftType>"
                       "      <ShiftSize>0.01</ShiftSize>"
-                      "      <ShiftTenors>1D,2D,3D,4D</ShiftTenors>"
+                      "      <ShiftTenors>0D,1D,2D,3D</ShiftTenors>"
                       "    </CommodityCurve>"
                       "  </CommodityCurves>"
                       "</SensitivityAnalysis>";
@@ -2234,13 +2444,13 @@ BOOST_AUTO_TEST_CASE(testWriteScenarioReportBaseCurrency) {
     BOOST_CHECK_EQUAL(report.rows(), 1);
 
     // Verify column data values including adjacent Base NPV for alignment confidence
-    BOOST_CHECK_CLOSE(boost::get<double>(report.data(3, 0)), 100.0, 1e-8);
-    BOOST_CHECK_EQUAL(boost::get<string>(report.data(8, 0)), baseCurrency);
+    BOOST_CHECK_CLOSE(std::get<double>(report.data(3, 0)), 100.0, 1e-8);
+    BOOST_CHECK_EQUAL(std::get<string>(report.data(8, 0)), baseCurrency);
 
     // Verify currency pass-through with a different value
     InMemoryReport report2;
     ReportWriter().writeScenarioReport(report2, {sensiCube}, "USD");
-    BOOST_CHECK_EQUAL(boost::get<string>(report2.data(8, 0)), "USD");
+    BOOST_CHECK_EQUAL(std::get<string>(report2.data(8, 0)), "USD");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

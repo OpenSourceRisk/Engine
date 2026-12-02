@@ -17,70 +17,59 @@
 */
 
 /*! \file ored/marketdata/csvloader.hpp
-    \brief Market Datum Loader Implementation
+    \brief Load market data from CSV files.
     \ingroup marketdata
 */
 
 #pragma once
 
+#include <ored/marketdata/storedloader.hpp>
+
+#include <ql/time/date.hpp>
+
 #include <istream>
-#include <map>
-#include <ored/marketdata/loader.hpp>
+#include <string>
+#include <vector>
 
 namespace ore {
 namespace data {
 
-//! Utility class for loading market quotes and fixings from a file
 /*!
-  Data is loaded with the call to the constructor.
-  Inspectors can be called to then retrieve quotes and fixings.
-
-  TODO implementation has large overlap with inmemoryloader.?pp, factor this out
-
-  \ingroup marketdata
+ * Utility class for loading market quotes, fixings and dividend data from files.
+ *
+ * Data is loaded with the call to the constructor and inspectors can be called to then retrieve quotes, fixings and
+ * dividends.
+ *
+ * \ingroup marketdata
  */
-class CSVLoader : public Loader {
+class CSVLoader : public StoredLoader {
 public:
     //! Constructor
-    CSVLoader(bool implyTodaysFixings = false, Date fixingCutOffDate = Date());
+    CSVLoader(bool implyTodaysFixings = false, QuantLib::Date fixingCutOffDate = QuantLib::Date());
 
-    //! Load market, fixing, and optionally dividend data from files
-    void fromFiles(const string& marketFilename, const string& fixingFilename,
-                   const string& dividendFilename = "");
+    //! Load market, fixing, and optionally dividend data from files.
+    void fromFiles(const std::string& marketFilename, const std::string& fixingFilename,
+        const std::string& dividendFilename = "");
 
-    //! Load market, fixing, and optionally dividend data from multiple files
-    void fromFiles(const vector<string>& marketFiles, const vector<string>& fixingFiles,
-                   const vector<string>& dividendFiles = {});
+    //! Load market, fixing, and optionally dividend data from multiple files.
+    void fromFiles(const std::vector<std::string>& marketFiles, const std::vector<std::string>& fixingFiles,
+        const std::vector<std::string>& dividendFiles = {});
 
-    //! Load market and fixing data from in-memory CSV buffers
+    //! Load market and fixing data from in-memory CSV buffers.
     void fromBuffers(const std::string& marketData, const std::string& fixingData = "");
-
-    std::vector<QuantLib::ext::shared_ptr<MarketDatum>> loadQuotes(const QuantLib::Date&) const override;
-
-    std::set<QuantLib::Date> asofDates() const override;
-
-    QuantLib::ext::shared_ptr<MarketDatum> get(const string& name, const QuantLib::Date& d) const override;
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> get(const std::set<std::string>& names,
-                                                 const QuantLib::Date& asof) const override;
-    //! get quotes matching a wildcard
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> get(const Wildcard& wildcard, const QuantLib::Date& asof) const override;
-
-    //! Load fixings
-    std::set<Fixing> loadFixings() const override { return fixings_; }
-    //! Load dividends
-    std::set<QuantExt::Dividend> loadDividends() const override { return dividends_; }
-    //@}
 
 private:
     enum class DataType { Market, Fixing, Dividend };
-    void loadFile(const string&, DataType);
-    void loadStream(std::istream&, DataType, const std::string& source);
+    // For logging statements in loadStream.
+    static const char* toString(DataType dataType);
+
+    void loadFile(const std::string& filename, DataType dataType);
+    // This method does the work.
+    void loadStream(std::istream& stream, DataType dataType, const std::string& source);
 
     bool implyTodaysFixings_;
-    std::map<QuantLib::Date, std::set<QuantLib::ext::shared_ptr<MarketDatum>, SharedPtrMarketDatumComparator>> data_;
-    std::set<Fixing> fixings_;
-    std::set<QuantExt::Dividend> dividends_;
-    Date fixingCutOffDate_;
+    QuantLib::Date fixingCutOffDate_;
 };
+
 } // namespace data
 } // namespace ore

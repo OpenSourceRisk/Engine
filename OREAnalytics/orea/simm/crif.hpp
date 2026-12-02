@@ -34,10 +34,10 @@
 #include <boost/multi_index/ordered_index.hpp>
 #include <boost/multi_index_container.hpp>
 #include <ored/portfolio/nettingsetdetails.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <string>
-#include <boost/variant.hpp>
+#include <variant>
 
 namespace ore {
 namespace analytics {
@@ -111,8 +111,8 @@ public:
         return additionalFields_;
     }
 
-    boost::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1() const { return saccrLabel1_; }
-    boost::variant<QuantLib::Real, std::string> saccrLabel2() const { return saccrLabel2_; }
+    std::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1() const { return saccrLabel1_; }
+    std::variant<QuantLib::Real, std::string> saccrLabel2() const { return saccrLabel2_; }
     QuantLib::Real saccrLabel3() const { return saccrLabel3_; }
     QuantLib::Real saccrEndDate() const { return saccrEndDate_; }
 
@@ -409,8 +409,8 @@ private:
     int hedgingSet_;
     int valuationDate_;
     CrifRecord::SaccrRegulation regulation_;
-    boost::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1_;
-    boost::variant<QuantLib::Real, std::string> saccrLabel2_;
+    std::variant<QuantLib::Real, std::string, QuantLib::Size> saccrLabel1_;
+    std::variant<QuantLib::Real, std::string> saccrLabel2_;
     QuantLib::Real saccrLabel3_ = QuantLib::Null<QuantLib::Real>();
     QuantLib::Real saccrEndDate_ = QuantLib::Null<QuantLib::Real>();
 

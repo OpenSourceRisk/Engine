@@ -25,8 +25,7 @@ def get_list_of_examples():
 def get_list_of_legacy_examples():
     return ["Legacy/Example_11",
             "Legacy/Example_45",
-            "Legacy/Example_71",
-            "Legacy/Example_76"
+            "Legacy/Example_71"
             ]
 
 def get_list_of_new_examples():
@@ -37,13 +36,15 @@ def get_list_of_new_examples():
             "ExposureWithCollateral",
             "InitialMargin",
             "MarketRisk",
+            "MarketRiskParRates",
             "MinimalSetup",
-            "ORE-API",
+            # "ORE-API",
             "ORE-Python",
             "Performance",
             "Products",
             "ScriptedTrade",
-            "XvaRisk"
+            "XvaRisk",
+            "FRTB"
             ]
 
 def get_list_ore_academy():
@@ -149,7 +150,8 @@ class OreExample(object):
             elif os.path.isfile("/ore/App/ore"):
                 self.ore_exe = "/ore/App/ore"
             else:
-                self.ore_exe = "ore3"
+                print_on_console("ORE executable not found.")
+                quit()
         ore_exe_path = os.path.abspath(self.ore_exe)
         print_on_console("Using ORE executable " + ore_exe_path)
         # Only write details of the ORE exe when running a CI build.

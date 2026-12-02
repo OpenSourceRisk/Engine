@@ -38,6 +38,7 @@ marketdata/cdsvolcurve.cpp
 marketdata/clonedloader.cpp
 marketdata/commoditycurve.cpp
 marketdata/commodityvolcurve.cpp
+marketdata/compositeloader.cpp
 marketdata/correlationcurve.cpp
 marketdata/csvloader.cpp
 marketdata/intradaypowercurve.cpp
@@ -62,6 +63,7 @@ marketdata/marketdatum.cpp
 marketdata/marketdatumparser.cpp
 marketdata/marketimpl.cpp
 marketdata/security.cpp
+marketdata/storedloader.cpp
 marketdata/strike.cpp
 marketdata/swaptionvolcurve.cpp
 marketdata/todaysmarket.cpp
@@ -80,9 +82,11 @@ model/calibrationinstruments/cpicapfloor.cpp
 model/calibrationinstruments/yoycapfloor.cpp
 model/calibrationinstruments/yoyswap.cpp
 model/calibrationpointcache.cpp
+model/commodityschwartz1fmodeldata.cpp
+model/commodityschwartz2fandersenmodeldata.cpp
 model/camcorrelationsfromindexcorrelations.cpp
 model/commodityschwartzmodelbuilder.cpp
-model/commodityschwartzmodeldata.cpp
+model/commodityschwartz2fandersenmodelbuilder.cpp
 model/crcirbuilder.cpp
 model/crcirdata.cpp
 model/crlgmbuilder.cpp
@@ -94,6 +98,7 @@ model/eqbsdata.cpp
 model/fxbsbuilder.cpp
 model/fxbsdata.cpp
 model/fxdata.cpp
+model/fxhestondata.cpp
 model/fxlvdata.cpp
 model/hestonmodelbuilder.cpp
 model/hestonmodelcalibration.cpp
@@ -107,6 +112,7 @@ model/inflation/infjydata.cpp
 model/inflation/inflationmodeldata.cpp
 model/irhwmodeldata.cpp
 model/irlgmdata.cpp
+model/irqgmodeldata.cpp
 model/irmodelbuilder.cpp
 model/irmodeldata.cpp
 model/lgmbuilder.cpp
@@ -114,6 +120,7 @@ model/lgmdata.cpp
 model/localvolmodelbuilder.cpp
 model/modeldata.cpp
 model/modelparameter.cpp
+model/qgbuilder.cpp
 model/utilities.cpp
 portfolio/accumulator.cpp
 portfolio/additionalfieldgetter.cpp
@@ -347,6 +354,7 @@ portfolio/underlying.cpp
 portfolio/utilities.cpp
 portfolio/vanillaoption.cpp
 portfolio/varianceswap.cpp
+portfolio/varianceswapscripted.cpp
 portfolio/windowbarrieroption.cpp
 portfolio/worstofbasketswap.cpp
 report/csvreport.cpp
@@ -397,9 +405,12 @@ scripting/scriptparser.cpp
 scripting/staticanalyser.cpp
 scripting/utilities.cpp
 scripting/value.cpp
+utilities/basicparsers.cpp
 utilities/bondindexbuilder.cpp
 utilities/calendaradjustmentconfig.cpp
 utilities/calendarparser.cpp
+utilities/cmbindexbuilder.cpp
+utilities/conventionparsers.cpp
 utilities/conventionsbasedfutureexpiry.cpp
 utilities/correlationmatrix.cpp
 utilities/csvfilereader.cpp
@@ -408,6 +419,7 @@ utilities/currencyhedgedequityindexdecomposition.cpp
 utilities/currencyparser.cpp
 utilities/databuilders.cpp
 utilities/dategrid.cpp
+utilities/dateparsers.cpp
 utilities/dependencies.cpp
 utilities/fileio.cpp
 utilities/flowanalysis.cpp
@@ -415,11 +427,14 @@ utilities/formulaparser.cpp
 utilities/indexnametranslator.cpp
 utilities/indexparser.cpp
 utilities/inflationstartdate.cpp
+utilities/instrumentparsers.cpp
 utilities/log.cpp
 utilities/marketdata.cpp
+utilities/marketpriceofrisk.cpp
+utilities/modelparsers.cpp
 utilities/osutils.cpp
-utilities/parsers.cpp
 utilities/progressbar.cpp
+utilities/riskfactorbasedbuilder.cpp
 utilities/simmcurrencies.cpp
 utilities/strike.cpp
 utilities/timeperiod.cpp
@@ -499,6 +514,7 @@ marketdata/marketdatum.hpp
 marketdata/marketdatumparser.hpp
 marketdata/marketimpl.hpp
 marketdata/security.hpp
+marketdata/storedloader.hpp
 marketdata/strike.hpp
 marketdata/structuredcurveerror.hpp
 marketdata/swaptionvolcurve.hpp
@@ -518,9 +534,12 @@ model/calibrationinstruments/cpicapfloor.hpp
 model/calibrationinstruments/yoycapfloor.hpp
 model/calibrationinstruments/yoyswap.hpp
 model/calibrationpointcache.hpp
+model/commodityschwartz1fmodeldata.hpp
+model/commodityschwartz2fandersenmodeldata.hpp
 model/camcorrelationsfromindexcorrelations.hpp
 model/commodityschwartzmodelbuilder.hpp
 model/commodityschwartzmodeldata.hpp
+model/commodityschwartz2fandersenmodelbuilder.hpp
 model/crcirbuilder.hpp
 model/crcirdata.hpp
 model/crlgmbuilder.hpp
@@ -532,6 +551,7 @@ model/eqbsdata.hpp
 model/fxbsbuilder.hpp
 model/fxbsdata.hpp
 model/fxdata.hpp
+model/fxhestondata.hpp
 model/fxlvdata.hpp
 model/hestonmodelbuilder.hpp
 model/hestonmodelcalibration.hpp
@@ -545,6 +565,7 @@ model/inflation/infjydata.hpp
 model/inflation/inflationmodeldata.hpp
 model/irhwmodeldata.hpp
 model/irlgmdata.hpp
+model/irqgmodeldata.hpp
 model/irmodelbuilder.hpp
 model/irmodeldata.hpp
 model/lgmbuilder.hpp
@@ -552,6 +573,7 @@ model/lgmdata.hpp
 model/localvolmodelbuilder.hpp
 model/modeldata.hpp
 model/modelparameter.hpp
+model/qgbuilder.hpp
 model/structuredmodelerror.hpp
 model/structuredmodelwarning.hpp
 model/utilities.hpp
@@ -647,6 +669,7 @@ portfolio/builders/indexcreditdefaultswap.hpp
 portfolio/builders/indexcreditdefaultswapoption.hpp
 portfolio/builders/intradaypowerforward.hpp
 portfolio/builders/pairwisevarianceswap.hpp
+portfolio/builders/payment.hpp
 portfolio/builders/quantoequityoption.hpp
 portfolio/builders/quantovanillaoption.hpp
 portfolio/builders/rangeaccrualleg.hpp
@@ -801,6 +824,7 @@ portfolio/underlying.hpp
 portfolio/utilities.hpp
 portfolio/vanillaoption.hpp
 portfolio/varianceswap.hpp
+portfolio/varianceswapscripted.hpp
 portfolio/windowbarrieroption.hpp
 portfolio/worstofbasketswap.hpp
 report/csvreport.hpp
@@ -857,8 +881,11 @@ scripting/staticanalyser.hpp
 scripting/utilities.hpp
 scripting/value.hpp
 utilities/bondindexbuilder.hpp
+utilities/basicparsers.hpp
 utilities/calendaradjustmentconfig.hpp
 utilities/calendarparser.hpp
+utilities/cmbindexbuilder.hpp
+utilities/conventionparsers.hpp
 utilities/conventionsbasedfutureexpiry.hpp
 utilities/correlationmatrix.hpp
 utilities/credit.hpp
@@ -867,6 +894,7 @@ utilities/csvutils.hpp
 utilities/currencyhedgedequityindexdecomposition.hpp
 utilities/currencyparser.hpp
 utilities/databuilders.hpp
+utilities/dateparsers.hpp
 utilities/dategrid.hpp
 utilities/dependencies.hpp
 utilities/fileio.hpp
@@ -875,13 +903,18 @@ utilities/formulaparser.hpp
 utilities/indexnametranslator.hpp
 utilities/indexparser.hpp
 utilities/inflationstartdate.hpp
+utilities/instrumentparsers.hpp
 utilities/log.hpp
 utilities/marketdata.hpp
+utilities/marketpriceofrisk.hpp
+utilities/modelparsers.hpp
 utilities/osutils.hpp
-utilities/parsers.hpp
 utilities/progressbar.hpp
+utilities/riskfactorbasedbuilder.hpp
 utilities/serializationdaycounter.hpp
 utilities/simmcurrencies.hpp
+utilities/stdvariantserialization.hpp
+utilities/stdvariantserializationfallback.hpp
 utilities/strike.hpp
 utilities/timeperiod.hpp
 utilities/timer.hpp
@@ -916,12 +949,19 @@ if(ORE_USE_ZLIB)
 endif()
 
 if (QL_USE_PCH)
-    target_precompile_headers(${ORED_LIB_NAME}
-        PUBLIC
-            $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
-            $<BUILD_INTERFACE:<ored/utilities/parsers.hpp$<ANGLE-R>>
+    set(ORED_PCH_HEADERS
+        $<BUILD_INTERFACE:<ored/portfolio/enginefactory.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/log.hpp$<ANGLE-R>>
+        $<BUILD_INTERFACE:<ored/utilities/currencyparser.hpp$<ANGLE-R>>
     )
+
+    # As per https://github.com/boostorg/ublas/issues/77#issuecomment-673047527, include span before Boost ublas 
+    # headers to avoid compilation errors with MSVC.
+    if (MSVC)
+        list(PREPEND ORED_PCH_HEADERS $<BUILD_INTERFACE:<span$<ANGLE-R>>)
+    endif()
+
+    target_precompile_headers(${ORED_LIB_NAME} PUBLIC ${ORED_PCH_HEADERS})
 endif()
 
 # Installation properties.

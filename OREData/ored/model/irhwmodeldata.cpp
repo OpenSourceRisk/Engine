@@ -19,7 +19,7 @@
 #include <ored/model/irhwmodeldata.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/quotes/simplequote.hpp>
@@ -31,51 +31,31 @@
 namespace ore {
 namespace data {
 
-bool HwModelData::operator==(const HwModelData& rhs) {
-    if (qualifier_ != rhs.qualifier_ || calibrationType_ != rhs.calibrationType_ ||
-        calibrateKappa_ != rhs.calibrateKappa_ || kappaType_ != rhs.kappaType_ || kappaTimes_ != rhs.kappaTimes_ ||
-        kappaValues_ != rhs.kappaValues_ || calibrateSigma_ != rhs.calibrateSigma_ || sigmaType_ != rhs.sigmaType_ ||
-        sigmaTimes_ != rhs.sigmaTimes_ || sigmaValues_ != rhs.sigmaValues_ || pcaLoadings_ != rhs.pcaLoadings_ ||
-        calibratePcaSigma0_ != rhs.calibratePcaSigma0_ || pcaSigma0Type_ != rhs.pcaSigma0Type_ ||
-        pcaSigma0Times_ != rhs.pcaSigma0Times_ || pcaSigma0Values_ != rhs.pcaSigma0Values_ ||
-        pcaSigmaRatios_ != rhs.pcaSigmaRatios_ || optionExpiries_ != rhs.optionExpiries_ ||
-        optionTerms_ != rhs.optionTerms_ || optionStrikes_ != rhs.optionStrikes_) {
-        return false;
-    } else {
-        return true;
-    }
-}
-
-bool HwModelData::operator!=(const HwModelData& rhs) { return !(*this == rhs); }
-
-void HwModelData::clear() {
+void HwModelData::reset() {
+    IrModelData::reset();
+    sigmaTimes_.clear();
+    sigmaValues_.clear();
+    kappaTimes_.clear();
+    kappaValues_.clear();
+    pcaLoadings_.clear();
+    pcaSigma0Times_.clear();
+    pcaSigma0Values_.clear();
+    pcaSigmaRatios_.clear();
     optionExpiries_.clear();
     optionTerms_.clear();
     optionStrikes_.clear();
-}
-
-void HwModelData::reset() {
-    IrModelData::reset();
     calibrationType_ = CalibrationType::None;
     calibrateKappa_ = false;
     kappaType_ = ParamType::Constant;
-    kappaTimes_ = {};
-    kappaValues_ = {};
     calibrateSigma_ = false;
     sigmaType_ = ParamType::Constant;
-    sigmaTimes_ = {};
-    sigmaValues_ = {};
-    pcaLoadings_ = {};
     calibratePcaSigma0_ = false;
     pcaSigma0Type_ = ParamType::Constant;
-    pcaSigma0Times_ = {};
-    pcaSigma0Values_ = {};
-    pcaSigmaRatios_ = {};
 }
 
 void HwModelData::fromXML(XMLNode* node) {
 
-    reset();
+    IrModelData::fromXML(node);
 
     qualifier_ = XMLUtils::getAttribute(node, "key");
     if (qualifier_.empty()) {
@@ -203,7 +183,6 @@ void HwModelData::fromXML(XMLNode* node) {
         }
     }
 
-    IrModelData::fromXML(node);
     LOG("HwModelData done");
 }
 

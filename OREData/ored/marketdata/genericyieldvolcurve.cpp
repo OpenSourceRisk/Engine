@@ -21,7 +21,9 @@
 #include <ored/marketdata/genericyieldvolcurve.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/models/carrmadanarbitragecheck.hpp>
@@ -604,22 +606,26 @@ GenericYieldVolCurve::GenericYieldVolCurve(
             calibrationInfo_->isArbitrageFree = true;
 
             if (reportOnStrikeGrid) {
-                calibrationInfo_->strikes = strikes;
-                calibrationInfo_->strikeGridStrikes = std::vector<std::vector<std::vector<Real>>>(
+                IrVolCalibrationInfo::Grid g;
+
+                g.source = "config";
+                g.strikes = strikes;
+
+                const Size n = g.strikes.size();
+                g.gridStrikes = std::vector<std::vector<std::vector<Real>>>(
+                    times.size(), std::vector<std::vector<Real>>(underlyingTenorsReport.size(), std::vector<Real>(n, 0.0)));
+                g.gridProb = std::vector<std::vector<std::vector<Real>>>(
                     times.size(), std::vector<std::vector<Real>>(underlyingTenorsReport.size(),
-                                                                 std::vector<Real>(strikes.size(), 0.0)));
-                calibrationInfo_->strikeGridProb = std::vector<std::vector<std::vector<Real>>>(
+                                                                 std::vector<Real>(n, 0.0)));
+                g.gridImpliedVolatility = std::vector<std::vector<std::vector<Real>>>(
                     times.size(), std::vector<std::vector<Real>>(underlyingTenorsReport.size(),
-                                                                 std::vector<Real>(strikes.size(), 0.0)));
-                calibrationInfo_->strikeGridImpliedVolatility = std::vector<std::vector<std::vector<Real>>>(
-                    times.size(), std::vector<std::vector<Real>>(underlyingTenorsReport.size(),
-                                                                 std::vector<Real>(strikes.size(), 0.0)));
-                calibrationInfo_->strikeGridCallSpreadArbitrage = std::vector<std::vector<std::vector<bool>>>(
+                                                                 std::vector<Real>(n, 0.0)));
+                g.gridCallSpreadArbitrage = std::vector<std::vector<std::vector<bool>>>(
                     times.size(), std::vector<std::vector<bool>>(underlyingTenorsReport.size(),
-                                                                 std::vector<bool>(strikes.size(), true)));
-                calibrationInfo_->strikeGridButterflyArbitrage = std::vector<std::vector<std::vector<bool>>>(
+                                                                 std::vector<bool>(n, true)));
+                g.gridButterflyArbitrage = std::vector<std::vector<std::vector<bool>>>(
                     times.size(), std::vector<std::vector<bool>>(underlyingTenorsReport.size(),
-                                                                 std::vector<bool>(strikes.size(), true)));
+                                                                 std::vector<bool>(n, true)));
                 TLOG("Strike cube arbitrage analysis result:");
                 for (Size u = 0; u < underlyingTenorsReport.size(); ++u) {
                     TLOG("Underlying tenor " << underlyingTenorsReport[u]);
@@ -646,8 +652,8 @@ GenericYieldVolCurve::GenericYieldVolCurve(
                                     callPricesStrike[i][u][j] =
                                         bachelierBlackFormula(Option::Type::Call, strikes[j], forwards[i][u], stddev);
                                 }
-                                calibrationInfo_->strikeGridStrikes[i][u][j] = strikes[j];
-                                calibrationInfo_->strikeGridImpliedVolatility[i][u][j] = stddev / std::sqrt(t);
+                                g.gridStrikes[i][u][j] = strikes[j];
+                                g.gridImpliedVolatility[i][u][j] = stddev / std::sqrt(t);
                             } catch (const std::exception& e) {
                                 validSlice = false;
                                 TLOG("error for time " << t << " strike " << strikes[j] << ": " << e.what());
@@ -656,13 +662,13 @@ GenericYieldVolCurve::GenericYieldVolCurve(
                         if (validSlice) {
                             try {
                                 QuantExt::CarrMadanMarginalProbabilitySafeStrikes cm(
-                                    calibrationInfo_->strikeGridStrikes[i][u], forwards[i][u], callPricesStrike[i][u],
+                                    g.gridStrikes[i][u], forwards[i][u], callPricesStrike[i][u],
                                     vol_->volatilityType(), shift);
-                                calibrationInfo_->strikeGridCallSpreadArbitrage[i][u] = cm.callSpreadArbitrage();
-                                calibrationInfo_->strikeGridButterflyArbitrage[i][u] = cm.butterflyArbitrage();
+                                g.gridCallSpreadArbitrage[i][u] = cm.callSpreadArbitrage();
+                                g.gridButterflyArbitrage[i][u] = cm.butterflyArbitrage();
                                 if (!cm.arbitrageFree())
                                     calibrationInfo_->isArbitrageFree = false;
-                                calibrationInfo_->strikeGridProb[i][u] = cm.density();
+                                g.gridProb[i][u] = cm.density();
                                 TLOGGERSTREAM(arbitrageAsString(cm));
                             } catch (const std::exception& e) {
                                 TLOG("error for time " << t << ": " << e.what());
@@ -674,6 +680,9 @@ GenericYieldVolCurve::GenericYieldVolCurve(
                         }
                     }
                 }
+
+                calibrationInfo_->strikeGrids.push_back(std::move(g));
+
                 TLOG("Strike cube arbitrage analysis completed.");
             }
 

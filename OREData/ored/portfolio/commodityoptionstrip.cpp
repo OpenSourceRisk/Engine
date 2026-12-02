@@ -16,16 +16,21 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <algorithm>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/builders/commodityapo.hpp>
 #include <ored/portfolio/commodityapo.hpp>
 #include <ored/portfolio/commoditylegbuilder.hpp>
 #include <ored/portfolio/commodityoptionstrip.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
+#include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/commoditydigitalapo.hpp>
 #include <ored/portfolio/commoditydigitaloption.hpp>
 #include <ored/portfolio/fixingdates.hpp>
@@ -125,11 +130,6 @@ void CommodityOptionStrip::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         buildStandardOptions(leg, engineFactory);
     }
 
-    // Add leg to legs_ so that fixings method can work.
-    legs_.push_back(leg);
-    legPayers_.push_back(false);
-    legCurrencies_.push_back(npvCurrency_);
-    legCashflowInclusion_[legs_.size() - 1] = Trade::LegCashflowInclusion::Never;
 }
 
 
@@ -346,16 +346,17 @@ void CommodityOptionStrip::buildAPOs(const Leg& leg, const QuantLib::ext::shared
     // Possibly add a premium to the additional instruments and multipliers
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, qlInstMult, premiumData_, 1.0,
+    std::vector<LegInfo> legInfo{{leg, npvCurrency_, false, LegCashflowInclusion::Never}};
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), qlInstMult, additionalInstruments, additionalMultipliers,
+        std::move(legInfo));
+    Date lastPremiumDate = instrument_->addPremiums(qlInstMult, premiumData_, 1.0,
                                        parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
     
-    // Create the Trade's instrument wrapper
-    instrument_ =
-        QuantLib::ext::make_shared<VanillaInstrument>(qlInst, qlInstMult, additionalInstruments, additionalMultipliers);
 }
 
 void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
@@ -470,7 +471,11 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
     // Possibly add a premium to the additional instruments and multipliers
     // We expect here that the fee already has the correct sign
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, qlInstMult, premiumData_, 1.0,
+    std::vector<LegInfo> legInfo{{leg, npvCurrency_, false, LegCashflowInclusion::Never}};
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlInst, npvCurrency_,
+        envelope().additionalField("discount_curve", false), qlInstMult, additionalInstruments, additionalMultipliers,
+        std::move(legInfo));
+    Date lastPremiumDate = instrument_->addPremiums(qlInstMult, premiumData_, 1.0,
                                        parseCurrency(legData_.currency()), discountCurve, engineFactory,
                                        engineFactory->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, lastPremiumDate);
@@ -478,9 +483,6 @@ void CommodityOptionStrip::buildStandardOptions(const Leg& leg, const QuantLib::
         maturityType_ = "Last Premium Date";
     DLOG("Option premium added for commodity option strip " << id());
     
-    // Create the Trade's instrument wrapper
-    instrument_ =
-        QuantLib::ext::make_shared<VanillaInstrument>(qlInst, qlInstMult, additionalInstruments, additionalMultipliers);
 }
 
 void CommodityOptionStrip::check(Size numberPeriods) const {

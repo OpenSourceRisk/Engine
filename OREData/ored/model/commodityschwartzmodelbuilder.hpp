@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2022 Quaternion Risk Management Ltd
+ Copyright (C) 2026 Quaternion Risk Management Ltd
  All rights reserved.
 
  This file is part of ORE, a free-software/open-source library
@@ -23,16 +23,16 @@
 
 #pragma once
 
+#include <ored/marketdata/market.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
+#include <qle/models/crossassetmodel.hpp>
+#include <qle/models/marketobserver.hpp>
+#include <qle/models/modelbuilder.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
+
 #include <map>
 #include <ostream>
 #include <vector>
-
-#include <ored/marketdata/market.hpp>
-#include <ored/model/commodityschwartzmodeldata.hpp>
-#include <qle/models/marketobserver.hpp>
-#include <qle/models/modelbuilder.hpp>
-
-#include <qle/models/crossassetmodel.hpp>
 
 namespace ore {
 namespace data {
@@ -52,7 +52,7 @@ public:
     CommoditySchwartzModelBuilder( //! Market object
         const QuantLib::ext::shared_ptr<ore::data::Market>& market,
         //! EQ model parameters/description
-        const QuantLib::ext::shared_ptr<CommoditySchwartzData>& data,
+        const QuantLib::ext::shared_ptr<CommoditySchwartz1fData>& data,
         //! base currency for calibration
         const QuantLib::Currency& baseCcy,
         //! Market configuration to use
@@ -82,6 +82,7 @@ public:
 private:
     void performCalculations() const override;
     Real optionStrike(const Size j) const;
+    Date futureExpiry(const Size j) const;
     Date optionExpiry(const Size j) const;
     void initParametrization() const;
     void buildOptionBasket() const;
@@ -90,9 +91,12 @@ private:
     // input data
     const QuantLib::ext::shared_ptr<ore::data::Market> market_;
     const std::string configuration_;
-    const QuantLib::ext::shared_ptr<CommoditySchwartzData> data_;
+    const QuantLib::ext::shared_ptr<CommoditySchwartz1fData> data_;
     const std::string referenceCalibrationGrid_;
     const QuantLib::Currency baseCcy_;
+    
+    QuantLib::ext::shared_ptr<ore::data::CommodityFutureConvention> futureConvention_;
+    QuantLib::ext::shared_ptr<QuantExt::FutureExpiryCalculator> futureExpiryCalc_;
 
     // computed
     mutable Real error_;

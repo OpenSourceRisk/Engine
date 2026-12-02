@@ -156,7 +156,6 @@ bool checkKeyDifferences(const QuantLib::ext::shared_ptr<Scenario>& s1, const Qu
 QuantLib::ext::shared_ptr<Scenario> getDifferenceScenario(const QuantLib::ext::shared_ptr<Scenario>& s1,
                                                           const QuantLib::ext::shared_ptr<Scenario>& s2,
                                                           const QuantLib::Date& targetScenarioAsOf,
-                                                          const QuantLib::Real targetScenarioNumeraire,
                                                           const bool allowAdditionalKeysInS2) {
 
     QL_REQUIRE(s1->isAbsolute() && s2->isAbsolute(), "getDifferenceScenario(): both scenarios must be absolute ("
@@ -177,7 +176,7 @@ QuantLib::ext::shared_ptr<Scenario> getDifferenceScenario(const QuantLib::ext::s
     auto result = s1->clone();
     result->setAsof(asof);
     result->label("differenceScenario(" + s1->label() + "," + s2->label() + ")");
-    result->setNumeraire(targetScenarioNumeraire);
+    result->setNumeraireRatio(s1->getNumeraireRatio());
     result->setAbsolute(false);
 
     for (auto const& k : s1->keys()) {
@@ -190,7 +189,6 @@ QuantLib::ext::shared_ptr<Scenario> getDifferenceScenario(const QuantLib::ext::s
 QuantLib::ext::shared_ptr<Scenario> addDifferenceToScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
                                                             const QuantLib::ext::shared_ptr<Scenario>& d,
                                                             const QuantLib::Date& targetScenarioAsOf,
-                                                            const QuantLib::Real targetScenarioNumeraire,
                                                             const bool allowAdditionalKeysInD) {
 
     QL_REQUIRE(!d->isAbsolute(), "addDifferenceToScenario(): second argument must be difference scenario");
@@ -208,7 +206,7 @@ QuantLib::ext::shared_ptr<Scenario> addDifferenceToScenario(const QuantLib::ext:
     auto result = s->clone();
     result->setAsof(asof);
     result->label("sumScenario(" + s->label() + "," + d->label() + ")");
-    result->setNumeraire(targetScenarioNumeraire);
+    result->setNumeraireRatio(s->getNumeraireRatio());
     result->setAbsolute(s->isAbsolute());
 
     //keep delta_keys and loop over them
@@ -290,8 +288,9 @@ recastScenario(const QuantLib::ext::shared_ptr<Scenario>& scenario,
                const std::map<std::pair<RiskFactorKey::KeyType, std::string>, std::vector<std::vector<QuantLib::Real>>>&
                    newCoordinates) {
 
-    auto result = QuantLib::ext::make_shared<SimpleScenario>(
-        scenario->asof(), scenario->label() + " (mapped to new coordinates)", scenario->getNumeraire());
+    auto result =
+        QuantLib::ext::make_shared<SimpleScenario>(scenario->asof(), scenario->label() + " (mapped to new coordinates)",
+                                                   scenario->getNumeraireRatio(), scenario->getLogdqdp());
     result->setAbsolute(scenario->isAbsolute());
 
     std::set<std::pair<RiskFactorKey::KeyType, std::string>> keys;
@@ -463,6 +462,9 @@ absoluteToSpreadedScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
 
         result->add(k, spread);
     }
+
+    // result holds spreads, not absolute levels;
+    result->setAbsolute(false);
 
     return result;
 }

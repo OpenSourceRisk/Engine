@@ -26,6 +26,7 @@
 #include <qle/instruments/cashflowresults.hpp>
 #include <qle/instruments/pathlevelresult.hpp>
 #include <qle/math/randomvariable.hpp>
+#include <qle/python_integration/pythonfunctions.hpp>
 
 namespace ore {
 namespace data {
@@ -34,7 +35,7 @@ namespace {
 
 // helper that converts a context value to a ql additional result (i.e. QuantLib::ext::any)
 
-struct anyGetter : public boost::static_visitor<QuantLib::ext::any> {
+struct anyGetter {
     explicit anyGetter(const QuantLib::ext::shared_ptr<Model>& model) : model_(model) {}
     QuantLib::ext::any operator()(const RandomVariable& x) const { return model_->extractT0Result(x); }
     QuantLib::ext::any operator()(const EventVec& x) const { return x.value; }
@@ -48,7 +49,7 @@ struct anyGetter : public boost::static_visitor<QuantLib::ext::any> {
 };
 
 QuantLib::ext::any valueToAny(const QuantLib::ext::shared_ptr<Model>& model, const ValueType& v) {
-    return boost::apply_visitor(anyGetter(model), v);
+    return std::visit(anyGetter(model), v);
 }
 
 } // namespace
@@ -56,9 +57,9 @@ QuantLib::ext::any valueToAny(const QuantLib::ext::shared_ptr<Model>& model, con
 Real ScriptedInstrumentPricingEngine::addMcErrorEstimate(const std::string& label, const ValueType& v) const {
     if (model_->type() != Model::Type::MC)
         return Null<Real>();
-    if (v.which() != ValueTypeWhich::Number)
+    if (v.index() != ValueTypeWhich::Number)
         return Null<Real>();
-    Real var = variance(boost::get<RandomVariable>(v)).at(0);
+    Real var = variance(std::get<RandomVariable>(v)).at(0);
     Real errEst = std::sqrt(var / static_cast<double>(model_->size()));
     if (!label.empty())
         results_.additionalResults[label] = errEst;
@@ -68,6 +69,24 @@ Real ScriptedInstrumentPricingEngine::addMcErrorEstimate(const std::string& labe
 void ScriptedInstrumentPricingEngine::calculate() const {
 
     lastCalculationWasValid_ = false;
+
+    Date referenceDate = model_->referenceDate();
+
+    // handle external pricing via python function calls, if desired
+    if (usePythonIntegrationPricing_) {
+        DLOG("pricing via python function call");
+        ScriptedTradeMarketData marketData = model_->marketData();
+        if (marketData.curveTimes != lastMarketData_.curveTimes ||
+            marketData.volTimesStrikes != lastMarketData_.volTimesStrikes) {
+            PythonFunctions::instance().setScriptedTradeMarketMetaData(id_, marketData);
+            lastMarketData_.curveTimes = marketData.curveTimes;
+            lastMarketData_.volTimesStrikes = marketData.volTimesStrikes;
+        }
+        lastCalculationWasValid_ = true;
+        results_.value = PythonFunctions::instance().scriptedTradePricing(id_, referenceDate, marketData);
+        DLOG("got npv " << results_.value);
+        return;
+    }
 
     // make sure we release the memory allocated by the model after the pricing
     struct MemoryReleaser {
@@ -83,7 +102,6 @@ void ScriptedInstrumentPricingEngine::calculate() const {
     // set TODAY in the context
 
     checkDuplicateName(workingContext, "TODAY");
-    Date referenceDate = model_->referenceDate();
     workingContext->scalars["TODAY"] = EventVec{model_->size(), referenceDate};
     workingContext->constants.insert("TODAY");
 
@@ -121,9 +139,9 @@ void ScriptedInstrumentPricingEngine::calculate() const {
     auto npv = workingContext->scalars.find(npv_);
     QL_REQUIRE(npv != workingContext->scalars.end(),
                "did not find npv result variable '" << npv_ << "' as scalar in context");
-    QL_REQUIRE(npv->second.which() == ValueTypeWhich::Number,
-               "result variable '" << npv_ << "' must be of type NUMBER, got " << npv->second.which());
-    results_.value = model_->extractT0Result(boost::get<RandomVariable>(npv->second));
+    QL_REQUIRE(npv->second.index() == ValueTypeWhich::Number,
+               "result variable '" << npv_ << "' must be of type NUMBER, got " << npv->second.index());
+    results_.value = model_->extractT0Result(std::get<RandomVariable>(npv->second));
     DLOG("got NPV = " << results_.value << " " << model_->baseCcy());
 
     // set additional results, if this feature is enabled
@@ -145,12 +163,12 @@ void ScriptedInstrumentPricingEngine::calculate() const {
                 results_.additionalResults[r.first] = t;
                 addMcErrorEstimate(r.first + "_MCErrEst", s->second);
                 DLOG("got additional result '" << r.first << "' referencing script variable '" << r.second << "'");
-                if (generateAdditionalResultsPathLevel_ && s->second.which() == ValueTypeWhich::Number) {
+                if (generateAdditionalResultsPathLevel_ && s->second.index() == ValueTypeWhich::Number) {
                     std::vector<QuantExt::PathLevelResult> pathLevelResult(1);
                     pathLevelResult.back().resultId = r.first;
                     pathLevelResult.back().values =
-                        static_cast<std::vector<double>>(boost::get<RandomVariable>(s->second));
-                    pathLevelResult.back().time = boost::get<RandomVariable>(s->second).time();
+                        static_cast<std::vector<double>>(std::get<RandomVariable>(s->second));
+                    pathLevelResult.back().time = std::get<RandomVariable>(s->second).time();
                     results_.additionalResults[r.first + "_pathlevel"] = pathLevelResult;
                 }
                 resultSet = true;
@@ -174,14 +192,14 @@ void ScriptedInstrumentPricingEngine::calculate() const {
                     QuantLib::ext::any t = valueToAny(model_, d);
                     if (t.type() == typeid(double)) {
                         tmpdouble.push_back(QuantLib::ext::any_cast<double>(t));
-                        tmpdoubleErrEst.push_back(addMcErrorEstimate(std::string(), boost::get<RandomVariable>(d)));
+                        tmpdoubleErrEst.push_back(addMcErrorEstimate(std::string(), std::get<RandomVariable>(d)));
                         if (generateAdditionalResultsPathLevel_) {
                             pathLevelResult.push_back({});
                             pathLevelResult.back().resultId = r.first;
                             pathLevelResult.back().index = counter;
                             pathLevelResult.back().values =
-                                static_cast<std::vector<double>>(boost::get<RandomVariable>(d));
-                            pathLevelResult.back().time = boost::get<RandomVariable>(d).time();
+                                static_cast<std::vector<double>>(std::get<RandomVariable>(d));
+                            pathLevelResult.back().time = std::get<RandomVariable>(d).time();
                         }
                         ++counter;
                     } else if (t.type() == typeid(std::string))

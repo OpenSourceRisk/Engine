@@ -16,9 +16,21 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
+#include <orea/engine/parmarket.hpp>
+#include <qle/indexes/commodityindex.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/creditvolcurve.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <ql/termstructures/volatility/equityfx/blackvoltermstructure.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
+#include <qle/termstructures/correlationtermstructure.hpp>
+#include <ql/termstructures/volatility/inflation/yoyinflationoptionletvolatilitystructure.hpp>
 #include <orea/scenario/sensitivityscenariogenerator.hpp>
 
+#include <ored/marketdata/marketdatum.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -41,6 +53,10 @@ namespace ore {
 namespace analytics {
 
 using RFType = RiskFactorKey::KeyType;
+using CurveShiftData = SensitivityScenarioData::CurveShiftData;
+using CurveShiftDirectParData = SensitivityScenarioData::CurveShiftDirectParData;
+using ScenarioDescription = SensitivityScenarioGenerator::ScenarioDescription;
+using ScenDescType = ScenarioDescription::Type;
 
 SensitivityScenarioGenerator::SensitivityScenarioGenerator(
     const QuantLib::ext::shared_ptr<SensitivityScenarioData>& sensitivityData, const QuantLib::ext::shared_ptr<Scenario>& baseScenario,
@@ -48,11 +64,13 @@ SensitivityScenarioGenerator::SensitivityScenarioGenerator(
     const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
     const QuantLib::ext::shared_ptr<ScenarioFactory>& sensiScenarioFactory, const bool overrideTenors,
     const std::string& sensitivityTemplate, const bool continueOnError,
-    const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute)
+    const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute,
+    ext::shared_ptr<const ParMarket> parMarket)
     : ShiftScenarioGenerator(baseScenario, simMarketData, simMarket), sensitivityData_(sensitivityData),
       sensiScenarioFactory_(sensiScenarioFactory), sensitivityTemplate_(sensitivityTemplate),
       overrideTenors_(overrideTenors), continueOnError_(continueOnError),
-      baseScenarioAbsolute_(baseScenarioAbsolute == nullptr ? baseScenario : baseScenarioAbsolute) {
+      baseScenarioAbsolute_(baseScenarioAbsolute == nullptr ? baseScenario : baseScenarioAbsolute),
+      parMarket_(std::move(parMarket)) {
 
     QL_REQUIRE(sensitivityData_, "SensitivityScenarioGenerator: sensitivityData is null");
 
@@ -95,14 +113,20 @@ bool vectorSubset(const vector<Real>& v_1, const vector<Real>& v_2) {
 void SensitivityScenarioGenerator::generateScenarios() {
     Date asof = baseScenario_->asof();
 
-    generateDiscountCurveScenarios(true);
-    generateDiscountCurveScenarios(false);
+    // Up front consistency check for yield curves.
+    checkSimVsSensiYieldCurveConsistency();
 
-    generateIndexCurveScenarios(true);
-    generateIndexCurveScenarios(false);
+    // Discount curve scenarios.
+    generateYieldScenarios(RFType::DiscountCurve, sensitivityData_->discountCurveShiftData(),
+        simMarketData_->ccys());
 
-    generateYieldCurveScenarios(true);
-    generateYieldCurveScenarios(false);
+    // Index curve scenarios.
+    generateYieldScenarios(RFType::IndexCurve, sensitivityData_->indexCurveShiftData(),
+        simMarketData_->indices());
+
+    // Yield curve scenarios.
+    generateYieldScenarios(RFType::YieldCurve, sensitivityData_->yieldCurveShiftData(),
+        simMarketData_->yieldCurveNames());
 
     if (simMarketData_->simulateFxSpots()) {
         generateFxScenarios(true);
@@ -113,8 +137,9 @@ void SensitivityScenarioGenerator::generateScenarios() {
     generateEquityScenarios(false);
 
     if (simMarketData_->simulateDividendYield()) {
-        generateDividendYieldScenarios(true);
-        generateDividendYieldScenarios(false);
+        // Dividend yield curve scenarios.
+        generateYieldScenarios(RFType::DividendYield, sensitivityData_->dividendYieldShiftData(),
+            simMarketData_->equityNames());
     }
 
     generateZeroInflationScenarios(true);
@@ -326,7 +351,7 @@ bool SensitivityScenarioGenerator::isScenarioRelevant(bool up, const Sensitivity
 
 void SensitivityScenarioGenerator::storeShiftData(const RiskFactorKey& key, const Real rate, const Real newRate) {
     if (shiftSizes_.find(key) == shiftSizes_.end()) {
-        shiftSizes_[key] = std::abs(newRate - rate);
+        shiftSizes_[key] = newRate - rate;
         baseValues_[key] = rate;
     }
 }
@@ -505,422 +530,149 @@ void checkShiftTenors(const std::vector<Period>& effective, const std::vector<Sc
 }
 } // namespace
 
-void SensitivityScenarioGenerator::generateDiscountCurveScenarios(bool up) {
-    Date asof = baseScenario_->asof();
-    // Log an ALERT if some currencies in simmarket are excluded from the list
-    for (auto sim_ccy : simMarketData_->ccys()) {
-        if (sensitivityData_->discountCurveShiftData().find(sim_ccy) ==
-            sensitivityData_->discountCurveShiftData().end()) {
-            WLOG("Currency " << sim_ccy << " in simmarket is not included in sensitivities analysis");
-        }
-    }
+void SensitivityScenarioGenerator::generateYieldScenarios(RiskFactorKey::KeyType rfType,
+    const map<string, ext::shared_ptr<CurveShiftData>>& sensiShiftData, const vector<string>& simMarketNames) {
 
-    for (auto c : sensitivityData_->discountCurveShiftData()) {
-        string ccy = c.first;
-        Size n_ten;
-        try {
-            n_ten = simMarketData_->yieldCurveTenors(ccy).size();
-        } catch (const std::exception& e) {
-            ALOG("skip scenario generation for discount curve " << ccy << ": " << e.what());
+    const Date& asof = baseScenario_->asof();
+
+    // Loop over the curve shift data for each risk factor name in sensi analysis of risk factor type `rfType`.
+    for (const auto& [rfName, crvShiftData] : sensiShiftData) {
+
+        // If we have a direct par shift configured, delegate to specific method generateParYieldScenarios.
+        if (auto csdpd = ext::dynamic_pointer_cast<CurveShiftDirectParData>(crvShiftData)) {
+            QL_REQUIRE(parMarket_, "The curve shift data for risk factor name " << rfName << " of type " << rfType
+                << " has direct par shifts and requires a par market but none is provided.");
+            generateParYieldScenarios(*csdpd, rfType, rfName);
             continue;
         }
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> offsets(n_ten, 1.0);
-        std::vector<Real> times(n_ten);
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-        SensitivityScenarioData::CurveShiftData data = *c.second;
-        if (!isScenarioRelevant(up, data))
-            continue;
-        ShiftType shiftType = getShiftType(data);
-        DayCounter dc = Actual365Fixed();
-        try {
-            if (auto s = simMarket_.lock()) {
-                dc = s->discountCurve(ccy)->dayCounter();
-            } else {
-                QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-            }
-        } catch (const std::exception&) {
-            WLOG("Day counter lookup in simulation market failed for discount curve " << ccy << ", using default A365");
-        }
 
+        // Check do we need up scenarios, down scenarios or both.
+        bool generateUp = isScenarioRelevant(true, *crvShiftData);
+        bool generateDown = isScenarioRelevant(false, *crvShiftData);
+
+        // At least one of them should be true but we keep the check in case.
+        if (!generateUp && !generateDown)
+            return;
+
+        // Get the tenors configured in simulation market parameters.
+        auto optSimMktTenors = simMarketData_->findYieldCurveTenors(rfName);
+        if (!optSimMktTenors) {
+            ALOG("Skip scenario generation for risk factor name " << rfName << " of type " << rfType
+                << " since there are no tenors configured in simulation market.");
+            continue;
+        }
+        const auto& simMktTenors = optSimMktTenors->get();
+        Size numSimMktTenors = simMktTenors.size();
+
+        // Containers for the original base zero rate curve in simulation market.
+        vector<Real> times(numSimMktTenors);
+        vector<Real> zeros(numSimMktTenors);
+
+        // `offsets` are for spreaded term structures.
+        vector<Real> offsets(numSimMktTenors, 1.0);
+
+        // Get the curve day counter from simulation market.
+        DayCounter simMktDc = getDayCounter(rfType, rfName);
+
+        // Get the zero rates from the base scenario and check that we have a valid value for all times.
         Real quote = 0.0;
-        
         bool valid = true;
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(ccy)[j];
-            times[j] = dc.yearFraction(asof, d);
-
-            RiskFactorKey key(RiskFactorKey::KeyType::DiscountCurve, ccy, j);
-            valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, key, quote, continueOnError_);
-            valid = valid && tryGetBaseScenarioValue(baseScenario_, key, offsets[j], continueOnError_);
-            zeros[j] = -std::log(quote) / times[j];
+        for (Size i = 0; i < numSimMktTenors; ++i) {
+            times[i] = simMktDc.yearFraction(asof, asof + simMktTenors[i]);
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, rfKey, quote, continueOnError_);
+            valid = valid && tryGetBaseScenarioValue(baseScenario_, rfKey, offsets[i], continueOnError_);
+            zeros[i] = -std::log(quote) / times[i];
         }
-        if (!valid)
+
+        if (!valid) {
+            WLOG("Base scenario does not have all zero rates for risk factor name " << rfName << " of type "
+                << rfType << ". Skipping this curve in scenario generation.");
             continue;
+        }
 
-        std::vector<Period> shiftTenors =
-            overrideTenors_ && simMarketData_->hasYieldCurveTenors(ccy)
-                ? simMarketData_->yieldCurveTenors(ccy)
-                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
-        checkShiftTenors(shiftTenors, data.shiftTenors, "Discount Curve " + ccy, continueOnError_);
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-        Real shiftSize = getShiftSize(data);
-        QL_REQUIRE(shiftTenors.size() > 0, "Discount shift tenors not specified");
+        // Get the shift tenors.
+        vector<Period> shiftTenors = getYieldShiftTenors(*crvShiftData, rfType, rfName, simMktTenors);
 
-        // Can we store a valid shift size?
+        // Get the shift times.
+        vector<Time> shiftTimes;
+        shiftTimes.reserve(shiftTenors.size());
+        for (const auto& shiftTenor : shiftTenors)
+            shiftTimes.push_back(simMktDc.yearFraction(asof, asof + shiftTenor));
+
+        // We can store a valid shift size if the shift times are a subset of the simulation market times.
         bool validShiftSize = vectorSubset(times, shiftTimes);
 
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
+        // Get configured shift type and size for the scenario creation loop below.
+        ShiftType shiftType = crvShiftData->getShiftType(sensitivityTemplate_);
+        Real shiftSize = crvShiftData->getShiftSize(sensitivityTemplate_);
+        auto shiftScheme = crvShiftData->getShiftScheme(sensitivityTemplate_);
 
-            QuantLib::ext::shared_ptr<Scenario> scenario =
-                sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
-            // apply zero rate shift at tenor point j
-            applyShift(j, shiftSize, up, shiftType, shiftTimes, zeros, times, shiftedZeros, true);
+        // Whether we create an absolute or relative scenario below.
+        bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
 
-            // store shifted discount curve in the scenario
-            for (Size k = 0; k < n_ten; ++k) {
-                RiskFactorKey key(RFType::DiscountCurve, ccy, k);
-                // FIXME why do we have that here, but not in generateIndexCurveScenarios?
-                if (!close_enough(shiftedZeros[k], zeros[k])) {
-                    Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-                    if (sensitivityData_->useSpreadedTermStructures()) {
-                        Real discount = std::exp(-zeros[k] * times[k]);
-                        scenario->add(key, shiftedDiscount / discount * offsets[k]);
-                    } else {
-                        scenario->add(key, shiftedDiscount);
+        // Lambda to generate all scenarios for one direction.
+        auto generateDirection = [&](bool up) {
+
+            ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+            vector<Real> shiftedZeros(numSimMktTenors);
+
+            for (Size i = 0; i < shiftTenors.size(); ++i) {
+
+                // Create a new scenario for this shift tenor.
+                auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+
+                // Apply zero rate shift at tenor point i.
+                applyShift(i, shiftSize, up, shiftType, shiftTimes, zeros, times, shiftedZeros, true);
+
+                // Populate the scenario with the shifted discount factors.
+                for (Size k = 0; k < numSimMktTenors; ++k) {
+                    RiskFactorKey rfKey{ rfType, rfName, k };
+
+                    if (!close_enough(shiftedZeros[k], zeros[k])) {
+                        Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
+                        if (sensitivityData_->useSpreadedTermStructures()) {
+                            Real discount = std::exp(-zeros[k] * times[k]);
+                            scenario->add(rfKey, shiftedDiscount / discount * offsets[k]);
+                        } else {
+                            scenario->add(rfKey, shiftedDiscount);
+                        }
                     }
+
+                    // Possibly store valid shift size.
+                    if (validShiftSize && shiftTimes[i] == times[k])
+                        storeShiftData(rfKey, zeros[k], shiftedZeros[k]);
                 }
 
-                // Possibly store valid shift size
-                if (validShiftSize && shiftTimes[j] == times[k]) {
-                    storeShiftData(key, zeros[k], shiftedZeros[k]);
-                }
+                // Add the scenario and its description.
+                RiskFactorKey rfKey{ rfType, rfName, i };
+                ScenarioDescription scenDesc(scenDescType, rfKey, to_string(crvShiftData->shiftTenors[i]));
+
+                scenarios_.push_back(scenario);
+                scenarioDescriptions_.push_back(scenDesc);
+                scenario->label(to_string(scenDesc));
+
+                // Add the shift scheme for this risk factor key.
+                shiftSchemes_[rfKey] = shiftScheme;
+
+                // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
+                storeShiftData(rfKey, 0.0, 0.0);
+
+                DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label()
+                    << " created.");
             }
+        };
 
-            // add this scenario to the scenario vector
-            scenarios_.push_back(scenario);
-            scenarioDescriptions_.push_back(discountScenarioDescription(ccy, j, up, getShiftScheme(data)));
-            scenario->label(to_string(scenarioDescriptions_.back()));
-            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
+        // Now, use the lambda to generate the up and or down scenarios.
+        if (generateUp)
+            generateDirection(true);
 
-        } // end of shift curve tenors
+        if (generateDown)
+            generateDirection(false);
     }
-    DLOG("Discount curve scenarios done");
-}
 
-void SensitivityScenarioGenerator::generateIndexCurveScenarios(bool up) {
-    Date asof = baseScenario_->asof();
-
-    for (auto sim_idx : simMarketData_->indices()) {
-        if (sensitivityData_->indexCurveShiftData().find(sim_idx) == sensitivityData_->indexCurveShiftData().end()) {
-            WLOG("Index " << sim_idx << " in simmarket is not included in sensitivities analysis");
-        }
-    }
-    // Need this to convert IR future expiries YYYY-MM into times / period
-    for (auto idx : sensitivityData_->indexCurveShiftData()) {
-        string indexName = idx.first;
-        Size n_ten;
-        try {
-            n_ten = simMarketData_->yieldCurveTenors(indexName).size();
-        } catch (const std::exception& e) {
-            ALOG("skip scenario generation for index curve " << indexName << ": " << e.what());
-            continue;
-        }
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> offsets(n_ten, 1.0);
-        std::vector<Real> times(n_ten);
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-
-        SensitivityScenarioData::CurveShiftData data = *idx.second;
-        if (!isScenarioRelevant(up, data))
-            continue;
-        ShiftType shiftType = getShiftType(data);
-
-        DayCounter dc = Actual365Fixed();
-        try {
-            if (auto s = simMarket_.lock()) {
-                dc = s->iborIndex(indexName)->forwardingTermStructure()->dayCounter();
-            } else {
-                QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-            }
-        } catch (const std::exception&) {
-            WLOG("Day counter lookup in simulation market failed for index " << indexName << ", using default A365");
-        }
-
-        Real quote = 0.0;
-        bool valid = true;
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(indexName)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::IndexCurve, indexName, j);
-            valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, key, quote, continueOnError_);
-            valid = valid && tryGetBaseScenarioValue(baseScenario_, key, offsets[j], continueOnError_);
-            zeros[j] = -std::log(quote) / times[j];
-        }
-        if (!valid)
-            continue;
-
-        std::vector<Period> shiftTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(indexName)
-                                              ? simMarketData_->yieldCurveTenors(indexName)
-                                              : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
-        checkShiftTenors(shiftTenors, data.shiftTenors, "Index Curve " + indexName, continueOnError_);
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-        Real shiftSize = getShiftSize(data);
-        QL_REQUIRE(shiftTenors.size() > 0, "Index shift tenors not specified");
-
-        // Can we store a valid shift size?
-        bool validShiftSize = vectorSubset(times, shiftTimes);
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-
-            QuantLib::ext::shared_ptr<Scenario> scenario =
-                sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
-
-            // apply zero rate shift at tenor point j
-            applyShift(j, shiftSize, up, shiftType, shiftTimes, zeros, times, shiftedZeros, true);
-
-            // store shifted discount curve for this index in the scenario
-            for (Size k = 0; k < n_ten; ++k) {
-                RiskFactorKey key(RFType::IndexCurve, indexName, k);
-
-                Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-                if (sensitivityData_->useSpreadedTermStructures()) {
-                    Real discount = std::exp(-zeros[k] * times[k]);
-                    scenario->add(key, shiftedDiscount / discount * offsets[k]);
-                } else {
-                    scenario->add(key, shiftedDiscount);
-                }
-
-                // Possibly store valid shift size
-                if (validShiftSize && shiftTimes[j] == times[k]) {
-                    storeShiftData(key, zeros[k], shiftedZeros[k]);
-                }
-            }
-
-            // add this scenario to the scenario vector
-            scenarios_.push_back(scenario);
-            scenarioDescriptions_.push_back(indexScenarioDescription(indexName, j, up, getShiftScheme(data)));
-            scenario->label(to_string(scenarioDescriptions_.back()));
-            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label()
-                                           << " created for indexName " << indexName);
-
-        } // end of shift curve tenors
-    }
-    DLOG("Index curve scenarios done");
-}
-
-void SensitivityScenarioGenerator::generateYieldCurveScenarios(bool up) {
-    Date asof = baseScenario_->asof();
-    // We can choose to shift fewer yield curves than listed in the market
-    // Log an ALERT if some yield curves in simmarket are excluded from the list
-    for (auto sim_yc : simMarketData_->yieldCurveNames()) {
-        if (sensitivityData_->yieldCurveShiftData().find(sim_yc) == sensitivityData_->yieldCurveShiftData().end()) {
-            WLOG("Yield Curve " << sim_yc << " in simmarket is not included in sensitivities analysis");
-        }
-    }
-    // Need this to convert IR future expiries YYYY-MM into times / period
-    for (auto y : sensitivityData_->yieldCurveShiftData()) {
-        string name = y.first;
-        Size n_ten;
-        try {
-            n_ten = simMarketData_->yieldCurveTenors(name).size();
-        } catch (const std::exception& e) {
-            ALOG("skip scenario generation for yield curve " << name << ": " << e.what());
-            continue;
-        }
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> times(n_ten);
-        std::vector<Real> offsets(n_ten, 1.0);
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-        SensitivityScenarioData::CurveShiftData data = *y.second;
-        if (!isScenarioRelevant(up, data))
-            continue;
-        ShiftType shiftType = getShiftType(data);
-        DayCounter dc = Actual365Fixed();
-        try {
-            if (auto s = simMarket_.lock()) {
-                dc = s->yieldCurve(name)->dayCounter();
-            } else {
-                QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-            }
-        } catch (const std::exception&) {
-            WLOG("Day counter lookup in simulation market failed for yield curve " << name << ", using default A365");
-        }
-
-        Real quote = 0.0;
-        bool valid = true;
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->yieldCurveTenors(name)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::YieldCurve, name, j);
-            valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, key, quote, continueOnError_);
-            valid = valid && tryGetBaseScenarioValue(baseScenario_, key, offsets[j], continueOnError_);
-            zeros[j] = -std::log(quote) / times[j];
-        }
-        if (!valid)
-            continue;
-
-        const std::vector<Period>& shiftTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(name)
-                                                     ? simMarketData_->yieldCurveTenors(name)
-                                                     : scenarioPillarsToPeriodVector(asof, data.shiftTenors, true);
-        checkShiftTenors(shiftTenors, data.shiftTenors, "Yield Curve " + name, continueOnError_);
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-        Real shiftSize = getShiftSize(data);
-        QL_REQUIRE(shiftTenors.size() > 0, "Discount shift tenors not specified");
-
-        // Can we store a valid shift size?
-        bool validShiftSize = vectorSubset(times, shiftTimes);
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-
-            QuantLib::ext::shared_ptr<Scenario> scenario =
-                sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
-
-            // apply zero rate shift at tenor point j
-            applyShift(j, shiftSize, up, shiftType, shiftTimes, zeros, times, shiftedZeros, true);
-
-            // store shifted discount curve in the scenario
-            for (Size k = 0; k < n_ten; ++k) {
-                Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-                RiskFactorKey key(RFType::YieldCurve, name, k);
-                if (sensitivityData_->useSpreadedTermStructures()) {
-                    Real discount = std::exp(-zeros[k] * times[k]);
-                    scenario->add(key, shiftedDiscount / discount * offsets[k]);
-                } else {
-                    scenario->add(key, shiftedDiscount);
-                }
-
-                // Possibly store valid shift size
-                if (validShiftSize && shiftTimes[j] == times[k]) {
-                    storeShiftData(key, zeros[k], shiftedZeros[k]);
-                }
-            }
-
-            // add this scenario to the scenario vector
-            scenarios_.push_back(scenario);
-            scenarioDescriptions_.push_back(yieldScenarioDescription(name, j, up, getShiftScheme(data)));
-            scenario->label(to_string(scenarioDescriptions_.back()));
-            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
-
-        } // end of shift curve tenors
-    }
-    DLOG("Yield curve scenarios done");
-}
-
-void SensitivityScenarioGenerator::generateDividendYieldScenarios(bool up) {
-    Date asof = baseScenario_->asof();
-
-    // We can choose to shift fewer yield curves than listed in the market
-    // Log an ALERT if some yield curves in simmarket are excluded from the list
-    for (auto sim : simMarketData_->equityNames()) {
-        if (sensitivityData_->dividendYieldShiftData().find(sim) == sensitivityData_->dividendYieldShiftData().end()) {
-            WLOG("Equity " << sim << " in simmarket is not included in dividend yield sensitivity analysis");
-        }
-    }
-    for (auto d : sensitivityData_->dividendYieldShiftData()) {
-        string name = d.first;
-        Size n_ten;
-        try {
-            n_ten = simMarketData_->equityDividendTenors(name).size();
-        } catch (const std::exception& e) {
-            ALOG("skip scenario generation for div yield " << name << ": " << e.what());
-            continue;
-        }
-        // original curves' buffer
-        std::vector<Real> zeros(n_ten);
-        std::vector<Real> times(n_ten);
-        std::vector<Real> offsets(n_ten, 1.0);
-        // buffer for shifted zero curves
-        std::vector<Real> shiftedZeros(n_ten);
-        SensitivityScenarioData::CurveShiftData data = *d.second;
-        if (!isScenarioRelevant(up, data))
-            continue;
-        ShiftType shiftType = getShiftType(data);
-        DayCounter dc = Actual365Fixed();
-        try {
-            if (auto s = simMarket_.lock()) {
-                dc = s->equityDividendCurve(name)->dayCounter();
-            } else {
-                QL_FAIL("Internal error: could not lock simMarket. Contact dev.");
-            }
-        } catch (const std::exception&) {
-            WLOG("Day counter lookup in simulation market failed for dividend yield curve " << name
-                                                                                            << ", using default A365");
-        }
-
-        Real quote = 0.0;
-        bool valid = true;
-        for (Size j = 0; j < n_ten; ++j) {
-            Date d = asof + simMarketData_->equityDividendTenors(name)[j];
-            times[j] = dc.yearFraction(asof, d);
-            RiskFactorKey key(RiskFactorKey::KeyType::DividendYield, name, j);
-            valid = valid && tryGetBaseScenarioValue(baseScenarioAbsolute_, key, quote, continueOnError_);
-            valid = valid && tryGetBaseScenarioValue(baseScenario_, key, offsets[j], continueOnError_);
-            zeros[j] = -std::log(quote) / times[j];
-        }
-        if (!valid)
-            continue;
-
-        const std::vector<Period>& shiftTenors =
-            overrideTenors_ && simMarketData_->hasEquityDividendTenors(name)
-                ? simMarketData_->equityDividendTenors(name)
-                : scenarioPillarsToPeriodVector(asof, data.shiftTenors, false);
-        checkShiftTenors(shiftTenors, data.shiftTenors, "Dividend Yield " + name, continueOnError_);
-        std::vector<Time> shiftTimes(shiftTenors.size());
-        for (Size j = 0; j < shiftTenors.size(); ++j)
-            shiftTimes[j] = dc.yearFraction(asof, asof + shiftTenors[j]);
-        Real shiftSize = getShiftSize(data);
-        QL_REQUIRE(shiftTenors.size() > 0, "Discount shift tenors not specified");
-
-        // Can we store a valid shift size?
-        bool validShiftSize = vectorSubset(times, shiftTimes);
-
-        for (Size j = 0; j < shiftTenors.size(); ++j) {
-
-            QuantLib::ext::shared_ptr<Scenario> scenario =
-                sensiScenarioFactory_->buildScenario(asof, !sensitivityData_->useSpreadedTermStructures());
-
-            // apply zero rate shift at tenor point j
-            applyShift(j, shiftSize, up, shiftType, shiftTimes, zeros, times, shiftedZeros, true);
-
-            // store shifted discount curve in the scenario
-            for (Size k = 0; k < n_ten; ++k) {
-                Real shiftedDiscount = std::exp(-shiftedZeros[k] * times[k]);
-                RiskFactorKey key(RFType::DividendYield, name, k);
-                if (sensitivityData_->useSpreadedTermStructures()) {
-                    Real discount = std::exp(-zeros[k] * times[k]);
-                    scenario->add(key, shiftedDiscount / discount * offsets[k]);
-                } else {
-                    scenario->add(key, shiftedDiscount);
-                }
-
-                // Possibly store valid shift size
-                if (validShiftSize && shiftTimes[j] == times[k]) {
-                    storeShiftData(key, zeros[k], shiftedZeros[k]);
-                }
-            }
-
-            // add this scenario to the scenario vector
-            scenarios_.push_back(scenario);
-            scenarioDescriptions_.push_back(dividendYieldScenarioDescription(name, j, up, getShiftScheme(data)));
-            scenario->label(to_string(scenarioDescriptions_.back()));
-            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
-
-        } // end of shift curve tenors
-    }
-    DLOG("Dividend yield curve scenarios done");
+    DLOG("Scenarios for risk factor type " << rfType << "done.");
 }
 
 void SensitivityScenarioGenerator::generateFxVolScenarios(bool up) {
@@ -1439,7 +1191,7 @@ void SensitivityScenarioGenerator::generateCapFloorVolScenarios(bool up) {
                                            : data.shiftExpiries;
         QL_REQUIRE(expiries.size() == data.shiftExpiries.size(), "mismatch between effective shift expiries ("
                                                                      << expiries.size() << ") and shift tenors ("
-                                                                     << data.shiftExpiries.size());
+                                                                     << data.shiftExpiries.size()<<")");
         vector<Real> shiftExpiryTimes(expiries.size(), 0.0);
         vector<Real> shiftStrikes = data.shiftStrikes;
         // Has an ATM shift been configured?
@@ -2306,7 +2058,13 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
         // Tenors for this name in simulation market
         vector<Period> simMarketTenors;
         try {
-            simMarketTenors = simMarketData_->commodityCurveTenors(name);
+            auto pillars = simMarketData_->commodityCurveTenors(name);
+            if (auto simTenors = std::get_if<std::vector<Period>>(&pillars)) {
+                simMarketTenors = *simTenors;
+            } else if (auto continuationIndices = std::get_if<std::vector<QuantLib::Natural>>(&pillars)) {
+                auto expCalc = commodityFutureExpiryCalculatorFromConvention(name);
+                simMarketTenors = expCalc->tenorsFromContinuationIndices(asof, *continuationIndices, false);
+            }
         } catch (const std::exception& e) {
             ALOG("skip scenario generation for comm curve " << name << ": " << e.what());
             continue;
@@ -2381,6 +2139,42 @@ void SensitivityScenarioGenerator::generateCommodityCurveScenarios(bool up) {
 
         // Generate one scenario per fixing-calendar bucket
         for (const auto& members : buckets) {
+            if (data.fixingCalendar && fixingDates[members.front()] <= asof) {
+                bool settled = fixingDates[members.front()] < asof;
+                if (!settled) {
+                    try {
+                        auto s = simMarket_.lock();
+                        QL_REQUIRE(s, "could not lock simulation market");
+                        auto commodityIndex = s->commodityIndex(name);
+                        QL_REQUIRE(!commodityIndex.empty() && commodityIndex.currentLink(),
+                                   "commodity index is empty");
+                        settled = commodityIndex->hasHistoricalFixing(fixingDates[members.front()]);
+                        DLOG("Commodity fixing-calendar bucket settlement check for commodity '"
+                             << name << "': resolved index '" << commodityIndex->name() << "', fixing date "
+                             << io::iso_date(fixingDates[members.front()]) << ", hasHistoricalFixing "
+                             << (settled ? "true" : "false"));
+                    } catch (const std::exception& e) {
+                        if (unresolvedCommodityIndexWarnings_.insert(name).second) {
+                            WLOG("Could not resolve commodity index for commodity '"
+                                 << name << "' while checking fixing-calendar bucket settlement: " << e.what()
+                                 << "; treating it as having no stored fixing");
+                        }
+                    }
+                }
+
+                if (settled) {
+                    if (settledCommodityBuckets_.insert({name, fixingDates[members.front()]}).second) {
+                        ostringstream droppedTenors;
+                        for (Size k = 0; k < members.size(); ++k)
+                            droppedTenors << (k > 0 ? ", " : "") << data.shiftTenors[members[k]];
+                        WLOG("Discarding settled commodity fixing-calendar bucket for commodity '"
+                             << name << "' with fixing date " << fixingDates[members.front()]
+                             << "; dropped tenors: " << droppedTenors.str());
+                    }
+                    continue;
+                }
+            }
+
             Size fixingTenorIndex = members.front();
             if (data.fixingCalendar) {
                 fixingTenorIndex = Null<Size>();
@@ -2965,57 +2759,6 @@ SensitivityScenarioGenerator::dividendYieldScenarioDescription(string name, Size
 }
 
 SensitivityScenarioGenerator::ScenarioDescription
-SensitivityScenarioGenerator::discountScenarioDescription(string ccy, Size bucket, bool up, ShiftScheme shiftScheme) {
-    QL_REQUIRE(sensitivityData_->discountCurveShiftData().find(ccy) != sensitivityData_->discountCurveShiftData().end(),
-               "currency " << ccy << " not found in discount shift data");
-    QL_REQUIRE(bucket < sensitivityData_->discountCurveShiftData()[ccy]->shiftTenors.size(),
-               "bucket " << bucket << " out of range");
-    RiskFactorKey key(RiskFactorKey::KeyType::DiscountCurve, ccy, bucket);
-    std::ostringstream o;
-    o << sensitivityData_->discountCurveShiftData()[ccy]->shiftTenors[bucket];
-    string text = o.str();
-    ScenarioDescription::Type type = up ? ScenarioDescription::Type::Up : ScenarioDescription::Type::Down;
-    ScenarioDescription desc(type, key, text);
-    shiftSchemes_[key] = shiftScheme;
-    storeShiftData(key, 0.0, 0.0); // default, only used if not popoulated before
-    return desc;
-}
-
-SensitivityScenarioGenerator::ScenarioDescription
-SensitivityScenarioGenerator::indexScenarioDescription(string index, Size bucket, bool up, ShiftScheme shiftScheme) {
-    QL_REQUIRE(sensitivityData_->indexCurveShiftData().find(index) != sensitivityData_->indexCurveShiftData().end(),
-               "currency " << index << " not found in index shift data");
-    QL_REQUIRE(bucket < sensitivityData_->indexCurveShiftData()[index]->shiftTenors.size(),
-               "bucket " << bucket << " out of range");
-    RiskFactorKey key(RiskFactorKey::KeyType::IndexCurve, index, bucket);
-    std::ostringstream o;
-    o << sensitivityData_->indexCurveShiftData()[index]->shiftTenors[bucket];
-    string text = o.str();
-    ScenarioDescription::Type type = up ? ScenarioDescription::Type::Up : ScenarioDescription::Type::Down;
-    ScenarioDescription desc(type, key, text);
-    shiftSchemes_[key] = shiftScheme;
-    storeShiftData(key, 0.0, 0.0); // default, only used if not popoulated before
-    return desc;
-}
-
-SensitivityScenarioGenerator::ScenarioDescription
-SensitivityScenarioGenerator::yieldScenarioDescription(string name, Size bucket, bool up, ShiftScheme shiftScheme) {
-    QL_REQUIRE(sensitivityData_->yieldCurveShiftData().find(name) != sensitivityData_->yieldCurveShiftData().end(),
-               "currency " << name << " not found in index shift data");
-    QL_REQUIRE(bucket < sensitivityData_->yieldCurveShiftData()[name]->shiftTenors.size(),
-               "bucket " << bucket << " out of range");
-    RiskFactorKey key(RiskFactorKey::KeyType::YieldCurve, name, bucket);
-    std::ostringstream o;
-    o << sensitivityData_->yieldCurveShiftData()[name]->shiftTenors[bucket];
-    string text = o.str();
-    ScenarioDescription::Type type = up ? ScenarioDescription::Type::Up : ScenarioDescription::Type::Down;
-    ScenarioDescription desc(type, key, text);
-    shiftSchemes_[key] = shiftScheme;
-    storeShiftData(key, 0.0, 0.0); // default, only used if not popoulated before
-    return desc;
-}
-
-SensitivityScenarioGenerator::ScenarioDescription
 SensitivityScenarioGenerator::fxVolScenarioDescription(string ccypair, Size expiryBucket, Size strikeBucket, bool up,
                                                        ShiftScheme shiftScheme) {
     QL_REQUIRE(sensitivityData_->fxVolShiftData().find(ccypair) != sensitivityData_->fxVolShiftData().end(),
@@ -3407,6 +3150,328 @@ SensitivityScenarioGenerator::bondFutureVolScenarioDescription(const string& con
     // default, only used if not populated before
     storeShiftData(key, 0.0, 0.0);
     return ScenarioDescription(type, key, o.str());
+}
+
+void SensitivityScenarioGenerator::generateParYieldScenarios(const CurveShiftDirectParData& parShiftData,
+    RiskFactorKey::KeyType rfType, const string& rfName) {
+
+    // Check do we need up scenarios, down scenarios or both.
+    bool generateUp = isScenarioRelevant(true, parShiftData);
+    bool generateDown = isScenarioRelevant(false, parShiftData);
+
+    // At least one of them should be true but we keep the check in case.
+    if (!generateUp && !generateDown)
+        return;
+
+    // Par market needs to have yield curve data for the risk factor type and name.
+    auto optYcdResult = parMarket_->yieldCurveData(rfType, rfName);
+    QL_REQUIRE(optYcdResult, "Par market needs to have yield curve data for risk factor key and name pair ("
+        << rfType << ", " << rfName << ").");
+    const auto& ycData = optYcdResult->data.get();
+
+    // Get the ordered vector of quote names from the par yield curve data.
+    // Check that our base scenario contains a value for each quote, based on risk factor key.
+    // Also, store the base scenario value to be used in the methods below.
+    bool isValidBase = true;
+    Size numYcNodes = ycData.nodeInfo.size();
+    vector<string> quoteNames;
+    vector<Real> baseQuoteValues;
+    vector<Time> baseTimes;
+    quoteNames.reserve(numYcNodes);
+    baseQuoteValues.reserve(numYcNodes);
+    baseTimes.reserve(numYcNodes);
+
+    for (Size i = 0; i < numYcNodes; ++i) {
+        const auto& ycNode = ycData.nodeInfo[i];
+
+        // Add the quote name and time.
+        quoteNames.emplace_back(ycNode.marketDatum->name());
+        baseTimes.push_back(ycNode.mainPillarTime);
+
+        // Try to get the quote value from base scenario and more importantly check that the base scenario provides a 
+        // value for the all of the risk factor keys i.e. haveValidBase switched to false if failure for any key.
+        // We could check the retrieved value against ycNode.marketDatum->quote()->value() but not necessary.
+        // Important here to use baseScenario_ and not baseScenarioAbsolute_ because we don't want the returned value 
+        // "sanitized" i.e. for yield curves it assumes discount factors and floors at 0.0 which is not appropriate for
+        // par rates.
+        double& value = baseQuoteValues.emplace_back(0.0);
+        RiskFactorKey rfKey{ rfType, rfName, i };
+        isValidBase = isValidBase && tryGetBaseScenarioValue(baseScenario_, rfKey, value, continueOnError_);
+    }
+
+    if (!isValidBase) {
+        WLOG("Base scenario does not have all par market rates for risk factor key and name pair ("
+            << rfType << ", " << rfName << "). Skipping this curve in scenario generation.");
+        return;
+    }
+
+    // If the sensitivity config has explicit tenors, we delegate to `generateParGriddedYieldScenarios`.
+    if (!parShiftData.shiftTenors.empty()) {
+        generateParGriddedYieldScenarios(generateUp, generateDown, parShiftData, rfType,
+            rfName, quoteNames, baseQuoteValues, baseTimes);
+        return;
+    }
+
+    // Lambda to generate all scenarios for one direction.
+    auto generateDirection = [&](bool up) {
+        if (parShiftData.isPointwise()) {
+            generateParPointwiseYieldScenarios(up, parShiftData, rfType, rfName, quoteNames, baseQuoteValues);
+        } else {
+            generateParGroupedYieldScenarios(up, parShiftData, rfType, rfName, quoteNames, baseQuoteValues);
+        }
+    };
+
+    // Now, use the lambda to generate the up and or down scenarios.
+    if (generateUp)
+        generateDirection(true);
+
+    if (generateDown)
+        generateDirection(false);
+}
+
+void SensitivityScenarioGenerator::generateParPointwiseYieldScenarios(bool up,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
+    const vector<string>& quoteNames, const vector<Real>& baseQuoteValues) {
+
+    // There will be a scenario for every par rate quote name in quoteNames.
+
+    const Date& asof = baseScenario_->asof();
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
+    auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
+    ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+    for (Size i = 0; i < quoteNames.size(); ++i) {
+
+        // Create a new scenario to be populated below.
+        // Tempting to use `isPar = true` in `buildScenario` but we want the scenario factory to create the scenario 
+        // and then only set our risk factor type and name to be par.
+        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+        scenario->setPar(rfType, rfName);
+
+        // Get the shift type, size and whether we found a valid shift or not.
+        auto [shiftType, shiftSize, isValid] = parShiftData.getShift(quoteNames[i], sensitivityTemplate_);
+
+        // Update scenario if we have a valid shift. Otherwise, no shift is applied.
+        RiskFactorKey rfKey{ rfType, rfName, i };
+        if (isValid) {
+            Real shiftedValue = applyShift(baseQuoteValues[i], up, shiftType, shiftSize);
+            scenario->add(rfKey, shiftedValue);
+            storeShiftData(rfKey, baseQuoteValues[i], shiftedValue);
+        } else {
+            storeShiftData(rfKey, baseQuoteValues[i], baseQuoteValues[i]);
+        }
+
+        // Add the scenario to the vector of scenarios and create a description.
+        scenarios_.push_back(scenario);
+        ScenarioDescription scenDesc{ scenDescType, rfKey, quoteNames[i] };
+        scenarioDescriptions_.push_back(scenDesc);
+        scenario->label(to_string(scenDesc));
+        DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
+
+        // Populate the shift scheme and par shifts for this risk factor key.
+        shiftSchemes_[rfKey] = shiftScheme;
+        parRiskFactors_.insert(rfKey);
+    }
+}
+
+void SensitivityScenarioGenerator::generateParGroupedYieldScenarios(bool up,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
+    const vector<string>& quoteNames, const vector<Real>& baseQuoteValues) {
+
+    // There will be a scenario for every group in the named groupings in `parShiftData`.
+
+    const Date& asof = baseScenario_->asof();
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
+    auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
+    ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+    Size groupIdx = 0;
+    for (const auto& [groupName, parDefns] : parShiftData.groupings) {
+
+        // Create a new scenario and add shifts in the quotes covered by the group to it.
+        auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+        scenario->setPar(rfType, rfName);
+
+        // For each quote, check if it is covered by the current group.
+        for (Size i = 0; i < quoteNames.size(); ++i) {
+
+            // Get the shift type and size.
+            auto [shiftType, shiftSize, isValid] = parShiftData.getShift(quoteNames[i],
+                sensitivityTemplate_, parDefns, groupName);
+
+            // If the shift is not valid, we continue to the next quote.
+            if (!isValid)
+                continue;
+
+            // Apply shift and add to scenario.
+            Real shiftedValue = applyShift(baseQuoteValues[i], up, shiftType, shiftSize);
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            scenario->add(rfKey, shiftedValue);
+        }
+
+        // Add the scenario to the vector of scenarios and create a description.
+        scenarios_.push_back(scenario);
+        RiskFactorKey rfKey{ rfType, rfName, groupIdx };
+        ScenarioDescription scenDesc{ scenDescType, rfKey, groupName };
+        scenarioDescriptions_.push_back(scenDesc);
+        scenario->label(to_string(scenDesc));
+        DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created");
+
+        // Populate the shift scheme and par shifts for this risk factor key.
+        shiftSchemes_[rfKey] = shiftScheme;
+        parRiskFactors_.insert(rfKey);
+
+        // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
+        storeShiftData(rfKey, 0.0, 0.0);
+
+        ++groupIdx;
+    }
+}
+
+void SensitivityScenarioGenerator::generateParGriddedYieldScenarios(bool generateUp, bool generateDown,
+    const CurveShiftDirectParData& parShiftData, RiskFactorKey::KeyType rfType, const string& rfName,
+    const vector<string>& quoteNames, const vector<Real>& baseQuoteValues, const vector<Time>& baseTimes) {
+
+    // There will be a scenario for every shift tenor in `parShiftData`.
+    // This is similar to the non-par zero sensitivity where an exogenous set of tenors is provided in the sensitivity
+    // config along with a shift type, size and scheme. Then shifting at one of the tenors induces a shift in the par 
+    // rate quote values in the base scenario.
+
+    // Get the shift tenors.
+    vector<Period> shiftTenors = scenarioPillarsToPeriodVector(baseScenario_->asof(), parShiftData.shiftTenors, true);
+
+    // Get the curve day counter from simulation market.
+    DayCounter simMktDc = getDayCounter(rfType, rfName);
+
+    // Get the shift times.
+    const Date& asof = baseScenario_->asof();
+    vector<Time> shiftTimes;
+    shiftTimes.reserve(shiftTenors.size());
+    for (const auto& shiftTenor : shiftTenors)
+        shiftTimes.push_back(simMktDc.yearFraction(asof, asof + shiftTenor));
+
+    // We can store a valid shift size if the shift times are a subset of the simulation market times.
+    // This is unlikely when we have par instruments in SSM and a separate set of shift tenors in sensitivity config.
+    bool validShiftSize = vectorSubset(baseTimes, shiftTimes);
+
+    // Get configured shift type and size for the scenario creation loop below.
+    ShiftType shiftType = parShiftData.getShiftType(sensitivityTemplate_);
+    Real shiftSize = parShiftData.getShiftSize(sensitivityTemplate_);
+    auto shiftScheme = parShiftData.getShiftScheme(sensitivityTemplate_);
+
+    // Whether we create an absolute or relative scenario below.
+    bool isAbsolute = !sensitivityData_->useSpreadedTermStructures();
+
+    // Lambda to generate all scenarios for one direction.
+    auto generateDirection = [&](bool up) {
+
+        ScenDescType scenDescType = up ? ScenDescType::Up : ScenDescType::Down;
+
+        vector<Real> shiftedQuoteValues(baseQuoteValues.size());
+
+        for (Size i = 0; i < shiftTenors.size(); ++i) {
+
+            // Create a new scenario for this shift tenor.
+            auto scenario = sensiScenarioFactory_->buildScenario(asof, isAbsolute);
+            scenario->setPar(rfType, rfName);
+
+            // Apply shift at tenor point i.
+            applyShift(i, shiftSize, up, shiftType, shiftTimes, baseQuoteValues, baseTimes, shiftedQuoteValues, true);
+
+            // Populate the scenario with the shifted quote values.
+            for (Size k = 0; k < baseQuoteValues.size(); ++k) {
+                RiskFactorKey rfKey{ rfType, rfName, k };
+
+                if (!close_enough(shiftedQuoteValues[k], baseQuoteValues[k])) {
+                    scenario->add(rfKey, shiftedQuoteValues[k]);
+                }
+
+                // Possibly store valid shift size.
+                if (validShiftSize && shiftTimes[i] == baseTimes[k])
+                    storeShiftData(rfKey, baseQuoteValues[k], shiftedQuoteValues[k]);
+            }
+
+            // Add the scenario and its description.
+            RiskFactorKey rfKey{ rfType, rfName, i };
+            ScenarioDescription scenDesc(scenDescType, rfKey, to_string(shiftTenors[i]));
+
+            scenarios_.push_back(scenario);
+            scenarioDescriptions_.push_back(scenDesc);
+            scenario->label(to_string(scenDesc));
+
+            // Add the shift scheme and par shifts for this risk factor key.
+            shiftSchemes_[rfKey] = shiftScheme;
+            parRiskFactors_.insert(rfKey);
+
+            // Default, only used if `rfKey` has not already been added to `shiftSizes_`.
+            storeShiftData(rfKey, 0.0, 0.0);
+
+            DLOG("Sensitivity scenario # " << scenarios_.size() << ", label " << scenario->label() << " created.");
+        }
+    };
+
+    // Now, use the lambda to generate the up and or down scenarios.
+    if (generateUp)
+        generateDirection(true);
+
+    if (generateDown)
+        generateDirection(false);
+}
+
+vector<Period> SensitivityScenarioGenerator::getYieldShiftTenors(const CurveShiftData& curveShiftData,
+    RiskFactorKey::KeyType rfType, const string& rfName, const vector<Period>& simMarketTenors) const {
+
+    const auto& sensiConfigTenors = curveShiftData.shiftTenors;
+    bool useSimMktTenors = overrideTenors_ && simMarketData_->hasYieldCurveTenors(rfName);
+    vector<Period> shiftTenors = useSimMktTenors ? simMarketTenors :
+        scenarioPillarsToPeriodVector(baseScenario_->asof(), sensiConfigTenors, true);
+    QL_REQUIRE(!shiftTenors.empty(), "Shift tenors are empty for risk factor name " << rfName << " of type " << rfType);
+
+    // Not sure why we check simulation effective tenors vs. sensitivity config tenors here when we allow the
+    // sensitivity config tenors to be overridden by the simulation market tenors.
+    string crvLabel = to_string(rfType) + " " + rfName;
+    checkShiftTenors(shiftTenors, sensiConfigTenors, crvLabel, continueOnError_);
+
+    return shiftTenors;
+}
+
+void SensitivityScenarioGenerator::checkSimVsSensiYieldCurveConsistency() const {
+
+    // Store yield curves covered by sensitivity configuration, including those included via linked curves.
+    map<RFType, set<string>> sensiYieldCurves;
+
+    auto addToSensiYieldCurves = [&sensiYieldCurves](RFType rfType, const auto& rfShiftData) {
+        for (const auto& [rfName, rfShiftDatum] : rfShiftData) {
+            sensiYieldCurves[rfType].insert(rfName);
+            for (const auto& [curveType, curveKey] : rfShiftDatum->linkedCurves) {
+                sensiYieldCurves[parseRiskFactorKeyType(curveType)].insert(curveKey);
+            }
+        }
+    };
+
+    addToSensiYieldCurves(RFType::DiscountCurve, sensitivityData_->discountCurveShiftData());
+    addToSensiYieldCurves(RFType::IndexCurve, sensitivityData_->indexCurveShiftData());
+    addToSensiYieldCurves(RFType::YieldCurve, sensitivityData_->yieldCurveShiftData());
+
+    // Log an ALERT if some risk factor names in sim market are not configured for sensitivity.
+    auto checkConsistency = [&sensiYieldCurves](RFType rfType, const auto& simMarketNames) {
+        auto it = sensiYieldCurves.find(rfType);
+        for (const auto& simMarketName : simMarketNames) {
+            if (it == sensiYieldCurves.end() || !it->second.contains(simMarketName)) {
+                WLOG("Risk factor name " << simMarketName << " of type " << rfType << " in sim market is not "
+                    "included in sensitivities analysis");
+            }
+        }
+    };
+
+    checkConsistency(RFType::DiscountCurve, simMarketData_->ccys());
+    checkConsistency(RFType::IndexCurve, simMarketData_->indices());
+    checkConsistency(RFType::YieldCurve, simMarketData_->yieldCurveNames());
+
+    if (simMarketData_->simulateDividendYield()) {
+        addToSensiYieldCurves(RFType::DividendYield, sensitivityData_->dividendYieldShiftData());
+        checkConsistency(RFType::DividendYield, simMarketData_->equityNames());
+    }
 }
 
 } // namespace analytics

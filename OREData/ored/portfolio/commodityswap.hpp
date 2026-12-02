@@ -23,11 +23,9 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/schedule.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ored/portfolio/tradefactory.hpp>
-#include <ored/portfolio/commoditylegdata.hpp>
 
 namespace ore {
 namespace data {
@@ -69,11 +67,12 @@ private:
     void check() const;
 
     // Build a leg
-    void buildLeg(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& ef,
+    LegInfo buildLeg(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& ef,
         const ore::data::LegData& legDatum, const std::string& configuration);
 
     // Build netted legs
-    void buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const string& configuration);
+    void buildNettedLegs(const QuantLib::ext::shared_ptr<EngineFactory>& ef, const string& configuration,
+                         std::vector<LegInfo>& legInfo);
 
     // Apply FX settlement if any
     QuantLib::Leg fxSettledLeg(const QuantLib::Leg& leg, const ore::data::LegData& legData,
@@ -86,9 +85,7 @@ private:
     QuantLib::Natural nettingPrecision_ = QuantLib::Null<QuantLib::Natural>();
 
     // Store original legs before netting and netted leg index for transparency
-    std::vector<QuantLib::Leg> originalLegsBeforeNetting_;
-    std::vector<bool> originalLegPayersBeforeNetting_;
-    std::vector<std::string> originalLegCurrenciesBeforeNetting_;
+    std::vector<LegInfo> originalLegInfoBeforeNetting_;
     std::set<QuantLib::Size> nettedLegIds_;
     std::set<QuantLib::Size> fixedLegIds_, floatingLegIds_;
     std::map<QuantLib::Size, QuantLib::Size> fixedLegIdxAfterNetting_;

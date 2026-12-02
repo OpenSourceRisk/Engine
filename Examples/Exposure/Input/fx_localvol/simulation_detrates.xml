@@ -13,7 +13,7 @@
       <DayCounter>A365F</DayCounter>
     </Parameters>
   <CrossAssetModel>
-    <Discretization>BestMarginalDiscretization</Discretization>
+    <Discretization>Euler</Discretization>
     <Measure>BA</Measure>
     <DomesticCcy>USD</DomesticCcy>
     <Currencies>

@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/balanceguaranteedswap.hpp>
 #include <ored/portfolio/builders/balanceguaranteedswap.hpp>
 #include <qle/instruments/balanceguaranteedswap.hpp>
@@ -205,14 +208,15 @@ void BalanceGuaranteedSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>
     addToRequiredFixings(fltLeg, QuantLib::ext::make_shared<FixingDateGetter>(requiredFixings_));
 
     // FIXME this won't work for exposure, currently not supported
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(bgSwap);
+    std::vector<LegInfo> legInfo{{fixLeg, ccy_str, swap_[fixedLegIndex].isPayer()},
+                                 {fltLeg, ccy_str, swap_[floatingLegIndex].isPayer()}};
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(bgSwap, ccy_str,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
 
     npvCurrency_ = ccy_str;
     notional_ = std::max(currentNotional(fixLeg), currentNotional(fltLeg));
     notionalCurrency_ = ccy_str;
-    legCurrencies_ = vector<string>(2, ccy_str);
-    legs_ = {fixLeg, fltLeg};
-    legPayers_ = {swap_[fixedLegIndex].isPayer(), swap_[floatingLegIndex].isPayer()};
     maturity_ = bgSwap->maturityDate();
     maturityType_ = "Swap Leg Maturity Date";
 }

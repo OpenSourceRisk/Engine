@@ -20,13 +20,11 @@
 
 #pragma once
 
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/log.hpp>
 
 #include <ql/time/date.hpp>
-
-#include <boost/make_shared.hpp>
 
 namespace ore {
 namespace data {

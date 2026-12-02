@@ -45,10 +45,16 @@ public:
     /* kappa(t), this is an n-array representing the diag matrix in 1.8 */
     virtual QuantLib::Array kappa(const QuantLib::Time t) const = 0;
 
+    /* h(t), 1.10, this is an n vector */
+    virtual QuantLib::Array h(const QuantLib::Time t) const = 0;
+
     /*! y(t), 1.19, this is an n x n matrix */
-    virtual QuantLib::Matrix y(const QuantLib::Time t) const;
-    /*! g(t,T), 1.21, this is an n-array */
-    virtual QuantLib::Array g(const QuantLib::Time t, const QuantLib::Time T) const;
+    virtual QuantLib::Matrix y(const QuantLib::Time t) const = 0;
+    /*! g(t,T), 1.21, this is an n vector */
+    virtual QuantLib::Array g(const QuantLib::Time t, const QuantLib::Time T) const = 0;
+
+    /*! g(t) from 1.12, i.e. g(t) = sigma_x(t) H^{-1}(t), this is an m x n matrix */
+    virtual QuantLib::Matrix g(const QuantLib::Time t) const;
 
     /*! the underlying term structure */
     const QuantLib::Handle<TS> termStructure() const { return termStructure_; }
@@ -59,13 +65,13 @@ public:
     QuantLib::Size n() const { return n_; }
     QuantLib::Size m() const { return m_; }
 
-    void update() const override;
+    void updateParametrization() const override;
 
 protected:
     QuantLib::Size n_, m_;
 
 private:
-    const QuantLib::Handle<TS> termStructure_;
+    QuantLib::Handle<TS> termStructure_;
 };
 
 // implementation
@@ -76,15 +82,19 @@ HwParametrization<TS>::HwParametrization(const QuantLib::Size n, const QuantLib:
                                          const std::string& name)
     : Parametrization(currency, name.empty() ? currency.code() : name), n_(n), m_(m), termStructure_(termStructure) {}
 
-template <class TS> QuantLib::Matrix HwParametrization<TS>::y(const Time t) const {
-    QL_FAIL("HwParametrization::y(t) not implemented");
-}
+template <class TS> void HwParametrization<TS>::updateParametrization() const { Parametrization::updateParametrization(); }
 
-template <class TS> QuantLib::Array HwParametrization<TS>::g(const QuantLib::Time t, const QuantLib::Time T) const {
-    QL_FAIL("HwParametrization::g(t, T) not implemented");
+template <class TS> QuantLib::Matrix HwParametrization<TS>::g(const QuantLib::Time t) const {
+    Matrix res(m(), n(), 0.0);
+    Matrix sigma0 = sigma_x(t);
+    Array h0 = h(t);
+    for (QuantLib::Size i = 0; i < m(); ++i) {
+        for (QuantLib::Size j = 0; j < n(); ++j) {
+            res(i,j) = sigma0(i, j) / h0[j];
+        }
+    }
+    return res;
 }
-
-template <class TS> void HwParametrization<TS>::update() const { Parametrization::update(); }
 
 // typedef
 

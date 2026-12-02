@@ -75,13 +75,17 @@ using ore::data::FxWorstOfBasketSwap;
 using ore::data::CommodityWorstOfBasketSwap;
 %}
 
+%feature("flatnested") ore::data::ScriptedTradeScriptData::OptionalVariableData;
+
 %rename(NewScheduleData) ore::data::ScriptedTradeScriptData::NewScheduleData;
 %rename(CalibrationData) ore::data::ScriptedTradeScriptData::CalibrationData;
+%rename(OptionalVariableData) ore::data::ScriptedTradeScriptData::OptionalVariableData;
 
 %shared_ptr(ore::data::ScriptedTradeScriptData::NewScheduleData)
 %shared_ptr(ore::data::ScriptedTradeScriptData::CalibrationData)
 
 %template(VectorPairString) std::vector<std::pair<std::string, std::string>>;
+%template(ScriptedTradeOptionalVariableDataVector) std::vector<ore::data::ScriptedTradeScriptData::OptionalVariableData>;
 %template(ScriptedTradeEventDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeEventData>>;
 %template(ScriptedTradeValueTypeDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeValueTypeData>>;
 %template(ScriptedTradeNewScheduleDataVector) std::vector<ext::shared_ptr<ore::data::ScriptedTradeScriptData::NewScheduleData>>;
@@ -189,8 +193,17 @@ public:
         const std::vector<std::string>& strikes() const;
     };
 
+    struct OptionalVariableData {
+        OptionalVariableData();
+        OptionalVariableData(const std::string& name, const std::string& value, const std::string& type);
+        std::string name;
+        std::string value;
+        std::string type;
+    };
+
     ScriptedTradeScriptData();
     ScriptedTradeScriptData(const std::string& code, const std::string& npv,
+                            const std::vector<ore::data::ScriptedTradeScriptData::OptionalVariableData>& optionalVariables,
                             const std::vector<std::pair<std::string, std::string>>& results,
                             const std::vector<std::string>& stickyCloseOutStates);
     void fromXML(XMLNode* node) override;

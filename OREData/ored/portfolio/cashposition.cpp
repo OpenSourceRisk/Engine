@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/cashposition.hpp>
 #include <qle/instruments/cashposition.hpp>
 #include <qle/pricingengines/cashpositionengine.hpp>
@@ -30,13 +31,13 @@ void CashPosition::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine)
     additionalData_["isdaSubProduct"] = string("");
     additionalData_["isdaTransaction"] = string("");
     
-    Currency ccy = parseCurrencyWithMinors(currency_);
-    Real amountMajor = convertMinorToMajorCurrency(currency_, amount_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
+    Real amountMajor = CurrencyParser::instance().convertMinorToMajorCurrency(currency_, amount_);
 
     QuantLib::ext::shared_ptr<Instrument> inst =
         QuantLib::ext::make_shared<QuantExt::CashPosition>(amountMajor);
 
-    instrument_.reset(new VanillaInstrument(inst));
+    instrument_.reset(new VanillaInstrument(inst, ccy.code(), envelope().additionalField("discount_curve", false)));
     npvCurrency_ = ccy.code();
 
     maturity_ = Date::maxDate();

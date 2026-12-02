@@ -21,6 +21,7 @@
 #include <boost/lexical_cast.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/indexparser.hpp>
+#include <ql/indexes/iborindex.hpp>
 
 namespace ore {
 namespace data {
@@ -65,7 +66,7 @@ std::ostream& operator<<(std::ostream& oss, const CalibrationType& type) {
     else if (type == CalibrationType::BestFit)
         oss << "BestFit";
     else if (type == CalibrationType::FirstBestFitThenBootstrap)
-        oss << "FirstBestFitThenBootsrap";
+        oss << "FirstBestFitThenBootstrap";
     else if (type == CalibrationType::None)
         oss << "None";
     else
@@ -108,23 +109,19 @@ std::ostream& operator<<(std::ostream& oss, const CalibrationStrategy& type) {
     return oss;
 }
 
-void IrModelData::clear() {}
-
 void IrModelData::reset() {
-    clear();
-    qualifier_ = "";
+    qualifier_.clear();
     calibrationType_ = CalibrationType::Bootstrap;
 }
 
 void IrModelData::fromXML(XMLNode* node) {
+    reset();
     std::string calibTypeString = XMLUtils::getChildValue(node, "CalibrationType", true);
     calibrationType_ = parseCalibrationType(calibTypeString);
 }
 
 XMLNode* IrModelData::toXML(XMLDocument& doc) const {
-
     XMLNode* irModelNode = doc.allocNode(name_);
-
     XMLUtils::addGenericChild(doc, irModelNode, "CalibrationType", calibrationType_);
     return irModelNode;
 }

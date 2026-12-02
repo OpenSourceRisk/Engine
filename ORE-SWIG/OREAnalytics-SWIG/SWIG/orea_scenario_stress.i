@@ -169,17 +169,16 @@ class StressTestScenarioData : public ore::data::XMLSerializable {
     StressTestScenarioData();
 
     const std::vector<StressTestData>& data() const;
-    const bool useSpreadedTermStructures() const;
-    const bool hasScenarioWithParShifts() const;
-    const bool withIrCurveParShifts() const;
-    const bool withCreditCurveParShifts() const;
-    const bool withIrCapFloorParShifts() const;
+    bool useSpreadedTermStructures() const;
+    bool hasScenarioWithParShifts() const;
+    bool withIrCurveParShifts() const;
+    bool withCreditCurveParShifts() const;
+    bool withIrCapFloorParShifts() const;
 
     void setData(const std::vector<StressTestData>& data);
     void setData(const StressTestData& data);
     void clearData();
     bool& useSpreadedTermStructures();
-    const std::vector<StressTestData>& getData() const;
 
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;

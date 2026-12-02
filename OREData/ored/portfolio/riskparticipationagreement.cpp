@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/portfolio/builders/riskparticipationagreement.hpp>
 #include <ored/portfolio/riskparticipationagreement.hpp>
 #include <ored/scripting/engines/riskparticipationagreementbaseengine.hpp>
@@ -30,6 +33,7 @@
 
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/floatingratecoupon.hpp>
+#include <ql/instruments/bond.hpp>
 
 namespace ore {
 namespace data {
@@ -178,10 +182,6 @@ void RiskParticipationAgreement::buildWithSwapUnderlying(const QuantLib::ext::sh
         participationRate_, protectionStart_, protectionEnd_, settlesAccrual_, fixedRecoveryRate_, exercise,
         exerciseIsLong, vectorPremium, nakedOption_);
 
-    // wrap instrument
-
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr);
-
     // set trade members
 
     notional_ = 0.0;
@@ -196,12 +196,14 @@ void RiskParticipationAgreement::buildWithSwapUnderlying(const QuantLib::ext::sh
         if(af.first == "im_model" && af.second =="Schedule")
             notional_ = notional_ * participationRate_;
     }
-    legs_ = underlyingLegs;
-    legCurrencies_ = underlyingCcys;
-    legPayers_ = underlyingPayer;
-    legs_.insert(legs_.end(), protectionFeeLegs.begin(), protectionFeeLegs.end());
-    legCurrencies_.insert(legCurrencies_.end(), protectionCcys.begin(), protectionCcys.end());
-    legPayers_.insert(legPayers_.end(), protectionPayer.begin(), protectionPayer.end());
+    std::vector<LegInfo> legInfo;
+    for (Size i = 0; i < underlyingLegs.size(); ++i)
+        legInfo.push_back({underlyingLegs[i], underlyingCcys[i], underlyingPayer[i]});
+    for (Size i = 0; i < protectionFeeLegs.size(); ++i)
+        legInfo.push_back({protectionFeeLegs[i], protectionCcys[i], protectionPayer[i]});
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     maturity_ = qleInstr->maturity();
     maturityType_ = "Protection End Date or Fee Payment Date";
 
@@ -287,18 +289,14 @@ void RiskParticipationAgreement::buildWithTlockUnderlying(const QuantLib::ext::s
         protectionPayer.front(), protectionCcys, participationRate_, protectionStart_, protectionEnd_, settlesAccrual_,
         fixedRecoveryRate_);
 
-    // wrap instrument
-
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr);
-
     // set trade members
 
-    legs_ = {bond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {payer};
-    legs_.insert(legs_.end(), protectionFeeLegs.begin(), protectionFeeLegs.end());
-    legCurrencies_.insert(legCurrencies_.end(), protectionCcys.begin(), protectionCcys.end());
-    legPayers_.insert(legPayers_.end(), protectionPayer.begin(), protectionPayer.end());
+    std::vector<LegInfo> legInfo{{bond->cashflows(), npvCurrency_, payer}};
+    for (Size i = 0; i < protectionFeeLegs.size(); ++i)
+        legInfo.push_back({protectionFeeLegs[i], protectionCcys[i], protectionPayer[i]});
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{},
+        std::vector<Real>{}, std::move(legInfo));
     maturity_ = qleInstr->maturity();
     maturityType_ = "Protection End Date or Fee Payment Date";
 

@@ -19,7 +19,7 @@
 #include <orea/engine/sensitivityreportstream.hpp>
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ql/errors.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -57,23 +57,23 @@ SensitivityRecord SensitivityReportStream::processRecord(const vector<Report::Re
                "On row number " << row_ << ": A sensitivity record needs 10 or 14 entries");
 
     SensitivityRecord sr;
-    sr.tradeId = boost::get<std::string>(entries[0]);
-    sr.isPar = parseBool(boost::get<std::string>(entries[1]));
+    sr.tradeId = std::get<std::string>(entries[0]);
+    sr.isPar = parseBool(std::get<std::string>(entries[1]));
 
-    auto p = QuantExt::deconstructFactor(boost::get<std::string>(entries[2]));
+    auto p = QuantExt::deconstructFactor(std::get<std::string>(entries[2]));
     sr.key_1 = p.first;
     sr.desc_1 = p.second;
-    sr.shift_1 = boost::get<Real>(entries[3]);
+    sr.shift_1 = std::get<Real>(entries[3]);
 
-    p = QuantExt::deconstructFactor(boost::get<std::string>(entries[4]));
+    p = QuantExt::deconstructFactor(std::get<std::string>(entries[4]));
     sr.key_2 = p.first;
     sr.desc_2 = p.second;
-    sr.shift_2 = boost::get<Real>(entries[5]);
+    sr.shift_2 = std::get<Real>(entries[5]);
 
-    sr.currency = boost::get<std::string>(entries[6]);
-    sr.baseNpv = boost::get<Real>(entries[7]);
-    Real delta = boost::get<Real>(entries[8]);
-    Real gamma = boost::get<Real>(entries[9]);
+    sr.currency = std::get<std::string>(entries[6]);
+    sr.baseNpv = std::get<Real>(entries[7]);
+    Real delta = std::get<Real>(entries[8]);
+    Real gamma = std::get<Real>(entries[9]);
 
     sr.delta = delta != Null<Real>() ? delta : 0;
     sr.gamma = gamma != Null<Real>() ? gamma : 0;

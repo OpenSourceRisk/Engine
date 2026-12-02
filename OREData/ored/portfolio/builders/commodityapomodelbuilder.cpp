@@ -18,6 +18,8 @@
 
 #include <ored/portfolio/builders/commodityapomodelbuilder.hpp>
 
+#include <qle/instruments/commodityapo.hpp>
+
 #include <ql/quotes/simplequote.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 
@@ -53,7 +55,8 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> CommodityApoModelBuild
         std::set<QuantLib::Date> expiries;
         Real effectiveStrike = apo_->effectiveStrike();
         try {
-            effectiveStrike -= apo_->accrued(curves_.front()->referenceDate());
+            // Vol surface strikes are on the underlying price scale
+            effectiveStrike = apo_->seasonedStrike(curves_.front()->referenceDate());
         } catch (...) {
             // The accrued calculation might fail due to missing fixings and this will cause an error in the
             // instrument pricing. We don't throw an error here since the apo might actually be expired so

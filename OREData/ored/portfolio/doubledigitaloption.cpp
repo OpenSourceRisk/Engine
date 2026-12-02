@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/doubledigitaloption.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -124,19 +126,19 @@ void DoubleDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& 
         "END;\n"
         "FOR i IN (1, SIZE(_AMC_SimDates), 1) DO\n"
         "  IF _AMC_SimDates[i] < Settlement THEN\n"
-        "    _AMC_NPV[i] = NPVMEM(Option, _AMC_SimDates[i], i);\n"
+        "    _AMC_NPV[i] = max(NPVMEM(Option, _AMC_SimDates[i], i), 0);\n"
         "  END;\n"
         "END;\n";
 
     script_ = {
         {"",    ScriptedTradeScriptData(pvScript,
-                                        "Option",
+                                        "Option", {},
                                         {{"ExerciseProbability", "ExerciseProbability"},
                                          {"currentNotional", "BinaryPayout"},
                                          {"notionalCurrency", "PayCcy"}},
                                         {})},
         {"AMC", ScriptedTradeScriptData(amcScript,
-                                        "Option",
+                                        "Option", {},
                                         {{"ExerciseProbability", "ExerciseProbability"},
                                          {"currentNotional", "BinaryPayout"},
                                          {"notionalCurrency", "PayCcy"}},

@@ -17,6 +17,7 @@
 */
 
 #include <boost/algorithm/string/find.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/scenario/historicalscenariogenerator.hpp>
 #include <orea/scenario/scenarioutilities.hpp>
 #include <orea/scenario/simplescenario.hpp>
@@ -24,7 +25,6 @@
 #include <orea/scenario/zerotoparscenariogenerator.hpp>
 #include <ored/utilities/csvfilereader.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/termstructures/scenario.hpp>
 
@@ -151,6 +151,9 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::next(const Date
 
     // loop over one key or all keys
     calcDetailsCounter_ = 0;
+    calculationDetails_.resize(baseScenario_->keys().size());
+    const string label = labelPrefix_ + ore::data::to_string(io::iso_date(s1->asof())) + "_" +
+                         ore::data::to_string(io::iso_date(s2->asof()));
     if(currentKey_!=RiskFactorKey()){
         if (populateAllKeysOnBreakdown_) {
             // Multi-threaded path: the sim market is built fresh per thread
@@ -159,7 +162,7 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::next(const Date
             // with their base (unshifted) values.
             for (auto const& key : baseScenario_->keys()) {
                 if (key == currentKey_) {
-                    nextKey(d, key, scen);
+                    nextKey(d, key, scen, s1, s2);
                 } else {
                     scen->add(key, baseScenario_->get(key));
                 }
@@ -170,14 +173,16 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::next(const Date
             // base values after reset(), so a partial scenario containing only
             // the shifted key is sufficient (allowPartialScenarios must be set
             // on the sim market).
-            nextKey(d, currentKey_, scen);
+            nextKey(d, currentKey_, scen, s1, s2);
         }
     }else{
         for (auto const& key : baseScenario_->keys()) {
-            nextKey(d, key, scen);
+            nextKey(d, key, scen, s1, s2);
             calcDetailsCounter_++;
         }
     }
+
+    scen->label(label);
 
     // return it.
     ++i_;
@@ -378,25 +383,21 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGeneratorWithFilteredDates
     return gen_->next(d);
 }
 
-QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::nextKey(const Date& d, const RiskFactorKey& key,
-                                                                        QuantLib::ext::shared_ptr<Scenario>& scen) {
+void HistoricalScenarioGenerator::nextKey(const Date& d, const RiskFactorKey& key,
+                                          QuantLib::ext::shared_ptr<Scenario>& scen,
+                                          const QuantLib::ext::shared_ptr<Scenario>& s1,
+                                          const QuantLib::ext::shared_ptr<Scenario>& s2) {
 
     QL_REQUIRE(baseScenario_ != nullptr, "HistoricalScenarioGenerator: base scenario not set");
 
-    std::pair<QuantLib::ext::shared_ptr<Scenario>, QuantLib::ext::shared_ptr<Scenario>> scens = scenarioPair();
-    QuantLib::ext::shared_ptr<Scenario> s1 = scens.first;
-    QuantLib::ext::shared_ptr<Scenario> s2 = scens.second;
-
-    calculationDetails_.resize(baseScenario_->keys().size());
-
     if (generateDifferenceScenarios_)
-        scen = getDifferenceScenario(s1, s2, d, 1.0); 
+        scen = getDifferenceScenario(s1, s2, d);
     if (!s1->has(key) || !s2->has(key))
             DLOG("Missing key in historical scenario (" << io::iso_date(s1->asof()) << "," << io::iso_date(s2->asof())
                                                         << "): " << key << " => no move in this factor");
 
     if (generateDifferenceScenarios_)
-        scen = getDifferenceScenario(s1, s2, d, 1.0); 
+        scen = getDifferenceScenario(s1, s2, d);
     else {
         Real base = baseScenario_->get(key);
         Real v1 = 1.0, v2 = 1.0;
@@ -442,14 +443,6 @@ QuantLib::ext::shared_ptr<Scenario> HistoricalScenarioGenerator::nextKey(const D
     calculationDetails_[calcDetailsCounter_].scenarioDate1 = s1->asof();
     calculationDetails_[calcDetailsCounter_].scenarioDate2 = s2->asof();
     calculationDetails_[calcDetailsCounter_].key = key;
-
-    // Label the scenario
-    string label = labelPrefix_ + ore::data::to_string(io::iso_date(s1->asof())) + "_" +
-        ore::data::to_string(io::iso_date(s2->asof()));
-    scen->label(label);
-
-    // return it.
-    return scen;
 }
 
 QuantLib::ext::shared_ptr<HistoricalScenarioGenerator>

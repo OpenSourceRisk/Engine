@@ -22,7 +22,8 @@
 */
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
@@ -310,14 +311,17 @@ string XMLUtils::getAnyChildValue(XMLNode* node, const vector<string> names, boo
     
 }
 
-
 string XMLUtils::getChildValue(XMLNode* node, const string& name, bool mandatory, const string& defaultValue) {
     QL_REQUIRE(node, "XMLNode is NULL (was looking for child " << name << ")");
     xml_node<>* child = node->first_node(name.c_str());
     if (mandatory) {
         QL_REQUIRE(child, "Error: No XML Child Node " << name << " found.");
     }
-    return child ? getNodeValue(child) : defaultValue;
+    if (child) {
+        string childVal = getNodeValue(child);
+        return childVal.empty() ? defaultValue : childVal;
+    }
+    return defaultValue;
 }
 
 Real XMLUtils::getChildValueAsDouble(XMLNode* node, const string& name, bool mandatory, double defaultValue) {
@@ -461,6 +465,11 @@ string XMLUtils::getAttribute(XMLNode* node, const string& attrName) {
         return string(attr->value());
     else
         return "";
+}
+
+bool XMLUtils::hasAttribute(XMLNode* node, const string& attrName) {
+    QL_REQUIRE(node, "XMLUtils::hasAttribute(" << attrName << ") node is NULL");
+    return node->first_attribute(attrName.c_str()) != nullptr;
 }
 
 vector<XMLNode*> XMLUtils::getChildrenNodes(XMLNode* node, const string& name) {
@@ -760,6 +769,41 @@ string XMLUtils::toString(XMLNode* node) {
     string xml_as_string;
     rapidxml::print(std::back_inserter(xml_as_string), *node);
     return xml_as_string;
+}
+
+XMLUtils::XMLNodeRange::Iterator::Iterator(XMLNode* node, const string& name)
+    : node_(node), name_(name) {}
+
+XMLNode* XMLUtils::XMLNodeRange::Iterator::operator*() const {
+    return node_;
+}
+
+XMLUtils::XMLNodeRange::Iterator& XMLUtils::XMLNodeRange::Iterator::operator++() {
+    node_ = XMLUtils::getNextSibling(node_, name_);
+    return *this;
+}
+
+bool XMLUtils::XMLNodeRange::Iterator::operator==(const Iterator& other) const {
+    return node_ == other.node_;
+}
+
+bool XMLUtils::XMLNodeRange::Iterator::operator!=(const Iterator& other) const {
+    return !(*this == other);
+}
+
+XMLUtils::XMLNodeRange::XMLNodeRange(XMLNode* parent, const string& name)
+    : parent_(parent), name_(name) {}
+
+XMLUtils::XMLNodeRange::Iterator XMLUtils::XMLNodeRange::begin() const {
+    return Iterator(XMLUtils::getChildNode(parent_, name_), name_);
+}
+
+XMLUtils::XMLNodeRange::Iterator XMLUtils::XMLNodeRange::end() const {
+    return Iterator(nullptr, name_);
+}
+
+XMLUtils::XMLNodeRange XMLUtils::children(XMLNode* node, const string& name) {
+    return XMLNodeRange(node, name);
 }
 
 } // namespace data

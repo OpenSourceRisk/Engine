@@ -21,8 +21,8 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/optiondata.hpp>
-#include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/equityderivative.hpp>
 

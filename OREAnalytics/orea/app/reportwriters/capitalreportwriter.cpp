@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <orea/app/reportwriters/capitalreportwriter.hpp>
 
 #include <orea/engine/bacvacalculator.hpp>
@@ -277,27 +278,27 @@ void CapitalReportWriter::writeCapitalCrifReport(ore::data::Report& report,
 
             string labelStr;
             // Label 1 (SA-CCR)
-            if (crifRecord.saccrLabel1.which() == 0) {
-                Real value = boost::get<Real>(crifRecord.saccrLabel1);
+            if (crifRecord.saccrLabel1.index() == 0) {
+                Real value = std::get<Real>(crifRecord.saccrLabel1);
                 labelStr = value == Null<Real>() ? nullString_ : ore::data::to_string(value);
-            } else if (crifRecord.saccrLabel1.which() == 1) {
-                labelStr = boost::get<string>(crifRecord.saccrLabel1);
-            } else if (crifRecord.saccrLabel1.which() == 2) {
-                Size value = boost::get<Size>(crifRecord.saccrLabel1);
+            } else if (crifRecord.saccrLabel1.index() == 1) {
+                labelStr = std::get<string>(crifRecord.saccrLabel1);
+            } else if (crifRecord.saccrLabel1.index() == 2) {
+                Size value = std::get<Size>(crifRecord.saccrLabel1);
                 labelStr = value == Null<Size>() ? nullString_ : ore::data::to_string(value);
             } else {
-                QL_FAIL("Unexpected type (" << crifRecord.saccrLabel1.which() << ") for CrifRecord SA-CCR label1");
+                QL_FAIL("Unexpected type (" << crifRecord.saccrLabel1.index() << ") for CrifRecord SA-CCR label1");
             }
             report.add(labelStr);
 
             // Label 2 (SA-CCR)
-            if (crifRecord.saccrLabel2.which() == 0) {
-                Real value = boost::get<Real>(crifRecord.saccrLabel2);
+            if (crifRecord.saccrLabel2.index() == 0) {
+                Real value = std::get<Real>(crifRecord.saccrLabel2);
                 labelStr = value == Null<Real>() ? nullString_ : ore::data::to_string(value);
-            } else if (crifRecord.saccrLabel2.which() == 1) {
-                labelStr = boost::get<string>(crifRecord.saccrLabel2);
+            } else if (crifRecord.saccrLabel2.index() == 1) {
+                labelStr = std::get<string>(crifRecord.saccrLabel2);
             } else {
-                QL_FAIL("Unexpected type (" << crifRecord.saccrLabel2.which() << ") for CrifRecord SA-CCR label2");
+                QL_FAIL("Unexpected type (" << crifRecord.saccrLabel2.index() << ") for CrifRecord SA-CCR label2");
             }
             report.add(labelStr);
 

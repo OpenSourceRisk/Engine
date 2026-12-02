@@ -16,6 +16,11 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 #include <ored/portfolio/trswrapper.hpp>
@@ -125,8 +130,13 @@ TRS::FXConversion TRS::ReturnData::parseFXConversion(string fxConv_) {
     return fxConv_ == "End" ? FXConversion::End : FXConversion::Start;
 }
 
-
-
+void TRS::ReturnData::addFxTerms(const vector<string>& fxTerms) {
+    // FX terms generally have a small number of items so not worth optimising.
+    for (const auto& fxTerm : fxTerms) {
+        if (std::find(fxTerms_.begin(), fxTerms_.end(), fxTerm) == fxTerms_.end())
+            fxTerms_.push_back(fxTerm);
+    }
+}
 
 void TRS::FundingData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "FundingData");
@@ -180,7 +190,8 @@ TRS::underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataManager>& re
     if (!portfolioId_.empty()) {
         result[AssetClass::PORTFOLIO_DETAILS].insert(portfolioId_);
         if (underlying_.empty()) {
-            populateFromReferenceData(referenceDataManager);
+            vector<string> unused;
+            populateFromReferenceData(referenceDataManager, unused);
         }
     }
 
@@ -409,10 +420,14 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     Real quantityForWrapper = 1;
     if (!portfolioId_.empty() && portfolioDeriv_) {
-        populateFromReferenceData(engineFactory->referenceData());
+        vector<string> rdFxIndices;
+        populateFromReferenceData(engineFactory->referenceData(), rdFxIndices);
         std::string indexName = "GENERIC-" + portfolioId_;
         IndexNameTranslator::instance().add(indexName, indexName);
         auto underlyingIndex = QuantLib::ext::make_shared<QuantExt::GenericIndex>(indexName);
+
+        // Add any FX indices obtained from the portfolio reference data to the return data before it is built below.
+        returnData_.addFxTerms(rdFxIndices);
 
         // Only create the return schedule and add a fixing date for its first date if no initial price is provided.
         // Note: if pricing date is beyond the first valuation schedule period we will not need an initial price or a 
@@ -504,7 +519,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
         const string& pmtConv = returnData_.paymentConvention();
         BusinessDayConvention paymentConvention = pmtConv.empty() ? Unadjusted : parseBusinessDayConvention(pmtConv);
         PaymentLag paymentLag = parsePaymentLag(returnData_.paymentLag());
-        Period plPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+        Period plPeriod = paymentLagPeriod(paymentLag);
         paymentDates = createPaymentDates(returnData_.scheduleData(), schedule, paymentCalendar, paymentConvention,
             plPeriod, returnData_.paymentLagUnit(), returnData_.paymentLagAnchor());
     } else {
@@ -680,7 +695,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     if (initialPrice != Null<Real>()) {
         DLOG("initial price is given as " << initialPrice << " " << initialPriceCurrency);
-        initialPrice = convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
+        initialPrice = CurrencyParser::instance().convertMinorToMajorCurrency(initialPriceCurrency, initialPrice);
         DLOG("initial price after conversion to major ccy " << initialPrice);
     } else {
         DLOG("no initial price is given");
@@ -862,7 +877,7 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     auto wrapper = QuantLib::ext::make_shared<TRSWrapper>(
         underlying_, underlyingIndex, underlyingMultiplier, includeUnderlyingCashflowsInReturn, initialPrice,
-        portfolioInitialPrice, portfolioId_, parseCurrencyWithMinors(initialPriceCurrency), parsedAssetCurrencies,
+        portfolioInitialPrice, portfolioId_, CurrencyParser::instance().parseCurrencyWithMinors(initialPriceCurrency), parsedAssetCurrencies,
         parseCurrency(returnData_.currency()), valuationDates, paymentDates, fundingLegs, fundingNotionalTypes,
         parseCurrency(fundingCurrency), fundingData_.fundingResetGracePeriod(), returnData_.payer(), fundingLegPayer,
         additionalCashflowLeg, additionalCashflowLegPayer, parseCurrency(additionalCashflowLegCurrency), fxIndexAsset,
@@ -877,7 +892,8 @@ void TRS::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) {
 
     wrapper->setPricingEngine(
         QuantLib::ext::make_shared<TRSWrapperAccrualEngine>(additionalCashflowCurrencyDiscountCurve));
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper);
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(wrapper, fundingCurrency,
+        envelope().additionalField("discount_curve", false));
 
     // if the first valuation date is > today, we potentially need fixings for fx conversion as of "today"
 
@@ -959,7 +975,8 @@ std::ostream& operator<<(std::ostream& out, const TRS::FXConversion type) {
     }
 }
 
-void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData) const{
+void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDataManager>& referenceData,
+    vector<string>& fxIndices) const {
 
     if (!portfolioId_.empty() && referenceData != nullptr &&
         (referenceData->hasData(PortfolioBasketReferenceDatum::TYPE, portfolioId_))) {
@@ -967,6 +984,10 @@ void TRS::populateFromReferenceData(const QuantLib::ext::shared_ptr<ReferenceDat
             referenceData->getData(PortfolioBasketReferenceDatum::TYPE, portfolioId_));
         QL_REQUIRE(ptfRefData, "could not cast to PortfolioBasketReferenceDatum, this is unexpected");
         getTradesFromReferenceData(ptfRefData);
+
+        // Get any FX indices that the portfolio reference data may have.
+        fxIndices = ptfRefData->fxTerms();
+
     } else {
         DLOG("Could not get PortfolioBasketReferenceDatum for Id " << portfolioId_ << " leave data in trade unchanged");
     }

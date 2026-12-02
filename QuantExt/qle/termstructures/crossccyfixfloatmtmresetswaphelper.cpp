@@ -38,14 +38,18 @@ CrossCcyFixFloatMtMResetSwapHelper::CrossCcyFixFloatMtMResetSwapHelper(
     const std::vector<Natural>& spotFXSettleDaysVec, const std::vector<Calendar>& spotFXSettleCalendarVec,
     QuantLib::ext::optional<bool> includeSpread, QuantLib::ext::optional<Period> lookback,
     QuantLib::ext::optional<Size> fixingDays, QuantLib::ext::optional<Size> rateCutoff,
-    QuantLib::ext::optional<bool> isAveraged, QuantLib::ext::optional<bool> observationShift)
+    QuantLib::ext::optional<bool> isAveraged, QuantLib::ext::optional<bool> observationShift,
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention,
+    const QuantLib::ext::optional<Period>& floatTenor, Integer fixedPaymentLag, Integer floatPaymentLag)
     : RelativeDateRateHelper(rate), spotFx_(spotFx), settlementDays_(settlementDays), paymentCalendar_(paymentCalendar),
       paymentConvention_(paymentConvention), tenor_(tenor), fixedCurrency_(fixedCurrency),
       fixedFrequency_(fixedFrequency), fixedConvention_(fixedConvention), fixedDayCount_(fixedDayCount), index_(index),
       floatDiscount_(floatDiscount), spread_(spread), endOfMonth_(endOfMonth), resetsOnFloatLeg_(resetsOnFloatLeg),
       telescopicValueDates_(telescopicValueDates), pillarChoice_(pillarChoice), includeSpread_(includeSpread),
       lookback_(lookback), fixingDays_(fixingDays), rateCutoff_(rateCutoff), isAveraged_(isAveraged),
-      observationShift_(observationShift) {
+      observationShift_(observationShift), settlementConvention_(std::move(settlementConvention)),
+      floatTenor_(floatTenor.value_or(index_->tenor())), fixedPaymentLag_(fixedPaymentLag),
+      floatPaymentLag_(floatPaymentLag) {
 
     QL_REQUIRE(!spotFx_.empty(), "Spot FX quote cannot be empty.");
     QL_REQUIRE(fixedCurrency_ != index_->currency(), "Fixed currency should not equal float leg currency.");
@@ -69,11 +73,17 @@ void CrossCcyFixFloatMtMResetSwapHelper::initializeDates() {
     Date end = start + tenor_;
 
     // calc spotFXSettleDate
-    Date spotFXSettleDate = referenceDate;
-    Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
-    for (Size i = 0; i < numSpotFXSettleDays; i++) {
-        // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
-        spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+    Date spotFXSettleDate;
+    if (!settlementConvention_) {
+        spotFXSettleDate = referenceDate;
+        Size numSpotFXSettleDays = spotFXSettleDaysVec_.size(); // guaranteed to be at least 1
+        for (Size i = 0; i < numSpotFXSettleDays; i++) {
+            // Guaranteed here that spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ have the same size
+            spotFXSettleDate = spotFXSettleCalendarVec_[i].advance(spotFXSettleDate, spotFXSettleDaysVec_[i], Days);
+        }
+    } else {
+        // Note, no adjustment of the evaluation date here.
+        spotFXSettleDate = spotDate(*settlementConvention_, evaluationDate_);
     }
 
     // Fixed schedule
@@ -81,30 +91,34 @@ void CrossCcyFixFloatMtMResetSwapHelper::initializeDates() {
                            DateGeneration::Backward, endOfMonth_);
 
     // Float schedule
-    Schedule floatSchedule(start, end, index_->tenor(), paymentCalendar_, paymentConvention_, paymentConvention_,
+    Schedule floatSchedule(start, end, floatTenor_, paymentCalendar_, paymentConvention_, paymentConvention_,
                            DateGeneration::Backward, endOfMonth_);
 
     Real nominal = 1.0;
+    previousFxSpot_ = spotFx_->value();
 
     // build an FX index for forward rate projection (TODO - review settlement and calendar)
-    Natural paymentLag = 0;
+    // If settlementConvention_ has been passed in, the FX index calendar etc. should be ok.
+    // Don't know why in the original code spotFXSettleDaysVec_ and spotFXSettleCalendarVec_ are vectors. There is only 
+    // one spotFX_ quote so I would have expected a single FX spot days and spot calendar in line with the FX 
+    // conventions used elsewhere in the code. In any case, if settlementConvention_ is provided, they are ignored.
     Spread floatSpread = spread_.empty() ? 0.0 : spread_->value();
     QuantLib::ext::shared_ptr<FxIndex> fxIdx;
     if (resetsOnFloatLeg_) {
         auto m = [](Real x) { return 1.0 / x; };
         Handle<Quote> fxSpotInv(QuantLib::ext::make_shared<DerivedQuote<decltype(m)>>(spotFx_, m));
         fxIdx = QuantLib::ext::make_shared<FxIndex>("dummy", settlementDays_, fixedCurrency_, index_->currency(),
-                                                    paymentCalendar_, fxSpotInv, termStructureHandle_, floatDiscount_);
+            paymentCalendar_, fxSpotInv, termStructureHandle_, floatDiscount_, true, settlementConvention_);
     } else {
         fxIdx = QuantLib::ext::make_shared<FxIndex>("dummy", settlementDays_, index_->currency(), fixedCurrency_,
-                                                    paymentCalendar_, spotFx_, floatDiscount_, termStructureHandle_);
+            paymentCalendar_, spotFx_, floatDiscount_, termStructureHandle_, true, settlementConvention_);
     }
 
-    swap_ = QuantLib::ext::make_shared<CrossCcyFixFloatMtMResetSwap>(
-        nominal, fixedCurrency_, fixedSchedule, quote().empty() || !quote()->isValid() ? 0.0 : quote()->value(),
-        fixedDayCount_, paymentConvention_, paymentLag, paymentCalendar_, index_->currency(), floatSchedule, index_,
-        floatSpread, paymentConvention_, paymentLag, paymentCalendar_, fxIdx, resetsOnFloatLeg_, true, includeSpread_,
-        lookback_, fixingDays_, rateCutoff_, isAveraged_, observationShift_);
+    swap_ = QuantLib::ext::make_shared<CrossCcyFixFloatMtMResetSwap>(nominal, fixedCurrency_, fixedSchedule,
+        quote().empty() || !quote()->isValid() ? 0.0 : quote()->value(), fixedDayCount_, paymentConvention_,
+        fixedPaymentLag_, paymentCalendar_, index_->currency(), floatSchedule, index_, floatSpread, paymentConvention_,
+        floatPaymentLag_, paymentCalendar_, fxIdx, resetsOnFloatLeg_, true, includeSpread_, lookback_, fixingDays_,
+        rateCutoff_, isAveraged_, observationShift_);
 
     // Attach engine
     QuantLib::ext::shared_ptr<PricingEngine> engine = QuantLib::ext::make_shared<CrossCcySwapEngine>(
@@ -127,7 +141,7 @@ void CrossCcyFixFloatMtMResetSwapHelper::setTermStructure(YieldTermStructure* t)
 }
 void CrossCcyFixFloatMtMResetSwapHelper::update() {
     // Maybe FX spot quote or spread quote changed
-    if (!close(spotFx_->value(), swap_->nominal()) ||
+    if (!close(spotFx_->value(), previousFxSpot_) ||
         (!spread_.empty() && !close(spread_->value(), swap_->floatSpread()))) {
         initializeDates();
     }

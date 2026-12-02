@@ -16,8 +16,12 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/portfolio/basketvarianceswap.hpp>
+#include <ored/portfolio/underlying.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -216,6 +220,7 @@ void BasketVarianceSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& f
                 "Swap = PAY(payoff, ValuationSchedule[SIZE(ValuationSchedule)],\n"
                 "           SettlementDate, PayCcy);\n",
              "Swap",
+             {},
              {{"RealisedVariance", "realisedVariance"},
               {"currentNotional", "currentNotional"},
               {"notionalCurrency", "PayCcy"}},
@@ -223,6 +228,7 @@ void BasketVarianceSwap::build(const QuantLib::ext::shared_ptr<EngineFactory>& f
         {"AMC", ScriptedTradeScriptData(
                 basket_variance_swap_amc_script,
                 "Swap",
+                {},
                 {{"RealisedVariance", "realisedVariance"},
                  {"currentNotional", "currentNotional"},
                  {"notionalCurrency", "PayCcy"}},

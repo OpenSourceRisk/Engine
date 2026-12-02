@@ -23,6 +23,7 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/configuration/genericyieldvolcurveconfig.hpp>
 #include <ql/time/calendar.hpp>
 #include <ql/time/daycounter.hpp>

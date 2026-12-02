@@ -16,16 +16,22 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/ratedigitaloption.hpp>
+#include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/ratedigitaloption.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
+#include <ql/cashflows/simplecashflow.hpp>
 #include <ql/exercise.hpp>
+#include <ql/indexes/iborindex.hpp>
 #include <ql/instruments/payoffs.hpp>
+#include <ql/instruments/swap.hpp>
 #include <ql/instruments/vanillaoption.hpp>
 
 using namespace QuantLib;
@@ -53,6 +59,8 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     QL_REQUIRE(!index_.empty(), "RateDigitalOption: Index is required");
     QL_REQUIRE(!fixingDate_.empty(), "RateDigitalOption: FixingDate is required");
 
+    Date today = Settings::instance().evaluationDate();
+
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Date fixDate = parseDate(fixingDate_);
     Date payDate = paymentDate_.empty() ? expiryDate : parseDate(paymentDate_);
@@ -63,39 +71,55 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
 
     ext::shared_ptr<StrikedTypePayoff> payoff = ext::make_shared<CashOrNothingPayoff>(type, strike_, payoffAmount_);
 
-    // European exercise — use the payment date so that the AnalyticEuropeanEngine
-    // discounts to the payment date (consistent with the RangeAccrual BGM pricer
-    // which uses DF(paymentDate) as the deflator for all observation-date digitals).
-    ext::shared_ptr<Exercise> exercise = ext::make_shared<EuropeanExercise>(payDate);
-
-    ext::shared_ptr<VanillaOption> vanilla = ext::make_shared<VanillaOption>(payoff, exercise);
-
-    // Get the engine builder and set the pricing engine
     ext::shared_ptr<EngineBuilder> builder = engineFactory->builder(tradeType_);
     QL_REQUIRE(builder, "RateDigitalOption: no builder found for " << tradeType_);
     auto rateDigitalBuilder = ext::dynamic_pointer_cast<RateDigitalOptionEngineBuilder>(builder);
     QL_REQUIRE(rateDigitalBuilder, "RateDigitalOption: wrong builder type for " << tradeType_);
+    std::string config = rateDigitalBuilder->configuration(MarketContext::pricing);
 
-    vanilla->setPricingEngine(rateDigitalBuilder->engine(index_, strike_, fixDate, payDate));
+    requiredFixings_.addFixingDate(fixDate, index_, payDate);
+
     setSensitivityTemplate(*rateDigitalBuilder);
 
     Position::Type positionType = parsePositionType(option_.longShort());
-    Real mult = (positionType == Position::Long ? 1.0 : -1.0);
+    Real longshort = (positionType == Position::Long ? 1.0 : -1.0);
 
-    std::vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     std::string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(), -1.0, ccy,
-                    discountCurve, engineFactory, rateDigitalBuilder->configuration(MarketContext::pricing));
+    if (fixDate > today) {
+        // European exercise — use the payment date so that the engine discounts to the
+        // payment date (consistent with the RangeAccrual BGM pricer which uses
+        // DF(paymentDate) as the deflator for all observation-date digitals).
+        ext::shared_ptr<Exercise> exercise = ext::make_shared<EuropeanExercise>(payDate);
+        ext::shared_ptr<VanillaOption> vanilla = ext::make_shared<VanillaOption>(payoff, exercise);
+        vanilla->setPricingEngine(rateDigitalBuilder->engine(index_, strike_, fixDate, payDate));
+        instrument_ = ext::make_shared<VanillaInstrument>(vanilla, payoffCurrency_,
+            envelope().additionalField("discount_curve", false), longshort);
+    } else {
+        // The payoff is realised and settles as a deterministic cashflow on the payment date. 
+        // Price it as a swap, consistent with Swaption/FxTouchOption which price
+        // realised/triggered payoffs with the Swap engine.
+        Handle<IborIndex> hIndex = engineFactory->market()->iborIndex(index_, config);
+        QL_REQUIRE(!hIndex.empty(), "RateDigitalOption: could not find index " << index_);
+        // Fixings are not loaded yet in the portfolio analyser run, only the required fixings are collected.
+        auto rt = engineFactory->engineData()->globalParameters().find("RunType");
+        bool isPortfolioAnalyser = rt != engineFactory->engineData()->globalParameters().end() && rt->second == "PortfolioAnalyser";
+        Real realisedPayoff = isPortfolioAnalyser ? 0.0 : (*payoff)(hIndex->fixing(fixDate));
+        Leg leg(1, ext::make_shared<SimpleCashFlow>(realisedPayoff, payDate));
+        auto settlement = ext::make_shared<Swap>(Leg(), leg);
+        auto swapBuilder = ext::dynamic_pointer_cast<SwapEngineBuilderBase>(engineFactory->builder("Swap"));
+        QL_REQUIRE(swapBuilder, "RateDigitalOption: could not cast builder to SwapEngineBuilderBase");
+        settlement->setPricingEngine(swapBuilder->engine(ccy, discountCurve, std::string(), {}));
+        instrument_ = ext::make_shared<VanillaInstrument>(settlement, payoffCurrency_,
+            envelope().additionalField("discount_curve", false), longshort);
+    }
 
-    instrument_ = ext::make_shared<VanillaInstrument>(vanilla, mult, additionalInstruments, additionalMultipliers);
-
+    Date lastPremiumDate = instrument_->addPremiums(
+        longshort, option_.premiumData(), -longshort, ccy, discountCurve, engineFactory, config);
     npvCurrency_ = payoffCurrency_;
     notional_ = payoffAmount_;
     notionalCurrency_ = payoffCurrency_;
-    maturity_ = std::max(lastPremiumDate, std::max(expiryDate, payDate));
-    maturityType_ = "Expiry Date";
+    maturity_ = std::max(lastPremiumDate, payDate);
+    maturityType_ = maturity_ == lastPremiumDate ? "Last Premium Date" : "Pay Date";
 
     // Additional data for reporting
     additionalData_["payoffAmount"] = payoffAmount_;
@@ -103,7 +127,7 @@ void RateDigitalOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     additionalData_["strike"] = strike_;
     additionalData_["index"] = index_;
     additionalData_["fixingDate"] = fixingDate_;
-    additionalData_["paymentDate"] = paymentDate_.empty() ? ore::data::to_string(expiryDate) : paymentDate_;
+    additionalData_["paymentDate"] = payDate;
 
     LOG("RateDigitalOption::build() done for trade " << id());
 }

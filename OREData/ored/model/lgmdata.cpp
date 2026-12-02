@@ -20,7 +20,6 @@
 #include <ored/model/modelparameter.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/models/fxbsconstantparametrization.hpp>
@@ -43,21 +42,6 @@
 
 namespace ore {
 namespace data {
-
-bool LgmData::operator==(const LgmData& rhs) {
-
-    if (qualifier_ != rhs.qualifier_ || calibrationType_ != rhs.calibrationType_ || revType_ != rhs.revType_ ||
-        volType_ != rhs.volType_ || calibrateH_ != rhs.calibrateH_ || hType_ != rhs.hType_ || hTimes_ != rhs.hTimes_ ||
-        hValues_ != rhs.hValues_ || calibrateA_ != rhs.calibrateA_ || aType_ != rhs.aType_ || aTimes_ != rhs.aTimes_ ||
-        aValues_ != rhs.aValues_ || shiftHorizon_ != rhs.shiftHorizon_ || scaling_ != rhs.scaling_ ||
-        optionExpiries_ != rhs.optionExpiries_ || optionTerms_ != rhs.optionTerms_ ||
-        optionStrikes_ != rhs.optionStrikes_) {
-        return false;
-    }
-    return true;
-}
-
-bool LgmData::operator!=(const LgmData& rhs) { return !(*this == rhs); }
 
 LgmData::ReversionType parseReversionType(const string& s) {
     if (boost::algorithm::to_upper_copy(s) == "HULLWHITE")
@@ -108,88 +92,74 @@ QuantExt::AnalyticLgmSwaptionEngine::FloatSpreadMapping parseFloatSpreadMapping(
         QL_FAIL("FloatSpreadMapping '" << s << "' not recognized");
 }
 
-void LgmData::clear() {
+void LgmData::reset() {
+    IrModelData::reset();
+    hTimes_.clear();
+    hValues_.clear();
+    aTimes_.clear();
+    aValues_.clear();
     optionExpiries_.clear();
     optionTerms_.clear();
     optionStrikes_.clear();
-}
-
-void LgmData::reset() {
-    IrModelData::reset();
     revType_ = ReversionType::HullWhite;
     volType_ = VolatilityType::HullWhite;
     calibrateH_ = false;
     hType_ = ParamType::Constant;
-    hTimes_ = {};
-    hValues_ = {0.03};
     calibrateA_ = false;
     aType_ = ParamType::Constant;
-    aTimes_ = {};
-    aValues_ = {0.01};
-    shiftHorizon_ = 0.0;
-    scaling_ = 1.0;
+    parameterTransformation_ = LgmReversionTransformation();
 }
 
 void LgmData::fromXML(XMLNode* node) {
+    IrModelData::fromXML(node);
+
     XMLNode* volNode = XMLUtils::getChildNode(node, "Volatility");
 
     calibrateA_ = XMLUtils::getChildValueAsBool(volNode, "Calibrate", true);
-    LOG("LGM Volatility calibrate = " << calibrateA_);
+    DLOG("LGM Volatility calibrate = " << calibrateA_);
 
     std::string volTypeString = XMLUtils::getChildValue(volNode, "VolatilityType", true);
     volType_ = parseVolatilityType(volTypeString);
-    LOG("LGM Volatility type = " << volTypeString);
+    DLOG("LGM Volatility type = " << volTypeString);
 
     std::string alphaTypeString = XMLUtils::getChildValue(volNode, "ParamType", true);
     aType_ = parseParamType(alphaTypeString);
-    LOG("LGM Volatility param type = " << alphaTypeString);
+    DLOG("LGM Volatility param type = " << alphaTypeString);
 
     aTimes_ = XMLUtils::getChildrenValuesAsDoublesCompact(volNode, "TimeGrid", true);
-    LOG("LGM Volatility time grid size = " << aTimes_.size());
+    DLOG("LGM Volatility time grid size = " << aTimes_.size());
 
     aValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(volNode, "InitialValue", true);
-    LOG("LGM Volatility initial values size = " << aValues_.size());
+    DLOG("LGM Volatility initial values size = " << aValues_.size());
 
     // Reversion config
 
     XMLNode* revNode = XMLUtils::getChildNode(node, "Reversion");
 
     calibrateH_ = XMLUtils::getChildValueAsBool(revNode, "Calibrate", true);
-    LOG("LGM Reversion calibrate = " << calibrateH_);
+    DLOG("LGM Reversion calibrate = " << calibrateH_);
 
     std::string revTypeString = XMLUtils::getChildValue(revNode, "ReversionType", true);
     revType_ = parseReversionType(revTypeString);
-    LOG("LGM Reversion type = " << revTypeString);
+    DLOG("LGM Reversion type = " << revTypeString);
 
     std::string hTypeString = XMLUtils::getChildValue(revNode, "ParamType", true);
     hType_ = parseParamType(hTypeString);
-    LOG("LGM Reversion parameter type = " << hTypeString);
+    DLOG("LGM Reversion parameter type = " << hTypeString);
 
     hTimes_ = XMLUtils::getChildrenValuesAsDoublesCompact(revNode, "TimeGrid", true);
-    LOG("LGM Reversion time grid size = " << hTimes_.size());
+    DLOG("LGM Reversion time grid size = " << hTimes_.size());
 
     hValues_ = XMLUtils::getChildrenValuesAsDoublesCompact(revNode, "InitialValue", true);
-    LOG("LGM Reversion initial values size = " << hValues_.size());
+    DLOG("LGM Reversion initial values size = " << hValues_.size());
 
-    // Parameter transformation config
-
-    if (XMLNode* tranformNode = XMLUtils::getChildNode(node, "ParameterTransformation")) {
-        shiftHorizon_ = XMLUtils::getChildValueAsDouble(tranformNode, "ShiftHorizon", true);
-        LOG("LGM shift horizon = " << shiftHorizon_);
-
-        scaling_ = XMLUtils::getChildValueAsDouble(tranformNode, "Scaling", true);
-        LOG("LGM scaling = " << scaling_);
-    } else {
-        shiftHorizon_ = 0.0;
-        scaling_ = 1.0;
-    }
+    if(auto p = XMLUtils::getChildNode(node, "ParameterTransformation"))
+        parameterTransformation_.fromXML(p);
 
     floatSpreadMapping_ =
         parseFloatSpreadMapping(XMLUtils::getChildValue(node, "FloatSpreadMapping", false, "proRata"));
 
-    IrModelData::fromXML(node);
-
-    LOG("LgmData done");
+    DLOG("LgmData done");
 }
 
 XMLNode* LgmData::toXML(XMLDocument& doc) const {
@@ -219,12 +189,10 @@ XMLNode* LgmData::toXML(XMLDocument& doc) const {
     XMLUtils::addGenericChildAsList(doc, reversionNode, "InitialValue", hValues_);
 
     // parameter transformation
-    XMLNode* parameterTransformationNode = XMLUtils::addChild(doc, lgmNode, "ParameterTransformation");
-    XMLUtils::addChild(doc, parameterTransformationNode, "ShiftHorizon", shiftHorizon_);
-    XMLUtils::addChild(doc, parameterTransformationNode, "Scaling", scaling_);
+    XMLUtils::appendNode(lgmNode, parameterTransformation_.toXML(doc));
 
     XMLUtils::addChild(doc, lgmNode, "FloatSpreadMapping", to_string(floatSpreadMapping_));
-    
+
     return lgmNode;
 }
 
@@ -245,6 +213,10 @@ Time LgmReversionTransformation::horizon() const { return horizon_; }
 
 Real LgmReversionTransformation::scaling() const { return scaling_; }
 
+void LgmReversionTransformation::setHorizon(const Real v) { horizon_ = v; }
+
+void LgmReversionTransformation::setScaling(const Real v) { scaling_ = v; }
+
 void LgmReversionTransformation::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "ParameterTransformation");
     horizon_ = XMLUtils::getChildValueAsDouble(node, "ShiftHorizon", true);
@@ -260,3 +232,4 @@ XMLNode* LgmReversionTransformation::toXML(XMLDocument& doc) const {
 
 } // namespace data
 } // namespace ore
+

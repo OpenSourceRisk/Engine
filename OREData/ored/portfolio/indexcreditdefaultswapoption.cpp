@@ -16,14 +16,17 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswapoption.hpp>
 #include <ored/portfolio/indexcreditdefaultswapoption.hpp>
@@ -188,12 +191,15 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Payer (Receiver) swaption if the leg is paying (receiving).
     auto side = legData.isPayer() ? Protection::Side::Buyer : Protection::Side::Seller;
-
+        
+    auto creditCurveId = this->creditCurveId();
     // Populate the constituents and determine the various notional amounts.
+    constituents_.clear();
+    auto [constituentsIt, inserted] = constituents_.try_emplace(creditCurveId, map<string, QuantLib::Real>());
     if (swap_.basket().constituents().size() > 1) {
-        fromBasket(asof, constituents_);
+        fromBasket(asof, constituentsIt->second);
     } else {
-        fromReferenceData(asof, constituents_, engineFactory->referenceData());
+        fromReferenceData(asof, constituentsIt->second, engineFactory->referenceData());
     }
 
     // Check if a default trade date might lead to an inaccurate valuation
@@ -210,10 +216,10 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
 
     // Transfer to vectors for ctors below
     vector<string> constituentIds;
-    constituentIds.reserve(constituents_.size());
+    constituentIds.reserve(constituents_[creditCurveId].size());
     vector<Real> constituentNtls;
-    constituentNtls.reserve(constituents_.size());
-    for (const auto& kv : constituents_) {
+    constituentNtls.reserve(constituents_[creditCurveId].size());
+    for (const auto& kv : constituents_[creditCurveId]) {
         constituentIds.push_back(kv.first);
         constituentNtls.push_back(kv.second);
     }
@@ -295,7 +301,6 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     auto ccy = parseCurrency(npvCurrency_);
     std::string overrideCurve = iCdsOptionEngineBuilder->engineParameter("Curve", {}, false, "Underlying");
 
-    auto creditCurveId = this->creditCurveId();
     // warn if that is not possible, except for trades on custom baskets
     if (swap_.basket().constituents().empty() && splitCurveIdWithTenor(creditCurveId).second == 0 * Days) {
         StructuredTradeWarningMessage(id(), tradeType(), "Could not imply Index CDS term.",
@@ -343,40 +348,39 @@ void IndexCreditDefaultSwapOption::build(const QuantLib::ext::shared_ptr<EngineF
     maturityType_ = "Underlying Maturity";
 
     // Set Trade members _before_ possibly adding the premium payment below.
-    legs_ = {cds->coupons()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {legData.isPayer()};
+    std::vector<LegInfo> legInfo{{cds->coupons(), npvCurrency_, legData.isPayer()}};
 
     // Long or short the option
     Position::Type positionType = parsePositionType(option_.longShort());
     Real indicatorLongShort = positionType == Position::Long ? 1.0 : -1.0;
 
     // Include premium if enough information is provided
-    vector<ext::shared_ptr<Instrument>> additionalInstruments;
-    vector<Real> additionalMultipliers;
     string configuration = iCdsOptionEngineBuilder->configuration(MarketContext::pricing);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, indicatorLongShort,
-                                       option_.premiumData(), -indicatorLongShort, ccy, discountCurve,
-                                       engineFactory, configuration);
-    maturity_ = std::max(maturity_, lastPremiumDate);
-    if (maturity_ == lastPremiumDate)
-        maturityType_ = "Last Premium Date";
-
     // Instrument wrapper depends on the settlement type.
     // The instrument build should be indpednent of the evaluation date. However, the general behavior
     // in ORE (e.g. IR swaptions) for normal pricing runs is that the option is considered expired on
     // the expiry date with no assumptions on an (automatic) exercise. Therefore we build a vanilla
     // instrument if the exercise date is <= the eval date at build time.
     if (settleType == Settlement::Cash || exerciseDate <= Settings::instance().evaluationDate()) {
-        instrument_ = ext::make_shared<VanillaInstrument>(option, indicatorLongShort, additionalInstruments,
-                                                            additionalMultipliers);
+        instrument_ = ext::make_shared<VanillaInstrument>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), indicatorLongShort,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     } else {
         bool isLong = positionType == Position::Long;
         bool isPhysical = settleType == Settlement::Physical;
-        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, isLong, exerciseDate, exerciseDate, isPhysical,
-            cds, 1.0, 1.0, additionalInstruments, additionalMultipliers);
+        auto underlying = ext::make_shared<VanillaInstrument>(cds, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
+        instrument_ = ext::make_shared<EuropeanOptionWrapper>(option, npvCurrency_,
+            envelope().additionalField("discount_curve", false), isLong, exerciseDate, exerciseDate, isPhysical,
+            underlying, 1.0, 1.0, std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, legInfo);
     }
+    Date lastPremiumDate = instrument_->addPremiums(indicatorLongShort, option_.premiumData(), -indicatorLongShort,
+                                                    ccy, discountCurve, engineFactory, configuration);
+    maturity_ = std::max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
 
     sensitivityDecomposition_ = iCdsOptionEngineBuilder->sensitivityDecomposition();
 }
@@ -719,7 +723,7 @@ std::string IndexCreditDefaultSwapOption::creditCurveId() const {
 
 const std::string& IndexCreditDefaultSwapOption::volCurveId() const { return volCurveId_; }
 
-const map<string, Real>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
+const map<string, map<string, Real>>& IndexCreditDefaultSwapOption::constituents() const { return constituents_; };
 
 } // namespace data
 } // namespace ore

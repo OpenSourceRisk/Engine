@@ -25,12 +25,17 @@
 #include <ored/marketdata/strike.hpp>
 #include <ored/portfolio/creditdefaultswapdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 using namespace std;
 using QuantLib::Currency;
+using QuantLib::Date;
 using QuantLib::Days;
+using QuantLib::Period;
 using QuantLib::WeekendsOnly;
 
 namespace ore {
@@ -110,6 +115,7 @@ MarketDatum::QuoteType parseQuoteType(const string& s) {
         {"RATE_NVOL", MarketDatum::QuoteType::RATE_NVOL},
         {"RATE_SLNVOL", MarketDatum::QuoteType::RATE_SLNVOL},
         {"BASE_CORRELATION", MarketDatum::QuoteType::BASE_CORRELATION},
+        {"CONVEXITY_ADJUSTMENT", MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT},
         {"SHIFT", MarketDatum::QuoteType::SHIFT},
         {"TRANSITION_PROBABILITY", MarketDatum::QuoteType::TRANSITION_PROBABILITY},
         {"CONVERSION_FACTOR", MarketDatum::QuoteType::CONVERSION_FACTOR},
@@ -153,40 +159,30 @@ static FXForwardQuote::FxFwdString parseFxString(const string& s) {
     }
 }
 
-boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date> parseFxPeriod(const string& s) {
+FXForwardQuote::Term parseFxPeriod(const string& s) {
+
     Date d;
-    Period p;
-    if (tryParse(s, d, std::function<Date(const string&)>(parseDate))) {
+    if (tryParse(s, d, std::function<Date(const string&)>(parseDate)))
         return d;
-    } else if (tryParse(s, p, std::function<Period(const string&)>(parsePeriod))) {
+
+    Period p;
+    if (tryParse(s, p, std::function<Period(const string&)>(parsePeriod)))
         return p;
-    } else {
-        return parseFxString(s);
-    }
+
+    return parseFxString(s);
 }
 
 namespace {
 
-struct FxTenorGetter : boost::static_visitor<Period> {
-    FxTenorGetter() {}
-    Period operator()(const Date&) const { QL_FAIL("FxTenorGetter: internal error, can not convert date to period"); }
-    Period operator()(const Period& p) const { return p; }
-    Period operator()(const FXForwardQuote::FxFwdString& p) const { 
-        // These are all overnight rates
-        return Period(1, Days);
-    }
-};
+struct FxStartTenorGetter {
 
-struct FxStartTenorGetter : boost::static_visitor<Period> {
-    
-    FxStartTenorGetter(const QuantLib::ext::shared_ptr<FXConvention>& fxConvention) :
-        fxConvention(fxConvention) {}
+    explicit FxStartTenorGetter(const ext::shared_ptr<FXConvention>& fxConvention) : fxConvention(fxConvention) {}
 
     Period operator()(const Date&) const {
         QL_FAIL("FxStartTenorGetter: internal error, can not convert date to period");
     }
 
-    Period operator()(const Period& p) const { 
+    Period operator()(const Period&) const { 
         Integer days = 0;
         if (fxConvention)
             days = fxConvention->spotRelative() ? fxConvention->spotDays() : days; 
@@ -197,65 +193,44 @@ struct FxStartTenorGetter : boost::static_visitor<Period> {
         Integer days = 0;
         if (p == FXForwardQuote::FxFwdString::TN)
             days = 1;
-        else if (p == FXForwardQuote::FxFwdString::SN && fxConvention) {
+        else if (p == FXForwardQuote::FxFwdString::SN && fxConvention)
             days = fxConvention->spotDays();
-        }
         return Period(days, Days);
     }
 
-    QuantLib::ext::shared_ptr<FXConvention> fxConvention;
-};
-
-struct FxDateGetter : boost::static_visitor<Date> {
-    Date operator()(const Period& p) const { return Date(); }
-    Date operator()(const FXForwardQuote::FxFwdString& p) const { return Date(); }
-    Date operator()(const Date& d) const { return d; }
-};
-
-struct FxFwdStringCompare : boost::static_visitor<bool> {
-
-    FxFwdStringCompare(FXForwardQuote::FxFwdString fxFwdString) : fxFwdString(fxFwdString) {}
-
-    bool operator()(const Date&) const { return false; }
-
-    bool operator()(const Period& p) const { return false; }
-
-    bool operator()(const FXForwardQuote::FxFwdString& p) const { 
-        return p == fxFwdString;
-    }
-
-    FXForwardQuote::FxFwdString fxFwdString;
+    ext::shared_ptr<FXConvention> fxConvention;
 };
 
 } // namespace
 
-QuantLib::Period
-fxFwdQuoteTenor(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term) {
-    return boost::apply_visitor(FxTenorGetter(), term);
+Period fxFwdQuoteTenor(const FXForwardQuote::Term& term) {
+    if (const auto* p = std::get_if<Period>(&term))
+        return *p;
+    if (std::holds_alternative<FXForwardQuote::FxFwdString>(term))
+        return Period(1, Days);
+    QL_FAIL("fxFwdQuoteTenor: internal error, cannot convert date to period");
 }
 
-QuantLib::Period
-fxFwdQuoteStartTenor(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                     const QuantLib::ext::shared_ptr<FXConvention>& fxConvention) {
-    return boost::apply_visitor(FxStartTenorGetter(fxConvention), term);
+Period fxFwdQuoteStartTenor(const FXForwardQuote::Term& term, const ext::shared_ptr<FXConvention>& fxConvention) {
+    return std::visit(FxStartTenorGetter(fxConvention), term);
 }
 
-QuantLib::Date
-fxFwdQuoteDate(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term) {
-    return boost::apply_visitor(FxDateGetter(), term);
+Date fxFwdQuoteDate(const FXForwardQuote::Term& term) {
+    if (const auto* d = std::get_if<Date>(&term))
+        return *d;
+    return Date();
 }
 
-bool matchFxFwdStringTerm(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                          const FXForwardQuote::FxFwdString& fxfwdString) {
-    return boost::apply_visitor(FxFwdStringCompare(fxfwdString), term);
+bool matchFxFwdStringTerm(const FXForwardQuote::Term& term, FXForwardQuote::FxFwdString fxfwdString) {
+    const auto* p = std::get_if<FXForwardQuote::FxFwdString>(&term);
+    return p && *p == fxfwdString;
 }
 
-bool matchFxFwdDate(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term,
-                    const Date& d) {
+bool matchFxFwdDate(const FXForwardQuote::Term& term, const Date& d) {
     return fxFwdQuoteDate(term) == d;
 }
 
-bool isFxFwdDateBased(const boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date>& term) {
+bool isFxFwdDateBased(const FXForwardQuote::Term& term) {
     return fxFwdQuoteDate(term) != Date();
 }
 
@@ -359,20 +334,17 @@ QuantLib::ext::shared_ptr<MarketDatum> parseMarketDatum(const Date& asof, const 
             indexName = tokens[3];
             offset = 1;
         }
-        Period tenor = parsePeriod(tokens[4 + offset]);
-        boost::variant<QuantLib::Date, QuantLib::Period> start = parseDateOrPeriod(tokens[3 + offset]);
-        boost::variant<QuantLib::Date, QuantLib::Period> end = parseDateOrPeriod(tokens[5 + offset]);
 
-        if (start.type() == typeid(QuantLib::Period) && end.type() == typeid(QuantLib::Period)) {
-            Period fwdStart = boost::get<QuantLib::Period>(start);
-            Period term = boost::get<QuantLib::Period>(end);
-            return QuantLib::ext::make_shared<SwapQuote>(value, asof, datumName, quoteType, ccy, fwdStart, term, tenor,
-                                                 indexName);
-        } else if (start.type() == typeid(QuantLib::Date) && end.type() == typeid(QuantLib::Date)) {
-            Date startDate = boost::get<QuantLib::Date>(start);
-            Date maturityDate = boost::get<QuantLib::Date>(end);
-            return QuantLib::ext::make_shared<SwapQuote>(value, asof, datumName, quoteType, ccy, startDate, maturityDate, tenor,
-                                                 indexName);
+        Period tenor = parsePeriod(tokens[4 + offset]);
+        auto start = parseDateOrPeriod(tokens[3 + offset]);
+        auto end = parseDateOrPeriod(tokens[5 + offset]);
+
+        if (std::holds_alternative<Period>(start) && std::holds_alternative<Period>(end)) {
+            return QuantLib::ext::make_shared<SwapQuote>(value, asof, datumName, quoteType, ccy,
+                std::get<Period>(start), std::get<Period>(end), tenor, indexName);
+        } else if (std::holds_alternative<Date>(start) && std::holds_alternative<Date>(end)) {
+            return QuantLib::ext::make_shared<SwapQuote>(value, asof, datumName, quoteType, ccy, std::get<Date>(start),
+                std::get<Date>(end), tenor, indexName);
         } else {
             QL_FAIL("Expect swap quote with start/end as either periods or dates");
         }
@@ -614,7 +586,7 @@ QuantLib::ext::shared_ptr<MarketDatum> parseMarketDatum(const Date& asof, const 
         QL_REQUIRE(tokens.size() == 5, "5 tokens expected in " << datumName);
         const string& unitCcy = tokens[2];
         const string& ccy = tokens[3];
-        boost::variant<QuantLib::Period, FXForwardQuote::FxFwdString, QuantLib::Date> term = parseFxPeriod(tokens[4]);
+        auto term = parseFxPeriod(tokens[4]);
         return QuantLib::ext::make_shared<FXForwardQuote>(value, asof, datumName, quoteType, unitCcy, ccy, term);
     }
 
@@ -751,7 +723,7 @@ QuantLib::ext::shared_ptr<MarketDatum> parseMarketDatum(const Date& asof, const 
         if (quoteType == MarketDatum::QuoteType::PRICE) {
             return QuantLib::ext::make_shared<BondPriceQuote>(value, asof, datumName, securityID);
         } else if (quoteType == MarketDatum::QuoteType::CONVERSION_FACTOR) {
-            QL_REQUIRE(tokens.size() >= 3, "4 tokens expected in " << datumName);
+            QL_REQUIRE(tokens.size() == 4, "4 tokens expected in " << datumName);
             std::string futureContract = tokens[3];
             return QuantLib::ext::make_shared<BondFutureConversionFactor>(value, asof, datumName, securityID,
                                                                           futureContract);

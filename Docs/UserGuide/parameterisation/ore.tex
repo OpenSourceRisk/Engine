@@ -241,6 +241,7 @@ the list above.
     <Parameter name="outputFileName">curves.csv</Parameter>
     <Parameter name="outputTodaysMarketCalibration">Y</Parameter>
     <Parameter name="todaysMarketCalibrationPrecision">8</Parameter>
+    <Parameter name="addBermudanClones">Y</Parameter>
   </Analytic>
   <Analytic type="...">
     <!-- ... -->
@@ -298,6 +299,13 @@ parameter specifies the number of decimal places to use when formatting floating
 report (default: 8). This allows users to control the precision of numerical output in the calibration report, similar to
 the {\tt additionalResultsReportPrecision} parameter for the NPV analytic.
 
+The {\tt addBermudanClones} parameter specifies whether to trigger the creation of synthetic trades relating to any bermudan
+swaptions in the portfolio. If enabled, for each bermudan swaption, an equivalent bermudan swaption will be generated with
+the next exercise date removed, as well as a swap corresponding to the underlying of the swaption, with the start date adjusted
+forwards as necessary to be after the next exercise date of the original swaption. These clones will be incorporated into the
+NPV, Cashflows and Sensitivity calculations. Note that this will only happen if the original swaption has more than one
+active exercise date remaining.
+
 The additionalResults analytic writes a report containing any additional results generated for the portfolio. The results are pricing engine specific but Table \ref{additionalreport} shows the output for a vanilla swaption.
 
 \begin{table}[hbt]
@@ -344,11 +352,13 @@ as well as American Monte Carlo (AMC), see below. The setup in \ref{lst:ore_simu
     <Parameter name="pricingEnginesFile">../../Input/pricingengine.xml</Parameter>
     <Parameter name="baseCurrency">EUR</Parameter>
     <Parameter name="cubeFile">cube.csv.gz</Parameter>
+    <Parameter name="cashflowCubeFile">cashflowcube.csv.gz</Parameter>
     <Parameter name="nettingSetCubeFile">nettingSetCube.csv.gz</Parameter>
     <Parameter name="scenariodump">scenariodump.csv</Parameter>
     <Parameter name="filterRiskKeys">DiscountCurve</Parameter>
     <Parameter name="aggregationScenarioDataFileName">scenariodata.csv.gz</Parameter>
     <Parameter name="storeFlows">Y</Parameter>
+    <Parameter name="storeFlowsCashflowCube">Y</Parameter>
     <Parameter name="cptyCubeFile">cptyCube.csv.gz</Parameter>
     <Parameter name="storeSurvivalProbabilities">Y</Parameter>
     <Parameter name="storeCreditStateNPVs">8</Parameter>
@@ -370,10 +380,16 @@ The aggregationScenarioData file name, if provided here, causes ORE to write fur
 FX rates and index fixings, which might be needed in the XVA postprocessor for Variation Margin calculations) to a zipped csv.
 The selection is specified in the simulation config file, see AggregationScenarioDataCurrencies, AggregationScenarioDataIndices),
 see also section \ref{sec:sim_market}.
+
 Key `store flows' (Y or N) controls whether cumulative cash flows between simulation dates are stored in the (hyper-)
-cube for post processing in the context of some Dynamic Initial Margin and Variation Margin models. And finally, the
-key `store survival probabilities' (Y or N) controls whether survival probabilities on simulation dates are stored in the
+cube for post processing in the context of some Dynamic Initial Margin and Variation Margin models.
+
+Key `store flows cashflow cube` (Y or N) controls whether cashflows are stored in the cashflow cube, bucketed per cf grid and aggregated per currency, in- and outflow and netting set.
+This is the more accurate form of storing cash flows and might replace the previous legacy method of storing cash flows at some point.
+
+Key `store survival probabilities' (Y or N) controls whether survival probabilities on simulation dates are stored in the
 cube for post processing in the context of Dynamic Credit XVA calculation.
+
 Key 'cubeNpvOverlay' is optional and defaults to false. If true, all raw npv cube entries are corrected by the
 difference of the T0 npv from the pricing analytic and the T0 npv from the simulation npv.
 
@@ -552,7 +568,7 @@ For HW model, there is an additional output {\tt calibration\_StatisticalWithRis
 
 \subsubsection{Scenario Generation}
 
-The {\tt scenarioGeneration} `analytics' generates scenarios and provides the statistics and distribution of the scenarios generated. Listing \ref{lst:ore_scenarioGneration}
+The {\tt scenarioGeneration} `analytics' generates scenarios and provides the statistics and distribution of the scenarios generated. Listing \ref{lst:ore_scenarioGeneration}
 shows a typical configuration for sensitivity calculation.
 
 \begin{listing}[H]
@@ -586,13 +602,13 @@ The parameters have the following interpretation:
 
 The XVA analytic section offers CVA, DVA, FVA and COLVA calculations which can be selected/deselected here
 individually. All XVA calculations depend on a previously generated NPV cube (see above) which is referenced here via
-the {\tt cubeFile} parameter. This means one can re-run the XVA analytics without regenerating the cube each time. The
-XVA reports depend in particular on the settings in the {\tt csaFile} which determines CSA details such as margining
-frequency, collateral thresholds, minimum transfer amounts, margin period of risk. By splitting the processing into
-pre-processing (cube generation) and post-processing (aggregation and XVA analysis) it is possible to vary these CSA
-details and analyse their impact on XVAs quickly without re-generating the NPV cube. The cube file is usually a
-compressed csv file (using gzip compression, with file ending .csv.gz), except when the file extension is set explicitly
-to txt or csv in which case an uncompressed version of the file is written to disk.
+the {\tt cubeFile} parameter (resp. {\tt cashflowCubeFile} for the cashflow cube). This means one can re-run the XVA analytics
+without regenerating the cube each time. The XVA reports depend in particular on the settings in the {\tt csaFile} which
+determines CSA details such as margining frequency, collateral thresholds, minimum transfer amounts, margin period of
+risk. By splitting the processing into pre-processing (cube generation) and post-processing (aggregation and XVA
+analysis) it is possible to vary these CSA details and analyse their impact on XVAs quickly without re-generating the
+NPV cube. The cube file is usually a compressed csv file (using gzip compression, with file ending .csv.gz), except when
+the file extension is set explicitly to txt or csv in which case an uncompressed version of the file is written to disk.
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -602,6 +618,7 @@ to txt or csv in which case an uncompressed version of the file is written to di
     <Parameter name="active">Y</Parameter>
     <Parameter name="csaFile">netting.xml</Parameter>
     <Parameter name="cubeFile">cube.csv.gz</Parameter>
+    <Parameter name="cashflowCubeFile">cashflowcube.csv.gz</Parameter>
     <Parameter name="useDoublePrecisionCubes">false</Parameter>
     <Parameter name="nettingSetCubeFile">nettingSetCube.csv.gz</Parameter>
     <Parameter name="cptyCubeFile">cptyCube.csv.gz</Parameter>
@@ -649,6 +666,7 @@ to txt or csv in which case an uncompressed version of the file is written to di
     <Parameter name="dimOutputGridPoints">0</Parameter>
     <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
     <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+    <Parameter name="cashflowCubeOutputFile">cashflowcube.csv</Parameter>
     <Parameter name="fullInitialCollateralisation">true</Parameter>
     <Parameter name="flipViewXVA">N</Parameter>
     <Parameter name="flipViewBorrowingCurvePostfix">_BORROW</Parameter>
@@ -684,6 +702,7 @@ The PFE analytic type is the same as the XVA analytic, however it only returns r
     <Parameter name="exerciseNextBreak">N</Parameter>
     <Parameter name="rawCubeOutputFile">rawcube.csv</Parameter>
     <Parameter name="netCubeOutputFile">netcube.csv</Parameter>
+    <Parameter name="cashflowCubeOutputFile">cashflowcube.csv</Parameter>
   </Analytic>
 </Analytics>
 \end{minted}
@@ -776,7 +795,7 @@ collateral rates floor to the collateral model file (netting.xml)}
 %basis point is 0.0001) assuming the day count convention of the collateral rate.
 \item {\tt dynamicCredit:} Flag to enable using pathwise survival probabilities when calculating CVA, DVA, FVA and MVA increments from exposures. If set to N the survival probabilities are extracted from T0 curves.
 \item {\tt kva:} Flag to enable setting the kva ccr parameters.
-\item {\tt kvaCapitalDiscountRate, kvaAlpha, kvaRegAdjustment, kvaCapitalHurdle, kvaOurPdFloor, kvaTheirPdFloor kvaOurCvaRiskWeight, kvaTheirCvaRiskWeight:} the kva CCR parameters (see \cite{methods}).
+\item {\tt kvaCapitalDiscountRate, kvaAlpha, kvaRegAdjustment, kvaCapitalHurdle, kvaOurPdFloor, kvaTheirPdFloor kvaOurCvaRiskWeight, kvaTheirCvaRiskWeight:} the kva CCR parameters (see \cite{methods}). The {\tt Our} parameters refer to the party given by {\tt dvaName}, the {\tt Their} parameters to the counterparty of the netting set, irrespective of {\tt flipViewXVA}; when the view is flipped they are swapped together with the credit curves, so that the {\tt OurKVA*} columns then report the counterparty's perspective.
 \item {\tt dimQuantile:} Quantile for Dynamic Initial Margin (DIM) calculation
 \item {\tt dimHorizonCalendarDays:} Horizon for DIM calculation, 14 calendar days for 2 weeks, etc.
 \item {\tt dimRegressionOrder:} Order of the regression polynomial (netting set clean NPV move over the simulation
@@ -807,6 +826,8 @@ through time
 sample), leave empty to skip generation of this file.
 \item {\tt netCubeOutputFile:} File name for the aggregated NPV cube in human readable csv file format (per netting set,
 date, sample) {\em after} taking collateral into account. Leave empty to skip generation of this file.
+\item {\tt cashflowCubeOutputFile:} File name for the cashflow cube in human readable csv file format, leave empty to skip
+  generation of this file.
 \item {\tt fullInitialCollateralisation:} If set to {\tt true}, then for every netting set, the collateral balance at $t=0$ will be set to the NPV of the setting set. The resulting effect is that EPE, ENE and PFE are all zero at $t=0$. If set to {\tt false} (default value), then the collateral balance at $t=0$ will be set to zero.
 \item {\tt flipViewXVA:} If set to {\tt Y}, the perspective in XVA calculations is switched to the cpty view, the npvs and the netting sets being reverted during calculation. In order to get the lending/borrowing curve, the calculation assumes these curves being set up with the cptyname + the postfix given in the next two settings.
 \item {\tt flipViewBorrowingCurvePostfix:} postfix for the borrowing curve, the calculation assumes this is curves being set up with cptyname + postfix given.
@@ -1041,9 +1062,10 @@ The parameters have the following interpretation:
 
 See the examples in sections \ref{example:marketrisk} for a demonstrations of these analytics.
 
-\subsubsection{Value at Risk}
+\subsubsection{Parametric Value at Risk}
 
-The {\tt VaR} analytics provide computation of Value-at-Risk measures based on the sensitivity (delta, gamma, cross gamma) data above. Listing \ref{lst:ore_var} shows a configuration example.
+The parametric VaR analytic provides computation of parametric Value-at-Risk measures based on the sensitivity
+(delta, gamma, cross gamma) data above. Listing \ref{lst:ore_var} shows a configuration example.
 
 \begin{listing}[H]
 %\hrule\medskip
@@ -1052,9 +1074,7 @@ The {\tt VaR} analytics provide computation of Value-at-Risk measures based on t
     <Analytic type="parametricVar">
       <Parameter name="active">Y</Parameter>
       <Parameter name="portfolioFilter">PF1|PF2</Parameter>
-      <Parameter name="sensitivityInputFile">
-         ../Output/sensitivity.csv,../Output/crossgamma.csv
-      </Parameter>
+      <Parameter name="sensitivityInputFile">../Output/sensitivity.csv,../Output/crossgamma.csv</Parameter>
       <Parameter name="covarianceInputFile">covariance.csv</Parameter>
       <Parameter name="SalvagingAlgorithm">None</Parameter>
       <Parameter name="quantiles">0.01,0.05,0.95,0.99</Parameter>
@@ -1088,7 +1108,9 @@ The parameters have the following interpretation:
 
 See the example in section \ref{example:marketrisk_parametricvar} for a demonstration.
 
-The \textbf{Historical Simulation VaR} analytic performs full-revaluation P\&L generation over historical market
+\subsubsection{Historical Simulation Value at Risk}
+
+The historical simulation VaR analytic performs full-revaluation P\&L generation over historical market
 scenarios and reports VaR quantiles from the resulting empirical distribution. Listing \ref{lst:ore_histsimvar} shows
 a configuration example.
 
@@ -1714,3 +1736,71 @@ see \ref{lst:ore_smrc}.
 \end{listing}
 
 For an example see \ref{example:xvarisk_capital}.
+
+%--------------------------------------------------------
+\subsubsection{FRTB Analytic}
+\label{sec:frtb_analytic}
+%--------------------------------------------------------
+
+The FRTB analytic calculates market risk capital under the FRTB standardised approach from
+an FRTB CRIF input file. The CRIF may be generated by an upstream risk system or by an ORE
+CRIF-generation workflow. The analytic is selected in the \texttt{Analytics} section of the
+master input file:
+
+\begin{listing}[H]
+\begin{minted}[fontsize=\footnotesize]{xml}
+<Analytics>
+  <Analytic type="frtb">
+    <Parameter name="active">Y</Parameter>
+    <Parameter name="version">2.6</Parameter>
+    <Parameter name="crif">frtbcrif.csv</Parameter>
+  </Analytic>
+</Analytics>
+\end{minted}
+\caption{FRTB analytic configuration}
+\label{lst:frtb_analytic}
+\end{listing}
+
+All file names are interpreted relative to the \texttt{inputPath} configured in the
+\texttt{Setup} section. The available parameters are:
+
+\begin{itemize}
+\item \texttt{active}: Set to \texttt{Y} to run the analytic.
+\item \texttt{version}: Currently this is the simm version used by the FRTB analytic, for example
+  \texttt{2.6}. This parameter is required. 
+\item \texttt{crif}: Input FRTB CRIF file. This parameter is required for an external CRIF
+  run. If the file is missing or empty, the calculation is skipped.
+% \item \texttt{nameMappingInputFile}: Optional name mapping file used when mapping CRIF
+%   qualifiers to FRTB risk factors.
+% \item \texttt{bucketMappingInputFile}: Optional bucket mapping file used when mapping CRIF
+%   records to FRTB buckets.
+% \item \texttt{regulationParameters}: Optional regulatory parameter set. Supported values are
+%   \texttt{BCBS} and \texttt{CRR2}.
+% \item \texttt{applyMAR21\_44}: Optional Boolean controlling the application of MAR21.44
+%   treatment.
+% \item \texttt{drcNsVariant}: Optional variant for the non-securitisation default risk charge.
+% \item \texttt{drcScDecomposition}: Optional Boolean controlling the securitisation default
+%   risk charge decomposition.
+\end{itemize}
+
+The analytic writes three CSV reports to the configured output directory:
+
+\begin{itemize}
+\item \texttt{frtb.csv}: Sensitivity-based capital results for delta, curvature and vega,
+  grouped by correlation scenario, capital requirement, risk class and bucket.
+% \item \texttt{frtb\_rrao.csv}: Residual risk add-on results.
+% \item \texttt{frtb\_drc.csv}: Default risk charge results.
+\end{itemize}
+
+The sensitivity-based report has the columns \texttt{CorrelationScenario},
+\texttt{CapitalRequirement}, \texttt{RiskClass}, \texttt{Bucket} and \texttt{FrtbCharge}.
+The charge is reported in the base currency configured in the \texttt{Setup} section. Rows
+with bucket \texttt{ALL} contain aggregated results, including the overall capital result.
+The correlation scenarios represent the low, medium and high correlation aggregation required
+by the FRTB standard.
+
+An external CRIF is aggregated before calculation. Its header must follow the FRTB CRIF
+format, including fields such as \texttt{RiskType}, \texttt{Qualifier}, \texttt{Bucket},
+\texttt{Label1}, \texttt{Label2}, \texttt{AmountCurrency} and \texttt{Amount}. The
+working input and a representative CRIF are available in the FRTB example described in
+section \ref{example:frtb}.

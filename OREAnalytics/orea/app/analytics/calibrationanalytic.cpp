@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/calibrationanalytic.hpp>
 #include <orea/app/analytics/utilities.hpp>
 #include <orea/app/inputparameters.hpp>
@@ -380,32 +382,72 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
             }
         }
 
-    // Update Cross Asset Model Data: COM
-    for (Size i = 0; i < data->comConfigs().size(); ++i) {
-        ext::shared_ptr<CommoditySchwartzData> comData = data->comConfigs()[i];
-        ext::shared_ptr<Parametrization> para = model_->com(i);
-        if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
-            LOG("CamData, updating CommoditySchwartzParametrization:"
-                << " ccy=" << comData->currency() << " name=" << comData->name());
-            QL_REQUIRE(comPara->numberOfParameters() == 3, "3 model parameters for COM");
-            // overwrite initial values with calibration results
-            comData->sigmaValue() = comPara->parameterValues(0).front();
-            comData->kappaValue() = comPara->parameterValues(1).front();
-            times = comPara->parameterTimes(2);
-            values = comPara->parameterValues(2);
-            comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
-            comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
-            comData->calibrateSigma() = false;
-            comData->calibrateKappa() = false;
-            comData->calibrateSeasonality() = false;
-        } else {
-            StructuredAnalyticsWarningMessage(
-                "CalibrationAnalytic", "Parametrization not processed.",
-                "Matching parametrization not found for COM model, model data not changed: ccy=" + comData->currency() +
-                    " name=" + comData->name())
-                .log();
+        // Update Cross Asset Model Data: COM
+        for (Size i = 0; i < data->comConfigs().size(); ++i) {
+            ext::shared_ptr<CommoditySchwartzData> comConfig = data->comConfigs()[i];
+            if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz1fData>(comConfig)) {
+                ext::shared_ptr<Parametrization> para = model_->com(i);
+                if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartzParametrization>(para)) {
+                    LOG("CamData, updating CommoditySchwartzParametrization:" << " ccy=" << comData->currency()
+                                                                              << " name=" << comData->name());
+                    QL_REQUIRE(comPara->numberOfParameters() == 3 || comPara->numberOfParameters() == 4,
+                               "3 or 4 model parameters for COM");
+                    // overwrite initial values with calibration results
+                    comData->sigmaValue() = comPara->parameterValues(0).front();
+                    comData->kappaValue() = comPara->parameterValues(1).front();
+                    times = comPara->parameterTimes(2);
+                    values = comPara->parameterValues(2);
+                    comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
+                    comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
+                    if (comPara->numberOfParameters() == 4) {
+                        // cyclic seasonality extrapolation active: store calibrated pillar factors
+                        Array cycleValues = comPara->parameterValues(3);
+                        comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+                    }
+                    comData->calibrateSigma() = false;
+                    comData->calibrateKappa() = false;
+                    comData->calibrateSeasonality() = false;
+                } else {
+                    StructuredAnalyticsWarningMessage(
+                        "CalibrationAnalytic", "Parametrization not processed.",
+                        "Matching parametrization not found for COM model, model data not changed: ccy=" + comData->currency() +
+                            " name=" + comData->name())
+                        .log();
+                }
+            } else if (auto comData = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenData>(comConfig)) {
+                ext::shared_ptr<Parametrization> para = model_->comschwartznf(i)->parametrization();
+                if (auto comPara = ext::dynamic_pointer_cast<CommoditySchwartz2fAndersenParametrization>(para)) {
+                    LOG("CamData, updating CommoditySchwartz2fAndersenParametrization:"
+                        << " ccy=" << comData->currency() << " name=" << comData->name());
+                    QL_REQUIRE(comPara->numberOfParameters() == 5 || comPara->numberOfParameters() == 6,
+                               "5 or 6 model parameters for COM 2-factor Andersen");
+                    // overwrite initial values with calibration results
+                    comData->sigmaShortValue() = comPara->sigmaShort();
+                    comData->sigmaLongValue() = comPara->sigmaLong();
+                    comData->rhoValue() = comPara->correlation();
+                    comData->kappaValue() = comPara->meanReversion();
+                    times = comPara->parameterTimes(4);
+                    values = comPara->seasonality2fAndersen();
+                    comData->seasonalityTimes() = std::vector<Real>(times.begin(), times.end());
+                    comData->seasonalityValues() = std::vector<Real>(values.begin(), values.end());
+                    if (comPara->numberOfParameters() == 6) {
+                        Array cycleValues = comPara->parameterValues(5);
+                        comData->periodicInitialValues() = std::vector<Real>(cycleValues.begin(), cycleValues.end());
+                    }
+                    comData->calibrateSigmaShort() = false;
+                    comData->calibrateSigmaLong() = false;
+                    comData->calibrateRho() = false;
+                    comData->calibrateKappa() = false;
+                    comData->calibrateSeasonality() = false;
+                } else {
+                    StructuredAnalyticsWarningMessage(
+                        "CalibrationAnalytic", "Parametrization not processed.",
+                        "Matching parametrization not found for COM model, model data not changed: ccy=" + comData->currency() +
+                            " name=" + comData->name())
+                        .log();
+                }
+            }
         }
-    }
 
         // CAM supports two types of CR model data with associated parametrizations (LGM and CIR++)
         // So we loop over these two types separately
@@ -413,10 +455,10 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         // Update Cross Asset Model Data: CR LGM
         for (Size i = 0; i < data->crLgmConfigs().size(); ++i) {
             ext::shared_ptr<CrLgmData> crData = data->crLgmConfigs()[i];
-            Size crComponentIndex = model_->crName(crData->name());
+            Size crComponentIndex = model_->crName(crData->qualifier());
             ext::shared_ptr<Parametrization> para = model_->cr(crComponentIndex);
             if (auto crPara = ext::dynamic_pointer_cast<CrLgm1fParametrization>(para)) {
-                LOG("CamData, updating Credit LGM Config: name=" << crData->name());
+                LOG("CamData, updating Credit LGM Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 2, "2 model parameters for CR LGM");
                 times = crPara->parameterTimes(0);
                 values = crPara->parameterValues(0);
@@ -432,7 +474,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 StructuredAnalyticsWarningMessage(
                     "CalibrationAnalytic", "Parametrization not processed.",
                     "Matching parametrization not found for CR LGM config, model data not changed: name=" +
-                        crData->name())
+                        crData->qualifier())
                     .log();
             }
         }
@@ -440,10 +482,10 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
         // Update Cross Asset Model Data: CR CIR++
         for (Size i = 0; i < data->crCirConfigs().size(); ++i) {
             ext::shared_ptr<CrCirData> crData = data->crCirConfigs()[i];
-            Size crComponentIndex = model_->crName(crData->name());
+            Size crComponentIndex = model_->crName(crData->qualifier());
             ext::shared_ptr<Parametrization> para = model_->cr(crComponentIndex);
             if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0
                 // kappa:
@@ -456,7 +498,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 crData->startValue() = crPara->parameterValues(3).front();
                 crData->calibrationType() = ore::data::CalibrationType::None;
             } else if (auto crPara = ext::dynamic_pointer_cast<CrCirppConstantWithFellerParametrization>(para)) {
-                LOG("CamData, updating Credit CIR++ Config: name=" << crData->name());
+                LOG("CamData, updating Credit CIR++ Config: name=" << crData->qualifier());
                 QL_REQUIRE(crPara->numberOfParameters() == 4, "4 model parameters for CR CIR++");
                 // parameter ordering: kappa, theta, sigma, v0 (as above)
                 // kappa:
@@ -473,7 +515,7 @@ void CalibrationAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::d
                 StructuredAnalyticsWarningMessage(
                     "CalibrationAnalytic", "Parametrization not processed.",
                     "Matching parametrization not found for CR CIR++ config, model data not changed: name=" +
-                        crData->name())
+                        crData->qualifier())
                     .log();
             }
         }

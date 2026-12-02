@@ -30,13 +30,43 @@ Further complex products will be covered in the American Monte Carlo Examples se
 
 
 ## Features:
+- Vanilla swap cashflow cube with classic MC: <code>python run_swap_cashflows_mc.py</code>
+- Vanilla swap cashflow cube with AMC: <code>python run_swap_cashflows_amc.py</code>
 - Long-term simulation with and without horizon shift in the Linear Gauss Markov model: <code>python run_longterm.py</code>
 - Simulation in different measures: <code>python run_measures.py</code>
 - Simulation in the two-factor Hull-White model: <code>python run_hw2f.py</code>
 - Wrong-Way-Risk: <code>python run_wwr.py</code>
 - Flip View, switch perspectives easily for XVA: <code>python run_flipview.py</code>
 
+### Swap cashflow cubes
+
+Run the two cashflow examples from this directory. They reuse `portfolio_swap.xml`
+(`Swap_20`, a EUR 10 million, 20-year fixed/6M Euribor swap), `simulation.xml` for
+the model and simulated market, and the shared market, pricing and netting inputs.
+`simulation_swap_cashflows.xml` supplies a monthly simulation and cashflow-bucket
+grid covering the swap's maturity, with 256 simulation paths. The AMC example
+uses the `CrossAssetModel`/`AMC` swap engine with 4096 training paths.
+
+Results are written to `Output/swap_cashflows_mc` and `Output/swap_cashflows_amc`.
+Both enable `simulation/storeFlowsCashflowCube` and write:
+
+- `cashflowcube.csv.gz`: the serialized cashflow cube (cube serialization is
+  enabled with `simulation/writeCube` and `simulation/writeCashflowCube`).
+- `cashflowcube.csv`: a readable cube report (`xva/cashflowCubeOutputFile`).
+- `flows.csv`: today's projected cashflow report, distinct from the path cashflow cube.
+- `exposure_trade_Swap_20.csv`: the simulated exposure profile.
+
+The NPV cube and aggregation scenario data are also serialized.
+
+The cube contains realized, undiscounted amounts in payment currency, aggregated
+by netting set (`CPTY_A`), cashflow date bucket, path, currency and sign. The date
+in the cube report is a bucket boundary, not necessarily the actual payment date.
+Fixed receipts repeat across paths; floating payments vary with simulated fixings.
+MC and AMC use different valuation/fixing-state approximations, so their path
+cashflows need not match exactly. These small sample counts illustrate cube
+population rather than convergence.
+The reused multi-asset model configuration can emit a calibration warning for
+its unrelated WTI commodity component; both swap cashflow cubes are still populated.
+
 ## Calibrations:
 - HW n-factor historical calibration : <code> python run_hwhistoricalcalibration.py</code>
-
-

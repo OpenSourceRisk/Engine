@@ -18,6 +18,7 @@
 
 #include <boost/test/unit_test.hpp>
 #include "sacva.hpp"
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/osutils.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -38,8 +39,6 @@ using namespace ore;
 using namespace ore::data;
 using namespace ore::analytics;
 
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 // Struct to hold cached expected results
 struct RiskFactorCorrelationData {

@@ -17,6 +17,7 @@
 */
 
 #include <orea/engine/sensitivitycubestream.hpp>
+#include <ored/portfolio/trade.hpp>
 
 #include <orea/scenario/shiftscenariogenerator.hpp>
 #include <ored/utilities/log.hpp>
@@ -112,6 +113,7 @@ SensitivityRecord SensitivityCubeStream::next() {
     if (currentDeltaKey_ != currentDeltaKeys_.end()) {
         auto const& fd = cubes_[currentCubeIdx_]->upThenDownFactorData(*currentDeltaKey_);
         sr.key_1 = *currentDeltaKey_;
+        sr.isPar = cubes_[currentCubeIdx_]->isPar(sr.key_1);
         sr.desc_1 = fd.factorDesc;
         sr.shift_1 = fd.targetShiftSize;
         sr.delta = cubes_[currentCubeIdx_]->delta(tradeIdx_->first, *currentDeltaKey_);
@@ -129,6 +131,7 @@ SensitivityRecord SensitivityCubeStream::next() {
         sr.desc_2 = std::get<1>(fd).factorDesc;
         sr.shift_2 = std::get<1>(fd).targetShiftSize;
         sr.gamma = cubes_[currentCubeIdx_]->crossGamma(tradeIdx_->first, *currentCrossGammaKey_);
+        sr.isPar = cubes_[currentCubeIdx_]->isPar(sr.key_1) && cubes_[currentCubeIdx_]->isPar(sr.key_2);
         ++currentCrossGammaKey_;
     }
     TLOG("Next record is: " << sr);

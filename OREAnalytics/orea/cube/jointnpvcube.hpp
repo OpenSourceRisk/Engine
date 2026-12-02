@@ -46,10 +46,10 @@ public:
 
     /*! ctor for n input cubes
         - If no ids are given, the ids in the input cubes define the ids in the resulting cube. The order is
-       lexicographic. If ids are given they define the ids in the output cube.
+          lexicographic. If ids are given they define the ids in the output cube.
         - If requireUniqueIds is true, there must be no duplicate ids in the input cubes. If requireUniqueIds is false,
           they may be duplicate ids in which case get() will return an aggregate of the entries in the input cubes over
-       the matching ids using the accumulator function and accumulator initialization.
+          the matching ids using the accumulator function and accumulator initialization.
         - If one id in the result cube corresponds to several input cubes, it is not allowed to call set on this id,
           this will result in an exception.
      */
@@ -78,7 +78,7 @@ public:
     bool usesDoublePrecision() const override;
 
 private:
-    std::set<std::pair<QuantLib::ext::shared_ptr<NPVCube>, Size>> cubeAndId(Size id) const;
+    const std::set<std::pair<QuantLib::ext::shared_ptr<NPVCube>, Size>>& cubeAndId(Size id) const;
 
     const std::vector<QuantLib::ext::shared_ptr<NPVCube>> cubes_;
     const std::function<Real(Real a, Real x)> accumulator_;

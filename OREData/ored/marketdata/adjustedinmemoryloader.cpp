@@ -15,8 +15,12 @@
  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
-#include <ored/utilities/indexparser.hpp>
+
 #include <ored/marketdata/adjustedinmemoryloader.hpp>
+#include <ored/marketdata/marketdatumparser.hpp>
+#include <ored/utilities/indexparser.hpp>
+#include <ored/utilities/log.hpp>
+#include <qle/indexes/equityindex.hpp>
 
 namespace ore {
 namespace data {

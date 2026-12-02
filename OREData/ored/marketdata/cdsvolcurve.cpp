@@ -18,9 +18,16 @@
 
 #include <algorithm>
 #include <ored/marketdata/cdsvolcurve.hpp>
+#include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/cdsvolcurveconfig.hpp>
+#include <ored/configuration/volatilityconfig.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/wildcard.hpp>
 #include <ql/math/interpolations/loginterpolation.hpp>
 #include <ql/termstructures/volatility/equityfx/blackconstantvol.hpp>

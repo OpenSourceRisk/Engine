@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/utilities.hpp>
 #include <orea/simm/crifrecord.hpp>
 #include <orea/simm/simmconfigurationisdav1_0.hpp>
@@ -32,6 +33,9 @@
 #include <orea/simm/simmconfigurationisdav2_6_5.hpp>
 #include <orea/simm/simmconfigurationisdav2_7_2412.hpp>
 #include <orea/simm/simmconfigurationisdav2_8_2506.hpp>
+#include <orea/simm/simmconfigurationisdav2_8_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2512.hpp>
+#include <orea/simm/simmconfigurationisdav2_9_2606.hpp>
 #include <orea/simm/simmconfigurationcalibration.hpp>
 
 #include <ored/portfolio/bondposition.hpp>
@@ -48,7 +52,7 @@
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/callablebond.hpp>
@@ -68,7 +72,6 @@ using std::set;
 using std::string;
 using ore::data::parseReal;
 using ore::data::parseInteger;
-using ore::data::isPseudoCurrency;
 using ore::data::isSimmNonStandardCurrency;
 using ore::data::simmStandardCurrency;
 namespace ore {
@@ -207,6 +210,8 @@ SimmVersion parseSimmVersion(const string& version) {
                                                   {"2.7+2412", SimmVersion::V2_7_2412},
                                                   {"2.8+2506", SimmVersion::V2_8_2506},
                                                   {"2.8+2512", SimmVersion::V2_8_2512},
+                                                  {"2.9+2512", SimmVersion::V2_9_2512},
+                                                  {"2.9+2606", SimmVersion::V2_9_2606},
                                                   // old names for backwards compatibility
                                                   {"ISDA_V315", SimmVersion::V1_0},
                                                   {"ISDA_V329", SimmVersion::V1_3},
@@ -278,6 +283,15 @@ QuantLib::ext::shared_ptr<SimmConfiguration> buildSimmConfiguration(const string
     case SimmVersion::V2_8_2506:
         return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_8_2506>(simmBucketMapper, mporDays);
         break;
+    case SimmVersion::V2_8_2512:
+        return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_8_2512>(simmBucketMapper, mporDays);
+        break;
+    case SimmVersion::V2_9_2512:
+        return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_9_2512>(simmBucketMapper, mporDays);
+        break;
+    case SimmVersion::V2_9_2606:
+        return QuantLib::ext::make_shared<SimmConfiguration_ISDA_V2_9_2606>(simmBucketMapper, mporDays);
+        break;
     default:
         break;
     }
@@ -320,7 +334,7 @@ productClassBond(QuantLib::ext::shared_ptr<const BondDerivative> bondDerivative,
 template <typename FxDerivative>
 CrifRecord::ProductClass productClassFX(QuantLib::ext::shared_ptr<const FxDerivative> fxDerivative) {
     // If either Bought or Sold currency is precious or crypto we return Commodity
-    if (isPseudoCurrency(fxDerivative->boughtCurrency()) || isPseudoCurrency(fxDerivative->soldCurrency())) {
+    if (ore::data::CurrencyParser::instance().isPseudoCurrency(fxDerivative->boughtCurrency()) || ore::data::CurrencyParser::instance().isPseudoCurrency(fxDerivative->soldCurrency())) {
         return CrifRecord::ProductClass::Commodity;
     } else {
         return CrifRecord::ProductClass::FX;
@@ -521,7 +535,7 @@ CrifRecord::ProductClass scheduleProductClassFromOreTrade(const QuantLib::ext::s
     } else if (trade->tradeType() == "FxSwap") {
         QuantLib::ext::shared_ptr<ore::data::FxSwap> fxSwap(
             QuantLib::ext::dynamic_pointer_cast<ore::data::FxSwap>(trade));
-        if (isPseudoCurrency(fxSwap->nearBoughtCurrency()) || isPseudoCurrency(fxSwap->nearSoldCurrency())) {
+        if (ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearBoughtCurrency()) || ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearSoldCurrency())) {
             return CrifRecord::ProductClass::Commodity;
         } else {
             return CrifRecord::ProductClass::FX;

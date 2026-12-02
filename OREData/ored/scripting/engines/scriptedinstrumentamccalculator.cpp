@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
 #include <ored/scripting/scriptengine.hpp>
 #include <ored/scripting/utilities.hpp>
@@ -23,7 +24,6 @@
 #include <qle/math/randomvariable.hpp>
 
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
 
 namespace ore {
 namespace data {
@@ -32,11 +32,15 @@ QuantLib::Currency ScriptedInstrumentAmcCalculator::npvCurrency() { return parse
 
 std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulatePath(
     const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex, bool retainCashflows) {
 
+    lastSimulationUnshifted_ = false;
+    flows_.clear();
+    QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty(),
+        "ScriptedInstrumentAmcCalculator::simulatePath: inconsistent or empty paths");
     QL_REQUIRE(relevantPathIndex.size() == relevantTimeIndex.size(),
-               "ScriptedInstrumentAmcCalculator::simulatePath: Mismatch between relevantPathIndex size and "
-               "relevantTimeIndex size, internal error");
+        "ScriptedInstrumentAmcCalculator::simulatePath: Mismatch between relevantPathIndex size and "
+        "relevantTimeIndex size, internal error");
 
     bool stickyCloseOutRun = false;
     for (size_t i = 0; i < relevantPathIndex.size(); ++i) {
@@ -51,6 +55,13 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
     QL_REQUIRE(amcModel, "expected an AmcModel");
     amcModel->injectPaths(&pathTimes, &paths, &relevantPathIndex, &relevantTimeIndex);
 
+    // Install the guard before any context setup that can throw.
+    struct InjectedPathReleaser {
+        ~InjectedPathReleaser() { model->injectPaths(nullptr, nullptr, nullptr, nullptr); }
+        QuantLib::ext::shared_ptr<AmcModel> model;
+    };
+    InjectedPathReleaser injectedPathReleaser{amcModel};
+
     // the rest is similar to what is done in the ScriptedInstrumentPricingEngine:
 
     // set up copy of initial context to run the script engine on
@@ -59,15 +70,6 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
 
     // amend context to new model size
     amendContextVariablesSizes(workingContext, model_->size());
-
-    // make sure we reset the injected path data after the calculation
-    struct InjectedPathReleaser {
-        ~InjectedPathReleaser() {
-            QuantLib::ext::dynamic_pointer_cast<AmcModel>(model)->injectPaths(nullptr, nullptr, nullptr, nullptr);
-        }
-        QuantLib::ext::shared_ptr<Model> model;
-    };
-    InjectedPathReleaser injectedPathReleaser{model_};
 
     // set TODAY in the context
 
@@ -96,7 +98,8 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
     // set up script engine and run it
 
     ScriptEngine engine(ast_, workingContext, model_);
-    engine.run(script_, interactive_, nullptr);
+    auto paylog = retainCashflows && !stickyCloseOutRun ? QuantLib::ext::make_shared<PayLog>() : nullptr;
+    engine.run(script_, interactive_, paylog, false, true);
 
     // extract AMC Exposure result and return them
 
@@ -108,9 +111,9 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
     auto npv = workingContext->scalars.find(npv_);
     QL_REQUIRE(npv != workingContext->scalars.end(),
                "did not find npv result variable '" << npv_ << "' as scalar in context");
-    QL_REQUIRE(npv->second.which() == ValueTypeWhich::Number,
-               "result variable '" << npv_ << "' must be of type NUMBER, got " << npv->second.which());
-    result[0] = expectation(boost::get<RandomVariable>(npv->second));
+    QL_REQUIRE(npv->second.index() == ValueTypeWhich::Number,
+               "result variable '" << npv_ << "' must be of type NUMBER, got " << npv->second.index());
+    result[0] = expectation(std::get<RandomVariable>(npv->second));
 
     // the other components are given as the additional result _AMC_NPV
 
@@ -122,9 +125,9 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
                    << resultSize);
 
     for (Size i = 0; i < resultSize; ++i) {
-        QL_REQUIRE(s->second[i].which() == ValueTypeWhich::Number,
+        QL_REQUIRE(s->second[i].index() == ValueTypeWhich::Number,
                    "component #" << i << " in _AMC_NPV has wrong type, expected Number");
-        result[i + 1] = boost::get<RandomVariable>(s->second[i]);
+        result[i + 1] = std::get<RandomVariable>(s->second[i]);
     }
 
     // extract variables that should be static in subsequent sticky close-out runs
@@ -142,7 +145,33 @@ std::vector<QuantExt::RandomVariable> ScriptedInstrumentAmcCalculator::simulateP
         }
     }
 
+    if (paylog) {
+        std::vector<Flow> flows;
+        flows.reserve(paylog->size());
+        for (Size i = 0; i < paylog->size(); ++i)
+            flows.push_back({paylog->dates()[i], paylog->amounts()[i], paylog->currencies()[i]});
+        lastSimulationPathIndex_ = relevantPathIndex;
+        lastSimulationPathTimes_ = pathTimes;
+        lastSimulationSamples_ = model_->size();
+        flows_ = std::move(flows);
+        lastSimulationUnshifted_ = true;
+    }
+
     return result;
+}
+
+std::vector<QuantExt::AmcCalculator::Flow>
+ScriptedInstrumentAmcCalculator::simulateFlows(const std::vector<QuantLib::Real>& pathTimes,
+    const std::vector<std::vector<QuantExt::RandomVariable>>& paths, const std::vector<size_t>& relevantPathIndex) {
+
+    QL_REQUIRE(lastSimulationUnshifted_ && relevantPathIndex == lastSimulationPathIndex_ &&
+            pathTimes == lastSimulationPathTimes_,
+        "ScriptedInstrumentAmcCalculator::simulateFlows: a matching, successful non-sticky simulatePath() "
+        "with retainCashflows = true is required");
+    QL_REQUIRE(pathTimes.size() == paths.size() && !paths.empty() && !paths.front().empty() &&
+            paths.front().front().size() == lastSimulationSamples_,
+        "ScriptedInstrumentAmcCalculator::simulateFlows: inconsistent or empty paths");
+    return flows_;
 }
 
 } // namespace data

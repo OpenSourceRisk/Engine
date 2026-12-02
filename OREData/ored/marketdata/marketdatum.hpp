@@ -25,19 +25,24 @@
 
 #include <ored/marketdata/expiry.hpp>
 #include <ored/marketdata/strike.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/strike.hpp>
+
 #include <qle/utilities/serializationdate.hpp>
 #include <qle/utilities/serializationperiod.hpp>
 #include <qle/utilities/intradaypower.hpp>
 
 #include <ql/currency.hpp>
+#include <ql/default.hpp>
+#include <ql/option.hpp>
 #include <ql/quotes/simplequote.hpp>
 #include <ql/time/date.hpp>
 #include <ql/time/daycounter.hpp>
+#include <ql/utilities/null.hpp>
 #include <ql/types.hpp>
+
 #include <string>
+#include <variant>
 
 #include <boost/make_shared.hpp>
 #include <boost/optional.hpp>
@@ -46,7 +51,6 @@
 #include <boost/serialization/export.hpp>
 #include <boost/serialization/optional.hpp>
 #include <boost/serialization/shared_ptr.hpp>
-#include <boost/serialization/variant.hpp>
 
 namespace ore {
 namespace data {
@@ -56,6 +60,7 @@ using QuantLib::Handle;
 using QuantLib::Month;
 using QuantLib::Months;
 using QuantLib::Natural;
+using QuantLib::Null;
 using QuantLib::Period;
 using QuantLib::Quote;
 using QuantLib::Real;
@@ -144,6 +149,7 @@ public:
         RATE_NVOL,
         RATE_SLNVOL,
         BASE_CORRELATION,
+        CONVEXITY_ADJUSTMENT,
         SHIFT,
         TRANSITION_PROBABILITY,
         CONVERSION_FACTOR,
@@ -194,10 +200,14 @@ private:
 bool operator<(const MarketDatum& a, const MarketDatum& b);
 
 struct SharedPtrMarketDatumComparator {
-    bool operator()(const QuantLib::ext::shared_ptr<MarketDatum>& a, const QuantLib::ext::shared_ptr<MarketDatum>& b) const {
+    bool operator()(const QuantLib::ext::shared_ptr<MarketDatum>& a,
+        const QuantLib::ext::shared_ptr<MarketDatum>& b) const {
         return *a < *b;
     }
 };
+
+// Utility function to create a market datum for the purposes of comparison i.e. where only date and name matter.
+QuantLib::ext::shared_ptr<MarketDatum> makeKeyMarketDatum(const QuantLib::Date& d, const std::string& name);
 
 std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type);
 std::ostream& operator<<(std::ostream& out, const MarketDatum::InstrumentType& type);
@@ -1196,30 +1206,32 @@ class FXForwardQuote : public MarketDatum {
 public:
     enum class FxFwdString { ON, TN, SN };
 
+    using Term = std::variant<QuantLib::Period, FxFwdString, QuantLib::Date>;
+
     FXForwardQuote() {}
     //! Constructor
     FXForwardQuote(Real value, Date asofDate, const string& name, QuoteType quoteType, string unitCcy, string ccy,
-                   const boost::variant<QuantLib::Period, FxFwdString, QuantLib::Date>& term,
-                   Real conversionFactor = 1.0)
-        : MarketDatum(value, asofDate, name, quoteType, InstrumentType::FX_FWD), unitCcy_(unitCcy), ccy_(ccy),
-          term_(term), conversionFactor_(conversionFactor) {}
+                   const Term& term, Real conversionFactor = 1.0)
+        : MarketDatum(value, asofDate, name, quoteType, InstrumentType::FX_FWD), unitCcy_(std::move(unitCcy)),
+          ccy_(std::move(ccy)), term_(term), conversionFactor_(conversionFactor) {}
 
     //! Make a copy of the market datum
     QuantLib::ext::shared_ptr<MarketDatum> clone() override {
-        return QuantLib::ext::make_shared<FXForwardQuote>(quote_->value(), asofDate_, name_, quoteType_, unitCcy_, ccy_, term_, conversionFactor_);
+        return QuantLib::ext::make_shared<FXForwardQuote>(quote_->value(), asofDate_, name_, quoteType_, unitCcy_,
+            ccy_, term_, conversionFactor_);
     }
 
     //! \name Inspectors
     //@{
     const string& unitCcy() const { return unitCcy_; }
     const string& ccy() const { return ccy_; }
-    const boost::variant<QuantLib::Period, FxFwdString, QuantLib::Date>& term() const { return term_; }
+    const Term& term() const { return term_; }
     Real conversionFactor() const { return conversionFactor_; }
     //@}
 private:
     string unitCcy_;
     string ccy_;
-    boost::variant<QuantLib::Period, FxFwdString, QuantLib::Date> term_;
+    Term term_;
     Real conversionFactor_;
     //! Serialization
     friend class boost::serialization::access;

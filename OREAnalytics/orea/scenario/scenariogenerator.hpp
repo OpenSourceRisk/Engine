@@ -43,7 +43,7 @@ using std::vector;
 class ScenarioGenerator {
 public:
     //! Default destructor
-    virtual ~ScenarioGenerator() {}
+    virtual ~ScenarioGenerator() = default;
 
     //! Return the next scenario for the given date.
     virtual QuantLib::ext::shared_ptr<Scenario> next(const Date& d = Date()) = 0;
@@ -70,7 +70,8 @@ public:
         TimeGrid timeGrid)                                    // DayCounter dayCounter = ActualActual())
         : today_(today), dates_(dates), timeGrid_(timeGrid) { // dayCounter_(dayCounter) {
         QL_REQUIRE(dates.size() > 0, "empty date vector passed");
-        QL_REQUIRE(dates.front() > today, "date grid must start in the future");
+        QL_REQUIRE(dates.front() > today,
+                   "date grid must start in the future, today = " << today << ", first grid date = " << dates.front());
     }
 
     virtual QuantLib::ext::shared_ptr<Scenario> next(const Date& d) override;

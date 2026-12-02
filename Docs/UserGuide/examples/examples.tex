@@ -1942,8 +1942,8 @@ from the evaluation date.
 We use one of the cases to demonstrate the XVA outputs, see folder {\tt Examples/ExposureWithCollateral/Output/vm\_threshold\_dim}.
 
 \medskip The summary of all value adjustments (CVA, DVA, FVA, COLVA, MVA, as well as the Collateral Floor) is provided
-in file {\tt xva.csv}.  The file includes the allocated CVA and DVA numbers to individual trades as introduced in the
-next section. The following table illustrates the file's layout, omitting the three columns containing allocated data.
+in file {\tt xva.csv}.  The file includes the allocated CVA, DVA, FBA and FCA numbers to individual trades as introduced in the
+next section. The following table illustrates the file's layout, omitting the five columns containing allocated data.
 
 \begin{center}
 \resizebox{\columnwidth}{!}{%
@@ -2756,6 +2756,48 @@ demonstrates CVA Capital calculation using the Basic Approach ({\bf BA-CVA}) wit
 {\tt XvaRisk/Output/bacva}. BA-CVA is based on the SA-CCR Exposure At Default implementation,
 hence calls the SA-CCR analytic ``under the hood''. SA-CCR is covered in section
 \ref{example:creditrisk}.
+
+========================================================
+\subsection{FRTB}
+\label{example:frtb}
+%========================================================
+
+The \texttt{FRTB} example demonstrates the calculation of market risk capital under the
+standardised approach of the Fundamental Review of the Trading Book (FRTB-SA). The example
+uses an externally supplied FRTB sensitivities file in Common Risk Interchange Format (CRIF)
+and applies the risk weights and correlations configured by the FRTB analytic.
+
+The example is located in \texttt{Examples/FRTB}. Its main input file is
+\texttt{Input/ore\_frtb\_basic.xml}. The FRTB CRIF is supplied in
+\texttt{Input/frtbcrif.csv}; the remaining files provide the market and general ORE setup
+used when the example is run.
+
+Run the example from the \texttt{Examples/FRTB} directory with
+
+\medskip
+\centerline{\texttt{python run.py}}
+\medskip
+
+or run the individual case with \texttt{python run\_frtb\_basic.py}. The scripts invoke ORE
+with \texttt{Input/ore\_frtb\_basic.xml} and write the results to the example's
+\texttt{Output} directory. The expected results are provided in
+\texttt{ExpectedOutput/frtb.csv}.
+
+The master input selects the FRTB analytic as follows:
+
+\begin{listing}[H]
+\begin{minted}[fontsize=\footnotesize]{xml}
+<Analytic type="frtb">
+  <Parameter name="active">Y</Parameter>
+  <Parameter name="version">2.6</Parameter>
+  <Parameter name="crif">frtbcrif.csv</Parameter>
+</Analytic>
+\end{minted}
+\caption{FRTB example analytic configuration}
+\label{lst:example_frtb_analytic}
+\end{listing}
+
+The example produces the sensitivity-based report \texttt{frtb.csv}. These reports are described in section \ref{sec:frtb_analytic}.
 
 \subsection{Credit Risk}\label{example:creditrisk}
 

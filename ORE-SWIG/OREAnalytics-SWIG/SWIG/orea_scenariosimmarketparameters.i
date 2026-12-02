@@ -168,7 +168,6 @@ public:
 
     bool commodityCurveSimulate() const;
     std::vector<std::string> commodityNames() const;
-    const std::vector<QuantLib::Period>& commodityCurveTenors(const std::string& commodityName) const;
     bool hasCommodityCurveTenors(const std::string& commodityName) const;
 
     bool commodityVolSimulate() const;
@@ -320,6 +319,7 @@ public:
     void setCommodityNames(std::vector<std::string> names);
     void setCommodityCurves(std::vector<std::string> names);
     void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Period>& p);
+    void setCommodityCurveTenors(const std::string& commodityName, const std::vector<QuantLib::Natural>& expiries);
 
     void setCommodityVolSimulate(bool simulate);
     std::string& commodityVolDecayMode();
@@ -359,6 +359,26 @@ public:
     %extend {
       void setExtrapolation(std::string extrap) {
           self->extrapolation() = extrap;
+      }
+    }
+    %extend {
+      std::vector<std::string> commodityCurveTenors(const std::string& commodityName) const {
+        const auto& pillars = self->commodityCurveTenors(commodityName);
+        std::vector<std::string> result;
+        if (const auto* tenors = std::get_if<std::vector<QuantLib::Period>>(&pillars)) {
+          result.reserve(tenors->size());
+          for (const auto& p : *tenors) {
+            result.push_back(ore::data::to_string(p));
+          }
+        } else {
+          const auto* expiries = std::get_if<std::vector<QuantLib::Natural>>(&pillars);
+          QL_REQUIRE(expiries != nullptr, "unsupported commodity curve pillars variant type");
+          result.reserve(expiries->size());
+          for (const auto& e : *expiries) {
+            result.push_back(std::to_string(e));
+          }
+        }
+        return result;
       }
     }
 };

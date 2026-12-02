@@ -23,8 +23,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include <ql/time/daycounters/actualactual.hpp>
 #include <ql/types.hpp>
 
@@ -34,6 +32,8 @@
 #include <ored/marketdata/market.hpp>
 #include <ored/model/lgmdata.hpp>
 #include <ored/utilities/xmlutils.hpp>
+
+#include <vector>
 
 namespace ore {
 namespace data {
@@ -71,10 +71,8 @@ public:
     void fromXML(XMLNode* node) override;
     XMLNode* toXML(XMLDocument& doc) const override;
     //@}
-    void clear() override { LgmData::clear(); }
-    void reset() override {
-        LgmData::reset();
-    }
+
+    bool operator==(const IrLgmData& rhs) const = default;
 };
 } // namespace data
 } // namespace ore

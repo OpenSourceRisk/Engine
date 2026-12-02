@@ -16,6 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/equityoption.hpp>
 #include <ored/portfolio/tradestrike.hpp>
@@ -50,7 +54,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Set the assetName_ as it may have changed after lookup
     assetName_ = equityName();
 
-    Currency ccy = parseCurrencyWithMinors(currency_);
+    Currency ccy = CurrencyParser::instance().parseCurrencyWithMinors(currency_);
     npvCurrency_ = notionalCurrency_ = ccy.code();
 
     // Notional - we really need todays spot to get the correct notional.
@@ -93,7 +97,7 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
    
         // We have a composite EQ Trade
 
-        Currency strikeCcy = parseCurrencyWithMinors(strikeCurrency_);
+        Currency strikeCcy = CurrencyParser::instance().parseCurrencyWithMinors(strikeCurrency_);
         QL_REQUIRE(ccy == strikeCcy, "Equity composite option requires pay ccy ("
                                          << ccy.code() << ") to match strike ccy (" << strikeCcy.code()
                                          << "), quanto composite options are not supported (underlying currency is "
@@ -160,17 +164,14 @@ void EquityOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
         Real mult = quantity_ * bsInd;
 
-        std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-        std::vector<Real> additionalMultipliers;
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        Date latestPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(),
+        instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+            new VanillaInstrument(vanilla, npvCurrency_, envelope().additionalField("discount_curve", false), mult));
+        Date latestPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                              -bsInd, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, latestPremiumDate);
         if (maturity_ == latestPremiumDate)
             maturityType_ = "Latest Premium Date";
-
-        instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
-            new VanillaInstrument(vanilla, mult, additionalInstruments, additionalMultipliers));
 
     } else {
         VanillaOptionTrade::build(engineFactory);

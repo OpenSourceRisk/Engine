@@ -18,7 +18,7 @@
 
 #include <ored/scripting/engines/numericlgmriskparticipationagreementengine_tlock.hpp>
 
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/lgmvectorised.hpp>
 
 #include <ql/cashflows/coupon.hpp>
@@ -199,8 +199,9 @@ QuantExt::RandomVariable NumericLgmRiskParticipationAgreementEngineTLock::comput
 
     QuantExt::RandomVariable result(gridSize(), 0.0);
 
-    LgmImpliedYtsFwdFwdCorrected modelCurve(model(), treasuryCurve_, treasuryCurve_->dayCounter(), false, true);
-    modelCurve.move(arguments_.terminationDate, 0.0);
+    ModelImpliedYtsFwdFwdCorrected modelCurve(Handle<IrModel>(model().currentLink()), treasuryCurve_,
+                                           treasuryCurve_->dayCounter(), false);
+    modelCurve.move(arguments_.terminationDate, Array{0.0});
 
     Real t = discountCurves_[baseCcy_]->timeFromReference(arguments_.terminationDate);
     Real t_pay = discountCurves_[baseCcy_]->timeFromReference(arguments_.paymentDate);
@@ -208,7 +209,7 @@ QuantExt::RandomVariable NumericLgmRiskParticipationAgreementEngineTLock::comput
 
     for (Size i = 0; i < states.size(); ++i) {
 
-        modelCurve.state(states[i]);
+        modelCurve.state(Array{states[i]});
 
         // use hardcoded conventions for Treasury bonds
         Real priceAmount = BondFunctions::cleanPrice(*arguments_.bond, modelCurve, settlement);
@@ -221,7 +222,7 @@ QuantExt::RandomVariable NumericLgmRiskParticipationAgreementEngineTLock::comput
 
         result.set(i, multiplier * (arguments_.referenceRate - yield) * dv01 *
                           model()->discountBond(t, t_pay, states[i], discountCurves_[baseCcy_]) /
-                          model()->numeraire(t, states[i], discountCurves_[baseCcy_]));
+                          model()->numeraireRatio(t, states[i], discountCurves_[baseCcy_]));
     }
 
     return result;

@@ -33,8 +33,8 @@ class OREDataModelBuilderBindingSmokeTest(unittest.TestCase):
 
     def test_correlation_factor_and_builder_helpers(self) -> None:
         """Exercise the Python-friendly correlation helper surface."""
-        factor_ir = ORE.CorrelationFactor("IR", "USD", 0)
-        factor_fx = ORE.CorrelationFactor("FX", "EURUSD", 0)
+        factor_ir = ORE.RiskFactor("IR", "USD", 0)
+        factor_fx = ORE.RiskFactor("FX", "EURUSD", 0)
 
         self.assertEqual(factor_ir.typeName(), "IR")
         self.assertEqual(factor_ir.name, "USD")
@@ -52,9 +52,9 @@ class OREDataModelBuilderBindingSmokeTest(unittest.TestCase):
 
     def test_cross_asset_model_correlation_helpers(self) -> None:
         """Verify InstantaneousCorrelations and CAM helpers are constructible."""
-        factor_ir = ORE.CorrelationFactor("IR", "USD", 0)
-        factor_eq = ORE.CorrelationFactor("EQ", "SP5", 0)
-        factor_fx = ORE.CorrelationFactor("FX", "EURUSD", 0)
+        factor_ir = ORE.RiskFactor("IR", "USD", 0)
+        factor_eq = ORE.RiskFactor("EQ", "SP5", 0)
+        factor_fx = ORE.RiskFactor("FX", "EURUSD", 0)
 
         correlations = ORE.InstantaneousCorrelations()
         correlations.setCorrelation(factor_ir, factor_eq, -0.15)
@@ -145,17 +145,17 @@ class Phase3ModelBuilderBindingSmokeTest(unittest.TestCase):
         self.assertTrue(hasattr(ORE.HestonModelCalibration, "model"))
 
     # ------------------------------------------------------------------
-    # CommoditySchwartzData
+    # CommoditySchwartz1fData
     # ------------------------------------------------------------------
 
     def test_commodity_schwartz_data_default_ctor(self) -> None:
-        """CommoditySchwartzData is default-constructible."""
-        data = ORE.CommoditySchwartzData()
+        """CommoditySchwartz1fData is default-constructible."""
+        data = ORE.CommoditySchwartz1fData()
         self.assertIsNotNone(data)
 
     def test_commodity_schwartz_data_api(self) -> None:
-        """CommoditySchwartzData exposes name/currency and xml round-trip."""
-        data = ORE.CommoditySchwartzData()
+        """CommoditySchwartz1fData exposes name/currency and xml round-trip."""
+        data = ORE.CommoditySchwartz1fData()
         self.assertTrue(hasattr(data, "name"))
         self.assertTrue(hasattr(data, "currency"))
         self.assertTrue(hasattr(data, "fromXML"))

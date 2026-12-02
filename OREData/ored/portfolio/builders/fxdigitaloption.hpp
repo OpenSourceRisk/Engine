@@ -23,9 +23,10 @@
 
 #pragma once
 
-#include <boost/make_shared.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
+#include <ored/portfolio/trade.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/analyticcashsettledeuropeanengine.hpp>
 #include <qle/pricingengines/fxdigitalcallspreadengine.hpp>
@@ -97,6 +98,15 @@ protected:
         Real eps = parseReal(engineParameter("CallSpreadEps", {}, false, "1.0e-4"));
         return QuantLib::ext::make_shared<QuantExt::FxDigitalCallSpreadEngine>(process(forCcy, domCcy), flipResults, eps);
     }
+};
+
+class FxDigitalOptionScriptedEngineBuilder : public DelegatingEngineBuilder {
+public:
+    FxDigitalOptionScriptedEngineBuilder()
+        : DelegatingEngineBuilder("ScriptedTrade", "ScriptedTrade", {"FxDigitalOption"}) {}
+    QuantLib::ext::shared_ptr<ore::data::Trade> build(const Trade* trade,
+                                               const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) override;
+    std::string effectiveTradeType() const override { return "ScriptedTrade"; }
 };
 
 } // namespace data

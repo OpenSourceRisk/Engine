@@ -35,9 +35,32 @@
 #include <qle/math/stabilisedglls.hpp>
 #include <qle/math/nadarayawatson.hpp>
 #include <qle/math/trace.hpp>
+#include <ql/math/interpolations/loginterpolation.hpp>
 #include <cmath>
 #include <functional>
 #include <sstream>
+
+// LogMixedLinearCubicFlat: a QuantExt-local convenience wrapper around
+// QuantLib::LogMixedLinearCubic providing a default constructor (as required by the
+// interpolate_from_vectors pattern below). This mirrors the make_mixed_linear_cubic macro
+// in QuantLib-SWIG's interpolation.i, but is declared separately here (under a
+// distinct name) so that its interpolate_from_vectors extend, added further below, can see
+// the SafeInterpolationWrapper helper declared in this same file.
+class LogMixedLinearCubicFlat : public QuantLib::LogMixedLinearCubic {
+public:
+    LogMixedLinearCubicFlat(QuantLib::Size n = 0,
+                            QuantLib::MixedInterpolation::Behavior behavior = QuantLib::MixedInterpolation::ShareRanges,
+                            QuantLib::CubicInterpolation::DerivativeApprox da = QuantLib::CubicInterpolation::Spline,
+                            bool monotonic = true,
+                            QuantLib::CubicInterpolation::BoundaryCondition leftCondition
+                                = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real leftConditionValue = 0.0,
+                            QuantLib::CubicInterpolation::BoundaryCondition rightCondition
+                                = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real rightConditionValue = 0.0)
+    : QuantLib::LogMixedLinearCubic(n, behavior, da, monotonic, leftCondition, leftConditionValue, rightCondition,
+                                    rightConditionValue) {}
+};
 
 struct SafeInterpolationHelper : public QuantLib::Interpolation {
     static ext::shared_ptr<Impl> get_impl(const QuantLib::Interpolation& interp) {
@@ -344,6 +367,30 @@ public:
     }
 }
 
+// LogMixedLinearCubicFlat factory: creates log-linear/log-Hermite (or other log-cubic)
+// mixed interpolations, following the HermiteFlat/CubicFlat pattern above.
+class LogMixedLinearCubicFlat {
+public:
+    LogMixedLinearCubicFlat(QuantLib::Size n = 0,
+                            QuantLib::MixedInterpolation::Behavior behavior = QuantLib::MixedInterpolation::ShareRanges,
+                            QuantLib::CubicInterpolation::DerivativeApprox da = QuantLib::CubicInterpolation::Spline,
+                            bool monotonic = true,
+                            QuantLib::CubicInterpolation::BoundaryCondition leftCondition = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real leftConditionValue = 0.0,
+                            QuantLib::CubicInterpolation::BoundaryCondition rightCondition = QuantLib::CubicInterpolation::SecondDerivative,
+                            QuantLib::Real rightConditionValue = 0.0);
+    static const QuantLib::Size requiredPoints = 2;
+};
+
+%extend LogMixedLinearCubicFlat {
+    ext::shared_ptr<QuantLib::Interpolation> interpolate_from_vectors(const std::vector<QuantLib::Real>& x,
+                                                                      const std::vector<QuantLib::Real>& y) {
+        return QuantLib::ext::make_shared<SafeInterpolationWrapper>(x, y, [self](const std::vector<QuantLib::Real>& x_vec, const std::vector<QuantLib::Real>& y_vec) {
+            return self->interpolate(x_vec.begin(), x_vec.end(), y_vec.begin());
+        });
+    }
+}
+
 // Constant factory: creates constant interpolations
 class QuantExt::Constant {
 public:
@@ -627,17 +674,6 @@ namespace QuantExt {
         static Real size(Size dim, Size order);
     };
 
-    class RandomVariableStats {
-    private:
-        RandomVariableStats();
-    public:
-        static RandomVariableStats& instance();
-        void reset();
-        bool enabled;
-        std::size_t data_ops;
-        std::size_t calc_ops;
-    };
-
     // Free functions under namespace QuantExt
     RandomVariable max(RandomVariable, const RandomVariable&);
     RandomVariable max(RandomVariable, const Real);
@@ -865,6 +901,7 @@ namespace QuantExt {
         const QuantExt::RandomVariable& r,
         const std::vector<QuantExt::RandomVariable>& basisValues,
         const QuantExt::Filter& filter = QuantExt::Filter(),
+        const QuantExt::RandomVariable& weights = QuantExt::RandomVariable(),
         const QuantExt::RandomVariableRegressionMethod method = QuantExt::RandomVariableRegressionMethod::QR) {
         
         std::vector<std::function<QuantExt::RandomVariable(const std::vector<const QuantExt::RandomVariable*>&)>> basisFn;
@@ -876,7 +913,7 @@ namespace QuantExt {
         }
         
         std::vector<const QuantExt::RandomVariable*> emptyRegressor;
-        return QuantExt::regressionCoefficients(r, emptyRegressor, basisFn, filter, method);
+        return QuantExt::regressionCoefficients(r, emptyRegressor, basisFn, filter, weights, method);
     }
 
     QuantExt::RandomVariable conditionalExpectation(const std::vector<QuantExt::RandomVariable>& regressor,
@@ -892,38 +929,64 @@ namespace QuantExt {
 }
 %}
 
-// Python dispatch wrappers to prevent QuantExt free functions from silently
-// overriding Python built-ins (abs, round, max, min, pow) when users do
-// "from ORE import *".  The wrappers route calls to the QuantExt C++ function
-// when at least one argument is a RandomVariable, and fall back to the Python
-// built-in otherwise.
+// Preserve Python built-ins while dispatching QuantExt overloads by operand type.
 %pythoncode %{
 import builtins as _ore_builtins
 
 def max(*args, **kwargs):
     if not kwargs and args and any(isinstance(a, RandomVariable) for a in args):
-        return _ORE.max(*args)
+        return _OREP.max(*args)
+    if (
+        not kwargs
+        and len(args) == 2
+        and all(isinstance(a, CompiledFormula) for a in args)
+    ):
+        return _cf_max(*args)
     return _ore_builtins.max(*args, **kwargs)
 
 def min(*args, **kwargs):
     if not kwargs and args and any(isinstance(a, RandomVariable) for a in args):
-        return _ORE.min(*args)
+        return _OREP.min(*args)
+    if (
+        not kwargs
+        and len(args) == 2
+        and all(isinstance(a, CompiledFormula) for a in args)
+    ):
+        return _cf_min(*args)
     return _ore_builtins.min(*args, **kwargs)
 
 def pow(*args, **kwargs):
     if not kwargs and args and any(isinstance(a, RandomVariable) for a in args):
-        return _ORE.pow(*args)
+        return _OREP.pow(*args)
+    if (
+        not kwargs
+        and len(args) == 2
+        and all(isinstance(a, CompiledFormula) for a in args)
+    ):
+        return _cf_pow(*args)
     return _ore_builtins.pow(*args, **kwargs)
 
 def round(x, *args, **kwargs):
     if isinstance(x, RandomVariable):
-        return _ORE.round(x, *args)
+        return _OREP.round(x, *args)
     return _ore_builtins.round(x, *args, **kwargs)
 
 def abs(x):
     if isinstance(x, RandomVariable):
-        return _ORE.abs(x)
+        return _OREP.abs(x)
+    if isinstance(x, CompiledFormula):
+        return _cf_abs(x)
     return _ore_builtins.abs(x)
+%}
+
+// Python-side convenience factory matching the LogMixedLinearHermite curve config
+// interpolation method: log-linear up to the cutoff, then log-Hermite (parabolic
+// derivative, non-monotonic, natural boundary conditions) beyond it.
+%pythoncode %{
+def LogMixedLinearHermite(n):
+    return LogMixedLinearCubicFlat(n, MixedInterpolation.ShareRanges, CubicInterpolation.Parabolic, False,
+                                    CubicInterpolation.SecondDerivative, 0.0,
+                                    CubicInterpolation.SecondDerivative, 0.0)
 %}
 
 #endif

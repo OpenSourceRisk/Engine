@@ -19,7 +19,7 @@
 #include <orea/scenario/scenariogeneratorbuilder.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/methods/pathgeneratorfactory.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -48,16 +48,14 @@ ScenarioGeneratorBuilder::build(QuantLib::Handle<QuantExt::CrossAssetModel> mode
 
     QL_REQUIRE(initMarket != NULL, "ScenarioGeneratorBuilder: initMarket is null");
 
-    // enable cache
-    auto process = model->stateProcess();
-    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
-        tmp->resetCache(data_->getGrid()->timeGrid().size() - 1);
-    }
-
     Size timeStepsPerYear = data_->timeStepsPerYear() == Null<Size>() ? 0 : data_->timeStepsPerYear();
     Size steps = std::max(std::lround(timeStepsPerYear * data_->getGrid()->timeGrid().back() + 0.5), 1l);
     std::vector<double> times(data_->getGrid()->timeGrid().begin(), data_->getGrid()->timeGrid().end());
     TimeGrid processTimeGrid(times.begin(), times.end(), steps);
+
+    // enable cache
+    auto process = model->stateProcess();
+    process->resetCache(processTimeGrid.size() - 1);
 
     auto pathGen = pf->build(data_->sequenceType(), process, processTimeGrid, data_->seed(), data_->ordering(),
                              data_->directionIntegers());

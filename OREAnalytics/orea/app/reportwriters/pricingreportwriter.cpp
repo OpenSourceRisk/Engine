@@ -17,6 +17,7 @@
 */
 
 #include <orea/app/reportwriters/pricingreportwriter.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 
 #include <orea/cube/sensitivitycube.hpp>
 #include <orea/engine/sensitivitystream.hpp>
@@ -199,7 +200,8 @@ void PricingReportWriter::writeCashflow(ore::data::Report& report, const std::st
 
     for (auto [tradeId, trade] : portfolio->trades()) {
         try {
-            auto data = trade->cashflows(baseCurrency, market, configuration, includePastCashflows);
+            auto data = trade->instrument()->cashflows(baseCurrency, market, configuration, includePastCashflows,
+                nullptr, CashflowDataMode::Report);
             addTradeCashflowRows(report, trade, data);
         } catch (std::exception& e) {
             StructuredTradeErrorMessage(trade->id(), trade->tradeType(), "Error during cashflow report generation",
@@ -259,11 +261,11 @@ void PricingReportWriter::writeCashflowNpv(ore::data::Report& report, const ore:
     map<string, Real> npvMap;
     Date asof = Settings::instance().evaluationDate();
     for (Size i = 0; i < cashflowReport.rows(); ++i) {
-        string tradeId = boost::get<string>(cashflowReport.data(tradeIdColumn, i));
-        string tradeType = boost::get<string>(cashflowReport.data(tradeTypeColumn, i));
-        Date payDate = boost::get<Date>(cashflowReport.data(payDateColumn, i));
-        string ccy = boost::get<string>(cashflowReport.data(ccyColumn, i));
-        Real pv = boost::get<Real>(cashflowReport.data(pvColumn, i));
+        string tradeId = std::get<string>(cashflowReport.data(tradeIdColumn, i));
+        string tradeType = std::get<string>(cashflowReport.data(tradeTypeColumn, i));
+        Date payDate = std::get<Date>(cashflowReport.data(payDateColumn, i));
+        string ccy = std::get<string>(cashflowReport.data(ccyColumn, i));
+        Real pv = std::get<Real>(cashflowReport.data(pvColumn, i));
         Real fx = 1.0;
     // There shouldn't be entries in the cf report without ccy. We assume ccy = baseCcy in this case and log an error.
         if (ccy.empty()) {

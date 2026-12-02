@@ -23,154 +23,28 @@
 
 #include <qle/pricingengines/varianceswapgeneralreplicationengine.hpp>
 
-#include <qle/indexes/equityindex.hpp>
-
-#include <ql/indexes/indexmanager.hpp>
 #include <ql/math/integrals/gausslobattointegral.hpp>
 #include <ql/math/integrals/segmentintegral.hpp>
 #include <ql/pricingengines/blackformula.hpp>
 #include <ql/time/daycounters/actualactual.hpp>
-#include <ql/time/calendars/jointcalendar.hpp>
-
-#include <iostream>
-
-using namespace QuantLib;
 
 namespace QuantExt {
+using namespace QuantLib;
 
 GeneralisedReplicatingVarianceSwapEngine::GeneralisedReplicatingVarianceSwapEngine(
     const QuantLib::ext::shared_ptr<Index>& index,
     const QuantLib::ext::shared_ptr<GeneralizedBlackScholesProcess>& process,
     const Handle<YieldTermStructure>& discountingTS, const VarSwapSettings settings, const bool staticTodaysSpot,
     const bool generateAdditionalResults)
-    : index_(index), process_(process), discountingTS_(discountingTS), settings_(settings),
-      staticTodaysSpot_(staticTodaysSpot), generateAdditionalResults_(generateAdditionalResults) {
+    : VarianceSwapBaseEngine(index, discountingTS, staticTodaysSpot, generateAdditionalResults),
+      process_(process), settings_(settings) {
 
-    QL_REQUIRE(process_, "Black-Scholes process not present.");
+    QL_REQUIRE(process_, "GeneralisedReplicatingVarianceSwapEngine: Black-Scholes process not present.");
 
     registerWith(process_);
-    registerWith(discountingTS_);
 }
 
-void GeneralisedReplicatingVarianceSwapEngine::calculate() const {
-
-    QL_REQUIRE(!discountingTS_.empty(), "Empty discounting term structure handle");
-
-    results_.value = 0.0;
-
-    Date today = QuantLib::Settings::instance().evaluationDate();
-
-    if (today >= arguments_.maturityDate)
-        return;
-
-    // set up calendar combining holidays form index and instrument
-    Calendar jointCal = JointCalendar(arguments_.calendar, index_->fixingCalendar());
-
-    // Variance is defined here as the annualised volatility squared.
-    Real variance = 0;
-    if (arguments_.startDate > today) {
-        // This calculation uses the (time-weighted) additivity of variance to calculate the result.
-        Real tsTime = jointCal.businessDaysBetween(today, arguments_.startDate, true, true);
-        Real teTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        Real fwdTime =
-            jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        variance = (calculateFutureVariance(arguments_.maturityDate) * teTime -
-                    calculateFutureVariance(arguments_.startDate) * tsTime) /
-                   fwdTime;
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = 0;
-            results_.additionalResults["futureVariance"] = variance;
-        }
-    } else if (arguments_.startDate == today) {
-        // The only time the QL price works
-        variance = calculateFutureVariance(arguments_.maturityDate);
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = 0;
-            results_.additionalResults["futureVariance"] = variance;
-        }
-    } else {
-        // Get weighted average of Future and Realised variancies.
-        Real accVar = calculateAccruedVariance(jointCal);
-        Real futVar = calculateFutureVariance(arguments_.maturityDate);
-        if (generateAdditionalResults_) {
-            results_.additionalResults["accruedVariance"] = accVar;
-            results_.additionalResults["futureVariance"] = futVar;
-        }
-        Real totalTime = jointCal.businessDaysBetween(arguments_.startDate, arguments_.maturityDate, true, true);
-        Real accTime = jointCal.businessDaysBetween(arguments_.startDate, today, true, true);
-        Real futTime = jointCal.businessDaysBetween(today, arguments_.maturityDate, false, true);
-        variance = (accVar * accTime / totalTime) + (futVar * futTime / totalTime);
-    }
-
-    results_.additionalResults["totalVariance"] = variance;
-
-    DiscountFactor df = discountingTS_->discount(arguments_.maturityDate);
-    Real multiplier = arguments_.position == Position::Long ? 1.0 : -1.0;
-
-    results_.variance = variance;
-    results_.value = multiplier * df * arguments_.notional * 10000.0 *
-                     (variance - arguments_.strike); // factor of 10000 to convert vols to market quotes
-
-    Real volStrike = std::sqrt(arguments_.strike);
-    if (generateAdditionalResults_) {
-        results_.additionalResults["MaturityDiscountFactor"] = df;
-        results_.additionalResults["VarianceNotional"] = arguments_.notional;
-        results_.additionalResults["VarianceStrike"] = arguments_.strike;
-        results_.additionalResults["VolatilityStrike"] = volStrike;
-        results_.additionalResults["VegaNotional"] = arguments_.notional * 2 * 100 * volStrike;
-    }
-}
-
-Real GeneralisedReplicatingVarianceSwapEngine::calculateAccruedVariance(const Calendar& jointCal) const {
-    // return annualised accrued variance
-    // Calculate historical variance from arguments_.startDate to today
-    Date today = QuantLib::Settings::instance().evaluationDate();
-
-    std::map<Date, Real> dividends;
-    if (arguments_.addPastDividends) {
-        if (auto eqIndex = QuantLib::ext::dynamic_pointer_cast<EquityIndex2>(index_)) {
-            auto divs = eqIndex->dividendFixings();
-            for (const auto& d : divs)
-                dividends[d.exDate] = d.rate;
-        }
-    }
-
-    Real variance = 0.0;
-    Size counter = 0;
-    Date firstDate = jointCal.adjust(arguments_.startDate);
-    Real last = index_->fixing(firstDate);
-    QL_REQUIRE(last != Null<Real>(),
-               "No fixing for " << index_->name() << " on date " << firstDate
-                                << ". This is required for fixing the return on the first day of the variance swap.");
-
-    for (Date d = jointCal.advance(firstDate, 1, Days); d < today;
-         d = jointCal.advance(d, 1, Days)) {
-        Real price = index_->fixing(d);
-        QL_REQUIRE(price != Null<Real>(), "No fixing for " << index_->name() << " on date " << d);
-        QL_REQUIRE(price > 0.0, "Fixing for " << index_->name() << " on date " << d << " must be greater than zero.");
-        // Add historical dividend payment back to price
-        Real dividend = dividends[d] != Null<Real>() ? dividends[d] : 0;
-        Real move = log((price + dividend) / last);
-        variance += move * move;
-        counter++;
-        last = price;
-    }
-
-    // Now do final move. Yesterday is a fixing, todays price is in equityPrice_
-    Real dividend = dividends[today] != Null<Real>() ? dividends[today] : 0;
-    Real x0 = staticTodaysSpot_ && cachedTodaysSpot_ != Null<Real>() ? cachedTodaysSpot_ : process_->x0();
-    Real lastMove = log((x0 + dividend) / last);
-    variance += lastMove * lastMove;
-    counter++;
-
-    // cache todays spot if this switch is active
-    if (staticTodaysSpot_)
-        cachedTodaysSpot_ = x0;
-
-    // Annualize
-    Size days = 252; // FIXME: maybe get days from calendar?
-    return days * variance / counter;
-}
+Real GeneralisedReplicatingVarianceSwapEngine::todaysSpot() const { return process_->x0(); }
 
 Real GeneralisedReplicatingVarianceSwapEngine::calculateFutureVariance(const Date& maturity) const {
 

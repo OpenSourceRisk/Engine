@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cdo.hpp>
 #include <ored/portfolio/builders/indexcreditdefaultswap.hpp>
 #include <ored/portfolio/cdo.hpp>
@@ -26,18 +27,19 @@
 #include <qle/pricingengines/midpointcdoengine.hpp>
 
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/structuredtradeerror.hpp>
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 #include <algorithm>
 #include <iterator>
 #include <numeric>
 #include <ored/utilities/credit.hpp>
-#include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/instruments/compositeinstrument.hpp>
@@ -127,9 +129,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     maturity_ = leg.back()->date();
     maturityType_ = "Latest Leg Date";
     notionalCurrency_ = legData_.currency();
-    legs_ = {leg};
-    legPayers_ = {legData_.isPayer()};
-    legCurrencies_ = {legData_.currency()};
+    std::vector<LegInfo> legInfo{{leg, legData_.currency(), legData_.isPayer()}};
 
     // Checks for upfront date and upfront fee
     QL_REQUIRE(upfrontDate == Date() || upfrontFee_ != Null<Real>(),
@@ -140,6 +140,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Get the original total notional using the contractual attachment point and detachment point and the contractual
     // tranche notional. We will calculate the corresponding current amounts below from the basket or reference data.
     QL_REQUIRE(attachmentPoint_ < detachmentPoint_, "Detachment point should be greater than attachment point.");
+    QL_REQUIRE(legData_.notionals().size() > 0,"Missing Notional(s).");
     Real origTrancheNtl = legData_.notionals().front();
     Real origTotalNtl = origTrancheNtl / (detachmentPoint_ - attachmentPoint_);
     Real origEquityNtl = origTotalNtl * attachmentPoint_;
@@ -393,12 +394,11 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
 
     // Calibrate the underlying constituent curves so that the index cds pricing with underlying curves matches the
     // prices of the index cds with flat index curve.
-
+    string creditCrvIdWithTerm = creditCurveIdWithTerm();
     Date indexCdsStartDate = indexStartDateHint() == Date() ? schedule.dates().front() : indexStartDateHint();
     Date indexCdsMaturity = schedule.dates().back();
     if (isIndexTranche) {
-        auto nameWithTenor = creditCurveIdWithTerm();
-        const auto& [_, tenor] = splitCurveIdWithTenor(nameWithTenor);
+        const auto& [_, tenor] = splitCurveIdWithTenor(creditCrvIdWithTerm);
         indexCdsMaturity = cdsMaturity(indexCdsStartDate, tenor, DateGeneration::CDS2015);
     }
 
@@ -411,15 +411,14 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Chapter 10.6
     if (calibrateConstituentCurves) {
         // Load the curve (also for portfolio analyser runs)
-        const auto indexCurveName = creditCurveIdWithTerm();
-        auto indexCurve = market->defaultCurve(indexCurveName, config);
+        auto indexCurve = market->defaultCurve(creditCrvIdWithTerm, config);
         // Perform the calibration only if not running the Portfolio Analyser (using a real market)
         if (runType != "PortfolioAnalyser") {
             try {
                 TLOG("CDO: Calibrating constituent curves to index spread for index curve "
-                     << indexCurveName << " maturity " << indexCdsMaturity);
-                QL_REQUIRE(!indexCurveName.empty(), "CDO: cannot calibrate constituent curves to index spread "
-                                                    "if index credit curve ID is not set");
+                    << creditCrvIdWithTerm << " maturity " << indexCdsMaturity);
+                QL_REQUIRE(!creditCrvIdWithTerm.empty(), "CDO: cannot calibrate constituent curves to index spread "
+                    "if index credit curve ID is not set");
                 QL_REQUIRE(
                     indexCurve->refData().startDate != Null<Date>(),
                     "CDO: cannot calibrate constituent curves to index spread "
@@ -446,7 +445,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                         auto uncalibratedCurve = dpts.front();
                         auto calibratedCurve = result.curves.front();
 
-                        DLOG("Calibration results for creditCurve:" << creditCurveIdWithTerm());
+                        DLOG("Calibration results for creditCurve:" << creditCrvIdWithTerm);
                         DLOG("Expiry;CalibrationFactor;MarketNpv;ImpliedNpv;Error");
                         for (size_t i = 0; i < result.cdsMaturity.size(); ++i) {
                             DLOG(io::iso_date(result.cdsMaturity[i])
@@ -456,7 +455,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
                         }
                         dpts = std::move(result.curves);
                     } else {
-                        WLOG("Calibration failed for creditCurve:" << creditCurveIdWithTerm() << " got "
+                        WLOG("Calibration failed for creditCurve:" << creditCrvIdWithTerm << " got "
                                                                    << result.errorMessage
                                                                    << " continue without index curve calibration");
                     }
@@ -474,8 +473,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     // Create the instruments.
     auto pool = QuantLib::ext::make_shared<Pool>();
 
-    CreditPortfolioSensitivityDecomposition sensitivityDecomposition = cdoEngineBuilder->sensitivityDecomposition();
-    useSensitivitySimplification_ = sensitivityDecomposition != CreditPortfolioSensitivityDecomposition::Underlying;
+    sensitivityDecomposition_ = cdoEngineBuilder->sensitivityDecomposition();
     Handle<DefaultProbabilityTermStructure> clientCurve;
     Handle<DefaultProbabilityTermStructure> baseCurve;
     vector<Time> baseCurveTimes;
@@ -496,50 +494,45 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
     }
 
     // If we use the simplification, we need a list of all credit curves and their weight to the basket
-
-    if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::LossWeighted) {
-        basketConstituents_.clear();
+    map<string, Real> indexWeights;
+    if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::LossWeighted) {
         Real totalWeight = std::accumulate(expLoss.begin(), expLoss.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real weight = expLoss[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
-            } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
-            }
+            indexWeights[creditCurve] += weight / totalWeight;
         }
-    } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
-        basketConstituents_.clear();
+    } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
         Real totalWeight = std::accumulate(basketNotionals.begin(), basketNotionals.end(), 0.0);
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real weight = basketNotionals[basketIdx];
-            if (basketConstituents_.count(creditCurve) == 0) {
-                basketConstituents_[creditCurve] = weight / totalWeight;
-            } else {
-                basketConstituents_[creditCurve] += weight / totalWeight;
-            }
+            indexWeights[creditCurve] += weight / totalWeight;
         }
-    } else if (sensitivityDecomposition == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
-        basketConstituents_.clear();
+    } else if (sensitivityDecomposition_ == CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
         Real totalWeight = 0;
         for (Size basketIdx = 0; basketIdx < creditCurves.size(); basketIdx++) {
-            string& creditCurve = creditCurves[basketIdx];
+            const string& creditCurve = creditCurves[basketIdx];
             Real notional = basketNotionals[basketIdx];
             auto defaultCurve = market->defaultCurve(creditCurve, config)->curve();
             Real constituentSurvivalProb = defaultCurve->survivalProbability(maturity_);
             Time t = defaultCurve->timeFromReference(maturity_);
             Real CR01 = t * constituentSurvivalProb * notional;
-            if (basketConstituents_.find(creditCurve) == basketConstituents_.end())
-                basketConstituents_.emplace(creditCurve, CR01);
+            indexWeights[creditCurve] += CR01;
             totalWeight += CR01;
         }
         // Normalize
-        for (auto& decompWeight : basketConstituents_) {
+        for (auto& decompWeight : indexWeights) {
             decompWeight.second /= totalWeight;
         }
     }
+
+    // Now add the weights to the basketConstituents_ map.
+    // We also add the weights for the index curve itself below, only if necessary, i.e. if we have a [0, 1] tranche
+    // and it is being priced with the index curve.
+    basketConstituents_.clear();
+    if (cdoEngineBuilder->optimizedSensitivityCalculation() && !indexWeights.empty())
+        basketConstituents_.emplace(creditCurves.front(), indexWeights);
 
     // We will use a homogeneous pool loss model below if all notionals and recoveries are the same.
     bool homogeneous = all_of(basketNotionals.begin(), basketNotionals.end(),
@@ -567,7 +560,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         auto basket = QuantLib::ext::make_shared<QuantExt::Basket>(
             schedule[0], creditCurves, basketNotionals, pool, 0.0, adjDetachPoint,
             QuantLib::ext::shared_ptr<Claim>(new FaceValueClaim()));
-        basket->setLossModel(cdoEngineBuilder->lossModel(creditCurveIdWithTerm(), recoveryRates, adjDetachPoint, indexCdsMaturity,
+        basket->setLossModel(cdoEngineBuilder->lossModel(creditCrvIdWithTerm, recoveryRates, adjDetachPoint, indexCdsMaturity,
                                                          homogeneous, creditCurves, indexSubFamily,
                                                          enforceExpectedRecoveryEqualsMarketRecovery));
 
@@ -601,11 +594,14 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
             auto cdsEngineBuilder = QuantLib::ext::dynamic_pointer_cast<IndexCreditDefaultSwapEngineBuilder>(
                 engineFactory->builder("IndexCreditDefaultSwap"));
             QL_REQUIRE(cdsEngineBuilder, "Trade " << id() << " needs a IndexCreditDefaultSwapEngineBuilder.");
-            cds->setPricingEngine(cdsEngineBuilder->engine(ccy, creditCurveIdWithTerm(), creditCurves, string("Index"),
+            cds->setPricingEngine(cdsEngineBuilder->engine(ccy, creditCrvIdWithTerm, creditCurves, string("Index"),
                                                         false, basketNotionals, fixedRecovery, false));
-                                                           
+
+            if (!indexWeights.empty())
+                basketConstituents_.emplace(creditCrvIdWithTerm, std::move(indexWeights));
+
         } else {
-            cds->setPricingEngine(cdoEngineBuilder->engine(ccy, true, creditCurveIdWithTerm(), creditCurves, dpts,
+            cds->setPricingEngine(cdoEngineBuilder->engine(ccy, true, creditCrvIdWithTerm, creditCurves, dpts,
                                                            recoveryRates, calibrateConstituentCurves, fixedRecovery));
         }
 
@@ -630,7 +626,7 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         auto basket = QuantLib::ext::make_shared<QuantExt::Basket>(
             schedule[0], creditCurves, basketNotionals, pool, 0.0, adjAttachPoint,
             QuantLib::ext::shared_ptr<Claim>(new FaceValueClaim()));
-        basket->setLossModel(cdoEngineBuilder->lossModel(creditCurveIdWithTerm(), recoveryRates, adjAttachPoint, indexCdsMaturity,
+        basket->setLossModel(cdoEngineBuilder->lossModel(creditCrvIdWithTerm, recoveryRates, adjAttachPoint, indexCdsMaturity,
                                                          homogeneous, creditCurves, indexSubFamily,
                                                          enforceExpectedRecoveryEqualsMarketRecovery));
 
@@ -664,17 +660,19 @@ void SyntheticCDO::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineF
         Real upfrontAmount = upfrontFee_ * origTrancheNtl;
         string configuration = cdoEngineBuilder->configuration(MarketContext::pricing);
         string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-        Date lastPremiumDate = addPremiums(insts, mults, 1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0, insts, mults, legInfo);
+        Date lastPremiumDate = instrument_->addPremiums(1.0, PremiumData(upfrontAmount, ccy.code(), upfrontDate),
                                            side == Protection::Buyer ? -1.0 : 1.0, ccy, discountCurve, engineFactory, configuration);
         maturity_ = std::max(maturity_, lastPremiumDate);
         if (maturity_ == lastPremiumDate)
             maturityType_ = "Last Premium Date";
 
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, 1.0, insts, mults);
-
     } else {
         // If no upfront payment, the instrument is simply the vanilla instrument.
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+            envelope().additionalField("discount_curve", false), 1.0,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
     }
 
     additionalData_["originalNotional"] = origTrancheNtl;

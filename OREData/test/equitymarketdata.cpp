@@ -17,10 +17,12 @@
 */
 
 #include <boost/test/unit_test.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
 #include <boost/log/attributes/scoped_attribute.hpp>
 #include <ored/configuration/curveconfigurations.hpp>
 #include <ored/marketdata/marketdatumparser.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
 

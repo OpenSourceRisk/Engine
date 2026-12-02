@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/model/camcorrelationsfromindexcorrelations.hpp>
 #include <ored/model/crossassetmodelbuilder.hpp>
 #include <ored/model/irlgmdata.hpp>
@@ -26,7 +27,10 @@
 #include <ored/utilities/dategrid.hpp>
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/methods/multipathgeneratorbase.hpp>
@@ -88,6 +92,8 @@ buildMcEngine(const CamOrLgmModel& model, const std::vector<Handle<YieldTermStru
         parseInteger(builder->engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(builder->engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
         parseVarGroupMode(builder->engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(
+            builder->engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")),
         generateAdditionalResults);
 }
 
@@ -136,7 +142,8 @@ QuantLib::ext::shared_ptr<PricingEngine> buildMcCgEngine(
 namespace ore {
 namespace data {
 
-bool SwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s, std::vector<std::string>& messages) const {
+bool SwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
+                                                std::vector<std::string>& messages) const {
     return true;
 }
 
@@ -176,7 +183,7 @@ QuantLib::ext::shared_ptr<PricingEngine> EuropeanSwaptionEngineBuilder::engineIm
     return QuantLib::ext::make_shared<BlackMultiLegOptionEngine>(yts, svts, generateAdditionalResults());
 }
 
-bool EuropeanSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool EuropeanSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                         std::vector<std::string>& messages) const {
     return BlackMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
@@ -214,7 +221,7 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMGridSwaptionEngineBuilder::engineImp
         generateAdditionalResults());
 }
 
-bool LGMGridSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool LGMGridSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                        std::vector<std::string>& messages) const {
     return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
@@ -252,7 +259,7 @@ QuantLib::ext::shared_ptr<PricingEngine> LGMFDSwaptionEngineBuilder::engineImpl(
         isAmerican ? parseInteger(modelParameter("ExerciseTimeStepsPerYear")) : 0, generateAdditionalResults());
 }
 
-bool LGMFDSwaptionEngineBuilder::instrumentIsHandled(QuantExt::MultiLegOption& s,
+bool LGMFDSwaptionEngineBuilder::instrumentIsHandled(const QuantExt::MultiLegOption& s,
                                                      std::vector<std::string>& messages) const {
     return NumericLgmMultiLegOptionEngine::instrumentIsHandled(s, messages);
 }
@@ -424,7 +431,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
                                                                << maturities.size() << ") mismatch.");
     }
 
-    // read som model parameters
+    // read some model parameters
 
     auto calibration = parseCalibrationType(builder->modelParameter("Calibration"));
     auto calibrationStrategy = parseCalibrationStrategy(builder->modelParameter("CalibrationStrategy"));
@@ -442,6 +449,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
         parseFloatSpreadMapping(builder->modelParameter("FloatSpreadMapping", {}, false, "proRata"));
     bool allowModelFallbacks = builder->globalParameters().count("AllowModelFallbacks") > 0 &&
                                parseBool(builder->globalParameters().at("AllowModelFallbacks"));
+    Real maxAtmStdDev = parseReal(builder->modelParameter("MaxAtmStdDev", {}, false, "3.0"));
 
     // required for american options to set up calibration basket
     std::string referenceCalibrationGrid = builder->modelParameter("ReferenceCalibrationGrid", {}, isAmerican, "");
@@ -536,7 +544,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
         data->aTimes() = sigmaTimes;
         data->volatilityType() = volatilityType;
         data->calibrationType() = calibration;
-        data->shiftHorizon() = shiftHorizon;
+        data->setShiftHorizon(shiftHorizon);
         data->floatSpreadMapping() = floatSpreadMapping;
 
         std::vector<Real> effStrikes;
@@ -682,7 +690,8 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
             builder->market(), ext::dynamic_pointer_cast<IrLgmData>(irData.front()),
             builder->configuration(MarketContext::irCalibration), tolerance, continueOnCalibrationError,
             referenceCalibrationGrid, builder->generateAdditionalResults(), id,
-            BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate);
+            BlackCalibrationHelper::RelativePriceError, allowChangingFallbacks, allowModelFallbacks, dontCalibrate,
+            maxAtmStdDev);
 
         builder->engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
         return calib->modelAsLgm();
@@ -698,7 +707,7 @@ CamOrLgmModel model(const EngineBuilder* builder, const string& id, const std::v
                                                   QuantLib::SalvagingAlgorithm::Spectral),
             configurationInCcy, configurationXois, configurationXois, configurationInCcy, configurationInCcy,
             configurationXois, dontCalibrate, continueOnCalibrationError, referenceCalibrationGrid, id,
-            allowChangingFallbacks, allowModelFallbacks);
+            allowChangingFallbacks, allowModelFallbacks, maxAtmStdDev);
 
         builder->engineFactory()->modelBuilders().insert(std::make_pair(id, calib));
         return calib->model();

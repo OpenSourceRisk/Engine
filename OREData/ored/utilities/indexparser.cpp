@@ -22,6 +22,7 @@
     \ingroup utilities
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/algorithm/string.hpp>
 #include <boost/make_shared.hpp>
 #include <regex>
@@ -32,7 +33,9 @@
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <ql/indexes/all.hpp>
@@ -40,6 +43,7 @@
 #include <ql/time/daycounters/all.hpp>
 #include <qle/indexes/behicp.hpp>
 #include <qle/indexes/bmaindexwrapper.hpp>
+#include <qle/indexes/bondindex.hpp>
 #include <qle/indexes/cacpi.hpp>
 #include <qle/indexes/commoditybasisfutureindex.hpp>
 #include <qle/indexes/commodityindex.hpp>
@@ -102,6 +106,8 @@
 #include <qle/indexes/ibor/thor.hpp>
 #include <qle/indexes/ibor/tonar.hpp>
 #include <qle/indexes/ibor/twdtaibor.hpp>
+#include <qle/indexes/intradaypowerindex.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
 #include <qle/indexes/offpeakpowerindex.hpp>
 #include <qle/indexes/secpi.hpp>
 #include <qle/termstructures/commoditybasispricecurve.hpp>
@@ -214,11 +220,15 @@ QuantLib::ext::shared_ptr<FxIndex> parseFxIndex(const string& s, const Handle<Qu
     QL_REQUIRE(tokens[0] == "FX", "expected first token to be FX");
     Natural fixingDays = 0;
     Calendar fixingCalendar = NullCalendar();
-    BusinessDayConvention bdc;
-    if (useConventions)
-        std::tie(fixingDays, fixingCalendar, bdc) = getFxIndexConventions(s);
-    auto index = QuantLib::ext::make_shared<FxIndex>(tokens[1], fixingDays, parseCurrency(tokens[2]), parseCurrency(tokens[3]),
-                                             fixingCalendar, fxSpot, sourceYts, targetYts);
+    ext::optional<FxSettlementConvention> settlementConvention;
+    if (useConventions) {
+        auto fxConv = getFxConvention(s);
+        fixingDays = fxConv->spotDays();
+        fixingCalendar = fxConv->advanceCalendar();
+        settlementConvention = fxConv->settlementConvention();
+    }
+    auto index = ext::make_shared<FxIndex>(tokens[1], fixingDays, parseCurrency(tokens[2]), parseCurrency(tokens[3]),
+        fixingCalendar, fxSpot, sourceYts, targetYts, true, settlementConvention);
 
     IndexNameTranslator::instance().add(index->name(), s);
     return index;

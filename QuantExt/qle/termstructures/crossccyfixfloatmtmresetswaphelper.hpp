@@ -27,6 +27,7 @@
 #include <ql/termstructures/yield/ratehelpers.hpp>
 
 #include <qle/instruments/crossccyfixfloatmtmresetswap.hpp>
+#include <qle/time/fxdategeneration.hpp>
 
 namespace QuantExt {
 
@@ -53,26 +54,30 @@ namespace QuantExt {
 class CrossCcyFixFloatMtMResetSwapHelper : public RelativeDateRateHelper {
 public:
     CrossCcyFixFloatMtMResetSwapHelper(const QuantLib::Handle<QuantLib::Quote>& rate,
-                                       const QuantLib::Handle<QuantLib::Quote>& spotFx,
-                                       QuantLib::Natural settlementDays, const QuantLib::Calendar& paymentCalendar,
-                                       QuantLib::BusinessDayConvention paymentConvention, const QuantLib::Period& tenor,
-                                       const QuantLib::Currency& fixedCurrency, QuantLib::Frequency fixedFrequency,
-                                       QuantLib::BusinessDayConvention fixedConvention,
-                                       const QuantLib::DayCounter& fixedDayCount,
-                                       const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
-                                       const QuantLib::Handle<QuantLib::YieldTermStructure>& floatDiscount,
-                                       const Handle<Quote>& spread = Handle<Quote>(), bool endOfMonth = false,
-                                       bool resetsOnFloatLeg = true, bool telescopicValueDates = false,
-                                       const QuantLib::Pillar::Choice pillarChoice = QuantLib::Pillar::LastRelevantDate,
-                                       const QuantLib::Date& customPillarDate = Date(),
-                                       const std::vector<Natural>& spotFXSettleDaysVec = std::vector<Natural>(),
-                                       const std::vector<Calendar>& spotFXSettleCalendarVec = std::vector<Calendar>(),
-                                       QuantLib::ext::optional<bool> includeSpread = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<Period> lookback = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<Size> fixingDays = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<Size> rateCutoff = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<bool> isAveraged = QuantLib::ext::nullopt,
-                                       QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt);
+        const QuantLib::Handle<QuantLib::Quote>& spotFx,
+        QuantLib::Natural settlementDays, const QuantLib::Calendar& paymentCalendar,
+        QuantLib::BusinessDayConvention paymentConvention, const QuantLib::Period& tenor,
+        const QuantLib::Currency& fixedCurrency, QuantLib::Frequency fixedFrequency,
+        QuantLib::BusinessDayConvention fixedConvention,
+        const QuantLib::DayCounter& fixedDayCount,
+        const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index,
+        const QuantLib::Handle<QuantLib::YieldTermStructure>& floatDiscount,
+        const Handle<Quote>& spread = Handle<Quote>(), bool endOfMonth = false,
+        bool resetsOnFloatLeg = true, bool telescopicValueDates = false,
+        const QuantLib::Pillar::Choice pillarChoice = QuantLib::Pillar::LastRelevantDate,
+        const QuantLib::Date& customPillarDate = Date(),
+        const std::vector<Natural>& spotFXSettleDaysVec = std::vector<Natural>(),
+        const std::vector<Calendar>& spotFXSettleCalendarVec = std::vector<Calendar>(),
+        QuantLib::ext::optional<bool> includeSpread = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<Period> lookback = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<Size> fixingDays = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<Size> rateCutoff = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<bool> isAveraged = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<bool> observationShift = QuantLib::ext::nullopt,
+        QuantLib::ext::optional<FxSettlementConvention> settlementConvention = QuantLib::ext::nullopt,
+        const QuantLib::ext::optional<QuantLib::Period>& floatTenor = QuantLib::ext::nullopt,
+        QuantLib::Integer fixedPaymentLag = 0, QuantLib::Integer floatPaymentLag = 0);
+
     //! \name RateHelper interface
     //@{
     Real impliedQuote() const override;
@@ -118,6 +123,11 @@ protected:
     QuantLib::ext::optional<Size> rateCutoff_;
     QuantLib::ext::optional<bool> isAveraged_;
     QuantLib::ext::optional<bool> observationShift_;
+    QuantLib::ext::optional<FxSettlementConvention> settlementConvention_;
+    QuantLib::Period floatTenor_;
+    QuantLib::Integer fixedPaymentLag_;
+    QuantLib::Integer floatPaymentLag_;
+    QuantLib::Real previousFxSpot_ = QuantLib::Null<QuantLib::Real>();
 
     QuantLib::ext::shared_ptr<CrossCcyFixFloatMtMResetSwap> swap_;
 

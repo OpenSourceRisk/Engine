@@ -17,105 +17,109 @@
 */
 
 #include <ored/marketdata/loader.hpp>
+#include <ored/marketdata/marketdatum.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/log.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 namespace ore {
 namespace data {
 
-QuantLib::ext::shared_ptr<MarketDatum> Loader::get(const std::string& name, const QuantLib::Date& d) const {
+using QuantExt::Dividend;
+using namespace QuantLib;
+using std::pair;
+using std::set;
+using std::string;
+
+ext::shared_ptr<MarketDatum> Loader::get(const string& name, const Date& d) const {
+    auto md = tryGet(name, d);
+    QL_REQUIRE(md, "No MarketDatum for name " << name << " and date " << d);
+    return md;
+}
+
+ext::shared_ptr<MarketDatum> Loader::tryGet(const string& name, const Date& d) const {
     for (const auto& md : loadQuotes(d)) {
         if (md->name() == name)
             return md;
     }
-    QL_FAIL("No MarketDatum for name " << name << " and date " << d);
+    return nullptr;
 }
 
-std::set<QuantLib::ext::shared_ptr<MarketDatum>> Loader::get(const std::set<std::string>& names,
-                                                     const QuantLib::Date& asof) const {
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> result;
-    for (auto const& md : loadQuotes(asof)) {
-        if (names.find(md->name()) != names.end()) {
+set<ext::shared_ptr<MarketDatum>> Loader::get(const set<string>& names, const Date& asof) const {
+    set<ext::shared_ptr<MarketDatum>> result;
+    for (const auto& md : loadQuotes(asof)) {
+        if (names.contains(md->name()))
             result.insert(md);
-        }
     }
     return result;
 }
 
-std::set<QuantLib::ext::shared_ptr<MarketDatum>> Loader::get(const Wildcard& wildcard, const QuantLib::Date& asof) const {
-    std::set<QuantLib::ext::shared_ptr<MarketDatum>> result;
-    for (auto const& md : loadQuotes(asof)) {
-        if (wildcard.matches(md->name())) {
+set<ext::shared_ptr<MarketDatum>> Loader::get(const Wildcard& wildcard, const Date& asof) const {
+    set<ext::shared_ptr<MarketDatum>> result;
+    for (const auto& md : loadQuotes(asof)) {
+        if (wildcard.matches(md->name()))
             result.insert(md);
-        }
     }
     return result;
 }
 
-bool Loader::has(const std::string& name, const QuantLib::Date& d) const {
-    try {
-        return get(name, d) != nullptr;
-    } catch (...) {
-        return false;
-    }
+bool Loader::has(const string& name, const Date& d) const {
+    return tryGet(name, d) != nullptr;
 }
 
-bool Loader::hasQuotes(const QuantLib::Date& d) const {
-    try {
-        return !loadQuotes(d).empty();
-    } catch (...) {
-        return false;
-    }
+bool Loader::hasQuotes(const Date& d) const {
+    return !loadQuotes(d).empty();
 }
 
-QuantLib::ext::shared_ptr<MarketDatum> Loader::get(const std::pair<std::string, bool>& name, const QuantLib::Date& d) const {
-    if (has(name.first, d)) {
-        return get(name.first, d);
-    } else {
-        const Date& originalDate = actualDate() == Null<Date>() ? d : actualDate();
-        if (name.second) {
-            DLOG("Could not find quote for ID " << name.first << " with as of date " << QuantLib::io::iso_date(originalDate)
-                                                << ".");
-            return QuantLib::ext::shared_ptr<MarketDatum>();
-        } else {
-            QL_FAIL("Could not find quote for Mandatory ID " << name.first << " with as of date "
-                                                             << QuantLib::io::iso_date(originalDate));
-        }
+ext::shared_ptr<MarketDatum> Loader::get(const pair<string, bool>& name, const Date& d) const {
+
+    const auto& [mdName, mdOptional] = name;
+
+    auto md = tryGet(mdName, d);
+    if (md)
+        return md;
+
+    const Date& originalDate = actualDate() == Null<Date>() ? d : actualDate();
+    if (mdOptional) {
+        DLOG("Could not find quote for ID " << mdName << " with as of date " << io::iso_date(originalDate) << ".");
+        return ext::shared_ptr<MarketDatum>();
     }
+
+    QL_FAIL("Could not find quote for mandatory ID " << mdName << " with as of date " << io::iso_date(originalDate));
 }
 
-std::pair<bool, string> Loader::checkFxDuplicate(const ext::shared_ptr<MarketDatum> md, const QuantLib::Date& d) {
-    string cc1 = ext::dynamic_pointer_cast<FXSpotQuote>(md)->unitCcy();
-    string cc2 = ext::dynamic_pointer_cast<FXSpotQuote>(md)->ccy();
-    string tmp = "FX/RATE/" + cc2 + "/" + cc1;
-    if (Loader::has(tmp, d)) {
-        string dom = fxDominance(cc1, cc2);
-        if (dom == (cc1 + cc2)) {
-            return {true, tmp};
-        } else {
-            return {false, ""};
-        }
+pair<bool, string> Loader::checkFxDuplicate(const ext::shared_ptr<MarketDatum>& md, const Date& d) const {
+
+    auto fxQuote = ext::dynamic_pointer_cast<FXSpotQuote>(md);
+    QL_REQUIRE(fxQuote, "checkFxDuplicate: expected an FXSpotQuote for " << md->name());
+    const auto& cc1 = fxQuote->unitCcy();
+    const auto& cc2 = fxQuote->ccy();
+    string reverseName = "FX/RATE/" + cc2 + "/" + cc1;
+
+    if (has(reverseName, d)) {
+        if (fxDominance(cc1, cc2) == cc1 + cc2)
+            return {true, reverseName};
+        return {false, ""};
     }
+
     return {true, ""};
 }
 
-bool Loader::hasFixing(const string& name, const QuantLib::Date& d) const {
-    try {
-        return !getFixing(name, d).empty();
-    } catch (...) {
-        return false;
-    }
+bool Loader::hasFixing(const string& name, const Date& d) const {
+    return !getFixing(name, d).empty();
 }
 
-Fixing Loader::getFixing(const string& name, const QuantLib::Date& d) const {
-    Fixing fixing;
-    for (auto const& f : loadFixings()) {
-        if (f.name == name && f.date == d) {
-            fixing = f;
-        }
+Fixing Loader::getFixing(const string& name, const Date& d) const {
+    // We are returning the first fixing that matches the name and date.
+    // If there are multiple fixings for the same name and date, this will return the first one found.
+    for (const auto& fixing : loadFixings()) {
+        if (fixing.name == name && fixing.date == d)
+            return fixing;
     }
-    return fixing;
+    return {};
 }
 
-std::set<QuantExt::Dividend> Loader::loadDividends() const { return {}; }
+set<Dividend> Loader::loadDividends() const { return {}; }
 
 } // namespace data
 } // namespace ore

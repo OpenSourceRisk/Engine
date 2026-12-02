@@ -23,15 +23,16 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <qle/instruments/cbo.hpp>
 #include <ored/portfolio/bondbasket.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
-#include <ored/portfolio/tranche.hpp>
 #include <ored/portfolio/referencedata.hpp>
 
 namespace ore {
 namespace data {
+
+class TrancheData;
 
 class CboReferenceDatum : public ReferenceDatum {
 public:

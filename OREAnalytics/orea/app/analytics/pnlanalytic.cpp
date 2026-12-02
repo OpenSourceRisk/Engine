@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <orea/app/analytics/pnlanalytic.hpp>
 #include <orea/app/analytics/scenarioanalytic.hpp>
 #include <orea/app/analytics/utilities.hpp>
@@ -177,8 +179,8 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     std::map<std::string, std::vector<ore::data::TradeCashflowReportData>> tradeCashflowsT0;
     for (auto const& [tradeId, trade] : trades) {
         try {
-            tradeCashflowsT0[tradeId] =
-                trade->cashflows(effectiveResultCurrency, analytic()->market(), marketConfig, inputs_->includePastCashflows());
+            tradeCashflowsT0[tradeId] = trade->instrument()->cashflows(effectiveResultCurrency, analytic()->market(),
+                marketConfig, inputs_->includePastCashflows(), nullptr, CashflowDataMode::Report);
         } catch (std::exception& e) {
             ore::data::StructuredTradeErrorMessage(trade->id(), trade->tradeType(), "Error during cashflow report generation", e.what()).log();
         }
@@ -219,8 +221,14 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
             if (rt == RFType::CommodityCurve){
                 DLOG("PnlAnalytic::run: Using date adjusted risk factors for " << rt);
                 for (const auto& commodityName : mporSimMarketParams->commodityNames()) {
-                    shiftedTenors = getShiftedTenors(mporSimMarketParams->commodityCurveTenors(commodityName), inputs_->asof(), pnlVars->pnlDate_);
-                    mporSimMarketParams->setCommodityCurveTenors(commodityName, shiftedTenors);
+                    auto tenors = mporSimMarketParams->commodityCurveTenors(commodityName);
+                    if (auto periods = std::get_if<std::vector<Period>>(&tenors)) {
+                        shiftedTenors = getShiftedTenors(*periods, inputs_->asof(), pnlVars->pnlDate_);
+                        mporSimMarketParams->setCommodityCurveTenors(commodityName, shiftedTenors);
+                    } else {
+                        // We are using continuation expiries, no adjustment needed
+                        continue;
+                    }
                 }
             }
             else 
@@ -239,13 +247,13 @@ void PnlAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InM
     QuantLib::ext::shared_ptr<Scenario> mporBaseScenario = sai->scenarioSimMarket()->baseScenarioAbsolute();
 
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> t0Scenario =
-        getDifferenceScenario(asofBaseScenario, mporBaseScenario, inputs_->asof(), 1.0); 
+        getDifferenceScenario(asofBaseScenario, mporBaseScenario, inputs_->asof());
     setT0Scenario(asofBaseScenario);
 
     // Create the inverse shift scenario as spread between t0 market and t1 market, to be applied to t1
 
     QuantLib::ext::shared_ptr<ore::analytics::Scenario> t1Scenario =
-        getDifferenceScenario(mporBaseScenario, asofBaseScenario, mporDate(), 1.0); 
+        getDifferenceScenario(mporBaseScenario, asofBaseScenario, mporDate());
     setT1Scenario(mporBaseScenario);
 
     /********************************************************************************************

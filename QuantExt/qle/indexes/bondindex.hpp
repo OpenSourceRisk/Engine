@@ -241,12 +241,12 @@ public:
 	bond_(bond), compounding_(compounding), frequency_(frequency),
 	accuracy_(accuracy), maxEvaluations_(maxEvaluations), guess_(guess), priceType_(priceType) {
         std::ostringstream o;
-	o << familyName_ << "-" << tenor_;
-	name_ = o.str();
+        o << familyName_ << "-" << tenor_;
+        name_ = o.str();
         if (bond_) {
-	    registerWith(bond_);
-	    bondStartDate_ = bond->startDate();
-	}
+            registerWith(bond_);
+            bondStartDate_ = bond->startDate();
+        }
     }
 
     //! \name InterestRateIndex interface

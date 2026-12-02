@@ -28,6 +28,13 @@
 #include <qle/models/cirppconstantfellerparametrization.hpp>
 #include <qle/models/commodityschwartzmodel.hpp>
 #include <qle/models/commodityschwartzconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfmodel.hpp>
+#include <qle/models/commodityschwartznfconstantparametrization.hpp>
+#include <qle/models/commodityschwartznfconstantparametrizationwithseasonality.hpp>
+#include <qle/models/commodityschwartznfpiecewiseparametrization.hpp>
+#include <qle/models/commodityschwartz2fandersenparametrization.hpp>
+#include <qle/models/commodityschwartzmodel.hpp>
+#include <qle/models/commodityschwartzconstantparametrization.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/crlgm1fparametrization.hpp>
 #include <qle/models/crossassetanalytics.hpp>
@@ -40,12 +47,17 @@
 #include <qle/models/eqbsconstantparametrization.hpp>
 #include <qle/models/eqbsparametrization.hpp>
 #include <qle/models/eqbspiecewiseconstantparametrization.hpp>
+#include <qle/models/futureoptionhelper.hpp>
 #include <qle/models/fxbsconstantparametrization.hpp>
 #include <qle/models/fxbsparametrization.hpp>
 #include <qle/models/fxbspiecewiseconstantparametrization.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
 #include <qle/models/gaussian1dcrossassetadaptor.hpp>
+#include <qle/models/hwmodel.hpp>
+#include <qle/models/hwconstantparametrization.hpp>
+#include <qle/models/hwpiecewiseparametrization.hpp>
 #include <qle/models/infdkparametrization.hpp>
+#include <qle/processes/irhwstateprocess.hpp>
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/irlgm1fparametrization.hpp>
 #include <qle/models/irlgm1fpiecewiseconstanthullwhiteadaptor.hpp>
@@ -54,7 +66,7 @@
 #include <qle/models/jyimpliedzeroinflationtermstructure.hpp>
 #include <qle/models/lgm.hpp>
 #include <qle/models/lgmimplieddefaulttermstructure.hpp>
-#include <qle/models/lgmimpliedyieldtermstructure.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/models/linkablecalibratedmodel.hpp>
 #include <qle/models/parametrization.hpp>
 #include <qle/models/piecewiseconstanthelper.hpp>
@@ -65,6 +77,7 @@
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 #include <qle/pricingengines/analyticxassetlgmeqoptionengine.hpp>
 #include <qle/pricingengines/blackcdsoptionengine.hpp>
+#include <qle/pricingengines/commodityschwartznffutureoptionengine.hpp>
 #include <qle/pricingengines/crossccyswapengine.hpp>
 #include <qle/pricingengines/depositengine.hpp>
 #include <qle/pricingengines/discountingcommodityforwardengine.hpp>
@@ -78,10 +91,12 @@
 #include <qle/models/jyimpliedzeroinflationtermstructure.hpp>
 #include <qle/indexes/inflationindexobserver.hpp>
 #include <qle/processes/commodityschwartzstateprocess.hpp>
+#include <qle/processes/commodityschwartznfstateprocess.hpp>
 #include <qle/processes/crossassetstateprocess.hpp>
 #include <qle/processes/irlgm1fstateprocess.hpp>
 #include <qle/termstructures/pricecurve.hpp>
 #include <qle/utilities/inflation.hpp>
+#include <qle/utilities/time.hpp>
 
 #include <ql/currencies/america.hpp>
 #include <ql/currencies/europe.hpp>
@@ -123,6 +138,9 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/accumulators/statistics/variates/covariate.hpp>
 #include <boost/make_shared.hpp>
+
+#include <iomanip> // Required for std::setw
+#include <string>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -598,18 +616,18 @@ BOOST_AUTO_TEST_CASE(testCcyLgm3fForeignPayouts) {
         Real zusd2 = path2.value[l];
 
         // 1 USD paid at T deflated with EUR numeraire
-        stat1(1.0 * fx / eurLgm->numeraire(T, zeur));
+        stat1(1.0 * fx / eurLgm->numeraireRatio(T, zeur));
 
         // 2 USD zero bond option at T on P(T,T+10) strike 0.5 ...
         // ... under EUR numeraire ...
         Real zbOpt = std::max(usdLgm->discountBond(T, T + 10.0, zusd) - 0.5, 0.0);
-        stat2a(zbOpt * fx / eurLgm->numeraire(T, zeur));
+        stat2a(zbOpt * fx / eurLgm->numeraireRatio(T, zeur));
         // ... and under USD numeraire ...
         Real zbOpt2 = std::max(usdLgm->discountBond(T, T + 10.0, zusd2) - 0.5, 0.0);
-        stat2b(zbOpt2 / usdLgm->numeraire(T, zusd2));
+        stat2b(zbOpt2 / usdLgm->numeraireRatio(T, zusd2));
 
         // 3 USD-EUR fx option @0.9
-        stat3(std::max(fx - 0.9, 0.0) / eurLgm->numeraire(T, zeur));
+        stat3(std::max(fx - 0.9, 0.0) / eurLgm->numeraireRatio(T, zeur));
     }
 
     QuantLib::ext::shared_ptr<VanillaOption> fxOption =
@@ -1456,8 +1474,8 @@ BOOST_AUTO_TEST_CASE(testLgmMcWithShift) {
         for (Size i = 0; i < paths; ++i) {
             Sample<MultiPath> path = pgen.next();
             Sample<MultiPath> path_a = pgen.next();
-            e_eu(1.0 / model->numeraire(T, path.value[0].back()));
-            e_eu(1.0 / model->numeraire(T, path_a.value[0].back()));
+            e_eu(1.0 / model->numeraireRatio(T, path.value[0].back()));
+            e_eu(1.0 / model->numeraireRatio(T, path_a.value[0].back()));
         }
 
         Real discount = yts->discount(T);
@@ -1550,51 +1568,51 @@ BOOST_AUTO_TEST_CASE(testIrFxCrCirppMartingaleProperty) {
         Real cirn32 = path2.value[16][l2];
 
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR defaultable zerobond for name 1
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD defaultable zerobond for name 2
         std::pair<Real, Real> sn21 = d.modelExact->crlgm1fS(1, 1, T, T2, crzn21, cryn21);
         n2usd1(sn21.first * sn21.second * d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 /
-               d.modelExact->numeraire(0, T, zeur1));
+               d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP defaultable zerobond for name 3
         std::pair<Real, Real> sn31 = d.modelExact->crlgm1fS(2, 2, T, T2, crzn31, cryn31);
         n3gbp1(sn31.first * sn31.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-               d.modelExact->numeraire(0, T, zeur1));
+               d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        eurzb2(d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        usdzb2(d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        gbpzb2(d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond for name 1
         std::pair<Real, Real> sn12 = d_cirpp.modelEuler->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD defaultable zerobond for name 2
         std::pair<Real, Real> sn22 = d_cirpp.modelEuler->crlgm1fS(1, 1, T, T2, crzn22, cryn22);
         n2usd2(sn22.first * sn22.second * d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP defaultable zerobond for name 3
         std::pair<Real, Real> sn32 = d_cirpp.modelEuler->crlgm1fS(2, 2, T, T2, crzn32, cryn32);
         n3gbp2(sn32.first * sn32.second * d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond for name 1 (CIR++)
         std::pair<Real, Real> sc12 = d_cirpp.modelEuler->crcirppS(3, T, T2, ciry12, cirn12);
-        n1cir2(sc12.first * sc12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraire(0, T, zeur2));
+        n1cir2(sc12.first * sc12.second * d_cirpp.modelEuler->discountBond(0, T, T2, zeur2) / d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // USD defaultable zerobond for name 2 (CIR++)
         std::pair<Real, Real> sc22 = d_cirpp.modelEuler->crcirppS(4, T, T2, ciry22, cirn22);
         n2cir2(sc22.first * sc22.second * d_cirpp.modelEuler->discountBond(1, T, T2, zusd2) * fxusd2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
         // GBP defaultable zerobond for name 3 (CIR++)
         std::pair<Real, Real> sc32 = d_cirpp.modelEuler->crcirppS(5, T, T2, ciry32, cirn32);
         n3cir2(sc32.first * sc32.second * d_cirpp.modelEuler->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-               d_cirpp.modelEuler->numeraire(0, T, zeur2));
+               d_cirpp.modelEuler->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -2396,9 +2414,9 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
         Real infeury1 = path1.value[6][l1];
         Real infgbpz1 = path1.value[7][l1];
         Real infgbpy1 = path1.value[8][l1];
-        eurzb1(model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+        eurzb1(model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraire(0, T, zeur1));
+        gbpzb1(model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraireRatio(0, T, zeur1));
 
         if (infIsDK) {
             std::pair<Real, Real> sinfeur1 = model->infdkI(0, T, T2_index, infeurz1, infeury1);
@@ -2407,11 +2425,11 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
             cpieur1(seasonalizeCPI(BaseDateT1, deseasonalizedT0BaseCPI * sinfeur2.first, d.infEurTs));
             test(sinfeur2.second);
             infeur1(seasonalizeCPI(inflationObsDate, deseasonalizedT0BaseCPI * sinfeur1.first * sinfeur1.second, d.infEurTs) *
-                    model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+                    model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
         } else {
 
             // infeur1(exp(infeury1) * inflationGrowth(model, 0, T, T2_index, zeur1, infeurz1, indexIsInterpolated) *
-            //         model->discountBond(0, T, T2_discount, zeur1) / model->numeraire(0, T, zeur1));
+            //         model->discountBond(0, T, T2_discount, zeur1) / model->numeraireRatio(0, T, zeur1));
             auto baseCPI = seasonalizeCPI(BaseDateT1, exp(infeury1), d.infEurTs);
             cpieur1(baseCPI);
             auto tauSim = infDc.yearFraction(BaseDateT1, inflationObsDate);
@@ -2420,7 +2438,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
                 std::pow(inflationGrowth(*model, 0, T, T2_index, zeur1, infeurz1), 1.0 / tauSim) -
                 1.0;
             infeur1(seasonalizeCPI(inflationObsDate, exp(infeury1) * std::pow(1.0 + zeroRate, tauSim), d.infEurTs) * model->discountBond(0, T, T2_discount, zeur1) /
-                    model->numeraire(0, T, zeur1));
+                    model->numeraireRatio(0, T, zeur1));
         }
         // GBP CPI indexed bond
         if (infIsDK) {
@@ -2428,7 +2446,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
             auto deseasonalizedT0BaseCPI = deseasonalizeCPI(baseDate, 1., d.infGbpTs);
             infgbp1(seasonalizeCPI(inflationObsDate, deseasonalizedT0BaseCPI * sinfgbp1.first * sinfgbp1.second,
                                    d.infGbpTs) *
-                    model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraire(0, T, zeur1));
+                    model->discountBond(2, T, T2_discount, zgbp1) * fxgbp1 / model->numeraireRatio(0, T, zeur1));
         } else {
 
             auto baseCPI = seasonalizeCPI(BaseDateT1, exp(infgbpy1), d.infGbpTs);
@@ -2440,7 +2458,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTest,
                                                                d.infGbpTs.currentLink());
 
             infgbp1(baseCPI * std::pow(1.0 + adjZeroRate, tauSim) * model->discountBond(2, T, T2_discount, zgbp1) *
-                    fxgbp1 / model->numeraire(0, T, zeur1));
+                    fxgbp1 / model->numeraireRatio(0, T, zeur1));
         }
     }
 
@@ -2605,7 +2623,7 @@ BOOST_DATA_TEST_CASE(testZeroInflationMartingaleTestWithModelTermstructures,
             // get simulated cashflow
             simulatedBaseCPI(simInflationIndex->fixing(simulatedZeroCurve->baseDate()));
             simulatedGrowths[i](simInflationIndex->fixing(inflationObsDates[i]) * model->discountBond(0, T, T2_discount, zeur1) /
-                    model->numeraire(0, T, zeur1));
+                    model->numeraireRatio(0, T, zeur1));
         }
     }
     BOOST_TEST_MESSAGE("Simulation done, checking results...");
@@ -2711,65 +2729,65 @@ BOOST_DATA_TEST_CASE(testIrFxInfCrComMartingaleProperty,
         Real coma2 = path2.value[11][l2];
         Real comb2 = path2.value[12][l2];
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR CPI indexed bond
         if (infEurIsDk) {
             std::pair<Real, Real> sinfeur1 = d.modelExact->infdkI(0, T, T2, infeurz1, infeury1);
             infeur1(sinfeur1.first * sinfeur1.second * d.modelExact->discountBond(0, T, T2, zeur1) /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         } else {
             infeur1(exp(infeury1) * inflationGrowth(*d.modelExact, 0, T, T2, zeur1, infeurz1) *
-                    d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+                    d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         }
         // GBP CPI indexed bond
         if (infGbpIsDk) {
             std::pair<Real, Real> sinfgbp1 = d.modelExact->infdkI(1, T, T2, infgbpz1, infgbpy1);
             infgbp1(sinfgbp1.first * sinfgbp1.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         } else {
             infgbp1(exp(infgbpy1) * inflationGrowth(*d.modelExact, 1, T, T2, zgbp1, infgbpz1) *
-                d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         }
         // EUR defaultable zerobond
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR CPI indexed bond
         if (infEurIsDk) {
             std::pair<Real, Real> sinfeur2 = d.modelExact->infdkI(0, T, T2, infeurz2, infeury2);
             infeur2(sinfeur2.first * sinfeur2.second * d.modelExact->discountBond(0, T, T2, zeur2) /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         } else {
             infeur2(exp(infeury2) * inflationGrowth(*d.modelExact, 0, T, T2, zeur2, infeurz2) *
-                    d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+                    d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         }
         // GBP CPI indexed bond
         if (infGbpIsDk) {
             std::pair<Real, Real> sinfgbp2 = d.modelExact->infdkI(1, T, T2, infgbpz2, infgbpy2);
             infgbp2(sinfgbp2.first * sinfgbp2.second * d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         } else {
             infgbp2(exp(infgbpy2) * inflationGrowth(*d.modelExact, 1, T, T2, zgbp2, infgbpz2) *
-                    d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+                    d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         }
         // EUR defaultable zerobond
         std::pair<Real, Real> sn12 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // commodity forward prices
-        commodityA_1(d.comModelA->forwardPrice(T, T2, Array(1, coma1)) / d.modelExact->numeraire(0, T, zeur1));
-        commodityB_1(d.comModelB->forwardPrice(T, T2, Array(1, comb1)) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
-        commodityA_2(d.comModelA->forwardPrice(T, T2, Array(1, coma2)) / d.modelExact->numeraire(0, T, zeur2));
-        commodityB_2(d.comModelB->forwardPrice(T, T2, Array(1, comb2)) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        commodityA_1(d.comModelA->forwardPrice(T, T2, Array(1, coma1)) / d.modelExact->numeraireRatio(0, T, zeur1));
+        commodityB_1(d.comModelB->forwardPrice(T, T2, Array(1, comb1)) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
+        commodityA_2(d.comModelA->forwardPrice(T, T2, Array(1, coma2)) / d.modelExact->numeraireRatio(0, T, zeur2));
+        commodityB_2(d.comModelB->forwardPrice(T, T2, Array(1, comb2)) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -3349,46 +3367,46 @@ BOOST_AUTO_TEST_CASE(testIrFxInfCrEqMartingaleProperty) {
         Real eq22 = path2.value[12][l2];
 
         // EUR zerobond
-        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        eurzb1(d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // USD zerobond
-        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
+        usdzb1(d.modelExact->discountBond(1, T, T2, zusd1) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP zerobond
-        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraire(0, T, zeur1));
+        gbpzb1(d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 / d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR CPI indexed bond
         std::pair<Real, Real> sinfeur1 = d.modelExact->infdkI(0, T, T2, infeurz1, infeury1);
         infeur1(sinfeur1.first * sinfeur1.second * d.modelExact->discountBond(0, T, T2, zeur1) /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         // GBP CPI indexed bond
         std::pair<Real, Real> sinfgbp1 = d.modelExact->infdkI(1, T, T2, infgbpz1, infgbpy1);
         infgbp1(sinfgbp1.first * sinfgbp1.second * d.modelExact->discountBond(2, T, T2, zgbp1) * fxgbp1 /
-                d.modelExact->numeraire(0, T, zeur1));
+                d.modelExact->numeraireRatio(0, T, zeur1));
         // EUR defaultable zerobond
         std::pair<Real, Real> sn11 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn11, cryn11);
-        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraire(0, T, zeur1));
+        n1eur1(sn11.first * sn11.second * d.modelExact->discountBond(0, T, T2, zeur1) / d.modelExact->numeraireRatio(0, T, zeur1));
         // EQ
-        eqsp1(std::exp(eq11) * fxusd1 / d.modelExact->numeraire(0, T, zeur1));
-        eqlh1(std::exp(eq21) / d.modelExact->numeraire(0, T, zeur1));
+        eqsp1(std::exp(eq11) * fxusd1 / d.modelExact->numeraireRatio(0, T, zeur1));
+        eqlh1(std::exp(eq21) / d.modelExact->numeraireRatio(0, T, zeur1));
 
         // EUR zerobond
-        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        eurzb2(d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // USD zerobond
-        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
+        usdzb2(d.modelExact->discountBond(1, T, T2, zusd2) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP zerobond
-        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraire(0, T, zeur2));
+        gbpzb2(d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 / d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR CPI indexed bond
         std::pair<Real, Real> sinfeur2 = d.modelExact->infdkI(0, T, T2, infeurz2, infeury2);
         infeur2(sinfeur2.first * sinfeur2.second * d.modelExact->discountBond(0, T, T2, zeur2) /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         // GBP CPI indexed bond
         std::pair<Real, Real> sinfgbp2 = d.modelExact->infdkI(1, T, T2, infgbpz2, infgbpy2);
         infgbp2(sinfgbp2.first * sinfgbp2.second * d.modelExact->discountBond(2, T, T2, zgbp2) * fxgbp2 /
-                d.modelExact->numeraire(0, T, zeur2));
+                d.modelExact->numeraireRatio(0, T, zeur2));
         // EUR defaultable zerobond
         std::pair<Real, Real> sn12 = d.modelExact->crlgm1fS(0, 0, T, T2, crzn12, cryn12);
-        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraire(0, T, zeur2));
+        n1eur2(sn12.first * sn12.second * d.modelExact->discountBond(0, T, T2, zeur2) / d.modelExact->numeraireRatio(0, T, zeur2));
         // EQ
-        eqsp2(std::exp(eq12) * fxusd2 / d.modelExact->numeraire(0, T, zeur2));
-        eqlh2(std::exp(eq22) / d.modelExact->numeraire(0, T, zeur2));
+        eqsp2(std::exp(eq12) * fxusd2 / d.modelExact->numeraireRatio(0, T, zeur2));
+        eqlh2(std::exp(eq22) / d.modelExact->numeraireRatio(0, T, zeur2));
     }
 
     BOOST_TEST_MESSAGE("EXACT:");
@@ -3886,7 +3904,7 @@ BOOST_AUTO_TEST_CASE(testEqLgm5fPayouts) {
         Real zeur = path.value[0][l];
         Real eqsp = std::exp(path.value[3][l]);
         Real eqlh = std::exp(path.value[4][l]);
-        Real ccnum = d.ccLgmExact->numeraire(0, T, zeur);
+        Real ccnum = d.ccLgmExact->numeraireRatio(0, T, zeur);
 
         // 1 LH forward settled at T deflated with numeraire
         Real lhFwd = eqlh - strikeLh;
@@ -4852,7 +4870,7 @@ BOOST_AUTO_TEST_CASE(testCpiCalibrationByAlpha) {
         Real infz = path.value[1][l];
         Real infy = path.value[2][l];
         Real I = model->infdkI(0, T, T, infz, infy).first;
-        floor(std::max(-(I - K), 0.0) / model->numeraire(0, T, irz));
+        floor(std::max(-(I - K), 0.0) / model->numeraireRatio(0, T, irz));
     }
 
     BOOST_TEST_MESSAGE("mc floor 5y = " << mean(floor) << " +- ");
@@ -4992,7 +5010,7 @@ BOOST_AUTO_TEST_CASE(testCpiCalibrationByH) {
         Real infz = path.value[1][l];
         Real infy = path.value[2][l];
         Real I = model->infdkI(0, T, T, infz, infy).first;
-        floor(std::max(-(I - K), 0.0) / model->numeraire(0, T, irz));
+        floor(std::max(-(I - K), 0.0) / model->numeraireRatio(0, T, irz));
     }
 
     BOOST_TEST_MESSAGE("mc (low disc) floor last = " << mean(floor) << " +- " << error_of<tag::mean>(floor));
@@ -5138,8 +5156,8 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
     Settings::instance().evaluationDate() = lastMat;
     QuantLib::ext::shared_ptr<LgmImpliedDefaultTermStructure> probMc =
         QuantLib::ext::make_shared<LgmImpliedDefaultTermStructure>(model, 0, 0);
-    QuantLib::ext::shared_ptr<LgmImpliedYieldTermStructure> ytsMc =
-        QuantLib::ext::make_shared<LgmImpliedYieldTermStructure>(Handle<LGM>(model->lgm(0)));
+    QuantLib::ext::shared_ptr<ModelImpliedYieldTermStructure> ytsMc =
+        QuantLib::ext::make_shared<ModelImpliedYieldTermStructure>(Handle<IrModel>(model->irModel(0)));
     QuantLib::ext::shared_ptr<QuantExt::MidPointCdsEngine> dynamicEngine = QuantLib::ext::make_shared<QuantExt::MidPointCdsEngine>(
         Handle<DefaultProbabilityTermStructure>(probMc), 0.4, Handle<YieldTermStructure>(ytsMc));
     underlying->setPricingEngine(dynamicEngine);
@@ -5151,9 +5169,9 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
         Real crz = path.value[1][l];
         Real cry = path.value[2][l];
         probMc->move(lastMat, crz, cry);
-        ytsMc->move(lastMat, irz);
+        ytsMc->move(lastMat, Array{irz});
         Real surv = model->crlgm1fS(0, 0, T, T, crz, cry).first;
-        Real npv = surv * std::max(underlying->NPV(), 0.0) / model->numeraire(0, T, irz);
+        Real npv = surv * std::max(underlying->NPV(), 0.0) / model->numeraireRatio(0, T, irz);
         cdso(npv);
     }
 
@@ -5168,6 +5186,426 @@ BOOST_AUTO_TEST_CASE(testCrCalibration) {
                                                             << mcPrice - lastModelValue << ", tolerance is " << tol);
     }
 } // testCrCalibration
+
+namespace {
+
+std::vector<Period> comTerms1 = { 1*Days, 1*Years, 2*Years, 3*Years, 5*Years, 10*Years, 15*Years, 20*Years, 30*Years };
+std::vector<Real> comPrices1 { 100, 101, 102, 103, 105, 110, 115, 120, 130 };
+struct IrHwFxBsComNfModelTestData {
+    
+    IrHwFxBsComNfModelTestData(bool flatIrHwVols = false, bool driftFreeStateCom = false)
+        : referenceDate(30, July, 2015),
+          dc(Actual365Fixed()),
+          eurYts(QuantLib::ext::make_shared<FlatForward>(referenceDate, 0.02, dc)),
+          usdYts(QuantLib::ext::make_shared<FlatForward>(referenceDate, 0.05, dc)),
+          fxEurUsd(QuantLib::ext::make_shared<SimpleQuote>(0.90)),
+          comTSEur(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(comTerms1, comPrices1, dc, EURCurrency())), 
+          comTSUsd(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(comTerms1, comPrices1, dc, USDCurrency())) {
+        
+        Settings::instance().evaluationDate() = referenceDate;
+        
+        // Store the individual models that will be fed to the CAM.
+        vector<QuantLib::ext::shared_ptr<Parametrization> > singleModels;
+
+        Array kappaEur = {0.18575, 0.0189524};
+        Matrix sigmaEur{{0.0122469, 0.0105959}, {0.0117401, 0.0122529}};
+
+        Array kappaUsd = {0.28375, 0.0278513};
+        Matrix sigmaUsd{{0.0122469, 0.0105959}, {0.0117401, 0.0122529}};
+       
+        // IR parameterisations
+        addSingleIrHwModel(flatIrHwVols, EURCurrency(), eurYts, kappaEur, sigmaEur, singleModels);
+        addSingleIrHwModel(flatIrHwVols, USDCurrency(), usdYts, kappaUsd, sigmaUsd, singleModels);
+
+        // FX parameterisations
+        addSingleFxModel(flatIrHwVols, USDCurrency(), fxEurUsd, 0.15, 0.20, singleModels);
+
+        // Add commodity parameterisations
+        bool df = driftFreeStateCom;
+        seasonalityTimes = {1.0, 2.0, 3.0};
+        Array seasonality = {0.1, 0.1, 0.1};
+        comAndersenParametrizationA = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(EURCurrency(), "WTI", comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(1.0)), 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, false, Array(), 1.0, Array(), df);
+        comAndersenParametrizationB = QuantLib::ext::make_shared<CommoditySchwartz2fAndersenParametrization>(USDCurrency(), "NG", comTSUsd, fxEurUsd, 0.05, 0.01, 0.2, 0.05, seasonalityTimes, seasonality, false, Array(), 1.0, Array(), df);
+        comAndersenModelA = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationA);
+        comAndersenModelB = QuantLib::ext::make_shared<CommoditySchwartzNfModel>(comAndersenParametrizationB);
+        singleModels.push_back(comAndersenParametrizationA);
+        singleModels.push_back(comAndersenParametrizationB);
+        
+        
+        // Create the correlation matrix.
+        Matrix c = createCorrelation();
+        BOOST_TEST_MESSAGE("correlation matrix is\n" << c);
+        // Create the Cross Asset Model.
+        BOOST_TEST_MESSAGE("creating CAM with Euler discretization");
+
+
+        modelEuler = QuantLib::ext::make_shared<CrossAssetModel>(singleModels, c, SalvagingAlgorithm::Spectral,
+                                                         IrModel::Measure::BA, CrossAssetModel::Discretization::Euler);
+        BOOST_TEST_MESSAGE("test data done");
+    }
+
+    // Add an IR model with flat or time depending volatilities.
+    void addSingleIrHwModel(bool flatVols, const Currency& ccy, Handle<YieldTermStructure> yts, Array kappa,
+        Matrix sigma, vector<QuantLib::ext::shared_ptr<Parametrization> >& singleModels) {
+
+        // If use flat vols, add the parameterisation and return.
+        if (flatVols) {
+            singleModels.push_back(QuantLib::ext::make_shared<IrHwConstantParametrization>(ccy, yts, sigma, kappa));
+            return;
+        }
+
+        // Use non-flat volatilities
+        static vector<Date> vDates{
+            Date(15, July, 2016),
+            Date(15, July, 2017),
+            Date(15, July, 2018),
+            Date(15, July, 2019),
+            Date(15, July, 2020)
+        };
+
+        Array vTimes(vDates.size());
+        for (Size i = 0; i < vTimes.size(); ++i) {
+            vTimes[i] = yts->timeFromReference(vDates[i]);
+        }
+
+        singleModels.push_back(QuantLib::ext::make_shared<IrHwPiecewiseParametrization>(
+            ccy, yts, vTimes, std::vector<Matrix>(vTimes.size() + 1, sigma),
+                              std::vector<Array>(vTimes.size() + 1, kappa)));
+    }
+
+    // Add an FX model with flat or time depending volatilities.
+    void addSingleFxModel(bool flatVols, const Currency& ccy, Handle<Quote> spot,
+        Volatility lowerBound, Volatility upperBound,
+        vector<QuantLib::ext::shared_ptr<Parametrization> >& singleModels) {
+
+        // If use flat vols, add the parameterisation and return.
+        if (flatVols) {
+            singleModels.push_back(QuantLib::ext::make_shared<FxBsConstantParametrization>(ccy, spot, lowerBound));
+            return;
+        }
+
+        // Use non-flat volatilities
+        static vector<Date> vDates{
+            Date(15, July, 2016),
+            Date(15, October, 2016),
+            Date(15, May, 2017),
+            Date(13, September, 2017),
+            Date(15, July, 2018)
+        };
+
+        Array vTimes(vDates.size());
+        for (Size i = 0; i < vTimes.size(); ++i) {
+            vTimes[i] = dc.yearFraction(referenceDate, vDates[i]);
+        }
+
+        Array vols(vDates.size() + 1);
+        for (Size i = 0; i < vols.size(); ++i) {
+            vols[i] = lowerBound + (upperBound - lowerBound) * std::exp(-0.3 * i);
+        }
+
+        singleModels.push_back(QuantLib::ext::make_shared<FxBsPiecewiseConstantParametrization>(
+            ccy, spot, vTimes, vols));
+    }
+
+    // Create the correlation matrix.
+    Matrix createCorrelation() {
+
+        // Four different correlation matrices depending on type of two inflation components.
+        vector<vector<Real>> tmp;
+        tmp = {
+            //EUR1 EUR2 USD1 USD2 FX COM_USD1 COM_USD2 COM_EUR1 COM_EUR2
+            { 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR1
+            { 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR2
+            { 0.3, 0.1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD1
+            { 0.2, 0.2, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD2
+            { 0.3, 0.1, 0.1, 0.3, 1.0, 0.0, 0.0, 0.0, 0.0}, // FX
+            { 0.8, 0.2, 0.1, 0.4, 0.2, 1.0, 0.0, 0.0, 0.0}, // COM_USD1
+            { 0.6, 0.1, 0.2, 0.2, 0.5, 0.0, 1.0, 0.0, 0.0}, // COM_USD2
+            { 0.3, 0.2, 0.1, 0.1, 0.3, 0.2, 0.1, 1.0, 0.0}, // COM_EUR1
+            { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3, 1.0}, // COM_EUR2
+        };
+
+        /*tmp = {
+            //EUR1 EUR2 USD1 USD2 FX COM_USD1 COM_USD2 COM_EUR1 COM_EUR2
+            { 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR1
+            { 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // EUR2
+            { 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD1
+            { 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0}, // USD2
+            { 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0}, // FX
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0}, // COM_USD1
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0}, // COM_USD2
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0}, // COM_EUR1
+            { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, // COM_EUR2
+        };*/
+        
+
+        Matrix c(tmp.size(), tmp.size());
+        for (Size i = 0; i < tmp.size(); ++i) {
+            for (Size j = 0; j <= i; ++j) {
+                c[i][j] = c[j][i] = tmp[i][j];
+            }
+        }
+
+        return c;
+    }
+
+    SavedSettings backup;
+    Date referenceDate;
+    DayCounter dc;
+    
+    // IR
+    Handle<YieldTermStructure> eurYts;
+    Handle<YieldTermStructure> usdYts;
+
+    // FX
+    Handle<Quote> fxEurUsd;
+
+    // Commodities 2F Andersen
+    Handle<QuantExt::PriceTermStructure> comTSEur, comTSUsd;
+    Array seasonalityTimes;
+    QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization> comAndersenParametrizationA, comAndersenParametrizationB;
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comAndersenModelA, comAndersenModelB;
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfStateProcess> comAndersenProcessA, comAndersenProcessB;
+
+    // Model
+    QuantLib::ext::shared_ptr<CrossAssetModel> modelEuler;
+
+}; // IrHwFxBSComNFModelTestData
+
+} // anonymous namespace
+
+// Test case options
+vector<bool> irHwFlatVolsFlag{ true, false };
+vector<bool> comDriftFreeState{ false, true };
+
+BOOST_DATA_TEST_CASE(testIrHwFxBsComNfMartingaleProperty,
+    bdata::make(irHwFlatVolsFlag) * bdata::make(comDriftFreeState), irHwFlatVolsFlag, comDriftFreeState) {
+
+    BOOST_TEST_MESSAGE("Testing martingale property in irHw-fxBs-comNf model for Eulerdiscretizations...");
+    BOOST_TEST_MESSAGE("Using " << (true ? "" : "non-") << "flat volatilities.");
+
+    IrHwFxBsComNfModelTestData d(irHwFlatVolsFlag, comDriftFreeState);
+    BOOST_TEST_MESSAGE("get Euler state process");
+    QuantLib::ext::shared_ptr<StochasticProcess> process = d.modelEuler->stateProcess();
+
+    Size n = 5000;                          // number of paths
+    Size seed = 18;                         // rng seed
+    Time T = 2.0;                           // maturity of payoff
+    Time T2 = 20.0;                         // zerobond maturity
+    Size steps = static_cast<Size>(T * 40); // number of steps taken (euler)
+
+    BOOST_TEST_MESSAGE("build sequence generators");
+    LowDiscrepancy::rsg_type sg = LowDiscrepancy::make_sequence_generator(process->factors() * steps, seed);
+
+    BOOST_TEST_MESSAGE("build multi path generator");
+    TimeGrid grid(T, steps);
+    
+    if (auto tmp = QuantLib::ext::dynamic_pointer_cast<CrossAssetStateProcess>(process)) {
+        tmp->resetCache(grid.size() - 1);
+    }
+    MultiPathGenerator<LowDiscrepancy::rsg_type> pg(process, grid, sg, false);
+
+    accumulator_set<double, stats<tag::mean, tag::error_of<tag::mean> > > eurzb, usdzb, commodityA, commodityB;
+
+    BOOST_TEST_MESSAGE("Model dimension is: " << d.modelEuler->dimension());
+
+    // state layout depends on the number of aux (numeraire) states per HW component, so look up offsets
+    // dynamically instead of hard-coding them (aux state count differs between domestic and foreign ccy)
+    Size eurN = d.modelEuler->stateVariables(CrossAssetModel::AssetType::IR, 0);
+    Size usdN = d.modelEuler->stateVariables(CrossAssetModel::AssetType::IR, 1);
+    Size eurP = d.modelEuler->pIdx(CrossAssetModel::AssetType::IR, 0);
+    Size usdP = d.modelEuler->pIdx(CrossAssetModel::AssetType::IR, 1);
+    Size fxP = d.modelEuler->pIdx(CrossAssetModel::AssetType::FX, 0);
+    Size comAP = d.modelEuler->pIdx(CrossAssetModel::AssetType::COM, 0);
+    Size comBP = d.modelEuler->pIdx(CrossAssetModel::AssetType::COM, 1);
+    Size eurHwN = d.modelEuler->hw(0)->n();
+    Size usdHwN = d.modelEuler->hw(1)->n();
+    for (Size j = 0; j < n; ++j) {
+        Sample<MultiPath> path = pg.next();
+        Size l = path.value[0].length() - 1;
+        Array eurState(eurN), usdState(usdN);
+        for (Size k = 0; k < eurN; ++k)
+            eurState[k] = path.value[eurP + k][l];
+        for (Size k = 0; k < usdN; ++k)
+            usdState[k] = path.value[usdP + k][l];
+        Real fxusd = std::exp(path.value[fxP][l]);
+        Real coma1 = path.value[comAP][l];
+        Real coma2 = path.value[comAP + 1][l];
+        Real comb1 = path.value[comBP][l];
+        Real comb2 = path.value[comBP + 1][l];
+
+        Array eurX(eurState.begin(), eurState.begin() + eurHwN);
+        Array usdX(usdState.begin(), usdState.begin() + usdHwN);
+
+        // EUR zerobond
+        eurzb(d.modelEuler->hw(0)->discountBond(T, T2, eurX) / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
+        // USD zerobond
+        usdzb(d.modelEuler->hw(1)->discountBond(T, T2, usdX) * fxusd / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
+        // commodity forward prices
+        commodityA(d.modelEuler->comschwartznf(0)->forwardPrice(T, T2, {coma1, coma2}) / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
+        commodityB(d.modelEuler->comschwartznf(1)->forwardPrice(T, T2, {comb1, comb2}) * fxusd / d.modelEuler->numeraireRatio(0, T, eurState, d.eurYts));
+    }
+
+    BOOST_TEST_MESSAGE("\nEULER:");
+    BOOST_TEST_MESSAGE("EUR zb = " << mean(eurzb) << " +- " << error_of<tag::mean>(eurzb) << " vs analytical "
+                                   << d.eurYts->discount(T2));
+    BOOST_TEST_MESSAGE("USD zb = " << mean(usdzb) << " +- " << error_of<tag::mean>(usdzb) << " vs analytical "
+                                   << d.usdYts->discount(T2) * d.fxEurUsd->value());
+   
+    BOOST_TEST_MESSAGE("commodityA = " << mean(commodityA) << " +- " << error_of<tag::mean>(commodityA) << " vs analytical "
+                                      << d.comAndersenParametrizationA->priceCurve()->price(T2) * d.eurYts->discount(T));
+    
+    BOOST_TEST_MESSAGE("commodityB = " << mean(commodityB) << " +- " << error_of<tag::mean>(commodityB) << " vs analytical "
+                                      << d.comAndersenParametrizationB->priceCurve()->price(T2) * d.fxEurUsd->value() * d.usdYts->discount(T) );
+    
+    // a bit higher than for plain zero bond , since we look at indexed zero
+    // bonds, too
+    Real ev = d.eurYts->discount(T2);
+    Real tol = error_of<tag::mean>(eurzb);
+    if (std::abs(mean(eurzb) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for eurzb (Euler discr.),"
+                   "expected "
+                   << ev << ", got " << mean(eurzb) << ", tolerance " << tol);
+    ev = d.usdYts->discount(T2) * d.fxEurUsd->value();
+    tol = error_of<tag::mean>(usdzb);
+    if (std::abs(mean(usdzb) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for usdzb (Euler discr.),"
+                   "expected "
+                   << ev << ", got " << mean(usdzb) << ", tolerance " << tol);
+    // commodity A forward prices
+    ev = d.comAndersenParametrizationA->priceCurve()->price(T2) * d.eurYts->discount(T);
+    //TODO: review tolerance
+    tol = 2 * error_of<tag::mean>(commodityA);
+    if (std::abs(mean(commodityA) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for commodity A (Euler discr.),"
+                         "expected " << ev << ", got " << mean(commodityA) << " +- " << tol);
+
+    // commodity B forward prices
+    ev = d.comAndersenParametrizationB->priceCurve()->price(T2) * d.fxEurUsd->value() * d.usdYts->discount(T);
+    //TODO: review tolerance
+    tol = 2 * error_of<tag::mean>(commodityB);
+    if (std::abs(mean(commodityB) - ev) > tol)
+        BOOST_TEST_ERROR("Martingale test failed for commodity B (Euler discr.),"
+                         "expected " << ev << ", got " << mean(commodityB) << " +- " << tol);
+    
+} // testIrHwFxBsComNfMartingaleProperty
+
+BOOST_AUTO_TEST_CASE(testComNfAndersenCalibration) {
+
+    BOOST_TEST_MESSAGE("Testing the calibration of commodity Schwartz nf with Andersen param ...");
+
+    IrHwFxBsComNfModelTestData d;
+
+    QuantLib::ext::shared_ptr<CommoditySchwartzNfModel> comModel = QuantLib::ext::dynamic_pointer_cast<CommoditySchwartzNfModel>(d.modelEuler->comModel(0));
+    QL_REQUIRE(comModel, "commodity model is null pointer");
+
+    QuantLib::ext::shared_ptr<QuantExt::CommoditySchwartzNfFutureOptionEngine> engine =
+            QuantLib::ext::make_shared<QuantExt::CommoditySchwartzNfFutureOptionEngine>(comModel);
+    QL_REQUIRE(comModel, "commodity future option engine is null pointer");
+
+    std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper> > helpersFutOpt;
+    for (Size i = 0; i < d.seasonalityTimes.size(); ++i) {
+        Date maturity = lowerDate(d.seasonalityTimes[i], d.referenceDate, d.dc);
+        QuantLib::ext::shared_ptr<BlackCalibrationHelper> tmpFutOpt = QuantLib::ext::make_shared<FutureOptionHelper>(
+            maturity, 100, d.comTSEur, Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(0.20)));
+        tmpFutOpt->setPricingEngine(engine);
+        helpersFutOpt.push_back(tmpFutOpt);
+    }
+    LevenbergMarquardt lm(1E-8, 1E-8, 1E-8);
+    EndCriteria ec(1000, 500, 1E-8, 1E-8, 1E-8);
+
+    std::map<Size, bool> toCalibrate;
+    toCalibrate[0] = true; //sigmaShort
+    toCalibrate[1] = true; //sigmaLong
+    toCalibrate[2] = false; //rho
+    toCalibrate[3] = false; //kappa
+    toCalibrate[4] = false; //seasonality
+
+    BOOST_TEST_MESSAGE("Global calibration");
+    d.modelEuler->calibrateAndersenGlobal(CrossAssetModel::AssetType::COM, 0, helpersFutOpt, lm, ec, toCalibrate);
+
+    Real tol = 1E-6;
+    CommoditySchwartzNfAndersenCalibrationInfo andersenCalibInfo;
+
+    for (Size i = 0; i < helpersFutOpt.size(); ++i) {
+        Real marketValue = helpersFutOpt[i]->marketValue();
+        Real modelValue = helpersFutOpt[i]->modelValue();
+        Volatility modelVol = 0, marketVol = 0;//, volDiff = 0;
+        Real t = d.seasonalityTimes[i];
+        marketVol = helpersFutOpt[i]->volatility()->value();
+        modelVol = 0.0; //impliedVolatility(helpersFutOpt[i]);
+        Real calibratedSigmaShort = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(0)[0];
+        Real calibratedSigmaLong = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(1)[0];
+        Real calibratedRho = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(2)[0];
+        Real calibratedKappa = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(3)[0];
+        Array calibratedSeason = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(4);
+
+        andersenCalibInfo.andersenCalibrationData.push_back(CommoditySchwartzNfAndersenCalibrationData{t, modelVol, marketVol, modelValue, marketValue, 
+            calibratedSigmaShort, calibratedSigmaLong, calibratedRho, calibratedSeason, calibratedKappa});
+        andersenCalibInfo.valid = true;
+    }
+
+    std::map<std::string, QuantLib::ext::any> calibrationMaps = getAdditionalResultsMap(andersenCalibInfo);
+
+    try{
+        auto sigmaShort = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSigmaShort"]);
+        auto sigmaLong = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSigmaLong"]);
+        auto rho = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelCorrelation"]);
+        auto kappa = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelKappa"]);
+        auto seasonality = std::any_cast<std::vector<QuantLib::Array>>(calibrationMaps["CommoditySchwartzNfAndersenCalibrationModelSeasonality"]);
+        BOOST_TEST_MESSAGE("Calibrated parameters:");
+        BOOST_TEST_MESSAGE("SigmaShort " << std::setw(20) << std::hex << "SigmaLong " << std::setw(20) << std::hex << "Correlation " << std::setw(20) << std::hex << "Kappa " << std::setw(20) << std::hex << "Sesonality 1Y " << std::setw(20) << std::hex << "Sesonality 2Y " << std::setw(20) << std::hex << "Sesonality 3Y ");
+        for (Size i = 0; i < helpersFutOpt.size(); ++i)
+            BOOST_TEST_MESSAGE(std::fixed << std::setprecision(4) << sigmaShort[i] << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
+    }
+    catch (const std::bad_any_cast& e) {
+        BOOST_TEST_ERROR("Bad any_cast: " << e.what());
+    }
+    
+    BOOST_TEST_MESSAGE("Bootstrapping of seasonality");
+    // calibrate seasonality
+    CommoditySchwartzNfAndersenCalibrationInfo andersenCalibInfo2;
+    d.modelEuler->calibrateAndersenSeasonalityIterative(CrossAssetModel::AssetType::COM, 0, helpersFutOpt, lm, ec);
+
+    for (Size i = 0; i < helpersFutOpt.size(); ++i) {
+        Real marketValue = helpersFutOpt[i]->marketValue();
+        Real modelValue = helpersFutOpt[i]->modelValue();
+        if (std::fabs(marketValue - modelValue) > tol) {
+            BOOST_ERROR("calibration for com option helper #" << i << " failed, market premium is " << marketValue
+                                                             << " while model premium is " << modelValue);
+        }
+        Volatility modelVol = 0, marketVol = 0;//, volDiff = 0;
+        Real t = d.seasonalityTimes[i];
+        marketVol = helpersFutOpt[i]->volatility()->value();
+        modelVol = 0.0; //impliedVolatility(helpersFutOpt[i]);
+        Real calibratedSigmaShort = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(0)[0];
+        Real calibratedSigmaLong = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(1)[0];
+        Real calibratedRho = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(2)[0];
+        Real calibratedKappa = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(3)[0];
+        Array calibratedSeason = d.modelEuler->comschwartznf(0)->parametrization()->parameterValues(4);
+
+        andersenCalibInfo2.andersenCalibrationData.push_back(CommoditySchwartzNfAndersenCalibrationData{t, modelVol, marketVol, modelValue, marketValue, 
+            calibratedSigmaShort, calibratedSigmaLong, calibratedRho, calibratedSeason, calibratedKappa});
+        andersenCalibInfo2.valid = true;
+    }
+
+    std::map<std::string, QuantLib::ext::any> calibrationMaps2 = getAdditionalResultsMap(andersenCalibInfo2);
+
+    try{
+        auto sigmaShort = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSigmaShort"]);
+        auto sigmaLong = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSigmaLong"]);
+        auto rho = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelCorrelation"]);
+        auto kappa = std::any_cast<std::vector<QuantLib::Real>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelKappa"]);
+        auto seasonality = std::any_cast<std::vector<QuantLib::Array>>(calibrationMaps2["CommoditySchwartzNfAndersenCalibrationModelSeasonality"]);
+        BOOST_TEST_MESSAGE("Calibrated parameters:");
+        BOOST_TEST_MESSAGE("SigmaShort " << std::setw(15) << std::hex << "SigmaLong " << std::setw(15) << std::hex << "Correlation " << std::setw(15) << std::hex << "Kappa " << std::setw(15) << std::hex << "Sesonality 1Y " << std::setw(15) << std::hex << "Sesonality 2Y " << std::setw(15) << std::hex << "Sesonality 3Y ");
+        for (Size i = 0; i < helpersFutOpt.size(); ++i)
+            BOOST_TEST_MESSAGE(sigmaShort[i] << std::setprecision(4) << std::fixed << " " << std::setw(10) << std::hex << sigmaLong[i] << " " << std::setw(10) << std::hex << rho[i] << " " << std::setw(10) << std::hex << kappa[i] << " " << std::setw(10) << std::hex << seasonality[i][0] << " " << std::setw(10) << std::hex << seasonality[i][1] << " " << std::setw(10) << std::hex << seasonality[i][2]);
+    }
+    catch (const std::bad_any_cast& e) {
+        BOOST_TEST_ERROR("Bad any_cast: " << e.what());
+    }
+} // testComNfAndersenCalibration
 
 BOOST_AUTO_TEST_SUITE_END()
 

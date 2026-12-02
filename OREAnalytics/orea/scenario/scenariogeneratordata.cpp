@@ -19,7 +19,8 @@
 #include <orea/scenario/scenariogeneratorbuilder.hpp>
 #include <orea/scenario/simplescenariofactory.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -38,11 +39,11 @@ namespace analytics {
 
 void ScenarioGeneratorData::clear() {
     grid_ = QuantLib::ext::make_shared<DateGrid>();
+    cashflowGrid_ = QuantLib::ext::make_shared<DateGrid>();
 }
 
-void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) { 
-    grid_ = grid;
-    
+namespace {
+std::string getGridString(const QuantLib::ext::shared_ptr<DateGrid>& grid) {
     std::ostringstream oss;
     if (grid->tenors().size() == 0) {
         oss << "";
@@ -52,8 +53,30 @@ void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) {
             oss << ", " << grid->tenors()[i];
         }
     }
+    return oss.str();
+}
 
-    gridString_ = oss.str();
+QuantLib::ext::shared_ptr<DateGrid> makeGrid(const std::string& gridString, const Calendar& cal, const DayCounter& dc) {
+    std::vector<std::string> tokens;
+    boost::split(tokens, gridString, boost::is_any_of(","));
+    if (tokens.size() <= 2) {
+        return gridString.empty() ? QuantLib::ext::make_shared<DateGrid>()
+                                  : QuantLib::ext::make_shared<DateGrid>(gridString, cal, dc);
+    } else {
+        return QuantLib::ext::make_shared<DateGrid>(parseListOfValues<QuantLib::Period>(gridString, parsePeriod), cal,
+                                                    dc);
+    }
+}
+} // namespace
+
+void ScenarioGeneratorData::setGrid(QuantLib::ext::shared_ptr<DateGrid> grid) {
+    grid_ = std::move(grid);
+    gridString_ = getGridString(grid_);
+}
+
+void ScenarioGeneratorData::setCashflowGrid(QuantLib::ext::shared_ptr<DateGrid> cashflowGrid) {
+    cashflowGrid_ = std::move(cashflowGrid);
+    cashflowGridString_ = getGridString(cashflowGrid_);
 }
 
 void ScenarioGeneratorData::fromXML(XMLNode* root) {
@@ -61,21 +84,14 @@ void ScenarioGeneratorData::fromXML(XMLNode* root) {
     XMLNode* node = XMLUtils::getChildNode(sim, "Parameters");
     XMLUtils::checkNode(node, "Parameters");
 
-    std::string calString = XMLUtils::getChildValue(node, "Calendar", true);
-    Calendar cal = parseCalendar(calString);
-
-    std::string dcString = XMLUtils::getChildValue(node, "DayCounter", false);
-    DayCounter dc = dcString.empty() ? ActualActual(ActualActual::ISDA) : parseDayCounter(dcString);
-
     gridString_ = XMLUtils::getChildValue(node, "Grid", true);
-    std::vector<std::string> tokens;
-    boost::split(tokens, gridString_, boost::is_any_of(","));
-    if (tokens.size() <= 2) {
-        grid_ = QuantLib::ext::make_shared<DateGrid>(gridString_, cal, dc);
-    } else {
-        std::vector<Period> gridTenors = XMLUtils::getChildrenValuesAsPeriods(node, "Grid", true);
-        grid_ = QuantLib::ext::make_shared<DateGrid>(gridTenors, cal, dc);
-    }
+    grid_ = makeGrid(gridString_, parseCalendar(XMLUtils::getChildValue(node, "Calendar", false, "NullCalendar")),
+                     parseDayCounter(XMLUtils::getChildValue(node, "DayCounter", false, "ActActISDA")));
+
+    cashflowGridString_ = XMLUtils::getChildValue(node, "CashflowGrid", false);
+    cashflowGrid_ = makeGrid(cashflowGridString_,
+                       parseCalendar(XMLUtils::getChildValue(node, "CashflowGridCalendar", false, "NullCalendar")),
+                       parseDayCounter(XMLUtils::getChildValue(node, "CashflowGridDayCounter", false, "ActActISDA")));
     LOG("ScenarioGeneratorData grid points size = " << grid_->size());
 
     std::string sequenceTypeString = XMLUtils::getChildValue(node, "Sequence", true);
@@ -146,6 +162,16 @@ XMLNode* ScenarioGeneratorData::toXML(XMLDocument& doc) const {
             XMLUtils::addChild(doc, pNode, "Grid", gridString_);
         } else {
             XMLUtils::addGenericChildAsList(doc, pNode, "Grid", grid_->tenors());
+        }
+    }
+
+    if(cashflowGrid_) {
+        XMLUtils::addChild(doc, pNode, "CashflowGridCalendar", cashflowGrid_->calendar().name());
+        XMLUtils::addChild(doc, pNode, "CashflowGridDayCounter", cashflowGrid_->dayCounter().name());
+        if (!cashflowGridString_.empty()) {
+            XMLUtils::addChild(doc, pNode, "CashflowGrid", cashflowGridString_);
+        } else {
+            XMLUtils::addGenericChildAsList(doc, pNode, "CashflowGrid", cashflowGrid_->tenors());
         }
     }
 

@@ -25,6 +25,7 @@
 #include <qle/methods/multipathgeneratorbase.hpp>
 #include <qle/models/irlgm1fconstantparametrization.hpp>
 #include <qle/models/lgm.hpp>
+#include <qle/models/modelimpliedyieldtermstructure.hpp>
 #include <qle/pricingengines/analyticlgmswaptionengine.hpp>
 
 #include <ql/cashflows/couponpricer.hpp>
@@ -48,7 +49,7 @@
 #include <boost/accumulators/statistics/mean.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -149,7 +150,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
     // generate EPE by pricing representative swaptions
 
-    boost::timer::cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     for (Size i = 0; i < nTimes; ++i) {
         evalTimes[i] = dsc->timeFromReference(evalDates[i]);
 
@@ -166,8 +167,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
         }
         epe_repr[i] = npv;
     }
-    timer.stop();
-    BOOST_TEST_MESSAGE("EPE calculation via representative swaptions took " << timer.elapsed().wall * 1e-6 << "ms");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("EPE calculation via representative swaptions took " << timer * 1e-6 << "ms");
 
     // generate EPE with full simulation (reversion = 0, so LGM vol = black vol)
 
@@ -207,8 +208,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
         MultiPathGeneratorSobolBrownianBridge pgen(lgm->stateProcess(), grid);
 
-        auto lgm_dsc = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(lgm, dsc);
-        auto lgm_fwd = QuantLib::ext::make_shared<LgmImpliedYtsFwdFwdCorrected>(lgm, fwd);
+        auto lgm_dsc = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(Handle<IrModel>(lgm.currentLink()), dsc);
+        auto lgm_fwd = QuantLib::ext::make_shared<ModelImpliedYtsFwdFwdCorrected>(Handle<IrModel>(lgm.currentLink()), fwd);
 
         auto lgmEuribor = swapIndexBase->iborIndex()->clone(Handle<YieldTermStructure>(lgm_fwd));
 
@@ -232,7 +233,7 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
 
         Swap lgmUnderlying(lgmLinkedUnderlying, {isPayer, !isPayer});
 
-        timer.start();
+        timer = QuantExt::os::nanosecondsClock();
         auto lgmSwapEngine = QuantLib::ext::make_shared<DiscountingSwapEngine>(Handle<YieldTermStructure>(lgm_dsc));
         lgmUnderlying.setPricingEngine(lgmSwapEngine);
         std::vector<accumulator_set<double, stats<tag::mean>>> acc(nTimes);
@@ -240,8 +241,8 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
             auto currentFixing = requiredFixings.begin();
             MultiPath path = pgen.next().value;
             for (Size i = 0; i < nTimes; ++i) {
-                lgm_dsc->move(evalDates[i], path[0][i + 1]);
-                lgm_fwd->move(evalDates[i], path[0][i + 1]);
+                lgm_dsc->move(evalDates[i], Array{path[0][i + 1]});
+                lgm_fwd->move(evalDates[i], Array{path[0][i + 1]});
                 Settings::instance().evaluationDate() = evalDates[i];
                 while (currentFixing != requiredFixings.end() && evalDates[i] >= *currentFixing) {
                     Date evalDateAdj =
@@ -249,19 +250,17 @@ void runTest(const std::vector<Real>& nominals, const bool isPayer, const Real e
                     lgmEuribor->addFixing(*currentFixing, lgmEuribor->fixing(evalDateAdj), false);
                     ++currentFixing;
                 }
-                acc[i](std::max(lgmUnderlying.NPV(), 0.0) / lgm->numeraire(evalTimes[i], path[0][i + 1]));
+                acc[i](std::max(lgmUnderlying.NPV(), 0.0) / lgm->numeraireRatio(evalTimes[i], path[0][i + 1]));
             }
             Settings::instance().evaluationDate() = today;
-            QL_DEPRECATED_DISABLE_WARNING
-            IndexManager::instance().clearHistory(lgmEuribor->name());
-            QL_DEPRECATED_ENABLE_WARNING
+            lgmEuribor->clearFixings();
         }
         for (Size i = 0; i < nTimes; ++i) {
             epe_sim[i] = mean(acc[i]);
             BOOST_TEST_MESSAGE(epe_sim[i] << (i < nTimes - 1 ? "," : ""));
         }
-        timer.stop();
-        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer.elapsed().wall * 1e-6 << "ms");
+        timer = QuantExt::os::nanosecondsClock() - timer;
+        BOOST_TEST_MESSAGE("EPE calculation via full simulation took " << timer * 1e-6 << "ms");
     } else {
         BOOST_REQUIRE(cachedSimResults.size() == nTimes);
         for (Size i = 0; i < nTimes; ++i)

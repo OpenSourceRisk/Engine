@@ -168,17 +168,24 @@ public:
 } // namespace ore
 
 %shared_ptr(ore::data::CommoditySchwartzData)
+%shared_ptr(ore::data::CommoditySchwartz1fData)
 namespace ore {
 namespace data {
 class CommoditySchwartzData {
 public:
-    CommoditySchwartzData();
     std::string& name();
     std::string& currency();
     std::vector<std::string>& optionExpiries();
     std::vector<std::string>& optionStrikes();
-    void fromXML(ore::data::XMLNode* node);
-    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc);
+    virtual void fromXML(ore::data::XMLNode* node) = 0;
+    virtual ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const = 0;
+};
+
+class CommoditySchwartz1fData : public CommoditySchwartzData {
+public:
+    CommoditySchwartz1fData();
+    void fromXML(ore::data::XMLNode* node) override;
+    ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 };
 } // namespace data
 } // namespace ore
@@ -360,8 +367,8 @@ public:
           return ext::make_shared<ore::data::InstantaneousCorrelations>(self->correlations());
       }
 
-      void setCorrelation(const ore::data::CorrelationFactor& factor1,
-                          const ore::data::CorrelationFactor& factor2,
+      void setCorrelation(const ore::data::RiskFactor& factor1,
+                          const ore::data::RiskFactor& factor2,
                           QuantLib::Real correlation) {
           ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
           builder.addCorrelation(factor1, factor2, correlation);
@@ -373,13 +380,13 @@ public:
                                const std::string& name2, QuantLib::Size index2,
                                QuantLib::Real correlation) {
           ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
-          builder.addCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                 oreplusMakeCorrelationFactor(type2, name2, index2), correlation);
+          builder.addCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                 oreplusMakeRiskFactor(type2, name2, index2), correlation);
           self->setCorrelations(builder.correlations());
       }
 
-      QuantLib::Real correlationValue(const ore::data::CorrelationFactor& factor1,
-                                      const ore::data::CorrelationFactor& factor2) const {
+      QuantLib::Real correlationValue(const ore::data::RiskFactor& factor1,
+                                      const ore::data::RiskFactor& factor2) const {
           ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
           return builder.getCorrelation(factor1, factor2)->value();
       }
@@ -388,8 +395,8 @@ public:
                                       QuantLib::Size index1, const std::string& type2,
                                       const std::string& name2, QuantLib::Size index2) const {
                     ore::data::CorrelationMatrixBuilder builder = oreplusCorrelationBuilderFromMap(self->correlations());
-                    return builder.getCorrelation(oreplusMakeCorrelationFactor(type1, name1, index1),
-                                                                                oreplusMakeCorrelationFactor(type2, name2, index2))
+                    return builder.getCorrelation(oreplusMakeRiskFactor(type1, name1, index1),
+                                                                                oreplusMakeRiskFactor(type2, name2, index2))
                             ->value();
       }
     }

@@ -41,8 +41,9 @@ public:
     // IrModel interface
 
     Measure measure() const override { return measure_; }
+    Discretization discretization() const { return discretization_; }
 
-    const QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
+    QuantLib::ext::shared_ptr<Parametrization> parametrizationBase() const override { return parametrization_; }
 
     Handle<YieldTermStructure> termStructure() const override { return parametrization_->termStructure(); }
 
@@ -57,9 +58,14 @@ public:
                                 const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
                                     Handle<YieldTermStructure>()) const override;
 
-    QuantLib::Real numeraire(const QuantLib::Time t, const QuantLib::Array& x,
-                             const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
-                                 Handle<YieldTermStructure>()) const override;
+    bool supportsDiscountBondPrecomputation() const override { return true; }
+    Array precomputeDiscountBondParameters(
+        Time t, Time T, const Handle<YieldTermStructure>& discountCurve = Handle<YieldTermStructure>()) const override;
+    Real discountBond(const Array& parameters, const Array& x) const override;
+
+    QuantLib::Real numeraireRatio(const QuantLib::Time t, const QuantLib::Array& x,
+                                  const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
+                                      Handle<YieldTermStructure>()) const override;
 
     QuantLib::Real shortRate(const QuantLib::Time t, const QuantLib::Array& x,
                              const QuantLib::Handle<QuantLib::YieldTermStructure>& discountCurve =
@@ -93,11 +99,8 @@ public:
     /*! get info on how the model was calibrated */
     const HwCalibrationInfo& getCalibrationInfo() const { return calibrationInfo_; }
 
-    /*! observer and linked calibrated model interface */
-    void update() override;
+    /*! linked calibrated model interface */
     void generateArguments() override;
-
-    ext::shared_ptr<IrModel> clone() const override;
 
 private:
     QuantLib::ext::shared_ptr<IrHwParametrization> parametrization_;

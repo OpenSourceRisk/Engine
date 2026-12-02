@@ -4,11 +4,14 @@
  All rights reserved.
 """
 
+import subprocess
 import os, sys, math, codecs, shutil, platform
+from pathlib import Path
 if sys.version_info < (3,10):
     from distutils.cmd import Command
     from distutils.command.build_ext import build_ext
     from distutils.command.build import build
+    from distutils.command.build_py import build_py
     from distutils.ccompiler import get_default_compiler
     from distutils.core import setup, Extension
     from distutils import sysconfig
@@ -16,8 +19,12 @@ else:
     from setuptools import Command
     from setuptools.command.build_ext import build_ext
     from setuptools.command.build import build
+    from setuptools.command.build_py import build_py
     from setuptools._distutils.ccompiler import get_default_compiler
     from setuptools import setup, Extension
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+ORE_DIR = SCRIPT_DIR.parent
 
 class test(Command):
     # Original version of this class posted
@@ -31,7 +38,7 @@ class test(Command):
 
     def initialize_options(self):
         self.build_base = 'build'
-        self.test_dir = 'test'
+        self.test_dir = os.path.join(SCRIPT_DIR, 'test')
 
     def finalize_options(self):
         build = self.get_finalized_command('build')
@@ -68,17 +75,17 @@ class my_wrap(Command):
            print('Warning: You have SWIG {} installed, but at least SWIG 3.0.1'
                  ' is recommended for MacOS/Linux and SWIG 4.3.0 for Windows. \nSome features may not work.'
                  .format(swig_version))
-        ql_swig_dir = os.path.join("QuantLib-SWIG","SWIG")
-        qle_swig_dir = os.path.join("QuantExt-SWIG","SWIG")
-        oredata_swig_dir = os.path.join("OREData-SWIG","SWIG")
-        orea_swig_dir = os.path.join("OREAnalytics-SWIG","SWIG")
-        os.system('swig -python -c++ ' +
-                  '-I%s ' % ql_swig_dir +
-                  '-I%s ' % qle_swig_dir +
-                  '-I%s ' % oredata_swig_dir +
-                  '-I%s ' % orea_swig_dir +
-                  '-o oreanalytics_wrap.cpp ' +
-                  os.path.join("OREAnalytics-SWIG","SWIG","oreanalytics.i"))
+        ql_swig_dir = os.path.join(SCRIPT_DIR, "QuantLib-SWIG","SWIG")
+        qle_swig_dir = os.path.join(SCRIPT_DIR, "QuantExt-SWIG","SWIG")
+        oredata_swig_dir = os.path.join(SCRIPT_DIR, "OREData-SWIG","SWIG")
+        orea_swig_dir = os.path.join(SCRIPT_DIR, "OREAnalytics-SWIG","SWIG")
+        subprocess.run(['swig', '-python', '-c++',
+                        '-I{}'.format(ql_swig_dir),
+                        '-I{}'.format(qle_swig_dir),
+                        '-I{}'.format(oredata_swig_dir),
+                        '-I{}'.format(orea_swig_dir),
+                        '-o', str(os.path.join(SCRIPT_DIR, 'oreanalytics_wrap.cpp')),
+                        os.path.join(SCRIPT_DIR, "OREAnalytics-SWIG","SWIG","oreanalytics.i")])
 
 class my_build(build):
     user_options = build.user_options + [
@@ -91,6 +98,27 @@ class my_build(build):
         self.static = None
     def finalize_options(self):
         build.finalize_options(self)
+
+class my_build_py(build_py):
+    def run(self):
+        build_py.run(self)
+        ore_module = os.path.join(self.build_lib, 'ORE.py')
+        if os.path.isfile(ore_module):
+            with open(ore_module, 'r', encoding='utf-8') as module_file:
+                content = module_file.read()
+            content = content.replace('_QuantLib', '_ORE').replace('_OREP', '_ORE')
+            with open(ore_module, 'w', encoding='utf-8') as module_file:
+                module_file.write(content)
+        xsd_files = list((ORE_DIR / 'xsd').glob('*.xsd'))
+        if not xsd_files:
+            xsd_files = list((SCRIPT_DIR / 'xsd').glob('*.xsd'))
+        if not xsd_files:
+            raise RuntimeError('No XSD schemas found in {} or {}'.format(
+                ORE_DIR / 'xsd', SCRIPT_DIR / 'xsd'))
+        xsd_pkg_dir = Path(self.build_lib) / 'ore_schemas'
+        xsd_pkg_dir.mkdir(parents=True, exist_ok=True)
+        for xsd_file in xsd_files:
+            shutil.copy2(str(xsd_file), str(xsd_pkg_dir))
 
 class my_build_ext(build_ext):
     user_options = build_ext.user_options + [
@@ -176,11 +204,10 @@ class my_build_ext(build_ext):
                 BOOST_LIB = self.get_var('BOOST_LIB64')
             except:
                 BOOST_LIB = self.get_var('BOOST_LIB32')
-            ORE_DIR = os.path.join('..')
+            ORE_DIR = Path(__file__).resolve().parent.parent
 
             # ADD INCLUDE DIRECTORIES
             self.include_dirs.append(self.validate_path(BOOST_DIR))
-            #self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'build', 'QuantLib')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'QuantLib')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'QuantExt')))
             self.include_dirs.append(self.validate_path(os.path.join(ORE_DIR, 'OREData')))
@@ -198,18 +225,20 @@ class my_build_ext(build_ext):
             ORE_BUILD_DIR = os.path.join(ORE_DIR,"build")
             
             # for internal use
-            if(os.path.exists(os.path.join("..","..","build"))):
-                ORE_BUILD_DIR = os.path.join("..","..","build","ore")
+            if(os.path.exists(os.path.join(ORE_DIR.parent,"build"))):
+                ORE_BUILD_DIR = os.path.join(ORE_DIR.parent,"build","ore")
                 print("ORE BUILD DIR: ", ORE_BUILD_DIR)
 
             try:
                 self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantLib")))
+                self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantExt")))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantLib', 'ql', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantExt', 'qle', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREData', 'ored', target)))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREAnalytics', 'orea', target)))
             except:
                 self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantLib")))
+                self.include_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, "QuantExt")))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantLib', 'ql')))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'QuantExt', 'qle')))
                 self.library_dirs.append(self.validate_path(os.path.join(ORE_BUILD_DIR, 'OREData', 'ored')))
@@ -249,10 +278,13 @@ class my_build_ext(build_ext):
                     extra_compile_args.append('/MD')
 
         elif compiler == 'unix':
-            ql_compile_args = \
-                os.popen('./oreanalytics-config --cflags').read()[:-1].split()
-            ql_link_args = \
-                os.popen('./oreanalytics-config --libs').read()[:-1].split()
+            config_script = str(SCRIPT_DIR / 'oreanalytics-config')
+            ql_compile_args = subprocess.run(
+                [config_script, '--cflags'], cwd=str(SCRIPT_DIR), check=True,
+                stdout=subprocess.PIPE, text=True).stdout.split()
+            ql_link_args = subprocess.run(
+                [config_script, '--libs'], cwd=str(SCRIPT_DIR), check=True,
+                stdout=subprocess.PIPE, text=True).stdout.split()
 
             self.define += [ (arg[2:],None) for arg in ql_compile_args
                              if arg.startswith('-D') ]
@@ -274,6 +306,9 @@ class my_build_ext(build_ext):
             extra_link_args = [ arg for arg in ql_link_args
                                 if not arg.startswith('-L')
                                 if not arg.startswith('-l') ]
+            if sys.platform.startswith('darwin'):
+                if '-Wl,-headerpad_max_install_names' not in extra_link_args:
+                    extra_link_args.append('-Wl,-headerpad_max_install_names') 
             if 'LDFLAGS' in os.environ:
                 extra_link_args += os.environ['LDFLAGS'].split()
 
@@ -323,7 +358,7 @@ classifiers = [
 ]
 
 setup(name             = "open-source-risk-engine",
-      version          = "1.8.17.0",
+      version          = "1.8.18.0",
       description      = "Python bindings for the OREAnalytics library",
       long_description = """
 OREAnalytics (http://opensourcerisk.org/) is a C++ library for financial quantitative
@@ -333,17 +368,21 @@ framework for quantitative finance.
       author           = "Quaternion Risk Management",
       author_email     = "info@quaternion.com",
       url              = "http://opensourcerisk.org/",
-      license          = codecs.open('LICENSE.txt','r+',
+      license          = codecs.open(str(SCRIPT_DIR / 'LICENSE.txt'),'r+',
                                      encoding='utf8').read(),
       classifiers      = classifiers,
       py_modules       = ['__init__','ORE'],
+      packages         = ['ore_schemas'],
+      package_dir      = {'': str(SCRIPT_DIR)},
+      package_data     = {'ore_schemas': ['*.xsd']},
       ext_modules      = [Extension("_ORE",
-                                    ["oreanalytics_wrap.cpp"])
+                                    [str(SCRIPT_DIR / "oreanalytics_wrap.cpp")])
                          ],
       data_files       = datafiles,
       cmdclass         = {'test': test,
                           'wrap': my_wrap,
                           'build': my_build,
+                          'build_py': my_build_py,
                           'build_ext': my_build_ext
                           }
       )

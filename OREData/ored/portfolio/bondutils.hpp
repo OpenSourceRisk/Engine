@@ -24,14 +24,19 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/referencedata.hpp>
-#include <qle/indexes/bondindex.hpp>
 #include <string_view>
+
+namespace QuantExt {
+class BondFuturesIndex;
+}
 
 namespace ore {
 namespace data {
+
+class BondFutureReferenceDatum;
+class LegData;
 
 //! Populate bond data from name and ReferenceDataManager
 /*! The following elements are references and updated, if empty:

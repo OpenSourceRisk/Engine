@@ -14,7 +14,10 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/barrieroptionwrapper.hpp>
 #include <ored/portfolio/builders/fxbarrieroption.hpp>
 #include <ored/portfolio/builders/equitybarrieroption.hpp>
@@ -51,9 +54,9 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     checkBarriers();
 
     QL_REQUIRE(barrier_.levels().size() > 0 && barrier_.levels().size() <= 2, "BarrierOption must have 1 or 2 levels");
+    bool isSingleBarrier = barrier_.levels().size() == 1;
     QL_REQUIRE(option_.style() == "European", "Option Style unknown: " << option_.style());
     QL_REQUIRE(option_.exerciseDates().size() == 1, "Invalid number of exercise dates");
-        
     // get the expiry date
     Date expiryDate = parseDate(option_.exerciseDates().front());
     Date payDate = expiryDate;
@@ -102,8 +105,6 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // QL does not have an FXBarrierOption, so we add a barrier option and a vanilla option here and wrap
     // it in a composite to get the notional in.
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     Settlement::Type settleType = parseSettlementType(option_.settlement());
     Position::Type positionType = parsePositionType(option_.longShort());
 
@@ -139,41 +140,47 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     } else {
         vanilla = QuantLib::ext::make_shared<VanillaOption>(payoff, exercise);
     }
-    
-    boost::variant<Barrier::Type, DoubleBarrier::Type> barrierType;
-    if (barrier_.levels().size() < 2) {
-        barrierType = parseBarrierType(barrier_.type());
-        barrier = QuantLib::ext::make_shared<QuantLib::BarrierOption>(boost::get<Barrier::Type>(barrierType), barrier_.levels()[0].value(), 
+
+
+    Barrier::Type singleBarrierType;
+    DoubleBarrier::Type doubleBarrierType;
+    if (isSingleBarrier) {
+        singleBarrierType = parseBarrierType(barrier_.type());
+        barrier = ext::make_shared<QuantLib::BarrierOption>(singleBarrierType, barrier_.levels()[0].value(), 
             rebate, payoff, exercise);
     } else {
-        barrierType = parseDoubleBarrierType(barrier_.type());
-        barrier = QuantLib::ext::make_shared<QuantLib::DoubleBarrierOption>(boost::get<DoubleBarrier::Type>(barrierType),
+        doubleBarrierType = parseDoubleBarrierType(barrier_.type());
+        barrier = ext::make_shared<QuantLib::DoubleBarrierOption>(doubleBarrierType,
             barrier_.levels()[0].value(), barrier_.levels()[1].value(), rebate, payoff, exercise);
     }
     int strictBarrier = barrier_.strictComparison() ? boost::lexical_cast<int>(barrier_.strictComparison().value()) : 0;
 
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine> barrierEngine = barrierPricingEngine(engineFactory, expiryDate, payDate);
-    QuantLib::ext::shared_ptr<QuantLib::PricingEngine> vanillaEngine = vanillaPricingEngine(engineFactory, expiryDate, payDate);
-   
+    ext::shared_ptr<QuantLib::PricingEngine> barrierEngine = barrierPricingEngine(engineFactory, expiryDate, payDate);
+    ext::shared_ptr<QuantLib::PricingEngine> vanillaEngine = vanillaPricingEngine(engineFactory, expiryDate, payDate);
+
     // set pricing engines
     barrier->setPricingEngine(barrierEngine);
     vanilla->setPricingEngine(vanillaEngine);
 
     QuantLib::ext::shared_ptr<QuantLib::Index> index = getIndex();
     const QuantLib::Handle<QuantLib::Quote>& spot = spotQuote();
-    if (barrier_.levels().size() < 2) {
-        instWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(
-            barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
-            settleType == Settlement::Physical ? true : false, vanilla, boost::get<Barrier::Type>(barrierType), spot,
-            barrier_.levels()[0].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
-            tradeMultiplier(), additionalInstruments, additionalMultipliers, barrier_.overrideTriggered(),
+    auto underlying = QuantLib::ext::make_shared<VanillaInstrument>(vanilla, npvCurrency_,
+        envelope().additionalField("discount_curve", false));
+    if (isSingleBarrier) {
+        instWrapper = QuantLib::ext::make_shared<SingleBarrierOptionWrapper>(barrier, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
+            expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
+            singleBarrierType, spot, barrier_.levels()[0].value(), rebate, tradeCurrency(),
+            startDate_, index, calendar_, tradeMultiplier(), tradeMultiplier(),
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, barrier_.overrideTriggered(),
             getLowIndex(), getHighIndex(), strictBarrier);
     } else {
-        instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(
-            barrier, positionType == Position::Long ? true : false, expiryDate, payDate,
-            settleType == Settlement::Physical ? true : false, vanilla, boost::get<DoubleBarrier::Type>(barrierType),
-            spot, barrier_.levels()[0].value(), barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_,
-            index, calendar_, tradeMultiplier(), tradeMultiplier(), additionalInstruments, additionalMultipliers,
+        instWrapper = QuantLib::ext::make_shared<DoubleBarrierOptionWrapper>(barrier, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType == Position::Long ? true : false,
+            expiryDate, payDate, settleType == Settlement::Physical ? true : false, underlying,
+            doubleBarrierType, spot, barrier_.levels()[0].value(),
+            barrier_.levels()[1].value(), rebate, tradeCurrency(), startDate_, index, calendar_, tradeMultiplier(),
+            tradeMultiplier(), std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{},
             barrier_.overrideTriggered(), getLowIndex(), getHighIndex(), strictBarrier);
     }
     instrument_ = instWrapper;
@@ -196,7 +203,7 @@ void BarrierOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     // Add additional premium payments
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, bsInd * tradeMultiplier(), option_.premiumData(), -bsInd,
+    instrument_->addPremiums(bsInd * tradeMultiplier(), option_.premiumData(), -bsInd,
                 tradeCurrency(), discountCurve, engineFactory, engineFactory->configuration(MarketContext::pricing));
 }
 
@@ -346,7 +353,7 @@ void EquityOptionWithBarrier::build(const QuantLib::ext::shared_ptr<ore::data::E
     // Notional - we really need todays spot to get the correct notional.
     // But rather than having it move around we use strike * quantity
     notional_ = tradeStrike_.value() * quantity_;
-    notionalCurrency_ = parseCurrencyWithMinors(tradeStrike_.currency()).code();
+    notionalCurrency_ = CurrencyParser::instance().parseCurrencyWithMinors(tradeStrike_.currency()).code();
 
     eqIndex_ = ef->market()->equityCurve(equityName()).currentLink();
 
@@ -364,7 +371,7 @@ void EquityOptionWithBarrier::additionalFromXml(XMLNode* node) {
         tmp = XMLUtils::getChildNode(node, "Name");
     equityUnderlying_.fromXML(tmp);
     currencyStr_ = XMLUtils::getChildValue(node, "Currency", true);
-    currency_ = parseCurrencyWithMinors(currencyStr_);
+    currency_ = CurrencyParser::instance().parseCurrencyWithMinors(currencyStr_);
     tradeStrike_.fromXML(node);
     quantity_ = XMLUtils::getChildValueAsDouble(node, "Quantity", true);
 }

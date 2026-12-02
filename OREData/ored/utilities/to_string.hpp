@@ -23,11 +23,17 @@
 
 #pragma once
 
-#include <ql/time/date.hpp>
-#include <ql/time/period.hpp>
-
+#include <cstddef>
 #include <set>
 #include <sstream>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace QuantLib {
+class Date;
+class Period;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {
@@ -70,7 +76,7 @@ template <class T>  std::string to_string(const std::vector<T>& vec, const std::
         if (i < vec.size() - 1)
             oss << sep;
     }
-    return oss.str();    
+    return oss.str();
 }
 
 //! Convert set to std::string
@@ -86,7 +92,7 @@ template <class T>  std::string to_string(const std::set<T>& set, const std::str
             oss << sep;
         count++;
     }
-    return oss.str();    
+    return oss.str();
 }
 
 //! Convert type to std::string
@@ -99,5 +105,14 @@ template <class T> std::string to_string(const T& t) {
     oss << t;
     return oss.str();
 }
+
+/*!
+ * Utility to allow std::variant to be converted to std::string.
+ * \ingroup utilities
+ */
+template <typename... Ts> std::string to_string(const std::variant<Ts...>& v) {
+    return std::visit([](const auto& value) { return to_string(value); }, v);
+}
+
 } // namespace data
 } // namespace ore

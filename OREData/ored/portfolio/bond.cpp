@@ -18,16 +18,21 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/algorithm/string/join.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/bondutils.hpp>
 #include <ored/portfolio/builders/bond.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/cashflows/cpicoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
@@ -303,7 +308,9 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
                                                bondData_.referenceCurveId(), bondData_.incomeCurveId()));
     setSensitivityTemplate(*bondBuilder);
     addProductModelEngine(*bondBuilder);
-    instrument_.reset(new VanillaInstrument(bond, mult));
+    std::vector<LegInfo> legInfo{{bond->cashflows(), bondData_.currency(), bondData_.isPayer()}};
+    instrument_.reset(new VanillaInstrument(bond, bondData_.currency(),
+        envelope().additionalField("discount_curve", false), mult, {}, {}, std::move(legInfo)));
 
     npvCurrency_ = bondData_.currency();
     maturity_ = bond->cashflows().back()->date();
@@ -312,11 +319,6 @@ void Bond::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory) 
     notionalCurrency_ = bondData_.currency();
 
     issuer_ = bondData_.issuerId();
-
-    // Add legs (only 1)
-    legs_ = {bond->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {bondData_.isPayer()};
 
     DLOG("Bond::build() finished for trade " << id());
 }

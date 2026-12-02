@@ -21,6 +21,7 @@
 #include <qle/math/randomvariable.hpp>
 
 #include <unordered_map>
+#include <variant>
 
 namespace QuantLib {
 class SVD;
@@ -30,12 +31,20 @@ namespace QuantExt {
 
 class RandomVariableRegressionCache {
 public:
+    using DataQR = std::tuple<QuantLib::ext::shared_ptr<QuantLib::Matrix>, QuantLib::ext::shared_ptr<QuantLib::Matrix>,
+                              QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>>>;
+    using DataSVD = QuantLib::ext::shared_ptr<QuantLib::SVD>;
+    using DataNormal =
+        std::tuple<QuantLib::ext::shared_ptr<QuantLib::Matrix>, QuantLib::ext::shared_ptr<QuantLib::Matrix>,
+                   QuantLib::ext::shared_ptr<QuantLib::Matrix>, QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>>>;
+    using Data = std::variant<std::monostate, DataQR, DataSVD, DataNormal>;
+
     class Key {
     public:
         Key() = default;
         Key(const std::vector<const RandomVariable*>& regressor,
             const std::vector<std::function<RandomVariable(const std::vector<const RandomVariable*>&)>>& basisFn,
-            const Filter& filter, const RandomVariableRegressionMethod regressionMethod);
+            const Filter& filter, const RandomVariable& weights, const RandomVariableRegressionMethod regressionMethod);
         std::size_t operator()() const;
 
     private:
@@ -43,17 +52,11 @@ public:
     };
 
     // maxSize is in byte
-    RandomVariableRegressionCache(const std::size_t maxSize = 1024 * 1024 * 512);
+    explicit RandomVariableRegressionCache(const std::size_t maxSize = 1024 * 1024 * 512);
 
-    bool hasMatrixDecomposition(const Key& key) const;
-    void getMatrixDecomposition(const Key& key, QuantLib::ext::shared_ptr<QuantLib::Matrix>& q,
-                                QuantLib::ext::shared_ptr<QuantLib::Matrix>& r,
-                                QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>>& lipvt,
-                                QuantLib::ext::shared_ptr<QuantLib::SVD>& svd) const;
-    void addMatrixDecomposition(const Key& key, QuantLib::ext::shared_ptr<QuantLib::Matrix> q,
-                                QuantLib::ext::shared_ptr<QuantLib::Matrix> r,
-                                QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>> lipvt,
-                                QuantLib::ext::shared_ptr<QuantLib::SVD> svd);
+    bool has(const Key& key) const;
+    Data get(const Key& key) const;
+    void add(const Key& key, Data d);
 
     // number of entries
     std::size_t size() const { return data_.size(); }
@@ -64,14 +67,8 @@ public:
     std::size_t del() const { return cacheDelete_; }
 
 private:
-    struct MatrixDecompData {
-        std::size_t size() const;
-        QuantLib::ext::shared_ptr<QuantLib::Matrix> q = nullptr;
-        QuantLib::ext::shared_ptr<QuantLib::Matrix> r = nullptr;
-        QuantLib::ext::shared_ptr<std::vector<QuantLib::Size>> lipvt = nullptr;
-        QuantLib::ext::shared_ptr<QuantLib::SVD> svd = nullptr;
-    };
-    std::unordered_map<std::size_t, MatrixDecompData> data_;
+    std::unordered_map<std::size_t, Data> data_;
+
     std::size_t maxSize_;
     mutable std::size_t dataSize_ = 0;
     mutable std::size_t cacheHit_ = 0;

@@ -346,7 +346,7 @@ public:
     ore::data::XMLNode* toXML(ore::data::XMLDocument& doc) const override;
 
     const std::string& forecastingCurve() const;
-    const std::string& currency() const;
+    std::string currency() const;
     const std::string& calendar() const;
     const Type& type() const;
     const std::string& equitySpotQuoteID() const;
@@ -736,13 +736,15 @@ public:
                             const std::string& interp = "VannaVolga2",
                             const std::string& conventionsID = "",
                             const std::vector<QuantLib::Size>& smileDelta = std::vector<QuantLib::Size>(1, 25),
-                            const std::string& smileExtrapolation = "Flat") {
+                            const std::string& smileExtrapolation = "Flat",
+                            const FXVolatilityCurveConfig::TimeInterpolation& timeInterpolation =
+                                FXVolatilityCurveConfig::TimeInterpolation::V) {
         return new ore::data::FXVolatilityCurveConfig(curveID, curveDescription, dimension,
                                                      expiries, deltas, fxSpotID,
                                                      fxForeignCurveID, fxDomesticCurveID,
                                                      dayCounter, calendar,
                                                      interp, conventionsID,
-                                                     smileDelta, smileExtrapolation);
+                                                     smileDelta, smileExtrapolation, timeInterpolation);
     }
     FXVolatilityCurveConfig(const std::string& curveID, const std::string& curveDescription,
                             const FXVolatilityCurveConfig::Dimension& dimension,
@@ -756,13 +758,15 @@ public:
                             const FXVolatilityCurveConfig::SmileInterpolation& interp,
                             const std::string& conventionsID = "",
                             const std::vector<QuantLib::Size>& smileDelta = std::vector<QuantLib::Size>(1, 25),
-                            const std::string& smileExtrapolation = "Flat") {
+                            const std::string& smileExtrapolation = "Flat",
+                            const FXVolatilityCurveConfig::TimeInterpolation& timeInterpolation =
+                                FXVolatilityCurveConfig::TimeInterpolation::V) {
         return new ore::data::FXVolatilityCurveConfig(curveID, curveDescription, dimension,
                                                      expiries, deltas, fxSpotID,
                                                      fxForeignCurveID, fxDomesticCurveID,
                                                      dayCounter, calendar,
                                                      interp, conventionsID,
-                                                     smileDelta, smileExtrapolation);
+                                                     smileDelta, smileExtrapolation, timeInterpolation);
     }
 }
 

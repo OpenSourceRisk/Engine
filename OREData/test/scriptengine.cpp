@@ -20,9 +20,10 @@
 #include <boost/test/unit_test.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 
 #include <ored/scripting/astprinter.hpp>
+#include <ored/scripting/engines/scriptedinstrumentamccalculator.hpp>
 #include <ored/scripting/models/blackscholes.hpp>
 #include <ored/scripting/models/dummymodel.hpp>
 #include <ored/scripting/models/heston.hpp>
@@ -59,8 +60,6 @@
 
 using namespace ore::data;
 using namespace QuantExt;
-using boost::timer::cpu_timer;
-using boost::timer::default_places;
 
 BOOST_FIXTURE_TEST_SUITE(OREDataTestSuite, ore::data::TopLevelFixture)
 
@@ -94,10 +93,193 @@ RandomVariable executeScript(const std::string& script, const QuantLib::ext::sha
     ScriptEngine engine(parser.ast(), context, QuantLib::ext::make_shared<DummyModel>(1));
     BOOST_REQUIRE_NO_THROW(engine.run());
     BOOST_REQUIRE(context->scalars.find("result") != context->scalars.end());
-    BOOST_REQUIRE(context->scalars.at("result").which() == ValueTypeWhich::Number);
-    return boost::get<RandomVariable>(context->scalars.at("result"));
+    BOOST_REQUIRE(context->scalars.at("result").index() == ValueTypeWhich::Number);
+    return std::get<RandomVariable>(context->scalars.at("result"));
 }
+
+class PayLogAmcTestModel : public DummyModel, public AmcModel {
+public:
+    PayLogAmcTestModel() : DummyModel(1) {}
+    void injectPaths(const std::vector<Real>* pathTimes, const std::vector<std::vector<RandomVariable>>* paths,
+        const std::vector<size_t>* pathIndexes, const std::vector<size_t>* timeIndexes) override {
+        paths_ = paths;
+        if (paths)
+            samples_ = paths->front().front().size();
+    }
+    Size size() const override { return paths_ ? samples_ : 1; }
+    const Date& referenceDate() const override { return today_; }
+    RandomVariable pay(const RandomVariable& amount, const Date&, const Date&,
+        const std::string& currency) const override {
+        QL_REQUIRE(!failPay, "test payment failure");
+        ++payCalls;
+        // Nontrivial discounting / FX conversion must affect NPVs, not the AMC cashflow amounts.
+        return amount * (currency == "USD" ? 0.4 : 0.8);
+    }
+    RandomVariable eval(const std::string&, const Date&, const Date&, bool, bool) const override {
+        QL_REQUIRE(paths_, "test model: no injected paths");
+        return paths_->front().front();
+    }
+    bool injected() const { return paths_ != nullptr; }
+    mutable Size payCalls = 0;
+    bool failPay = false;
+
+private:
+    Date today_{12, January, 2015};
+    Size samples_ = 1;
+    const std::vector<std::vector<RandomVariable>>* paths_ = nullptr;
+};
+
+struct ScriptedAmcFlowTestData {
+    ScriptedAmcFlowTestData()
+        : model(QuantLib::ext::make_shared<PayLogAmcTestModel>()), context(QuantLib::ext::make_shared<Context>()) {
+        context->scalars["Obs"] = EventVec{1, model->referenceDate() + 180};
+        context->scalars["Pay"] = EventVec{1, model->referenceDate() + 365};
+        context->scalars["Later"] = EventVec{1, model->referenceDate() + 730};
+        context->scalars["Past"] = EventVec{1, model->referenceDate() - 1};
+        context->scalars["EUR"] = CurrencyVec{1, "EUR"};
+        context->scalars["USD"] = CurrencyVec{1, "USD"};
+        context->scalars["Underlying"] = IndexVec{1, "EQ-TEST"};
+        context->arrays["_AMC_NPV"] = {RandomVariable(1, 0.0), RandomVariable(1, 0.0)};
+    }
+    QuantLib::ext::shared_ptr<ScriptedInstrumentAmcCalculator> calculator(const std::string& script) const {
+        ScriptParser parser(script);
+        QL_REQUIRE(parser.success(), "test script parse failure");
+        return QuantLib::ext::make_shared<ScriptedInstrumentAmcCalculator>("result", model, parser.ast(), context,
+            script);
+    }
+    QuantLib::ext::shared_ptr<PayLogAmcTestModel> model;
+    QuantLib::ext::shared_ptr<Context> context;
+    const std::vector<Real> times{0.5, 1.0};
+    std::vector<std::vector<RandomVariable>> paths{{RandomVariable(std::vector<double>{-2.0, 3.0, 5.0})},
+        {RandomVariable(3, 0.0)}};
+    const std::vector<size_t> indices{0, 1};
+};
 } // namespace
+
+BOOST_AUTO_TEST_CASE(testUndiscountedPayLogPreservesScriptResults) {
+    ScriptedAmcFlowTestData data;
+    const std::string script = "NUMBER result; result = LOGPAY(-10, Obs, Pay, USD) + LOGPAY(4, Obs, Later, EUR);";
+    ScriptParser parser(script);
+    BOOST_REQUIRE(parser.success());
+    std::vector<RandomVariable> results;
+    for (const bool undiscounted : {false, true}) {
+        auto context = QuantLib::ext::make_shared<Context>(*data.context);
+        auto paylog = QuantLib::ext::make_shared<PayLog>();
+        ScriptEngine engine(parser.ast(), context, data.model);
+        engine.run(script, false, paylog, false, undiscounted);
+        BOOST_REQUIRE_EQUAL(paylog->size(), 2);
+        BOOST_CHECK_EQUAL(paylog->amounts()[0][0], undiscounted ? -10.0 : -4.0);
+        BOOST_CHECK_CLOSE(paylog->amounts()[1][0], undiscounted ? 4.0 : 3.2, 1E-10);
+        results.push_back(std::get<RandomVariable>(context->scalars.at("result")));
+    }
+    BOOST_CHECK(close_enough_all(results[0], results[1]));
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcPayLogFlows) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator(
+        "NUMBER result, x; x = Underlying(Obs);"
+        "result = LOGPAY(x, Obs, Pay, USD, 1, Coupon, 1);"
+        "IF x > 0 THEN result = result + LOGPAY(-7, Obs, Later, EUR, 2, Redemption, 1); END;"
+        "result = result + LOGPAY(2, Obs, Pay, EUR) + LOGPAY(3, Obs, Pay, EUR);"
+        "result = result + PAY(999, Obs, Pay, EUR);"
+        "result = result + LOGPAY(999, Past, Past, EUR);"
+        "_AMC_NPV[1] = result; _AMC_NPV[2] = 2 * result;");
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    const auto npvs = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK(!data.model->injected());
+    const Size payCalls = data.model->payCalls;
+    const auto flows = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_CHECK_EQUAL(data.model->payCalls, payCalls);
+    BOOST_REQUIRE_EQUAL(flows.size(), 3);
+    BOOST_CHECK_EQUAL(flows[0].payDate, data.model->referenceDate() + 365);
+    BOOST_CHECK_EQUAL(flows[0].currency, "USD");
+    BOOST_CHECK_EQUAL(flows[1].payDate, data.model->referenceDate() + 730);
+    BOOST_CHECK_EQUAL(flows[1].currency, "EUR");
+    BOOST_CHECK_EQUAL(flows[2].currency, "EUR");
+    BOOST_REQUIRE_EQUAL(npvs.size(), 3);
+    for (Size i = 0; i < 3; ++i) {
+        BOOST_CHECK_EQUAL(flows[0].amounts[i], i == 0 ? -2.0 : 0.0);
+        BOOST_CHECK_EQUAL(flows[1].amounts[i], i == 0 ? 0.0 : -7.0);
+        BOOST_CHECK_EQUAL(flows[2].amounts[i], 5.0);
+        const Real expectedNpv = data.paths[0][0][i] * 0.4 + (i == 0 ? 0.0 : -7.0 * 0.8) + (5.0 + 999.0) * 0.8;
+        BOOST_CHECK_CLOSE(npvs[1][i], expectedNpv, 1E-10);
+        BOOST_CHECK_CLOSE(npvs[2][i], 2.0 * expectedNpv, 1E-10);
+    }
+    const auto repeated = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_REQUIRE_EQUAL(repeated.size(), flows.size());
+    BOOST_CHECK(close_enough_all(repeated[0].amounts, flows[0].amounts));
+    data.paths[0][0] = RandomVariable(3, -4.0);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    const auto updated = calculator->simulateFlows(data.times, data.paths, data.indices);
+    BOOST_CHECK(close_enough_all(updated[0].amounts, RandomVariable(3, -4.0)));
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcFlowStateAndFailures) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, {0}), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulateFlows({0.4, 1.0}, data.paths, data.indices), QuantLib::Error);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, {{RandomVariable(2, 0.0)}, {RandomVariable(2, 0.0)}},
+                          data.indices),
+        QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, {0, 0}, true);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    data.model->failPay = true;
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    data.model->failPay = false;
+    // Fail during context setup, before script execution.
+    data.context->scalars["TODAY"] = EventVec{1, data.model->referenceDate()};
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    data.context->scalars.erase("TODAY");
+    data.context->arrays.erase("_AMC_NPV");
+    BOOST_CHECK_THROW(calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true), QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcEmptyPayLog) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = PAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_CHECK(calculator->simulateFlows(data.times, data.paths, data.indices).empty());
+}
+
+BOOST_AUTO_TEST_CASE(testScriptedAmcRetainCashflowsFlag) {
+    ScriptedAmcFlowTestData data;
+    auto calculator = data.calculator("NUMBER result; result = LOGPAY(10, Obs, Pay, EUR);"
+                                      "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    const auto withoutFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    const auto withFlows = calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    BOOST_REQUIRE_EQUAL(withFlows.size(), withoutFlows.size());
+    for (Size i = 0; i < withFlows.size(); ++i)
+        BOOST_CHECK(close_enough_all(withFlows[i], withoutFlows[i]));
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, false);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices, true);
+    BOOST_REQUIRE_EQUAL(calculator->simulateFlows(data.times, data.paths, data.indices).size(), 1);
+    calculator->simulatePath(data.times, data.paths, data.indices, data.indices);
+    BOOST_CHECK_THROW(calculator->simulateFlows(data.times, data.paths, data.indices), QuantLib::Error);
+
+    // Logging-only arguments must not even be evaluated in NPV-only runs.
+    auto loggingArguments = data.calculator(
+        "NUMBER result; result = LOGPAY(10, Obs, Pay, EUR, 0, Coupon, Underlying(Obs));"
+        "_AMC_NPV[1] = result; _AMC_NPV[2] = result;");
+    BOOST_CHECK_NO_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, false));
+    BOOST_CHECK_THROW(loggingArguments->simulatePath(data.times, data.paths, data.indices, data.indices, true),
+        QuantLib::Error);
+    BOOST_CHECK(!data.model->injected());
+}
 
 BOOST_AUTO_TEST_CASE(testFunctions) {
     BOOST_TEST_MESSAGE("Testing functions...");
@@ -196,16 +378,16 @@ BOOST_AUTO_TEST_CASE(testSortFunction) {
     BOOST_REQUIRE_NO_THROW(engine.run());
     std::vector<ValueType> result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 
     // sort x, but store result in y
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -213,28 +395,28 @@ BOOST_AUTO_TEST_CASE(testSortFunction) {
     BOOST_REQUIRE_NO_THROW(engine2.run());
     result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
     result = c->arrays.at("y");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 
     // sort x, store result in y and index permutation in i
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -242,40 +424,40 @@ BOOST_AUTO_TEST_CASE(testSortFunction) {
     BOOST_REQUIRE_NO_THROW(engine3.run());
     result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
     result = c->arrays.at("y");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
     result = c->arrays.at("i");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 4.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 1.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 3.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 4.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 1.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 3.0, tol);
 
     // check illegal call with y having a different size from x
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -336,16 +518,16 @@ BOOST_AUTO_TEST_CASE(testPermuteFunction) {
     BOOST_REQUIRE_NO_THROW(engine.run());
     std::vector<ValueType> result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 
     // permute x, but store result in y
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -353,28 +535,28 @@ BOOST_AUTO_TEST_CASE(testPermuteFunction) {
     BOOST_REQUIRE_NO_THROW(engine2.run());
     result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), x.at(0).at(1), tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), x.at(1).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), x.at(2).at(1), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), x.at(3).at(1), tol);
     result = c->arrays.at("y");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), 1.0, tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), 4.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 
     // check illegal call with p having a different size from x
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -391,7 +573,7 @@ BOOST_AUTO_TEST_CASE(testPermuteFunction) {
     // check illegal call with p having the correct size, but containing an illegal permutation index
     c = QuantLib::ext::make_shared<Context>(*c0);
     std::vector<ValueType> pv2 = pv;
-    boost::get<RandomVariable>(pv2[2]).set(1, 5.0);
+    std::get<RandomVariable>(pv2[2]).set(1, 5.0);
     c->arrays["p"] = pv2;
     ScriptEngine engine5(ScriptParser("PERMUTE(x,p);").ast(), c, QuantLib::ext::make_shared<DummyModel>(2));
     BOOST_REQUIRE_THROW(engine5.run(), std::exception);
@@ -446,16 +628,16 @@ BOOST_AUTO_TEST_CASE(testSortPermuteFunctionsWithFilter) {
     BOOST_REQUIRE_NO_THROW(engine.run());
     std::vector<ValueType> result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 
     // permute x if y is positive, i.e. again on path #1, but not on path#0
     c = QuantLib::ext::make_shared<Context>(*c0);
@@ -464,16 +646,16 @@ BOOST_AUTO_TEST_CASE(testSortPermuteFunctionsWithFilter) {
     BOOST_REQUIRE_NO_THROW(engine2.run());
     result = c->arrays.at("x");
     BOOST_REQUIRE(result.size() == x.size());                                         // check array size
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
-    BOOST_REQUIRE(boost::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
-    BOOST_CHECK_CLOSE(boost::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(0)).size() == x.at(0).size()); // check number of paths
+    BOOST_REQUIRE(std::get<RandomVariable>(result.at(1)).size() == x.at(1).size());
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(0), x.at(0).at(0), tol); // check path #0
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(0), x.at(1).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(0), x.at(2).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(0), x.at(3).at(0), tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(0)).at(1), 1.0, tol); // check path #1
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(1)).at(1), 2.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(2)).at(1), 3.0, tol);
+    BOOST_CHECK_CLOSE(std::get<RandomVariable>(result.at(3)).at(1), 4.0, tol);
 }
 
 BOOST_AUTO_TEST_CASE(testHistoricFixingsFunction) {
@@ -511,13 +693,13 @@ BOOST_AUTO_TEST_CASE(testHistoricFixingsFunction) {
 
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["hasFixing1"].which() == ValueTypeWhich::Number);
-    BOOST_REQUIRE(context->scalars["hasFixing2"].which() == ValueTypeWhich::Number);
-    BOOST_REQUIRE(context->scalars["hasFixing3"].which() == ValueTypeWhich::Number);
+    BOOST_REQUIRE(context->scalars["hasFixing1"].index() == ValueTypeWhich::Number);
+    BOOST_REQUIRE(context->scalars["hasFixing2"].index() == ValueTypeWhich::Number);
+    BOOST_REQUIRE(context->scalars["hasFixing3"].index() == ValueTypeWhich::Number);
 
-    RandomVariable rv1 = boost::get<RandomVariable>(context->scalars["hasFixing1"]);
-    RandomVariable rv2 = boost::get<RandomVariable>(context->scalars["hasFixing2"]);
-    RandomVariable rv3 = boost::get<RandomVariable>(context->scalars["hasFixing3"]);
+    RandomVariable rv1 = std::get<RandomVariable>(context->scalars["hasFixing1"]);
+    RandomVariable rv2 = std::get<RandomVariable>(context->scalars["hasFixing2"]);
+    RandomVariable rv3 = std::get<RandomVariable>(context->scalars["hasFixing3"]);
 
     BOOST_CHECK(rv1.deterministic());
     BOOST_CHECK(rv2.deterministic());
@@ -553,8 +735,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionEq) {
     context1->scalars["d"] = EventVec{nPaths, Date(7, May, 2019)};
     ScriptEngine engine1(parser.ast(), context1, model);
     BOOST_REQUIRE_NO_THROW(engine1.run());
-    BOOST_REQUIRE(context1->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv1 = boost::get<RandomVariable>(context1->scalars["i"]);
+    BOOST_REQUIRE(context1->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv1 = std::get<RandomVariable>(context1->scalars["i"]);
     BOOST_CHECK(rv1.deterministic());
     BOOST_CHECK_CLOSE(rv1.at(0), 1.0, tol);
 
@@ -564,8 +746,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionEq) {
     context2->scalars["d"] = EventVec{nPaths, Date(10, June, 2020)};
     ScriptEngine engine2(parser.ast(), context2, model);
     BOOST_REQUIRE_NO_THROW(engine2.run());
-    BOOST_REQUIRE(context2->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv2 = boost::get<RandomVariable>(context2->scalars["i"]);
+    BOOST_REQUIRE(context2->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv2 = std::get<RandomVariable>(context2->scalars["i"]);
     BOOST_CHECK(rv2.deterministic());
     BOOST_CHECK_CLOSE(rv2.at(0), 2.0, tol);
 
@@ -575,8 +757,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionEq) {
     context3->scalars["d"] = EventVec{nPaths, Date(15, June, 2020)};
     ScriptEngine engine3(parser.ast(), context3, model);
     BOOST_REQUIRE_NO_THROW(engine3.run());
-    BOOST_REQUIRE(context3->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv3 = boost::get<RandomVariable>(context3->scalars["i"]);
+    BOOST_REQUIRE(context3->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv3 = std::get<RandomVariable>(context3->scalars["i"]);
     BOOST_CHECK(rv3.deterministic());
     BOOST_CHECK_CLOSE(rv3.at(0), 0.0, tol);
 
@@ -587,8 +769,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionEq) {
     context4->scalars["d"] = EventVec{nPaths, Date(15, June, 2020)};
     ScriptEngine engine4(parser.ast(), context4, model);
     BOOST_REQUIRE_NO_THROW(engine4.run());
-    BOOST_REQUIRE(context4->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv4 = boost::get<RandomVariable>(context4->scalars["i"]);
+    BOOST_REQUIRE(context4->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv4 = std::get<RandomVariable>(context4->scalars["i"]);
     BOOST_CHECK(rv4.deterministic());
     BOOST_CHECK_CLOSE(rv4.at(0), 0.0, tol);
 
@@ -631,8 +813,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionGeq) {
     context1->scalars["d"] = EventVec{nPaths, Date(7, May, 2019)};
     ScriptEngine engine1(parser.ast(), context1, model);
     BOOST_REQUIRE_NO_THROW(engine1.run());
-    BOOST_REQUIRE(context1->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv1 = boost::get<RandomVariable>(context1->scalars["i"]);
+    BOOST_REQUIRE(context1->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv1 = std::get<RandomVariable>(context1->scalars["i"]);
     BOOST_CHECK(rv1.deterministic());
     BOOST_CHECK_CLOSE(rv1.at(0), 1.0, tol);
 
@@ -642,8 +824,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionGeq) {
     context2->scalars["d"] = EventVec{nPaths, Date(10, June, 2020)};
     ScriptEngine engine2(parser.ast(), context2, model);
     BOOST_REQUIRE_NO_THROW(engine2.run());
-    BOOST_REQUIRE(context2->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv2 = boost::get<RandomVariable>(context2->scalars["i"]);
+    BOOST_REQUIRE(context2->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv2 = std::get<RandomVariable>(context2->scalars["i"]);
     BOOST_CHECK(rv2.deterministic());
     BOOST_CHECK_CLOSE(rv2.at(0), 2.0, tol);
 
@@ -653,8 +835,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionGeq) {
     context3->scalars["d"] = EventVec{nPaths, Date(15, June, 2020)};
     ScriptEngine engine3(parser.ast(), context3, model);
     BOOST_REQUIRE_NO_THROW(engine3.run());
-    BOOST_REQUIRE(context3->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv3 = boost::get<RandomVariable>(context3->scalars["i"]);
+    BOOST_REQUIRE(context3->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv3 = std::get<RandomVariable>(context3->scalars["i"]);
     BOOST_CHECK(rv3.deterministic());
     BOOST_CHECK_CLOSE(rv3.at(0), 3.0, tol);
 
@@ -664,8 +846,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionGeq) {
     context4->scalars["d"] = EventVec{nPaths, Date(2, May, 2019)};
     ScriptEngine engine4(parser.ast(), context4, model);
     BOOST_REQUIRE_NO_THROW(engine4.run());
-    BOOST_REQUIRE(context4->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv4 = boost::get<RandomVariable>(context4->scalars["i"]);
+    BOOST_REQUIRE(context4->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv4 = std::get<RandomVariable>(context4->scalars["i"]);
     BOOST_CHECK(rv4.deterministic());
     BOOST_CHECK_CLOSE(rv4.at(0), 1.0, tol);
 
@@ -675,8 +857,8 @@ BOOST_AUTO_TEST_CASE(testDateIndexFunctionGeq) {
     context5->scalars["d"] = EventVec{nPaths, Date(2, June, 2020)};
     ScriptEngine engine5(parser.ast(), context5, model);
     BOOST_REQUIRE_NO_THROW(engine5.run());
-    BOOST_REQUIRE(context5->scalars["i"].which() == ValueTypeWhich::Number);
-    RandomVariable rv5 = boost::get<RandomVariable>(context5->scalars["i"]);
+    BOOST_REQUIRE(context5->scalars["i"].index() == ValueTypeWhich::Number);
+    RandomVariable rv5 = std::get<RandomVariable>(context5->scalars["i"]);
     BOOST_CHECK(rv5.deterministic());
     BOOST_CHECK_CLOSE(rv5.at(0), 2.0, tol);
 }
@@ -753,8 +935,8 @@ BOOST_AUTO_TEST_CASE(testFwdCompFunction) {
 
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["rate"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["rate"]);
+    BOOST_REQUIRE(context->scalars["rate"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["rate"]);
     BOOST_TEST_MESSAGE("rate from engine = " << rv.at(0) << " rate from coupon = " << coupon.rate());
     BOOST_CHECK_CLOSE(rv.at(0), coupon.rate(), 1E-10);
 }
@@ -806,10 +988,10 @@ BOOST_AUTO_TEST_CASE(testProbFunctions) {
 
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["AboveProb"].which() == ValueTypeWhich::Number);
-    BOOST_REQUIRE(context->scalars["BelowProb"].which() == ValueTypeWhich::Number);
-    RandomVariable rvAbove = boost::get<RandomVariable>(context->scalars["AboveProb"]);
-    RandomVariable rvBelow = boost::get<RandomVariable>(context->scalars["BelowProb"]);
+    BOOST_REQUIRE(context->scalars["AboveProb"].index() == ValueTypeWhich::Number);
+    BOOST_REQUIRE(context->scalars["BelowProb"].index() == ValueTypeWhich::Number);
+    RandomVariable rvAbove = std::get<RandomVariable>(context->scalars["AboveProb"]);
+    RandomVariable rvBelow = std::get<RandomVariable>(context->scalars["BelowProb"]);
     BOOST_REQUIRE(rvAbove.size() == nPaths);
     BOOST_REQUIRE(rvBelow.size() == nPaths);
 
@@ -944,7 +1126,7 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
     for (auto const& s : indexInfo->payPayDates())
         payDates.insert(s.second.begin(), s.second.end());
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -954,15 +1136,15 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
     model->setModel(BlackScholesModelBuilder(yts, process, simulationDates, payDates, 1).model());
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // hardcoded version of the script
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     std::vector<Real> times;
     times.push_back(process->riskFreeRate()->timeFromReference(expiry));
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, TimeGrid(times.begin(), times.end()),
@@ -974,8 +1156,8 @@ BOOST_AUTO_TEST_CASE(testEuropeanOption) {
         avg2 += v;
     }
     avg2 *= process->riskFreeRate()->discount(settlement) / static_cast<double>(nPaths);
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << " (timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << " (timing " << timer * 1e-9
                                                        << "s)");
     BOOST_CHECK_CLOSE(avg, avg2, 1E-10);
 
@@ -1059,7 +1241,7 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
     auto process = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1070,12 +1252,12 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
     BOOST_TEST_MESSAGE(*context);
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // compare with result from fd engine
     auto fdEngine = QuantLib::ext::make_shared<FdBlackScholesVanillaEngine>(process, 100, 100);
@@ -1083,10 +1265,10 @@ BOOST_AUTO_TEST_CASE(testAmericanOption) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<AmericanExercise>(ref, expirySchedule.dates().back()));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, 5.0);
 }
 
@@ -1174,7 +1356,7 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
     auto bsProcess = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     auto modelBuilder = QuantLib::ext::make_shared<HestonModelBuilder>(
         "EQ-STOXX", yts, bsProcess, simulationDates, std::set<Date>{}, nSteps, std::vector<Period>(),
         std::vector<Real>(), std::vector<Period>(), initialValues, fixedValues, "None");
@@ -1187,12 +1369,12 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
     BOOST_TEST_MESSAGE(*context);
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == modelSize);
     Real avg = model->extractT0Result(rv);    
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     
     // compare with result from fd engine
     auto hestonProcess = modelBuilder->model()->hestonProcesses().front();
@@ -1203,10 +1385,10 @@ void testAmericanOptionHeston(Model::Type modelType, std::string script) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<AmericanExercise>(ref, expirySchedule.dates().back()));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, 1.0);
 }
 
@@ -1364,7 +1546,7 @@ void testEuropeanOptionHeston(Model::Type modelType) {
     for (auto const& s : indexInfo->payPayDates())
         payDates.insert(s.second.begin(), s.second.end());
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
 
     auto iborFallbackConfig = QuantLib::ext::make_shared<IborFallbackConfig>(IborFallbackConfig::defaultConfig());
     auto modelBuilder = QuantLib::ext::make_shared<HestonModelBuilder>(
@@ -1378,13 +1560,13 @@ void testEuropeanOptionHeston(Model::Type modelType) {
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
     BOOST_TEST_MESSAGE(*context);
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == modelSize);
     //Real avg = expectation(rv).at(0);
     Real avg = model->extractT0Result(rv);    
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     
     // compare with result from fd engine
     auto hestonProcess = modelBuilder->model()->hestonProcesses().front();
@@ -1400,20 +1582,20 @@ void testEuropeanOptionHeston(Model::Type modelType) {
         QuantLib::ext::make_shared<PlainVanillaPayoff>(putcall > 0.0 ? Option::Call : Option::Put, strike),
         QuantLib::ext::make_shared<EuropeanExercise>(expiry));
     option.setPricingEngine(fdEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real fdNpv = option.NPV() * quantity;
-    timer.stop();
+    timer = QuantExt::os::nanosecondsClock() - timer;
     
     Real tolerance = 1.0;
 
-    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    BOOST_TEST_MESSAGE("fd engine result " << fdNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, fdNpv, tolerance);
 
     option.setPricingEngine(mcEngine);
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     Real mcNpv = option.NPV() * quantity;
-    timer.stop();
-    BOOST_TEST_MESSAGE("ql mc engine result " << mcNpv << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("ql mc engine result " << mcNpv << " (timing " << timer * 1e-9 << "s)");
     BOOST_CHECK_CLOSE(avg, mcNpv, tolerance);
 
     // logMesh(model->mesher(), "ST");
@@ -1490,7 +1672,7 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     BOOST_REQUIRE_EQUAL(simulationDates.size(), observationDates.size());
     Size i = 0;
     for (auto const& d : simulationDates)
-        BOOST_CHECK_EQUAL(d, boost::get<EventVec>(observationDates[i++]).value);
+        BOOST_CHECK_EQUAL(d, std::get<EventVec>(observationDates[i++]).value);
 
     Handle<YieldTermStructure> yts(
         QuantLib::ext::make_shared<FlatForward>(ref, rate, ActualActual(ActualActual::ISDA)));
@@ -1501,7 +1683,7 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     auto process = QuantLib::ext::make_shared<GeneralizedBlackScholesProcess>(
         Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(s0)), yts0, yts, volts);
 
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1511,21 +1693,21 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
     model->setModel(BlackScholesModelBuilder(yts, process, simulationDates, payDates, 1).model());
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
 
     // hardcoded version of the script
     std::vector<Real> times;
     for (auto const& d : observationDates)
-        times.push_back(process->riskFreeRate()->timeFromReference(boost::get<EventVec>(d).value));
+        times.push_back(process->riskFreeRate()->timeFromReference(std::get<EventVec>(d).value));
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, TimeGrid(times.begin(), times.end()),
                                      SobolBrownianGenerator::Steps);
     double avg2 = 0.0;
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     for (Size path = 0; path < nPaths; ++path) {
         MultiPath p = pg->next().value;
         Real payoff = 0.0;
@@ -1534,10 +1716,10 @@ BOOST_AUTO_TEST_CASE(testAsianOption) {
         Real v = std::max(payoff / static_cast<double>(observationDates.size()) - strike, 0.0);
         avg2 += v;
     }
-    avg2 *= quantity * process->riskFreeRate()->discount(boost::get<EventVec>(observationDates.back()).value) /
+    avg2 *= quantity * process->riskFreeRate()->discount(std::get<EventVec>(observationDates.back()).value) /
             static_cast<double>(nPaths);
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer * 1e-9
                                                        << "s)");
     BOOST_CHECK_CLOSE(avg, avg2, 1E-10);
 }
@@ -1634,14 +1816,14 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     i = 0;
     BOOST_REQUIRE_EQUAL(indexInfo->payObsDates().begin()->second.size(), observationDates.size());
     for (auto const& d : indexInfo->payObsDates().begin()->second) {
-        BOOST_CHECK_EQUAL(d, boost::get<EventVec>(observationDates[i++]).value);
+        BOOST_CHECK_EQUAL(d, std::get<EventVec>(observationDates[i++]).value);
     }
     BOOST_REQUIRE_EQUAL(indexInfo->payPayDates().size(), 1);
     BOOST_CHECK_EQUAL(indexInfo->payPayDates().begin()->first, "USD");
     i = 0;
     BOOST_REQUIRE_EQUAL(indexInfo->payPayDates().begin()->second.size(), settlementDates.size());
     for (auto const& d : indexInfo->payPayDates().begin()->second) {
-        BOOST_CHECK_EQUAL(d, boost::get<EventVec>(settlementDates[i++]).value);
+        BOOST_CHECK_EQUAL(d, std::get<EventVec>(settlementDates[i++]).value);
     }
 
     // compile the sim and pay dates required by the BS model ctor below
@@ -1678,7 +1860,7 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     correlations[std::make_pair("EQ-2", "EQ-3")] =
         Handle<QuantExt::CorrelationTermStructure>(QuantLib::ext::make_shared<QuantExt::FlatCorrelation>(
             0, NullCalendar(), 0.6, ActualActual(ActualActual::ISDA)));
-    cpu_timer timer;
+    unsigned long long timer = QuantExt::os::nanosecondsClock();
     Model::Params params;
     params.regressionOrder = 6;
     auto model = QuantLib::ext::make_shared<BlackScholes>(
@@ -1694,12 +1876,12 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     model->setModel(BlackScholesModelBuilder({yts}, processesBs, simulationDates, payDates, 24).model());
     ScriptEngine engine(parser.ast(), context, model);
     BOOST_REQUIRE_NO_THROW(engine.run());
-    BOOST_REQUIRE(context->scalars["Option"].which() == ValueTypeWhich::Number);
-    RandomVariable rv = boost::get<RandomVariable>(context->scalars["Option"]);
+    BOOST_REQUIRE(context->scalars["Option"].index() == ValueTypeWhich::Number);
+    RandomVariable rv = std::get<RandomVariable>(context->scalars["Option"]);
     BOOST_REQUIRE(rv.size() == nPaths);
     Real avg = expectation(rv).at(0);
-    timer.stop();
-    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer.format(default_places, "%w") << "s)");
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("option value estimation " << avg << " (timing " << timer * 1e-9 << "s)");
     BOOST_TEST_MESSAGE(*context);
 
     // hardcoded version of the script
@@ -1720,7 +1902,7 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
     auto process = QuantLib::ext::make_shared<StochasticProcessArray>(processes, correlation);
     auto pg = makeMultiPathGenerator(SobolBrownianBridge, process, grid, SobolBrownianGenerator::Steps);
     double avg2 = 0.0;
-    timer.start();
+    timer = QuantExt::os::nanosecondsClock();
     constexpr Size nUnd = 3;
     const Size nObs = observationDates.size();
     for (Size path = 0; path < nPaths; ++path) {
@@ -1744,13 +1926,13 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
             if (v == nObs - 1) {
                 if (knockedIn == 1 && terminated == 0) {
                     Option = notional * (1 - Value / StrikePrice) *
-                             yts->discount(boost::get<EventVec>(settlementDates[v]).value);
+                             yts->discount(std::get<EventVec>(settlementDates[v]).value);
                 }
             } else {
                 if (v > 0 && terminated == 0) {
                     if (Value > StrikePrice && !close_enough(Value, StrikePrice)) {
                         Option =
-                            notional * (v + 1) * 0.06 * yts->discount(boost::get<EventVec>(settlementDates[v]).value);
+                            notional * (v + 1) * 0.06 * yts->discount(std::get<EventVec>(settlementDates[v]).value);
                         terminated = 1;
                     }
                 }
@@ -1760,8 +1942,8 @@ BOOST_AUTO_TEST_CASE(testAutocallable) {
         avg2 += Option;
     }
     avg2 /= nPaths;
-    timer.stop();
-    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer.format(default_places, "%w")
+    timer = QuantExt::os::nanosecondsClock() - timer;
+    BOOST_TEST_MESSAGE("result with hardcoded script " << avg2 << "(timing " << timer * 1e-9
                                                        << "s)");
     // 1% tolerance, since hardcoded impl uses pseudoSqrt() while BlackScholes uses CholeskyDecomposition
     BOOST_CHECK_CLOSE(avg, avg2, 1.0);

@@ -20,9 +20,13 @@
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <qle/indexes/fallbackovernightindex.hpp>
+#include <qle/models/cdsoptionhelper.hpp>
 #include <qle/models/cpicapfloorhelper.hpp>
 #include <qle/models/futureoptionhelper.hpp>
 #include <qle/models/fxeqoptionhelper.hpp>
@@ -209,9 +213,61 @@ std::string getCalibrationDetails(HwCalibrationInfo& info,
             HwCalibrationData{t, modelVol, marketVol, modelValue, marketValue, modelSigma, modelKappa});
     }
     if (parametrization != nullptr) {
-        // report alpha, kappa at t_expiry^+ for last expiry
+        // report params at t_expiry^+ for last expiry
         modelSigma = parametrization->sigma_x(t + 1E-4);
         modelKappa = parametrization->kappa(t + 1E-4);
+    }
+    log << "t >= " << t << ": kappa = " << modelKappa << "\nsigma = \n" << modelSigma << "\n";
+    return log.str();
+}
+
+std::string getCalibrationDetails(QGCalibrationInfo& info,
+                                  const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<IrQGParametrization>& parametrization) {
+    std::ostringstream log;
+    Real t = 0.0;
+    Matrix modelSigma;
+    Array modelKappa;
+    Real modelSigma1, modelKappa1, modelEta, modelOmega;
+    info.qgCalibrationData.clear();
+    for (Size j = 0; j < basket.size(); j++) {
+        Real modelValue = basket[j]->modelValue();
+        Real marketValue = basket[j]->marketValue();
+        Real valueDiff = modelValue - marketValue;
+        Volatility modelVol = 0, marketVol = 0, volDiff = 0;
+        QuantLib::ext::shared_ptr<SwaptionHelper> swaption =
+            QuantLib::ext::dynamic_pointer_cast<SwaptionHelper>(basket[j]);
+        if (swaption != nullptr && parametrization != nullptr) {
+            // report alpha, kappa at t_expiry^-
+            t = parametrization->termStructure()->timeFromReference(swaption->swaption()->exercise()->date(0));
+            modelSigma = parametrization->sigma(t - 1E-4);
+            modelKappa = parametrization->kappa(t - 1E-4);
+            modelSigma1 = parametrization->sigma1(t - 1E-4);
+            modelKappa1 = parametrization->kappa1(t - 1E-4);
+            modelEta = parametrization->eta(t - 1E-4);
+            modelOmega = parametrization->omega(t - 1E-4);
+        }
+        marketVol = basket[j]->volatility()->value();
+        modelVol = impliedVolatility(basket[j]);
+        volDiff = modelVol - marketVol;
+        log << "#" << j << ", t=" << std::setprecision(6) << t << ", modelVol = " << modelVol
+            << ", marketVol = " << marketVol << ", volDiff = " << volDiff << "\n";
+        log << "      modelValue = " << modelValue << ", marketValue = " << marketValue << ", valueDiff = " << valueDiff
+            << "\n";
+        log << "modelkappa = " << modelKappa << "\nmodelSigma =\n"
+            << modelSigma << "\nmodelKappa1 = " << modelKappa1 << "\nmodelSigma1 = " << modelSigma1
+            << "\nmodelEta = " << modelEta << "\nmodelOmega = " << modelOmega << "\n";
+        info.qgCalibrationData.push_back(QGCalibrationData{t, modelVol, marketVol, modelValue, marketValue, modelSigma,
+                                                           modelKappa, modelSigma1, modelKappa1, modelEta, modelOmega});
+    }
+    if (parametrization != nullptr) {
+        // report params at t_expiry^+ for last expiry
+        modelSigma = parametrization->sigma(t + 1E-4);
+        modelKappa = parametrization->kappa(t + 1E-4);
+        modelSigma1 = parametrization->sigma1(t + 1E-4);
+        modelKappa1 = parametrization->kappa1(t + 1E-4);
+        modelEta = parametrization->eta(t + 1E-4);
+        modelOmega = parametrization->omega(t + 1E-4);
     }
     log << "t >= " << t << ": kappa = " << modelKappa << "\nsigma = \n" << modelSigma << "\n";
     return log.str();
@@ -343,6 +399,63 @@ std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<Bl
         modelSigma = parametrization->sigma(t + 1E-4);
     }
     log << "t >= " << t << ": Sigma = " << modelSigma << ", Kappa = " << modelKappa << "\n";
+    if (parametrization != nullptr && parametrization->numberOfParameters() == 4) {
+        // cyclic seasonality extrapolation active: report the calibrated pillar factors s
+        Array cycleTimes = parametrization->parameterTimes(3);
+        Array cycleValues = parametrization->parameterValues(3);
+        log << "Cyclic seasonality factors:\n";
+        log << std::right << std::setw(3) << "#" << std::setw(14) << "pillarTime" << std::setw(14) << "s\n";
+        for (Size k = 0; k < cycleValues.size(); k++)
+            log << std::setw(3) << k << std::setprecision(6) << std::setw(14)
+                << (k < cycleTimes.size() ? cycleTimes[k] : Real(0.0)) << std::setw(14) << cycleValues[k] << "\n";
+    }
+    return log.str();
+}
+
+std::string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CommoditySchwartz2fAndersenParametrization>& parametrization) {
+    
+    std::ostringstream log;
+    Real t = 0.0;
+
+    // Model parameters 2-factor Andersen model
+    Real modelSigmaShort;
+    Real modelSigmaLong;
+    Real modelCorrelation;
+    Real modelSeasonality;
+    Array modelSeasonalityA;
+    Real modelKappa;
+      
+    log << std::right << std::setw(3) << "#" << std::setw(14) << "time" << std::setw(14) << "modelVol" << std::setw(14)
+        << "marketVol" << std::setw(14) << "(diff)" << std::setw(14) << "modelValue" << std::setw(14) << "marketValue"
+        << std::setw(14) << "(diff)" << std::setw(14) << "SigmaShort" << setw(14) << "SigmaLong" << setw(14) << "Rho" << setw(14) << "Kappa" << setw(14) << "Seasonality" << setw(14) << "a\n";
+   
+
+    for (Size j = 0; j < basket.size(); j++) {
+        Real modelValue = basket[j]->modelValue();
+        Real marketValue = basket[j]->marketValue();
+        Real valueDiff = modelValue - marketValue;
+        Volatility modelVol = 0, marketVol = 0, volDiff = 0;
+        QuantLib::ext::shared_ptr<FutureOptionHelper> option = QuantLib::ext::dynamic_pointer_cast<FutureOptionHelper>(basket[j]);
+        if (option != nullptr && parametrization != nullptr) {
+            t = option->priceCurve()->timeFromReference(option->option()->exercise()->date(0));
+            modelSigmaShort = parametrization->sigmaShort();
+            modelSigmaLong = parametrization->sigmaLong();
+            modelCorrelation = parametrization->correlation();
+            modelKappa = parametrization->meanReversion();
+            modelSeasonality = parametrization->seasonality2fAndersen(t);
+            modelSeasonalityA = parametrization->seasonality2fAndersen();
+        }
+        marketVol = basket[j]->volatility()->value();
+        modelVol = impliedVolatility(basket[j]);
+        volDiff = modelVol - marketVol;
+
+        log << std::setw(3) << j << std::setprecision(6) << std::setw(14) << t << std::setw(14) << modelVol
+            << std::setw(14) << marketVol << std::setw(14) << volDiff << std::setw(14) << modelValue << std::setw(14)
+            << marketValue << std::setw(14) << valueDiff << std::setw(14) << modelSigmaShort << std::setw(14)
+            << modelSigmaLong << std::setw(14) << modelCorrelation << std::setw(14) << modelKappa << std::setw(14)
+            << std::exp(modelSeasonality) << std::setw(14) << modelSeasonality << "\n";
+    }
     return log.str();
 }
 
@@ -486,27 +599,54 @@ string getCalibrationDetails(const QuantLib::ext::shared_ptr<IrLgm1fParametrizat
     return log.str();
 }
 
-namespace {
+string getCalibrationDetails(const std::vector<QuantLib::ext::shared_ptr<BlackCalibrationHelper>>& basket,
+                                  const QuantLib::ext::shared_ptr<CrLgm1fParametrization>& parametrization) {
+    std::ostringstream log;
+    log << std::right << std::setw(3) << "#" << std::setw(14) << "time" << std::setw(14) << "modelVol" << std::setw(14)
+        << "marketVol" << std::setw(14) << "(diff)" << std::setw(14) << "modelValue" << std::setw(14) << "marketValue"
+        << std::setw(14) << "(diff)" << std::setw(14) << "crlgm1fAlpha" << std::setw(14) << "crlgm1fKappa"
+        << std::setw(16) << "crlgm1fHwSigma\n";
+    Real t = 0.0, modelAlpha = 0.0, modelKappa = 0.0, modelHwSigma = 0.0;
+    for (Size j = 0; j < basket.size(); j++) {
+        Real modelValue = basket[j]->modelValue();
+        Real marketValue = basket[j]->marketValue();
+        Real valueDiff = modelValue - marketValue;
+        Volatility modelVol = 0, marketVol = 0, volDiff = 0;
+        QuantLib::ext::shared_ptr<QuantExt::CdsOptionHelper> cdsoption =
+            QuantLib::ext::dynamic_pointer_cast<QuantExt::CdsOptionHelper>(basket[j]);
+        if (cdsoption != nullptr && parametrization != nullptr) {
+            // report alpha, kappa at t_expiry^-
+            t = parametrization->termStructure()->timeFromReference(cdsoption->option()->exercise()->date(0));
+            modelAlpha = parametrization->alpha(t - 1E-4);
+            modelKappa = parametrization->kappa(t - 1E-4);
+            modelHwSigma = parametrization->hullWhiteSigma(t - 1E-4);
+        }
+        // TODO handle other calibration helpers, too (capfloor)
+        marketVol = basket[j]->volatility()->value();
+        modelVol = impliedVolatility(basket[j]);
+        volDiff = modelVol - marketVol;
+        log << std::setw(3) << j << std::setprecision(6) << std::setw(14) << t << std::setw(14) << modelVol
+            << std::setw(14) << marketVol << std::setw(14) << volDiff << std::setw(14) << modelValue << std::setw(14)
+            << marketValue << std::setw(14) << valueDiff << std::setw(14) << modelAlpha << std::setw(14) << modelKappa
+            << std::setw(16) << modelHwSigma << "\n";
+    }
+    if (parametrization != nullptr) {
+        // report alpha, kappa at t_expiry^+ for last expiry
+        modelAlpha = parametrization->alpha(t + 1E-4);
+        modelKappa = parametrization->kappa(t + 1E-4);
+        modelHwSigma = parametrization->hullWhiteSigma(t + 1E-4);
+    }
+    log << "t >= " << t << ": irlgm1fAlpha = " << modelAlpha << " irlgm1fKappa = " << modelKappa
+        << " irlgm1fHwSigma = " << modelHwSigma << "\n";
+    return log.str();
+}
 
-struct MaturityGetter : boost::static_visitor<Date> {
+Date optionMaturity(const std::variant<Date, Period>& maturity, const Calendar& calendar, const Date& referenceDate) {
 
-    MaturityGetter(const Calendar& calendar, const Date& referenceDate)
-        : calendar(calendar), referenceDate(referenceDate) {}
+    if (const auto* date = std::get_if<Date>(&maturity))
+        return *date;
 
-    Date operator()(const Date& d) const { return d; }
-
-    Date operator()(const Period& p) const { return calendar.advance(referenceDate, p); }
-
-    Calendar calendar;
-    Date referenceDate;
-};
-
-} // namespace
-
-Date optionMaturity(const boost::variant<Date, Period>& maturity, const QuantLib::Calendar& calendar,
-                    const QuantLib::Date& referenceDate) {
-
-    return boost::apply_visitor(MaturityGetter(calendar, referenceDate), maturity);
+    return calendar.advance(referenceDate, std::get<Period>(maturity));
 }
 
 Real cpiCapFloorStrikeValue(const QuantLib::ext::shared_ptr<BaseStrike>& strike,

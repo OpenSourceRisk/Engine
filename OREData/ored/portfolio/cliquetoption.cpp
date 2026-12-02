@@ -16,6 +16,10 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/cliquetoption.hpp>
 #include <ored/portfolio/cliquetoption.hpp>
 #include <qle/instruments/cliquetoption.hpp>
@@ -101,7 +105,8 @@ void CliquetOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     setSensitivityTemplate(*cliquetOptionBuilder);
     addProductModelEngine(*cliquetOptionBuilder);
 
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(cliquet));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(cliquet, currency_, envelope().additionalField("discount_curve", false)));
 
     npvCurrency_ = currency_;
     maturity_ = expiryDate;

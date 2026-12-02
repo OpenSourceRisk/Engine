@@ -16,7 +16,9 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ql/utilities/dataformatters.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
@@ -25,7 +27,9 @@
 #include <ored/portfolio/commoditylegbuilder.hpp>
 #include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/fixingdates.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ql/cashflows/fixedratecoupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/time/calendars/weekendsonly.hpp>
@@ -392,10 +396,10 @@ Leg CommodityFixedLegBuilder::buildLeg(
             Calendar paymentCalendar =
                 data.paymentCalendar().empty() ? NullCalendar() : parseCalendar(data.paymentCalendar());
             PaymentLag paymentLag = parsePaymentLag(data.paymentLag());
-            Period paymentLagPeriod = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+            Period plPeriod = paymentLagPeriod(paymentLag);
             BusinessDayConvention paymentConvention =
                 data.paymentConvention().empty() ? Unadjusted : parseBusinessDayConvention(data.paymentConvention());
-            pmtDate = paymentCalendar.advance(paymentDates[i], paymentLagPeriod, paymentConvention);
+            pmtDate = paymentCalendar.advance(paymentDates[i], plPeriod, paymentConvention);
         } else {
             // Gather the payment conventions.
             BusinessDayConvention bdc =
@@ -405,7 +409,7 @@ Leg CommodityFixedLegBuilder::buildLeg(
                 data.paymentCalendar().empty() ? schedule.calendar() : parseCalendar(data.paymentCalendar());
 
             PaymentLag payLag = parsePaymentLag(data.paymentLag());
-            Period paymentLag = boost::apply_visitor(PaymentLagPeriod(), payLag);
+            Period paymentLag = paymentLagPeriod(payLag);
 
             // Get unadjusted payment date based on pay relative to value.
             if (fixedLegData->commodityPayRelativeTo() == CommodityPayRelativeTo::CalculationPeriodEndDate) {
@@ -629,7 +633,7 @@ Leg CommodityFloatingLegBuilder::buildLeg(
 
         leg = CommodityIndexedAverageLeg(schedule, index)
                   .withQuantities(quantities)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(paymentConvention)
                   .withPricingCalendar(pricingCalendar)
@@ -668,7 +672,7 @@ Leg CommodityFloatingLegBuilder::buildLeg(
 
         leg = CommodityIndexedLeg(schedule, index)
                   .withQuantities(quantities)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(paymentConvention)
                   .withPricingLag(floatingLegData->pricingLag())
@@ -814,7 +818,7 @@ Leg makeIntradayPowerFloatingLeg(const LegData& data, const QuantLib::ext::share
                   .withPricingCalendar(parseCalendar(intradayData->pricingCalendar()))
                   .withPaymentCalendar(paymentCalendar)
                   .withPaymentConvention(bdc)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withSpreads(spreads)
                   .withGearings(gearings)
                   .withPaymentDates(paymentDates)
@@ -843,7 +847,7 @@ Leg IntradayPowerFloatingLegBuilder::buildLeg(
     auto index = engineFactory->market()->intradayPowerIndex(indexName, configuration);
     auto curve = index->priceCurve();
 
-    auto legCurrency = parseCurrencyWithMinors(data.currency());
+    auto legCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
     auto priceCurrency = curve->currency();
     QuantLib::ext::shared_ptr<QuantExt::FxIndex> fxIndex = nullptr;
     // if price currency differs from the leg currency we need an FxIndex

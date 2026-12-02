@@ -17,8 +17,16 @@
 */
 
 #include <ored/configuration/curveconfigurations.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
+#include <ored/configuration/defaultcurveconfig.hpp>
+#include <ored/configuration/equitycurveconfig.hpp>
+#include <ored/configuration/equityvolcurveconfig.hpp>
+#include <ored/configuration/intradaypowercurveconfig.hpp>
 #include <ored/configuration/inflationcurveconfig.hpp>
 #include <ored/configuration/inflationcapfloorvolcurveconfig.hpp>
+#include <ored/configuration/iborfallbackconfig.hpp>
+#include <ored/configuration/commoditycurveconfig.hpp>
+#include <ored/configuration/yieldcurveconfig.hpp>
 #include <ored/marketdata/curvespec.hpp>
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
@@ -26,6 +34,8 @@
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/marketdata.hpp>
+
+#include <ql/indexes/iborindex.hpp>
 
 using namespace std;
 
@@ -84,12 +94,12 @@ string marketObjectToCurveSpec(const MarketObject& mo, const string& name, const
         break;
     }
     case CurveSpec::CurveType::FX: {
-        auto ccyPair = parseCurrencyPair(name, "");
+        auto ccyPair = CurrencyParser::instance().parseCurrencyPair(name, "");
         csName = FXSpotSpec(ccyPair.first.code(), ccyPair.second.code()).name();
         break;
     }
     case CurveSpec::CurveType::FXVolatility: {
-        auto ccyPair = parseCurrencyPair(name, "");
+        auto ccyPair = CurrencyParser::instance().parseCurrencyPair(name, "");
         csName = FXVolatilityCurveSpec(ccyPair.first.code(), ccyPair.second.code(), name).name();
         break;
     }

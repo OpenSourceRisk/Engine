@@ -16,10 +16,14 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/swap.hpp>
 #include <ored/portfolio/forwardrateagreement.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/cashflows/iborfracoupon.hpp>
 #include <qle/cashflows/overnightindexedcoupon.hpp>
@@ -57,17 +61,14 @@ void ForwardRateAgreement::build(const QuantLib::ext::shared_ptr<EngineFactory>&
             Handle<OptionletVolatilityStructure>(), BlackIborCouponPricer::TimingAdjustment::Black76,
             Handle<Quote>(ext::shared_ptr<Quote>(new SimpleQuote(1.0))), useIndexedCoupon));
     }
-    legs_.push_back({cpn});
-
     Currency npvCcy = parseCurrency(currency_);
-    legCurrencies_.push_back(npvCcy.code());
-    legPayers_ = vector<bool>(1, positionType == Position::Type::Short);
+    std::vector<LegInfo> legInfo{{{cpn}, npvCcy.code(), positionType == Position::Type::Short}};
     isXCCY_ = false;
     notional_ = amount_;
     npvCurrency_ = npvCcy.code();
     notionalCurrency_ = npvCcy.code();
 
-    QuantLib::ext::shared_ptr<QuantLib::Swap> swap(new QuantLib::Swap(legs_, legPayers_));
+    QuantLib::ext::shared_ptr<QuantLib::Swap> swap(new QuantLib::Swap(getLegs(legInfo), getLegPayers(legInfo)));
     QuantLib::ext::shared_ptr<EngineBuilder> builder = engineFactory->builder("Swap");
     QuantLib::ext::shared_ptr<SwapEngineBuilderBase> swapBuilder =
         QuantLib::ext::dynamic_pointer_cast<SwapEngineBuilderBase>(builder);
@@ -76,7 +77,8 @@ void ForwardRateAgreement::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         npvCcy, envelope().additionalField("discount_curve", false, std::string()), std::string(), {}));
     setSensitivityTemplate(*swapBuilder);
     addProductModelEngine(*swapBuilder);
-    instrument_.reset(new VanillaInstrument(swap));
+    instrument_.reset(new VanillaInstrument(swap, npvCurrency_, envelope().additionalField("discount_curve", false),
+        1.0, {}, {}, std::move(legInfo)));
     maturity_ = endDate;
     maturityType_ = "End Date";
 }

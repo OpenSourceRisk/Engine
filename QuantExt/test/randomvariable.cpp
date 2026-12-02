@@ -32,6 +32,7 @@
 
 #include <iostream>
 #include <iomanip>
+#include <utility>
 
 using namespace QuantExt;
 using namespace QuantLib;
@@ -39,6 +40,89 @@ using namespace QuantLib;
 BOOST_AUTO_TEST_SUITE(QuantExtTestSuite)
 
 BOOST_AUTO_TEST_SUITE(RandomVariableTest)
+
+BOOST_AUTO_TEST_CASE(testRvalueOverloads) {
+    Filter filter(3, false);
+    filter.set(1, true);
+    const Filter otherFilter = !filter;
+    auto checkFilter = [&](const auto& operation) {
+        for (const Filter& source : {filter, Filter(3, true), Filter()}) {
+            const Filter original = source;
+            const Filter expected = operation(source);
+            BOOST_CHECK(source == original);
+            Filter input = source;
+            const auto buffer = input.data();
+            const Filter result = operation(std::move(input));
+            BOOST_CHECK(result == expected);
+            BOOST_CHECK(input.data() == nullptr);
+            if (buffer != nullptr)
+                BOOST_CHECK(result.data() == buffer);
+        }
+    };
+    checkFilter([&](auto&& x) { return std::forward<decltype(x)>(x) && otherFilter; });
+    checkFilter([&](auto&& x) { return std::forward<decltype(x)>(x) || otherFilter; });
+    checkFilter([&](auto&& x) { return equal(std::forward<decltype(x)>(x), otherFilter); });
+    checkFilter([](auto&& x) { return !std::forward<decltype(x)>(x); });
+
+    const RandomVariable variable(std::vector<double>{0.25, 0.5, 1.5}, 1.0);
+    const RandomVariable other(std::vector<double>{0.5, 1.0, 2.0}, 1.0);
+    auto checkVariable = [&](const auto& operation, bool reusesBuffer = true) {
+        for (const RandomVariable& source : {variable, RandomVariable(3, 0.5, 1.0), RandomVariable()}) {
+            const RandomVariable original = source;
+            const RandomVariable expected = operation(source);
+            BOOST_CHECK(source == original);
+            RandomVariable input = source;
+            const auto buffer = input.data();
+            const RandomVariable result = operation(std::move(input));
+            BOOST_CHECK(result == expected);
+            BOOST_CHECK(input.data() == nullptr);
+            if (reusesBuffer && buffer != nullptr)
+                BOOST_CHECK(result.data() == buffer);
+        }
+    };
+    checkVariable([&](auto&& x) { return std::forward<decltype(x)>(x) + other; });
+    checkVariable([](auto&& x) { return 2.0 + std::forward<decltype(x)>(x); });
+    checkVariable([](auto&& x) { return std::forward<decltype(x)>(x) + 2.0; });
+    checkVariable([&](auto&& x) { return std::forward<decltype(x)>(x) - other; });
+    checkVariable([](auto&& x) { return 2.0 - std::forward<decltype(x)>(x); });
+    checkVariable([](auto&& x) { return std::forward<decltype(x)>(x) - 2.0; });
+    checkVariable([&](auto&& x) { return std::forward<decltype(x)>(x) * other; });
+    checkVariable([](auto&& x) { return 2.0 * std::forward<decltype(x)>(x); });
+    checkVariable([](auto&& x) { return std::forward<decltype(x)>(x) * 2.0; });
+    checkVariable([&](auto&& x) { return std::forward<decltype(x)>(x) / other; });
+    checkVariable([](auto&& x) { return 2.0 / std::forward<decltype(x)>(x); });
+    checkVariable([](auto&& x) { return std::forward<decltype(x)>(x) / 2.0; });
+    checkVariable([&](auto&& x) { return max(std::forward<decltype(x)>(x), other); });
+    checkVariable([](auto&& x) { return max(std::forward<decltype(x)>(x), 1.0); });
+    checkVariable([](auto&& x) { return max(1.0, std::forward<decltype(x)>(x)); });
+    checkVariable([&](auto&& x) { return min(std::forward<decltype(x)>(x), other); });
+    checkVariable([](auto&& x) { return min(std::forward<decltype(x)>(x), 1.0); });
+    checkVariable([](auto&& x) { return min(1.0, std::forward<decltype(x)>(x)); });
+    checkVariable([&](auto&& x) { return pow(std::forward<decltype(x)>(x), other); });
+    checkVariable([](auto&& x) { return pow(std::forward<decltype(x)>(x), 2.0); });
+    checkVariable([&](auto&& x) { return round(std::forward<decltype(x)>(x), other); });
+    checkVariable([](auto&& x) { return round(std::forward<decltype(x)>(x), 2.0); });
+    checkVariable([](auto&& x) { return -std::forward<decltype(x)>(x); });
+    checkVariable([](auto&& x) { return abs(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return exp(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return frac(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return log(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return sqrt(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return sin(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return cos(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return normalCdf(std::forward<decltype(x)>(x)); });
+    checkVariable([](auto&& x) { return normalPdf(std::forward<decltype(x)>(x)); });
+    checkVariable([&](auto&& x) { return applyFilter(std::forward<decltype(x)>(x), filter); });
+    checkVariable([&](auto&& x) { return applyInverseFilter(std::forward<decltype(x)>(x), filter); });
+    checkVariable([&](auto&& x) { return applyFilter(std::forward<decltype(x)>(x), filter, true); }, false);
+    checkVariable([&](auto&& x) { return applyInverseFilter(std::forward<decltype(x)>(x), filter, true); }, false);
+    checkVariable([&](auto&& x) { return conditionalResult(filter, std::forward<decltype(x)>(x), other); });
+    checkVariable([&](auto&& x) { return indicatorEq(std::forward<decltype(x)>(x), other); });
+    checkVariable([&](auto&& x) { return indicatorGt(std::forward<decltype(x)>(x), other); });
+    checkVariable([&](auto&& x) { return indicatorGeq(std::forward<decltype(x)>(x), other); });
+    checkVariable([&](auto&& x) { return indicatorGt(std::forward<decltype(x)>(x), other, 2.0, -1.0, 0.1); });
+    checkVariable([&](auto&& x) { return indicatorGeq(std::forward<decltype(x)>(x), other, 2.0, -1.0, 0.1); });
+}
 
 BOOST_AUTO_TEST_CASE(testFilter) {
     BOOST_TEST_MESSAGE("Testing filter...");

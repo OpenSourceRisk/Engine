@@ -17,7 +17,9 @@
 */
 
 #include <ored/marketdata/marketdatum.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
 
 #include <boost/archive/binary_iarchive.hpp>
 #include <boost/archive/binary_oarchive.hpp>
@@ -29,11 +31,20 @@ using boost::lexical_cast;
 namespace ore {
 namespace data {
 
+using QuantLib::Option;
+using QuantLib::Protection;
+namespace ext = QuantLib::ext;
+namespace io = QuantLib::io;
+
 bool operator<(const MarketDatum& a, const MarketDatum& b) {
     if (a.asofDate() != b.asofDate())
         return a.asofDate() < b.asofDate();
     // the name determines the instrument and quote type uniquely by construction
     return a.name() < b.name();
+}
+
+ext::shared_ptr<MarketDatum> makeKeyMarketDatum(const Date& d, const string& name) {
+    return ext::make_shared<MarketDatum>(0.0, d, name, MarketDatum::QuoteType::NONE, MarketDatum::InstrumentType::NONE);
 }
 
 std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type) {
@@ -60,6 +71,8 @@ std::ostream& operator<<(std::ostream& out, const MarketDatum::QuoteType& type) 
         return out << "RATE_SLNVOL";
     case MarketDatum::QuoteType::BASE_CORRELATION:
         return out << "BASE_CORRELATION";
+    case MarketDatum::QuoteType::CONVEXITY_ADJUSTMENT:
+        return out << "CONVEXITY_ADJUSTMENT";
     case MarketDatum::QuoteType::SHIFT:
         return out << "SHIFT";
     case MarketDatum::QuoteType::TRANSITION_PROBABILITY:

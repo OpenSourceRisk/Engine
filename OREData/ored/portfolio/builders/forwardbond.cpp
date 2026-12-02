@@ -17,7 +17,11 @@
 */
 
 #include <ored/portfolio/builders/forwardbond.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <qle/pricingengines/mclgmfwdbondengine.hpp>
 #include <qle/models/projectedcrossassetmodel.hpp>
@@ -33,7 +37,8 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
                                                              const std::string& discountCurveName,
                                                              const string& creditCurveId, const string& securityId,
                                                              const string& referenceCurveId,
-                                                             const string& incomeCurveId, const bool dirty, const double cf) {
+                                                             const string& incomeCurveId, const bool dirty,
+                                                             const double cf, const Currency& settlementCcy) {
     FwdBondEngineBuilder::Curves curves;
     // for discounting underlying bond make use of reference curve
     curves.referenceCurve_ = referenceCurveId.empty()
@@ -66,7 +71,12 @@ FwdBondEngineBuilder::Curves FwdBondEngineBuilder::getCurves(const string& id, c
     curves.discountCurve_ = discountCurveName.empty()
                                ? market_->discountCurve(ccy.code(), configuration(MarketContext::pricing))
                                : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
-
+    // if forward bond is non-deliverable adjust discount curve as per settlement currency
+    if (!settlementCcy.empty() && settlementCcy != ccy) {
+        curves.discountCurve_ =
+            market_->discountCurve(settlementCcy.code(), configuration(MarketContext::pricing));
+        DLOG("Non-Deliverable Forward Bond quotes in " << ccy.code() << " but settling in " << settlementCcy.code())
+    }
     try {
         curves.conversionFactor_ = market_->conversionFactor(securityId, configuration(MarketContext::pricing));
         DLOG("Security ID " << id << " using market conversion factor of " << curves.conversionFactor_->value());
@@ -127,14 +137,16 @@ QuantLib::ext::shared_ptr<PricingEngine> CamAmcFwdBondEngineBuilder::buildMcEngi
         parseInteger(engineParameter("Regression.MaxSimTimesIR", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesFX", {}, false, "0")),
         parseInteger(engineParameter("Regression.MaxSimTimesEQ", {}, false, "0")),
-        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")));
+        parseVarGroupMode(engineParameter("Regression.VarGroupMode", {}, false, "Global")),
+        parseMarketPriceOfRiskMode(engineParameter("Regression.MarketPriceOfRiskMode", {}, false, "NumeraireChange")));
 }
 
 QuantLib::ext::shared_ptr<PricingEngine>
 CamAmcFwdBondEngineBuilder::engineImpl(const string& id, const Currency& ccy, const string& contractId,
                                        const string& discountCurveName, const string& creditCurveId,
                                        const string& securityId, const string& referenceCurveId,
-                                       const string& incomeCurveId, const bool dirty, const double cf) {
+                                       const string& incomeCurveId, const bool dirty, const double cf,
+                                       const Currency& settlementCcy) {
 
     DLOG("Building AMC Fwd Bond engine for ccy " << ccy << " (from externally given CAM)");
 
@@ -143,7 +155,7 @@ CamAmcFwdBondEngineBuilder::engineImpl(const string& id, const Currency& ccy, co
         cam_, {std::make_pair(CrossAssetModel::AssetType::IR, cam_->ccyIndex(ccy))}, externalModelIndices));
 
     auto curves = getCurves(id, ccy, contractId, discountCurveName, creditCurveId, securityId, referenceCurveId,
-                            incomeCurveId, dirty, cf);
+                            incomeCurveId, dirty, cf, settlementCcy);
 
     return buildMcEngine(model->lgm(0), curves.spreadedReferenceCurve_, simulationDates_, externalModelIndices,
                          curves.incomeCurve_, curves.discountCurve_, curves.conversionFactor_);

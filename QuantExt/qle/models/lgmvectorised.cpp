@@ -29,12 +29,22 @@
 
 namespace QuantExt {
 
-RandomVariable LgmVectorised::numeraire(const Time t, const RandomVariable& x,
-                                        const Handle<YieldTermStructure>& discountCurve) const {
-    QL_REQUIRE(t >= 0.0, "t (" << t << ") >= 0 required in LGMVectorised::numeraire");
-    Real Ht = p_->H(t);
-    return exp(Ht * x + 0.5 * p_->zeta(t) * Ht * Ht) /
-           (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
+RandomVariable LgmVectorised::numeraireRatio(const Time t, const RandomVariable& x, const RandomVariable& y,
+                                             const Handle<YieldTermStructure>& discountCurve) const {
+    if (measure_ == IrModel::Measure::LGM) {
+        QL_REQUIRE(t >= 0.0, "t (" << t << ") >= 0 required in LGMVectorised::numeraireRatio");
+        Real Ht = p_->H(t);
+        return exp(Ht * x + 0.5 * p_->zeta(t) * Ht * Ht) /
+               (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
+    } else {
+        QL_REQUIRE(y.initialised(), "LgmVectorised::numeraireRatio(): y is required under measure BA");
+        Real Ht = p_->H(t);
+        Real zeta0 = p_->zeta(t);
+        Real zeta2 = p_->zetan(2, t, integrator_);
+        Real Vt = 0.5 * (Ht * Ht * zeta0 + zeta2);
+        return exp(Ht * x - y + Vt) /
+               (discountCurve.empty() ? p_->termStructure()->discount(t) : discountCurve->discount(t));
+    }
 }
 
 RandomVariable LgmVectorised::discountBond(const Time t, const Time T, const RandomVariable& x,
@@ -50,14 +60,20 @@ RandomVariable LgmVectorised::discountBond(const Time t, const Time T, const Ran
 }
 
 RandomVariable LgmVectorised::reducedDiscountBond(const Time t, const Time T, const RandomVariable& x,
+                                                  const RandomVariable& y,
                                                   const Handle<YieldTermStructure>& discountCurve) const {
     if (QuantLib::close_enough(t, T))
-        return RandomVariable(x.size(), 1.0) / numeraire(t, x, discountCurve);
+        return RandomVariable(x.size(), 1.0) / numeraireRatio(t, x, y, discountCurve);
     QL_REQUIRE(T >= t && t >= 0.0,
                "T(" << T << ") >= t(" << t << ") >= 0 required in LGMVectorised::reducedDiscountBond");
-    Real HT = p_->H(T);
-    return (discountCurve.empty() ? p_->termStructure()->discount(T) : discountCurve->discount(T)) *
-           exp(-HT * x - 0.5 * p_->zeta(t) * HT * HT);
+    if (measure_ == IrModel::Measure::LGM) {
+        Real HT = p_->H(T);
+        return (discountCurve.empty() ? p_->termStructure()->discount(T) : discountCurve->discount(T)) *
+               exp(-HT * x - 0.5 * p_->zeta(t) * HT * HT);
+    } else {
+        QL_REQUIRE(y.initialised(), "LgmVectorised::reducedDiscountBond(): y is required under measure BA");
+        return discountBond(t, T, x, discountCurve) / numeraireRatio(t, x, y, discountCurve);
+    }
 }
 
 RandomVariable LgmVectorised::discountBondOption(Option::Type type, const Real K, const Time t, const Time S,
@@ -74,6 +90,15 @@ RandomVariable LgmVectorised::discountBondOption(Option::Type type, const Real K
     RandomVariable dp = log(pT / (K * pS)) / sigma + 0.5 * sigma * sigma;
     RandomVariable dm = dp - sigma;
     return w * (pT * normalCdf(w * dp) - pS * K * normalCdf(w * dm));
+}
+
+RandomVariable LgmVectorised::fastestDiscountBondVariant(const Time t, const Time T, const RandomVariable& x,
+                                                         const Handle<YieldTermStructure>& discountCurve) const {
+    if (measure_ == IrModel::Measure::LGM) {
+        return reducedDiscountBond(t, T, x, RandomVariable(), discountCurve);
+    } else {
+        return discountBond(t, T, x, discountCurve);
+    }
 }
 
 RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRateIndex>& index, const Date& fixingDate,
@@ -97,8 +122,8 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
         Time T2 = std::max(T1, p_->termStructure()->timeFromReference(d2));
         Time dt = ibor->dayCounter().yearFraction(d1, d2);
         // reducedDiscountBond is faster to compute, there we use this here instead of discountBond
-        RandomVariable disc1 = reducedDiscountBond(t, T1, x, ibor->forwardingTermStructure());
-        RandomVariable disc2 = reducedDiscountBond(t, T2, x, ibor->forwardingTermStructure());
+        RandomVariable disc1 = fastestDiscountBondVariant(t, T1, x, ibor->forwardingTermStructure());
+        RandomVariable disc2 = fastestDiscountBondVariant(t, T2, x, ibor->forwardingTermStructure());
         return (disc1 / disc2 - 1.0) / dt;
     } else if (auto swap = QuantLib::ext::dynamic_pointer_cast<SwapIndex>(index)) {
 
@@ -126,8 +151,8 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
                 Time T2 = std::max(
                     T1, p_->termStructure()->timeFromReference(fixingEndDate)); // accounts for QL_INDEXED_COUPON
                 Time T3 = std::max(T2, p_->termStructure()->timeFromReference(cpn->date()));
-                RandomVariable disc1 = reducedDiscountBond(t, T1, x, swap->forwardingTermStructure());
-                RandomVariable disc2 = reducedDiscountBond(t, T2, x, swap->forwardingTermStructure());
+                RandomVariable disc1 = fastestDiscountBondVariant(t, T1, x, swap->forwardingTermStructure());
+                RandomVariable disc2 = fastestDiscountBondVariant(t, T2, x, swap->forwardingTermStructure());
                 Real adjFactor =
                     cpn->dayCounter().yearFraction(cpn->accrualStartDate(), cpn->accrualEndDate(),
                                                    cpn->referencePeriodStart(), cpn->referencePeriodEnd()) /
@@ -136,15 +161,15 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
                 if (!QuantLib::close_enough(adjFactor, 1.0)) {
                     tmp *= adjFactor;
                 }
-                numerator += tmp * reducedDiscountBond(t, T3, x, swapDiscountCurve);
+                numerator += tmp * fastestDiscountBondVariant(t, T3, x, swapDiscountCurve);
             } else if (auto cpn = QuantLib::ext::dynamic_pointer_cast<QuantLib::OvernightIndexedCoupon>(c)) {
                 Date start = cpn->valueDates().front();
                 Date end = cpn->valueDates().back();
                 Time T1 = std::max(t, p_->termStructure()->timeFromReference(start));
                 Time T2 = std::max(T1, p_->termStructure()->timeFromReference(end));
                 Time T3 = std::max(T2, p_->termStructure()->timeFromReference(cpn->date()));
-                RandomVariable disc1 = reducedDiscountBond(t, T1, x, swap->forwardingTermStructure());
-                RandomVariable disc2 = reducedDiscountBond(t, T2, x, swap->forwardingTermStructure());
+                RandomVariable disc1 = fastestDiscountBondVariant(t, T1, x, swap->forwardingTermStructure());
+                RandomVariable disc2 = fastestDiscountBondVariant(t, T2, x, swap->forwardingTermStructure());
                 Real adjFactor =
                     cpn->dayCounter().yearFraction(cpn->accrualStartDate(), cpn->accrualEndDate(),
                                                    cpn->referencePeriodStart(), cpn->referencePeriodEnd()) /
@@ -162,7 +187,7 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
                 if (!QuantLib::close_enough(adjFactor, 1.0)) {
                     tmp *= adjFactor;
                 }
-                numerator += tmp * reducedDiscountBond(t, T3, x, swapDiscountCurve);
+                numerator += tmp * fastestDiscountBondVariant(t, T3, x, swapDiscountCurve);
             } else {
                 QL_FAIL("LgmVectorised::fixing(): expected ibor or on coupon");
             }
@@ -172,7 +197,7 @@ RandomVariable LgmVectorised::fixing(const QuantLib::ext::shared_ptr<InterestRat
             QL_REQUIRE(cpn, "LgmVectorised::fixing(): expected fixed coupon");
             Date d = cpn->date();
             Time T = std::max(t, p_->termStructure()->timeFromReference(d));
-            denominator += reducedDiscountBond(t, T, x, swapDiscountCurve) * cpn->accrualPeriod();
+            denominator += fastestDiscountBondVariant(t, T, x, swapDiscountCurve) * cpn->accrualPeriod();
         }
         return numerator / denominator;
 
@@ -298,8 +323,8 @@ RandomVariable LgmVectorised::compoundedOnRate(const QuantLib::ext::shared_ptr<O
 
             // the discount factors estimated in the lgm model
 
-            RandomVariable disc1 = reducedDiscountBond(t, T1_lgm, *x(j), curve);
-            RandomVariable disc2 = reducedDiscountBond(t, T2_lgm, *x(j), curve);
+            RandomVariable disc1 = fastestDiscountBondVariant(t, T1_lgm, *x(j), curve);
+            RandomVariable disc2 = fastestDiscountBondVariant(t, T2_lgm, *x(j), curve);
 
             // apply a correction to the discount factors
 
@@ -471,8 +496,8 @@ RandomVariable LgmVectorised::averagedOnRate(const QuantLib::ext::shared_ptr<Ove
 
             // the discount factors estimated in the lgm model
 
-            RandomVariable disc1 = reducedDiscountBond(t, T1_lgm, *x(j), curve);
-            RandomVariable disc2 = reducedDiscountBond(t, T2_lgm, *x(j), curve);
+            RandomVariable disc1 = fastestDiscountBondVariant(t, T1_lgm, *x(j), curve);
+            RandomVariable disc2 = fastestDiscountBondVariant(t, T2_lgm, *x(j), curve);
 
             // apply a correction to the discount factors
 
@@ -583,8 +608,8 @@ RandomVariable LgmVectorised::averagedBmaRate(const QuantLib::ext::shared_ptr<BM
 
             // the discount factors estimated in the lgm model
 
-            RandomVariable disc1 = reducedDiscountBond(t, T1_lgm, x, curve);
-            RandomVariable disc2 = reducedDiscountBond(t, T2_lgm, x, curve);
+            RandomVariable disc1 = fastestDiscountBondVariant(t, T1_lgm, x, curve);
+            RandomVariable disc2 = fastestDiscountBondVariant(t, T2_lgm, x, curve);
 
             // apply a correction to the discount factors
 

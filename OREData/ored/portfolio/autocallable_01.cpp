@@ -16,8 +16,10 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/autocallable_01.hpp>
 #include <ored/scripting/utilities.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 
 namespace ore {
 namespace data {
@@ -103,11 +105,11 @@ void Autocallable_01::build(const QuantLib::ext::shared_ptr<EngineFactory>& fact
         "                     FixingDates[i], SettlementDates[i], PayCcy);\n"
         "  END;\n"
         "END;\n",
-        "Option", {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}}, {});
+        "Option", {}, {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}}, {});
 
     script_["AMC"] = ScriptedTradeScriptData(
         autocallable_01_amc_script,
-        "Option",
+        "Option", {},
         {{"currentNotional", "NotionalAmount"}, {"notionalCurrency", "PayCcy"}},
         {},
         {ScriptedTradeScriptData::NewScheduleData("SettlementAndSimDates", "Join", {"_AMC_SimDates", "SettlementDates"})},

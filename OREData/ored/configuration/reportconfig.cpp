@@ -18,7 +18,8 @@
 
 #include <ored/configuration/reportconfig.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 
 namespace ore {
 namespace data {
@@ -49,7 +50,13 @@ void ReportConfig::fromXML(XMLNode* node) {
     if (auto tmp = XMLUtils::getChildNode(node, "ReportOnStrikeSpreadGrid")) {
         reportOnStrikeSpreadGrid_ = parseBool(XMLUtils::getNodeValue(tmp));
     } else {
-        reportOnStrikeGrid_ = ext::nullopt;
+        reportOnStrikeSpreadGrid_ = ext::nullopt;
+    }
+
+    if (auto tmp = XMLUtils::getChildNode(node, "ReportOnMarketStrikeGrid")) {
+        reportOnMarketStrikeGrid_ = parseBool(XMLUtils::getNodeValue(tmp));
+    } else {
+        reportOnMarketStrikeGrid_ = ext::nullopt;
     }
 
     if (auto tmp = XMLUtils::getChildNode(node, "Deltas")) {
@@ -111,6 +118,8 @@ XMLNode* ReportConfig::toXML(XMLDocument& doc) const {
         XMLUtils::addChild(doc, node, "ReportOnStrikeGrid", *reportOnStrikeGrid_);
     if (reportOnStrikeSpreadGrid_)
         XMLUtils::addChild(doc, node, "ReportOnStrikeSpreadGrid", *reportOnStrikeSpreadGrid_);
+    if (reportOnMarketStrikeGrid_)
+        XMLUtils::addChild(doc, node, "ReportOnMarketStrikeGrid", *reportOnMarketStrikeGrid_);
     if (deltas_)
         XMLUtils::addGenericChildAsList(doc, node, "Deltas", *deltas_);
     if (moneyness_)
@@ -135,6 +144,7 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
     bool reportOnMoneynessGrid = false;
     bool reportOnStrikeGrid = false;
     bool reportOnStrikeSpreadGrid = false;
+    bool reportOnMarketStrikeGrid = false;
     std::vector<Real> moneyness;
     std::vector<std::string> deltas;
     std::vector<Real> strikes;
@@ -163,6 +173,11 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
         reportOnStrikeSpreadGrid = *localConfig.reportOnStrikeSpreadGrid();
     else if (globalConfig.reportOnStrikeSpreadGrid())
         reportOnStrikeSpreadGrid = *globalConfig.reportOnStrikeSpreadGrid();
+
+    if (localConfig.reportOnMarketStrikeGrid())
+        reportOnMarketStrikeGrid = *localConfig.reportOnMarketStrikeGrid();
+    else if (globalConfig.reportOnMarketStrikeGrid())
+        reportOnMarketStrikeGrid = *globalConfig.reportOnMarketStrikeGrid();
 
     if (localConfig.moneyness())
         moneyness = *localConfig.moneyness();
@@ -204,8 +219,9 @@ ReportConfig effectiveReportConfig(const ReportConfig& globalConfig, const Repor
     else if (globalConfig.underlyingTenors())
         underlyingTenors = *globalConfig.underlyingTenors();
 
-    return ReportConfig(reportOnDeltaGrid, reportOnMoneynessGrid, reportOnStrikeGrid, reportOnStrikeSpreadGrid, deltas,
-                        moneyness, strikes, strikeSpreads, expiries, pillarDates, underlyingTenors, continuationExpiries);
+    return ReportConfig(reportOnDeltaGrid, reportOnMoneynessGrid, reportOnStrikeGrid, reportOnStrikeSpreadGrid,
+                        reportOnMarketStrikeGrid, deltas, moneyness, strikes, strikeSpreads, expiries, pillarDates, 
+                        underlyingTenors, continuationExpiries);
 }
 
 } // namespace data

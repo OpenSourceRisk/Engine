@@ -16,16 +16,20 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/marketdata/inflationcapfloorvolcurve.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/inflationstartdate.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/wildcard.hpp>
 
 #include <ql/experimental/inflation/interpolatedyoyoptionletstripper.hpp>
 #include <ql/math/comparison.hpp>
 #include <ql/math/interpolations/bilinearinterpolation.hpp>
 #include <qle/math/flatextrapolation.hpp>
 #include <ql/math/matrix.hpp>
+#include <ql/pricingengines/blackformula.hpp>
 #include <ql/termstructures/volatility/capfloor/capfloortermvolcurve.hpp>
 #include <ql/time/daycounters/actual365fixed.hpp>
 
@@ -323,7 +327,7 @@ void InflationCapFloorVolCurve::buildFromVolatilities(
 
         cpiVolSurface_ = QuantLib::ext::make_shared<InterpolatedCPIVolatilitySurface<Bilinear>>(
             tenors, strikes, quotes, index, interpolated, config->settleDays(), config->calendar(),
-            config->businessDayConvention(), config->dayCounter(), config->observationLag(), startDate, Bilinear(),
+            config->businessDayConvention(), config->dayCounter(), config->observationLag(), config->extrapolateFlat(), startDate, Bilinear(),
             quoteVolatilityType, 0.0);
         if (config->extrapolate())
             cpiVolSurface_->enableExtrapolation();
@@ -460,8 +464,9 @@ void InflationCapFloorVolCurve::buildFromPrices(Date asof, InflationCapFloorVola
             cpiCapFloorVolSurface = QuantLib::ext::make_shared<QuantExt::CPIPriceVolatilitySurface<Linear, Linear>>(
                 QuantExt::PriceQuotePreference::CapFloor, config->observationLag(), config->calendar(),
                 config->businessDayConvention(), config->dayCounter(), index, discountCurve_, capStrikes, floorStrikes,
-                terms, cPrice, fPrice, engine, interpolated, startDate, ignoreMissingPrices, true, true,
-                quoteVolatilityType, 0.0, CPIPriceVolatilitySurfaceDefaultValues::upperVolBound,
+                terms, cPrice, fPrice, engine, interpolated, startDate, ignoreMissingPrices, config->extrapolateFlat(),
+                config->extrapolateFlat(), quoteVolatilityType, 0.0,
+                CPIPriceVolatilitySurfaceDefaultValues::upperVolBound,
                 CPIPriceVolatilitySurfaceDefaultValues::lowerVolBound,
                 CPIPriceVolatilitySurfaceDefaultValues::solverTolerance);
 

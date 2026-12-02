@@ -28,6 +28,7 @@
 
 #include <ql/processes/eulerdiscretization.hpp>
 #include <ql/stochasticprocess.hpp>
+#include <ql/processes/pathindependentcache.hpp>
 
 namespace QuantExt {
 using namespace QuantLib;
@@ -49,8 +50,7 @@ public:
                    "IrHwStateProcess only supports dicsretization Euler");
     }
     Size size() const override {
-        return parametrization_->n() +
-               (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? parametrization_->n() : 0);
+        return parametrization_->n() + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA ? 1 : 0);
     }
     Size factors() const override {
         return parametrization_->m() + (evaluateBankAccount_ && measure_ == IrModel::Measure::BA &&
@@ -61,9 +61,7 @@ public:
     Array initialValues() const override;
     Array drift(Time t, const Array& s) const override;
     Matrix diffusion(Time t, const Array& s) const override;
-
-    // enables and resets the cache, once enabled the simulated times must stay the stame
-    void resetCache(const Size timeSteps) const;
+    void resetCache(const Size timeSteps) const override;
 
 private:
     QuantLib::ext::shared_ptr<IrHwParametrization> parametrization_;
@@ -71,14 +69,9 @@ private:
     HwModel::Discretization discretization_;
     bool evaluateBankAccount_;
 
-    mutable bool cacheNotReady_drift_ = true;
-    mutable bool cacheNotReady_diffusion_ = true;
-    mutable Size timeStepsToCache_drift_ = 0;
-    mutable Size timeStepsToCache_diffusion_ = 0;
-    mutable Size timeStepCache_drift_ = 0;
-    mutable Size timeStepCache_diffusion_ = 0;
-    mutable std::vector<Matrix> cache_drift_;
-    mutable std::vector<Matrix> cache_diffusion_;
+    mutable PathIndependentCache<Array> kappaCache_;
+    mutable PathIndependentCache<Matrix> yCache_;
+    mutable PathIndependentCache<Matrix> diffusionCache_;
 };
 
 } // namespace QuantExt

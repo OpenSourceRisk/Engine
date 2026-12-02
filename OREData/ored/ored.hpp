@@ -73,6 +73,7 @@
 #include <ored/marketdata/marketdatumparser.hpp>
 #include <ored/marketdata/marketimpl.hpp>
 #include <ored/marketdata/security.hpp>
+#include <ored/marketdata/storedloader.hpp>
 #include <ored/marketdata/strike.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/swaptionvolcurve.hpp>
@@ -93,6 +94,9 @@
 #include <ored/model/calibrationinstruments/yoyswap.hpp>
 #include <ored/model/calibrationpointcache.hpp>
 #include <ored/model/camcorrelationsfromindexcorrelations.hpp>
+#include <ored/model/commodityschwartz1fmodeldata.hpp>
+#include <ored/model/commodityschwartz2fandersenmodelbuilder.hpp>
+#include <ored/model/commodityschwartz2fandersenmodeldata.hpp>
 #include <ored/model/commodityschwartzmodelbuilder.hpp>
 #include <ored/model/commodityschwartzmodeldata.hpp>
 #include <ored/model/crcirbuilder.hpp>
@@ -106,6 +110,7 @@
 #include <ored/model/fxbsbuilder.hpp>
 #include <ored/model/fxbsdata.hpp>
 #include <ored/model/fxdata.hpp>
+#include <ored/model/fxhestondata.hpp>
 #include <ored/model/fxlvdata.hpp>
 #include <ored/model/hestonmodelbuilder.hpp>
 #include <ored/model/hestonmodelcalibration.hpp>
@@ -121,11 +126,13 @@
 #include <ored/model/irlgmdata.hpp>
 #include <ored/model/irmodelbuilder.hpp>
 #include <ored/model/irmodeldata.hpp>
+#include <ored/model/irqgmodeldata.hpp>
 #include <ored/model/lgmbuilder.hpp>
 #include <ored/model/lgmdata.hpp>
 #include <ored/model/localvolmodelbuilder.hpp>
 #include <ored/model/modeldata.hpp>
 #include <ored/model/modelparameter.hpp>
+#include <ored/model/qgbuilder.hpp>
 #include <ored/model/structuredmodelerror.hpp>
 #include <ored/model/structuredmodelwarning.hpp>
 #include <ored/model/utilities.hpp>
@@ -221,6 +228,7 @@
 #include <ored/portfolio/builders/indexcreditdefaultswapoption.hpp>
 #include <ored/portfolio/builders/intradaypowerforward.hpp>
 #include <ored/portfolio/builders/pairwisevarianceswap.hpp>
+#include <ored/portfolio/builders/payment.hpp>
 #include <ored/portfolio/builders/quantoequityoption.hpp>
 #include <ored/portfolio/builders/quantovanillaoption.hpp>
 #include <ored/portfolio/builders/rangeaccrualleg.hpp>
@@ -375,6 +383,7 @@
 #include <ored/portfolio/utilities.hpp>
 #include <ored/portfolio/vanillaoption.hpp>
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/varianceswapscripted.hpp>
 #include <ored/portfolio/windowbarrieroption.hpp>
 #include <ored/portfolio/worstofbasketswap.hpp>
 #include <ored/report/csvreport.hpp>
@@ -430,9 +439,12 @@
 #include <ored/scripting/staticanalyser.hpp>
 #include <ored/scripting/utilities.hpp>
 #include <ored/scripting/value.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/bondindexbuilder.hpp>
 #include <ored/utilities/calendaradjustmentconfig.hpp>
 #include <ored/utilities/calendarparser.hpp>
+#include <ored/utilities/cmbindexbuilder.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/correlationmatrix.hpp>
 #include <ored/utilities/credit.hpp>
@@ -442,6 +454,7 @@
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/databuilders.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/dateparsers.hpp>
 #include <ored/utilities/dependencies.hpp>
 #include <ored/utilities/fileio.hpp>
 #include <ored/utilities/flowanalysis.hpp>
@@ -449,13 +462,18 @@
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/inflationstartdate.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
+#include <ored/utilities/marketpriceofrisk.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/osutils.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ored/utilities/progressbar.hpp>
+#include <ored/utilities/riskfactorbasedbuilder.hpp>
 #include <ored/utilities/serializationdaycounter.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
+#include <ored/utilities/stdvariantserialization.hpp>
+#include <ored/utilities/stdvariantserializationfallback.hpp>
 #include <ored/utilities/strike.hpp>
 #include <ored/utilities/timeperiod.hpp>
 #include <ored/utilities/timer.hpp>

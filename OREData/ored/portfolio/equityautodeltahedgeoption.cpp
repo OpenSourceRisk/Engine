@@ -16,10 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/builders/equityautodeltahedgeoption.hpp>
 #include <ored/portfolio/enginefactory.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/errors.hpp>
 #include <ql/settings.hpp>
@@ -88,8 +91,8 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
                                              << premData.size() << " for underlying " << i << " in trade " << id());
         auto pd = premData.front();
         QL_REQUIRE(pd.amount != Null<Real>(), "Invalid premium data for underlying " << i);
-        Real premAmount = convertMinorToMajorCurrency(pd.ccy, pd.amount);
-        Currency premCcy = parseCurrencyWithMinors(pd.ccy);
+        Real premAmount = CurrencyParser::instance().convertMinorToMajorCurrency(pd.ccy, pd.amount);
+        Currency premCcy = CurrencyParser::instance().parseCurrencyWithMinors(pd.ccy);
 
         QuantExt::UnderlyingOptionBatch batch;
         batch.type = type;
@@ -140,7 +143,8 @@ void EquityAutoDeltaHedgedOption::build(const QuantLib::ext::shared_ptr<EngineFa
     QL_REQUIRE(eqBuilder, "EquityAutoDeltaHedgedOption: no engine builder found for trade " << id());
     instrument->setPricingEngine(eqBuilder->engine(assetName, ccy));
 
-    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(new VanillaInstrument(instrument));
+    instrument_ = QuantLib::ext::shared_ptr<InstrumentWrapper>(
+        new VanillaInstrument(instrument, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     setSensitivityTemplate(*eqBuilder);
 }

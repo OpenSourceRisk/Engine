@@ -120,6 +120,8 @@ public:
     //! Parse from XML string
     std::string toXMLString() const;
     std::string toXMLStringUnformatted() const;
+
+    bool operator==(const XMLSerializable& rhs) const = default;
 };
 
 //! XML Utilities Class
@@ -249,6 +251,7 @@ public:
 
     static void addAttribute(XMLDocument& doc, XMLNode* node, const string& attrName, const string& attrValue);
     static string getAttribute(XMLNode* node, const string& attrName);
+    static bool hasAttribute(XMLNode* node, const string& attrName);
 
     //! Returns all the children with a given name
     // To get all children, set name equal to ""
@@ -278,6 +281,60 @@ public:
 
     //! Write a node out as a string
     static string toString(XMLNode* node);
+
+    /*!
+     * Gives a lightweight range object to iterate over all children of a given node with a given name.
+     * 
+     * We can already write something like this:
+     * \code{.cpp}
+     * for (XMLNode* childNode = XMLUtils::getChildNode(parentNode, "ChildName"); childNode;
+     *     childNode = XMLUtils::getNextSibling(childNode, "ChildName")) {
+     *     // ...
+     * }
+     * \endcode
+     * 
+     * We also have:
+     * \code{.cpp}
+     * for (XMLNode* child : XMLUtils::getChildrenNodes(parentNode, "ChildName")) {
+     *     // ...
+     * }
+     * \endcode
+     * 
+     * but this builds a vector of all children first, which is not necessary if we just want to iterate over them.
+     * 
+     * One can now write:
+     * \code{.cpp}
+     * for (XMLNode* child : XMLUtils::children(parentNode, "ChildName")) {
+     *     // ...
+     * }
+     * \endcode
+     */
+    class XMLNodeRange {
+    public:
+        class Iterator {
+        public:
+            Iterator(XMLNode* node, const string& name);
+            XMLNode* operator*() const;
+            Iterator& operator++();
+
+            bool operator==(const Iterator& other) const;
+            bool operator!=(const Iterator& other) const;
+
+        private:
+            XMLNode* node_;
+            string name_;
+        };
+
+        XMLNodeRange(XMLNode* parent, const string& name);
+        Iterator begin() const;
+        Iterator end() const;
+
+    private:
+        XMLNode* parent_;
+        string name_;
+    };
+
+    static XMLNodeRange children(XMLNode* node, const string& name = "");
 };
 
 } // namespace data

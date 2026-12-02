@@ -19,11 +19,14 @@
 
 #include <ored/marketdata/curvespecparser.hpp>
 #include <ored/marketdata/fxvolcurve.hpp>
+#include <ored/configuration/fxvolcurveconfig.hpp>
 #include <ored/marketdata/structuredcurveerror.hpp>
 #include <ored/marketdata/volsurfacebuilder.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <qle/indexes/fxindex.hpp>
@@ -347,11 +350,13 @@ void FXVolCurve::buildSmileDeltaCurve(Date asof, FXVolatilityCurveSpec spec, con
                                      deltaType_, atmType_, longTermDeltaType_, longTermAtmType_,
                                      switchTenor_, config->calendar(), hasATM, deltaSamples);
 
+        auto fxSettlementConvention = fxConvention_ ? fxConvention_->settlementConvention() : ext::nullopt;
         vol_ = buildSviSurface("FXVolCurve", asof, dates, strikesSvi, volsSvi, optionTypesSvi,
                                dc, config->calendar(), fxSpot_, spotDays_, spotCalendar_,
                                domYts_, forYts_, sviModelVariant,
                                config->parametricSmileConfiguration(), config->smileInterpolationStr(),
-                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true);
+                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true,
+                               std::move(fxSettlementConvention));
     } else {
         vol_ = deltaSurface;
     }
@@ -510,12 +515,13 @@ void FXVolCurve::buildSmileBfRrCurve(Date asof, FXVolatilityCurveSpec spec, cons
     bool useSvi = tryParse<QuantExt::SviParametricVolatility::ModelVariant>(config->smileInterpolationStr(), sviModelVariant, parseSviParametricVolatilityModelVariant);
 
     // Build the BFRR surface — used directly (non-SVI) or as intermediate for strike conversion (SVI)
+    auto fxSettlementConvention = fxConvention_ ? fxConvention_->settlementConvention() : ext::nullopt;
     DayCounter dc = config->dayCounter();
     auto bfrrSurface = QuantLib::ext::make_shared<QuantExt::BlackVolatilitySurfaceBFRR>(
         asof, dates, smileDeltasScaled, bfQuotes, rrQuotes, atmQuotes, dc, config->calendar(),
         fxSpot_, spotDays_, spotCalendar_, domYts_, forYts_, deltaType_, atmType_, switchTenor_,
         longTermDeltaType_, longTermAtmType_, riskReversalInFavorOf_, butterflyIsBrokerStyle_, interp, interp2,
-        buildTimeWeighting(asof, dc), config->butterflyErrorTolerance());
+        buildTimeWeighting(asof, dc), config->butterflyErrorTolerance(), fxSettlementConvention);
     bfrrSurface->enableExtrapolation();
 
     if (useSvi) {
@@ -537,7 +543,8 @@ void FXVolCurve::buildSmileBfRrCurve(Date asof, FXVolatilityCurveSpec spec, cons
                                dc, config->calendar(), fxSpot_, spotDays_, spotCalendar_,
                                domYts_, forYts_, sviModelVariant,
                                config->parametricSmileConfiguration(), config->smileInterpolationStr(),
-                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true);
+                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true,
+                               fxSettlementConvention);
     } else {
         vol_ = bfrrSurface;
     }
@@ -803,6 +810,8 @@ void FXVolCurve::buildSmileAbsoluteCurve(Date asof, FXVolatilityCurveSpec spec, 
     QuantExt::SviParametricVolatility::ModelVariant sviModelVariant;
     bool useSvi = tryParse<QuantExt::SviParametricVolatility::ModelVariant>(config->smileInterpolationStr(), sviModelVariant, parseSviParametricVolatilityModelVariant);
 
+    auto fxSettlementConvention = fxConvention_ ? fxConvention_->settlementConvention() : ext::nullopt;
+
     if (useSvi) {
         DLOG("FXVolCurve: Building SVI surface with model variant " << config->smileInterpolationStr());
         DLOG("FXVolCurve::buildSmileAbsoluteCurve: SmileInterpolation set to SVI variant; non-SVI interpolation ignored.");
@@ -817,7 +826,8 @@ void FXVolCurve::buildSmileAbsoluteCurve(Date asof, FXVolatilityCurveSpec spec, 
                                config->dayCounter(), config->calendar(), fxSpot_, spotDays_, spotCalendar_,
                                domYts_, forYts_, sviModelVariant,
                                config->parametricSmileConfiguration(), config->smileInterpolationStr(),
-                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true);
+                               QuantExt::ParametricVolatility::MarketQuoteType::ShiftedLognormalVolatility, true,
+                               fxSettlementConvention);
     } else {
         QuantExt::BlackVolatilitySurfaceAbsolute::SmileInterpolation interp;
         if (config->smileInterpolation() == FXVolatilityCurveConfig::SmileInterpolation::Linear)
@@ -831,7 +841,7 @@ void FXVolCurve::buildSmileAbsoluteCurve(Date asof, FXVolatilityCurveSpec spec, 
         vol_ = QuantLib::ext::make_shared<QuantExt::BlackVolatilitySurfaceAbsolute>(
             asof, dates, strikes, strikeQuotes, config->dayCounter(), config->calendar(), fxSpot_, spotDays_,
             spotCalendar_, domYts_, forYts_, deltaType_, atmType_, switchTenor_, longTermDeltaType_,
-            longTermAtmType_, interp);
+            longTermAtmType_, interp, true, fxSettlementConvention);
     }
 
     vol_->enableExtrapolation();
@@ -1068,10 +1078,9 @@ void FXVolCurve::init(Date asof, FXVolatilityCurveSpec spec, const Loader& loade
                        "unable to cast convention '" << config->conventionsID() << "' into FxOptionConvention");
             QuantLib::ext::shared_ptr<FXConvention> fxConv;
             if (!fxOptConv->fxConventionID().empty()) {
-                fxConv = QuantLib::ext::dynamic_pointer_cast<FXConvention>(conventions->get(fxOptConv->fxConventionID()));
-                QL_REQUIRE(fxConv, "unable to cast convention '" << fxOptConv->fxConventionID()
-                                                                 << "', from FxOptionConvention '"
-                                                                 << config->conventionsID() << "' into FxConvention");
+                fxConvention_ = ext::dynamic_pointer_cast<FXConvention>(conventions->get(fxOptConv->fxConventionID()));
+                QL_REQUIRE(fxConvention_, "unable to cast convention '" << fxOptConv->fxConventionID()
+                    << "', from FxOptionConvention '" << config->conventionsID() << "' into FXConvention");
             }
             atmType_ = fxOptConv->atmType();
             deltaType_ = fxOptConv->deltaType();
@@ -1080,9 +1089,9 @@ void FXVolCurve::init(Date asof, FXVolatilityCurveSpec spec, const Loader& loade
             switchTenor_ = fxOptConv->switchTenor();
             riskReversalInFavorOf_ = fxOptConv->riskReversalInFavorOf();
             butterflyIsBrokerStyle_ = fxOptConv->butterflyIsBrokerStyle();
-            if (fxConv) {
-                spotDays_ = fxConv->spotDays();
-                spotCalendar_ = fxConv->advanceCalendar();
+            if (fxConvention_) {
+                spotDays_ = fxConvention_->spotDays();
+                spotCalendar_ = fxConvention_->advanceCalendar();
             }
         }
 
@@ -1164,10 +1173,10 @@ void FXVolCurve::init(Date asof, FXVolatilityCurveSpec spec, const Loader& loade
             calibrationInfo_->butterflyStyle = butterflyIsBrokerStyle_ ? "Broker" : "Smile";
 
             std::vector<Real> times, forwards, domDisc, forDisc;
-            Date settl = spotCalendar_.advance(asof, spotDays_ * Days);
+            Date settl = fxConvention_ ? spotDate(*fxConvention_, asof) : spotCalendar_.advance(asof, spotDays_, Days);
             for (auto const& p : expiries) {
                 Date d = vol_->optionDateFromTenor(p);
-                Date settlFwd = spotCalendar_.advance(d, spotDays_ * Days);
+                Date settlFwd = fxConvention_ ? spotDate(*fxConvention_, d) : spotCalendar_.advance(d, spotDays_, Days);
                 calibrationInfo_->expiryDates.push_back(d);
                 times.push_back(vol_->dayCounter().empty() ? Actual365Fixed().yearFraction(asof, d)
                                                            : vol_->timeFromReference(d));

@@ -19,18 +19,18 @@
 #include <ored/model/utilities.hpp>
 
 #include <ored/model/hestonmodelbuilder.hpp>
-#include <ored/utilities/log.hpp>
 #include <ored/utilities/dategrid.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <ql/exercise.hpp>
 #include <ql/instruments/payoffs.hpp>
 #include <ql/instruments/vanillaoption.hpp>
-#include <ql/time/daycounters/actualactual.hpp>
 #include <ql/pricingengines/vanilla/analyticeuropeanengine.hpp>
 #include <ql/processes/hestonprocess.hpp>
-#include <qle/processes/ptdhestonprocess.hpp>
 #include <ql/processes/hestonslvprocess.hpp>
+#include <ql/time/daycounters/actualactual.hpp>
+#include <qle/processes/ptdhestonprocess.hpp>
 
 #include <ql/math/optimization/differentialevolution.hpp>
 #include <ql/math/optimization/levenbergmarquardt.hpp>
@@ -60,8 +60,8 @@ HestonModelBuilder::HestonModelBuilder(
     Size maxCalibrationAttempts, Real earlyExitThreshold, Real maxAcceptableError,
     const HestonProcess::Discretization& discretization, const std::string& referenceCalibrationGrid,
     const bool dontCalibrate, const Handle<YieldTermStructure>& baseCurve,
-    const std::function<std::set<Real>(const TimeGrid&)>& curveTimes,
-    const std::function<std::vector<std::set<std::pair<Real, Real>>>(const TimeGrid&)>& volTimesStrikes)
+    const std::function<std::set<Real>()>& curveTimes,
+    const std::function<std::vector<std::set<std::pair<Real, Real>>>()>& volTimesStrikes)
     : AssetModelBuilderBase(curves, processes, simulationDates, addDates, timeStepsPerYear, baseCurve, false,
                             curveTimes, volTimesStrikes),
       indices_(indices), calibrationExpiries_(calibrationExpiries), calibrationMoneyness_(calibrationMoneyness),
@@ -71,7 +71,7 @@ HestonModelBuilder::HestonModelBuilder(
       earlyExitThreshold_(earlyExitThreshold), maxAcceptableError_(maxAcceptableError), discretization_(discretization),
       referenceCalibrationGrid_(referenceCalibrationGrid), dontCalibrate_(dontCalibrate) {
 
-    if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None")
+    if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None" || dontCalibrate_)
         processType_ = AssetModelWrapper::ProcessType::Heston;
     else
         processType_ = AssetModelWrapper::ProcessType::PiecewiseHeston;
@@ -80,6 +80,8 @@ HestonModelBuilder::HestonModelBuilder(
 std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::getCalibratedProcesses() const {
 
     DLOG("HestonModelBuilder::getCalibratedProcesses() called");
+
+    recalibrateOnce_ = false;
 
     calculate();
 
@@ -91,32 +93,39 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
 
     QL_REQUIRE(indices_.size() == processes_.size(), "indices and processes size mismatch");
     QL_REQUIRE(initialValues_.size() == 5, "5 initial values expected, found " << initialValues_.size());
-    
+
     for (Size i = 0; i < processes_.size(); ++i) {
 
         DLOG("Create Heston process for " << indices_[i]);
 
-        HestonModelCalibration hmc(indices_[i], processes_[i], calibrationExpiries_, calibrationMoneyness_,
-                                   calibrationVarianceTerms_, initialValues_, fixedValues_, calibrationMethod_,
-                                   maximumInitialValues_, relaxedFellerConstraint_, maxCalibrationAttempts_,
-                                   earlyExitThreshold_, maxAcceptableError_, discretization_, dontCalibrate_);
+        HestonModelCalibration hmc(indices_[i], processes_[i], calibrationExpiries_, effectiveSimulationDates_,
+                                   referenceCalibrationGrid_, calibrationMoneyness_, calibrationVarianceTerms_,
+                                   initialValues_, fixedValues_, calibrationMethod_, maximumInitialValues_,
+                                   relaxedFellerConstraint_, maxCalibrationAttempts_, earlyExitThreshold_,
+                                   maxAcceptableError_, discretization_, ir_r_, ir_q_, ir_h_corr_,
+                                   genericMcEngineSamples_, genericMcEngineTimeStepsPerYear_, dontCalibrate_);
 
         curveTimes_.insert(hmc.curveTimes().begin(), hmc.curveTimes().end());
         volTimesStrikes_[i].insert(hmc.volTimesStrikes().begin(), hmc.volTimesStrikes().end());
 
         DLOG("Build a Heston Model with constant parameters");
-	auto model = hmc.model();
+        auto model = hmc.model();
 
-	if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None") {
-	    processes.push_back(model->process());
-	    calibrationResults_.push_back(hmc.results());
-	} else {
-	    DLOG("Build a Heston Model with piecewise constant parameters on top of the constant parameters model");
-	    auto ptdModel = hmc.ptdModel(model);
-	    auto ptdProcess = ext::make_shared<PiecewiseTimeDependentHestonProcess>(ptdModel, discretization_);
-	    processes.push_back(ptdProcess);
-	    calibrationResults_.push_back(hmc.piecewiseResults());
-	}
+        // Skip building the piecewise time-dependent model when calibration is disabled (e.g. when this builder
+        // is used by PortfolioAnalyser against a DependencyMarket with Calibrate=false): in that case
+        // HestonModelCalibration::model() never calls buildHelpers(), so expiryDates_ stays empty and
+        // ptdModel() would fail to construct a TimeGrid from an empty time sequence. Fall back to the
+        // uncalibrated constant-parameter process instead, same as for ConstantBestFit / None.
+        if (calibrationMethod_ == "ConstantBestFit" || calibrationMethod_ == "None" || dontCalibrate_) {
+            processes.push_back(model->process());
+            calibrationResults_.push_back(hmc.results());
+        } else {
+            DLOG("Build a Heston Model with piecewise constant parameters on top of the constant parameters model");
+            auto ptdModel = hmc.ptdModel(model);
+            auto ptdProcess = ext::make_shared<PiecewiseTimeDependentHestonProcess>(ptdModel, discretization_);
+            processes.push_back(ptdProcess);
+            calibrationResults_.push_back(hmc.piecewiseResults());
+        }
     }
 
     DLOG("Number of Heston processes built: " << processes_.size());
@@ -124,8 +133,27 @@ std::vector<QuantLib::ext::shared_ptr<StochasticProcess>> HestonModelBuilder::ge
     return processes;
 }
 
-AssetModelWrapper::ProcessType HestonModelBuilder::processType() const {
-    return processType_;
+AssetModelWrapper::ProcessType HestonModelBuilder::processType() const { return processType_; }
+
+void HestonModelBuilder::setStochasticIrParameters(ext::shared_ptr<QuantExt::IrModel> ir_r,
+                                                   ext::shared_ptr<QuantExt::IrModel> ir_q, Matrix ir_h_corr,
+                                                   const std::size_t genericMcEngineSamples,
+                                                   const std::size_t genericMcEngineTimeStepsPerYear) {
+    QL_REQUIRE(
+        processes_.size() == 1,
+        "HestonModelBuilder::setStochasticIrParameters(): only applicable when 1 heston component is calibrated, got "
+            << processes_.size());
+    update();
+    recalibrateOnce_ = true; // enforce one recalibration to due call to this method
+    ir_r_ = std::move(ir_r);
+    ir_q_ = std::move(ir_q);
+    ir_h_corr_ = std::move(ir_h_corr);
+    genericMcEngineSamples_ = genericMcEngineSamples;
+    genericMcEngineTimeStepsPerYear_ = genericMcEngineTimeStepsPerYear;
+}
+
+bool HestonModelBuilder::requiresRecalibration() const {
+    return recalibrateOnce_ || AssetModelBuilderBase::requiresRecalibration();
 }
 
 } // namespace data

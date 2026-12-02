@@ -27,7 +27,6 @@
 
 #include <ored/portfolio/barrierdata.hpp>
 #include <ored/portfolio/legdata.hpp>
-#include <ored/portfolio/trade.hpp>
 
 namespace ore {
 namespace data {

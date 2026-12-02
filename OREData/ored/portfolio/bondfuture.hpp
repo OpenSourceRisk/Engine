@@ -22,13 +22,15 @@
  */
 #pragma once
 
-#include <ored/portfolio/referencedata.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
 #include <ored/portfolio/trade.hpp>
-#include <ql/instruments/bond.hpp>
 
 namespace ore {
 namespace data {
+
+class BondFutureReferenceDatum;
+class ReferenceDataManager;
 
 class BondFuture : public Trade {
 public:

@@ -36,7 +36,8 @@ public:
     /*! The currency refers to the foreign currency, the
         spot is as of today (i.e. the discounted spot) */
     FxBsConstantParametrization(const Currency& currency, const Handle<Quote>& fxSpotToday, const Real sigma,
-        const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaConstraint = QuantLib::ext::make_shared<QuantLib::NoConstraint>());
+                                const QuantLib::ext::shared_ptr<QuantLib::Constraint>& sigmaConstraint =
+                                    QuantLib::ext::make_shared<QuantLib::NoConstraint>());
 
     Real variance(const Time t) const override;
     Real sigma(const Time t) const override;

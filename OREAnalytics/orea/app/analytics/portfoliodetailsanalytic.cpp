@@ -18,10 +18,33 @@
 
 #include <orea/app/analytics/portfoliodetailsanalytic.hpp>
 #include <orea/app/inputparameters.hpp>
+#include <ored/portfolio/bondutils.hpp>
 #include <ored/report/inmemoryreport.hpp>
 
 namespace ore {
 namespace analytics {
+
+using ore::data::AssetClass;
+using ore::data::InMemoryReport;
+using ore::data::StructuredSecurityId;
+using std::string;
+
+namespace {
+
+// In some cases we want to filter out certain underlying indices from the report. This function implements the 
+// filtering logic. Currently, we only filter elements in asset class BOND. If it becomes more complex, it would be 
+// better to use a switch statement.
+bool reportUnderlyingIndex(AssetClass assetClass, const string& underlyingIndex) {
+
+    if (assetClass != AssetClass::BOND)
+        return true;
+
+    // We only want to return "pure" bond IDs and exclude internal IDs that contain future names or forward expiries.
+    StructuredSecurityId ssId{ underlyingIndex };
+    return ssId.futureContract().empty() && ssId.forwardExpiry().empty();
+}
+
+}
 
 typedef std::map<ore::data::MarketObject, std::set<std::string>> MarketObjectSets;
 typedef std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>> RiskFactorSets;
@@ -29,7 +52,7 @@ typedef std::map<ore::analytics::RiskFactorKey::KeyType, std::set<std::string>> 
 void PortfolioDetailsVariables::loadVariablesImpl(const QuantLib::ext::shared_ptr<InputParameters>& inputs) { }
 
 void PortfolioDetailsAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
-		const std::set<std::string>& runTypes) {
+    const std::set<std::string>& runTypes) {
 
     auto effectivePortfolio = analytic()->portfolio() == nullptr ? inputs_->portfolio() : analytic()->portfolio();
 
@@ -88,17 +111,7 @@ void PortfolioDetailsAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<o
     analytic()->addReport(label_, "trade_types", ttReport);
 
     // underlying indices report
-    QuantLib::ext::shared_ptr<ore::data::InMemoryReport> uiReport =
-        QuantLib::ext::make_shared<ore::data::InMemoryReport>();
-    uiReport->addColumn("AssetType", string()).addColumn("Indices", string());
-    for (const auto& ui : portfolioAnalyser_->underlyingIndices()) {
-        string indices;
-        for (const auto& s : ui.second)
-            indices += indices.empty() ? s : "|" + s;
-        uiReport->next().add(to_string(ui.first)).add(indices);
-    }
-    uiReport->end();
-    analytic()->addReport(label_, "underlying_indices", uiReport);
+    addUnderlyingIndicesReport();
 
     // trade-by-trade market object and risk factor reports
     // run a portfolio_analyser for each trade in the portfolio to generate a trade-by-trade report.
@@ -154,6 +167,31 @@ void PortfolioDetailsAnalyticImpl::runAnalytic(const QuantLib::ext::shared_ptr<o
     // end tradewise reports.
 }
 
+void PortfolioDetailsAnalyticImpl::addUnderlyingIndicesReport() const {
+
+    auto report = ext::make_shared<InMemoryReport>();
+    report->addColumn("AssetType", string())
+        .addColumn("Indices", string());
+
+    for (const auto& [assetClass, underlyingIndices] : portfolioAnalyser_->underlyingIndices()) {
+        string indicesString;
+        for (const auto& underlyingIndex : underlyingIndices) {
+            if (!reportUnderlyingIndex(assetClass, underlyingIndex))
+                continue;
+
+            if (!indicesString.empty())
+                indicesString += "|";
+            indicesString += underlyingIndex;
+        }
+
+        report->next()
+            .add(to_string(assetClass))
+            .add(indicesString);
+    }
+
+    report->end();
+    analytic()->addReport(label_, "underlying_indices", report);
+}
 
 } // namespace analytics
 } // namespace ore

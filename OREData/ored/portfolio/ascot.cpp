@@ -18,7 +18,10 @@
 #include <ored/portfolio/ascot.hpp>
 #include <ored/portfolio/builders/ascot.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 
 #include <ql/cashflows/cashflows.hpp>
 
@@ -82,13 +85,11 @@ void Ascot::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& eng
     addProductModelEngine(*builder);
 
     Real multiplier = (parsePositionType(optionData_.longShort()) == Position::Long ? 1.0 : -1.0);
-    instrument_ =
-        QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(qlAscot, multiplier));
-
     npvCurrency_ = notionalCurrency_ = bond_.notionalCurrency();
-    legs_ = {cb->cashflows()};
-    legCurrencies_ = {npvCurrency_};
-    legPayers_ = {parsePositionType(optionData_.longShort()) == Position::Long};
+    std::vector<LegInfo> legInfo{
+        {cb->cashflows(), npvCurrency_, parsePositionType(optionData_.longShort()) == Position::Long}};
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(qlAscot,
+        npvCurrency_, envelope().additionalField("discount_curve", false), multiplier, {}, {}, std::move(legInfo)));
 
     notional_ = bond_.data().bondData().bondNotional();
     maturity_ = bond_.maturity();

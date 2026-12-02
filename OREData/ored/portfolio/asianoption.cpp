@@ -19,12 +19,17 @@
 \ingroup tradedata
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/asianoption.hpp>
 #include <ored/portfolio/builders/asianoption.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
 #include <ored/portfolio/schedule.hpp>
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/log.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ql/errors.hpp>
 #include <ql/instruments/asianoption.hpp>
 #include <ql/instruments/averagetype.hpp>
@@ -99,7 +104,7 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
         maturity_ = delegatingBuilderTrade_->maturity();
         npvCurrency_ = delegatingBuilderTrade_->npvCurrency();
         additionalData_ = delegatingBuilderTrade_->additionalData();
-	requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
+        requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
         setSensitivityTemplate(delegatingBuilderTrade_->sensitivityTemplate());
         addProductModelEngine(delegatingBuilderTrade_->productModelEngine());
 
@@ -191,19 +196,17 @@ void AsianOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFa
     Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
     Real mult = quantity_ * bsInd;
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     maturity_ = expiryDate;
     maturityType_ = "Expiry Date";
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date lastPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, mult, option_.premiumData(),
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(asian, currency_,
+        envelope().additionalField("discount_curve", false), mult);
+    Date lastPremiumDate = instrument_->addPremiums(mult, option_.premiumData(),
                                        positionType == QuantLib::Position::Long ? -1.0 : 1.0, payCcy, discountCurve,
-                                       engineFactory, configuration);
+                                       engineFactory, configuration, asianOptionBuilder);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
-
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(asian, mult, additionalInstruments, additionalMultipliers);
 
     npvCurrency_ = currency_;
     notional_ = tradeStrike_.value() * quantity_;

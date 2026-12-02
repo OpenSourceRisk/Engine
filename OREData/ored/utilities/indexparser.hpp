@@ -23,16 +23,37 @@
 
 #pragma once
 
-#include <ql/index.hpp>
-#include <ql/indexes/iborindex.hpp>
-#include <ql/indexes/inflationindex.hpp>
-#include <ql/indexes/swapindex.hpp>
-#include <qle/indexes/bmaindexwrapper.hpp>
-#include <qle/indexes/bondindex.hpp>
-#include <qle/indexes/commodityindex.hpp>
-#include <qle/indexes/equityindex.hpp>
-#include <qle/indexes/fxindex.hpp>
-#include <qle/indexes/intradaypowerindex.hpp>
+#include <ql/handle.hpp>
+#include <ql/termstructures/inflationtermstructure.hpp>
+#include <ql/time/calendar.hpp>
+#include <ql/time/calendars/nullcalendar.hpp>
+#include <qle/termstructures/intradaypowerloadtermstructure.hpp>
+#include <qle/termstructures/intradaypowerpricetermstructure.hpp>
+#include <qle/termstructures/pricetermstructure.hpp>
+
+#include <string>
+#include <utility>
+
+namespace QuantLib {
+class Index;
+class IborIndex;
+class SwapIndex;
+class YieldTermStructure;
+class ZeroInflationIndex;
+class ZeroInflationTermStructure;
+class Quote;
+} // namespace QuantLib
+
+namespace QuantExt {
+class FxIndex;
+class EquityIndex2;
+class BondFuturesIndex;
+class ConstantMaturityBondIndex;
+class CommodityIndex;
+class IntradayPowerIndex;
+class IntradayPowerPriceTermStructure;
+class PriceTermStructure;
+} // namespace QuantExt
 
 namespace ore {
 namespace data {

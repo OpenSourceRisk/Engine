@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/portfolio/builders/durationadjustedcms.hpp>
 #include <ored/portfolio/durationadjustedcmslegbuilder.hpp>
 #include <ored/portfolio/durationadjustedcmslegdata.hpp>
@@ -65,7 +67,7 @@ Leg DurationAdjustedCmsLegBuilder::buildLeg(
                                      .withGearings(gearings)
                                      .withPaymentDayCounter(dc)
                                      .withPaymentAdjustment(bdc)
-                                     .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                                     .withPaymentLag(paymentLagDays(paymentLag))
                                      .withFixingDays(fixingDays)
                                      .inArrears(cmsData->isInArrears());
 

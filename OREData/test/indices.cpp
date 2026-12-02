@@ -20,6 +20,9 @@
 #include <ored/configuration/conventions.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/toplevelfixture.hpp>
+#include <ql/indexes/iborindex.hpp>
+#include <ql/indexes/inflationindex.hpp>
+#include <ql/indexes/swapindex.hpp>
 
 using namespace QuantLib;
 using namespace boost::unit_test_framework;

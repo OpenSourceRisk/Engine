@@ -72,6 +72,7 @@ public:
     enum class DuplicatePillarPolicy {
         KeepLast,
         KeepFirst,
+        KeepDated,
         KeepAll,
         ThrowError
     };
@@ -195,7 +196,7 @@ public:
     SimpleYieldCurveSegment() {}
     //! Detailed constructor
     SimpleYieldCurveSegment(const string& typeID, const string& conventionsID, const vector<string>& quotes,
-                            const string& projectionCurveID = string());
+                            const string& projectionCurveID = string(), const bool includeConvexityAdjustment = false);
     //! Default destructor
     virtual ~SimpleYieldCurveSegment() {}
     //@}
@@ -209,6 +210,7 @@ public:
     //! \name Inspectors
     //@{
     const string& projectionCurveID() const { return projectionCurveID_; }
+    bool includeConvexityAdjustment() const { return includeConvexityAdjustment_; }
     //@}
 
     //! \name Visitability
@@ -217,7 +219,9 @@ public:
     //@}
 
 private:
+    void addConvexityAdjustmentQuotes();
     string projectionCurveID_;
+    bool includeConvexityAdjustment_ = false;
 };
 
 //! Average OIS yield curve segment
@@ -325,7 +329,9 @@ public:
     CrossCcyYieldCurveSegment(const string& typeID, const string& conventionsID, const vector<string>& quotes,
                               const string& spotRateID, const string& foreignDiscountCurveID,
                               const string& domesticProjectionCurveID = string(),
-                              const string& foreignProjectionCurveID = string());
+                              const string& foreignProjectionCurveID = string(),
+                              QuantLib::ext::optional<bool> preferTnOverSn = QuantLib::ext::nullopt,
+                              QuantLib::ext::optional<bool> preferOnOverSn = QuantLib::ext::nullopt);
     //! Default destructor
     virtual ~CrossCcyYieldCurveSegment() {}
     //@}
@@ -342,6 +348,8 @@ public:
     const string& foreignDiscountCurveID() const { return foreignDiscountCurveID_; }
     const string& domesticProjectionCurveID() const { return domesticProjectionCurveID_; }
     const string& foreignProjectionCurveID() const { return foreignProjectionCurveID_; }
+    bool preferTnOverSn() const { return preferTnOverSn_.value_or(false); }
+    bool preferOnOverSn() const { return preferOnOverSn_.value_or(false); }
     //@}
 
     //! \name Visitability
@@ -354,6 +362,8 @@ private:
     string foreignDiscountCurveID_;
     string domesticProjectionCurveID_;
     string foreignProjectionCurveID_;
+    QuantLib::ext::optional<bool> preferTnOverSn_;
+    QuantLib::ext::optional<bool> preferOnOverSn_;
 };
 
 //! Zero Spreaded yield curve segment

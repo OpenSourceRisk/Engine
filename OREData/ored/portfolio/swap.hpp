@@ -23,10 +23,14 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ql/handle.hpp>
-#include <ql/termstructures/yieldtermstructure.hpp>
+
+namespace QuantLib {
+class YieldTermStructure;
+} // namespace QuantLib
 
 namespace ore {
 namespace data {
@@ -84,9 +88,9 @@ protected:
     bool isXCCY_ = false;
 
 private:
-    bool isResetting_;
-    Size notionalTakenFromLeg_;
-    
+    bool isResetting_ = false;
+    Size notionalTakenFromLeg_ = 0;
+
     // For fair rate calculation
     mutable std::vector<QuantLib::Handle<QuantLib::YieldTermStructure>> discountCurves_;
     mutable std::vector<QuantLib::Real> fxSpots_;

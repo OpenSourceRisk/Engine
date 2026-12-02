@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bondposition.hpp>
 #include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/enginefactory.hpp>
@@ -111,8 +112,8 @@ void BondPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactor
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Bond>> qlbonds;
     std::transform(bonds_.begin(), bonds_.end(), std::back_inserter(qlbonds),
                    [](const BondBuilder::Result& d) { return d.bond; });
-    instrument_ = QuantLib::ext::make_shared<BondPositionInstrumentWrapper>(data_.quantity(), qlbonds, weights_,
-                                                                    bidAskAdjustments_, fxConversion_);
+    instrument_ = QuantLib::ext::make_shared<BondPositionInstrumentWrapper>(data_.quantity(), npvCurrency_,
+        envelope().additionalField("discount_curve", false), qlbonds, weights_, bidAskAdjustments_, fxConversion_);
 
     // leave legs empty, leave notional empty for the time being
     notional_ = Null<Real>();
@@ -123,6 +124,7 @@ void BondPosition::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactor
 
 void BondPosition::setNpvCurrencyConversion(const std::string& ccy, const Handle<Quote>& conversion) {
     npvCurrency_ = ccy;
+    instrument_->setNpvCurrency(ccy);
     QuantLib::ext::static_pointer_cast<BondPositionInstrumentWrapper>(instrument_)->setNpvCurrencyConversion(conversion);
 }
 
@@ -148,11 +150,12 @@ BondPosition::underlyingIndices(const QuantLib::ext::shared_ptr<ReferenceDataMan
     return result;
 }
 
-BondPositionInstrumentWrapper::BondPositionInstrumentWrapper(
-    const Real quantity, const std::vector<QuantLib::ext::shared_ptr<QuantLib::Bond>>& bonds, const std::vector<Real>& weights,
-    const std::vector<Real>& bidAskAdjustments, const std::vector<Handle<Quote>>& fxConversion)
-    : quantity_(quantity), bonds_(bonds), weights_(weights), bidAskAdjustments_(bidAskAdjustments),
-      fxConversion_(fxConversion) {
+BondPositionInstrumentWrapper::BondPositionInstrumentWrapper(const Real quantity, const std::string& npvCurrency,
+    const std::string& discountCurve, const std::vector<QuantLib::ext::shared_ptr<QuantLib::Bond>>& bonds,
+    const std::vector<Real>& weights, const std::vector<Real>& bidAskAdjustments,
+    const std::vector<Handle<Quote>>& fxConversion)
+    : InstrumentWrapper(nullptr, npvCurrency, discountCurve), quantity_(quantity), bonds_(bonds), weights_(weights),
+      bidAskAdjustments_(bidAskAdjustments), fxConversion_(fxConversion) {
     QL_REQUIRE(bonds_.size() == weights_.size(), "BondPositionInstrumentWrapper: bonds size ("
                                                      << bonds_.size() << ") must match weights size ("
                                                      << weights_.size() << ")");

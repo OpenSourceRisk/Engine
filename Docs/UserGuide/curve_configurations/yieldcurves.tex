@@ -137,6 +137,7 @@ usually recommended to use as summarized in table \ref{tab:recommende_interp_var
     MonotonicLogMixedLinearCubic & Mixed interpolation, first linear, then monotonic natural cubic spline \\ \hline
     KrugerLogMixedLinearCubic & Mixed interpolation, first linear, then non-monotonic Kruger cubic spline \\ \hline
     LogMixedLinearCubicNaturalSpline & Mixed interpolation, first linear, then non-monotonic natural cubic spline \\ \hline
+    LogMixedLinearHermite & Mixed interpolation, first linear, then non-monotonic Hermite cubic spline \\ \hline
     BackwardFlat & Backward-flat interpolation (piecewise constant, right-continuous) \\ \hline
     ExponentialSplines & Exponential Spline curve fitting, for Fitted Bond Curves only \\ \hline
     NelsonSiegel & Nelson-Siegel curve fitting, for Fitted Bond Curves only \\ \hline
@@ -176,7 +177,8 @@ usually recommended to use as summarized in table \ref{tab:recommende_interp_var
                 & DefaultLogMixedLinearCubic \\
                 & MonotonicLogMixedLinearCubic \\
                 & KrugerLogMixedLinearCubic \\
-                & LogMixedLinearCubicNaturalSpline \\ \hline
+                & LogMixedLinearCubicNaturalSpline \\
+                & LogMixedLinearHermite \\ \hline
   \end{tabular}
   \caption{Recommended combinations of interpolation variable and method.}
   \label{tab:recommende_interp_var_methods}
@@ -237,15 +239,36 @@ When the node name is \lstinline!Simple!, the \lstinline!Type! node has the valu
 \emph{Future}, \emph{OIS}, \emph{Swap} or \emph{BMA Basis Swap} and the node has the structure shown in Listing
 \ref{lst:simple_segment}. This segment holds quotes for a set of deposit, FRA, Future, OIS or swap instruments
 corresponding to the value in the \lstinline!Type! node. These quotes will be used by the bootstrap algorithm to imply a
-discount factor, or equivalently a zero rate, curve. The only difference between this segment and the direct segment is
-that there is a \lstinline!ProjectionCurve! node. This node allows us to specify the CurveId of another curve to project
+discount factor, or equivalently a zero rate, curve.
+
+One difference between this segment and the direct segment is that
+there is a \lstinline!ProjectionCurve! node. This node allows us to specify the CurveId of another curve to project
 floating rates on the instruments underlying the quotes listed in the \lstinline!Quote! nodes during the bootstrap
 procedure. This is an optional node. If it is left blank or omitted, then the projection curve is assumed to equal the
-curve being bootstrapped i.e.\ the current CurveId. The \lstinline!PillarChoice! node determines the bootstrap pillars
-that are used (MaturityDate, LastRelevantDate, NoPillar, StartDate, StartDateAndMaturityDate,
-StartDateAndLastRelevantDate; if not given 'LastRelevantDate' is the default
-value). The \lstinline!DuplicatePillarPolcicy! node determined how curve instruments within the same segment with
-identical pillar dates are handled (Keep Last, KeepFirst, KeepAll, ThrowError; if not given 'KeepLast' is used).
+curve being bootstrapped i.e.\ the current CurveId.
+
+The other difference is that there is an optional \lstinline!IncludeConvexityAdjustment! node. If not given the flag
+defaults to ``false''. This node only applies to segments of type ``Future'' and allows to include convexity adjustment
+quotes in the bootstrap. The convexity adjustment represents the basis between future and forward rates caused by the
+daily settlement and timing of the final payment. At this point convexity adjustments must be explicitly given in the
+market data feed, i.e., no model implied convexity adjustment is supported for the curve bootstrap. If
+\lstinline!IncludeConvexityAdjustment! is set to true, exactly one convexity adjustment quote must be given for each
+price quote, otherwise the curve fails to build. Note that with non-zero convexity adjustments the forward rates on the
+curve will not reproduce market future rates. The curve is rather suited to price FRAs or the floating coupons of
+swaps. If the flag is set to false, convexity adjustment quotes are not loaded and the curve will reproduce future
+rates. Note the scale of future price quotes which is e.g. $95.00$ to represent a rate of $5$ percent and of convexity
+adjustments which is e.g. $0.0001$ to represent $1$ basispoint.
+
+The \lstinline!PillarChoice! node determines the bootstrap pillars that
+are used (MaturityDate, LastRelevantDate, NoPillar, StartDate, StartDateAndMaturityDate, StartDateAndLastRelevantDate;
+if not given 'LastRelevantDate' is the default value). The \lstinline!DuplicatePillarPolicy! node determines how curve
+instruments within the same segment with identical main pillar dates are handled (KeepLast, KeepFirst, KeepDated,
+KeepAll, ThrowError; if not given 'KeepLast' is used).
+
+The opt-in \lstinline!KeepDated! policy prefers an explicit-date quote over tenor-based quotes when they have the same
+main pillar date, regardless of configuration order. Multiple candidates within the selected class use the last
+configured quote; an unavailable optional dated quote does not suppress available tenor quotes. Different main pillars,
+additional helper dates, direct-curve resolution and existing FX ON/TN/SN preferences are unaffected.
 
 The \lstinline!Priority! node determines the priority of the segment, this has to be a non-negative integer. A lower
 number means a higher priority (more ``important'') segment. If two adjacent segments overlap w.r.t. the pillar dates of
@@ -278,6 +301,7 @@ a segment defaults to 0 (highest possible priority), the minimum distance defaul
   <Priority> </Priority>
   <MinDistance> </MinDistance>
   <ProjectionCurve> </ProjectionCurve>
+  <IncludeConvexityAdjustment> </IncludeConvexityAdjustment>
 </Simple>
 \end{minted}
 \caption{Simple yield curve segment}

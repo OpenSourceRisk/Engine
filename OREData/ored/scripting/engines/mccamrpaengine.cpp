@@ -16,10 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/scripting/engines/mccamrpaengine.hpp>
 #include <ored/scripting/engines/riskparticipationagreementbaseengine.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+
+#include <ql/quotes/simplequote.hpp>
 
 using namespace QuantLib;
 using namespace QuantExt;
@@ -40,13 +43,15 @@ McCamRpaEngine::McCamRpaEngine(
     const bool recalibrateOnStickyCloseOutDates, const bool reevaluateExerciseInStickyRun,
     const Size cfOnCpnMaxSimTimes, const Period& cfOnCpnAddSimTimesCutoff, const Size regressionMaxSimTimesIr,
     const Size regressionMaxSimTimesFx, const Size regressionMaxSimTimesEq,
-    const McRegressionModel::VarGroupMode regressionVarGroupMode)
+    const McRegressionModel::VarGroupMode regressionVarGroupMode,
+    const McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode)
     : McMultiLegBaseEngine(
           model, calibrationPathGenerator, pricingPathGenerator, calibrationSamples, pricingSamples, calibrationSeed,
           pricingSeed, polynomOrder, polynomType, ordering, directionIntegers, discountCurves, simulationDates,
           stickyCloseOutDates, externalModelIndices, minimalObsDate, regressorModel, regressionVarianceCutoff,
           recalibrateOnStickyCloseOutDates, reevaluateExerciseInStickyRun, cfOnCpnMaxSimTimes, cfOnCpnAddSimTimesCutoff,
-          regressionMaxSimTimesIr, regressionMaxSimTimesFx, regressionMaxSimTimesEq, regressionVarGroupMode),
+          regressionMaxSimTimesIr, regressionMaxSimTimesFx, regressionMaxSimTimesEq, regressionVarGroupMode,
+          marketPriceOfRiskMode),
       currencies_(currencies), npvCcy_(npvCcy), creditCurve_(creditCurve), recoveryRate_(recoveryRate),
       maxGapDays_(maxGapDays), maxDiscretisationPoints_(maxDiscretisationPoints) {
     registerWith(model_);

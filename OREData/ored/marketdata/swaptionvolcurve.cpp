@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <ored/marketdata/swaptionvolcurve.hpp>
+#include <ored/configuration/swaptionvolcurveconfig.hpp>
 
 using namespace QuantLib;
 using namespace std;

@@ -34,7 +34,7 @@ namespace data {
 using namespace QuantLib;
 using namespace QuantExt;
 
-//! Builder for a Linear Gauss Markov model component
+//! Builder for a HW component
 class HwBuilder : public IrModelBuilder {
 public:
     HwBuilder(
@@ -47,7 +47,7 @@ public:
         const std::string& id = "unknown",
         BlackCalibrationHelper::CalibrationErrorType calibrationErrorType = BlackCalibrationHelper::RelativePriceError,
         const bool allowChangingFallbacksUnderScenarios = false, const bool allowModelFallbacks = false,
-        const bool dontCalibrate = false);
+        const bool dontCalibrate = false, const Real maxAtmStdDev = 3.0);
 
     QuantLib::Handle<QuantExt::HwModel> modelAsHw() const;
 

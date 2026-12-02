@@ -27,7 +27,7 @@
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/tradeactions.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <ql/cashflow.hpp>
 #include <ql/instrument.hpp>
@@ -47,6 +47,7 @@ class ReferenceDataManager;
 class PremiumData;
 class Market;
 struct TradeCashflowReportData;
+struct CashflowWindow;
 
 
 //! Trade base class
@@ -80,8 +81,6 @@ public:
     virtual void build(const QuantLib::ext::shared_ptr<EngineFactory>&) = 0;
 
     /*! Return the fixings that will be requested in order to price this Trade given the \p settlementDate.
-
-
 
         If the \p settlementDate is not provided, the current evaluation date is taken as the settlement date.
         If a Trade does not have any fixings, this method will return an empty map.
@@ -150,16 +149,6 @@ public:
 
     const QuantLib::ext::shared_ptr<InstrumentWrapper>& instrument() const { return instrument_; }
 
-    const std::vector<QuantLib::Leg>& legs() const { return legs_; }
-
-    const std::vector<string>& legCurrencies() const { return legCurrencies_; }
-
-    const std::vector<bool>& legPayers() const { return legPayers_; }
-
-    // default if leg is not listed in map: IfNoEngineCashflows
-    enum class LegCashflowInclusion { IfNoEngineCashflows, Never, Always };
-    const std::map<size_t, LegCashflowInclusion>& legCashflowInclusion() const { return legCashflowInclusion_; }
-
     const string& npvCurrency() const { return npvCurrency_; } // of notional, for exotic trades this may not be what you expect.
     virtual QuantLib::Real notional(NotionalType type = NotionalType::Default) const { return notional_; }
 
@@ -222,12 +211,6 @@ public:
     void setSensitivityTemplate(const EngineBuilder& builder);
     void setSensitivityTemplate(const std::string& id);
 
-    /* get the set of cashflows for the trade */
-    virtual std::vector<TradeCashflowReportData> cashflows(const std::string& baseCurrency,
-                                                           const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                                                           const std::string& configuration,
-                                                           const bool includePastCashflows) const;
-
     /* set build status, this flag is maintained in buildTrade() and Trade::reset(), i.e. _not_ in Trade::build() */
     void setBuilt(const bool b = true) const { isBuilt_ = b; }
 
@@ -240,10 +223,6 @@ public:
 protected:
     string tradeType_; // class name of the derived class
     QuantLib::ext::shared_ptr<InstrumentWrapper> instrument_;
-    std::vector<QuantLib::Leg> legs_;
-    std::vector<string> legCurrencies_;
-    std::vector<bool> legPayers_;
-    std::map<std::size_t, LegCashflowInclusion> legCashflowInclusion_;
 
     string npvCurrency_;
     QuantLib::Real notional_;
@@ -259,16 +238,6 @@ protected:
     std::size_t savedNumberOfPricings_ = 0;
     unsigned long long savedCumulativePricingTime_ = 0;
     bool isSubTrade_ = false;
-    // Utility to add premiums such that they are taken into account in pricing and cash flow projection.
-    // For example, an option premium flow is not covered by the underlying option instrument in
-    // QuantLib and needs to be represented separately. This is done by inserting it as an additional instrument
-    // into the InstrumentWrapper. This utility creates the additional instrument. The actual insertion into the
-    // instrument wrapper is done in the individual trade builders when they instantiate the InstrumentWrapper.
-    // The returned date is the latest premium payment date added.
-    Date addPremiums(std::vector<QuantLib::ext::shared_ptr<Instrument>>& instruments, std::vector<Real>& multipliers,
-                     const Real tradeMultiplier, const PremiumData& premiumData, const Real premiumMultiplier,
-                     const Currency& tradeCurrency, const string& discountCurve, const QuantLib::ext::shared_ptr<EngineFactory>& factory,
-                     const string& configuration);
 
     RequiredFixings requiredFixings_;
     mutable std::map<std::string,QuantLib::ext::any> additionalData_;

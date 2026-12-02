@@ -16,12 +16,16 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 #include <ored/configuration/conventions.hpp>
+#include <qle/termstructures/creditcurve.hpp>
+#include <qle/termstructures/credit/basecorrelationstructure.hpp>
 
 #include <ored/utilities/conventionsbasedfutureexpiry.hpp>
 #include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/indexnametranslator.hpp>
 #include <ored/utilities/marketdata.hpp>
@@ -31,6 +35,7 @@
 #include <qle/indexes/fxindex.hpp>
 #include <qle/termstructures/calendarspreadfuturepricetermstructure.hpp>
 
+#include <ql/indexes/iborindex.hpp>
 #include <ql/time/imm.hpp>
 #include <ql/termstructures/yield/flatforward.hpp>
 #include <ql/time/calendars/canada.hpp>
@@ -44,6 +49,7 @@ using QuantLib::DefaultProbabilityTermStructure;
 using QuantLib::Handle;
 using QuantLib::YieldTermStructure;
 using std::string;
+using std::tuple;
 
 namespace ore {
 namespace data {
@@ -246,75 +252,134 @@ QuantLib::ext::shared_ptr<QuantExt::FxIndex> buildFxIndex(const string& fxIndex,
                         xccyYieldCurve(market, domestic, configuration));
 }
 
-std::tuple<Natural, Calendar, BusinessDayConvention> getFxIndexConventions(const string& index) {
-    // can take an fx index or ccy pair e.g. EURUSD
-    string ccy1, ccy2;
-    string fixingSource;
-    if (isFxIndex(index)) {
-        auto ind = parseFxIndex(index);
-        ccy1 = ind->sourceCurrency().code();
-        ccy2 = ind->targetCurrency().code();
-        fixingSource = ind->familyName();
+namespace {
+
+tuple<string, string, string> parseFxIndexOrPair(const string& indexOrPair) {
+    if (isFxIndex(indexOrPair)) {
+        auto fxIndex = parseFxIndex(indexOrPair);
+        return { fxIndex->sourceCurrency().code(), fxIndex->targetCurrency().code(), fxIndex->familyName() };
     } else {
-        QL_REQUIRE(index.size() == 6, "getFxIndexConventions: index must be an FXIndex of form FX-ECB-EUR-USD, "
-                                          << "or a currency pair e.g. EURUSD, got '" + index + "'");
-        ccy1 = index.substr(0, 3);
-        ccy2 = index.substr(3);
-        fixingSource = "GENERIC";
+        QL_REQUIRE(indexOrPair.size() == 6, "parseFxIndexOrPair: index must be an FXIndex of form FX-ECB-EUR-USD, "
+            "or a currency pair e.g. EURUSD but got '" + indexOrPair + "'");
+        return { indexOrPair.substr(0, 3), indexOrPair.substr(3), "GENERIC" };
+    }
+}
+
+// Given a commodity forward convention, return a corresponding FX convention. Used in getFxConvention below.
+ext::shared_ptr<FXConvention> convertToFxConvention(const ext::shared_ptr<CommodityForwardConvention>& commFwdConv,
+    const string& sourceCcy, const string& targetCcy) {
+
+    // The old code when taking returning `std::tuple<Natural, Calendar, BusinessDayConvention>` for conventions in 
+    // `getFxIndexConventions` used `std::make_tuple(0, comCon->advanceCalendar(), comCon->bdc())` when it encountered 
+    // a commodity forward convention. Keeping `0` as spot here by having an empty vector of settlement rules in the FX
+    // convention. May want to update this later if needed.
+    FXConvention::SettlementData sd{commFwdConv->strAdvanceCalendar(), {}};
+
+    string spotRelative = commFwdConv->spotRelative() ? "true" : "false";
+    string bdc = to_string(commFwdConv->bdc());
+    return ext::make_shared<FXConvention>(commFwdConv->id(), sd, sourceCcy, targetCcy, "1", spotRelative, "", bdc);
+}
+
+void addToRules(vector<FXConvention::SettlementRule>& rules, const string& ccy) {
+    if (CurrencyParser::instance().isPseudoCurrency(ccy) || ccy == "USD") {
+        // USD is the default calendar for pseudo currencies.
+        rules.emplace_back(ccy, 2, "USD", false);
+    } else {
+        // Test that `ccy` can be parsed as calendar and if so, use it as the rule calendar.
+        // Otherwise use USD as a default calendar.
+        Calendar test;
+        if (tryParse<Calendar>(ccy, test, parseCalendar))
+            rules.emplace_back(ccy, 2, ccy, true);
+        else
+            rules.emplace_back(ccy, 2, "USD", false);
+    }
+}
+
+}
+
+ext::shared_ptr<FXConvention> getFxConvention(const string& indexOrPair) {
+
+    auto [sourceCcy, targetCcy, fixingSource] = parseFxIndexOrPair(indexOrPair);
+
+    // Convention name.
+    string convName = "FX-" + fixingSource + "-" + sourceCcy + "-" + targetCcy;
+
+    // Degenerate case.
+    if (sourceCcy == targetCcy) {
+        FXConvention::SettlementData sd;
+        return ext::make_shared<FXConvention>(convName, sd, sourceCcy, targetCcy, "1");
     }
 
-    if (ccy1 == ccy2)
-        return std::make_tuple(0, NullCalendar(), Unadjusted);
+    // Repository of conventions.
+    const auto& conventions = InstrumentConventions::instance().conventions();
 
-    const QuantLib::ext::shared_ptr<Conventions>& conventions = InstrumentConventions::instance().conventions();
-    QuantLib::ext::shared_ptr<Convention> con;
-    // first look for the index and inverse index directly
-    try {
-        con = conventions->get("FX-" + fixingSource + "-" + ccy1 + "-" + ccy2);
-    } catch (...) {
+    // For brevity below.
+    using ConvType = Convention::Type;
+
+    // Do we have a convention matching the convention name.
+    if (auto res = conventions->get(convName, ConvType::FX); res.first) {
+        auto fxConv = ext::dynamic_pointer_cast<FXConvention>(res.second);
+        QL_REQUIRE(fxConv, "getFxConvention: expected '" << convName << "' to be an FXConvention");
+        return fxConv;
     }
-    if (con == nullptr) {
-        try {
-            con = conventions->get("FX-" + fixingSource + "-" + ccy2 + "-" + ccy1);
-        } catch (...) {
+
+    // Do we have a convention matching the inverse convention name.
+    string invConvName = "FX-" + fixingSource + "-" + targetCcy + "-" + sourceCcy;
+    if (auto res = conventions->get(invConvName, ConvType::FX); res.first) {
+        auto fxConv = ext::dynamic_pointer_cast<FXConvention>(res.second);
+        QL_REQUIRE(fxConv, "getFxConvention: expected '" << invConvName << "' to be an FXConvention");
+        return fxConv;
+    }
+
+    // Do we have a convention matching the currency pair or its inverse.
+    if (auto res = conventions->getFxConventionSafe(sourceCcy, targetCcy))
+        return res;
+
+    // If either source or target is a pseudo currency, check for CommodityForwardConvention and return an 
+    // FXConvention corresponding to the commodity forward convention details.
+    if (CurrencyParser::instance().isPseudoCurrency(sourceCcy) || CurrencyParser::instance().isPseudoCurrency(targetCcy)) {
+        // Check convention name
+        if (auto res = conventions->get(convName, ConvType::CommodityForward); res.first) {
+            auto commFwdConv = ext::dynamic_pointer_cast<CommodityForwardConvention>(res.second);
+            QL_REQUIRE(commFwdConv, "getFxConvention: expected '" << convName
+                << "' to be a CommodityForwardConvention");
+            return convertToFxConvention(commFwdConv, sourceCcy, targetCcy);
+        }
+        // Check inverse convention name.
+        if (auto res = conventions->get(invConvName, ConvType::CommodityForward); res.first) {
+            auto commFwdConv = ext::dynamic_pointer_cast<CommodityForwardConvention>(res.second);
+            QL_REQUIRE(commFwdConv, "getFxConvention: expected '" << invConvName
+                << "' to be a CommodityForwardConvention");
+            return convertToFxConvention(commFwdConv, sourceCcy, targetCcy);
         }
     }
-    // then by currency pair and inverse currency pair (getFxConvention() handles both)
-    if (con == nullptr) {
-        try {
-            con = conventions->getFxConvention(ccy1, ccy2);
-        } catch (...) {
-        }
-    }
-    if (auto fxCon = QuantLib::ext::dynamic_pointer_cast<FXConvention>(con)) {
-        TLOG("getFxIndexConvention(" << index << "): " << fxCon->spotDays() << " / " << fxCon->advanceCalendar().name()
-                                     << " from convention.");
-        return std::make_tuple(fxCon->spotDays(), fxCon->advanceCalendar(), fxCon->convention());
-    } else if (auto comCon = QuantLib::ext::dynamic_pointer_cast<CommodityForwardConvention>(con); comCon !=nullptr
-               && (isPseudoCurrency(ccy1) || isPseudoCurrency(ccy2))) {
-        TLOG("getFxIndexConvention(" << index << "): " << fxCon->spotDays() << " / " << fxCon->advanceCalendar().name()
-                                     << " from convention.");
-        return std::make_tuple(0, comCon->advanceCalendar(), comCon->bdc());
-    }
 
-    // default calendar for pseudo currencies is USD
-    if (isPseudoCurrency(ccy1))
-        ccy1 = "USD";
-    if (isPseudoCurrency(ccy2))
-        ccy2 = "USD";
+    // If we haven't found anything yet, build up a default.
+    vector<FXConvention::SettlementRule> rules;
+    addToRules(rules, sourceCcy);
+    addToRules(rules, targetCcy);
 
-    try {
-	Calendar cal = parseCalendar(ccy1 + "," + ccy2);
-        TLOG("getFxIndexConvention(" << index << "): 2 (default) / " << cal.name()
-                                     << " (from ccys), no convention found.");
-        return std::make_tuple(2, cal, Following);
-    } catch (const std::exception& e) {
-        ALOG("could not get fx index convention for '" << index << "': " << e.what() << ", continue with 'USD'");
-    }
-    TLOG("getFxIndexConvention(" << index
-                                 << "): 2 (default) / USD (default), no convention found, could not parse calendar '"
-                                 << (ccy1 + "," + ccy2) << "'");
-    return std::make_tuple(2, parseCalendar("USD"), Following);
+    // Try to use the two currencies to create a joint settlement calendar. If it fails, use USD.
+    string settleCalendar = "USD";
+    string jointCalendar = sourceCcy + "," + targetCcy;
+    Calendar test;
+    if (tryParse<Calendar>(jointCalendar, test, parseCalendar))
+        settleCalendar = jointCalendar;
+
+    // Settlement data
+    FXConvention::SettlementData sd{ settleCalendar, rules };
+
+    // Default FX convention.
+    return ext::make_shared<FXConvention>(convName, sd, sourceCcy, targetCcy, "1");
+}
+
+tuple<Natural, Calendar, BusinessDayConvention> getFxIndexConventions(const string& indexOrPair) {
+    auto fxConv = getFxConvention(indexOrPair);
+    const auto& settleConv = fxConv->settlementConvention();
+    if (settleConv)
+        return { settleConv->maxLag(), settleConv->settlementCalendar(), fxConv->convention() };
+    else
+        return { fxConv->spotDays(), fxConv->advanceCalendar(), fxConv->convention()};
 }
 
 std::pair<std::string, QuantLib::Period> splitCurveIdWithTenor(const std::string& creditCurveId) {
@@ -401,6 +466,22 @@ Date getMmFutureExpiryDate(QuantLib::Month expiryMonth, QuantLib::Natural expiry
     } else {
         QL_FAIL("getMmFutureExpiryDate: DateGenerationRule '" << rule << "' not supported for MM Futures");
     }
+}
+
+Date getMmFutureNextDate(QuantLib::Month expiryMonth, QuantLib::Natural expiryYear,
+                         FutureConvention::DateGenerationRule rule, const QuantLib::Period& gapToNextFuture) {
+    Date nextDeliveryMonth = Date(1, expiryMonth, expiryYear) + gapToNextFuture;
+    return getMmFutureExpiryDate(nextDeliveryMonth.month(), nextDeliveryMonth.year(), rule);
+}
+
+Date getMmFutureEndDate(const QuantLib::ext::shared_ptr<QuantLib::IborIndex>& index, const Date& startDate,
+                        Month expiryMonth, Natural expiryYear, FutureConvention::MmFutureDate dateType,
+                        FutureConvention::DateGenerationRule rule) {
+    if (dateType == FutureConvention::MmFutureDate::IndexMaturity) {
+        QL_REQUIRE(index, "getMmFutureEndDate: null index");
+        return index->maturityDate(startDate);
+    }
+    return getMmFutureNextDate(expiryMonth, expiryYear, rule);
 }
 
 std::string fxIndexNameForDailyLowsOrHighs(const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex, bool lows) {

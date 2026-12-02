@@ -17,7 +17,7 @@ FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 #pragma once
 
-#include <boost/make_shared.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/marketdata.hpp>

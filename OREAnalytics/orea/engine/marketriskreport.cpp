@@ -134,7 +134,7 @@ void MarketRiskReport::initialise() {
                 timePeriods(), hisScenGen_);
 
         if (fullRevalArgs_ && fullRevalArgs_->simMarket_)
-            hisScenGen_->baseScenario() = fullRevalArgs_->simMarket_->baseScenario();
+            hisScenGen_->baseScenario() = fullRevalArgs_->simMarket_->baseScenarioAbsolute();
     }
 
     if (sensiArgs_ && hisScenGen_)
@@ -160,7 +160,7 @@ void MarketRiskReport::initialise() {
 
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, fullRevalArgs_->simMarket_,
-                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_);
+                hisScenGen_, cube, factory_->modelBuilders(), fullRevalArgs_->dryRun_, includePeriodCashflow_, factory_);
         } else {
             histPnlGen_ = ext::make_shared<HistoricalPnlGenerator>(
                 calculationCurrency_, portfolio_, hisScenGen_,
@@ -168,7 +168,8 @@ void MarketRiskReport::initialise() {
                 multiThreadArgs_->nThreads_, multiThreadArgs_->today_, multiThreadArgs_->loader_,
                 multiThreadArgs_->curveConfigs_, multiThreadArgs_->todaysMarketParams_,
                 multiThreadArgs_->configuration_, multiThreadArgs_->simMarketData_, fullRevalArgs_->referenceData_,
-                fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, multiThreadArgs_->context_);
+                fullRevalArgs_->iborFallbackConfig_, fullRevalArgs_->dryRun_, multiThreadArgs_->context_,
+                useSimulationSpreadedTermStructures_, includePeriodCashflow_);
         }
     }
 
@@ -247,8 +248,8 @@ void MarketRiskReport::initSimMarket() {
 
     fullRevalArgs_->simMarket_ = QuantLib::ext::make_shared<ore::analytics::ScenarioSimMarket>(
         initMarket, multiThreadArgs_->simMarketData_, multiThreadArgs_->configuration_,
-        *multiThreadArgs_->curveConfigs_, *multiThreadArgs_->todaysMarketParams_, true, false, false, false,
-        fullRevalArgs_->iborFallbackConfig_);
+        *multiThreadArgs_->curveConfigs_, *multiThreadArgs_->todaysMarketParams_, true, useSimulationSpreadedTermStructures_,
+        false, false, fullRevalArgs_->iborFallbackConfig_);
 }
 
 void MarketRiskReport::registerProgressIndicators() {

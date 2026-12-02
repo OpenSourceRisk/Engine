@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/utilities/log.hpp>
 
 #include <ored/portfolio/builders/formulabasedcoupon.hpp>
@@ -166,7 +169,7 @@ Leg makeFormulaBasedLeg(const LegData& data,
         QuantExt::FormulaBasedLeg(paymentCurrency, schedule, formulaBasedIndex)
             .withNotionals(notionals)
             .withPaymentCalendar(paymentCalendar)
-            .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+            .withPaymentLag(paymentLagDays(paymentLag))
             .withPaymentDayCounter(dc)
             .withPaymentAdjustment(bdc)
             .withFixingDays(formulaBasedData->fixingDays())

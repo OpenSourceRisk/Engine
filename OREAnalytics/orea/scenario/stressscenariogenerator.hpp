@@ -30,10 +30,12 @@
 #include <orea/scenario/stressscenariodata.hpp>
 #include <ored/marketdata/market.hpp>
 #include <ored/utilities/wildcard.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 namespace ore {
 namespace analytics {
-using namespace data;
+
+class ParMarket;
 
 //! Stress Scenario Generator
 /*!
@@ -76,41 +78,54 @@ public:
                             const QuantLib::ext::shared_ptr<ScenarioSimMarket>& simMarket,
                             const QuantLib::ext::shared_ptr<ScenarioFactory>& stressScenarioFactory,
                             const QuantLib::ext::shared_ptr<Scenario>& baseScenarioAbsolute = nullptr,
-                            QuantLib::ext::optional<bool> useSpreadedTermStructuresOverride = QuantLib::ext::nullopt);
+                            QuantLib::ext::optional<bool> useSpreadedTermStructuresOverride = QuantLib::ext::nullopt,
+                            QuantLib::ext::shared_ptr<const ParMarket> parMarket = nullptr);
     //! Default destructor
     ~StressScenarioGenerator() {}
 
 private:
     void generateScenarios();
-    void addFxShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addEquityShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addCommodityCurveShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void generateScenario(StressTestScenarioData::StressTestData& data);
+    void addFxShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addEquityShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addCommodityCurveShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
     void addIntradayPowerCurveShifts(StressTestScenarioData::StressTestData& data,
-                                     QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addDiscountCurveShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addIndexCurveShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addYieldCurveShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addFxVolShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addEquityVolShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addCommodityVolShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addSwaptionVolShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addCapFloorVolShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addSecuritySpreadShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addDefaultCurveShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
-    void addRecoveryRateShifts(StressTestScenarioData::StressTestData& data, QuantLib::ext::shared_ptr<Scenario>& scenario);
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addYieldCurveShifts(RiskFactorKey::KeyType rfType,
+        std::map<std::string, QuantLib::ext::shared_ptr<StressTestScenarioData::CurveShiftData>>& curveShifts,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addFxVolShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addEquityVolShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addCommodityVolShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addSwaptionVolShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addCapFloorVolShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addSecuritySpreadShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+    void addRecoveryRateShifts(StressTestScenarioData::StressTestData& data,
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
     void addSurvivalProbabilityShifts(StressTestScenarioData::StressTestData& data,
-                                      QuantLib::ext::shared_ptr<Scenario>& scenario);
-    template<class StressTestShifts> 
-    map<string, QuantLib::ext::shared_ptr<StressTestShifts>>
-    populateShiftData(const map<string, QuantLib::ext::shared_ptr<StressTestShifts>>& stressTestShifts,
-                      const vector<Wildcard>& wildcardKeys,
-                      RiskFactorKey::KeyType keyType) const;
+        QuantLib::ext::shared_ptr<Scenario>& scenario);
+
+    void addParYieldCurveShifts(const QuantLib::ext::shared_ptr<StressTestScenarioData::CurveShiftData>& shiftData,
+        RiskFactorKey::KeyType rfType, const std::string& rfName, QuantLib::ext::shared_ptr<Scenario>& scenario);
 
     QuantLib::ext::shared_ptr<StressTestScenarioData> stressData_;
     QuantLib::ext::shared_ptr<ScenarioFactory> stressScenarioFactory_;
     QuantLib::ext::shared_ptr<Scenario> baseScenarioAbsolute_;
     bool useSpreadedTermStructures_ = true;
     std::set<RiskFactorKey> missingBaseScenarioKeys_;
+    std::map<std::string, QuantLib::ext::shared_ptr<QuantExt::FutureContinuationIndexExpiryCalculator>>
+        commodityFutureExpiryCalculators_;
+    QuantLib::ext::shared_ptr<const ParMarket> parMarket_;
 };
+
 } // namespace analytics
 } // namespace ore

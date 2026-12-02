@@ -1,3 +1,5 @@
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/forwardvolatilityagreement.hpp>
 #include <ored/scripting/utilities.hpp>
 
@@ -106,7 +108,7 @@ void ForwardVolatilityAgreement::build(const QuantLib::ext::shared_ptr<EngineFac
 
     script_ = {{"", ScriptedTradeScriptData(
                         isStraddle ? straddleScript : putScript,
-                        "FVA",
+                        "FVA", {},
                         {{"currentNotional", "Quantity"}, {"notionalCurrency", "PayCcy"}}, {})}};
     ScriptedTrade::build(factory);
 }

@@ -648,9 +648,11 @@
         "column_settings": [
           {
             "names": [
-              "Base NPV",
-              "Scenario NPV",
-              "Sensitivity"
+              "MaturityTime",
+              "NPV(Base)_Base",
+              "NPV(Base)_Scenario",
+              "NPV(Base)_Diff",
+              "Notional(Base)"
             ],
             "abs_tol": 0.01,
             "rel_tol": 1e-12
@@ -1679,6 +1681,25 @@
             ],
             "abs_tol": 1e-08,
             "rel_tol": 1e-08
+          }
+        ]
+      },
+      "cashflowreport\\.csv": {
+        "keys": [
+          "Id",
+          "NettingSet",
+          "DateIndex",
+          "Date",
+          "Sample",
+          "Currency"
+        ],
+        "column_settings": [
+          {
+            "names": [
+              "Amount"
+            ],
+            "abs_tol": 0.01,
+            "rel_tol": null
           }
         ]
       },

@@ -16,6 +16,8 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
  */
 
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/performanceoption_01.hpp>
 #include <ored/scripting/utilities.hpp>
 
@@ -81,8 +83,8 @@ void PerformanceOption_01::build(const QuantLib::ext::shared_ptr<EngineFactory>&
         "  END;\n"
         "END;\n";
 
-    script_ = {{"",    ScriptedTradeScriptData(pvBody,  "Option", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})},
-               {"AMC", ScriptedTradeScriptData(amcBody, "Option", {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
+    script_ = {{"",    ScriptedTradeScriptData(pvBody,  "Option", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})},
+               {"AMC", ScriptedTradeScriptData(amcBody, "Option", {}, {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}}, {})}};
     // clang-format on
 
     // build trade

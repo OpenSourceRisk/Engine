@@ -23,8 +23,8 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/trsunderlyingbuilder.hpp>
 
 namespace ore {

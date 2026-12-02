@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/fxoption.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
@@ -26,7 +27,9 @@
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <qle/instruments/fxforward.hpp>
 #include <qle/termstructures/blackdeltautilities.hpp>
 #include <ql/errors.hpp>
@@ -53,30 +56,27 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
         QL_REQUIRE(fxOptConv, "unable to cast convention '" << conventionName << "' into FxOptionConvention");
         Period switchTenor = fxOptConv->switchTenor();
 
-        
         std::string fxConvId = fxOptConv->fxConventionID();
         auto fxConv = QuantLib::ext::dynamic_pointer_cast<FXConvention>(conventions->get(fxConvId));
         QL_REQUIRE(fxConv, "unable to cast convention '" << fxConvId << "' into FxConvention");
-        
+
         std::string engineConfiguration = engineFactory->configuration(MarketContext::pricing);
         Handle<Quote> pairSpot = market->fxSpot(assetName_ + currency_, engineConfiguration);
-        auto domYts = market->discountCurve(assetName_, engineConfiguration).currentLink();
-        auto forYts = market->discountCurve(currency_, engineConfiguration).currentLink();
-        auto volSurface = market->fxVol(assetName_ + currency_, engineConfiguration).currentLink();
-
+        const auto& domYts = market->discountCurve(assetName_, engineConfiguration).currentLink();
+        const auto& forYts = market->discountCurve(currency_, engineConfiguration).currentLink();
+        const auto& volSurface = market->fxVol(assetName_ + currency_, engineConfiguration).currentLink();
 
         Time t = volSurface->timeFromReference(parseDate(option_.exerciseDates().front()));
-        
-        Calendar spotCalendar_ = fxConv->advanceCalendar();
+        Calendar spotCalendar = fxConv->advanceCalendar();
         QuantLib::BusinessDayConvention bDayConvention=fxConv->convention();
         Date maturity = parseDate(option_.exerciseDates().front());
-        Natural spotDays_ = fxConv->spotDays();
-        Date switchDate = spotCalendar_.advance(Settings::instance().evaluationDate(), switchTenor, bDayConvention);
+        Date refDate = Settings::instance().evaluationDate();
+        Date switchDate = spotCalendar.advance(refDate, switchTenor, bDayConvention);
 
         DeltaVolQuote::DeltaType dt = maturity < switchDate ? fxOptConv->deltaType() : fxOptConv->longTermDeltaType();
 
-        Date settl = spotCalendar_.advance(Settings::instance().evaluationDate(), spotDays_ * Days);
-        Date settlFwd = spotCalendar_.advance(maturity, spotDays_ * Days);
+        Date settl = spotDate(*fxConv, refDate);
+        Date settlFwd = spotDate(*fxConv, maturity);
         double domDisc = domYts->discount(settlFwd) / domYts->discount(settl);
         double forDisc = forYts->discount(settlFwd) / forYts->discount(settl);
 
@@ -159,19 +159,17 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             Currency boughtCcy = parseCurrency(assetName_);
             Currency soldCcy = parseCurrency(currency_);
             ext::shared_ptr<QuantLib::Instrument> qlinstr;
+            std::vector<LegInfo> legInfo;
             if (option_.exerciseData()) {
                 QL_REQUIRE(option_.exerciseData()->date() <= expiryDate_,
                            "Trade build error, exercise after option expiry is not allowed");
                 // option is exercised
-                legs_ = {{ext::make_shared<SimpleCashFlow>(quantity_, paymentDate)},
-                         {ext::make_shared<SimpleCashFlow>(soldAmount(), paymentDate)}};
-                legCurrencies_ = {assetName_, currency_};
-                legPayers_ = {false, true};
+                legInfo = {{{ext::make_shared<SimpleCashFlow>(quantity_, paymentDate)}, assetName_, false},
+                           {{ext::make_shared<SimpleCashFlow>(soldAmount(), paymentDate)}, currency_, true}};
                 qlinstr = ext::make_shared<QuantExt::FxForward>(quantity_, boughtCcy, soldAmount(), soldCcy,
                                                                 paymentDate, false, true);
             } else {
                 // option not exercised
-                legs_ = {};
                 qlinstr = ext::make_shared<QuantExt::FxForward>(0.0, boughtCcy, 0.0, soldCcy, paymentDate, false, true);
             }
 
@@ -188,14 +186,12 @@ void FxOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFacto
             Real bsInd = (positionType == QuantLib::Position::Long ? 1.0 : -1.0);
             Real mult = bsInd;
 
-            std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-            std::vector<Real> additionalMultipliers;
             string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-            maturity_ =
-                std::max(maturity_, addPremiums(additionalInstruments, additionalMultipliers, mult,
-                                                option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory, configuration));
-            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlinstr, mult, additionalInstruments,
-                                                                        additionalMultipliers);
+            instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qlinstr, soldCcy.code(),
+                envelope().additionalField("discount_curve", false), mult,
+                std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo));
+            maturity_ = std::max(maturity_, instrument_->addPremiums(
+                mult, option_.premiumData(), -bsInd, soldCcy, discountCurve, engineFactory, configuration));
             notionalCurrency_ = npvCurrency_ = soldCcy.code();
             notional_ = soldAmount();
             setSensitivityTemplate(*builder);

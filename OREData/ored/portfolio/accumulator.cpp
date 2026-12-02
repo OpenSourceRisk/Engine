@@ -19,7 +19,10 @@
 #include <ored/portfolio/accumulator.hpp>
 #include <ored/scripting/utilities.hpp>
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/log.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <boost/lexical_cast.hpp>
@@ -737,14 +740,14 @@ void Accumulator::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory)
 
     if (scriptToUse == AccumulatorScript::Accumulator01) {
         script_[""] = ScriptedTradeScriptData(
-            accumulator01_script, "value",
+            accumulator01_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"Alive", "Alive"},
              {"Fixing", "Fixing"}},
             {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlying", {"Strike", "KnockOutLevel"})});
         script_["AMC"] = ScriptedTradeScriptData(
-            accumulator01_amc_script, "value",
+            accumulator01_amc_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"Alive", "Alive"},
@@ -756,7 +759,7 @@ void Accumulator::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory)
             {"Asset"});
     }  else if(scriptToUse == AccumulatorScript::Accumulator02Composite) {
         script_[""] = ScriptedTradeScriptData(
-            accumulator02_compo_script, "value",
+            accumulator02_compo_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"KnockedOut", "KnockedOut"},
@@ -765,7 +768,7 @@ void Accumulator::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory)
              {"underlyingFixings", "underlyingFixings"}},
             {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlying", {"Strike", "KnockOutLevel"})});
         script_["AMC"] = ScriptedTradeScriptData(
-            accumulator02_compo_amc_script, "value",
+            accumulator02_compo_amc_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"KnockedOut", "KnockedOut"},
@@ -779,14 +782,14 @@ void Accumulator::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory)
             {});
     } else {
         script_[""] = ScriptedTradeScriptData(
-            accumulator02_script, "value",
+            accumulator02_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"KnockedOut", "KnockedOut"},
              {"Fixing", "Fixing"}},
             {}, {}, {ScriptedTradeScriptData::CalibrationData("Underlying", {"Strike", "KnockOutLevel"})});
         script_["AMC"] = ScriptedTradeScriptData(
-            accumulator02_amc_script, "value",
+            accumulator02_amc_script, "value", {},
             {{"currentNotional", "currentNotional"},
              {"notionalCurrency", "PayCcy"},
              {"KnockedOut", "KnockedOut"},
@@ -797,7 +800,7 @@ void Accumulator::build(const QuantLib::ext::shared_ptr<EngineFactory>& factory)
             {"KnockedOut"},
             {"Asset"});
         script_["FD"] = ScriptedTradeScriptData(
-            accumulator02_script_fd, "value",
+            accumulator02_script_fd, "value", {},
             {{"currentNotional", "currentNotional"}, {"notionalCurrency", "PayCcy"}, {"Fixing", "Fixing"}}, {}, {},
             {ScriptedTradeScriptData::CalibrationData("Underlying", {"Strike", "KnockOutLevel"})});
     }

@@ -23,14 +23,15 @@
 
 #pragma once
 
-#include <boost/make_shared.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/builders/utilities.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
 #include <ored/utilities/marketdata.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <qle/pricingengines/fdblackscholesvanillaengine.hpp>
 #include <ql/processes/blackscholesprocess.hpp>
@@ -393,7 +394,7 @@ protected:
                 ? market_->discountCurve(discountingCurrency, configuration(MarketContext::pricing))
                 : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
 
-        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve);
+        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve, gbsp);
     }
 };
 
@@ -446,7 +447,7 @@ protected:
                 ? market_->discountCurve(ccy.code(), configuration(MarketContext::pricing))
                 : indexOrYieldCurve(market_, discountCurveName, configuration(MarketContext::pricing));
 
-        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve);
+        return QuantLib::ext::make_shared<QuantExt::CashSettledAmericanEngine>(underlyingEngine, discountCurve, gbsp);
     }
 };
 

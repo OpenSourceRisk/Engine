@@ -17,6 +17,7 @@
 */
 
 #include <ored/portfolio/trswrapper.hpp>
+#include <ql/utilities/dataformatters.hpp>
 #include <ored/portfolio/bondposition.hpp>
 #include <ored/portfolio/compositeinstrumentwrapper.hpp>
 #include <qle/indexes/compositeindex.hpp>
@@ -592,7 +593,8 @@ Real TRSWrapperAccrualEngine::assetLegValue(std::vector<CashFlowResults>& cfResu
                 if (arguments_.includeUnderlyingCashflowsInReturn_ && startDate != Null<Date>() && startDate < today) {
                     // add cashflows in return period
                     Real cf = 0.0;
-                    for (auto const& l : arguments_.underlying_[i]->legs()) {
+                    for (auto const& info : arguments_.underlying_[i]->instrument()->legInfo()) {
+                        const auto& l = info.leg;
                         for (auto const& c : l) {
                             if (!c->hasOccurred(startDate) && c->hasOccurred(today)) {
                                 Real tmp = c->amount() * arguments_.underlyingMultiplier_[i];

@@ -315,7 +315,7 @@ Example:
 
 
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-\subsection{Money Market Futures Price}
+\subsection{Money Market Futures Price and Convexity Adjustment}
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 \begin{table}[H]
@@ -324,7 +324,7 @@ Example:
   \hline
     {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
     Instrument Type & \emph{MM\_FUTURE} & \\ \hline
-    Quote Type & \emph{PRICE} & \\ \hline
+    Quote Type & \emph{PRICE} or \emph{CONVEXITY\_ADJUSTMENT} & \\ \hline
     Currency & See \lstinline!Currency! in Table \ref{tab:allow_stand_data}& Currency of the MM Future price\\ \hline
     Expiry & Alphanumeric string of the form YYYY-MM or \texttt{[FGHJKMNQUVXZ][0-9]\{1,2\}} & Expiry month and year or delivery month code\\ \hline
     Contract & String & Contract name\\ \hline
@@ -339,15 +339,25 @@ month codes are combined with one or two digits representing the contract year. 
 valuation date is implied. The underlying dates follow from a date rule defined in the future conventions, see
 \ref{ss:conventions_future}.
 
+Note that a future price quote $95.00$ corresponds to a rate of $5.00$ percent. Note also that a convexity adjustment quote of
+$0.0001$ corresponds to $1$ basispoint.
+
 \medskip
-Example:
+Example for future quotes:
 \begin{itemize}
 \item {MM\_FUTURE/PRICE/EUR/2018-06/LIF3ME/3M}
 \item {MM\_FUTURE/PRICE/EUR/M18/LIF3ME/3M}
 \end{itemize}
 
+\medskip
+Example for convexity adjustment quotes:
+\begin{itemize}
+\item {MM\_FUTURE/CONVEXITY\_ADJUSTMENT/EUR/2018-06/LIF3ME/3M}
+\item {MM\_FUTURE/CONVEXITY\_ADJUSTMENT/EUR/M18/LIF3ME/3M}
+\end{itemize}
+
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-\subsection{Overnight Index Futures Price}\label{ss:market_data_oi_index_future_prices}
+\subsection{Overnight Index Futures Price and Convexity Adjustment}\label{ss:market_data_oi_index_future_prices}
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 \begin{table}[H]
@@ -356,7 +366,7 @@ Example:
   \hline
     {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
     Instrument Type & \emph{OI\_FUTURE} & \\ \hline
-    Quote Type & \emph{PRICE} & \\ \hline
+    Quote Type & \emph{PRICE} or \emph{CONVEXITY\_ADJUSTMENT}  & \\ \hline
     Currency & See \lstinline!Currency! in Table \ref{tab:allow_stand_data}& Currency of the Overnight Index Future price\\ \hline
     ContractMonth & Alphanumeric string of the form YYYY-MM or \texttt{[FGHJKMNQUVXZ][0-9]\{1,2\}} & Contract month and year or delivery month code\\ \hline
     Contract & String & Contract name\\ \hline
@@ -371,6 +381,9 @@ month codes are combined with one or two digits representing the contract year. 
 valuation date is implied. The underlying dates follow from a date rule defined in the future conventions, see
 \ref{ss:conventions_future}.
 
+Note that a future price quote $95.00$ corresponds to a rate of $5.00$ percent. Note also that a convexity adjustment quote of
+$0.0001$ corresponds to $1$ basispoint.
+
 \medskip
 Example: Three Months SOFR Futures (DEC 2019):
 \begin{itemize}
@@ -378,6 +391,12 @@ Example: Three Months SOFR Futures (DEC 2019):
 \item {OI\_FUTURE/PRICE/USD/Z19/CME:SR3Z2019/3M}
 \end{itemize}
 
+\medskip
+Example: Three Months SOFR Futures (DEC 2019), convexity adjustment:
+\begin{itemize}
+\item {OI\_FUTURE/CONVEXITY\_ADJUSTMENT/USD/2019-12/CME:SR3Z2019/3M}
+\item {OI\_FUTURE/CONVEXITY\_ADJUSTMENT/USD/Z19/CME:SR3Z2019/3M}
+\end{itemize}
 
 \begin{table}[H]
 \centering
@@ -1426,6 +1445,8 @@ Examples for inflation index names include EUHICP, EUHICPXT, FRHICP, FRCPI, UKRP
     \label{tab:zcinflationcapfloorprice_quote}
 \end{table}
 
+The quote value is an absolute unit premium.
+
 \medskip
 Examples:
 \begin{itemize}
@@ -1717,35 +1738,87 @@ Example:
     \item \lstinline!BOND_FUTURE_OPTION/PRICE/TYM26/2026-04-02/1.2125/P!
 \end{itemize}
 
-% %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-% \subsection{Year-on-Year Inflation Cap/Floor Volatility} \label{ss:yoy_inflation_vol}
-% %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\subsection{Year on Year Inflation Cap Floor Price}
 
-% \begin{table}[H]
-% \centering
-% \begin{tabular}{|p{3cm}|p{5cm}|p{7cm}|}
-% \hline
-% {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
-% Instrument Type & \emph{YY\_INFLATION\_CAP} & \\ \hline
-% Quote Type & \emph{PRICE} & \\ \hline
-% Currency & See \lstinline!Currency! in Table \ref{tab:allow_stand_data}&  Currency of the Inflation Cap/Floor volatility\\ \hline
-% Region & A string that matches inflation Region codes in the {\tt config-scenario.xml} file & Region code for the inflation index\\  \hline
-% Expiry & An integer followed by D, W, M or Y & Period from today to expiry \\ \hline
-% Strike & Real number & Absolute Strike rate\\
-% \hline
-% \end{tabular}
-%   \caption{Year-on-Year Inflation Cap/Floor Volatility}
-%   \label{tab:yoyinflvol_quote}
-% \end{table}
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|p{3cm}|p{3.5cm}|p{7cm}|}
+      \hline
+      {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
+      Instrument Type & \emph{YY\_INFLATIONCAPFLOOR} & \\ \hline
+      Quote Type & \emph{PRICE} & Premium quoted in basis points. \\ \hline
+      Index & String & Identifying name of the inflation index \\ \hline
+      Maturity & integer followed by D, W, M or Y & Maturity of the cap or floor quote \\ \hline
+      Cap/Floor & C or F & Cap or Floor tag \\ \hline
+      Strike & Real number & Strike rate \\ \hline
+    \end{tabular}
+    \caption{Year on Year Inflation Cap Floor Price}
+    \label{tab:yyinflationcapfloorprice_quote}
+\end{table}
 
-% Examples:
-% \begin{itemize}
-% \item YY\_INFLATION\_CAP/PRICE/GBP/UK/5Y/0.0450
-% \item YY\_INFLATION\_FLOOR/PRICE/GBP/UK/5Y/0.0450
-% \end{itemize}
+The quote value is not converted by the market data loader. It must therefore be supplied in basis points.
 
-% %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-% \subsection{Zero Coupon Inflation Cap/Floor Volatility} \label{ss:zc_inflation_vol}
-% %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\medskip
+Examples:
+\begin{itemize}
+\item {YY\_INFLATIONCAPFLOOR/PRICE/EUHICPXT/1Y/F/0.01}
+\item {YY\_INFLATIONCAPFLOOR/PRICE/EUHICPXT/2Y/C/0.03}
+\end{itemize}
 
-% TODO
+%- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\subsection{Zero Coupon Inflation Cap Floor Volatility}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|p{3cm}|p{3.5cm}|p{7cm}|}
+      \hline
+      {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
+      Instrument Type & \emph{ZC\_INFLATIONCAPFLOOR} & \\ \hline
+      Quote Type & \emph{RATE\_LNVOL, RATE\_NVOL, RATE\_SLNVOL} & Lognormal, normal, or shifted lognormal volatility. \\ \hline
+      Index & String & Identifying name of the inflation index \\ \hline
+      Maturity & integer followed by D, W, M or Y & Maturity of the cap or floor quote \\ \hline
+      Cap/Floor & C or F & Cap or Floor tag.\\ \hline
+      Strike & Real number & Strike rate \\ \hline
+    \end{tabular}
+    \caption{Zero Coupon Inflation Cap Floor Volatility}
+    \label{tab:zcinflationcapfloorvol_quote}
+\end{table}
+
+Volatility quote values are supplied as decimal volatilities. The quote value is not converted by the market data loader.
+Only the quote type matching the configured \lstinline!VolatilityType! is read.
+
+\medskip
+Examples:
+\begin{itemize}
+\item {ZC\_INFLATIONCAPFLOOR/RATE\_LNVOL/EUHICPXT/1Y/F/0.01}
+\item {ZC\_INFLATIONCAPFLOOR/RATE\_NVOL/EUHICPXT/2Y/F/0.03}
+\end{itemize}
+
+%- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+\subsection{Year on Year Inflation Cap Floor Volatility}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|p{3cm}|p{3.5cm}|p{7cm}|}
+      \hline
+      {\bf Property} & {\bf Allowable values} & {\bf Description} \\ \hline
+      Instrument Type & \emph{YY\_INFLATIONCAPFLOOR} & \\ \hline
+      Quote Type & \emph{RATE\_LNVOL, RATE\_NVOL, RATE\_SLNVOL} & Lognormal, normal, or shifted lognormal volatility. A single quote type is consumed per surface, selected by the \lstinline!VolatilityType! in the curve configuration. \\ \hline
+      Index & String & Identifying name of the inflation index \\ \hline
+      Maturity & integer followed by D, W, M or Y & Maturity of the cap or floor quote \\ \hline
+      Cap/Floor & C or F & Cap or Floor tag. \\ \hline
+      Strike & Real number & Strike rate \\ \hline
+    \end{tabular}
+    \caption{Year on Year Inflation Cap Floor Volatility}
+    \label{tab:yyinflationcapfloorvol_quote}
+\end{table}
+
+Volatility quote values are supplied as volatilities as absolute values. The quote value is not converted by the market data loader.
+Only the quote type matching the configured \lstinline!VolatilityType! is read. 
+
+\medskip
+Examples:
+\begin{itemize}
+\item {YY\_INFLATIONCAPFLOOR/RATE\_LNVOL/EUHICPXT/1Y/F/0.01}
+\item {YY\_INFLATIONCAPFLOOR/RATE\_NVOL/EUHICPXT/2Y/F/0.03}
+\end{itemize}

@@ -199,6 +199,7 @@ public:
     void setAlignPillars(bool b);
     void setOutputJacobi(bool b);
     void setUseSensiSpreadedTermStructures(bool b);
+    void setUseSimulationSpreadedTermStructures(bool b);
     void setSensiThreshold(Real r);
     void setSensiRecalibrateModels(bool b);
     void setSensiLaxFxConversion(bool b);
@@ -217,7 +218,6 @@ public:
     void setScenarioOutputFile(const std::string& filename);
     // Setters for stress testing
     void setStressThreshold(Real r);
-    void setStressOptimiseRiskFactors(bool optimise);
     void setStressSimMarketParams(const std::string& xml);
     void setStressSimMarketParamsFromFile(const std::string& fileName);
     void setStressScenarioData(const std::string& xml);
@@ -228,13 +228,6 @@ public:
     void setStressPricingEngineFromFile(const std::string& fileName);
     void setStressSensitivityScenarioData(const std::string& xml);
     void setStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setStressLowerBoundCapFloorVolatility(const double value);
-    void setStressUpperBoundCapFloorVolatility(const double value);
-    void setStressLowerBoundSurvivalProb(const double value);
-    void setStressUpperBoundSurvivalProb(const double value);
-    void setStressLowerBoundRatesDiscountFactor(const double value);
-    void setStressUpperBoundRatesDiscountFactor(const double value);
-    void setStressAccurary(const double value);
     void setStressPrecision(const Size value);
     void setStressGenerateCashflows(const bool b);
     // Setters for VaR
@@ -490,13 +483,6 @@ public:
     void setParStressPricingEngine(const ext::shared_ptr<ore::data::EngineData>& engineData);
     void setParStressSensitivityScenarioData(const std::string& xml);
     void setParStressSensitivityScenarioDataFromFile(const std::string& fileName);
-    void setParStressLowerBoundCapFloorVolatility(const double value);
-    void setParStressUpperBoundCapFloorVolatility(const double value);
-    void setParStressLowerBoundSurvivalProb(const double value);
-    void setParStressUpperBoundSurvivalProb(const double value);
-    void setParStressLowerBoundRatesDiscountFactor(const double value);
-    void setParStressUpperBoundRatesDiscountFactor(const double value);
-    void setParStressAccurary(const double value);
 
     // Setters for zeroToParShift conversion
     void setZeroToParShiftSimMarketParams(const std::string& xml);
@@ -525,7 +511,7 @@ class OREApp {
     OREApp(const ext::shared_ptr<ore::analytics::Parameters>& params, bool console = false);
 
     OREApp(const ext::shared_ptr<ore::analytics::InputParameters>& inputs, const std::string& logFile = "", Size logLevel = 31,
-           bool console = false, bool clearLog = true);
+           bool console = false, bool clearLog = true, bool bufferLog = false);
 
     void run();
 

@@ -18,7 +18,7 @@
 
 #include <ored/utilities/toplevelfixture.hpp>
 #include <boost/test/unit_test.hpp>
-#include <boost/timer/timer.hpp>
+#include <qle/utilities/osutils.hpp>
 #include <iomanip>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/currencies/america.hpp>
@@ -132,19 +132,18 @@ void run_test(bool averaging) {
             QuantLib::ext::shared_ptr<QuantExt::GenericSwaption> receiverSwaption =
                 QuantLib::ext::make_shared<QuantExt::GenericSwaption>(receiverSwap, exercise);
 
-            boost::timer::cpu_timer tan;
+            unsigned long long tan = QuantExt::os::nanosecondsClock();
             payerSwaption->setPricingEngine(analyticalEngine);
             receiverSwaption->setPricingEngine(analyticalEngine);
             Real anPayerPrice = payerSwaption->NPV();
             Real anReceiverPrice = receiverSwaption->NPV();
-            Real anTime = tan.elapsed().wall * 1e-6;
-
-            boost::timer::cpu_timer tmc;
+            Real anTime = (QuantExt::os::nanosecondsClock() - tan) * 1e-6;
+            unsigned long long tmc = QuantExt::os::nanosecondsClock();
             payerSwaption->setPricingEngine(mcEngine);
             receiverSwaption->setPricingEngine(mcEngine);
             Real mcPayerPrice = payerSwaption->NPV();
             Real mcReceiverPrice = receiverSwaption->NPV();
-            Real mcTime = tmc.elapsed().wall * 1e-6;
+            Real mcTime = (QuantExt::os::nanosecondsClock() - tmc) * 1e-6;
 
             Real payerError1 = 100.0 * fabs(mcPayerPrice - anPayerPrice) / mcPayerPrice;
             Real payerError2 = 100.0 * fabs(mcPayerPrice - anPayerPrice) / anPayerPrice;

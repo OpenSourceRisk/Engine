@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/bond.hpp>
 
 #include <qle/indexes/bondindex.hpp>
@@ -90,9 +91,9 @@ private:
 //! Equity Position instrument wrapper
 class BondPositionInstrumentWrapper : public InstrumentWrapper {
 public:
-    BondPositionInstrumentWrapper(const Real quantity, const std::vector<QuantLib::ext::shared_ptr<QuantLib::Bond>>& bonds,
-                                  const std::vector<Real>& weights, const std::vector<Real>& bidAskAdjstments,
-                                  const std::vector<Handle<Quote>>& fxConversion = {});
+    BondPositionInstrumentWrapper(const Real quantity, const std::string& npvCurrency, const std::string& discountCurve,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Bond>>& bonds, const std::vector<Real>& weights,
+        const std::vector<Real>& bidAskAdjstments, const std::vector<Handle<Quote>>& fxConversion = {});
     void initialise(const std::vector<QuantLib::Date>& dates) override {}
     void reset() override {}
     QuantLib::Real NPV() const override;

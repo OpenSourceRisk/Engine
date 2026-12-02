@@ -21,9 +21,11 @@
 #include <ored/portfolio/bondoption.hpp>
 #include <ored/portfolio/capfloor.hpp>
 #include <ored/portfolio/commodityforward.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityoption.hpp>
 #include <ored/portfolio/commodityswap.hpp>
 #include <ored/portfolio/convertiblebond.hpp>
+#include <ored/portfolio/counterpartyinformation.hpp>
 #include <ored/portfolio/envelope.hpp>
 #include <ored/portfolio/equityoption.hpp>
 #include <ored/portfolio/equityoptionposition.hpp>
@@ -39,7 +41,7 @@
 #include <ored/portfolio/trade.hpp>
 #include <ored/portfolio/trs.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 
 #include <orea/engine/smrc.hpp>
@@ -180,7 +182,7 @@ void SMRC::tradeDetails() {
                 
                 const string& longShort = tradeEquityOption->option().longShort();
                 const string& putCall = tradeEquityOption->option().callPut();
-                tradeData.signedNotional = getOptionSign(longShort, putCall) * tradeNotional;
+                tradeData.signedNotional = getOptionSign(putCall, longShort) * tradeNotional;
 
                 if (EquityBuckets_.find(equity) == EquityBuckets_.end())
                     EquityBuckets_[equity] = 0;
@@ -200,7 +202,7 @@ void SMRC::tradeDetails() {
 
                     const string& longShort = indices.optionData().longShort();
                     const string& putCall = indices.optionData().callPut();
-                    tradeData.signedNotional = getOptionSign(longShort, putCall) * tradeNotional;
+                    tradeData.signedNotional = getOptionSign(putCall, longShort) * tradeNotional;
 
                     if (EquityBuckets_.find(indexName) == EquityBuckets_.end())
                         EquityBuckets_[indexName] = 0;
@@ -242,7 +244,7 @@ void SMRC::tradeDetails() {
                         
                         const string& longShort = indices.optionData().longShort();
                         const string& putCall = indices.optionData().callPut();
-                        tradeData.signedNotional = multiplier * getOptionSign(longShort, putCall) * tradeNotional;
+                        tradeData.signedNotional = multiplier * getOptionSign(putCall, longShort) * tradeNotional;
                         tradeData.id2 = "EquityOptionPosition";
                         tradeData_.push_back(tradeData);
                         
@@ -344,7 +346,7 @@ void SMRC::tradeDetails() {
                         
                         const string& commodityName = commodity;
                         tradeData.asset = commodityName;
-                        tradeData.signedNotional = getOptionSign(longShort, putCall) * tradeNotional;
+                        tradeData.signedNotional = getOptionSign(putCall, longShort) * tradeNotional;
 
                         if (CommodityBuckets_.find(commodityName) == CommodityBuckets_.end())
                             CommodityBuckets_[commodityName] = 0;
@@ -421,7 +423,7 @@ void SMRC::tradeDetails() {
                 const string& riskweight = std::to_string(getBondWeight(securityId, tradeData.maturityDate));
 
                 tradeData.asset = securityId;
-                tradeData.signedNotional = getOptionSign(longShort, putCall) * tradeNotional;
+                tradeData.signedNotional = getOptionSign(putCall, longShort) * tradeNotional;
                 tradeData.id2 = riskweight; // CHECK
                 tradeData_.push_back(tradeData);
 
@@ -541,7 +543,7 @@ Real SMRC::getLegAverageNotional(const QuantLib::ext::shared_ptr<Trade>& trade, 
             Real currentPrice = Null<Real>();
             Real totalQuantity = 0.0;
             Real countTimes = 0.0;
-            for (const auto& flow : commoditySwap->legs()[legIdx]) {
+            for (const auto& flow : commoditySwap->instrument()->legInfo()[legIdx].leg) {
                 if (flow->hasOccurred(today))
                     continue;
 
@@ -710,9 +712,9 @@ Real SMRC::getSwaptionSign(const string& longShort, const bool FloatingPayer) co
     return signMap[key];
 }
 
-Real SMRC::getOptionSign(const string& longShort, const string& putCall) const {
-    const string& longShortUpper = boost::to_upper_copy(longShort);
+Real SMRC::getOptionSign(const string& putCall, const string& longShort) const {
     const string& putCallUpper = boost::to_upper_copy(putCall);
+    const string& longShortUpper = boost::to_upper_copy(longShort);
     string key;
     key = putCallUpper + '_' + longShortUpper;
     map<string, QuantLib::Real> signMap = {

@@ -23,16 +23,20 @@
 #ifndef quantext_price_curve_hpp
 #define quantext_price_curve_hpp
 
-#include <boost/algorithm/cxx11/is_sorted.hpp>
+#include <algorithm>
 
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <qle/time/futureexpirycalculator.hpp>
 
 #include <ql/currency.hpp>
 #include <ql/math/comparison.hpp>
 #include <ql/patterns/lazyobject.hpp>
 #include <ql/quote.hpp>
+#include <ql/shared_ptr.hpp>
 #include <ql/termstructures/interpolatedcurve.hpp>
 #include <ql/time/calendars/nullcalendar.hpp>
+
+#include <map>
 
 namespace QuantExt {
 
@@ -69,6 +73,13 @@ public:
 
     //! Curve constructed from dates and quotes
     InterpolatedPriceCurve(const QuantLib::Date& referenceDate, const std::vector<QuantLib::Date>& dates,
+                           const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
+                           const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
+                           const Interpolator& interpolator = Interpolator());
+
+    //! Curve constructed from continuation indices and quotes
+    InterpolatedPriceCurve(const std::vector<QuantLib::Natural>& continuationIndices,
+                           const QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator>& expiryCalculator,
                            const std::vector<QuantLib::Handle<QuantLib::Quote> >& quotes,
                            const QuantLib::DayCounter& dc, const QuantLib::Currency& currency,
                            const Interpolator& interpolator = Interpolator());
@@ -122,12 +133,15 @@ private:
     const QuantLib::Currency currency_;
     std::vector<QuantLib::Handle<QuantLib::Quote> > quotes_;
     std::vector<QuantLib::Period> tenors_;
+    std::vector<QuantLib::Natural> continuationIndices_;
+    QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator> futureExpiryCalc_;
     std::vector<QuantLib::Handle<PriceTermStructure>> bases_;
     std::vector<double> multiplier_;
     std::vector<std::vector<QuantLib::Real>> basesOffset_;
-    
+
     void initialise();
     void populateDatesFromTenors() const;
+    void populateDatesFromExpiries() const;
     void convertDatesToTimes();
     void getPricesFromQuotes() const;
 };
@@ -143,7 +157,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(const std::vector<Q
                                                                interpolator),
       dates_(tenors.size()), currency_(currency), tenors_(tenors) {
 
-    QL_REQUIRE(boost::algorithm::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
+    QL_REQUIRE(std::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
     populateDatesFromTenors();
     initialise();
 }
@@ -158,13 +172,38 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
                                                                interpolator),
       dates_(tenors.size()), currency_(currency), quotes_(quotes), tenors_(tenors) {
 
-    QL_REQUIRE(boost::algorithm::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
+    QL_REQUIRE(std::is_sorted(tenors_.begin(), tenors_.end()), "Tenors must be sorted");
     populateDatesFromTenors();
     initialise();
 
     // Observe the quotes
     for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
-        registerWith(quotes[i]);
+        registerWith(quotes_[i]);
+    }
+}
+
+template <class Interpolator>
+InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
+    const std::vector<QuantLib::Natural>& continuationIndices,
+    const QuantLib::ext::shared_ptr<FutureContinuationIndexExpiryCalculator>& expiryCalculator,
+    const std::vector<QuantLib::Handle<QuantLib::Quote>>& quotes, const QuantLib::DayCounter& dc,
+    const QuantLib::Currency& currency, const Interpolator& interpolator)
+    : PriceTermStructure(0, QuantLib::NullCalendar(), dc),
+      QuantLib::InterpolatedCurve<Interpolator>(std::vector<QuantLib::Time>(continuationIndices.size()),
+                                                std::vector<QuantLib::Real>(quotes.size()), interpolator),
+      dates_(continuationIndices.size()), currency_(currency), quotes_(quotes),
+      continuationIndices_(continuationIndices), futureExpiryCalc_(expiryCalculator) {
+
+    QL_REQUIRE(std::is_sorted(continuationIndices_.begin(), continuationIndices_.end()),
+               "Continuation indices must be sorted");
+    QL_REQUIRE(futureExpiryCalc_,
+               "InterpolatedPriceCurve: a future expiry calculator is required for continuation based pillars.");
+    populateDatesFromExpiries();
+    initialise();
+
+    // Observe the quotes
+    for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
+        registerWith(quotes_[i]);
     }
 }
 
@@ -200,7 +239,7 @@ InterpolatedPriceCurve<Interpolator>::InterpolatedPriceCurve(
 
     // Observe the quotes
     for (QuantLib::Size i = 0; i < quotes_.size(); ++i) {
-        registerWith(quotes[i]);
+        registerWith(quotes_[i]);
     }
 }
 
@@ -225,6 +264,12 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::perform
     // Calculations need to be performed if the curve is tenor based
     if (!tenors_.empty()) {
         populateDatesFromTenors();
+        this->interpolation_.update();
+    }
+
+    // Calculations need to be performed if the curve is future continuation based
+    if (!continuationIndices_.empty()) {
+        populateDatesFromExpiries();
         this->interpolation_.update();
     }
 
@@ -280,6 +325,14 @@ template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populat
     QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
     for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
         dates_[i] = asof + tenors_[i];
+        this->times_[i] = timeFromReference(dates_[i]);
+    }
+}
+
+template <class Interpolator> void InterpolatedPriceCurve<Interpolator>::populateDatesFromExpiries() const {
+    QuantLib::Date asof = QuantLib::Settings::instance().evaluationDate();
+    dates_ = futureExpiryCalc_->expiriesFromContinuationIndices(asof, continuationIndices_, false);
+    for (QuantLib::Size i = 0; i < dates_.size(); ++i) {
         this->times_[i] = timeFromReference(dates_[i]);
     }
 }

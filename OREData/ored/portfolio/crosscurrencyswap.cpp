@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/crosscurrencyswap.hpp>
 #include <ored/portfolio/structuredtradewarning.hpp>
 #include <ored/utilities/indexparser.hpp>
@@ -80,8 +81,8 @@ void CrossCurrencySwap::checkCrossCurrencySwap() {
     const LegData& legData1 = legData_[legDataIdx[1]];
 
     // Check leg currencies
-    const Currency legCcy0 = parseCurrencyWithMinors(legData0.currency());
-    const Currency legCcy1 = parseCurrencyWithMinors(legData1.currency());
+    const Currency legCcy0 = CurrencyParser::instance().parseCurrencyWithMinors(legData0.currency());
+    const Currency legCcy1 = CurrencyParser::instance().parseCurrencyWithMinors(legData1.currency());
 
     // Require leg currencies to be different. If they are the same, we do a further check of the underlying currencies
     // (Indexings for Fixed leg; Floating leg index for Floating leg) and compare these.

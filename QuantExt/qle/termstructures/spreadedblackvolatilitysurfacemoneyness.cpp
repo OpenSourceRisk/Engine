@@ -46,22 +46,26 @@ SpreadedBlackVolatilitySurfaceMoneyness::SpreadedBlackVolatilitySurfaceMoneyness
       referenceVol_(referenceVol), movingSpot_(movingSpot), times_(times), moneyness_(moneyness),
       volSpreads_(volSpreads), stickySpot_(stickySpot), stickyDividendTs_(stickyDividendTs),
       stickyRiskFreeTs_(stickyRiskFreeTs), movingDividendTs_(movingDividendTs), movingRiskFreeTs_(movingRiskFreeTs),
-      stickyStrike_(stickyStrike), decayMode_(decayMode), yieldCurveRollDown_(yieldCurveRollDown) {
+      stickyStrike_(stickyStrike), decayMode_(decayMode), yieldCurveRollDown_(yieldCurveRollDown), usePriceTermStructure_(false) {
 
     // register with observables
-
-    registerWith(referenceVol_);
     registerWith(movingSpot_);
     registerWith(stickySpot_);
-
-    for (auto const& v : volSpreads_)
-        for (auto const& s : v)
-            registerWith(s);
-
     registerWith(stickyDividendTs_);
     registerWith(stickyRiskFreeTs_);
     registerWith(movingDividendTs_);
     registerWith(movingRiskFreeTs_);
+
+    init();
+}
+
+void SpreadedBlackVolatilitySurfaceMoneyness::init() {
+    registerWith(referenceVol_);
+    for (auto const& v : volSpreads_)
+        for (auto const& s : v)
+            registerWith(s);
+
+    
 
     // check our preconditions on the inputs
 
@@ -101,6 +105,22 @@ SpreadedBlackVolatilitySurfaceMoneyness::SpreadedBlackVolatilitySurfaceMoneyness
     volSpreadSurface_ = FlatExtrapolator2D(QuantLib::ext::make_shared<BilinearInterpolation>(
         times_.begin(), times_.end(), moneyness_.begin(), moneyness_.end(), data_));
     volSpreadSurface_.enableExtrapolation();
+}
+
+SpreadedBlackVolatilitySurfaceMoneyness::SpreadedBlackVolatilitySurfaceMoneyness(
+    const Handle<BlackVolTermStructure>& referenceVol, const std::vector<Time>& times,
+    const std::vector<Real>& moneyness, const std::vector<std::vector<Handle<Quote>>>& volSpreads,
+    const Handle<PriceTermStructure>& stickyPriceTs, const Handle<PriceTermStructure>& movingPriceTs, bool stickyStrike,
+    ReactionToTimeDecay decayMode, YieldCurveRollDown yieldCurveRollDown)
+    : BlackVolatilityTermStructure(0, !referenceVol->calendar().empty() ? referenceVol->calendar() : NullCalendar(),
+                                   referenceVol->businessDayConvention(), referenceVol->dayCounter(),
+                                   referenceVol->volType(), referenceVol->shift()),
+      referenceVol_(referenceVol), times_(times), moneyness_(moneyness), volSpreads_(volSpreads),
+      stickyPriceTs_(stickyPriceTs), movingPriceTs_(movingPriceTs), stickyStrike_(stickyStrike), decayMode_(decayMode),
+      yieldCurveRollDown_(yieldCurveRollDown), usePriceTermStructure_(true) {
+    registerWith(stickyPriceTs_);
+    registerWith(movingPriceTs_);
+    init();
 }
 
 Date SpreadedBlackVolatilitySurfaceMoneyness::maxDate() const { return referenceVol_->maxDate(); }
@@ -152,7 +172,6 @@ Real SpreadedBlackVolatilitySurfaceMoneyness::blackVolImpl(Time t, Real strike) 
     QL_REQUIRE(std::isfinite(m2),
                "SpreadedBlackVolatilitySurfaceMoneyness: got invalid moneyness (sticky reference) at t = "
                    << t << ", strike = " << strike << ": " << m2);
-
     if (originalRefDate_ == actualRefDate_)
         return std::max(0.0, referenceVol_->blackVol(t, effStrike)) + volSpreadSurface_(t, m2);
 
@@ -160,6 +179,9 @@ Real SpreadedBlackVolatilitySurfaceMoneyness::blackVolImpl(Time t, Real strike) 
         Real effStrike2 = strikeFromMoneyness(t, moneynessFromStrike(t, effStrike, true), true, true);
         return std::max(0.0, referenceVol_->blackVol(t, effStrike2)) + volSpreadSurface_(t, m2);
     } else {
+        if (close_enough(t, 0.0)) {
+            return 0;
+        }
         Real effStrike2 = strikeFromMoneyness(t + t0_, moneynessFromStrike(t, effStrike, true), true, true);
         Real effStrike3 = strikeFromMoneyness(t0_, moneynessFromStrike(t0_, effStrike, true), true, true);
         return std::sqrt(std::max(0.0, referenceVol_->blackVariance(t + t0_, effStrike2) -
@@ -177,50 +199,82 @@ Real SpreadedBlackVolatilitySurfaceMoneyness::getRollDownDiscount(const Handle<Y
     }
 }
 
+Real SpreadedBlackVolatilitySurfaceMoneyness::getRollDownForward(const Handle<PriceTermStructure>& p, Time t,
+                                                                 bool noRollDown) const {
+    if (yieldCurveRollDown_ == YieldCurveRollDown::ConstantDiscounts || noRollDown) {
+        return p->price(t);
+    } else {
+        return p->price(t + t0_);
+    }
+}
+
+Real SpreadedBlackVolatilitySurfaceMoneyness::forwardFromReference(Time t, bool stickyReference,
+                                                                   bool noRollDown) const {
+    if (stickyReference) {
+        if (!stickySpot_.empty()) {
+            QL_REQUIRE(!stickyDividendTs_.empty(),
+                       "SpreadedBlackVolatilitySurfaceMoneyness: stickyDividendTs is empty");
+            QL_REQUIRE(!stickyRiskFreeTs_.empty(),
+                       "SpreadedBlackVolatilitySurfaceMoneyness: stickyRiskFreeTs is empty");
+            return stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t, noRollDown) /
+                   getRollDownDiscount(stickyRiskFreeTs_, t, noRollDown);
+        }
+        QL_REQUIRE(!stickyPriceTs_.empty(),
+                   "SpreadedBlackVolatilitySurfaceMoneyness: stickySpot and stickyPriceTs are empty");
+        QL_REQUIRE(volType() == VolatilityType::Normal,
+                   "SpreadedBlackVolatilitySurfaceMoneyness: use of price curves is only permitted for normal vols");
+        return getRollDownForward(stickyPriceTs_, t, noRollDown);
+    }
+    if (!movingSpot_.empty()) {
+        QL_REQUIRE(!movingDividendTs_.empty(), "SpreadedBlackVolatilitySurfaceMoneyness: movingDividendTs is empty");
+        QL_REQUIRE(!movingRiskFreeTs_.empty(), "SpreadedBlackVolatilitySurfaceMoneyness: movingRiskFreeTs is empty");
+        return movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
+    }
+    QL_REQUIRE(!movingPriceTs_.empty(),
+               "SpreadedBlackVolatilitySurfaceMoneyness: movingSpot and movingPriceTs are empty");
+    QL_REQUIRE(volType() == VolatilityType::Normal,
+               "SpreadedBlackVolatilitySurfaceMoneyness: use of price curves is only permitted for normal vols");
+    return movingPriceTs_->price(t);
+}
+
+Real SpreadedBlackVolatilitySurfaceMoneyness::spotFromReference(bool stickyReference) const {
+    const Handle<Quote>& spot = stickyReference ? stickySpot_ : movingSpot_;
+    if (!spot.empty())
+        return spot->value();
+    const Handle<PriceTermStructure>& priceTs = stickyReference ? stickyPriceTs_ : movingPriceTs_;
+    QL_REQUIRE(!priceTs.empty(), "SpreadedBlackVolatilitySurfaceMoneyness: neither spot quote nor price curve given for the "
+                                    << (stickyReference ? "sticky" : "moving") << " reference");
+    QL_REQUIRE(volType() == VolatilityType::Normal,
+               "SpreadedBlackVolatilitySurfaceMoneyness: use of price curves is only permitted for normal vols");
+    return priceTs->price(0.0);
+}
+
 Real SpreadedBlackVolatilitySurfaceMoneynessSpot::moneynessFromStrike(Time t, Real strike,
                                                                       const bool stickyReference) const {
     if (strike == Null<Real>() || close_enough(strike, 0.0)) {
         return 1.0;
-    } else {
-        QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessSpot: stickySpot is empty");
-        QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessSpot: movingSpot is empty");
-        return strike / (stickyReference ? stickySpot_->value() : movingSpot_->value());
     }
+    return strike / spotFromReference(stickyReference);
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessSpot::strikeFromMoneyness(Time t, Real moneyness,
                                                                       const bool stickyReference,
                                                                       const bool noRollDown) const {
-    QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceMoneynessSpot: stickySpot is empty");
-    QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceMoneynessSpot: movingSpot is empty");
-    return moneyness * (stickyReference ? stickySpot_->value() : movingSpot_->value());
+    return moneyness * spotFromReference(stickyReference);
 }
 
 Real SpreadedBlackVolatilitySurfaceLogMoneynessSpot::moneynessFromStrike(Time t, Real strike,
                                                                          const bool stickyReference) const {
     if (strike == Null<Real>() || close_enough(strike, 0.0)) {
         return 0.0;
-    } else {
-        QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessSpot: stickySpot is empty");
-        QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessSpot: movingSpot is empty");
-        return std::log(strike / (stickyReference ? stickySpot_->value() : movingSpot_->value()));
     }
+    return std::log(strike / spotFromReference(stickyReference));
 }
 
 Real SpreadedBlackVolatilitySurfaceLogMoneynessSpot::strikeFromMoneyness(Time t, Real moneyness,
                                                                          const bool stickyReference,
                                                                          const bool noRollDown) const {
-    QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceLogMoneynessSpot: stickySpot is empty");
-    QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceLogMoneynessSpot: movingSpot is empty");
-    return std::exp(moneyness) * (stickyReference ? stickySpot_->value() : movingSpot_->value());
+    return std::exp(moneyness) * spotFromReference(stickyReference);
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessForward::moneynessFromStrike(Time t, Real strike,
@@ -228,48 +282,14 @@ Real SpreadedBlackVolatilitySurfaceMoneynessForward::moneynessFromStrike(Time t,
     if (strike == Null<Real>() || close_enough(strike, 0.0))
         return 1.0;
     else {
-        Real forward;
-        if (stickyReference) {
-            QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: stickySpot is empty");
-            QL_REQUIRE(!stickyDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyDividendTs is empty");
-            QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyRiskFreeTs is empty");
-            forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t) /
-                      getRollDownDiscount(stickyRiskFreeTs_, t);
-        } else {
-            QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: movingSpot is empty");
-            QL_REQUIRE(!movingDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: movingDividendTs is empty");
-            QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: mocingRiskFreeTs is empty");
-            forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-        }
-        return strike / forward;
+        return strike / forwardFromReference(t, stickyReference);
     }
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessForward::strikeFromMoneyness(Time t, Real moneyness,
                                                                          const bool stickyReference,
                                                                          const bool noRollDown) const {
-    Real forward;
-    if (stickyReference) {
-        QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: stickySpot is empty");
-        QL_REQUIRE(!stickyDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyDividendTs is empty");
-        QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyRiskFreeTs is empty");
-        forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t, noRollDown) /
-                  getRollDownDiscount(stickyRiskFreeTs_, t, noRollDown);
-    } else {
-        QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: movingSpot is empty");
-        QL_REQUIRE(!movingDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: movingDividendTs is empty");
-        QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: mocingRiskFreeTs is empty");
-        forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-    }
-    return moneyness * forward;
+    return moneyness * forwardFromReference(t, stickyReference, noRollDown);
 }
 
 Real SpreadedBlackVolatilitySurfaceLogMoneynessForward::moneynessFromStrike(Time t, Real strike,
@@ -277,68 +297,22 @@ Real SpreadedBlackVolatilitySurfaceLogMoneynessForward::moneynessFromStrike(Time
     if (strike == Null<Real>() || close_enough(strike, 0.0))
         return 0.0;
     else {
-        Real forward;
-        if (stickyReference) {
-            QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickySpot is empty");
-            QL_REQUIRE(!stickyDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickyDividendTs is empty");
-            QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickyRiskFreeTs is empty");
-            forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t) /
-                      getRollDownDiscount(stickyRiskFreeTs_, t);
-        } else {
-            QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceLogMoneynessForward: movingSpot is empty");
-            QL_REQUIRE(!movingDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceLogMoneynessForward: movingDividendTs is empty");
-            QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceLogMoneynessForward: mocingRiskFreeTs is empty");
-            forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-        }
-        return std::log(strike / forward);
+        return std::log(strike / forwardFromReference(t, stickyReference));
     }
 }
 
 Real SpreadedBlackVolatilitySurfaceLogMoneynessForward::strikeFromMoneyness(Time t, Real moneyness,
                                                                             const bool stickyReference,
                                                                             const bool noRollDown) const {
-    Real forward;
-    if (stickyReference) {
-        QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickySpot is empty");
-        QL_REQUIRE(!stickyDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickyDividendTs is empty");
-        QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessForward: stickyRiskFreeTs is empty");
-        forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t, noRollDown) /
-                  getRollDownDiscount(stickyRiskFreeTs_, t, noRollDown);
-    } else {
-        QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceLogMoneynessForward: movingSpot is empty");
-        QL_REQUIRE(!movingDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessForward: movingDividendTs is empty");
-        QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceLogMoneynessForward: mocingRiskFreeTs is empty");
-        forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-    }
-    return std::exp(moneyness) * forward;
+    return std::exp(moneyness) * forwardFromReference(t, stickyReference, noRollDown);
 }
 
 Real SpreadedBlackVolatilitySurfaceStdDevs::moneynessFromStrike(Time t, Real strike, const bool stickyReference) const {
     if (strike == Null<Real>() || close_enough(strike, 0.0) || close_enough(t, 0.0))
         return 0.0;
     else {
-        QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: stickySpot is empty");
-        QL_REQUIRE(!stickyDividendTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: stickyDividendTs is empty");
-        QL_REQUIRE(!stickyRiskFreeTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: stickyRiskFreeTs is empty");
-        Real stickyForward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t) /
-                             getRollDownDiscount(stickyRiskFreeTs_, t);
-        Real forward;
-        if (stickyReference) {
-            forward = stickyForward;
-        } else {
-            QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: movingSpot is empty");
-            QL_REQUIRE(!movingDividendTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: movingDividendTs is empty");
-            QL_REQUIRE(!movingRiskFreeTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: mocingRiskFreeTs is empty");
-            forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-        }
+        Real stickyForward = forwardFromReference(t, true);
+        Real forward = stickyReference ? stickyForward : forwardFromReference(t, false);
         // We use the sticky forward to read the vol for the definition of the standardised moneyness to
         // avoid that this changes under forward curve changes. In the end this is a matter of definition and
         // we might want to revise this later.
@@ -349,17 +323,8 @@ Real SpreadedBlackVolatilitySurfaceStdDevs::moneynessFromStrike(Time t, Real str
 
 Real SpreadedBlackVolatilitySurfaceStdDevs::strikeFromMoneyness(Time t, Real moneyness, const bool stickyReference,
                                                                 const bool noRollDown) const {
-    Real stickyForward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t, true) /
-                         getRollDownDiscount(stickyRiskFreeTs_, t, true);
-    Real forward;
-    if (stickyReference) {
-        forward = stickyForward;
-    } else {
-        QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: movingSpot is empty");
-        QL_REQUIRE(!movingDividendTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: movingDividendTs is empty");
-        QL_REQUIRE(!movingRiskFreeTs_.empty(), "SpreadedBlackVolatilitySurfaceStdDevs: mocingRiskFreeTs is empty");
-        forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-    }
+    Real stickyForward = forwardFromReference(t, true, true);
+    Real forward = stickyReference ? stickyForward : forwardFromReference(t, false, true);
     // We use the sticky forward to read the vol for the definition of the standardised moneyness to
     // avoid that this changes under forward curve changes. In the end this is a matter of definition and
     // we might want to revise this later.
@@ -369,74 +334,31 @@ Real SpreadedBlackVolatilitySurfaceStdDevs::strikeFromMoneyness(Time t, Real mon
 
 Real SpreadedBlackVolatilitySurfaceMoneynessSpotAbsolute::moneynessFromStrike(Time t, Real strike,
                                                                               const bool stickyReference) const {
-    if (strike == Null<Real>() || close_enough(strike, 0.0)) {
+    if (strike == Null<Real>() || (close_enough(strike, 0.0) && volType() == VolatilityType::ShiftedLognormal)) {
         return 0.0;
-    } else {
-        QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessSpot: stickySpot is empty");
-        QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessSpot: movingSpot is empty");
-        return strike - (stickyReference ? stickySpot_->value() : movingSpot_->value());
     }
+    return strike - spotFromReference(stickyReference);
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessSpotAbsolute::strikeFromMoneyness(Time t, Real moneyness,
                                                                               const bool stickyReference,
                                                                               const bool noRollDown) const {
-    QL_REQUIRE(!stickyReference || !stickySpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceMoneynessSpot: stickySpot is empty");
-    QL_REQUIRE(stickyReference || !movingSpot_.empty(),
-               "SpreadedBlackVolatilitySurfaceMoneynessSpot: movingSpot is empty");
-    return moneyness + (stickyReference ? stickySpot_->value() : movingSpot_->value());
+    return moneyness + spotFromReference(stickyReference);
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessForwardAbsolute::moneynessFromStrike(Time t, Real strike,
                                                                                  const bool stickyReference) const {
-    if (strike == Null<Real>() || close_enough(strike, 0.0))
+    if (strike == Null<Real>() || (close_enough(strike, 0.0) && volType() == VolatilityType::ShiftedLognormal)) {
         return 0.0;
-    else {
-        Real forward;
-        if (stickyReference) {
-            QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: stickySpot is empty");
-            QL_REQUIRE(!stickyDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyDividendTs is empty");
-            QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyRiskFreeTs is empty");
-            forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t) /
-                      getRollDownDiscount(stickyRiskFreeTs_, t);
-        } else {
-            QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: movingSpot is empty");
-            QL_REQUIRE(!movingDividendTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: movingDividendTs is empty");
-            QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                       "SpreadedBlackVolatilitySurfaceMoneynessForward: mocingRiskFreeTs is empty");
-            forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-        }
-        return strike - forward;
+    } else {
+        return strike - forwardFromReference(t, stickyReference);
     }
 }
 
 Real SpreadedBlackVolatilitySurfaceMoneynessForwardAbsolute::strikeFromMoneyness(Time t, Real moneyness,
                                                                                  const bool stickyReference,
                                                                                  const bool noRollDown) const {
-    Real forward;
-    if (stickyReference) {
-        QL_REQUIRE(!stickySpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: stickySpot is empty");
-        QL_REQUIRE(!stickyDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyDividendTs is empty");
-        QL_REQUIRE(!stickyRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: stickyRiskFreeTs is empty");
-        forward = stickySpot_->value() * getRollDownDiscount(stickyDividendTs_, t, noRollDown) /
-                  getRollDownDiscount(stickyRiskFreeTs_, t, noRollDown);
-    } else {
-        QL_REQUIRE(!movingSpot_.empty(), "SpreadedBlackVolatilitySurfaceMoneynessForward: movingSpot is empty");
-        QL_REQUIRE(!movingDividendTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: movingDividendTs is empty");
-        QL_REQUIRE(!movingRiskFreeTs_.empty(),
-                   "SpreadedBlackVolatilitySurfaceMoneynessForward: mocingRiskFreeTs is empty");
-        forward = movingSpot_->value() * movingDividendTs_->discount(t) / movingRiskFreeTs_->discount(t);
-    }
-    return moneyness + forward;
+    return moneyness + forwardFromReference(t, stickyReference, noRollDown);
 }
 
 } // namespace QuantExt

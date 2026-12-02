@@ -16,12 +16,14 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/legdata.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/portfolio/equityfxlegdata.hpp>
-#include <ored/utilities/parsers.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <qle/cashflows/equitymargincoupon.hpp>
 
@@ -93,8 +95,8 @@ QuantExt::Leg makeEquityMarginLeg(const LegData& data, const QuantLib::ext::shar
 
     if (!eqLegData->initialPriceCurrency().empty()) {
         // parse currencies to handle minor currencies
-        Currency initialPriceCurrency = parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
-        Currency dataCurrency = parseCurrencyWithMinors(data.currency());
+        Currency initialPriceCurrency = CurrencyParser::instance().parseCurrencyWithMinors(eqLegData->initialPriceCurrency());
+        Currency dataCurrency = CurrencyParser::instance().parseCurrencyWithMinors(data.currency());
         Currency eqCurrency;
         // set equity currency
         if (!equityCurve->currency().empty())
@@ -110,7 +112,7 @@ QuantExt::Leg makeEquityMarginLeg(const LegData& data, const QuantLib::ext::shar
                                          << eqCurrency << "')");
         initialPriceIsInTargetCcy = initialPriceCurrency == dataCurrency;
         // adjust for minor currency
-        initialPrice = convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
+        initialPrice = CurrencyParser::instance().convertMinorToMajorCurrency(eqLegData->initialPriceCurrency(), initialPrice);
     }
     bool notionalReset = eqLegData->notionalReset();
     Natural fixingDays = eqLegData->fixingDays();
@@ -130,7 +132,7 @@ QuantExt::Leg makeEquityMarginLeg(const LegData& data, const QuantLib::ext::shar
                   .withQuantity(eqLegData->quantity())
                   .withPaymentDayCounter(dc)
                   .withPaymentAdjustment(bdc)
-                  .withPaymentLag(boost::apply_visitor(PaymentLagInteger(), paymentLag))
+                  .withPaymentLag(paymentLagDays(paymentLag))
                   .withTotalReturn(isTotalReturn)
                   .withDividendFactor(dividendFactor)
                   .withInitialPrice(initialPrice)

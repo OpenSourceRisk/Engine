@@ -21,11 +21,18 @@
 \ingroup tradedata
 */
 
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
+#include <ored/utilities/log.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 
 #include <ored/portfolio/varianceswap.hpp>
+#include <ored/portfolio/compositeinstrumentwrapper.hpp>
+#include <ored/portfolio/builders/varianceswap.hpp>
 #include <qle/instruments/varianceswap.hpp>
-
 #include <ored/portfolio/referencedata.hpp>
 
 using namespace QuantLib;
@@ -76,37 +83,136 @@ void VarSwap::build(const QuantLib::ext::shared_ptr<ore::data::EngineFactory>& e
                "VarSwap::build() strike must be positive (" << strike_ << ")");
     QL_REQUIRE(notional_ > 0 || close_enough(notional_, 0.0),
                "VarSwap::build() notional must be non-negative (" << notional_ << ")");
+    QL_REQUIRE(cap_ >= 0.0, "VarSwap::build() cap must be non-negative (" << cap_ << ")");
+    QL_REQUIRE(floor_ >= 0.0, "VarSwap::build() floor must be non-negative (" << floor_ << ")");
+    QL_REQUIRE(close_enough(cap_, 0.0) || close_enough(floor_, 0.0) || cap_ >= floor_,
+               "VarSwap::build() cap must be greater than or equal to floor");
+    QL_REQUIRE(!nakedOption_ || !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0),
+               "VarSwap::build() naked option requires a cap or floor");
 
     // Input strike is annualised Vol
     // The quantlib strike and notional are in terms of variance, not volatility, so we convert here.
     Real varianceStrike = strike_ * strike_;
     Real varianceNotional = notional_ / (2 * 100 * strike_);
+    Real varianceCapMultiple = close_enough(cap_, 0.0) ? 0.0 : cap_ * cap_;
+    Real varianceFloorMultiple = close_enough(floor_, 0.0) ? 0.0 : floor_ * floor_;
 
     QuantLib::ext::shared_ptr<QuantExt::VarianceSwap2> varSwap(new QuantExt::VarianceSwap2(
         longShort, varianceStrike, momentType == MomentType::Variance ? varianceNotional : notional_, start_, endDate,
-        cal_, addPastDividends_));
+        cal_, addPastDividends_, varianceCapMultiple, varianceFloorMultiple, nakedOption_, momentType == MomentType::Variance));
 
+    bool isCapOrFloor = !close_enough(cap_, 0.0) || !close_enough(floor_, 0.0);
+    string assetPrefix;
+    switch (assetClassUnderlying_) {
+    case AssetClass::EQ:
+        assetPrefix = "Equity";
+        break;
+    case AssetClass::FX:
+        assetPrefix = "Fx";
+        break;
+    case AssetClass::COM:
+        assetPrefix = "Commodity";
+        break;
+    default:
+        QL_FAIL("Unsupported asset class " << assetClassUnderlying_);
+    }
+
+    string tradeTypeBuilder = !isCapOrFloor ? tradeType_
+                                            : nakedOption_ ? assetPrefix + "VarianceCapFloor"
+                                            : assetPrefix + "CappedFlooredVarianceSwap";
     // Pricing Engine
-    QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeType_);
-    QL_REQUIRE(builder, "No builder found for " << tradeType_);
-    QuantLib::ext::shared_ptr<VarSwapEngineBuilder> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilder>(builder);
+    QuantLib::ext::shared_ptr<ore::data::EngineBuilder> builder = engineFactory->builder(tradeTypeBuilder);
+    QL_REQUIRE(builder, "No builder found for " << tradeTypeBuilder);
 
-    varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_, momentType));
+    if (QuantLib::ext::dynamic_pointer_cast<VarSwapDecomposedEngineBuilder>(builder)) {
+        buildDecomposed(engineFactory, *builder);
+        return;
+    }
+
+    if (auto db = QuantLib::ext::dynamic_pointer_cast<DelegatingEngineBuilder>(builder)) {
+        delegatingBuilderTrade_ = db->build(this, engineFactory);
+        instrument_ = delegatingBuilderTrade_->instrument();
+        maturity_ = delegatingBuilderTrade_->maturity();
+        npvCurrency_ = delegatingBuilderTrade_->npvCurrency();
+        notionalCurrency_ = currency_;
+        maturityType_ = "End Date";
+        additionalData_ = delegatingBuilderTrade_->additionalData();
+        requiredFixings_ = delegatingBuilderTrade_->requiredFixings();
+        setSensitivityTemplate(delegatingBuilderTrade_->sensitivityTemplate());
+        addProductModelEngine(delegatingBuilderTrade_->productModelEngine());
+        return;
+    }
+
+    QuantLib::ext::shared_ptr<VarSwapEngineBuilderBase> varSwapBuilder = QuantLib::ext::dynamic_pointer_cast<VarSwapEngineBuilderBase>(builder);
+
+    string configuration = varSwapBuilder->configuration(MarketContext::pricing);
+    varSwap->setPricingEngine(varSwapBuilder->engine(name(), ccy, assetClassUnderlying_));
     setSensitivityTemplate(*varSwapBuilder);
     addProductModelEngine(*varSwapBuilder);
 
-    // set up other Trade details
-    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(new ore::data::VanillaInstrument(varSwap));
-
-    npvCurrency_ = currency_;
-    notionalCurrency_ = currency_;
+    string discountCurve = envelope().additionalField("discount_curve", false, string());
+    instrument_ = QuantLib::ext::shared_ptr<ore::data::InstrumentWrapper>(
+        new ore::data::VanillaInstrument(varSwap, currency_, envelope().additionalField("discount_curve", false), 1.0));
     maturity_ = endDate;
     maturityType_ = "End Date";
+    Date lastPremiumDate = instrument_->addPremiums(1.0, premium_, longShort == QuantLib::Position::Long ? -1.0 : 1.0,
+        ccy, discountCurve, engineFactory, configuration, varSwapBuilder);
+    maturity_ = max(maturity_, lastPremiumDate);
+    if (maturity_ == lastPremiumDate)
+        maturityType_ = "Last Premium Date";
+
+    // set up other Trade details
+    npvCurrency_ = currency_;
+    notionalCurrency_ = currency_;
 
     // add required fixings
     for (Date d = cal_.advance(start_, -1 * Days); d <= endDate; d = cal_.advance(d, 1 * Days)) {
         requiredFixings_.addFixingDate(d, indexName_, varSwap->maturityDate());
     }
+}
+
+void VarSwap::buildDecomposed(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                              const EngineBuilder& builder) {
+    decomposedSwap_ = QuantLib::ext::make_shared<VarSwap>(*this);
+    decomposedSwap_->reset();
+    decomposedSwap_->setId(id() + "_VarianceSwap");
+    decomposedSwap_->cap_ = 0.0;
+    decomposedSwap_->floor_ = 0.0;
+    decomposedSwap_->nakedOption_ = false;
+    decomposedSwap_->delegatingBuilderTrade_.reset();
+    decomposedSwap_->decomposedSwap_.reset();
+    decomposedSwap_->decomposedCapFloor_.reset();
+    decomposedSwap_->longShort_ = parsePositionType(longShort_) == Position::Long ? "Long" : "Short";
+
+    decomposedCapFloor_ = QuantLib::ext::make_shared<VarSwap>(*this);
+    decomposedCapFloor_->reset();
+    decomposedCapFloor_->setId(id() + "_VarianceCapFloor");
+    decomposedCapFloor_->nakedOption_ = true;
+    decomposedCapFloor_->premium_ = PremiumData();
+    decomposedCapFloor_->delegatingBuilderTrade_.reset();
+    decomposedCapFloor_->decomposedSwap_.reset();
+    decomposedCapFloor_->decomposedCapFloor_.reset();
+    if (!close_enough(cap_, 0.0) && close_enough(floor_, 0.0)) {
+        decomposedCapFloor_->longShort_ =
+            parsePositionType(longShort_) == Position::Long ? "Short" : "Long";
+    }
+
+    decomposedSwap_->build(engineFactory);
+    decomposedCapFloor_->build(engineFactory);
+
+    const std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>> wrappers{decomposedSwap_->instrument(),
+        decomposedCapFloor_->instrument()};
+    instrument_ = QuantLib::ext::make_shared<CompositeInstrumentWrapper>(wrappers, currency_,
+        envelope().additionalField("discount_curve", false));
+    npvCurrency_ = notionalCurrency_ = currency_;
+    maturity_ = std::max(decomposedSwap_->maturity(), decomposedCapFloor_->maturity());
+    maturityType_ = decomposedSwap_->maturityType();
+    requiredFixings_.addData(decomposedSwap_->requiredFixings());
+    requiredFixings_.addData(decomposedCapFloor_->requiredFixings());
+    setSensitivityTemplate(builder);
+    addProductModelEngine(builder);
+    addProductModelEngine(decomposedSwap_->productModelEngine());
+    addProductModelEngine(decomposedCapFloor_->productModelEngine());
 }
 
 QuantLib::Real VarSwap::notional(NotionalType type) const {
@@ -150,6 +256,11 @@ void VarSwap::fromXML(XMLNode* node) {
         addPastDividends_ = false;
     else
         addPastDividends_ = parseBool(addPastDividendsStr);
+    cap_ = XMLUtils::getChildValueAsDouble(vNode, "Cap", false);
+    floor_ = XMLUtils::getChildValueAsDouble(vNode, "Floor", false);
+    string nakedOptionStr = XMLUtils::getChildValue(vNode, "NakedOption", false);
+    nakedOption_ = nakedOptionStr.empty() ? false : parseBool(nakedOptionStr);
+    premium_.fromXML(vNode);
     initIndexName();
 }
 
@@ -172,6 +283,14 @@ XMLNode* VarSwap::toXML(ore::data::XMLDocument& doc) const {
     XMLUtils::addChild(doc, vNode, "Calendar", calendar_);
     XMLUtils::addChild(doc, vNode, "MomentType", momentType_);
     XMLUtils::addChild(doc, vNode, "AddPastDividends", addPastDividends_);
+    if (nakedOption_)
+        XMLUtils::addChild(doc, vNode, "NakedOption", nakedOption_);
+    if (!close_enough(cap_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Cap", cap_);
+    if (!close_enough(floor_, 0.0))
+        XMLUtils::addChild(doc, vNode, "Floor", floor_);
+    if (!premium_.premiumData().empty())
+        XMLUtils::appendNode(vNode, premium_.toXML(doc));
     return node;
 }
 

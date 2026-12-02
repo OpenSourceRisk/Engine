@@ -15,8 +15,14 @@
  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/commodityspreadoption.hpp>
 #include <ored/portfolio/commoditylegbuilder.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
 #include <ored/portfolio/commodityspreadoption.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/to_string.hpp>
@@ -165,8 +171,8 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
 
     // Build the commodity legs
 
+    std::vector<LegInfo> legInfo;
     for (Size i = 0; i < legData_.size(); ++i) {
-        legPayers_.push_back(legData_[i].isPayer());
 
         // build legs
         auto commLegData =
@@ -218,17 +224,16 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
                 }
             }
         }
-        legs_.push_back(leg);
-        legCurrencies_.push_back(legData_[i].currency()); // all legs and cf are priced with the same ccy
+        legInfo.push_back({leg, legData_[i].currency(), legData_[i].isPayer()});
     }
     DLOG("Finished building legs, now building the option");
-    QL_REQUIRE(legs_[0].size() == legs_[1].size(),
+    QL_REQUIRE(legInfo[0].leg.size() == legInfo[1].leg.size(),
                "CommoditySpreadOption: the two legs must contain the same number of options.");
 
-    QL_REQUIRE(legs_[0].size() > 0, "CommoditySpreadOption: need at least one option, please check the trade xml");
+    QL_REQUIRE(legInfo[0].leg.size() > 0, "CommoditySpreadOption: need at least one option, please check the trade xml");
 
-    auto firstLongFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[longLegId][0]);
-    auto firstShortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[shortLegId][0]);
+    auto firstLongFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[longLegId].leg[0]);
+    auto firstShortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[shortLegId].leg[0]);
     QL_REQUIRE(firstLongFlow && firstShortFlow,
                "CommoditySpreadOption: expected CommodityCashFlow instances in both legs");
     bool isCalendarSpread =
@@ -257,24 +262,24 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
     std::vector<Date> paymentDates;
     if (!optionData_.exerciseDates().empty()) {
         QL_REQUIRE(
-            optionData_.exerciseDates().size() == legs_[0].size(),
+            optionData_.exerciseDates().size() == legInfo[0].leg.size(),
             "CommoditySpreadOption: if explicit exercise dates are given, a exercise for each option is required. Got "
-                << legs_[0].size() << " options but " << optionData_.exerciseDates().size()
+                << legInfo[0].leg.size() << " options but " << optionData_.exerciseDates().size()
                 << " exercise dates, please check trade xml");
         expiryDates = parseVectorOfValues<Date>(optionData_.exerciseDates(), &parseDate);
         paymentDates = expiryDates;
         // Add required fixing if exercise is before pricingDate (future contract expiry)
         for (size_t i = 0; i < expiryDates.size(); ++i) {
             const auto& expiryDate = expiryDates[i];
-            auto flow1 = ext::dynamic_pointer_cast<CommodityCashFlow>(legs_[0][i]);
-            auto flow2 = ext::dynamic_pointer_cast<CommodityCashFlow>(legs_[1][i]);
+            auto flow1 = ext::dynamic_pointer_cast<CommodityCashFlow>(legInfo[0].leg[i]);
+            auto flow2 = ext::dynamic_pointer_cast<CommodityCashFlow>(legInfo[1].leg[i]);
             addAdditionalFixingsAtOptionExpiry(flow1, expiryDate);
             addAdditionalFixingsAtOptionExpiry(flow2, expiryDate);
         }
     } else {
-        for (size_t i = 0; i < legs_[0].size(); ++i) {
-            auto longFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[longLegId][i]);
-            auto shortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[shortLegId][i]);
+        for (size_t i = 0; i < legInfo[0].leg.size(); ++i) {
+            auto longFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[longLegId].leg[i]);
+            auto shortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[shortLegId].leg[i]);
             expiryDates.push_back(std::max(longFlow->lastPricingDate(), shortFlow->lastPricingDate()));
         }
     }
@@ -282,17 +287,17 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
     if (optionData_.paymentData().has_value()) {
         paymentDates = optionData_.paymentData().value().dates();
         QL_REQUIRE(
-            paymentDates.size() == legs_[0].size(),
+            paymentDates.size() == legInfo[0].leg.size(),
             "Commodityspread option: if explicit payment dates are given, a exercise for each option is required. Got "
-                << legs_[0].size() << " options but " << optionData_.exerciseDates().size()
+                << legInfo[0].leg.size() << " options but " << optionData_.exerciseDates().size()
                 << " exercise dates, please check trade xml");
     }
 
     auto paymentDateAdjuster = makeOptionPaymentDateAdjuster(csoData_, expiryDates);
 
-    for (size_t i = 0; i < legs_[0].size(); ++i) {
-        auto longFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[longLegId][i]);
-        auto shortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legs_[shortLegId][i]);
+    for (size_t i = 0; i < legInfo[0].leg.size(); ++i) {
+        auto longFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[longLegId].leg[i]);
+        auto shortFlow = QuantLib::ext::dynamic_pointer_cast<QuantExt::CommodityCashFlow>(legInfo[shortLegId].leg[i]);
 
         QuantLib::Real quantity = longFlow->periodQuantity();
 
@@ -389,15 +394,16 @@ void CommoditySpreadOption::build(const QuantLib::ext::shared_ptr<ore::data::Eng
     // Add premium
     auto configuration = engineBuilder->configuration(MarketContext::pricing);
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(firstInstrument, npvCurrency_,
+        envelope().additionalField("discount_curve", false), firstMultiplier, additionalInstruments,
+        additionalMultipliers, std::move(legInfo));
     Date lastPremiumDate =
-        addPremiums(additionalInstruments, additionalMultipliers, firstMultiplier, optionData_.premiumData(), -bsInd,
+        instrument_->addPremiums(firstMultiplier, optionData_.premiumData(), -bsInd,
                     ccy, discountCurve, engineFactory, configuration);
     maturity_ = std::max(maturity_, lastPremiumDate);
     if (maturity_ == lastPremiumDate)
         maturityType_ = "Last Premium Date";
 
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(firstInstrument, firstMultiplier, additionalInstruments,
-                                                                additionalMultipliers);
     if (!optionData_.premiumData().premiumData().empty()) {
         auto premium = optionData_.premiumData().premiumData().front();
         additionalData_["premiumAmount"] = -bsInd * premium.amount;

@@ -23,15 +23,14 @@
 
 #pragma once
 
-#include <qle/instruments/bondbasket.hpp>
-
-#include <ored/portfolio/bond.hpp>
-#include <ored/portfolio/enginefactory.hpp>
-#include <ored/portfolio/schedule.hpp>
-#include <ored/portfolio/trade.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/portfolio/fixingdates.hpp>
+#include <ored/utilities/modelparsers.hpp>
 
 #include <vector>
+
+namespace QuantExt {
+class BondBasket;
+}
 
 namespace ore {
 namespace data {
@@ -39,6 +38,10 @@ using namespace QuantLib;
 using ore::data::XMLSerializable;
 using std::string;
 using std::vector;
+
+class Bond;
+class EngineFactory;
+class ReferenceDataManager;
 
 //! Serializable Bond-Basket Data
 /*!

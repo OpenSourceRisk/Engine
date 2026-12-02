@@ -35,7 +35,10 @@ QuantLib::Leg makeNonStandardIborLeg(
     const std::vector<QuantLib::Real>& notionals, const std::vector<QuantLib::Date>& notionalDates,
     const std::vector<QuantLib::Real>& spreads, const std::vector<QuantLib::Date>& spreadDates,
     const std::vector<QuantLib::Real>& gearings, const std::vector<QuantLib::Date>& gearingDates,
-    const bool strictNotionalDates, const QuantLib::DayCounter& dayCounter, const QuantLib::Calendar& payCalendar,
+    const std::vector<QuantLib::Real>& capsInput,
+    const std::vector<QuantLib::Date>& capDatesInput, const std::vector<QuantLib::Real>& floorsInput,
+    const std::vector<QuantLib::Date>& floorDatesInput, const bool strictNotionalDates,
+    const QuantLib::DayCounter& dayCounter, const QuantLib::Calendar& payCalendar,
     const QuantLib::BusinessDayConvention payConv, const QuantLib::Period& payLag, const bool isInArrears);
 
 QuantLib::Leg makeNonStandardFixedLeg(const std::vector<QuantLib::Date>& calcDates,

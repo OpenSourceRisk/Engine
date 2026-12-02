@@ -135,14 +135,15 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
     if (fp_) {
         if (writeHeader) {
             QL_REQUIRE(keys_.size() > 0, "No keys in scenario");
-            fprintf(fp_, "Date%cScenario%cNumeraire%c%s", sep_, sep_, sep_, to_string(keys_[0]).c_str());
+            fprintf(fp_, "Date%cScenario%cNumeraire%cLogdqdp%c%s", sep_, sep_, sep_, sep_, to_string(keys_[0]).c_str());
             for (Size i = 1; i < keys_.size(); i++)
                 fprintf(fp_, "%c%s", sep_, to_string(keys_[i]).c_str());
             fprintf(fp_, "\n");
         }
 
-        fprintf(fp_, "%s%c%s%c%.*f", to_string(d).c_str(), sep_,
-                s->label().empty() ? to_string(i_).c_str() : s->label().c_str(), sep_, precision_, s->getNumeraire());
+        fprintf(fp_, "%s%c%s%c%.*f%c%.*f", to_string(d).c_str(), sep_,
+                s->label().empty() ? to_string(i_).c_str() : s->label().c_str(), sep_, precision_,
+                s->getNumeraireRatio(), sep_, precision_, s->getLogdqdp());
         for (auto k : keys_)
             fprintf(fp_, "%c%.8f", sep_, s->get(k));
         fprintf(fp_, "\n");
@@ -157,6 +158,7 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
             report_->addColumn("Date", string());
             report_->addColumn("Scenario", string());
             report_->addColumn("Numeraire", double(), precision_);
+            report_->addColumn("Logdqdp", double(), precision_);
             for (Size i = 0; i < headerKeys_.size(); i++) 
                  report_->addColumn(to_string(headerKeys_[i]), double(), precision_);   
         }
@@ -164,7 +166,8 @@ void ScenarioWriter::writeScenario(const QuantLib::ext::shared_ptr<Scenario>& s,
         report_->next();
         report_->add(to_string(d));
         report_->add(s->label().empty() ? to_string(i_) : s->label());
-        report_->add(s->getNumeraire());
+        report_->add(s->getNumeraireRatio());
+        report_->add(s->getLogdqdp());
         for (auto k : headerKeys_) {
             if (s->has(k))
                 report_->add(s->get(k));

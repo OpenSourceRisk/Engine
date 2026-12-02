@@ -10,16 +10,5 @@ print("+--------------------------------------------------+")
 print("| Exposure: Commodity                              |")
 print("+--------------------------------------------------+")
 
-# Legacy Example 24
-
-oreex.run("Input/ore_commodity.xml")
-oreex.setup_plot("exposure_commodity")
-oreex.plot("commodity/exposure_trade_CommodityForward.csv", 2, 3, 'r', "Forward EPE")
-#oreex.plot("commodity/exposure_trade_CommodityForward.csv", 2, 4, 'y', "Forward ENE")
-oreex.plot("commodity/exposure_trade_CommodityOption.csv", 2, 3, 'g', "Option EPE")
-oreex.plot("commodity/exposure_trade_CommoditySwap.csv", 2, 3, 'b', "Swap EPE")
-#oreex.plot("commodity/exposure_trade_CommoditySwap.csv", 2, 4, 'm', "Swap ENE")
-#oreex.plot("commodity/exposure_trade_CommodityAPO.csv", 2, 3, 'b', "APO EPE")
-#oreex.plot("commodity/exposure_trade_CommoditySwaption.csv", 2, 3, 'b', "Swaption EPE")
-oreex.decorate_plot(title="Commodity Derivatives Exposure")
-oreex.save_plot_to_file()
+oreex.run("Input/ore_commodity_1f.xml")
+oreex.run("Input/ore_commodity_1f_periodic_seasonality.xml")

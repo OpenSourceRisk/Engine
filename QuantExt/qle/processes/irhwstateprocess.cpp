@@ -23,65 +23,67 @@ namespace QuantExt {
 Array IrHwStateProcess::initialValues() const { return Array(size(), 0.0); }
 
 Array IrHwStateProcess::drift(Time t, const Array& s) const {
+
     Matrix y;
-    if (cacheNotReady_drift_) {
+    if (!yCache_.ready()) {
         y = parametrization_->y(t);
-        if (timeStepsToCache_drift_ > 0) {
-            cache_drift_.push_back(y);
-            if (cache_drift_.size() == timeStepsToCache_drift_)
-                cacheNotReady_drift_ = false;
-        }
+        yCache_.add(y, t);
     } else {
-        y = cache_drift_[timeStepCache_drift_++];
-        if (timeStepCache_drift_ == timeStepsToCache_drift_)
-            timeStepCache_drift_ = 0;
+        y = yCache_.get(t);
     }
+
+    Array kappa(parametrization_->n());
+    if (!kappaCache_.ready()) {
+        kappa = parametrization_->kappa(t);
+        kappaCache_.add(kappa, t);
+    } else {
+        kappa = kappaCache_.get(t);
+    }
+
+    bool ba = evaluateBankAccount_ && measure_ == IrModel::Measure::BA;
+    Array result(parametrization_->n() + (ba ? 1 : 0), 0.0);
 
     Array ones(parametrization_->n(), 1.0);
     Array x(s.begin(), std::next(s.begin(), parametrization_->n()));
-    Array drift_x = y * ones - parametrization_->kappa(t) * x;
-    if (!(evaluateBankAccount_ && measure_ == IrModel::Measure::BA)) {
-        return drift_x;
-    }
-    Array drift_int_x = x;
-    Array result(2 * parametrization_->n());
+    Array drift_x = y * ones - kappa * x;
+
     std::copy(drift_x.begin(), drift_x.end(), result.begin());
-    std::copy(drift_int_x.begin(), drift_int_x.end(), std::next(result.begin(), parametrization_->n()));
+
+    if (ba) {
+        result[parametrization_->n()] = std::accumulate(x.begin(), x.end(), 0.0);
+    }
+
     return result;
 }
 
 Matrix IrHwStateProcess::diffusion(Time t, const Array& s) const {
-    if (cacheNotReady_diffusion_) {
 
-        Matrix res(size(), factors(), 0.0);
+    Matrix res(size(), factors());
+
+    if (!diffusionCache_.ready()) {
         for (Size i = 0; i < parametrization_->n(); ++i) {
             for (Size j = 0; j < res.columns(); ++j) {
                 res(i, j) = parametrization_->sigma_x(t)(j, i);
             }
         }
-        // note: the rest of the diffusion rows (if present for the aux state) is zero
-
-        if (timeStepsToCache_diffusion_ > 0) {
-            cache_diffusion_.push_back(res);
-            if (cache_diffusion_.size() == timeStepsToCache_diffusion_)
-                cacheNotReady_diffusion_ = false;
+        for (Size i = parametrization_->n(); i < size(); ++i) {
+            for (Size j = 0; j < res.columns(); ++j) {
+                res(i, j) = 0.0;
+            }
         }
-        return res;
-
+        diffusionCache_.add(res, t);
     } else {
-        Matrix res = cache_diffusion_[timeStepCache_diffusion_++];
-        if (timeStepCache_diffusion_ == timeStepsToCache_diffusion_)
-            timeStepCache_diffusion_ = 0;
-        return res;
+        res = diffusionCache_.get(t);
     }
+
+    return res;
 }
 
 void IrHwStateProcess::resetCache(const Size timeSteps) const {
-    cacheNotReady_drift_ = cacheNotReady_diffusion_ = true;
-    timeStepsToCache_drift_ = timeStepsToCache_diffusion_ = timeSteps;
-    cache_drift_.clear();
-    cache_diffusion_.clear();
-    parametrization_->update();
+    kappaCache_ = PathIndependentCache<Array>(timeSteps);
+    yCache_ = PathIndependentCache<Matrix>(timeSteps);
+    diffusionCache_ = PathIndependentCache<Matrix>(timeSteps);
+    parametrization_->updateParametrization();
 }
 
 } // namespace QuantExt

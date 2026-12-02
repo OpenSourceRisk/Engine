@@ -27,6 +27,8 @@
 #include <ored/scripting/value.hpp>
 
 #include <qle/methods/multipathgeneratorbase.hpp>
+#include <qle/models/scriptedtrademarketdata.hpp>
+#include <qle/pricingengines/mcregressionmodel.hpp>
 
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
 #include <ql/methods/montecarlo/lsmbasissystem.hpp>
@@ -66,6 +68,8 @@ public:
         QuantLib::SobolBrownianGenerator::Ordering sobolOrdering = QuantLib::SobolBrownianGenerator::Steps;
         QuantLib::SobolRsg::DirectionIntegers sobolDirectionIntegers = QuantLib::SobolRsg::DirectionIntegers::JoeKuoD7;
         QuantLib::Real regressionVarianceCutoff = Null<QuantLib::Real>();
+        QuantExt::McRegressionModel::MarketPriceOfRiskMode marketPriceOfRiskMode =
+            QuantExt::McRegressionModel::MarketPriceOfRiskMode::NumeraireChange;
 
         // FD - related parameters
 
@@ -174,6 +178,12 @@ public:
         if (additionalResultsPathLevel_.empty())
             populateAdditionalResultsPathLevel();
         return additionalResultsPathLevel_;
+    }
+
+    // get market data that is currently associated to the model
+    virtual const ScriptedTradeMarketData& marketData() const {
+        static ScriptedTradeMarketData empty;
+        return empty;
     }
 
 protected:

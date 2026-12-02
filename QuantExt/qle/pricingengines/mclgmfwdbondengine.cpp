@@ -126,11 +126,18 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
         Size samples = paths.front().front().size();
 
         // numeraire adjustment {ref + spread} (t) / ois (t) ... ois below with return ...
-        auto numeraire_bonddiscount = lgmVectorised_[0].numeraire(
-            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], discountCurves_[0]);
+        auto numeraire_bonddiscount = lgmVectorised_[0].numeraireRatio(
+            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(), discountCurves_[0]);
 
-        auto numeraire_contract = lgmVectorised_[0].numeraire(
-            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], contractCurve_);
+        auto numeraire_contract = lgmVectorised_[0].numeraireRatio(
+            t, paths[ind][model_->pIdx(CrossAssetModel::AssetType::IR, 0)], RandomVariable(), contractCurve_);
+
+        if (model_->hasNonZeroMarketPriceOfRisk()) {
+            // adjustment for numeraires under P-measure
+            auto adj = exp(-paths[ind][model_->pIdxDqDp()]);
+            numeraire_bonddiscount *= adj;
+            numeraire_contract *= adj;
+        }
 
         // compounding with income curve from t to fwd_maturity T
         double compoundingTime = time(incomeCurveDate_);
@@ -154,8 +161,9 @@ McLgmFwdBondEngine::overwritePathValueUndDirty(double t, const RandomVariable& p
 
 std::vector<QuantExt::RandomVariable> McLgmFwdBondEngine::FwdBondAmcCalculator::simulatePath(
     const std::vector<QuantLib::Real>& pathTimes, const std::vector<std::vector<QuantExt::RandomVariable>>& paths,
-    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex) {
+    const std::vector<size_t>& relevantPathIndex, const std::vector<size_t>& relevantTimeIndex, bool) {
 
+    lastSimulationUnshifted_ = false;
     QL_REQUIRE(!paths.empty(), "FwdBondAmcCalculator::simulatePath(): no future path times, this is not allowed.");
     QL_REQUIRE(pathTimes.size() == paths.size(), "FwdBondAmcCalculator::simulatePath(): inconsistent pathTimes size ("
                                                      << pathTimes.size() << ") and paths size (" << paths.size()

@@ -23,14 +23,35 @@
 
 #pragma once
 
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/portfolio/optiondata.hpp>
 #include <ored/portfolio/swap.hpp>
-#include <ored/portfolio/trade.hpp>
 
 #include <ql/instruments/swaption.hpp>
 
+#include <map>
+
+namespace QuantExt {
+class MultiLegOption;
+}
+
 namespace ore {
 namespace data {
+
+class SwaptionEngineBuilder;
+
+//! Lower notional bound schedule, i.e. the minimum notional outstanding from each start date onwards
+struct NotionalBoundSchedule {
+    NotionalBoundSchedule() = default;
+    NotionalBoundSchedule(const std::vector<double>& bounds, const std::vector<std::string>& startDates)
+        : bounds(bounds), startDates(startDates) {}
+
+    std::vector<double> bounds;
+    std::vector<std::string> startDates;
+};
+
+//! Notional bound schedules keyed by currency, the empty key applying to a single currency trade
+using NotionalBoundSchedules = std::map<std::string, NotionalBoundSchedule>;
 
 //! Serializable Swaption
 /*!
@@ -39,8 +60,10 @@ namespace data {
 class Swaption : public Trade {
 public:
     Swaption() : Trade("Swaption") {}
-    Swaption(const Envelope& env, const OptionData& optionData, const vector<LegData>& legData)
-        : Trade("Swaption", env), optionData_(optionData), legData_(legData) {}
+    Swaption(const Envelope& env, const OptionData& optionData, const vector<LegData>& legData,
+             const NotionalBoundSchedules& lowerNotionalBounds = {})
+        : Trade("Swaption", env), optionData_(optionData), legData_(legData),
+          lowerNotionalBounds_(lowerNotionalBounds) {}
 
     void build(const QuantLib::ext::shared_ptr<EngineFactory>&) override;
 
@@ -48,6 +71,7 @@ public:
     //@{
     const OptionData& optionData() const { return optionData_; }
     const vector<LegData>& legData() { return legData_; }
+    const NotionalBoundSchedules& lowerNotionalBounds() const { return lowerNotionalBounds_; }
     //@}
 
     //! \name Serialisation
@@ -67,15 +91,30 @@ public:
 private:
     OptionData optionData_;
     vector<LegData> legData_;
+    NotionalBoundSchedules lowerNotionalBounds_;
 
     //! build underlying swaps for exposure simulation
-    std::vector<QuantLib::ext::shared_ptr<Instrument>>
+    std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>
     buildUnderlyingSwaps(const QuantLib::ext::shared_ptr<PricingEngine>&, const std::vector<Date>&, const bool isXccy);
 
     //! build underlying swaps for calibation under delta-gamma-adjusted method
     std::vector<QuantLib::ext::shared_ptr<QuantLib::Swaption>>
     buildRepresentativeSwaptions(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
                                  const std::string& qualifier);
+
+    //! build a zero cashflow plus any unconditional premiums, used when no exercise date is alive
+    void buildWithoutAliveExercise(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                                   const std::string& discountCurve, const QuantLib::Date& today);
+
+    //! build as a partial Bermudan swaption, i.e. as the basket of Bermudans replicating the notional bounds
+    void buildPartialBermudan(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory,
+                              const std::string& discountCurve, const QuantLib::Date& today, const bool isXccy,
+                              std::vector<LegInfo> legInfo);
+
+    //! get the builder for builderType, falling back to builderTypeFallback if it does not handle the instrument
+    QuantLib::ext::shared_ptr<SwaptionEngineBuilder>
+    resolveEngineBuilder(const QuantLib::ext::shared_ptr<EngineFactory>& engineFactory, const std::string& builderType,
+                         const std::string& builderTypeFallback, const QuantExt::MultiLegOption& instrument) const;
 
     QuantLib::ext::shared_ptr<ore::data::Swap> underlying_;
     QuantLib::ext::shared_ptr<ExerciseBuilder> exerciseBuilder_;

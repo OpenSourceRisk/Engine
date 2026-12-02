@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/bondoption.hpp>
 #include <ored/portfolio/builders/bondoption.hpp>
 
@@ -26,10 +27,14 @@
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fixingdates.hpp>
 #include <ored/portfolio/legdata.hpp>
+#include <ored/portfolio/referencedata.hpp>
 #include <ored/portfolio/swap.hpp>
 #include <ored/utilities/indexparser.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/errors.hpp>
 #include <ql/exercise.hpp>
@@ -129,9 +134,9 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     // FIXME this won't work for zero bonds (but their implementation is incomplete anyhow, see bond.cpp)
 
-    legs_ = underlying_->legs();
-    legCurrencies_ = underlying_->legCurrencies();
-    legPayers_ = std::vector<bool>(legs_.size(), false); // always receive (long option view)
+    auto legInfo = underlying_->instrument()->legInfo();
+    for (auto& info : legInfo)
+        info.legPayer = false; // always receive (long option view)
     notional_ = underlying_->notional();
     notionalCurrency_ = npvCurrency_ = underlying_->npvCurrency();
 
@@ -139,7 +144,7 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
     maturityType_ =
         maturity_ == underlying_->maturity() ? "Underlying Bond Maturity Date" : "Option's Latest Premium Date";
 
-    boost::variant<QuantLib::Bond::Price, QuantLib::InterestRate> callabilityPrice;
+    std::variant<QuantLib::Bond::Price, QuantLib::InterestRate> callabilityPrice;
     if (strike_.type() == TradeStrike::Type::Price) {
         if (priceType_ == "Dirty") {
             callabilityPrice = QuantLib::Bond::Price(strike_.value(), QuantLib::Bond::Price::Dirty);
@@ -192,14 +197,13 @@ void BondOption::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFac
 
     Real multiplier = bondNotional * (parsePositionType(optionData_.longShort()) == Position::Long ? 1.0 : -1.0);
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    addPremiums(additionalInstruments, additionalMultipliers, multiplier, optionData_.premiumData(),
-                multiplier > 0.0 ? -1.0 : 1.0, currency, discountCurve, engineFactoryOverride,
-                bondOptionBuilder->configuration(MarketContext::pricing));
-
-    instrument_.reset(new VanillaInstrument(bondoption, multiplier, additionalInstruments, additionalMultipliers));
+    instrument_.reset(
+        new VanillaInstrument(bondoption, npvCurrency_, envelope().additionalField("discount_curve", false), multiplier,
+            std::vector<QuantLib::ext::shared_ptr<Instrument>>{}, std::vector<Real>{}, std::move(legInfo)));
+    instrument_->addPremiums(multiplier, optionData_.premiumData(), multiplier > 0.0 ? -1.0 : 1.0, currency,
+                             discountCurve, engineFactoryOverride,
+                             bondOptionBuilder->configuration(MarketContext::pricing));
 
     // the required fixings are (at most) those of the underlying
     requiredFixings_ = underlying_->requiredFixings();

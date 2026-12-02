@@ -16,7 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/engine/creditindexdecomposition.hpp>
+#include <qle/termstructures/creditcurve.hpp>
 #include <orea/app/structuredanalyticserror.hpp>
 #include <ored/portfolio/cdo.hpp>
 #include <ored/portfolio/indexcreditdefaultswap.hpp>
@@ -25,8 +27,9 @@ namespace ore {
 namespace analytics {
 
 void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& trade,
-                          const QuantLib::ext::shared_ptr<ore::data::Market>& market,
-                          std::map<std::string, QuantLib::Real>& sensitivityDecompositionWeights, bool& decompose) {
+                          const QuantLib::ext::shared_ptr<ore::data::Market>& market, 
+                          std::map<std::string, std::map<std::string, QuantLib::Real>>& sensitivityDecompositionWeights, 
+                          bool& decompose) {
 
     auto indexCDS = QuantLib::ext::dynamic_pointer_cast<ore::data::IndexCreditDefaultSwap>(trade);
     auto indexCDSwapOption = QuantLib::ext::dynamic_pointer_cast<ore::data::IndexCreditDefaultSwapOption>(trade);
@@ -39,78 +42,84 @@ void decomposeCreditIndex(const QuantLib::ext::shared_ptr<ore::data::Trade>& tra
     }
 
     if (cdo) {
-        decompose = cdo->useSensitivitySimplification();
+        decompose = cdo->sensitivityDecomposition() != ore::data::CreditPortfolioSensitivityDecomposition::Underlying;
         sensitivityDecompositionWeights = cdo->basketConstituents();
         return;
     }
 
     try {
         ore::data::CreditPortfolioSensitivityDecomposition sensitivityDecomposition;
-        map<string, QuantLib::Real> constituents;
+        map<string, map<string, QuantLib::Real>> tradeConstituents;
         if (indexCDS) {
             sensitivityDecomposition = indexCDS->sensitivityDecomposition();
-            constituents = indexCDS->constituents();
+            tradeConstituents = indexCDS->constituents();
         }
         if (indexCDSwapOption) {
             sensitivityDecomposition = indexCDSwapOption->sensitivityDecomposition();
-            constituents = indexCDSwapOption->constituents();
+            tradeConstituents = indexCDSwapOption->constituents();
         }
 
         // Decomposition Weights in case of index pricing
         sensitivityDecompositionWeights.clear();
 
-        if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
-            QuantLib::Real totalNotional = std::accumulate(
-                constituents.begin(), constituents.end(), 0,
-                [](QuantLib::Real v, map<string, QuantLib::Real>::value_type& p) { return v + p.second; });
-            for (auto& c : constituents) {
-                if (sensitivityDecompositionWeights.find(c.first) == sensitivityDecompositionWeights.end())
-                    sensitivityDecompositionWeights.emplace(c.first, c.second / totalNotional);
-            }
-            decompose = true;
-        } else if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::LossWeighted) {
-            QuantLib::Real totalWeight = 0;
-            for (auto& c : constituents) {
-                string creditName = c.first;
-                QuantLib::Real notional = c.second;
-                auto defaultCurve = market->defaultCurve(creditName, ore::data::Market::defaultConfiguration)->curve();
-                QuantLib::Real constituentRecovery =
-                    market->recoveryRate(creditName, ore::data::Market::defaultConfiguration)->value();
-                QuantLib::Real recovery = constituentRecovery;
-                if (indexCDSwapOption) {
-                    if (indexCDSwapOption->swap().recoveryRate() != QuantLib::Null<QuantLib::Real>())
-                        recovery = indexCDSwapOption->swap().recoveryRate();
-                }
-                QuantLib::Real constituentPD = defaultCurve->defaultProbability(trade->maturity());
-                QuantLib::Real expLoss = notional * constituentPD * (1 - recovery);
+        for (const auto& constituents : tradeConstituents) {
+            auto [indexWeightsIt, inserted] =
+                sensitivityDecompositionWeights.try_emplace(constituents.first, map<string, QuantLib::Real>());
+            auto* indexWeights = &indexWeightsIt->second;
 
-                if (sensitivityDecompositionWeights.find(creditName) == sensitivityDecompositionWeights.end())
-                    sensitivityDecompositionWeights.emplace(creditName, expLoss);
-                totalWeight += expLoss;
+            if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::NotionalWeighted) {
+                QuantLib::Real totalNotional = std::accumulate(
+                    constituents.second.begin(), constituents.second.end(), 0.0,
+                    [](QuantLib::Real v, const map<string, QuantLib::Real>::value_type& p) { return v + p.second; });
+                for (const auto& c : constituents.second) {
+                    if (indexWeights->find(c.first) == indexWeights->end())
+                        indexWeights->emplace(c.first, c.second / totalNotional);
+                }
+                decompose = true;
+            } else if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::LossWeighted) {
+                QuantLib::Real totalWeight = 0;
+                for (const auto& c : constituents.second) {
+                    string creditName = c.first;
+                    QuantLib::Real notional = c.second;
+                    auto defaultCurve = market->defaultCurve(creditName, ore::data::Market::defaultConfiguration)->curve();
+                    QuantLib::Real constituentRecovery =
+                        market->recoveryRate(creditName, ore::data::Market::defaultConfiguration)->value();
+                    QuantLib::Real recovery = constituentRecovery;
+                    if (indexCDSwapOption) {
+                        if (indexCDSwapOption->swap().recoveryRate() != QuantLib::Null<QuantLib::Real>())
+                            recovery = indexCDSwapOption->swap().recoveryRate();
+                    }
+                    QuantLib::Real constituentPD = defaultCurve->defaultProbability(trade->maturity());
+                    QuantLib::Real expLoss = notional * constituentPD * (1 - recovery);
+
+                    if (indexWeights->find(creditName) == indexWeights->end())
+                        indexWeights->emplace(creditName, expLoss);
+                    totalWeight += expLoss;
+                }
+                // Normalize
+                for (auto& decompWeight : *indexWeights) {
+                    decompWeight.second /= totalWeight;
+                }
+                decompose = true;
+            } else if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
+                QuantLib::Real totalWeight = 0;
+                for (const auto& c : constituents.second) {
+                    string creditName = c.first;
+                    QuantLib::Real notional = c.second;
+                    auto defaultCurve = market->defaultCurve(creditName, ore::data::Market::defaultConfiguration)->curve();
+                    QuantLib::Real constituentSurvivalProb = defaultCurve->survivalProbability(trade->maturity());
+                    QuantLib::Time t = defaultCurve->timeFromReference(trade->maturity());
+                    QuantLib::Real CR01 = t * constituentSurvivalProb * notional;
+                    if (indexWeights->find(creditName) == indexWeights->end())
+                        indexWeights->emplace(creditName, CR01);
+                    totalWeight += CR01;
+                }
+                // Normalize
+                for (auto& decompWeight : *indexWeights) {
+                    decompWeight.second /= totalWeight;
+                }
+                decompose = true;
             }
-            // Normalize
-            for (auto& decompWeight : sensitivityDecompositionWeights) {
-                decompWeight.second /= totalWeight;
-            }
-            decompose = true;
-        } else if (sensitivityDecomposition == ore::data::CreditPortfolioSensitivityDecomposition::DeltaWeighted) {
-            QuantLib::Real totalWeight = 0;
-            for (auto& c : constituents) {
-                string creditName = c.first;
-                QuantLib::Real notional = c.second;
-                auto defaultCurve = market->defaultCurve(creditName, ore::data::Market::defaultConfiguration)->curve();
-                QuantLib::Real constituentSurvivalProb = defaultCurve->survivalProbability(trade->maturity());
-                QuantLib::Time t = defaultCurve->timeFromReference(trade->maturity());
-                QuantLib::Real CR01 = t * constituentSurvivalProb * notional;
-                if (sensitivityDecompositionWeights.find(creditName) == sensitivityDecompositionWeights.end())
-                    sensitivityDecompositionWeights.emplace(creditName, CR01);
-                totalWeight += CR01;
-            }
-            // Normalize
-            for (auto& decompWeight : sensitivityDecompositionWeights) {
-                decompWeight.second /= totalWeight;
-            }
-            decompose = true;
         }
     } catch (const std::exception& e) {
         string msg = "Can not decompose credit risk in CRIF: " + std::string(e.what());

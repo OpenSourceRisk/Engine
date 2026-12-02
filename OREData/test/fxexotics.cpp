@@ -16,6 +16,7 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
 #include <boost/make_shared.hpp>
 #include <boost/test/unit_test.hpp>
 #include <ored/marketdata/marketimpl.hpp>
@@ -89,9 +90,11 @@ public:
         quotes["EURJPY"] = Handle<Quote>(QuantLib::ext::make_shared<SimpleQuote>(spot));
         fx_ = QuantLib::ext::make_shared<FXTriangulation>(quotes);
 
-	// add fx conventions
-	auto conventions = QuantLib::ext::make_shared<Conventions>();
-        conventions->add(QuantLib::ext::make_shared<FXConvention>("EUR-JPY-FX", "0", "EUR", "JPY", "10000", "EUR,JPY"));
+        // add fx conventions
+        auto conventions = QuantLib::ext::make_shared<Conventions>();
+        FXConvention::SettlementData eurJpySd{ "EUR,JPY", {} };
+        auto eurJpyConv = ext::make_shared<FXConvention>("EUR-JPY-FX", eurJpySd, "EUR", "JPY", "10000");
+        conventions->add(eurJpyConv);
         InstrumentConventions::instance().setConventions(conventions);
 
         // build fx vols

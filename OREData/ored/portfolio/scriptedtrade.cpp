@@ -16,6 +16,9 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/scriptedtrade.hpp>
 #include <ored/portfolio/scriptedtrade.hpp>
 #include <ored/scripting/engines/scriptedinstrumentpricingengine.hpp>
@@ -67,22 +70,18 @@ void ScriptedTrade::build(const QuantLib::ext::shared_ptr<EngineFactory>& engine
     maturityType_ = builder->lastRelevantDateType();
     notional_ = Null<Real>(); // is handled by override of notional()
     notionalCurrency_ = "";   // is handled by override of notionalCurrency()
-    legs_.clear();
-    legCurrencies_.clear();
-    legPayers_.clear();
 
-    std::vector<QuantLib::ext::shared_ptr<Instrument>> additionalInstruments;
-    std::vector<Real> additionalMultipliers;
     string discountCurve = envelope().additionalField("discount_curve", false, std::string());
-    Date latestPremiumDate = addPremiums(additionalInstruments, additionalMultipliers, 1.0, premiumData,
-                                         premiumMultiplier, parseCurrencyWithMinors(npvCurrency_), discountCurve, 
+    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, npvCurrency_,
+        envelope().additionalField("discount_curve", false), 1.0);
+    Date latestPremiumDate = instrument_->addPremiums(1.0, premiumData,
+                                         premiumMultiplier, CurrencyParser::instance().parseCurrencyWithMinors(npvCurrency_), discountCurve,
                                          engineFactory, builder->configuration(MarketContext::pricing));
     maturity_ = std::max(maturity_, latestPremiumDate);
     if (maturity_ == latestPremiumDate)
         maturityType_ = "Latest Premium Date";
 
 
-    instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(qleInstr, 1.0, additionalInstruments, additionalMultipliers);
     
     // add required fixings
     for (auto const& f : builder->fixings()) {
@@ -551,8 +550,16 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
     XMLUtils::checkNode(node, "Script");
     code_ = XMLUtils::getChildValue(node, "Code", true);
     formatCode();
-    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    std::vector<std::vector<std::string>> attrs(2);
+    std::vector<std::reference_wrapper<std::vector<std::string>>> attrsRefs(attrs.begin(), attrs.end());
     std::vector<std::string> attributes;
+    std::vector<std::string> variables =
+        XMLUtils::getChildrenValuesWithAttributes(node, "OptionalVariables", "Variable", {"name", "type"}, attrsRefs);
+    for (Size i = 0; i < variables.size(); ++i) {
+        optionalVariables_.push_back(ScriptedTradeScriptData::OptionalVariableData{attrs[0][i], variables[i], attrs[1][i]});
+    }
+    npv_ = XMLUtils::getChildValue(node, "NPV", true);
+    attributes.clear();
     std::vector<std::string> values =
         XMLUtils::getChildrenValuesWithAttributes(node, "Results", "Result", "rename", attributes);
     for (Size i = 0; i < values.size(); ++i) {
@@ -608,14 +615,25 @@ void ScriptedTradeScriptData::fromXML(XMLNode* node) {
 
 XMLNode* ScriptedTradeScriptData::toXML(XMLDocument& doc) const {
     XMLNode* n = doc.allocNode("Script");
+    std::vector<std::string> values, names, types;
+    for (auto const& v : optionalVariables_) {
+        values.push_back(v.value);
+        names.push_back(v.name);
+        types.push_back(v.type);
+    }
+    XMLUtils::addChildrenWithAttributes(doc, n, "OptionalVariables", "Variable", values, {"name", "type"}, {names, types});
+
     XMLUtils::addChildAsCdata(doc, n, "Code", code_);
     XMLUtils::addChild(doc, n, "NPV", npv_);
-    std::vector<std::string> values, attributes;
+    std::vector<std::string> attributes;
+    values.clear();
     for (auto const& r : results_) {
         attributes.push_back(r.first);
         values.push_back(r.second);
     }
     XMLUtils::addChildrenWithAttributes(doc, n, "Results", "Result", values, "rename", attributes);
+    
+    
     XMLUtils::addChildren(doc, n, "ScheduleCoarsening", "EligibleSchedule", schedulesEligibleForCoarsening_);
     XMLNode* newSchedules = doc.allocNode("NewSchedules");
     XMLUtils::appendNode(n, newSchedules);

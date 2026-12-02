@@ -16,6 +16,10 @@
   FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/instrumentparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
+#include <ored/utilities/currencyparser.hpp>
 #include <ql/cashflows/coupon.hpp>
 #include <ql/cashflows/simplecashflow.hpp>
 #include <ql/exercise.hpp>
@@ -28,6 +32,8 @@
 #include <qle/instruments/genericswaption.hpp>
 #include <ored/portfolio/builders/commodityswap.hpp>
 #include <ored/portfolio/builders/commodityswaption.hpp>
+#include <ored/portfolio/commoditylegdata.hpp>
+#include <ored/portfolio/commodityswap.hpp>
 #include <ored/portfolio/commodityswaption.hpp>
 
 #include <boost/algorithm/string/case_conv.hpp>
@@ -99,10 +105,12 @@ void CommoditySwaption::build(const QuantLib::ext::shared_ptr<EngineFactory>& en
     Position::Type positionType = parsePositionType(option_.longShort());
     if (settleType == Settlement::Cash) {
         Real multiplier = positionType == Position::Long ? 1.0 : -1.0;
-        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swaption, multiplier);
+        instrument_ = QuantLib::ext::make_shared<VanillaInstrument>(swaption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), multiplier);
     } else {
-        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(swaption, positionType == Position::Long, exDate, exDate,
-                                                                settleType == Settlement::Physical, swap);
+        instrument_ = QuantLib::ext::make_shared<EuropeanOptionWrapper>(swaption, npvCurrency_,
+            envelope().additionalField("discount_curve", false), positionType == Position::Long, exDate, exDate,
+            settleType == Settlement::Physical, commoditySwap_->instrument());
     }
     // use underlying maturity independent of settlement type, following ISDA GRID/AANA guidance
     maturity_ = swap->maturityDate();

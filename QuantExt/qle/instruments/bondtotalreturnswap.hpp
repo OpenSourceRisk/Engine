@@ -37,17 +37,27 @@ using namespace QuantLib;
 //! Bond TRS class
 class BondTRS : public Instrument {
 public:
+    struct AdditionalCashFlowInput {
+        Leg additionalCashFlowLeg;
+        Currency additionalCFCurrency;
+        bool additionalCashflowLegPayer = false;
+    };
+
     class arguments;
     using engine = GenericEngine<BondTRS::arguments, BondTRS::results>;
     using results = BondTRS::results;
     //! Constructor
     BondTRS(const QuantLib::ext::shared_ptr<QuantExt::BondIndex>& bondIndex, const Real bondNotional,
-            const Real initialPrice, const std::vector<Leg>& fundingLeg, const bool payTotalReturnLeg,
+            const Real initialPrice, const std::vector<Leg>& fundingLeg,
+            const bool payTotalReturnLeg,
             const std::vector<Date>& valuationDates, const std::vector<Date>& paymentDates,
             const QuantLib::ext::shared_ptr<QuantExt::FxIndex>& fxIndex = nullptr,
             bool payBondCashFlowsImmediately = false, const Currency& fundingCurrency = Currency(),
-            const Currency& bondCurrency = Currency(), const bool applyFXIndexFixingDays = false,
-            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly());
+            const Currency& bondCurrency = Currency(),
+            const bool applyFXIndexFixingDays = false,
+            const Period& payLagPeriod = Period(), const Calendar& paymentCalendar = WeekendsOnly(),
+            const std::vector<Date>& bondCashflowPaymentDates = {},
+            std::optional<AdditionalCashFlowInput> additional = std::nullopt);
 
     //! \name Instrument interface
     //@{
@@ -67,7 +77,8 @@ public:
     bool payBondCashFlowsImmediately() const { return payBondCashFlowsImmediately_; }
     const std::vector<Date>& valuationDates() const { return valuationDates_; }
     const std::vector<Date>& paymentDates() const { return paymentDates_; }
-    Period paymentLag() const { return paymentLag_; }
+    const std::vector<Date>& bondCashflowPaymentDates() const { return bondCashflowPaymentDates_; }
+    Period payLagPeriod() const { return payLagPeriod_; }
     //@}
 
 private:
@@ -86,9 +97,9 @@ private:
     Calendar paymentCalendar_;
     std::vector<Date> valuationDates_;
     std::vector<Date> paymentDates_;
-    Period paymentLag_;
-    //
+    std::vector<Date> bondCashflowPaymentDates_;
     Leg returnLeg_;
+    std::optional<AdditionalCashFlowInput> additional_;
 };
 
 //! \ingroup instruments
@@ -106,8 +117,9 @@ public:
     Calendar paymentCalendar;
     void validate() const override {}
     std::vector<Date> paymentDates;
+    std::vector<Date> bondCashflowPaymentDates;
     std::vector<Date> valuationDates;
-    Period paymentLag;
+    std::optional<AdditionalCashFlowInput> additional;
 };
 
 } // namespace QuantExt

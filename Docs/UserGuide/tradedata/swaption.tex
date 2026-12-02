@@ -294,6 +294,60 @@ If a Swaption is cash-settled and has an \lstinline!ExerciseData! node with a \l
 
 \end{itemize}
 
+\subsubsection{Partial Bermudan Swaption}
+\label{ss:partial_bermudan_swaption}
+
+A partial Bermudan swaption is represented as a \lstinline!Swaption! with an
+optional \lstinline!LowerNotionalBounds! node. Its presence distinguishes the
+trade from an ordinary Bermudan swaption. The underlying swap is described by
+the \lstinline!LegData! nodes at its full notional and maturity; the separately
+booked underlying swap, if any, remains a separate \lstinline!Swap! trade.
+
+Each decrease in the lower-notional-bound schedule creates one replicating
+Bermudan swaption. Its notional is the size of the decrease, its exercise
+window starts on the latest exercise date on or before the bound's
+\verb+startDate+, and its legs run to the underlying swap's full maturity with
+every coupon notional scaled pro rata. For example, a drop from 100 to 60
+creates a 40-notional replicating Bermudan that retains 40\% of the underlying's
+amortisation profile through final maturity, whereas a FlexiSwap option would
+be flat 40 and terminate at the next bound.
+
+For the contrasting FlexiSwap representation, see section \ref{ss:flexiswap}.
+
+\begin{listing}[H]
+\begin{minted}[fontsize=\footnotesize]{xml}
+<SwaptionData>
+  <OptionData>
+    <LongShort>Long</LongShort>
+    <Style>Bermudan</Style>
+    <Settlement>Physical</Settlement>
+    <ExerciseDates>
+      <ExerciseDate>2027-03-02</ExerciseDate>
+      <ExerciseDate>2028-03-02</ExerciseDate>
+      <ExerciseDate>2029-03-02</ExerciseDate>
+    </ExerciseDates>
+  </OptionData>
+  <LowerNotionalBounds>
+    <Notional>10000000</Notional>
+    <Notional startDate="2028-03-02">9000000</Notional>
+    <Notional startDate="2029-03-02">7000000</Notional>
+  </LowerNotionalBounds>
+  ...
+</SwaptionData>
+\end{minted}
+\caption{Partial Bermudan swaption data}
+\label{lst:partial_bermudan_swaption_data}
+\end{listing}
+
+Partial Bermudan swaptions are currently supported only for single-currency,
+Bermudan, physically settled swaptions without exercise fees or rebates.
+\lstinline!MidCouponExercise! is supported. The optional \lstinline!GlobalModel!
+parameter belongs in the \lstinline!BermudanSwaption! pricing-engine
+\lstinline!ModelParameters!. It defaults to \emph{true}; with the default, one
+model is calibrated over the whole basket. Setting it to \emph{false} calibrates
+each replicating Bermudan independently, reproducing the price of the
+equivalent explicitly booked basket.
+
 \subsubsection{Swaption Straddle}
 \label{ss:swaption_straddle}
 
@@ -386,11 +440,8 @@ The relevant fields in the \lstinline!OptionData! node for a Swaption Straddle a
 
 \item An \lstinline!ExerciseDates! node where for \emph{European} style swaption straddles exactly one \lstinline!ExerciseDate! date element must be given, and for \emph{American} style swaption straddles exactly two \lstinline!ExerciseDate! date elements must be given, defining the start and the end of the American exercise period. \emph{Bermudan} style swaption straddles can have \lstinline!ExerciseDate! elements given directly (at least two \lstinline!ExerciseDate! elements must be given), or can use Rules or Dates based exercise dates using an \lstinline!ExerciseSchedule! node.
 
-\item \lstinline!Premiums! [Optional]: Option premium node with amounts paid by the option buyer to the option seller. Can also be specified using the legacy fields \lstinline!PremiumAmount!, \lstinline!PremiumCurrency!, and \lstinline!PremiumPayDate!.
+\item \lstinline!Premiums! [Optional]: Option premium node with amounts paid by the option buyer to the option seller. Can also be specified using the legacy fields \lstinline!PremiumAmount!, \lstinline!PremiumCurrency!, and \lstinline!PremiumPayDate!. The premium refers to the whole straddle, i.e. it is applied once and not to each of the two internal swaptions.
 
 Allowable values: See section \ref{ss:premiums}
 
 \end{itemize}
-
-
-

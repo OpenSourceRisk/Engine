@@ -16,11 +16,13 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <ored/portfolio/builders/fxforward.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <ored/portfolio/fxforward.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/conventionparsers.hpp>
 #include <ored/utilities/marketdata.hpp>
 #include <ored/utilities/xmlutils.hpp>
 
@@ -95,10 +97,10 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
                 getFxIndexConventions(fxIndex_.empty() ? boughtCurrency_ + soldCurrency_ : fxIndex_);
             PaymentLag paymentLag;
             if (payLag_.empty())
-                paymentLag = conventionalLag;
+                paymentLag = static_cast<Integer>(conventionalLag);
             else
                 paymentLag = parsePaymentLag(payLag_);
-            Period payLag = boost::apply_visitor(PaymentLagPeriod(), paymentLag);
+            Period payLag = paymentLagPeriod(paymentLag);
             Calendar payCalendar = payCalendar_.empty() ? conventionalCalendar : parseCalendar(payCalendar_);
             BusinessDayConvention payConvention =
                 payConvention_.empty() ? conventionalBdc : parseBusinessDayConvention(payConvention_);
@@ -171,7 +173,8 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
                                                                      payDate, payCcy, fixingDate, fxIndex);
     }
 
-    instrument_.reset(new VanillaInstrument(instrument));
+    instrument_.reset(
+        new VanillaInstrument(instrument, npvCurrency_, envelope().additionalField("discount_curve", false)));
 
     if (!fxBuilder->optimizedInstrument()) {
         // set pricing engine
@@ -183,10 +186,8 @@ void FxForward::build(const QuantLib::ext::shared_ptr<EngineFactory>& engineFact
     addProductModelEngine(*fxBuilder);
 
     // Set up Legs
-    legs_ = {{QuantLib::ext::make_shared<SimpleCashFlow>(boughtAmount_, payDate)},
-             {QuantLib::ext::make_shared<SimpleCashFlow>(soldAmount_, payDate)}};
-    legCurrencies_ = {boughtCurrency_, soldCurrency_};
-    legPayers_ = {false, true};
+    instrument_->setLegInfo({{{QuantLib::ext::make_shared<SimpleCashFlow>(boughtAmount_, payDate)}, boughtCurrency_, false},
+                             {{QuantLib::ext::make_shared<SimpleCashFlow>(soldAmount_, payDate)}, soldCurrency_, true}});
 }
     
 QuantLib::Real FxForward::notional(NotionalType type) const {

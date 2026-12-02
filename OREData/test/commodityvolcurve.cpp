@@ -18,6 +18,7 @@
 
 // clang-format off
 #include <boost/test/unit_test.hpp>
+#include <ored/configuration/commodityvolcurveconfig.hpp>
 #include <boost/test/data/test_case.hpp>
 // clang-format on
 #include <oret/util/datapaths.hpp>
@@ -33,7 +34,9 @@
 #include <ored/marketdata/loader.hpp>
 #include <ored/marketdata/todaysmarket.hpp>
 #include <ored/utilities/csvfilereader.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
+#include <ored/utilities/dateparsers.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ql/termstructures/volatility/equityfx/blackvariancesurface.hpp>
 #include <qle/indexes/dividendmanager.hpp>

@@ -358,8 +358,9 @@ BOOST_AUTO_TEST_CASE(regression) {
 
     std::set<std::tuple<string, string, Real>> calculatedResults;
     for (Size i = 0; i < report->rows(); ++i) {
-        calculatedResults.insert({boost::get<std::string>(report->data(0, i)),
-                                  boost::get<std::string>(report->data(1, i)), boost::get<Real>(report->data(4, i))});
+        // columns: 0 TradeId, 1 ScenarioLabel, 7 NPV_Diff
+        calculatedResults.insert({std::get<std::string>(report->data(0, i)),
+                                  std::get<std::string>(report->data(1, i)), std::get<Real>(report->data(7, i))});
     }
 
     auto calc = calculatedResults.begin();

@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <ored/utilities/conventionparsers.hpp>
 #include <orea/app/analytic.hpp>
 #include <orea/app/inputvariables.hpp>
 #include <orea/engine/xvaenginecg.hpp>
@@ -77,7 +78,8 @@ struct XvaVariables : public InputVariables {
     std::string exposureBaseCurrency_;
     std::string exposureObservationModel_ = "Disable";
     std::string nettingSetId_;
-    bool storeFlows_ = false;
+    bool storeFlowsNpvCube_ = false;
+    bool storeFlowsCashflowCube_ = false;
     bool storeExerciseValues_ = false;
     bool storeSensis_ = false;
     bool allowPartialScenarios_ = false;
@@ -86,6 +88,7 @@ struct XvaVariables : public InputVariables {
     Size storeCreditStateNPVs_ = 0;
     bool storeSurvivalProbabilities_ = false;
     bool writeCube_ = false;
+    bool writeCashflowCube_ = false;
     bool writeScenarios_ = false;
     vector<QuantExt::RiskFactorKey::KeyType> filterRiskKeys_ = {};
     bool generateCorrelations_ = false;
@@ -108,6 +111,7 @@ struct XvaVariables : public InputVariables {
     Real marginalAllocationLimit_ = 1.0;
     // intermediate results of the exposure simulation, before aggregation
     QuantLib::ext::shared_ptr<NPVCube> cube_, nettingSetCube_, cptyCube_;
+    QuantLib::ext::shared_ptr<CashflowCube> cashflowCube_;
     QuantLib::ext::shared_ptr<AggregationScenarioData> mktCube_;
     Real simulationBootstrapTolerance_ = 0.0001;
     optional<bool> exposureIncludeTodaysCashFlows_;
@@ -138,8 +142,9 @@ struct XvaVariables : public InputVariables {
     std::string dvaName_ = "";
     bool rawCubeOutput_ = false;
     bool netCubeOutput_ = false;
+    bool cashflowCubeOutput_ = false;
     bool timeAveragedNettedExposureOutput_ = false;
-    std::string rawCubeOutputFile_, netCubeOutputFile_, timeAveragedNettedExposureOutputFile_;
+    std::string rawCubeOutputFile_, netCubeOutputFile_, cashflowCubeOutputFile_, timeAveragedNettedExposureOutputFile_;
     // funding value adjustment details
     std::string borrowingCurve_, lendingCurve_;
     std::string flipViewBorrowingCurvePostfix_ = "_BORROW";
@@ -211,7 +216,8 @@ protected:
 
     void initCubeDepth();
     void initCube(QuantLib::ext::shared_ptr<NPVCube>& cube, const std::set<std::string>& ids, Size cubeDepth);
-    std::set<std::string> getNettingSetIds(const QuantLib::ext::shared_ptr<Portfolio>& portfolio) const;
+    void initCashflowCube(QuantLib::ext::shared_ptr<CashflowCube>& cashflowCube, const std::set<std::string>& ids,
+                    const std::vector<Date>& cashflowLadder);
 
     void initClassicRun(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
     void buildClassicCube(const QuantLib::ext::shared_ptr<Portfolio>& portfolio);
@@ -238,6 +244,7 @@ protected:
     QuantLib::ext::shared_ptr<ScenarioGenerator> scenarioGenerator_;
     QuantLib::ext::shared_ptr<Portfolio> amcPortfolio_, classicPortfolio_;
     QuantLib::ext::shared_ptr<NPVCube> cube_, nettingSetCube_, cptyCube_, amcCube_;
+    QuantLib::ext::shared_ptr<CashflowCube> cashflowCube_, amcCashflowCube_;
     QuantLib::ext::shared_ptr<AggregationScenarioData> scenarioData_;
     QuantLib::ext::shared_ptr<CubeInterpretation> cubeInterpreter_;
     QuantLib::ext::shared_ptr<DynamicInitialMarginCalculator> dimCalculator_;

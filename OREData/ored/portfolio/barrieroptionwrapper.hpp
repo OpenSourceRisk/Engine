@@ -21,13 +21,17 @@
 
 #pragma once
 
-#include <ored/portfolio/instrumentwrapper.hpp>
 #include <ored/portfolio/optionwrapper.hpp>
+#include <ql/currency.hpp>
+#include <ql/handle.hpp>
 #include <ql/instruments/doublebarriertype.hpp>
 #include <ql/instruments/barriertype.hpp>
 #include <ql/index.hpp>
-#include <qle/instruments/payment.hpp>
 #include <optional>
+
+namespace QuantLib {
+class Quote;
+}
 
 namespace ore {
 namespace data {
@@ -39,37 +43,39 @@ using namespace QuantLib;
  */
 class BarrierOptionWrapper : public OptionWrapper {
 public:
-    BarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
-                         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate,
-                         const bool isPhysicalDelivery, const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst,
-                         Barrier::Type barrierType, Handle<Quote> spot, Real rebate, const QuantLib::Currency ccy,
-                         const QuantLib::Date& startDate, const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
-                         const QuantLib::Calendar& calendar,
-                         // multiplier as seen from the option holder
-                         const Real multiplier = 1.0,
-                         // undMultiplier w.r.t. underlying as seen from the option holder
-                         const Real undMultiplier = 1.0,
-                         const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
-                             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
-                         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
-                         const std::optional<bool>& overrideTriggered = std::nullopt,
-                         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
-                         const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0)
-        : OptionWrapper(inst, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
-                        std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
-                        std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(1, undInst), multiplier,
-                        undMultiplier, additionalInstruments, additionalMultipliers),
+    BarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const std::string& npvCurrency,
+        const std::string& discountCurve, const bool isLongOption, const QuantLib::Date& exerciseDate,
+        const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
+        Real rebate, const QuantLib::Currency ccy, const QuantLib::Date& startDate,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& index, const QuantLib::Calendar& calendar,
+        // multiplier as seen from the option holder
+        const Real multiplier = 1.0,
+        // undMultiplier w.r.t. underlying as seen from the option holder
+        const Real undMultiplier = 1.0,
+        const std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>& additionalInstruments =
+            std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
+        const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
+        const std::optional<bool>& overrideTriggered = std::nullopt,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
+        std::vector<LegInfo> legInfo = {})
+        : OptionWrapper(inst, npvCurrency, discountCurve, isLongOption, std::vector<QuantLib::Date>(1, exerciseDate),
+              std::vector<QuantLib::Date>(1, settlementDate), isPhysicalDelivery,
+              std::vector<QuantLib::ext::shared_ptr<InstrumentWrapper>>(1, undInst), multiplier, undMultiplier,
+              additionalInstruments, additionalMultipliers, std::move(legInfo)),
           spot_(spot), barrierType_(barrierType), rebate_(rebate), ccy_(ccy), startDate_(startDate), index_(index),
-          overrideTriggered_(overrideTriggered), indexLows_(indexLows), indexHighs_(indexHighs), strictBarrier_(strictBarrier) {
+          overrideTriggered_(overrideTriggered), indexLows_(indexLows), indexHighs_(indexHighs),
+          strictBarrier_(strictBarrier) {
         calendar_ = index ? index->fixingCalendar() : calendar;
         reset();
     }
 
+    QuantLib::Real NPV() const override;
+
     const std::map<std::string, QuantLib::ext::any>& additionalResults() const override;
-    //virtual bool checkBarrier(Real, bool) const = 0;
 
 protected:
-    QuantLib::Real NPV() const override;
     Handle<Quote> spot_;
     Barrier::Type barrierType_;
     Real rebate_;
@@ -87,10 +93,10 @@ protected:
 
 class SingleBarrierOptionWrapper : public BarrierOptionWrapper {
 public:
-    SingleBarrierOptionWrapper(
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
+    SingleBarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+        const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, Barrier::Type barrierType, Handle<Quote> spot,
         Real barrier, Real rebate, const QuantLib::Currency ccy, const QuantLib::Date& startDate,
         const QuantLib::ext::shared_ptr<QuantLib::Index>& index, const QuantLib::Calendar& calendar,
         // multiplier as seen from the option holder
@@ -101,28 +107,29 @@ public:
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
         const std::optional<bool>& overrideTriggered = std::nullopt,
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0)
-        : BarrierOptionWrapper(inst, isLongOption, exerciseDate, settlementDate, isPhysicalDelivery, undInst,
-                               barrierType, spot, rebate, ccy, startDate, index, calendar, multiplier, undMultiplier,
-                               additionalInstruments, additionalMultipliers, overrideTriggered, indexLows, indexHighs, strictBarrier),
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
+        std::vector<LegInfo> legInfo = {})
+        : BarrierOptionWrapper(inst, npvCurrency, discountCurve, isLongOption, exerciseDate, settlementDate,
+              isPhysicalDelivery, undInst, barrierType, spot, rebate, ccy, startDate, index, calendar, multiplier,
+              undMultiplier, additionalInstruments, additionalMultipliers, overrideTriggered, indexLows, indexHighs,
+              strictBarrier, std::move(legInfo)),
           barrier_(barrier) {}
 
-    bool exercise() const override;
-
 protected:
-    Real barrier_;    
+    bool exercise() const override;
     bool strikeAtBarrier(Real strike) const override;
     bool checkBarrier(Real spot) const;
-    
+
+    Real barrier_;
 };
 
 class DoubleBarrierOptionWrapper : public BarrierOptionWrapper {
 public:
-    DoubleBarrierOptionWrapper(
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst, const bool isLongOption,
+    DoubleBarrierOptionWrapper(const QuantLib::ext::shared_ptr<QuantLib::Instrument>& inst,
+        const std::string& npvCurrency, const std::string& discountCurve, const bool isLongOption,
         const QuantLib::Date& exerciseDate, const QuantLib::Date& settlementDate, const bool isPhysicalDelivery,
-        const QuantLib::ext::shared_ptr<QuantLib::Instrument>& undInst, DoubleBarrier::Type barrierType,
+        const QuantLib::ext::shared_ptr<InstrumentWrapper>& undInst, DoubleBarrier::Type barrierType,
         Handle<Quote> spot, Real barrierLow, Real barrierHigh, Real rebate, const QuantLib::Currency ccy,
         const QuantLib::Date& startDate, const QuantLib::ext::shared_ptr<QuantLib::Index>& index,
         const QuantLib::Calendar& calendar,
@@ -134,26 +141,27 @@ public:
             std::vector<QuantLib::ext::shared_ptr<QuantLib::Instrument>>(),
         const std::vector<Real>& additionalMultipliers = std::vector<Real>(),
         const std::optional<bool>& overrideTriggered = std::nullopt,
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr, 
-        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0)
-        : BarrierOptionWrapper(
-              inst, isLongOption, exerciseDate, settlementDate, isPhysicalDelivery, undInst,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexLows = nullptr,
+        const QuantLib::ext::shared_ptr<QuantLib::Index>& indexHighs = nullptr, const int strictBarrier = 0,
+        std::vector<LegInfo> legInfo = {})
+        : BarrierOptionWrapper(inst, npvCurrency, discountCurve, isLongOption, exerciseDate, settlementDate,
+              isPhysicalDelivery, undInst,
               (barrierType == DoubleBarrier::Type::KnockOut ? Barrier::Type::UpOut : Barrier::Type::UpIn), spot, rebate,
               ccy, startDate, index, calendar, multiplier, undMultiplier, additionalInstruments, additionalMultipliers,
-              overrideTriggered, indexLows, indexHighs, strictBarrier),
+              overrideTriggered, indexLows, indexHighs, strictBarrier, std::move(legInfo)),
           barrierLow_(barrierLow), barrierHigh_(barrierHigh) {
         QL_REQUIRE(barrierType == DoubleBarrier::Type::KnockOut || barrierType == DoubleBarrier::Type::KnockIn,
                    "Invalid barrier type " << barrierType << ". Only KnockOut and KnockIn are supported.");
         QL_REQUIRE(barrierLow < barrierHigh, "barrierLow has to be less than barrierHigh");
     }
-    bool exercise() const override;
 
 protected:
-    Real barrierLow_;
-    Real barrierHigh_;
+    bool exercise() const override;
     bool strikeAtBarrier(Real strike) const override;
     bool checkBarrier(Real spotLow, Real spotHigh, int strictBarrier) const;
 
+    Real barrierLow_;
+    Real barrierHigh_;
 };
 
 } // namespace data

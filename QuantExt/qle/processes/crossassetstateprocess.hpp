@@ -26,8 +26,10 @@
 #define quantext_crossasset_stateprocess_hpp
 
 #include <ql/math/matrixutilities/pseudosqrt.hpp>
+#include <ql/processes/pathindependentcache.hpp>
 #include <ql/stochasticprocess.hpp>
 #include <ql/time/daycounter.hpp>
+
 #include <optional>
 
 namespace QuantExt {
@@ -42,7 +44,8 @@ class CrossAssetModel;
 class CrossAssetStateProcess : public StochasticProcess {
 public:
     CrossAssetStateProcess(QuantLib::ext::shared_ptr<const CrossAssetModel> model,
-                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt);
+                           const std::optional<QuantLib::DayCounter>& gridDayCounter_ = std::nullopt,
+                           const bool ignoreMarketPriceOfRisk = false);
 
     /*! StochasticProcess interface */
     Size size() const override;
@@ -51,9 +54,7 @@ public:
     Array drift(Time t, const Array& x) const override;
     Matrix diffusion(Time t, const Array& x) const override;
     Array evolve(Time t0, const Array& x0, Time dt, const Array& dw) const override;
-
-    // enables and resets the cache, once enabled the simulated times must stay the stame
-    void resetCache(const Size timeSteps) const;
+    void resetCache(const Size timeSteps) const override;
 
     // get sqrt correlation matrix (only available for Euler discretization, empty otherwise)
     const Matrix& sqrtCorrelation() const { return sqrtCorrelation_; }
@@ -62,8 +63,10 @@ protected:
     virtual Matrix diffusionOnCorrelatedBrownians(Time t, const Array& x) const;
     virtual Matrix diffusionOnCorrelatedBrowniansImpl(Time t, const Array& x) const;
     void updateSqrtCorrelation() const;
+    void updateMarketPriceOfRisk() const;
 
     QuantLib::ext::shared_ptr<const CrossAssetModel> model_;
+    bool ignoreMarketPriceOfRisk_;
     // for inflation we need to convert the time grid to dates, if its not given 
     // we assume inflation curve daycounter are equal to the simulation grid daycounter
     mutable std::optional<QuantLib::DayCounter> gridDayCounter_;
@@ -71,6 +74,10 @@ protected:
     Size cirppCount_;
 
     mutable Matrix sqrtCorrelation_;
+
+    mutable Array lambda_;
+
+    bool useLegacyPath_;
 
     class ExactDiscretization : public StochasticProcess::discretization {
     public:
@@ -91,29 +98,15 @@ protected:
         mutable std::optional<DayCounter> gridDayCounter_;
         SalvagingAlgorithm::Type salvaging_;
 
-        mutable bool cacheNotReady_m_ = true;
-        mutable bool cacheNotReady_d_ = true;
-        mutable bool cacheNotReady_v_ = true;
-        mutable Size timeStepsToCache_m_ = 0;
-        mutable Size timeStepsToCache_d_ = 0;
-        mutable Size timeStepsToCache_v_ = 0;
-        mutable Size timeStepCache_m_ = 0;
-        mutable Size timeStepCache_d_ = 0;
-        mutable Size timeStepCache_v_ = 0;
-        mutable std::vector<Array> cache_m_;
-        mutable std::vector<Matrix> cache_v_, cache_d_;
+        mutable PathIndependentCache<Array> driftCache_;
+        mutable PathIndependentCache<Matrix> diffusionCache_;
+        mutable PathIndependentCache<Matrix> covarianceCache_;
     }; // ExactDiscretization
 
-    bool cacheApplicable_ = true;
-    mutable bool cacheNotReady_m_ = true;
-    mutable bool cacheNotReady_d_ = true;
-    mutable Size timeStepsToCache_m_ = 0;
-    mutable Size timeStepCache_m_ = 0;
-    mutable Size timeStepsToCache_d_ = 0;
-    mutable Size timeStepCache_d_ = 0;
-    mutable std::vector<Array> cache_m_;
-    mutable std::vector<Matrix> cache_d_;
-    
+    bool cacheApplicableGlobalLegacyPath_ = true;
+    mutable PathIndependentCache<Array> driftCache_;
+    mutable PathIndependentCache<Matrix> diffusionCache_;
+
 }; // CrossAssetStateProcess
 
 } // namespace QuantExt

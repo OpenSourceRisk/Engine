@@ -25,10 +25,12 @@
 
 #include <orea/scenario/scenario.hpp>
 #include <orea/scenario/scenariocurvepillar.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <orea/scenario/scenariodatautilities.hpp>
+#include <ored/utilities/modelparsers.hpp>
 #include <ored/utilities/xmlutils.hpp>
 #include <qle/termstructures/dynamicstype.hpp>
 
+#include <regex>
 #include <set>
 #include <optional>
 
@@ -62,6 +64,11 @@ public:
         map<string, ShiftType> keyedShiftType;
         map<string, QuantLib::Real> keyedShiftSize;
         map<string, ShiftScheme> keyedShiftScheme;
+
+        // Simple methods to return the shift size, type and scheme for a given key.
+        ShiftType getShiftType(const string& key) const;
+        QuantLib::Real getShiftSize(const string& key) const;
+        ShiftScheme getShiftScheme(const string& key) const;
     };
 
     struct CurveShiftData : ShiftData {
@@ -69,6 +76,8 @@ public:
         CurveShiftData(const ShiftData& d) : ShiftData(d) {}
         virtual ~CurveShiftData() {}
         vector<ScenarioCurvePillar> shiftTenors;
+        // Linked curve concept only currently applies for yield curves with direct par shifts.
+        std::set<LinkedCurveId> linkedCurves;
     };
 
     //! Commodity curve shift data. An optional fixing calendar and business day convention allow
@@ -146,6 +155,45 @@ public:
         map<string, string> parInstrumentConventions;
     };
 
+    // Structs for configuring direct par instrument quotes as opposed to par via par conversion.
+    struct ParDefinition : ShiftData {
+        ParDefinition(std::string quoteRegexStr, QuantLib::ext::optional<std::string> name = QuantLib::ext::nullopt);
+        ParDefinition(std::set<std::string> quotes, QuantLib::ext::optional<std::string> name = QuantLib::ext::nullopt)
+            : quotes(std::move(quotes)), name(std::move(name)) {}
+
+        // Check if this ParDefinition applies to the given quote name.
+        bool appliesToQuote(const std::string& quoteName) const;
+
+        std::string quoteRegexStr;
+        std::set<std::string> quotes;
+        QuantLib::ext::optional<std::regex> quoteRegex;
+        // Optional name for logging and diagnostic purposes.
+        QuantLib::ext::optional<std::string> name;
+    };
+
+    struct CurveShiftDirectParData : CurveShiftData {
+
+        using ParDefinitions = std::vector<ParDefinition>;
+        using Groupings = std::map<std::string, ParDefinitions>;
+
+        CurveShiftDirectParData(std::string curveId, std::string parCurveId = "", Groupings groupings = {});
+
+        void validate() const;
+        bool isPointwise() const;
+        ShiftDetails getShift(const std::string& quoteName, const std::string& shiftKey,
+            const std::string& groupName = "") const;
+        ShiftDetails getShift(const std::string& quoteName, const std::string& shiftKey,
+            const ParDefinitions& defns, const std::string& groupName = "") const;
+
+        // The curve config ID of the curve in the original market.
+        std::string curveId;
+        // The curve config ID in the new par curve configuration if one is provided.
+        // It is generally the same as `curveId` but there is the flexibility to have a curve ID.
+        std::string parCurveId;
+        Groupings groupings;
+    };
+    // End of structs for direct par configuration.
+
     struct CapFloorVolShiftParData : CapFloorVolShiftData {
         CapFloorVolShiftParData() : CapFloorVolShiftData() {}
         CapFloorVolShiftParData(const CapFloorVolShiftData& c) : CapFloorVolShiftData(c) {}
@@ -166,7 +214,7 @@ public:
                                 ore::data::ParConversionMatrixRegularisation::Silent)
         : computeGamma_(true), thetaPeriod_(Period()), useSpreadedTermStructures_(false), parConversion_(parConversion),
           parConversionExcludeFixings_(parConversionExcludeFixings),
-          parConversionMatrixRegularisation_(parConversionMatrixRegularisation) {};
+          parConversionMatrixRegularisation_(parConversionMatrixRegularisation), directPar_(false) {}
 
     //! \name Inspectors
     //@{
@@ -234,6 +282,7 @@ public:
     const std::string& parConversionExcludeFixings() const { return parConversionExcludeFixings_; }
     ore::data::ParConversionMatrixRegularisation parConversionMatrixRegularisation() const { return parConversionMatrixRegularisation_; }
     bool parConversion() const { return parConversion_; }
+    bool directPar() const { return directPar_; }
     //@}
 
     //! \name Setters
@@ -347,7 +396,7 @@ public:
     void setThetaPeriod(const QuantLib::Period& p) { thetaPeriod_ = p; }
     void setUseSpreadedTermStructures(const bool b) { useSpreadedTermStructures_ = b; }
     void setParConversionExcludeFixings(const std::string b) { parConversionExcludeFixings_ = b; }
-
+    void setDirectPar(bool b) { directPar_ = b; }
     //@}
 
     //! \name Serialisation
@@ -368,18 +417,28 @@ public:
     //@}
 
 protected:
-    void shiftDataFromXML(XMLNode* child, ShiftData& data);
-    void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data);
+    void shiftDataFromXML(XMLNode* child, ShiftData& data, bool ignoreShiftScheme = false);
+    void curveShiftDataFromXML(XMLNode* child, CurveShiftData& data, const std::string& key);
+    void yieldCurveShiftDataFromXML(ore::data::XMLNode* node, const std::string& containerName,
+        const std::string& childName, const std::string& keyAttr,
+        std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap);
     void intradayPowerShiftDataFromXML(XMLNode* child, IntradayPowerShiftData& data);
     void volShiftDataFromXML(XMLNode* child, VolShiftData& data, const bool requireShiftStrikes = true);
+    QuantLib::ext::shared_ptr<CurveShiftDirectParData> curveShiftDataFromXML(XMLNode* parentNode,
+        XMLNode* parShiftNode, const std::string& name);
 
     //! toXML helper methods
     //@{
-    void shiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const ShiftData& data) const;
+    void shiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const ShiftData& data,
+        bool ignoreShiftScheme = false) const;
     void curveShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftData& data) const;
+    void yieldCurveShiftDataToXML(ore::data::XMLDocument& doc, ore::data::XMLNode* root,
+        const std::string& containerName, const std::string& childName, const std::string& keyAttr,
+        const std::map<std::string, QuantLib::ext::shared_ptr<CurveShiftData>>& shiftDataMap) const;
     void intradayPowerShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node,
                                      const IntradayPowerShiftData& data) const;
     void volShiftDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const VolShiftData& data) const;
+    void curveShiftParDataToXML(ore::data::XMLDocument& doc, XMLNode* node, const CurveShiftDirectParData& data) const;
     //@}
 
     map<string, QuantLib::ext::shared_ptr<CurveShiftData>> discountCurveShiftData_;     // key: ccy
@@ -419,11 +478,20 @@ protected:
     std::string parConversionExcludeFixings_;
     ore::data::ParConversionMatrixRegularisation parConversionMatrixRegularisation_;
 
+    /* If we have any direct par configurations, switch this to `true`. It is difficult to control this because we 
+       have exposed all of the internal maps by reference, so we cannot detect if a user has added a direct par
+       configuration. A similar comment applies to `parConversion_`. We rely on the user knowing what they are doing.
+     */
+    bool directPar_ = false;
+
 private:
     void parDataFromXML(XMLNode* child, CurveShiftParData& data);
 
     //! toXML helper method
     XMLNode* parDataToXML(ore::data::XMLDocument& doc, const QuantLib::ext::shared_ptr<CurveShiftData>& csd) const;
+
+    // A map from a linked curve to its parent curve e.g. { "IndexCurve", "USD-SOFR" } -> { "DiscountCurve", "USD" }
+    std::map<LinkedCurveId, LinkedCurveId> linkedCurveToParentCurve_;
 };
 
 // Utility to extract the set of keys that are used in a sensi config to qualiffy shift specs

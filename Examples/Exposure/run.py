@@ -9,6 +9,8 @@ from ore_examples_helper import run_scripts  # noqa
 cases = [
     "run_swapflat.py",         # 1, 11
     "run_swap.py",             # 2
+    "run_swap_cashflows_mc.py",
+    "run_swap_cashflows_amc.py",
     "run_swap_hw2f.py",        # same as 2, but with hw2f
     "run_fra.py",              # 23
     "run_swaption.py",         # 3, 4, 5
@@ -16,7 +18,9 @@ cases = [
     "run_fx.py",               # 7
     "run_ccs.py",              # 8, 9
     "run_equity.py",           # 16
-    "run_commodity.py",        # 24
+    "run_commodity.py",            
+    "run_commodity_andersen2f.py",
+      # 24
     "run_inflation.py",        # 17, 32
     "run_credit.py",           # 33
     "run_cmsspread.py",        # 25
@@ -30,7 +34,10 @@ cases = [
     "run_xva_corr.py",
     "run_hwhistoricalcalibration.py",
     "run_callable_bond.py",
-    "run_fx_localvol.py"
+    "run_fx_localvol.py",
+    "run_fx_heston.py",
+    "run_qg2f.py",
+    "run_mktpor.py"
 ]
 
 sys.exit(run_scripts(cases))

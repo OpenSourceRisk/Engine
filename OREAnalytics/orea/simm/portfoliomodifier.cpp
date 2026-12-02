@@ -16,6 +16,7 @@
  FITNESS FOR A PARTICULAR PURPOSE. See the license for more details.
 */
 
+#include <ored/utilities/currencyparser.hpp>
 #include <orea/simm/portfoliomodifier.hpp>
 
 #include <boost/range/join.hpp>
@@ -34,7 +35,7 @@
 #include <ored/portfolio/crosscurrencyswap.hpp>
 #include <ored/portfolio/trade.hpp>
 #include <ored/utilities/log.hpp>
-#include <ored/utilities/parsers.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/utilities/to_string.hpp>
 #include <ored/utilities/simmcurrencies.hpp>
 
@@ -123,8 +124,8 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
             // Mark physically settled FX forwards for removal
             QuantLib::ext::shared_ptr<FxForward> fxForward = QuantLib::ext::dynamic_pointer_cast<FxForward>(trade);
             if (fxForward->settlement() == "Physical") {
-                if (!ore::data::isPseudoCurrency(fxForward->boughtCurrency()) &&
-                    !ore::data::isPseudoCurrency(fxForward->soldCurrency())) {
+                if (!ore::data::CurrencyParser::instance().isPseudoCurrency(fxForward->boughtCurrency()) &&
+                    !ore::data::CurrencyParser::instance().isPseudoCurrency(fxForward->soldCurrency())) {
                     removedTrades.insert(fxForward->id());
                     string msg = "Physically settled FX Forward will be removed";
 
@@ -156,8 +157,8 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
             // Mark physically settled FX swap for removal
             QuantLib::ext::shared_ptr<FxSwap> fxSwap = QuantLib::ext::dynamic_pointer_cast<FxSwap>(trade);
             if (fxSwap->settlement() == "Physical") {
-                if (!ore::data::isPseudoCurrency(fxSwap->nearBoughtCurrency()) &&
-                    !ore::data::isPseudoCurrency(fxSwap->nearSoldCurrency())) {
+                if (!ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearBoughtCurrency()) &&
+                    !ore::data::CurrencyParser::instance().isPseudoCurrency(fxSwap->nearSoldCurrency())) {
                     removedTrades.insert(fxSwap->id());
                     string msg = "Physically settled FX Swap will be removed";
 
@@ -332,10 +333,10 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
                 // Find the leg index for the resetting notional leg
                 Size rsLegIdx = rsLegDataIdx == legDataIdx[0]
                                     ? legData.size()
-                                    : (swap->legs().size() >= legData.size() + 2 ? legData.size() + 1 : legData.size());
+                                    : (swap->instrument()->legInfo().size() >= legData.size() + 2 ? legData.size() + 1 : legData.size());
 
                 // Get the non-resetting leg notional
-                QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(swap->legs()[nrsLegDataIdx][0]);
+                QuantLib::ext::shared_ptr<Coupon> coupon = QuantLib::ext::dynamic_pointer_cast<Coupon>(swap->instrument()->legInfo()[nrsLegDataIdx].leg[0]);
                 QL_REQUIRE(coupon, "The non-resetting coupon leg appears to have no coupons");
                 Real nrsNotional = coupon->nominal();
 
@@ -345,18 +346,18 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
                 vector<Real> nrsAmounts;
                 vector<string> nrsDates;
                 bool allFxLinkedFlowsAreKnown = true;
-                if (rsLegIdx < swap->legs().size()) {
-                    for (Size i = 0; i < swap->legs()[rsLegIdx].size(); i++) {
+                if (rsLegIdx < swap->instrument()->legInfo().size()) {
+                    for (Size i = 0; i < swap->instrument()->legInfo()[rsLegIdx].leg.size(); i++) {
                         // The initial exchange is handled via the initial notional exchange flag in the modified trade
                         if (i == 0 && legData[rsLegDataIdx].notionalInitialExchange())
                             continue;
 
-                        const QuantLib::ext::shared_ptr<CashFlow>& cf = swap->legs()[rsLegIdx][i];
+                        const QuantLib::ext::shared_ptr<CashFlow>& cf = swap->instrument()->legInfo()[rsLegIdx].leg[i];
 
                         // Simple cashflow and payment is considered not to have occured
                         QuantLib::ext::shared_ptr<SimpleCashFlow> scf = QuantLib::ext::dynamic_pointer_cast<SimpleCashFlow>(cf);
                         if (scf && !scf->hasOccurred()) {
-                            if (i < swap->legs()[rsLegIdx].size() - 1) {
+                            if (i < swap->instrument()->legInfo()[rsLegIdx].leg.size() - 1) {
                                 rsAmounts.push_back(-scf->amount());
                                 rsDates.push_back(to_string(io::iso_date(scf->date())));
                                 nrsAmounts.push_back(rsAmounts.back() > 0.0 ? nrsNotional : -nrsNotional);
@@ -368,7 +369,7 @@ applySimmExemptions(Portfolio& portfolio, const QuantLib::ext::shared_ptr<Engine
                         QuantLib::ext::shared_ptr<FXLinkedCashFlow> fxcf = QuantLib::ext::dynamic_pointer_cast<FXLinkedCashFlow>(cf);
                         if (fxcf && fxcf->fxFixingDate() <= Settings::instance().evaluationDate() &&
                             !fxcf->hasOccurred()) {
-                            if (i < swap->legs()[rsLegIdx].size() - 1) {
+                            if (i < swap->instrument()->legInfo()[rsLegIdx].leg.size() - 1) {
                                 rsAmounts.push_back(-fxcf->amount());
                                 rsDates.push_back(to_string(io::iso_date(fxcf->date())));
                                 nrsAmounts.push_back(rsAmounts.back() > 0.0 ? nrsNotional : -nrsNotional);

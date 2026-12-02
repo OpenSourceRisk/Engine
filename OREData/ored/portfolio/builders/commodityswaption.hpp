@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include <boost/make_shared.hpp>
+#include <ored/utilities/basicparsers.hpp>
 #include <ored/portfolio/builders/cachingenginebuilder.hpp>
 #include <ored/portfolio/enginefactory.hpp>
 #include <qle/pricingengines/commodityswaptionengine.hpp>
