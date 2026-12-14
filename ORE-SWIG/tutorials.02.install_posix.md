@@ -48,7 +48,7 @@ you have the latest version:
 You probably want a copy of the example Python scripts from the ORE project.
 So point your browser at the git repo...
 
-https://github.com/OpenSourceRisk/Engine/Examples/ORE-Python/ExampleScripts
+https://github.com/OpenSourceRisk/Engine
 
 ...and click on the download button.  Download a zip file of the repo and
 uncompress it somewhere on your hard drive.

@@ -2,7 +2,7 @@
 
 This tutorial is aimed at the user who wants to install the pre-built ORE
 Python module and use it to execute example Jupyter notebooks provided in
-[the notebooks directory](https://github.com/OpenSourceRisk/Engine/Examples/ORE-Python/Notebooks). No compilation is necessary.
+[the notebooks directory](https://github.com/OpenSourceRisk/Engine/tree/master/Examples/ORE-Python/Notebooks). No compilation is necessary.
 
 [Back to tutorials index](../tutorials_index.md)
 
@@ -16,7 +16,7 @@ We assume below that the python executable points to a permissible Python 3 vers
 
 ## Quick Set Up and First Run
 
-Please note that these steps must be executed sequentially in a single command prompt/shell. The working directory, for ease, should be OREAnalytics-SWIG/Python/Examples/Notebooks.
+Please note that these steps must be executed sequentially in a single command prompt/shell. The working directory, for ease, should be Examples/ORE-Python/Notebooks.
 
 1. Create a virtual environment:
 
