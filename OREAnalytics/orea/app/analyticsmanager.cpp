@@ -130,6 +130,10 @@ void AnalyticsManager::runAnalytics(
 
         marketDataLoader_->populateLoader(tmps, marketDates);
 
+        // the fixings are in the index histories only now
+        for (const auto& a : analytics_)
+            a.second->enrichLoadedIndexFixings();
+
         QuantLib::ext::shared_ptr<InMemoryReport> mdReport =
             QuantLib::ext::make_shared<InMemoryReport>(inputs_->reportBufferSize());
         QuantLib::ext::shared_ptr<InMemoryReport> fixingReport =

@@ -3,6 +3,7 @@
 set(OREAnalytics-Test_SRC aggregationscenariodata.cpp
 amcbermudanswaption.cpp
 cube.cpp
+enrichindexfixings.cpp
 historicalscenariogenerator.cpp
 frtbriskweights.cpp
 kva.cpp
