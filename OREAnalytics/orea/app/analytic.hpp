@@ -139,6 +139,8 @@ public:
     virtual void modifyPortfolio() {}
     virtual void replaceTrades() {}
     virtual void enrichIndexFixings(const QuantLib::ext::shared_ptr<ore::data::Portfolio>& portfolio);
+    //! Fills gaps in the portfolio's index fixings if enrichIndexFixings is set; call once the fixings are loaded
+    void enrichLoadedIndexFixings();
     virtual bool requiresMarketData() const { return true; }
 
     //! Inspectors

@@ -263,16 +263,23 @@ void Analytic::setUp() {
 
     /* if we do not load all fixings, and the portfolio is not built at this point,
        we built it against a dummy market using the portfolio analyser, so that
-       we can ask the portfolio for its required fixings in the market data loader
-       and also enrich the index fixings here (if desired). */
-    if (!portfolio_->empty() && !inputs()->allFixings()) {
-        if (!portfolio_->isBuilt()) {
-            PortfolioAnalyser(portfolio_, inputs_->pricingEngine(), inputs_->baseCurrency(),
-                              configurations().curveConfig, inputs_->refDataManager(), inputs_->iborFallbackConfig());
-        }
-        if (inputs()->enrichIndexFixings())
-            enrichIndexFixings(portfolio_);
+       we can ask the portfolio for its required fixings in the market data loader.
+       The index fixings are enriched in enrichLoadedIndexFixings(), once they are loaded. */
+    if (!portfolio_->empty() && !inputs()->allFixings() && !portfolio_->isBuilt()) {
+        PortfolioAnalyser(portfolio_, inputs_->pricingEngine(), inputs_->baseCurrency(),
+                          configurations().curveConfig, inputs_->refDataManager(), inputs_->iborFallbackConfig());
     }
+}
+
+void Analytic::enrichLoadedIndexFixings() {
+    if (!inputs()->enrichIndexFixings() || !portfolio_ || portfolio_->empty())
+        return;
+    // with allFixings, setUp() did not build the portfolio, but it must be built to tell its required fixings
+    if (inputs()->allFixings() && !portfolio_->isBuilt()) {
+        PortfolioAnalyser(portfolio_, inputs_->pricingEngine(), inputs_->baseCurrency(), configurations().curveConfig,
+                          inputs_->refDataManager(), inputs_->iborFallbackConfig());
+    }
+    enrichIndexFixings(portfolio_);
 }
 
 void Analytic::buildMarket(const QuantLib::ext::shared_ptr<ore::data::InMemoryLoader>& loader,
