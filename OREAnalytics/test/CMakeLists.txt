@@ -6,6 +6,7 @@ cube.cpp
 historicalscenariogenerator.cpp
 frtbriskweights.cpp
 kva.cpp
+missingcomputedevice.cpp
 nettedexpsoure.cpp
 observationmode.cpp
 parsensitivityanalysis.cpp

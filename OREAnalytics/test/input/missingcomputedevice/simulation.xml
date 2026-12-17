@@ -1,0 +1,40 @@
+<Simulation>
+  <Market>
+    <BaseCurrency>EUR</BaseCurrency>
+    <Currencies>
+      <Currency>EUR</Currency>
+      <Currency>USD</Currency>
+    </Currencies>
+    <YieldCurves>
+      <Configuration curve="">
+        <Tenors>3M, 6M, 1Y, 2Y, 5Y, 10Y</Tenors>
+        <Interpolation>LogLinear</Interpolation>
+        <Extrapolation>FlatZero</Extrapolation>
+      </Configuration>
+    </YieldCurves>
+    <FxRates>
+      <CurrencyPairs>
+        <CurrencyPair>USDEUR</CurrencyPair>
+      </CurrencyPairs>
+    </FxRates>
+    <Indices>
+      <Index>EUR-EONIA</Index>
+      <Index>EUR-ESTER</Index>
+    </Indices>
+    <Equities>
+      <SimulateDividendYield>false</SimulateDividendYield>
+      <Names>
+        <Name>RIC:.STOXX50E</Name>
+      </Names>
+      <DividendTenors>3M, 6M, 1Y, 2Y, 5Y, 10Y</DividendTenors>
+    </Equities>
+    <EquityVolatilities>
+      <Simulate>false</Simulate>
+      <ReactionToTimeDecay>ForwardVariance</ReactionToTimeDecay>
+      <Names>
+        <Name>RIC:.STOXX50E</Name>
+      </Names>
+      <Expiries>1Y</Expiries>
+    </EquityVolatilities>
+  </Market>
+</Simulation>

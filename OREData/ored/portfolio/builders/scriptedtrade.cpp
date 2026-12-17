@@ -386,7 +386,16 @@ ScriptedTradeEngineBuilder::engine(const std::string& id, const ScriptedTrade& s
             generateAdditionalResultsPathLevel_, includePastCashflows_, useAd_, useExternalComputeDevice_,
             useDoublePrecisionForExternalCalculation_);
         if (useExternalComputeDevice_) {
-            ComputeEnvironment::instance().selectContext(externalComputeDevice_);
+            try {
+                ComputeEnvironment::instance().selectContext(externalComputeDevice_);
+            } catch (...) {
+                // The model builder registered in step 20 refers to modelCG_, which dies with this failed engine.
+                // Left registered, it would be recalibrated later and read freed memory.
+                auto& builders = engineFactory()->modelBuilders();
+                for (auto it = builders.begin(); it != builders.end();)
+                    it = it->first == id ? builders.erase(it) : std::next(it);
+                throw;
+            }
         }
     }
 

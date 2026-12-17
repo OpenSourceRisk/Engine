@@ -1,0 +1,25 @@
+<PricingEngines>
+  <Product type="ScriptedTrade">
+    <Model>Generic</Model>
+    <ModelParameters>
+      <Parameter name="Model">BlackScholes</Parameter>
+      <Parameter name="BaseCcy">EUR</Parameter>
+      <Parameter name="EnforceBaseCcy">false</Parameter>
+      <Parameter name="FullDynamicFx">false</Parameter>
+      <Parameter name="GridCoarsening"></Parameter>
+    </ModelParameters>
+    <Engine>Generic</Engine>
+    <EngineParameters>
+      <Parameter name="Engine">MC</Parameter>
+      <Parameter name="SequenceType">MersenneTwister</Parameter>
+      <Parameter name="Samples">1000</Parameter>
+      <Parameter name="Seed">42</Parameter>
+      <Parameter name="RegressionOrder">6</Parameter>
+      <Parameter name="TimeStepsPerYear">1</Parameter>
+      <Parameter name="Interactive">false</Parameter>
+      <Parameter name="UseCG">true</Parameter>
+      <Parameter name="UseExternalComputeDevice">true</Parameter>
+      <Parameter name="ExternalComputeDevice">OpenCL/NoSuchPlatform/NoSuchDevice</Parameter>
+    </EngineParameters>
+  </Product>
+</PricingEngines>

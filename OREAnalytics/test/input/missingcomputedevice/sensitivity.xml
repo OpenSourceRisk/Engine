@@ -1,0 +1,19 @@
+<SensitivityAnalysis>
+  <DiscountCurves>
+    <DiscountCurve ccy="EUR">
+      <ShiftType>Absolute</ShiftType>
+      <ShiftSize>0.0001</ShiftSize>
+      <ShiftScheme>Forward</ShiftScheme>
+      <ShiftTenors>3M, 6M, 1Y, 2Y, 5Y, 10Y</ShiftTenors>
+    </DiscountCurve>
+  </DiscountCurves>
+  <EquitySpots>
+    <EquitySpot equity="RIC:.STOXX50E">
+      <ShiftType>Relative</ShiftType>
+      <ShiftSize>0.001</ShiftSize>
+      <ShiftScheme>Central</ShiftScheme>
+    </EquitySpot>
+  </EquitySpots>
+  <ComputeGamma>false</ComputeGamma>
+  <UseSpreadedTermStructures>true</UseSpreadedTermStructures>
+</SensitivityAnalysis>

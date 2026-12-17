@@ -1,0 +1,29 @@
+<TodaysMarket>
+  <Configuration id="default">
+    <DiscountingCurvesId>default</DiscountingCurvesId>
+    <FxSpotsId>default</FxSpotsId>
+    <FxSpots id="default">
+    <FxSpot pair="EURUSD">FX/EUR/USD</FxSpot>
+  </FxSpots>
+  <IndexForwardingCurvesId>default</IndexForwardingCurvesId>
+    <EquityCurvesId>default</EquityCurvesId>
+    <EquityVolatilitiesId>default</EquityVolatilitiesId>
+  </Configuration>
+  <DiscountingCurves id="default">
+    <DiscountingCurve currency="EUR">Yield/EUR/EUR-ESTER</DiscountingCurve>
+    <DiscountingCurve currency="USD">Yield/EUR/EUR-ESTER</DiscountingCurve>
+  </DiscountingCurves>
+  <FxSpots id="default">
+    <FxSpot pair="EURUSD">FX/EUR/USD</FxSpot>
+  </FxSpots>
+  <IndexForwardingCurves id="default">
+    <Index name="EUR-EONIA">Yield/EUR/EUR-ESTER</Index>
+    <Index name="EUR-ESTER">Yield/EUR/EUR-ESTER</Index>
+  </IndexForwardingCurves>
+  <EquityCurves id="default">
+    <EquityCurve name="RIC:.STOXX50E">Equity/EUR/RIC:.STOXX50E</EquityCurve>
+  </EquityCurves>
+  <EquityVolatilities id="default">
+    <EquityVolatility name="RIC:.STOXX50E">EquityVolatility/EUR/RIC:.STOXX50E</EquityVolatility>
+  </EquityVolatilities>
+</TodaysMarket>

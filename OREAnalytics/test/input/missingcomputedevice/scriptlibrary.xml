@@ -1,0 +1,108 @@
+<ScriptLibrary>
+  
+  <Script>
+    <Name>EuropeanOption</Name>
+    <Script>
+      <Code>
+        
+          NUMBER Payoff, CurrentNotional;
+          Payoff = PutCall * (Underlying(Expiry) - Strike);
+          Option = LOGPAY( LongShort * Quantity * max( Payoff, 0 ), Expiry, Settlement, PayCcy, 1, OptionFlow);
+          CurrentNotional = Strike * Quantity;
+        </Code>
+      <NPV>Option</NPV>
+      <Results>
+        <Result rename="notionalCurrency">PayCcy</Result>
+        <Result rename="currentNotional">CurrentNotional</Result>
+      </Results>
+      <CalibrationSpec>
+        <Calibration>
+          <Index>Underlying</Index>
+          <Strikes>
+            <Strike>Strike</Strike>
+          </Strikes>
+        </Calibration>
+      </CalibrationSpec>
+    </Script>
+  </Script>
+
+  
+
+  <Script>
+    <Name>SingleBarrierOption</Name>
+    <Script>
+      <Code>
+        REQUIRE PayoffType == 0 OR PayoffType == 1;
+        NUMBER KnockedIn, KnockedOut, Active, Rebate;
+        NUMBER U, i, d, CurrentNotional;
+
+        FOR d IN (1, SIZE(BarrierMonitoringDates), 1) DO
+
+          U = Underlying(BarrierMonitoringDates[d]);
+
+          IF {BarrierType == 1 AND U &lt;= BarrierLevel} OR
+             {BarrierType == 2 AND U &gt;= BarrierLevel} THEN
+             IF KnockedOut == 0 THEN
+               KnockedIn = 1;
+	     END;
+          END;
+
+          IF {BarrierType == 3 AND U &lt; BarrierLevel} OR
+             {BarrierType == 4 AND U &gt; BarrierLevel} THEN
+            IF KnockedOut == 0 THEN
+              IF BarrierRebatePayTime == 0 THEN
+                Rebate = PAY( LongShort * BarrierRebate, BarrierMonitoringDates[d], BarrierMonitoringDates[d], BarrierRebateCurrency );
+              ELSE
+                Rebate = PAY( LongShort * BarrierRebate, BarrierMonitoringDates[d], Settlement, BarrierRebateCurrency );
+              END;
+            END;
+            KnockedOut = 1;
+          END;
+
+        END;
+
+        Active = 1;
+        IF BarrierType == 1 OR BarrierType == 2 THEN
+          Active = 0;
+        END;
+        
+        Active = max(Active, KnockedIn) * (1 - KnockedOut);
+
+	IF BarrierRebate != 0 THEN
+	  Rebate = (1 - Active) * PAY( LongShort * BarrierRebate, Settlement, Settlement, BarrierRebateCurrency );
+	END;
+
+        IF PayoffType == 0 THEN
+	  value = Active * PAY( LongShort * Quantity * max(0, PutCall * (Underlying(Expiry) - Strike)), Expiry, Settlement, PayCcy ) +
+                  Rebate;
+	ELSE
+	  value = Active * PAY( LongShort * Amount, Expiry, Settlement, PayCcy ) +
+                  Rebate;
+	END;
+
+        IF PayoffType == 0 THEN
+          CurrentNotional = Quantity * Strike;
+        ELSE
+          CurrentNotional = Amount;
+        END;
+        </Code>
+      <NPV>value</NPV>
+      <Results>
+        <Result rename="notionalCurrency">PayCcy</Result>
+        <Result rename="currentNotional">CurrentNotional</Result>
+	<Result>Active</Result>
+      </Results>
+      <CalibrationSpec>
+        <Calibration>
+          <Index>Underlying</Index>
+          <Strikes>
+            <Strike>Strike</Strike>
+            <Strike>BarrierLevel</Strike>
+          </Strikes>
+        </Calibration>
+      </CalibrationSpec>
+    </Script>
+  </Script>
+
+  
+  </ScriptLibrary>
