@@ -40,6 +40,8 @@
 #include <boost/accumulators/statistics/tail_quantile.hpp>
 #include <boost/foreach.hpp>
 
+#include <cmath>
+
 namespace QuantExt {
 using namespace QuantLib;
 
@@ -80,6 +82,7 @@ void check(const Matrix& omega, const Array& delta, const Matrix& gamma);
 template <typename A> Real absMax(const A& a) {
     Real tmp = 0.0;
     BOOST_FOREACH (Real x, a) {
+        QL_REQUIRE(std::isfinite(x), "Non-finite sensitivity in VaR calculation");
         if (std::abs(x) > tmp)
             tmp = std::abs(x);
     }
