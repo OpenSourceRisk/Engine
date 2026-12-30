@@ -26,6 +26,8 @@
 #include <boost/make_shared.hpp>
 #include <boost/math/distributions/chi_squared.hpp>
 
+#include <limits>
+
 using namespace QuantLib;
 using namespace QuantExt;
 
@@ -164,6 +166,35 @@ BOOST_AUTO_TEST_CASE(testDeltaGammaVar) {
     test(100, true, false, 42, 42, n);
     test(100, false, true, 42, 42, n);
     test(100, true, true, 42, 42, n);
+}
+
+BOOST_AUTO_TEST_CASE(testNonFiniteSensitivities) {
+    Matrix omega(2, 2, 0.0);
+    omega[0][0] = omega[1][1] = 1.0;
+    const Array zeroDelta(2, 0.0);
+    const Matrix zeroGamma(2, 2, 0.0);
+    const Real p = 0.99;
+    const Real invalid[] = {std::numeric_limits<Real>::quiet_NaN(),
+                            std::numeric_limits<Real>::infinity(),
+                            -std::numeric_limits<Real>::infinity()};
+
+    for (Real x : invalid) {
+        Array delta = zeroDelta;
+        delta[0] = x;
+        Matrix gamma = zeroGamma;
+        gamma[0][0] = x;
+        BOOST_CHECK_THROW(deltaVar(omega, delta, p), Error);
+        BOOST_CHECK_THROW(deltaGammaVarNormal(omega, delta, zeroGamma, p), Error);
+        BOOST_CHECK_THROW(deltaGammaVarNormal(omega, zeroDelta, gamma, p), Error);
+        BOOST_CHECK_THROW(deltaGammaVarCornishFisher(omega, delta, zeroGamma, p), Error);
+        BOOST_CHECK_THROW(deltaGammaVarCornishFisher(omega, zeroDelta, gamma, p), Error);
+        BOOST_CHECK_THROW(deltaGammaVarMc<PseudoRandom>(omega, delta, zeroGamma, p, 100, 42), Error);
+        BOOST_CHECK_THROW(deltaGammaVarMc<PseudoRandom>(omega, zeroDelta, gamma, p, 100, 42), Error);
+    }
+    BOOST_CHECK_EQUAL(deltaVar(omega, zeroDelta, p), 0.0);
+    BOOST_CHECK_EQUAL(deltaGammaVarNormal(omega, zeroDelta, zeroGamma, p), 0.0);
+    BOOST_CHECK_EQUAL(deltaGammaVarCornishFisher(omega, zeroDelta, zeroGamma, p), 0.0);
+    BOOST_CHECK_EQUAL(deltaGammaVarMc<PseudoRandom>(omega, zeroDelta, zeroGamma, p, 100, 42), 0.0);
 }
 
 BOOST_AUTO_TEST_CASE(testNegativeGamma) {
