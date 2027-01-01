@@ -27,6 +27,7 @@
 #include <ql/math/comparison.hpp>
 #include <ql/quote.hpp>
 #include <ql/termstructure.hpp>
+#include <vector>
 
 namespace QuantExt {
 
@@ -102,6 +103,29 @@ public:
 private:
     QuantLib::Handle<PriceTermStructure> priceTs_;
     QuantLib::Date date_;
+};
+
+//! Undiscounted average forward price for a commodity delivery schedule.
+/*! Each date samples the live price curve. Weights are non-negative delivery
+    quantities, e.g. MWh per day, and default to equal quantities. Zero-weight
+    dates are skipped. The caller supplies the delivery calendar and weights;
+    historical fixings and payment discounting are not included.
+*/
+class DeliveryPeriodPriceQuote : public QuantLib::Quote, public QuantLib::Observer {
+public:
+    DeliveryPeriodPriceQuote(const QuantLib::Handle<PriceTermStructure>& priceTs,
+                             const std::vector<QuantLib::Date>& dates,
+                             const std::vector<QuantLib::Real>& weights = {}, bool extrapolate = false);
+
+    QuantLib::Real value() const override;
+    bool isValid() const override { return !priceTs_.empty(); }
+    void update() override { notifyObservers(); }
+
+private:
+    QuantLib::Handle<PriceTermStructure> priceTs_;
+    std::vector<QuantLib::Date> dates_;
+    std::vector<QuantLib::Real> weights_;
+    bool extrapolate_;
 };
 
 } // namespace QuantExt

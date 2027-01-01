@@ -17,6 +17,7 @@
 */
 
 #include <qle/termstructures/pricetermstructure.hpp>
+#include <cmath>
 
 using namespace QuantLib;
 
@@ -67,5 +68,37 @@ Real DerivedPriceQuote::value() const {
 bool DerivedPriceQuote::isValid() const { return !priceTs_.empty(); }
 
 void DerivedPriceQuote::update() { notifyObservers(); }
+
+DeliveryPeriodPriceQuote::DeliveryPeriodPriceQuote(const Handle<PriceTermStructure>& priceTs,
+                                                   const std::vector<Date>& dates,
+                                                   const std::vector<Real>& weights, bool extrapolate)
+    : priceTs_(priceTs), dates_(dates), weights_(weights), extrapolate_(extrapolate) {
+    QL_REQUIRE(!dates_.empty(), "DeliveryPeriodPriceQuote: no delivery dates");
+    if (weights_.empty())
+        weights_.assign(dates_.size(), 1.0);
+    QL_REQUIRE(weights_.size() == dates_.size(), "DeliveryPeriodPriceQuote: dates and weights must match");
+
+    Real total = 0.0;
+    for (Size i = 0; i < dates_.size(); ++i) {
+        QL_REQUIRE(dates_[i] != Date(), "DeliveryPeriodPriceQuote: null date at index " << i);
+        QL_REQUIRE(std::isfinite(weights_[i]) && weights_[i] >= 0.0 && weights_[i] != Null<Real>(),
+                   "DeliveryPeriodPriceQuote: invalid weight at index " << i);
+        total += weights_[i];
+    }
+    QL_REQUIRE(std::isfinite(total) && total > 0.0, "DeliveryPeriodPriceQuote: invalid total weight");
+    for (auto& w : weights_)
+        w /= total;
+    registerWith(priceTs_);
+}
+
+Real DeliveryPeriodPriceQuote::value() const {
+    QL_REQUIRE(isValid(), "DeliveryPeriodPriceQuote: empty price curve");
+    Real result = 0.0;
+    for (Size i = 0; i < dates_.size(); ++i) {
+        if (weights_[i] > 0.0)
+            result += weights_[i] * priceTs_->price(dates_[i], extrapolate_);
+    }
+    return result;
+}
 
 } // namespace QuantExt

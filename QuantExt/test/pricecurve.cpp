@@ -361,6 +361,57 @@ BOOST_AUTO_TEST_CASE(testDatesAndQuotesCurve) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(testDeliveryPeriodPriceQuote) {
+    BOOST_TEST_MESSAGE("Testing delivery-weighted commodity forward prices and updates");
+
+    const Date ref(29, March, 2025);
+    const vector<Date> dates = {ref, ref + 1, ref + 2};
+    auto first = QuantLib::ext::make_shared<SimpleQuote>(-10.0);
+    auto last = QuantLib::ext::make_shared<SimpleQuote>(50.0);
+    const vector<Handle<Quote>> quotes = {Handle<Quote>(first), Handle<Quote>(last)};
+    const vector<Date> pillars = {ref, ref + 2};
+    RelinkableHandle<PriceTermStructure> curve;
+    // A constant 1 MW delivery over a 23-hour day and two ordinary days.
+    auto strip = QuantLib::ext::make_shared<DeliveryPeriodPriceQuote>(curve, dates, vector<Real>{24, 23, 24});
+    BOOST_CHECK(!strip->isValid());
+    BOOST_CHECK_THROW(strip->value(), Error);
+
+    struct Flag : Observer {
+        bool updated = false;
+        void update() override { updated = true; }
+    } flag;
+    flag.registerWith(strip);
+    curve.linkTo(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(ref, pillars, quotes, Actual365Fixed(),
+                                                                          USDCurrency()));
+    BOOST_CHECK(flag.updated);
+    BOOST_CHECK(strip->isValid());
+    BOOST_CHECK_SMALL(strip->value() - 20.0, 1e-12);
+
+    flag.updated = false;
+    first->setValue(-20.0);
+    BOOST_CHECK(flag.updated);
+    BOOST_CHECK_SMALL(strip->value() - 15.0, 1e-12);
+
+    flag.updated = false;
+    const vector<Real> prices = {-10.0, 80.0, 50.0};
+    curve.linkTo(QuantLib::ext::make_shared<InterpolatedPriceCurve<Linear>>(ref, dates, prices, Actual365Fixed(),
+                                                                          USDCurrency()));
+    BOOST_CHECK(flag.updated);
+    BOOST_CHECK_SMALL(strip->value() - (-10.0 * 24 + 80.0 * 23 + 50.0 * 24) / 71.0, 1e-12);
+    BOOST_CHECK_SMALL(DeliveryPeriodPriceQuote(curve, dates).value() - 40.0, 1e-12);
+
+    const vector<Date> extended = {ref + 2, ref + 3};
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, extended).value(), Error);
+    BOOST_CHECK_SMALL(DeliveryPeriodPriceQuote(curve, extended, {1, 0}).value() - 50.0, 1e-12);
+    BOOST_CHECK_SMALL(DeliveryPeriodPriceQuote(curve, extended, {}, true).value() - 35.0, 1e-12);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, {}), Error);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, {Date()}), Error);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, dates, {1, Null<Real>(), 2}), Error);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, dates, {1, 2}), Error);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, dates, {1, -1, 2}), Error);
+    BOOST_CHECK_THROW(DeliveryPeriodPriceQuote(curve, dates, {0, 0, 0}), Error);
+}
+
 BOOST_AUTO_TEST_CASE(testNoTimeZeroWorks) {
 
     BOOST_TEST_MESSAGE("Test building with periods without a time 0 works with extrapolation on");
